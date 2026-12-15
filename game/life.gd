@@ -100,6 +100,8 @@ func step(t):
 		ships[j].rotation.y=atan2(end.x-start.x,end.y-start.y)+(PI if cos(t*.33+j)<0 else 0)
 	for j in birds.size():
 		var bird=birds[j]
+		bird.visible=world.get_parent().distance>58.
+		if not bird.visible:continue
 		var a=t*.36+j*.19
 		bird.position=world.place(world.sim.home())+Vector3(cos(a)*25,9+sin(j)*2,sin(a)*15)
 		bird.rotation.y=-a
