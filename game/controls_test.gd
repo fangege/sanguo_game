@@ -20,7 +20,41 @@ func draw(g):
 	g.hud.queue_redraw()
 	await g.get_tree().process_frame
 	await g.get_tree().process_frame
+func check_bars(hud):
+	var old=hud.s
+	var sim=preload("res://game/campaign.gd").new()
+	sim.reset("wu")
+	hud.s=sim
+	var a=sim.armies[0]
+	var c=sim.cities[a.p]
+	var n=a.names[1]
+	var h=sim.heroes[n]
+	assert(hud.officer_places(false)[n]==a.names[0]+"队")
+	assert(hud.health(h)==100 and hud.strength(a)[1]==100)
+	h.injury=3
+	h.status="负伤"
+	h.energy=40
+	assert(hud.health(h)==25 and hud.strength(a)[1]==80)
+	var cap=hud.strength(a)[0]
+	a.men-=350
+	assert(hud.strength(a)[0]==cap)
+	a.mode="入城"
+	sim.arrive(a)
+	assert(hud.officer_places(false)[n]==c.title)
+	sim.daily()
+	assert(hud.health(h)==50 and hud.stamina(h)==52)
+	c.pool.erase(n)
+	c.captives.append(n)
+	h.status="被俘"
+	assert(hud.officer_places(false)[n]==c.title+" · 囚")
+	c.captives.erase(n)
+	h.status="阵亡"
+	sim.state.fallen.append(n)
+	assert(hud.health(h)==0 and hud.stamina(h)==0 and hud.officer_places(false)[n]=="—")
+	hud.s=old
+	print("PASS gauges health, recovery, energy, army, city, captive and fallen")
 func run(g):
+	check_bars(g.hud)
 	var s=g.sim
 	var index=0
 	for side in ["wei","shu","wu"]:

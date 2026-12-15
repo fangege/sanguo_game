@@ -58,21 +58,49 @@ func mini_map():
 		corners.append(q.clamp(mapbox.position,mapbox.end))
 	draw_polyline(corners,gold,1.8)
 	draw_rect(mapbox,brass,false,2)
+const HP=Color("ed6654")
+const STAMINA=Color("54b9fa")
+func gauge(x,y,w,h,value,limit,color):
+	var portion=clampf(float(value)/maxf(1,limit),0,1)
+	draw_rect(Rect2(x-1,y-1,w+2,h+2),Color("070f16"))
+	draw_rect(Rect2(x,y,w,h),Color("303f47"))
+	if portion>0:
+		var fill=roundf(w*portion)
+		draw_rect(Rect2(x,y,maxf(1,fill),h),color)
+		draw_rect(Rect2(x,y,maxf(1,fill),1),color.lightened(.33))
+func health(u):
+	return 0 if u.status=="阵亡" else clampi(100-int(u.injury)*25,1,100)
+func stamina(u):
+	return 0 if u.status=="阵亡" else clampi(int(u.energy),0,100)
+func strength(a):
+	var cap=0
+	var energy=0
+	for n in a.names:
+		cap+=s.heroes[n].lead*50
+		energy+=stamina(s.heroes[n])
+	return [maxi(a.men,cap),roundi(float(energy)/maxi(1,a.names.size()))]
+func army_gauges(a,x,y,w,h):
+	var pair=strength(a)
+	gauge(x,y,w,h,a.men,pair[0],HP)
+	gauge(x,y+h+3,w,h,pair[1],100,STAMINA)
 func tag(p,v,color,id):
 	if p.y<78 or p.y>644 or p.x<0 or p.x>1440:return
 	var w=font.get_string_size(v,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x+26
-	var r=Rect2(p.x-w/2,p.y-15,w,30)
+	var unit=id in s.armies
+	var h=43 if unit else 30
+	var r=Rect2(p.x-w/2,p.y+15-h,w,h)
 	if r.intersects(orders):return
 	for j in 4:
 		var overlap=false
 		for b in g.labels.values():
 			if b.intersects(r):overlap=true;break
 		if not overlap:break
-		r.position.y-=31
+		r.position.y-=h+1
 	if r.position.y<62:return
 	g.labels[id]=r
-	box(r.position.x,r.position.y,w,30,color,gold if id in g.selected or r.has_point(g.mouse) else brass)
+	box(r.position.x,r.position.y,w,h,color,gold if id in g.selected or r.has_point(g.mouse) else brass)
 	center(p.x,r.position.y+4,v,16)
+	if unit:army_gauges(s.armies[id],r.position.x+6,r.position.y+27,w-12,5)
 func tags():
 	g.labels={}
 	movement()
@@ -157,14 +185,23 @@ func bars():
 			box(x-3,669,86,116,Color("364338") if hot else Color("182e36"),gold if hot or i==0 else pale)
 			portrait(n,x,672,80)
 			center(x+40,758,n,17,gold if i==0 or hot else white)
-		text(531,670,"%s   %d 兵   %s"%[a.kind,a.men,a.mode],18,gold)
-		text(531,704,"移动力 %d     士气 %d"%[s.points(a),a.morale],16)
-		text(531,733,"粮草 %d"%a.grain,16,muted)
-		text(531,760,"体力 %d"%s.heroes[a.names[0]].energy,16,muted)
+			var u=s.heroes[n]
+			gauge(x+3,735,74,5,health(u),100,HP)
+			gauge(x+3,743,74,5,stamina(u),100,STAMINA)
+		var pair=strength(a)
+		text(527,663,"%s   %s"%[a.kind,a.mode],17,gold,265)
+		text(527,688,"兵力",15,white)
+		gauge(566,695,116,9,a.men,pair[0],HP)
+		text(690,688,"%d/%d"%[a.men,pair[0]],15)
+		text(527,711,"体力",15,white)
+		gauge(566,718,116,9,pair[1],100,STAMINA)
+		text(690,711,"%d/100"%pair[1],15)
+		text(527,737,"移动力 %d   士气 %d"%[s.points(a),a.morale],15)
+		text(527,762,"粮草 %d"%a.grain,15,muted)
 		if a.path and g.selected.size()==1:
 			var goal=s.cities.get(a.path.back())
-			center(734,765,(goal.title if goal else "行军")+" 余%d格"%a.path.size(),14,gold)
-		if g.selected.size()>1:center(734,765,"已选 %d 队"%g.selected.size(),15,gold)
+			center(734,769,(goal.title if goal else "行军")+" 余%d格"%a.path.size(),14,gold)
+		if g.selected.size()>1:center(734,769,"已选 %d 队"%g.selected.size(),15,gold)
 	else:
 		text(255,683,"三分归一",25,gold)
 		text(255,727,"占领全部据点。按 T 查看战局，Home 回本营。",17)
@@ -173,7 +210,7 @@ func bars():
 	var pages=maxi(1,ceili(units.size()/6.))
 	g.squad_page%=pages
 	if pages>1:button(923,661,154,"换队   %d / %d"%[g.squad_page+1,pages],"换队")
-	if g.selected:button(674,723,115,"补兵粮","补给",jade)
+	if g.selected:button(680,735,109,"补兵粮","补给",jade,true,31)
 	var ix=0
 	for a in units.slice(g.squad_page*6,g.squad_page*6+6):
 		button(817+ix%3*92,706+int(ix/3)*43,86,a.names[0],"队/"+str(a.id),blue if a.id in g.selected else pale)
@@ -184,14 +221,14 @@ func bars():
 	if s.timer>0 and not g.panel and not s.event:
 		box(430,598,580,42)
 		center(720,607,s.note,17,gold)
-func window(title):
+func window(title,extra=0):
 	draw_rect(Rect2(0,0,1440,810),Color(0.02,.06,.08,.46))
-	box(254,108,932,590,Color("101e26"))
-	draw_rect(Rect2(261,115,918,576),Color("544936"),false)
-	text(296,134,title,28,gold)
-	draw_line(Vector2(292,187),Vector2(1146,187),brass)
-	if not s.event and not s.state.ends:button(1048,133,96,"关闭")
-	if s.timer>0 and not s.event:center(720,654,s.note,16,gold)
+	box(254-extra,108,932+2*extra,590,Color("101e26"))
+	draw_rect(Rect2(261-extra,115,918+2*extra,576),Color("544936"),false)
+	text(296-extra,134,title,28,gold)
+	draw_line(Vector2(292-extra,187),Vector2(1146+extra,187),brass)
+	if not s.event and not s.state.ends:button(1048+extra,133,96,"关闭")
+	if not extra and s.timer>0 and not s.event:center(720,654,s.note,16,gold)
 func roster(c,y):
 	var count=maxi(1,ceili(c.pool.size()/12.))
 	g.pool_page%=count
@@ -321,17 +358,23 @@ func popup():
 			for i in mini(9,s.state.log.size()):text(306,204+i*47,s.state.log[i],17)
 		"武将","军情":
 			officer_book()
+func officer_places(enemy):
+	var places={}
+	for a in s.armies.values():
+		if (enemy and a.id==g.office) or (not enemy and a.side==s.player):
+			for n in a.names:places[n]=a.names[0]+"队"
+	if not enemy:
+		for c in s.cities.values():
+			if c.side!=s.player:continue
+			for n in c.pool:places[n]=c.title
+			for n in c.captives:places[n]=c.title+" · 囚"
+		for n in s.state.fallen:places[n]="—"
+	return places
 func officer_book():
 	var enemy=g.panel=="军情"
-	window("敌军将领" if enemy else "武将录")
-	var names=[]
-	if enemy:names=s.armies[g.office].names
-	else:
-		for a in s.armies.values():
-			if a.side==s.player:names.append_array(a.names)
-		for c in s.cities.values():
-			if c.side==s.player:names.append_array(c.pool+c.captives)
-		names.append_array(s.state.fallen)
+	window("敌军将领" if enemy else "武将录",112)
+	var places=officer_places(enemy)
+	var names=places.keys()
 	if names.is_empty():
 		center(720,380,"暂无武将",22,muted)
 		return
@@ -344,38 +387,48 @@ func officer_book():
 	var rows=names.slice(g.page*COUNT,(g.page+1)*COUNT)
 	if g.hero not in rows:g.hero=rows[0]
 	var h=s.heroes[g.hero]
-	text(478,143,"共 %d 人    ·    点击将领查看画像"%names.size(),16,muted)
-	box(290,210,196,396,Color("182d34"),Color("584f3c"))
-	portrait(g.hero,298,218,180)
-	center(388,410,g.hero,26,gold)
-	center(388,449,h.status,16,muted)
-	var stats=["武力","统率","智力","政治","魅力","忠诚","体力"]
-	var keys=["war","lead","wit","politics","charm","loyal","energy"]
-	for j in 3:
-		var y=490+j*36
-		text(304,y,stats[j],15,muted)
-		var v=int(h[keys[j]])
-		draw_rect(Rect2(345,y+8,81,5),pale)
-		draw_rect(Rect2(345,y+8,81*clampf(v/100.,0,1),5),gold)
-		center(451,y,v,16)
-	text(518,201,"武将",16,muted)
-	for j in 7:center(665+57*j,201,stats[j],16,muted)
-	center(1104,201,"状态",16,muted)
+	text(354,143,"共 %d 人    ·    点击将领查看画像"%names.size(),16,muted)
+	gauge(872,153,40,7,100,100,HP)
+	text(923,143,"健康",16)
+	gauge(1002,153,40,7,100,100,STAMINA)
+	text(1053,143,"体力",16)
+	box(178,210,202,396,Color("182d34"),Color("584f3c"))
+	portrait(g.hero,188,220,182)
+	center(279,413,g.hero,26,gold)
+	center(279,454,h.status+"   "+places[g.hero],16,muted)
+	for j in 2:
+		var y=495+j*48
+		var value=health(h) if j==0 else stamina(h)
+		text(194,y,["健康","体力"][j],16,white)
+		text(291,y,"%d / 100"%value,15,muted)
+		gauge(195,y+26,168,9,value,100,HP if j==0 else STAMINA)
+	var stats=["武力","统率","智力","政治","魅力","忠诚"]
+	var keys=["war","lead","wit","politics","charm","loyal"]
+	text(412,201,"武将",16,muted)
+	center(606,201,"健康 / 体力",16,muted)
+	for j in 6:center(711+52*j,201,stats[j],16,muted)
+	center(1047,201,"状态",16,muted)
+	center(1172,201,"所在城池 / 队伍",16,muted)
 	for i in rows.size():
 		var n=rows[i]
 		var u=s.heroes[n]
 		var y=231+i*48
-		var r=Rect2(505,y,643,46)
+		var r=Rect2(398,y,862,46)
 		buttons.append([r,"选像/"+n])
 		draw_rect(r,jade if n==g.hero else pale if r.has_point(g.mouse) else Color("182c35") if i%2==0 else Color("13242c"))
-		if n==g.hero:draw_rect(Rect2(505,y,3,46),gold)
-		portrait(n,516,y+4,38)
-		text(566,y+11,n,17,gold if n==g.hero else white)
-		for j in 7:
+		if n==g.hero:draw_rect(Rect2(398,y,3,46),gold)
+		portrait(n,409,y+4,38)
+		text(459,y+11,n,17,gold if n==g.hero else white)
+		gauge(533,y+10,109,8,health(u),100,HP)
+		gauge(533,y+29,109,8,stamina(u),100,STAMINA)
+		center(664,y+2,health(u),14)
+		center(664,y+21,stamina(u),14)
+		for j in 6:
 			var v=int(u[keys[j]])
-			center(665+57*j,y+11,v,17,gold if v>=90 else white)
-		center(1104,y+12,u.status,16,muted if u.status=="在役" else gold)
-	draw_line(Vector2(292,625),Vector2(1146,625),brass)
+			center(711+52*j,y+11,v,17,gold if v>=90 else white)
+		center(1047,y+12,u.status,16,muted if u.status=="在役" else gold)
+		center(1172,y+11,places[n],17,Color("96d8ef") if places[n].ends_with("队") else white)
+	draw_line(Vector2(180,625),Vector2(1258,625),brass)
 	button(513,640,119,"上一页","",pale,g.page>0)
 	center(720,647,"%d   /   %d"%[g.page+1,pages],18,gold)
 	button(808,640,119,"下一页","",pale,g.page+1<pages)
