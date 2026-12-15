@@ -1,0 +1,26 @@
+extends "res://game/sculpt.gd"
+# Multiple tilted crowns with a shaded underside and torn silhouettes.
+func make(cedar):
+	var rng=RandomNumberGenerator.new()
+	rng.seed=1234 if cedar else 4321
+	for branch in (10 if cedar else 12):
+		var angle=branch*2.399
+		var f=branch/11.
+		var size=.5*(1.-f*.75) if cedar else .236
+		var offset=Vector3(cos(angle),0,sin(angle))*(.016 if cedar else .29*(1.-f*.64))
+		var center=offset+Vector3.UP*(-.37+f*.88 if cedar else -.25+f*.53)
+		var a=center+Vector3.UP*(.33 if cedar else .21)
+		var b=center-Vector3.UP*.13
+		var tips=[]
+		for j in 10:
+			var u=TAU*j/10+angle
+			var radius=size*rng.randf_range(.62,1.14)
+			tips.append(center+Vector3(cos(u)*radius,rng.randf_range(-.065,.044),sin(u)*radius))
+		for j in 10:
+			var col=Color.WHITE.darkened(rng.randf_range(.0,.25)+(1.-f)*.21)
+			var p=tips[j]
+			var q=tips[j-1]
+			var mid=(p+q)*.5
+			quad(p,q,a,a,col)
+			quad(q,p,b,b,col.darkened(.37))
+	return mesh()

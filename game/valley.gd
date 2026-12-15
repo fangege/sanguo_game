@@ -47,9 +47,20 @@ func land():
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
 	var node=MeshInstance3D.new()
 	node.mesh=mesh
-	var mat=StandardMaterial3D.new()
-	mat.albedo_texture=load("res://art/basin.jpg")
-	mat.cull_mode=BaseMaterial3D.CULL_DISABLED
+	var mat=ShaderMaterial.new()
+	mat.shader=load("res://game/earth.gdshader")
+	mat.set_shader_parameter("ground_map",load("res://art/basin.jpg"))
+	var detail=Image.create(256,256,false,Image.FORMAT_RGB8)
+	var noise=FastNoiseLite.new()
+	noise.frequency=.037
+	noise.fractal_octaves=5
+	var cloud=noise.get_seamless_image(256,256,false,false,.2)
+	for j in 256:
+		for i in 256:
+			detail.set_pixel(i,j,Color(cloud.get_pixel(i,j).r,cloud.get_pixel(j,255-i).r,cloud.get_pixel((i+96)%256,(j+71)%256).r))
+	detail.generate_mipmaps()
+	var noise_tex=ImageTexture.create_from_image(detail)
+	mat.set_shader_parameter("detail_map",noise_tex)
 	node.material_override=mat
 	add_child(node)
 	var water=MeshInstance3D.new()
@@ -61,20 +72,28 @@ func land():
 	water.position=Vector3(715,-.05,382)
 	var m=ShaderMaterial.new()
 	m.shader=load("res://game/water.gdshader")
+	var depth=PackedByteArray()
+	for h in height:depth.append(clampi(roundi(h*63.75+127.5),0,255))
+	m.set_shader_parameter("bottom",ImageTexture.create_from_image(Image.create_from_data(648,352,false,Image.FORMAT_R8,depth)))
+	m.set_shader_parameter("detail_map",noise_tex)
 	water.material_override=m
 	add_child(water)
 func part(p,size,col,kind="box",rot=0.0):
 	var key=[col,kind]
 	if not batches.has(key):batches[key]=[]
 	batches[key].append(Transform3D(Basis(Vector3.UP,rot).scaled_local(size),p))
+var crowns={}
 func flush(parent):
 	for k in batches:
 		var mesh
 		if k[1]=="box":mesh=BoxMesh.new()
-		elif k[1] in ["stone","leaf"]:
+		elif k[1] in ["pine","leaf"]:
+			if not crowns.has(k[1]):crowns[k[1]]=preload("res://game/grove.gd").new().make(k[1]=="pine")
+			mesh=crowns[k[1]]
+		elif k[1]=="stone":
 			mesh=SphereMesh.new()
-			mesh.radial_segments=10 if k[1]=="leaf" else 7
-			mesh.rings=5 if k[1]=="leaf" else 3
+			mesh.radial_segments=11
+			mesh.rings=6
 			mesh.height=1
 		else:
 			mesh=CylinderMesh.new()
@@ -82,14 +101,13 @@ func flush(parent):
 			mesh.top_radius=.42
 			mesh.radial_segments=8
 		var mat
-		if k[1]=="leaf":
+		if k[1] in ["pine","leaf"]:
 			mat=ShaderMaterial.new()
 			mat.shader=load("res://game/wind.gdshader")
 			mat.set_shader_parameter("tint",Color(k[0]))
 		else:
 			mat=StandardMaterial3D.new()
 			mat.albedo_color=Color(k[0])
-		mesh.material=mat
 		var mm=MultiMesh.new()
 		mm.transform_format=MultiMesh.TRANSFORM_3D
 		mm.mesh=mesh
@@ -97,6 +115,7 @@ func flush(parent):
 		for j in mm.instance_count:mm.set_instance_transform(j,batches[k][j])
 		var mi=MultiMeshInstance3D.new()
 		mi.multimesh=mm
+		mi.material_override=mat
 		parent.add_child(mi)
 	batches.clear()
 const CHUNK=96
@@ -189,10 +208,26 @@ func stream():
 		active[key]=group
 		towns.add_child(group)
 		for i in zones[key]:
-			if i in sim.cities and not mount_city(group,sim.cities[i]):build_city(sim.cities[i])
+			if i in sim.cities and not mount_city(group,sim.cities[i]):build_city(sim.cities[i],group)
 			if i in sim.state.buildings:facility(place(i),sim.state.buildings[i])
 		forests(key,group,span>2)
+func staging_area(b):
+	# A formation deployed at a city stands nine units to either side.
+	var tile=chunk(b)
+	for x in range(tile.x-1,tile.x+2):
+		for z in range(tile.y-1,tile.y+2):
+			for p in muster.get(Vector2i(x,z),[]):
+				var d=(b-p).abs()
+				if d.x<13.8 and d.y<9.5:return true
+	return false
+var muster={}
 func forests(key,group,far_zone):
+	if muster.is_empty():
+		for i in sim.cities:
+			var p=sim.point(i)
+			var k=chunk(p)
+			if not muster.has(k):muster[k]=[]
+			muster[k].append(p)
 	rng.seed=319+key.x+key.y*100
 	for i in zones[key]:
 		var t=sim.cells[i]
@@ -213,24 +248,20 @@ func forests(key,group,far_zone):
 			var road=false
 			for other in sim.links[i]:
 				if sim.roads.has(sim.edge(i,other)) and Geometry2D.get_closest_point_to_segment(b,a,sim.point(other)).distance_to(b)<2.4:road=true
-			if road:continue
+			if road or staging_area(b):continue
 			var f=rng.randf_range(.65,1.35)
 			if far_zone:
 				part(p+Vector3.UP*1.6*f,Vector3(2.4,3.8,2.4)*f,"305b34","leaf")
 				continue
-			if to_city<28 or (a.y>332 and j%3==0) or (a.y<270 and a.x<500):
-				part(p+Vector3.UP*.62*f,Vector3(.14,1.58,.14)*f,"58402d","trunk")
-				for u in 6:
-					var offset=Vector3(.44*sin(u*2.4),1.12+u*.15,.44*cos(u*2.4))
-					part(p+offset*f,Vector3(1.17,1.24,1.14)*f,["214535","2d5b42","45663c","567944","668646","7d984c"][u],"leaf",u)
-				continue
-			if p.y>6 or j%11==0:
+			if p.y>8 or j%13==0:
 				part(p,Vector3(2.7,1.33,2.1)*f,["888371","756b59","a39a80"][j%3],"stone",j)
 				continue
-			part(p+Vector3.UP*.97*f,Vector3(.25,2.43,.25)*f,"58402d","trunk")
-			for u in 4:
-				var w=2.62-u*.39
-				part(p+Vector3.UP*(1.52+.56*u)*f,Vector3(w,1.34-u*.06,w*.93)*f,["1f4a33","305b34","466c36","5c7a3b","92843b"][(i+j)%4],"leaf",j+u)
+			var pine=p.y>4.5 or (a.y<300 and j%4!=0) or j%5==1
+			part(p+Vector3.UP*.68*f,Vector3(.18,1.76,.18)*f,"59422d","trunk")
+			if pine:
+				part(p+Vector3.UP*2.03*f,Vector3(2.28,3.55,2.28)*f,["28513c","345e48","38564a"][j%3],"pine",j)
+			else:
+				part(p+Vector3.UP*1.92*f,Vector3(2.9,2.62,2.88)*f,["557c36","8d9638","60843b","456e40","356644","bb7432" if i%7==0 else "809442"][(i+j)%6],"leaf",j)
 	flush(group)
 func house(p,s,stories,side):
 	var tint=sim.map.strategy.factions.get(side,"#897352")
@@ -248,27 +279,46 @@ func house(p,s,stories,side):
 		part(a+Vector3.UP*2.4*s,Vector3(2.96,.12,.25)*s,"e3ae57")
 	part(p+Vector3(1.42,1.5,1.24)*s,Vector3(.09,3,.09)*s,"513320")
 	part(p+Vector3(1.89,2.53,1.24)*s,Vector3(.91,.83,.11)*s,tint)
-func build_city(c):
-	var p=place(c.p)
-	var r=2.9+c.level*.63
+var architecture={}
+var local_lod={}
+func facing(c):
+	var origin=sim.point(c.p)
+	var best=INF
+	var bearing=0.
 	if c.type=="port":
-		for i in 13:part(p+Vector3(0,.25,i*.43),Vector3(5,.5,.39),"926440")
-		house(p,1,1,c.side)
+		for j in 48:
+			var yaw=j*TAU/48
+			var dir=Vector2(sin(yaw),cos(yaw))
+			var score=0.
+			for k in [6,8,10,12,14]:
+				score+=clampf(ground(origin+dir*k),-2,2)
+			if score<best:
+				best=score
+				bearing=yaw
 	else:
-		for d in [-1,1]:
-			var h=1.8+c.level*.3
-			for z in [-1,1]:
-				part(p+Vector3(d*(r*.5+.58),h*.5-.52,z*r),Vector3(r-1,h+1,.81),"918774")
-				for k in 6:part(p+Vector3(d*(1.35+k*(r-1.4)/5),h+.21,z*r),Vector3(.38,.56,.71),"b4a489")
-			part(p+Vector3(d*r,h*.5-.53,0),Vector3(.78,h+1,r*2),"827969")
-			part(p+Vector3(0,h-.28,r*d),Vector3(2.58,.68,1),"ac9873")
-			house(p+Vector3(0,h,r*d),.69,1,c.side)
-			if c.level>=3:
-				for z in [-1,1]:house(p+Vector3(d*r,h,z*r),.58,1,c.side)
-		house(p+Vector3.UP*.06,1.09+c.level*.14,1+int(c.level/2),c.side)
-		for j in c.level*2:
-			var offset=Vector2(1,0).rotated(j*2.4)*(r+1.4)
-			house(at(sim.point(c.p)+offset),.44,1,c.side)
+		for i in sim.links[c.p]:
+			if not sim.roads.has(sim.edge(i,c.p)):continue
+			var d=sim.point(i)-origin
+			var yaw=atan2(d.x,d.y)
+			if absf(yaw)<best:best=absf(yaw);bearing=yaw
+	return bearing
+func build_city(c,parent):
+	var style=1 if sim.point(c.p).y>360 else 2 if sim.point(c.p).x<480 else 0
+	var pivot=Node3D.new()
+	parent.add_child(pivot)
+	pivot.position=place(c.p)
+	pivot.rotation.y=facing(c)
+	var models=[pivot]
+	for near in [true,false]:
+		var key=[c.type,c.level,style,near]
+		if not architecture.has(key):
+			architecture[key]=preload("res://game/citadel.gd").new().make(c.type,c.level,style,near)
+		var node=MeshInstance3D.new()
+		node.mesh=architecture[key]
+		pivot.add_child(node)
+		models.append(node)
+	local_lod[c.id]=models
+	var r=3.45+.53*c.level
 	for j in c.built.size():
 		var q=sim.point(c.p)+Vector2(1,0).rotated(j*1.04)*(r+2.5)
 		facility(at(q),c.built[j])
@@ -301,7 +351,8 @@ func build(s):
 	sun.shadow_enabled=true
 	sun.shadow_bias=.035
 	sun.shadow_normal_bias=.5
-	sun.directional_shadow_max_distance=123
+	sun.directional_shadow_max_distance=112
+	sun.shadow_normal_bias=.34
 	var we=WorldEnvironment.new()
 	we.environment=env
 	env.background_mode=Environment.BG_COLOR
@@ -329,6 +380,13 @@ func sea_point(a):
 	return nearest
 func update(t,eye):
 	stream()
+	for id in local_lod.keys():
+		var pair=local_lod[id]
+		if not is_instance_valid(pair[0]):
+			local_lod.erase(id)
+			continue
+		pair[1].visible=eye.distance_to(pair[0].global_position)<72.
+		pair[2].visible=not pair[1].visible
 	for id in landmarks.keys():
 		var nodes=landmarks[id]
 		if not is_instance_valid(nodes[0]):
@@ -340,10 +398,10 @@ func update(t,eye):
 	var light=sin((sim.state.day+sim.state.clock/sim.cfg.initial.daySeconds)*.785+1.2)
 	life.step(t)
 	sun.light_color=Color("9caede").lerp(Color("ffefd1"),(light+1)*.5)
-	sun.light_energy=.33+light*.235
+	sun.light_energy=.65+light*.29
 	sun.rotation_degrees.x=-39-light*18
-	env.ambient_light_energy=.32+light*.055
-	env.fog_density=(.005 if sim.state.weather=="雾" else .0017)*minf(1,70/maxf(eye.y,1))
+	env.ambient_light_energy=.47+light*.055
+	env.fog_density=(.004 if sim.state.weather=="雾" else .0011)*minf(1,70/maxf(eye.y,1))
 	for uid in mounts.keys():
 		if not sim.armies.has(uid) or mounts[uid].get_meta("group")!=sim.armies[uid].names:
 			mounts[uid].free()

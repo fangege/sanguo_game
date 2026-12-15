@@ -253,7 +253,7 @@ func tags():
 	for a in s.armies.values():
 		if s.stationed(a):continue
 		var xy=g.unit_xy(a)
-		xy.y-=clampf(3200/g.distance,23,105)
+		xy.y-=clampf(3200/g.distance,23,260)
 		tag(xy,a.names[0]+"  "+str(a.men),team(a.side),a.id)
 	var posted={}
 	for a in s.my_units():

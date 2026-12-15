@@ -1,4 +1,5 @@
 shader_type spatial;
+render_mode cull_disabled;
 uniform vec4 tint : source_color;
 varying vec3 local;
 float speckle(vec3 p){
@@ -9,14 +10,14 @@ float speckle(vec3 p){
 void vertex(){
  float phase=MODEL_MATRIX[3].x*.9+MODEL_MATRIX[3].z;
  float r=speckle(floor(VERTEX*31.+.5)+floor(phase));
- VERTEX*=.81+.39*r;
- VERTEX.x+=.052*(VERTEX.y+.63)*sin(TIME*1.8+phase*.4);
+ VERTEX*=.93+.14*r;
+ VERTEX.x+=(.04*sin(TIME*1.6+phase*.4)+.011*sin(TIME*3.1+phase))*(VERTEX.y+.65);
  local=VERTEX;
 }
 void fragment(){
- float leaves=speckle(floor(local*46.));
+ float leaves=speckle(floor(local*66.));
  float cluster=speckle(floor(local*16.));
- ALBEDO=tint.rgb*(.7+.56*local.y+.35*cluster+.29*leaves);
- NORMAL=normalize(NORMAL+vec3(leaves-.5,cluster-.5,0.)*.4);
- ROUGHNESS=.93;
+ ALBEDO=tint.rgb*COLOR.r*(1.16+.42*local.y+.3*cluster+.32*leaves);
+ NORMAL=normalize(NORMAL+vec3(leaves-.5,cluster-.5,0.)*.28);
+ ROUGHNESS=.96;
 }

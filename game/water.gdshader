@@ -1,12 +1,23 @@
 shader_type spatial;
+uniform sampler2D bottom : filter_linear;
+uniform sampler2D detail_map : filter_linear_mipmap,repeat_enable;
+varying vec2 world_xz;
 void vertex(){
- VERTEX.y+=0.09*sin(VERTEX.x*0.7-TIME*2.0+VERTEX.z)+0.06*cos(VERTEX.z*1.7-TIME);
+ world_xz=(MODEL_MATRIX*vec4(VERTEX,1.)).xz;
+ VERTEX.y+=.038*sin(world_xz.x*.87+world_xz.y*1.5-TIME*1.48)+.018*cos(world_xz.y*2.8-TIME);
 }
 void fragment(){
- vec2 p=UV*vec2(1360.0,806.0);
- float a=sin(p.y*3.0+sin(p.x*0.4-TIME*1.9)+cos(p.x*0.73+p.y+TIME));
- float b=sin(p.x*0.7-TIME*2.8+p.y*2.5);
- ALBEDO=mix(vec3(0.023,0.224,0.245),vec3(0.13,0.47,0.48),a*.17+b*.1+.5)+vec3(.24)*smoothstep(1.87,2.,a+b);
- ROUGHNESS=.25;
- NORMAL=normalize(NORMAL+vec3(.09*b,.05*a,.04*b));
+ vec2 p=world_xz;
+ float bed=texture(bottom,((p+vec2(13.5))/2.25+.5)/vec2(648.,352.)).r;
+ float shallows=smoothstep(.15,.55,bed);
+ vec2 a=texture(detail_map,p*vec2(.055,.19)-vec2(TIME*.032,.0)).rg;
+ vec2 b=texture(detail_map,p.yx*vec2(.27,.064)+vec2(TIME*.022,-TIME*.05)).gb;
+ float wave=(a.x+b.y)*.5;
+ float glint=smoothstep(.68,.77,wave);
+ float foam=smoothstep(.445,.51,bed+.033*(wave-.5)+.011*sin(TIME*1.65+p.y*2.+a.x*6.));
+ vec3 deep=vec3(.022,.137,.172);
+ vec3 pale=vec3(.105,.375,.327);
+ ALBEDO=mix(deep,pale,shallows*.86+wave*.21)+vec3(.44,.55,.49)*(glint*.49+foam*(.27+.54*a.y));
+ NORMAL=normalize(NORMAL+vec3(a.x-b.y,b.x-a.y,b.y-a.x)*.24);
+ ROUGHNESS=.33;
 }
