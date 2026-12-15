@@ -4,7 +4,8 @@ var buttons=[]
 const orders=Rect2(16,80,226,325)
 var mapbox=Rect2(12,663,215,139)
 var font=load("res://art/text.otf")
-var faces=preload("res://art/faces.png")
+var sheets=[preload("res://art/shu.png"),preload("res://art/wu.png"),preload("res://art/wei.png"),preload("res://art/faces.png")]
+var portraits=JSON.parse_string(FileAccess.get_file_as_string("res://data/portraits.json"))
 
 const ink=Color("101f26f5")
 const brass=Color("9e8252")
@@ -32,14 +33,16 @@ func button(x,y,w,caption,key="",color=pale,enabled=true,h=38):
 	box(x,y,w,h,color.lightened(.13) if hot and enabled else color if enabled else Color("283238"),gold if hot and enabled else brass if enabled else Color("475153"))
 	center(x+w/2,y+(h-21)/2,caption,17,white if enabled else Color("7f9093"))
 func portrait(n,x,y,d):
-	var k=["张郃","徐晃","王平","吴懿"].find(n)
 	box(x-2,y-2,d+4,d+4,Color("243d46"))
-	if k>=0:
-		var a=faces.get_width()/2.0
-		draw_texture_rect_region(faces,Rect2(x,y,d,d),Rect2(k%2*a+4,int(k/2)*a+4,a-8,a-8))
-	else:
-		draw_circle(Vector2(x+d*.5,y+d*.5),d*.41,brass,false,2)
-		center(x+d/2,y+d*.23,n[0],int(d*.42),gold)
+	if not portraits.has(n):
+		center(x+d/2,y+d*.23,n.left(1),int(d*.42),gold)
+		return
+	var entry=portraits[n]
+	var sheet=sheets[int(entry[0])]
+	var cols=2 if int(entry[0])==3 else 6
+	var k=int(entry[1])
+	var a=sheet.get_width()/float(cols)
+	draw_texture_rect_region(sheet,Rect2(x,y,d,d),Rect2(k%cols*a+4,int(k/cols)*a+4,a-8,a-8))
 func mini_xy(p):return mapbox.position+chart(p)/atlas.size*mapbox.size
 func team(side):return blue if side=="wei" else red if side=="shu" else jade
 func mini_map():
@@ -145,14 +148,23 @@ func bars():
 	mini_map()
 	if g.selected and g.selected[0] in s.armies:
 		var a=s.armies[g.selected[0]]
-		portrait(a.names[0],249,680,107)
-		text(380,673,"   ".join(a.names),23,gold)
-		text(380,714,"%s  %d 兵  %s  移动力 %d"%[a.kind,a.men,a.mode,s.points(a)],17)
-		text(380,752,"士气 %d    粮草 %d    体力 %d"%[a.morale,a.grain,s.heroes[a.names[0]].energy],16,muted)
+		for i in a.names.size():
+			var x=246+91*i
+			var n=a.names[i]
+			var rect=Rect2(x-3,668,86,120)
+			buttons.append([rect,"画像/"+n])
+			var hot=rect.has_point(g.mouse)
+			box(x-3,669,86,116,Color("364338") if hot else Color("182e36"),gold if hot or i==0 else pale)
+			portrait(n,x,672,80)
+			center(x+40,758,n,17,gold if i==0 or hot else white)
+		text(531,670,"%s   %d 兵   %s"%[a.kind,a.men,a.mode],18,gold)
+		text(531,704,"移动力 %d     士气 %d"%[s.points(a),a.morale],16)
+		text(531,733,"粮草 %d"%a.grain,16,muted)
+		text(531,760,"体力 %d"%s.heroes[a.names[0]].energy,16,muted)
 		if a.path and g.selected.size()==1:
 			var goal=s.cities.get(a.path.back())
-			text(622,676,(goal.title if goal else "行军")+"  ·  余 %d 格"%a.path.size(),16,gold)
-		if g.selected.size()>1:text(694,676,"已选 %d 队"%g.selected.size(),18,gold)
+			center(734,765,(goal.title if goal else "行军")+" 余%d格"%a.path.size(),14,gold)
+		if g.selected.size()>1:center(734,765,"已选 %d 队"%g.selected.size(),15,gold)
 	else:
 		text(255,683,"三分归一",25,gold)
 		text(255,727,"占领全部据点。按 T 查看战局，Home 回本营。",17)
@@ -308,22 +320,65 @@ func popup():
 			window("军报    ·    最近军情")
 			for i in mini(9,s.state.log.size()):text(306,204+i*47,s.state.log[i],17)
 		"武将","军情":
-			window("武将录    ·    武力 / 统率 / 智力 / 政治 / 魅力 / 忠诚 / 体力")
-			var list=[]
-			if g.panel=="军情":list=s.armies[g.office].names
-			else:
-				for a in s.armies.values():
-					if a.side==s.player:list.append_array(a.names)
-				for c in s.cities.values():
-					if c.side==s.player:list.append_array(c.pool+c.captives)
-				list.append_array(s.state.fallen)
-			if list.size()>24:
-				button(754,137,110,"上一页","",pale,g.page>0)
-				button(879,137,110,"下一页","",pale,(g.page+1)*24<list.size())
-				list=list.slice(g.page*24,g.page*24+24)
-			for i in mini(24,list.size()):
-				var u=s.heroes[list[i]]
-				text(291+440*int(i/12),208+i%12*36,"%s   %d  %d  %d  %d  %d  %d  %d   %s"%[list[i],u.war,u.lead,u.wit,u.politics,u.charm,u.loyal,u.energy,u.status],16,white if u.status=="在役" else gold)
+			officer_book()
+func officer_book():
+	var enemy=g.panel=="军情"
+	window("敌军将领" if enemy else "武将录")
+	var names=[]
+	if enemy:names=s.armies[g.office].names
+	else:
+		for a in s.armies.values():
+			if a.side==s.player:names.append_array(a.names)
+		for c in s.cities.values():
+			if c.side==s.player:names.append_array(c.pool+c.captives)
+		names.append_array(s.state.fallen)
+	if names.is_empty():
+		center(720,380,"暂无武将",22,muted)
+		return
+	const COUNT=8
+	var pages=ceili(names.size()/float(COUNT))
+	if g.seek_hero:
+		g.page=maxi(0,int(names.find(g.hero)/COUNT))
+		g.seek_hero=false
+	g.page=clampi(g.page,0,pages-1)
+	var rows=names.slice(g.page*COUNT,(g.page+1)*COUNT)
+	if g.hero not in rows:g.hero=rows[0]
+	var h=s.heroes[g.hero]
+	text(478,143,"共 %d 人    ·    点击将领查看画像"%names.size(),16,muted)
+	box(290,210,196,396,Color("182d34"),Color("584f3c"))
+	portrait(g.hero,298,218,180)
+	center(388,410,g.hero,26,gold)
+	center(388,449,h.status,16,muted)
+	var stats=["武力","统率","智力","政治","魅力","忠诚","体力"]
+	var keys=["war","lead","wit","politics","charm","loyal","energy"]
+	for j in 3:
+		var y=490+j*36
+		text(304,y,stats[j],15,muted)
+		var v=int(h[keys[j]])
+		draw_rect(Rect2(345,y+8,81,5),pale)
+		draw_rect(Rect2(345,y+8,81*clampf(v/100.,0,1),5),gold)
+		center(451,y,v,16)
+	text(518,201,"武将",16,muted)
+	for j in 7:center(665+57*j,201,stats[j],16,muted)
+	center(1104,201,"状态",16,muted)
+	for i in rows.size():
+		var n=rows[i]
+		var u=s.heroes[n]
+		var y=231+i*48
+		var r=Rect2(505,y,643,46)
+		buttons.append([r,"选像/"+n])
+		draw_rect(r,jade if n==g.hero else pale if r.has_point(g.mouse) else Color("182c35") if i%2==0 else Color("13242c"))
+		if n==g.hero:draw_rect(Rect2(505,y,3,46),gold)
+		portrait(n,516,y+4,38)
+		text(566,y+11,n,17,gold if n==g.hero else white)
+		for j in 7:
+			var v=int(u[keys[j]])
+			center(665+57*j,y+11,v,17,gold if v>=90 else white)
+		center(1104,y+12,u.status,16,muted if u.status=="在役" else gold)
+	draw_line(Vector2(292,625),Vector2(1146,625),brass)
+	button(513,640,119,"上一页","",pale,g.page>0)
+	center(720,647,"%d   /   %d"%[g.page+1,pages],18,gold)
+	button(808,640,119,"下一页","",pale,g.page+1<pages)
 func _draw():
 	if g==null:return
 	s=g.sim

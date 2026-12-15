@@ -31,6 +31,32 @@ func run(g):
 		assert(s.player==side and g.panel=="" and s.armies[0].side==side)
 		await draw(g)
 		assert(g.labels.has(10000+s.home()))
+		var slots=[]
+		for n in s.heroes:
+			var slot=g.hud.portraits[n]
+			assert(slot not in slots and int(slot[1])<(4 if slot[0]==3 else 36))
+			slots.append(slot)
+		assert(slots.size()==110)
+		click(g,Vector2(368,710))
+		await draw(g)
+		assert(g.panel=="武将" and g.hero==s.armies[0].names[1])
+		click(g,Vector2(610,252))
+		await draw(g)
+		assert(g.hero==s.armies[0].names[0])
+		click(g,Vector2(850,657))
+		await draw(g)
+		assert(g.page==1 and g.hero not in s.armies[0].names)
+		click(g,Vector2(565,657))
+		await draw(g)
+		assert(g.page==0 and g.hero==s.armies[0].names[0])
+		key(g,KEY_ESCAPE)
+		await draw(g)
+		key(g,KEY_TAB)
+		await draw(g)
+		assert(g.panel=="武将" and g.page==0)
+		key(g,KEY_ESCAPE)
+		await draw(g)
+		print("PASS portraits ",side," 110 unique slots, roster, team and footer clicks")
 		for z in [25,90]:
 			g.distance=z
 			g.zoom=z

@@ -36,6 +36,8 @@ var office=-1
 var chosen=""
 var selected_build=-1
 var page=0
+var hero=""
+var seek_hero=false
 func _ready():
 	tests=OS.is_debug_build() and "--test" in OS.get_cmdline_user_args()
 	preview=OS.has_feature("web")
@@ -67,6 +69,8 @@ func location(a):
 	return q
 func begin(side):
 	before_map={}
+	hero=""
+	seek_hero=false
 	sim.reset(side)
 	squad_page=0
 	selected=[0]
@@ -263,7 +267,7 @@ func _input(e):
 			KEY_F9:action("读取")
 			KEY_H:leave_map();hidden=not hidden
 			KEY_S:action("停止")
-			KEY_TAB:page=0;panel="武将"
+			KEY_TAB:action("武将")
 			KEY_F:leave_map();yaw=0.0;focus=sim.point(sim.by_id[sim.cfg.starts[sim.player].port]);zoom=52;follow=false
 			KEY_N:leave_map();yaw=0.0
 			KEY_G:action("切图")
@@ -357,7 +361,15 @@ func action(key):
 		return
 	if key=="上一页":page=maxi(page-1,0);return
 	if key=="下一页":page+=1;return
-	if key=="武将":page=0
+	if key.begins_with("选像/"):
+		hero=key.get_slice("/",1)
+		return
+	if key=="武将" or key.begins_with("画像/"):
+		hero=key.get_slice("/",1) if key!="武将" else ""
+		seek_hero=hero!=""
+		page=0
+		panel="武将"
+		return
 	if key.begins_with("敌情/"):
 		office=int(key.substr(3))
 		panel="军情"
@@ -565,15 +577,17 @@ func replay():
 	var f=demo
 	t=f*.1
 	if f==0:
-		begin("wei")
-		sim.rng.seed=228
+		begin("wu")
 		sim.timer=0
-	if f==2:turns.start(self)
-	if f>=2 and f<12:turns.advance(self,.2)
-	if f==12:turns.open_agenda(self,3)
-	if f==16:turns.jump(self,0)
-	if f==20:turns.start(self)
-	if f>=20 and f<32:turns.advance(self,.14)
+	if f==6:action("画像/周瑜")
+	if f==11:action("选像/孙策")
+	if f==15:action("下一页")
+	if f==19:action("上一页")
+	if f==22:action("关闭")
+	if f==25:
+		begin("shu")
+		sim.timer=0
+	if f==29:action("画像/赵云")
 	if f>=32:
 		demo=-1
 		return
