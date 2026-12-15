@@ -24,6 +24,46 @@ func run(g):
 	await g.get_tree().process_frame
 	print("Controls ",g.labels.keys(),g.hud.buttons.size())
 	assert(g.labels.has(1000+s.home()))
+	var original=[g.focus,g.zoom,g.yaw,g.pitch]
+	g.focus=Vector2(121,37)
+	g.zoom=39
+	g.yaw=1.2
+	g.pitch=.62
+	var local=[g.focus,g.zoom,g.yaw,g.pitch]
+	var button=Vector2(1365,758)
+	click(g,button)
+	assert(g.before_map and g.zoom==422 and not g.follow)
+	g.camera(1)
+	g.hud.queue_redraw()
+	await g.get_tree().process_frame
+	await g.get_tree().process_frame
+	click(g,button)
+	assert(g.before_map.is_empty() and [g.focus,g.zoom,g.yaw,g.pitch]==local)
+	key(g,KEY_M)
+	g.slide(Vector2(6,3))
+	key(g,KEY_M)
+	assert([g.focus,g.zoom,g.yaw,g.pitch]==local)
+	g.follow=true
+	g.selected=[0]
+	key(g,KEY_M)
+	key(g,KEY_ESCAPE)
+	assert(g.follow and g.selected==[0] and g.before_map.is_empty())
+	g.follow=false
+	key(g,KEY_M)
+	click(g,Vector2(730,420),MOUSE_BUTTON_WHEEL_UP)
+	assert([g.focus,g.zoom,g.yaw,g.pitch]==local)
+	key(g,KEY_M)
+	click(g,Vector2(110,700))
+	assert(g.before_map.is_empty() and g.zoom==39 and g.focus!=local[0])
+	g.focus=original[0]
+	g.zoom=original[1]
+	g.yaw=original[2]
+	g.pitch=original[3]
+	g.camera(1)
+	g.hud.queue_redraw()
+	await g.get_tree().process_frame
+	await g.get_tree().process_frame
+	print("PASS overview button, keyboard, Esc, follow, scroll and minimap")
 	click(g,g.labels[1000+s.home()].get_center())
 	assert(g.panel=="城池")
 	g.hud.queue_redraw()

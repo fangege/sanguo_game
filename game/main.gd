@@ -29,6 +29,7 @@ var demo_clock=0.0
 var tests=false
 var hover=-1
 var follow=false
+var before_map={}
 var labels={}
 var office=-1
 var chosen=""
@@ -124,7 +125,10 @@ func choose(pos,shift=false,twice=false):
 		if id in selected and shift:selected.erase(id)
 		elif id not in selected:selected.append(id)
 		follow=twice
-		if twice:focus=location(a)
+		if twice:
+			leave_map()
+			focus=location(a)
+			follow=true
 	elif not shift:selected=[]
 func order(pos,shift=false,merge=false):
 	if selected.is_empty():
@@ -147,7 +151,28 @@ func order(pos,shift=false,merge=false):
 	if p<0:return
 	for k in selected.duplicate():
 		if k!=target and k in sim.armies:sim.command(sim.armies[k],p,shift,mode,target)
+func leave_map():
+	if before_map.is_empty():return
+	focus=before_map.focus
+	zoom=before_map.zoom
+	yaw=before_map.yaw
+	pitch=before_map.pitch
+	follow=before_map.tracked>=0 and not selected.is_empty() and selected[0]==before_map.tracked and selected[0] in sim.armies
+	before_map={}
+func toggle_map():
+	if not before_map.is_empty():
+		leave_map()
+		return
+	before_map={focus=focus,zoom=zoom,yaw=yaw,pitch=pitch,tracked=selected[0] if follow and selected else -1}
+	focus=Vector2(184,135)
+	zoom=422
+	yaw=0
+	pitch=1.5
+	follow=false
 func zoom_in(factor):
+	if before_map:
+		if factor<1:leave_map()
+		return
 	zoom=clampf(zoom*factor,12,422)
 func slide(v):
 	follow=false
@@ -159,6 +184,7 @@ func _input(e):
 		if sim.event:return
 		if e.keycode==KEY_ESCAPE:
 			if panel!="":panel=""
+			elif before_map:leave_map()
 			elif hidden:hidden=false
 			else:selected=[]
 			return
@@ -174,8 +200,8 @@ func _input(e):
 			KEY_H:hidden=not hidden
 			KEY_S:action("停止")
 			KEY_TAB:page=0;panel="武将"
-			KEY_F:focus=Vector2(275,125);zoom=52;follow=false
-			KEY_HOME:focus=sim.point(sim.home());zoom=52;follow=false
+			KEY_F:leave_map();focus=Vector2(275,125);zoom=52;follow=false
+			KEY_HOME:leave_map();focus=sim.point(sim.home());zoom=52;follow=false
 			KEY_M:action("全图")
 			KEY_R:panel="重开"
 	if e is InputEventMouseMotion and middle and panel=="" and not sim.event:
@@ -206,7 +232,7 @@ func _input(e):
 	if panel!="" or sim.event or sim.state.ends!="":return
 	if not hidden and hud.mapbox.has_point(mouse):
 		var pos=(mouse-hud.mapbox.position)/hud.mapbox.size*Vector2(388,253)-Vector2(8,9)
-		if e.button_index==MOUSE_BUTTON_LEFT:focus=pos;follow=false
+		if e.button_index==MOUSE_BUTTON_LEFT:leave_map();focus=pos;follow=false
 		elif e.button_index==MOUSE_BUTTON_RIGHT:
 			for k in selected:
 				if k in sim.armies:sim.command(sim.armies[k],sim.nearest(pos),e.shift_pressed)
@@ -244,6 +270,7 @@ func action(key):
 			else:sim.msg("每支队伍最多三名主将")
 		return
 	if key.begins_with("队/"):
+		leave_map()
 		selected=[int(key.substr(2))]
 		focus=location(sim.armies[selected[0]])
 		follow=true
@@ -254,6 +281,7 @@ func action(key):
 		"关闭":panel=""
 		"重开","帮助","军报","武将","设施","建设","出征","城池","编制":panel=key
 		"重新出征":
+			before_map={}
 			sim.reset()
 			selected=[0]
 			panel=""
@@ -263,11 +291,13 @@ func action(key):
 			yaw=3.4
 			pitch=.84
 			follow=false
-		"全图":focus=Vector2(184,135);zoom=422;yaw=0;pitch=1.5;follow=false
-		"汉中":panel="";focus=sim.point(sim.home());zoom=52;pitch=.84;yaw=3.4;follow=false
+		"全图":toggle_map()
+		"汉中":leave_map();panel="";focus=sim.point(sim.home());zoom=52;pitch=.84;yaw=3.4;follow=false
 		"保存":sim.msg("已保存当前战役" if sim.save_game() else "无法写入存档")
 		"读取":
 			if sim.load_game():
+				leave_map()
+				follow=false
 				panel=""
 				selected=[]
 				sim.msg("已恢复战役")
@@ -291,6 +321,7 @@ func action(key):
 					if key=="驻扎":a.camp=true;a.mode="扎营"
 		"造船","启航":
 			if sim.port_action(c,key,selected) and key=="启航":
+				leave_map()
 				panel=""
 				follow=true
 		"任命":
@@ -303,6 +334,7 @@ func action(key):
 		"确认出征":
 			var uid=sim.dispatch(c,draft,troops,kinds[unit_type])
 			if uid>=0:
+				leave_map()
 				selected=[uid]
 				focus=location(sim.armies[uid])
 				panel=""

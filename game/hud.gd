@@ -139,7 +139,7 @@ func bars():
 			ix+=1
 	for i in 6:
 		var name=["停止","驻扎","入城","武将","军报","全图"][i]
-		button(1111+105*(i%3),684+int(i/3)*55,97,name,"",jade if i<3 else pale,i>=3 or not g.selected.is_empty(),45)
+		button(1111+105*(i%3),684+int(i/3)*55,97,"返回" if i==5 and g.before_map else name,name,jade if i<3 or (i==5 and g.before_map) else pale,i>=3 or not g.selected.is_empty(),45)
 	if s.timer>0 and not g.panel and not s.event:
 		box(430,598,580,42)
 		center(720,607,s.note,17,gold)
@@ -243,7 +243,7 @@ func popup():
 			button(304,583,170,"返回城池","城池")
 		"帮助":
 			window("军令    ·    主地图操作")
-			var lines=["左键选择或拖框多选。双击跟随。右键地面行军，Shift 追加路径。","右键友军跟随，Ctrl + 右键合并。右键己城入驻，右键敌人接战。","点击汉中可招募、征兵、任命、建设、编队。点击野外设施查看用途。","中键拖图，Shift + 中键旋转。滚轮缩放。方向键平移，Q E 旋转，W D 俯仰。","空格暂停，1 / 2 / 4 调速。S 停军，Tab 武将，H 隐藏界面，F 跳转江面。","左下小地图左键定位、右键下令。Home 汉中，M 全图，R 重开。","目标为占领剑门关、梓潼和成都。战局自动按日结算，遭遇时暂停。"]
+			var lines=["左键选择或拖框多选。双击跟随。右键地面行军，Shift 追加路径。","右键友军跟随，Ctrl + 右键合并。右键己城入驻，右键敌人接战。","点击汉中可招募、征兵、任命、建设、编队。点击野外设施查看用途。","中键拖图，Shift + 中键旋转。滚轮缩放。方向键平移，Q E 旋转，W D 俯仰。","空格暂停，1 / 2 / 4 调速。S 停军，Tab 武将，H 隐藏界面，F 跳转江面。","左下小地图左键定位、右键下令。Home 汉中，M 全图 / 返回，R 重开。","目标为占领剑门关、梓潼和成都。战局自动按日结算，遭遇时暂停。"]
 			for i in lines.size():text(301,219+i*46,lines[i],18)
 			button(301,572,174,"F5  保存","保存")
 			button(494,572,174,"F9  读取","读取")

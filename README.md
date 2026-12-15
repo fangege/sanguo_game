@@ -1,4 +1,6 @@
-# 三国乱世 · 剑门入蜀 M2.5
+# 三国乱世 · 剑门入蜀 M2.5.1
+
+全图模式下点击右下角「返回」、按 M 或 Esc、向上滚动滚轮均可恢复进入前的镜头。点击小地图可回到局部视角并定位。
 
 Godot 4.7.2 单机三维即时策略原型，使用 OpenGL 兼容渲染。当前可玩剧本为巴蜀。点击汉中管理城市，调集武将出征，夺取剑门关、梓潼和成都。
 
@@ -16,7 +18,7 @@ Godot 4.7.2 单机三维即时策略原型，使用 OpenGL 兼容渲染。当前
 bash tools/build25.sh
 ```
 
-输出为 build/SanGuo-M2.5.exe。脚本在导出前运行回归测试。单独运行测试可执行 godot --headless -- --test，演示可执行 godot -- --demo。Preview 预设只用于渲染验证。发布包为 Windows x64，包含 Godot、字体和第三方许可信息。
+输出为 build/SanGuo-M2.5.1.exe。脚本在导出前运行回归测试。单独运行测试可执行 godot --headless -- --test，演示可执行 godot -- --demo。Preview 预设只用于渲染验证。发布包为 Windows x64，包含 Godot、字体和第三方许可信息。
 
 ## 工程结构
 
