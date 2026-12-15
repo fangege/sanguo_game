@@ -102,13 +102,17 @@ func reset(side="wei"):
 		for name in start.reserve:
 			base.pool.append(name)
 			officer(name)
+		for name in start.get("reinforcements",{}):
+			officer(name)
+			cities[by_id[start.reinforcements[name]]].pool.append(name)
 		for group in start.troops:
+			var front=cities[by_id[group.get("base",start.capital)]]
 			for name in group.names:officer(name)
 			if faction==player:
-				spawn(base.p,group.names.duplicate(),int(group.men),player,group.kind,1250)
+				spawn(front.p,group.names.duplicate(),int(group.men),player,group.kind,1250)
 			else:
-				base.pool.append_array(group.names)
-				base.guard+=int(group.men*.24)
+				front.pool.append_array(group.names)
+				front.guard+=int(group.men*.24)
 	for name in state.ready:officer(name)
 	economy.init(self)
 	river.init_owners(self)

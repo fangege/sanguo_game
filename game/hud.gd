@@ -1133,11 +1133,14 @@ func opening():
 		draw_arc(Vector2(x+164,317),53,0,TAU,64,Color(gold,.86),1.6,true)
 		center(x+164,267,s.cfg.factions[side],69,paper)
 		center(x+164,392,capital.title+"    /    "+str(s.total(side))+" 据点",23,gold)
-		center(x+164,422,["坐镇中原，兵分东西","据险守蜀，经汉中北上","凭江守港，沿水路西进"][i],15,white)
+		var fronts=[]
+		for group in s.cfg.starts[side].troops:
+			fronts.append(s.cities[s.by_id[group.get("base",capital.id)]].title+" · "+group.names.front()+"队")
+		center(x+164,422,"    /    ".join(fronts),15,white)
 		compact_list(s.cfg.starts[side].troops[0].names,x+12,447,304,34,"start")
 		box(x+33,550,262,54,paint,gold if hot else brass)
 		center(x+164,563,"起兵    "+str(i+1),20,paper)
-		explain(r,"选择"+s.cfg.factions[side]+"国，从"+capital.title+"起兵  ["+str(i+1)+"]")
+		explain(r,"选择"+s.cfg.factions[side]+"国，首都"+capital.title+"，"+"、".join(fronts)+"  ["+str(i+1)+"]")
 		buttons.append([r,s.cfg.factions[side]])
 	var saved=FileAccess.file_exists(s.save_path)
 	button(552,674,336,"继续上次战局    F9" if saved else "尚无战役存档","读取",ink,saved,48)

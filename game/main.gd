@@ -83,7 +83,7 @@ func begin(side):
 	selected=[0]
 	panel=""
 	turns=Turns.new()
-	focus=sim.point(sim.home())
+	focus=sim.armies[0].pos
 	smooth=focus
 	zoom=54
 	distance=zoom

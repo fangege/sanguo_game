@@ -11,6 +11,7 @@ func check(g):
 		var l=ec.ledger(s,c)
 		assert(l.gold==l.coin-l.pay-l.salary-l.field and l.food==l.crop-l.mouths-l.army)
 		assert(l.crop<=z.crop and l.coin<=z.coin)
+	gather(s)
 	var base=s.cities[s.home()]
 	var trial=base.duplicate(true)
 	trial.pop-=500
@@ -74,7 +75,7 @@ func check(g):
 	base=s.cities[s.home()]
 	for i in 3:ec.advance_training(base)
 	assert(base.guard==old_guard+500 and ec.fee(base,"骑兵",500)==0)
-	var id=s.dispatch(base,["黄忠"],500,"骑兵")
+	var id=s.dispatch(base,["刘备"],500,"骑兵")
 	assert(id>=0 and base.gear["骑兵"]==0 and ec.ration(s.armies[id])==20)
 	assert(ec.discharge(base) and base.pop==old_pop-100)
 	g.open_city(base.p)

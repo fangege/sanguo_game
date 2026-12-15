@@ -24,6 +24,7 @@ func verify(g):
 		key(g,KEY_V)
 	print("PASS march points, reachable cells, actual arrival ticks and three factions")
 	g.begin("wei")
+	key(g,KEY_HOME)
 	var c=s.cities[s.home()]
 	var uid=s.armies[1].id
 	key(g,KEY_B)
@@ -87,7 +88,7 @@ func verify(g):
 	s.economy.rules.ai.active=false
 	s.armies[0].grain=0
 	s.armies[0].camp=false
-	s.armies[0].path=s.path(s.home(),s.by_id.n5)
+	s.armies[0].path=s.path(s.armies[0].p,s.by_id.n5)
 	g.action("连行")
 	for i in 40:g.turns.advance(g,.2)
 	s.economy.rules.ai.active=true

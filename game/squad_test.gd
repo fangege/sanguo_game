@@ -3,6 +3,7 @@ extends "res://game/controls_test.gd"
 func check(g):
 	g.begin("wu")
 	var s=g.sim
+	gather(s)
 	var c=s.cities[s.home()]
 	var a=s.armies[0]
 	var names=a.names.duplicate()

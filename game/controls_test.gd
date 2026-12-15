@@ -20,10 +20,16 @@ func draw(g):
 	g.hud.queue_redraw()
 	await g.get_tree().process_frame
 	await g.get_tree().process_frame
+# Large-garrison fixtures exercise disbanding and multi-page lists after the army returns.
+func gather(s):
+	for a in s.my_units():
+		a.p=s.home()
+		a.pos=s.point(a.p)
 func check_bars(hud):
 	var old=hud.s
 	var sim=preload("res://game/campaign.gd").new()
 	sim.reset("wu")
+	gather(sim)
 	hud.s=sim
 	var a=sim.armies[0]
 	var c=sim.cities[a.p]
@@ -59,6 +65,7 @@ func draft_checks(g):
 	g.begin("wu")
 	var s=g.sim
 	var c=s.cities[s.home()]
+	gather(s)
 	for id in [0,1]:
 		var a=s.armies[id]
 		a.mode="入城"
@@ -118,6 +125,10 @@ func roster_checks(g):
 	var s=g.sim
 	var c=s.cities[s.home()]
 	var enemy=s.cities[s.by_id[s.cfg.starts.wei.capital]]
+	gather(s)
+	for other in s.cities.values():
+		while other.side==enemy.side and other!=enemy and other.pool.size()>1:
+			enemy.pool.append(other.pool.pop_back())
 	var unit=s.armies[1]
 	unit.mode="入城"
 	s.arrive(unit)
@@ -272,6 +283,9 @@ func run(g):
 		index+=1
 		assert(s.player==side and g.panel=="" and s.armies[0].side==side)
 		await draw(g)
+		assert(g.focus==s.armies[0].pos and g.labels.has(10000+s.armies[0].p))
+		key(g,KEY_HOME)
+		await draw(g)
 		assert(g.labels.has(10000+s.home()))
 		var slots=[]
 		for n in s.heroes:
@@ -371,9 +385,9 @@ func rounds(g):
 	assert(g.selected==[0])
 	key(g,KEY_X)
 	assert(s.hostile(s.nearest(g.focus)))
-	var dest=s.by_id.n5
+	var dest=s.by_id.n20
 	var a=s.armies[0]
-	key(g,KEY_HOME)
+	g.turns.focus_at(g,a.p)
 	g.selected=[]
 	await draw(g)
 	click(g,g.labels[0].get_center())
@@ -519,7 +533,7 @@ func check_intel(g):
 		assert(s.state.scout_days[0].day==s.state.day)
 		if i==0:
 			var r=rows[0]
-			assert(r.name=="关羽" and r.category=="告急" and r.distance==3 and r.city==s.by_id.xy)
+			assert(r.name=="张翼" and r.category=="告急" and r.distance==3 and r.city==s.by_id.xy)
 			click(g,Vector2(118,478))
 			assert(g.focus==s.point(r.city))
 			key(g,KEY_K)
@@ -533,11 +547,11 @@ func check_intel(g):
 			assert(g.turns.folded)
 		if i==1:
 			assert(not g.turns.folded)
-			assert(rows[0].category=="告急" and rows[0].name=="关羽" and rows[0].distance==1)
+			assert(rows[0].name=="庞德" and rows[0].category=="告急" and rows[0].distance==5)
 		if i==2:
-			assert(rows[0].category=="失守" and rows[0].name=="关羽" and rows[0].action=="攻克")
-			assert(rows.any(func(r):return r.action=="攻城败退"))
-			assert(rows.any(func(r):return r.category=="邻近" and r.goal<0 and r.city>=0 and r.distance<=5))
+			assert(rows[0].category=="告急" and rows[0].name=="庞德" and rows[0].distance==4)
+			assert(rows.any(func(r):return r.name=="祖茂" and r.action=="攻克"))
+			assert(rows.any(func(r):return r.category=="邻近" and r.city>=0 and r.distance<=5))
 			key(g,KEY_K)
 			await draw(g)
 			click(g,Vector2(890,150))
@@ -623,7 +637,7 @@ func growth_checks(g):
 	var zhou=s.heroes["周仓"]
 	var a=s.armies[0]
 	assert(s.capacity(["关羽","周仓","诸葛亮"])==11600)
-	assert(s.capacity(a.names)==13100)
+	assert(s.capacity(a.names)==12500)
 	sys.award(s,"关羽",900)
 	sys.award(s,"周仓",900)
 	assert(guan.level==10 and guan.war==107 and guan.lead==111 and guan.max_energy==127 and guan.command==6150)
@@ -645,7 +659,7 @@ func growth_checks(g):
 	c.gold=5000
 	var farm=c.farm
 	assert(s.economy.develop(s,c,"农业") and c.farm==farm+11 and s.heroes["庞统"].xp==10)
-	var names=["庞统","黄忠","吴懿"]
+	var names=["庞统","刘备","法正"]
 	var limit=s.capacity(names)
 	c.guard=limit+1000
 	c.food=20000
@@ -653,10 +667,10 @@ func growth_checks(g):
 	var uid=s.dispatch(c,names,limit,"普通步兵")
 	assert(uid>=0 and s.armies[uid].men==limit)
 	a=s.armies[uid]
-	a.names.erase("吴懿")
-	c.pool.append("吴懿")
+	a.names.erase("法正")
+	c.pool.append("法正")
 	sys.reconcile(s,a)
-	assert(a.men==7000 and c.guard+a.men==limit+1000)
+	assert(a.men==7600 and c.guard+a.men==limit+1000)
 	s.contact(a,s.by_id[s.cfg.starts.wei.capital])
 	assert(s.event.rank==3 and s.event.plan==3)
 	var high=s.event.chance
@@ -672,8 +686,9 @@ func growth_checks(g):
 	for u in s.heroes.values():
 		for k in ["level","xp","max_energy","command","kit"]:u.erase(k)
 	s.armies[0].men=15000
-	var before=s.cities[s.home()].guard
+	var front=s.armies[0].p
+	var before=s.cities[front].guard
 	assert(s.save_game() and s.load_game())
-	assert(s.armies[0].men==12300 and s.cities[s.home()].guard==before+2700)
+	assert(s.armies[0].men==12300 and s.cities[front].guard==before+2700)
 	assert(s.heroes["孙策"].level==1 and s.heroes["孙策"].max_energy==100)
 	print("PASS growth 110 profiles, additive capacity, level cap, loadout, defense, tactics, veteran save and legacy transfer")

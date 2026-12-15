@@ -55,6 +55,7 @@ func check(g):
 	assert(g.troops==100)
 	print("PASS citytabs")
 	g.begin("wu")
+	gather(s)
 	s.economy.rules.ai.active=false
 	c=s.cities[s.home()]
 	a=s.armies[0]
