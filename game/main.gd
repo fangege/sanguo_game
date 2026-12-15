@@ -68,6 +68,7 @@ func location(a):
 		q+=offset*clampf(1.-q.distance_to(sim.point(a.p))/13,0,1)
 	return q
 func begin(side):
+	hud.sorts.clear()
 	before_map={}
 	hero=""
 	seek_hero=false
@@ -349,6 +350,9 @@ func draft_limit():
 	for n in draft:cap+=sim.heroes[n].lead*50
 	return cap
 func action(key):
+	if key.begins_with("排序/"):
+		hud.change_sort(key.get_slice("/",1),key.substr(key.find("/",3)+1))
+		return
 	if sim.event:
 		match key:
 			"战上一页":sim.event.list_page=maxi(0,sim.event.get("list_page",0)-1)
@@ -388,7 +392,7 @@ func action(key):
 			sim.manage(c,key,chosen)
 			if chosen in c.pool:
 				prison=false
-				pool_page=int(c.pool.find(chosen)/6)
+				pool_page=int(hud.sorted_names(c.pool,"city").find(chosen)/6)
 		return
 	if key=="补给":
 		for uid in selected:

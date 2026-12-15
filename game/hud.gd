@@ -29,6 +29,7 @@ func button(x,y,w,caption,key="",color=pale,enabled=true,h=38):
 	var k=caption if key=="" else key
 	var r=Rect2(x,y,w,h)
 	var hot=r.has_point(g.mouse)
+	if hot:explain(r,Guide.describe(g,k,enabled))
 	if enabled:buttons.append([r,k])
 	box(x,y,w,h,color.lightened(.13) if hot and enabled else color if enabled else Color("283238"),gold if hot and enabled else brass if enabled else Color("475153"))
 	center(x+w/2,y+(h-21)/2,caption,17,white if enabled else Color("7f9093"))
@@ -150,6 +151,7 @@ func bars():
 	var turn=g.turns
 	if turn.active:
 		buttons=[]
+		hint=""
 		button(1010,11,135,"常速" if turn.fast else "快进  空格","快进",jade)
 		button(1156,11,134,"本轮停  Esc","本轮停",red)
 		box(462,669,516,106)
@@ -224,7 +226,7 @@ func city():
 	var type_name="港口" if c.type=="port" else "关隘" if c.type=="gate" else ["","村落","县城","郡城","大城","都城"][c.level]
 	window(c.title+"  ·  "+s.cfg.factions[c.side]+"军  "+type_name,112)
 	if not c.captives:g.prison=false
-	var names=c.captives if g.prison else c.pool
+	var names=sorted_names(c.captives if g.prison else c.pool,"prison" if g.prison else "city")
 	var pages=maxi(1,ceili(names.size()/6.0))
 	g.pool_page=clampi(g.pool_page,0,pages-1)
 	var rows=names.slice(g.pool_page*6,g.pool_page*6+6)
@@ -274,7 +276,7 @@ func dispatch():
 	text(931,142,"驻军  %d"%c.guard,18,gold)
 	var pages=maxi(1,ceili(c.pool.size()/8.0))
 	g.page=clampi(g.page,0,pages-1)
-	officer_table(c.pool.slice(g.page*8,g.page*8+8),{},"draft")
+	officer_table(sorted_names(c.pool,"draft").slice(g.page*8,g.page*8+8),{},"draft")
 	if not c.pool:center(827,380,"本城暂无驻将",22,muted)
 	officer_footer(pages)
 	button(178,640,144,"返回城池","城池")
@@ -314,7 +316,7 @@ func meet():
 	var places={}
 	for n in e.left:places[n]="我军"
 	for n in e.right:places[n]="敌军"
-	officer_table(participants.slice(page*8,page*8+8),places,"battle")
+	officer_table(sorted_names(participants,"battle",places).slice(page*8,page*8+8),places,"battle")
 	officer_footer(pages,page,"战")
 	for i in 2:
 		var y=208+i*129
@@ -395,7 +397,7 @@ func officer_book():
 	var enemy=g.panel=="军情"
 	window("敌军将领" if enemy else "武将录",112)
 	var places=officer_places(enemy)
-	var names=places.keys()
+	var names=sorted_names(places.keys(),"enemy" if enemy else "book",places)
 	if names.is_empty():
 		center(720,380,"暂无武将",22,muted)
 		return
@@ -408,7 +410,7 @@ func officer_book():
 	var rows=names.slice(g.page*COUNT,(g.page+1)*COUNT)
 	if g.hero not in rows:g.hero=rows[0]
 	var h=s.heroes[g.hero]
-	text(354,143,"共 %d 人    ·    点击将领查看画像"%names.size(),16,muted)
+	text(354,143,"共 %d 人    ·    点表头排序，点武将查看画像"%names.size(),16,muted)
 	gauge(872,153,40,7,100,100,HP)
 	text(923,143,"健康",16)
 	gauge(1002,153,40,7,100,100,STAMINA)
@@ -431,11 +433,13 @@ func officer_table(rows,places,mode):
 	var battle=mode=="battle"
 	var stats=["武力","统率","智力","政治","魅力","忠诚"]
 	var keys=["war","lead","wit","politics","charm","loyal"]
-	text(412,201,"武将",16,muted)
-	center(606,201,"健康 / 体力",16,muted)
-	for j in 6:center(711+52*j,201,stats[j],16,muted)
-	center(1047,201,"状态",16,muted)
-	center(1172,201,"编队" if drafting else "阵营" if battle else "驻地 / 身份" if city_list else "所在城池 / 队伍",16,muted)
+	var scope="prison" if city_list and g.prison else "enemy" if mode=="book" and g.panel=="军情" else mode
+	sort_head(scope,"武将",463,130)
+	sort_head(scope,"健康",567,72)
+	sort_head(scope,"体力",644,76)
+	for j in 6:sort_head(scope,stats[j],711+52*j,50)
+	sort_head(scope,"状态",1047,94)
+	sort_head(scope,"编队" if drafting else "阵营" if battle else "驻地 / 身份" if city_list else "所在城池 / 队伍",1172,150)
 	for i in rows.size():
 		var n=rows[i]
 		var u=s.heroes[n]
@@ -444,6 +448,12 @@ func officer_table(rows,places,mode):
 		var slot=g.draft.find(n) if drafting else -1
 		var picked=slot>=0 if drafting else n==g.chosen if city_list else not battle and n==g.hero
 		var enabled=not battle and (not drafting or picked or (not u.injury and g.draft.size()<3))
+		if r.has_point(g.mouse):
+			if drafting:
+				explain(r,"点击移除"+n if picked else "点击将"+n+"加入编队" if enabled else "正在养伤，暂时不能出征" if u.injury else "已选满三人，请先移除一人")
+			elif city_list:
+				explain(r,"选择"+n+("，然后点击劝降" if g.prison else "，然后点击任命太守") if s.cities[g.city_id].side==s.player else n+"  ·  "+u.status)
+			elif not battle:explain(r,"点击查看"+n+"的画像与状态")
 		if enabled:buttons.append([r,("将/" if drafting or city_list else "选像/")+n])
 		draw_rect(r,jade if picked else pale if enabled and r.has_point(g.mouse) else Color("182c35") if i%2==0 else Color("13242c"))
 		if picked:draw_rect(Rect2(398,y,3,46),gold)
@@ -475,6 +485,7 @@ func compact_list(names,x,top,w,step,mode):
 		var r=Rect2(x,y,w,step-3)
 		var draft=mode=="draft"
 		var live=draft or mode=="team"
+		if live:explain(r,"从编队移除"+n if draft else "在武将录中查看"+n)
 		if live:buttons.append([r,("将/" if draft else "画像/")+n])
 		var d=step-11
 		box(x,y,w,step-3,pale if live and r.has_point(g.mouse) else Color("182e36"),brass if i==0 else Color("36515a"))
@@ -496,7 +507,11 @@ func _draw():
 	s=g.sim
 	buttons=[]
 	news_rect=Rect2()
-	if g.panel=="选国":opening();return
+	hint=""
+	if g.panel=="选国":
+		opening()
+		paint_hint()
+		return
 	if s.state.weather in ["雨","雪"]:
 		var snow=s.state.weather=="雪"
 		for j in 340:
@@ -514,7 +529,9 @@ func _draw():
 	else:g.labels={}
 	if g.panel or s.event or s.state.ends:
 		buttons=[]
+		hint=""
 		popup()
+	paint_hint()
 const atlas=Rect2(0,0,1440,740)
 var plan=JSON.parse_string(FileAccess.get_file_as_string("res://data/atlas.json"))
 var scroll=preload("res://art/realm.jpg")
@@ -791,6 +808,7 @@ func opening():
 		compact_list(s.cfg.starts[side].troops[0].names,x+12,447,304,34,"start")
 		box(x+33,550,262,54,paint,gold if hot else brass)
 		center(x+164,563,"起兵    "+str(i+1),20,paper)
+		explain(r,"选择"+s.cfg.factions[side]+"国，从"+capital.title+"起兵  ["+str(i+1)+"]")
 		buttons.append([r,s.cfg.factions[side]])
 	var saved=FileAccess.file_exists(s.save_path)
 	button(552,674,336,"继续上次战局    F9" if saved else "尚无战役存档","读取",ink,saved,48)
@@ -928,6 +946,7 @@ func news_strip():
 		var r=rows[i]
 		var y=457+i*58
 		var rect=Rect2(23,y,341,54)
+		explain(rect,"点击定位相关据点或事发位置，按 K 查看完整报告")
 		buttons.append([rect,"快报/"+str(i)])
 		draw_rect(rect,pale if rect.has_point(g.mouse) else Color("182f38"))
 		portrait(r.name,30,y+6,42)
@@ -978,3 +997,83 @@ func news_panel():
 	officer_footer(pages)
 	button(179,640,200,"当前敌军动向  I","分类/3",jade)
 	button(1070,640,190,"返回地图","关闭")
+const Guide=preload("res://game/guide.gd")
+var hint=""
+var hint_box=Rect2()
+var hint_target=Rect2()
+func explain(r,body):
+	if r.has_point(g.mouse):
+		hint=body
+		hint_target=r
+func paint_hint():
+	hint_box=Rect2()
+	if not hint:return
+	var w=ceilf(font.get_string_size(hint,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x)+30
+	var x=clampf(g.mouse.x+13,8,1432-w)
+	var y=hint_target.end.y+7
+	if y>758 or hint_target.size.y>120 or hint_target.position.y==193:y=hint_target.position.y-51
+	if hint_target.size.x>=850:y=138
+	if y<8:y=clampf(g.mouse.y+23,8,758)
+	hint_box=Rect2(x,y,w,43)
+	box(x,y,w,43,Color("081820"),brass)
+	draw_rect(Rect2(x+1,y+1,3,41),gold)
+	text(x+15,y+11,hint,16,white)
+const ATTRS={"武力":"war","统率":"lead","智力":"wit","政治":"politics","魅力":"charm","忠诚":"loyal","健康":"hp","体力":"energy","武将":"name","状态":"status","编队":"slot","阵营":"place","驻地 / 身份":"place","所在城池 / 队伍":"place"}
+var sorts={}
+func change_sort(mode,col):
+	if not col in ATTRS:return
+	var order=sorts.get(mode,[])
+	if not order or order[0]!=col:sorts[mode]=[col,true]
+	elif order[1]:sorts[mode]=[col,false]
+	else:sorts.erase(mode)
+	if mode=="battle":g.sim.event.list_page=0
+	elif mode in ["city","prison"]:
+		g.pool_page=0
+		g.chosen=""
+	else:
+		g.page=0
+		g.seek_hero=false
+		if mode in ["book","enemy"]:g.hero=""
+func sorted_names(names,mode,places={}):
+	if not sorts.has(mode):return names
+	var order=sorts[mode]
+	var attr=ATTRS[order[0]]
+	var out=names.duplicate()
+	var values={}
+	var original={}
+	for i in names.size():
+		var n=names[i]
+		original[n]=i
+		var u=g.sim.heroes[n]
+		match attr:
+			"name":values[n]=n
+			"hp":values[n]=health(u)
+			"energy":values[n]=stamina(u)
+			"place":
+				if mode=="city":values[n]=int(g.sim.cities[g.city_id].gov==n)
+				else:values[n]=places.get(n,"")
+			"slot":values[n]=3-g.draft.find(n) if n in g.draft else -1 if u.injury else 0
+			_:values[n]=u[attr]
+	out.sort_custom(func(a,b):
+		if values[a]==values[b]:return original[a]<original[b]
+		return values[a]>values[b] if order[1] else values[a]<values[b])
+	return out
+func sort_head(mode,col,x,w):
+	var r=Rect2(x-w/2.0,193,w,34)
+	var hot=r.has_point(g.mouse)
+	var order=sorts.get(mode,[])
+	var active=not order.is_empty() and order[0]==col
+	var desc="点击按"+col+"从高到低排序" if col in ["武力","统率","智力","政治","魅力","忠诚","健康","体力"] else "点击按"+col+"排序"
+	if active:desc="点击反向排序" if order[1] else "点击恢复原始顺序"
+	if col=="体力":desc+="  ·  蓝条"
+	if col=="健康":desc+="  ·  红条"
+	explain(r,desc)
+	buttons.append([r,"排序/"+mode+"/"+col])
+	draw_rect(r,pale if hot else Color("254646") if active else Color("1b3039"))
+	center(x-5 if active else x,199,col,15,gold if active or hot else white)
+	if active:
+		var a=x+w/2.0-8
+		var sign=1 if order[1] else -1
+		draw_line(Vector2(a-4,210-sign*2),Vector2(a,210+sign*3),gold,2)
+		draw_line(Vector2(a+4,210-sign*2),Vector2(a,210+sign*3),gold,2)
+		draw_rect(Rect2(r.position.x,225,w,2),gold)
