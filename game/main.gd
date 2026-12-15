@@ -255,12 +255,15 @@ func _input(e):
 			elif hidden:hidden=false
 			else:selected=[]
 			return
+		if panel=="敌情" and e.keycode==KEY_I:turns.open_agenda(self,3);return
+		if panel=="军务" and e.keycode==KEY_K:turns.open_scout(self);return
 		if panel!="" or sim.event:return
 		match e.keycode:
 			KEY_ENTER,KEY_KP_ENTER:turns.start(self,e.shift_pressed)
 			KEY_SPACE:turns.next(self)
 			KEY_J:turns.review(self)
 			KEY_L:turns.open_agenda(self)
+			KEY_K:turns.open_scout(self)
 			KEY_I:turns.open_agenda(self,3)
 			KEY_V:hud.show_range=not hud.show_range
 			KEY_X:action("前线")
@@ -305,7 +308,7 @@ func _input(e):
 				action(btn[1])
 				return
 	if panel!="" or sim.event or sim.state.ends!="":return
-	if not hidden and not before_map and hud.orders.has_point(mouse):return
+	if not hidden and not before_map and (hud.orders.has_point(mouse) or hud.news_rect.has_point(mouse)):return
 	if not hidden and not before_map and e.button_index==MOUSE_BUTTON_LEFT and mouse.distance_to(Vector2(1387,123))<30:
 		yaw=0.0
 		return
@@ -359,6 +362,16 @@ func action(key):
 					if sim.state.ends:turns.active=false
 		return
 	var c=sim.cities.get(city_id)
+	if key=="敌情":turns.open_scout(self);return
+	if key=="收报":turns.folded=not turns.folded;return
+	if key in ["旧报","新报"]:
+		turns.scout_day=clampi(turns.scout_day+(1 if key=="旧报" else -1),0,maxi(0,sim.state.get("scout_days",[]).size()-1))
+		page=0
+		return
+	if key.begins_with("快报/") or key.begins_with("报位/") or key.begins_with("报城/"):
+		if key.begins_with("快报/"):turns.scout_day=0
+		turns.scout_jump(self,int(key.get_slice("/",1)),not key.begins_with("报位/"))
+		return
 	if key.begins_with("分类/"):turns.open_agenda(self,int(key.get_slice("/",1)));return
 	if key.begins_with("定位/"):turns.jump(self,int(key.get_slice("/",1)));return
 	if key=="出征":page=0;panel="出征";return

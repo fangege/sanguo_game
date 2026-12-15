@@ -22,6 +22,7 @@ var cities={}
 var armies={}
 var heroes={}
 var event={}
+var scouting={}
 var note=""
 var timer=0.0
 var rng=RandomNumberGenerator.new()
@@ -526,6 +527,7 @@ func resolve():
 	e.rtext=casualties(b.names if e.f>=0 else b.pool,win,win,false)
 	if e.f>=0:
 		b.men-=e.kill
+		scouting[e.f]={action="交战败退" if win else "交战得胜",p=e.p,men=b.men,place="野外交战"}
 		if win:armies.erase(e.f)
 	else:
 		b.guard-=e.kill
@@ -635,7 +637,7 @@ func load_game():
 	var s=f.get_var(false)
 	if not s is Dictionary or s.get("serial")!=30:return false
 	for key in state:
-		if key in ["last_reports","bulletins","auto_focus","report_day","ai_planned","ai_status"] or str(key).begins_with("used"):continue
+		if key in ["scout_days","last_reports","bulletins","auto_focus","report_day","ai_planned","ai_status"] or str(key).begins_with("used"):continue
 		if not s.has(key) or typeof(s[key])!=typeof(state[key]):return false
 	if s.get("player","") not in cfg.starts:return false
 	if not s.has("seed_state") or s.cities.size()!=cities.size():return false

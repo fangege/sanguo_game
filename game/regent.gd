@@ -105,6 +105,7 @@ func siege(s,a,c):
 		c.guard-=lost
 		resettle(s,a.side,a.names,a.men-kill,a.grain,a.p)
 		s.msg(c.title+"守军击退"+source)
+	s.scouting[a.id]={action="攻克" if won else "攻城败退",p=c.p,men=a.men-kill,place=c.title,own=notice}
 	s.armies.erase(a.id)
 	if not notice:s.bulletin(c.p,"战况",source+("攻克" if won else "未能攻克")+c.title)
 	if notice:
@@ -129,6 +130,8 @@ func move(s,a,dt):
 		var loser=b if winner.id==a.id else a
 		winner.men=maxi(1,winner.men-ceili(loser.men*.25))
 		resettle(s,loser.side,loser.names,int(loser.men*.35),loser.grain,loser.p)
+		s.scouting[loser.id]={action="交战败退",p=p,men=int(loser.men*.35),place="败于"+winner.names[0]+"部"}
+		s.scouting[winner.id]={action="击退"+loser.names[0],p=p,men=winner.men}
 		s.armies.erase(loser.id)
 		s.msg(winner.names[0]+"击退"+loser.names[0]+"部")
 		return
@@ -140,7 +143,9 @@ func move(s,a,dt):
 	a.pos=a.pos.move_toward(q,dt*s.speed(a)/s.cost(a.p,p))
 	if a.pos.distance_to(q)>.01:return
 	a.p=p
+	a.scout_steps=a.get("scout_steps",0)+1
 	a.path.pop_front()
 	if a.path.is_empty():
+		s.scouting[a.id]={action="收兵",p=p,men=a.men,place=s.cities[p].title if p in s.cities else "抵达目的地"}
 		resettle(s,a.side,a.names,a.men,a.grain,p)
 		s.armies.erase(a.id)

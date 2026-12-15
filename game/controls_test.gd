@@ -411,7 +411,62 @@ func rounds(g):
 	assert(s.points(s.armies[uid])==63)
 	print("PASS phases frozen AI, group move, early end, instant voyage, preserved points on redispatch")
 
+func check_intel(g):
+	var s=g.sim
+	g.begin("wei")
+	s.rng.seed=228
+	for i in 6:
+		key(g,KEY_ENTER)
+		for j in 150:
+			if s.event:g.action("自动战斗" if s.event.kind=="提示" else "返回地图")
+			elif not g.turns.active:break
+			else:g.turns.advance(g,.2)
+		await draw(g)
+		var rows=g.turns.latest(s)
+		assert(not g.panel and not g.turns.active and rows.size()>=2)
+		assert(s.state.scout_days.size()==mini(i+1,5))
+		assert(s.state.scout_days[0].day==s.state.day)
+		if i==0:
+			var r=rows[0]
+			assert(r.name=="关羽" and r.category=="告急" and r.distance==3 and r.city==s.by_id.xy)
+			click(g,Vector2(118,478))
+			assert(g.focus==s.point(r.city))
+			key(g,KEY_K)
+			await draw(g)
+			assert(g.panel=="敌情")
+			click(g,Vector2(1080,260))
+			assert(not g.panel and g.focus==s.point(r.p))
+			await draw(g)
+			click(g,Vector2(330,433))
+			await draw(g)
+			assert(g.turns.folded)
+		if i==1:
+			assert(not g.turns.folded)
+			assert(rows.any(func(r):return r.name=="关羽" and r.action=="攻城败退"))
+		if i==2:
+			assert(rows[0].category=="失守")
+			assert(rows.any(func(r):return r.category=="邻近" and r.goal<0 and r.city>=0 and r.distance<=5))
+			key(g,KEY_K)
+			await draw(g)
+			click(g,Vector2(890,150))
+			await draw(g)
+			assert(g.turns.scout_day==1)
+			key(g,KEY_I)
+			assert(g.panel=="军务" and g.turns.tab==3)
+			key(g,KEY_ESCAPE)
+	var before=s.state.scout_days.duplicate(true)
+	key(g,KEY_F5)
+	key(g,KEY_F9)
+	assert(s.state.scout_days==before)
+	g.begin("wu")
+	s.economy.rules.ai.active=false
+	g.turns.start(g)
+	for j in 12:g.turns.advance(g,.2)
+	s.economy.rules.ai.active=true
+	assert(s.state.scout_days.size()==1 and g.turns.latest(s).is_empty())
+	print("PASS intelligence alerts, nearby vs targeting, siege outcome, nonmodal focus, history, save and quiet turn")
 func enemy_phases(g):
+	await check_intel(g)
 	var s=g.sim
 	for side in s.cfg.starts:
 		g.begin(side)

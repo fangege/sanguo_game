@@ -15,12 +15,21 @@ var summary=""
 var start_count=0
 func pending(s):
 	return s.armies.values().filter(func(a):return a.side==s.player and s.points(a)>0 and not a.path and not a.voyage and not a.camp and not a.retreat and a.target<0)
+var threat_key=[]
+var threat_cities=[]
 func threats(s):
-	var result=[]
+	var key=[s.state.day,s.revision,s.player]
 	for a in s.armies.values():
-		var p=a.get("objective",-1)
-		if a.side!=s.player and p in s.cities and s.cities[p].side==s.player and p not in result:result.append(p)
-	return result
+		if a.side!=s.player:key.append([a.id,a.p,a.get("objective",-1),a.path.size()])
+	if key==threat_key:return threat_cities
+	threat_key=key
+	threat_cities=[]
+	for row in contacts(s):
+		for place in [row.city,row.goal]:
+			if place>=0 and place not in threat_cities:threat_cities.append(place)
+		for item in row.close:
+			if item[0] not in threat_cities:threat_cities.append(item[0])
+	return threat_cities
 func focus_at(g,p,id=-1):
 	g.leave_map()
 	g.hidden=false
@@ -66,6 +75,7 @@ func start(g,repeat_days=false):
 		reports=[]
 		cursor=-1
 	report_day=s.state.day
+	observe(s)
 	active=true
 	finishing=s.marching()
 	until_day=s.state.day+(5 if repeat_days else 1)
@@ -121,10 +131,12 @@ func advance(g,dt):
 			finishing=false
 			g.follow=false
 		if remaining<=0.000001 or s.state.ends:
+			if not s.state.ends:publish(g)
 			var todo=pending(s)
 			var dangers=threats(s)
 			var hungry=s.armies.values().filter(func(a):return a.side==s.player and a.grain<=ceili(a.men/120.)*2)
 			if s.state.day<until_day and not todo and not hungry and not dangers and not s.state.ends and not reports:
+				observe(s)
 				remaining=s.cfg.initial.daySeconds
 				finishing=s.marching()
 				continue
@@ -133,7 +145,7 @@ func advance(g,dt):
 			g.hud.buttons=[]
 			summary="据点 %+d    战报 %d    受威胁 %d"%[s.total(s.player)-start_count,reports.size(),dangers.size()]
 			if not s.state.ends and auto_focus:
-				if dangers:focus_at(g,dangers[0]);s.msg(s.cities[dangers[0]].title+" 告急")
+				if dangers:focus_at(g,dangers[0]);s.msg(s.cities[dangers[0]].title+" 周边敌情  ·  K 查看")
 				elif hungry:focus_at(g,hungry[0].p,hungry[0].id);s.msg(hungry[0].names[0]+"部缺粮，请就近补给")
 				elif todo:next(g,true)
 				elif reports:review(g)
@@ -154,7 +166,8 @@ var tab=0
 func tasks(s):
 	var rows=[]
 	for p in threats(s):
-		rows.append({category="告急",body=s.cities[p].title+" 正遭敌军进攻",p=p,id=-1})
+		var direct=s.armies.values().any(func(a):return a.side!=s.player and a.get("objective",-1)==p)
+		rows.append({category="告急" if direct else "邻近",body=s.cities[p].title+(" 正遭敌军进攻" if direct else " 周边出现敌军"),p=p,id=-1})
 	for a in s.armies.values():
 		if a.side==s.player and a.grain<=ceili(a.men/120.)*2:
 			rows.append({category="缺粮",body=a.names[0]+"部余粮 "+str(a.grain)+"，请就近补给",p=a.p,id=a.id})
@@ -200,3 +213,129 @@ func jump(g,i):
 	focus_at(g,a.p if current else r.p,r.id if current else -1)
 	if tab==0 and r.category in ["空缺","民生"]:g.administration(r.p)
 	else:g.sim.msg(r.body)
+
+# Snapshot each AI phase. A unit can finish a siege and disappear before planning resumes.
+const WATCH=5
+var previous={}
+var folded=false
+var nearby_cache={}
+func observe(s):
+	previous={}
+	s.scouting={}
+	for a in s.armies.values():
+		if a.side!=s.player:
+			a.scout_steps=0
+			previous[a.id]={p=a.p,pos=a.pos,men=a.men,name=a.names[0],side=a.side}
+func nearby(s,p):
+	# Shortest legal land distance, ignoring transient occupants. Never follow a ferry.
+	if nearby_cache.has(p):return nearby_cache[p]
+	var q=[p]
+	var steps={}
+	steps[p]=0
+	var found=[]
+	for k in q:
+		var d=steps[k]
+		if k in s.cities and s.cities[k].side==s.player:
+			found.append([k,d])
+			continue
+		if d>=WATCH:continue
+		for j in s.links[k]:
+			if steps.has(j) or not s.legal(j):continue
+			steps[j]=d+1
+			q.append(j)
+	nearby_cache[p]=found
+	return found
+func rank_notice(a,b):
+	if a.rank!=b.rank:return a.rank<b.rank
+	if a.distance!=b.distance:return a.distance<b.distance
+	if a.men!=b.men:return a.men>b.men
+	return a.id<b.id
+func contacts(s):
+	nearby_cache={}
+	var rows=[]
+	for a in s.armies.values():
+		if a.side==s.player:continue
+		var goal=a.get("objective",-1)
+		var target=s.cities.get(goal)
+		var hostile=target!=null and target.side==s.player
+		var close=nearby(s,a.p)
+		var city=goal if hostile else -1
+		var distance=a.path.size() if hostile else 999
+		var rank=3
+		var label="行军"
+		if hostile:
+			rank=0 if distance<=WATCH else 2
+			label="告急" if distance<=WATCH else "来袭"
+		if close and not hostile:
+			city=close[0][0]
+			distance=close[0][1]
+			rank=1
+			label="邻近"
+		var desc="目标"+target.title if target else "野外驻留"
+		var alert=""
+		if rank==1:alert="距%s %d格"%[s.cities[city].title,distance]
+		elif hostile:alert="攻向%s  余%d格"%[target.title,distance]
+		elif target:desc+="  余%d格"%a.path.size()
+		rows.append({id=a.id,p=a.p,side=a.side,name=a.names[0],men=a.men,category=label,city=city,distance=distance,rank=rank,alert=alert,desc=desc,goal=goal if hostile else -1,close=close})
+	rows.sort_custom(rank_notice)
+	return rows
+func publish(g):
+	var s=g.sim
+	var rows=contacts(s)
+	for r in rows:
+		var a=s.armies[r.id]
+		var prior=previous.get(r.id)
+		var action=""
+		if not prior:
+			var origin=s.cities.get(a.get("origin",a.p))
+			action=(origin.title if origin else "")+"出征"
+		else:
+			var moved=prior.pos.distance_to(a.pos)>.01 or prior.p!=a.p
+			action="原地驻留"
+			if moved:
+				var steps=a.get("scout_steps",0)
+				action="推进%d格"%steps if steps else "行军中"
+			if s.scouting.has(a.id):action=s.scouting[a.id].action
+		r.action=action
+		if r.rank==3:r.category="出征" if not prior else "行动"
+		if r.rank==1:r.desc+="  ·  "+r.alert
+		elif r.goal>=0:r.desc=r.alert
+		r.erase("close")
+	for id in previous:
+		if s.armies.has(id):continue
+		var old=previous[id]
+		var outcome=s.scouting.get(id,{})
+		var p=outcome.get("p",old.p)
+		var important=outcome.get("own",false)
+		var status=outcome.get("action","已收兵" if old.side not in s.state.defeated else "势力覆灭")
+		rows.append({id=id,p=p,side=old.side,name=old.name,men=outcome.get("men",old.men),rank=-1 if important and status=="攻克" else 2 if important else 4,distance=998,city=p if important else -1,category="失守" if important and status=="攻克" else "战况",action=status,alert="",desc=outcome.get("place","上回合位置"),goal=-1})
+	for r in rows:
+		var u=s.heroes[r.name]
+		r.hp=g.hud.health(u)
+		r.energy=g.hud.stamina(u)
+		if r.action.ends_with("出征") and rows.any(func(other):return other.id!=r.id and other.name==r.name):
+			r.action=r.action.trim_suffix("出征")+"再出征"
+	rows.sort_custom(rank_notice)
+	var days=s.state.get("scout_days",[])
+	days.push_front({day=s.state.day,rows=rows})
+	if days.size()>5:days.resize(5)
+	s.state.scout_days=days
+	folded=false
+func latest(s):
+	var days=s.state.get("scout_days",[])
+	return days[0].rows if days else []
+func open_scout(g):
+	g.hidden=false
+	g.panel="敌情"
+	g.page=0
+	scout_day=0
+var scout_day=0
+func scout_jump(g,index,city=false):
+	var days=g.sim.state.get("scout_days",[])
+	if scout_day>=days.size() or index<0 or index>=days[scout_day].rows.size():return
+	var r=days[scout_day].rows[index]
+	var dest=r.city if city and r.city>=0 else r.p
+	g.hud.buttons=[]
+	g.panel=""
+	focus_at(g,dest)
+	g.sim.msg("%s军 %s  ·  %s  %s"%[g.sim.cfg.factions[r.side],r.name,r.action,r.desc])

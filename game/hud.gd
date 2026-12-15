@@ -164,7 +164,7 @@ func bars():
 	box(16,80,226,325)
 	text(31,90,"第 %d 回合   ·   我方"%(day+1),20,gold)
 	button(28,126,201,"待命部队  %d   空格"%waiting,"待命队",jade,waiting>0)
-	button(28,171,98,"告急 %d"%danger,"告急",red,danger>0)
+	button(28,171,98,"警戒 %d"%danger,"告急",red,danger>0)
 	button(131,171,98,"战报 %d  J"%turn.reports.size(),"回看",pale,not turn.reports.is_empty())
 	button(28,216,201,"定位可达敌城   X","前线",pale,not g.selected.is_empty())
 	button(28,261,201,"军务清单   %d   L"%turn.tasks(s).size(),"军务",jade)
@@ -340,6 +340,7 @@ func popup():
 		button(612,537,216,"重新出征","",red)
 		return
 	match g.panel:
+		"敌情":news_panel()
 		"军务":agenda_panel()
 		"战局":standings()
 		"内政":province()
@@ -494,6 +495,7 @@ func _draw():
 	if g==null:return
 	s=g.sim
 	buttons=[]
+	news_rect=Rect2()
 	if g.panel=="选国":opening();return
 	if s.state.weather in ["雨","雪"]:
 		var snow=s.state.weather=="雪"
@@ -507,6 +509,7 @@ func _draw():
 			tags()
 			march_info()
 			bars()
+			news_strip()
 			compass(Vector2(1387,123),g.yaw)
 	else:g.labels={}
 	if g.panel or s.event or s.state.ends:
@@ -899,3 +902,79 @@ func agenda_panel():
 	button(439,591,127,"下一页","下一页",pale,start+6<rows.size())
 	center(695,599,"共 %d 项    %d / %d"%[rows.size(),g.page+1,maxi(1,ceili(rows.size()/6.))],16,gold)
 	button(870,591,268,"返回地图","关闭",jade)
+	if g.turns.tab==3:button(900,134,133,"回合敌情 K","敌情",jade)
+
+var news_rect=Rect2()
+func news_color(r):
+	if r.rank<=0:return red
+	if r.rank==1:return Color("85572c")
+	if r.goal>=0:return Color("70443a")
+	return pale
+func news_strip():
+	news_rect=Rect2()
+	var turn=g.turns
+	if g.panel or s.event or s.state.ends or turn.active or not s.state.get("scout_days",[]):return
+	var rows=turn.latest(s)
+	var count=0 if turn.folded else mini(rows.size(),3)
+	var h=46 if turn.folded else 48+maxi(count*58,34)
+	news_rect=Rect2(16,413,355,h)
+	box(16,413,355,h)
+	text(27,424,"敌情  ·  第 %d 回合"%(s.state.day+1),17,gold)
+	button(181,420,120,"全部 %d  K"%rows.size(),"敌情",jade,true,31)
+	button(308,420,55,"展开" if turn.folded else "收起","收报",pale,true,31)
+	if turn.folded:return
+	if not rows:text(29,461,"本轮未发现敌军行动",16,muted)
+	for i in count:
+		var r=rows[i]
+		var y=457+i*58
+		var rect=Rect2(23,y,341,54)
+		buttons.append([rect,"快报/"+str(i)])
+		draw_rect(rect,pale if rect.has_point(g.mouse) else Color("182f38"))
+		portrait(r.name,30,y+6,42)
+		gauge(32,y+39,38,3,r.hp,100,HP)
+		gauge(32,y+44,38,3,r.energy,100,STAMINA)
+		text(82,y+3,"%s军  %s   %d兵"%[s.cfg.factions[r.side],r.name,r.men],16,white)
+		box(292,y+4,65,22,news_color(r),Color("927b50"))
+		center(324,y+5,r.category,14,white)
+		text(82,y+28,r.action+"  ·  "+(r.alert if r.alert else r.desc),15,gold if r.rank<=1 else muted,277)
+func news_panel():
+	var turn=g.turns
+	var days=s.state.get("scout_days",[])
+	window("敌军行动报告",112)
+	if not days:
+		center(720,360,"结束回合后生成报告，按 I 可查看当前敌军动向",19,muted)
+		button(623,510,194,"当前敌军动向","分类/3",jade)
+		return
+	var report=days[turn.scout_day]
+	var rows=report.rows
+	text(440,142,"第 %d 回合开始    ·    共 %d 条"%( [report.day+1,rows.size()] ),18,gold)
+	button(829,133,141,"上一回合","旧报",pale,turn.scout_day+1<days.size())
+	button(980,133,140,"下一回合","新报",pale,turn.scout_day>0)
+	var pages=maxi(1,ceili(rows.size()/5.0))
+	g.page=clampi(g.page,0,pages-1)
+	for item in [[218,"军情"],[346,"敌方武将"],[499,"兵力"],[650,"行动"],[873,"目标 / 战况"],[1144,"回合开始时的位置"]]:
+		center(item[0],202,item[1],16,muted)
+	for i in range(g.page*5,mini(rows.size(),g.page*5+5)):
+		var r=rows[i]
+		var y=236+(i%5)*70
+		draw_rect(Rect2(176,y,1088,66),Color("182c35") if i%2==0 else Color("14252d"))
+		box(186,y+15,66,35,news_color(r))
+		center(219,y+22,r.category,16,white)
+		portrait(r.name,273,y+8,50)
+		gauge(275,y+47,46,4,r.hp,100,HP)
+		gauge(275,y+53,46,4,r.energy,100,STAMINA)
+		text(336,y+8,r.name,18,gold)
+		text(336,y+34,s.cfg.factions[r.side]+"军",15,muted)
+		center(499,y+21,str(r.men),18)
+		center(650,y+21,r.action,17)
+		if r.rank==1:
+			center(873,y+8,r.alert,17,gold)
+			center(873,y+35,r.desc.get_slice("  ·  ",0),15,muted)
+		else:center(873,y+21,r.desc,17,gold if r.rank<=0 else white)
+		if r.city!=r.p:button(1040,y+14,96,"事发地" if r.category in ["战况","失守"] else "敌军","报位/"+str(i))
+		if r.city>=0:button(1147,y+14,103,s.cities[r.city].title,"报城/"+str(i),jade)
+	if not rows:center(720,370,"本轮未发现敌军行动",20,muted)
+	text(184,592,"告急  ·  攻向我方且余程不超过 5 格       邻近  ·  5 格内发现敌军，未攻向我方       来袭  ·  远途攻向我方",15,muted)
+	officer_footer(pages)
+	button(179,640,200,"当前敌军动向  I","分类/3",jade)
+	button(1070,640,190,"返回地图","关闭")
