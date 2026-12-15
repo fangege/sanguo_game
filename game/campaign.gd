@@ -3,6 +3,7 @@ const STEP=18.0
 const DZ=15.588457
 var save_path="user://test30.save" if "--test" in OS.get_cmdline_user_args() else "user://campaign30.save"
 var map=JSON.parse_string(FileAccess.get_file_as_string("res://data/world.json"))
+var growth=preload("res://game/growth.gd").new()
 var cfg=JSON.parse_string(FileAccess.get_file_as_string("res://data/campaign.json"))
 var rows=map.grid.rows
 var w=rows[0].length()
@@ -126,9 +127,9 @@ func outcomes():
 func officer(n):
 	if heroes.has(n):return
 	var a=cfg.attributes.get(n,[])
-	if a.is_empty():
-		for k in 6:a.append(58+absi((n+str(k)).hash())%37)
-	heroes[n]={war=int(a[0]),lead=int(a[1]),wit=int(a[2]),politics=int(a[3]),charm=int(a[4]),loyal=int(a[5]),energy=100,injury=0,status="在役"}
+	heroes[n]={loyal=int(a[5]) if a.size()>5 else 85,energy=100,injury=0,status="在役"}
+	growth.refresh(n,heroes[n])
+func capacity(names):return growth.capacity(self,names)
 func spawn(p,names,men,side,kind,grain):
 	var uid=state.next
 	state.next+=1
@@ -328,12 +329,14 @@ func daily():
 	var season=int(state.day/90)%4
 	state.weather=["晴","晴","雪" if season==3 else "雨","晴","雾","阴"][state.day%6]
 	for c in cities.values():
+		for n in c.pool:
+			if not heroes[n].injury:growth.award(self,n,8 if c.gov==n else 2)
 		economy.settle(self,c)
 		if c.side==player and c.policy and c.work in ["征兵","农业","商业","修城","赈济"]:
 			bulletin(c.p,"内政",c.title+"  ·  "+c.work+(" +500" if c.work=="征兵" else ""))
 		for hero in c.pool:
 			var u=heroes[hero]
-			u.energy=mini(100,u.energy+12)
+			u.energy=mini(u.max_energy,u.energy+12)
 			if u.injury>0:
 				u.injury-=1
 				if u.injury==0:u.status="在役"
@@ -344,8 +347,7 @@ func daily():
 		if a.camp and a.side==player:
 			var c=economy.nearest(self,a.p)
 			if c!=null and (a.p==c.p or c.p in links[a.p]):
-				var cap=0
-				for name in a.names:cap+=heroes[name].lead*50
+				var cap=capacity(a.names)
 				var recruits=mini(mini(400,maxi(0,c.guard-300)),maxi(0,cap-a.men))
 				c.guard-=recruits
 				a.men+=recruits
@@ -357,7 +359,8 @@ func daily():
 		a.morale=clampi(a.morale+(-9 if a.grain==0 else 4 if a.camp else 0),10,100)
 		for n in a.names:
 			var u=heroes[n]
-			if a.path.is_empty():u.energy=mini(100,u.energy+(12 if a.camp else 3))
+			if not u.injury and a.grain:growth.award(self,n,5)
+			if a.path.is_empty():u.energy=mini(u.max_energy,u.energy+(12 if a.camp else 3))
 			if a.camp and u.injury:
 				u.injury-=1
 				if u.injury==0:u.status="在役"
@@ -431,9 +434,9 @@ func dispatch(c,group,count,kind):
 			msg("该武将不在城内或正在养伤")
 			return -1
 		unique.append(n)
-		cap+=heroes[n].lead*50
+		cap+=heroes[n].command
 	if count>cap:
-		msg("统率不足，最多可带 %d 兵"%cap)
+		msg("统军能力不足，最多可带 %d 兵"%cap)
 		return -1
 	var grain=ceili(count*.25)
 	if not pay(c,ceili(count*.1) if kind=="骑兵" else 0,grain):return -1
@@ -457,8 +460,9 @@ func contact(a,p,foe_id=-1):
 	var own=power(a.names,a.men,a.morale)
 	var other=power(ns,men,foe.morale if f>=0 else 90)
 	if f<0:other*=1+foe.wall*.004
-	var chance=clampi(roundi(100*own/(own+other)),6,96)
-	event={kind="提示",id=a.id,p=p,f=f,left=a.names.duplicate(),right=ns.duplicate(),title=ns[0]+"军" if f>=0 else foe.title,own=a.men,other=men,chance=chance}
+	var defense=growth.best(self,ns)
+	event={kind="提示",id=a.id,p=p,f=f,left=a.names.duplicate(),right=ns.duplicate(),title=ns[0]+"军" if f>=0 else foe.title,own=a.men,other=men,force_left=own,force_right=other*growth.factor(defense),enemy_plan=defense,rank=growth.rank(self,a.names)}
+	growth.forecast(event,growth.best(self,a.names))
 	stop(a)
 func retreat():
 	if event.get("kind")!="提示":return
@@ -520,6 +524,10 @@ func resolve():
 	var bleed=rng.randf_range(.1,.26)+(.05 if e.f<0 else 0.0)
 	e.lost=mini(e.own-1,ceili(e.other*bleed)) if win else mini(e.own,ceili(e.own*rng.randf_range(.4,.78)))
 	e.kill=e.other if win else mini(maxi(0,e.other-1),ceili(e.own*bleed))
+	e.lost=ceili(e.lost*growth.loss(e.get("plan",0)))
+	if not win:e.kill=ceili(e.kill*growth.loss(e.get("enemy_plan",0)))
+	growth.battle(self,e.left,win)
+	growth.battle(self,e.right,not win)
 	a.men-=e.lost
 	a.morale=clampi(a.morale+(5 if win else -25),10,100)
 	for n in a.names:heroes[n].energy=maxi(10,heroes[n].energy-16)
@@ -529,6 +537,7 @@ func resolve():
 		b.men-=e.kill
 		scouting[e.f]={action="交战败退" if win else "交战得胜",p=e.p,men=b.men,place="野外交战"}
 		if win:armies.erase(e.f)
+		else:growth.reconcile(self,b)
 	else:
 		b.guard-=e.kill
 		if win:
@@ -553,6 +562,7 @@ func resolve():
 			a.voyage=course
 			a.mode="返航"
 		else:a.port=-1
+	if armies.has(a.id):growth.reconcile(self,a)
 	e.win=win
 	e.list_page=0
 	e.kind="战报"
@@ -651,6 +661,8 @@ func load_game():
 	cities=s.cities
 	heroes=s.heroes
 	armies=s.armies
+	for n in heroes:growth.refresh(n,heroes[n])
+	for a in armies.values():growth.reconcile(self,a)
 	rng.state=s.seed_state
 	revision+=1
 	event={}
@@ -662,8 +674,7 @@ func reinforce(a):
 	if not c or a.pos.distance_to(point(c.p))>STEP+.1:
 		msg("靠近己方据点后可补兵补粮")
 		return false
-	var cap=0
-	for n in a.names:cap+=heroes[n].lead*50
+	var cap=capacity(a.names)
 	var troops=mini(maxi(0,cap-a.men),maxi(0,c.guard-300))
 	var food=mini(maxi(0,ceili((a.men+troops)*.25)-a.grain),maxi(0,c.food-300))
 	if troops+food==0:

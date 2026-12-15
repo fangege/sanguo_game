@@ -346,9 +346,7 @@ func _input(e):
 			else:drag=mouse
 		MOUSE_BUTTON_RIGHT:order(mouse,e.shift_pressed,e.ctrl_pressed)
 func draft_limit():
-	var cap=0
-	for n in draft:cap+=sim.heroes[n].lead*50
-	return cap
+	return sim.capacity(draft)
 func action(key):
 	if key.begins_with("排序/"):
 		hud.change_sort(key.get_slice("/",1),key.substr(key.find("/",3)+1))
@@ -358,6 +356,8 @@ func action(key):
 			"战上一页":sim.event.list_page=maxi(0,sim.event.get("list_page",0)-1)
 			"战下一页":sim.event.list_page=sim.event.get("list_page",0)+1
 			"撤退":sim.retreat()
+			"战术":
+				if sim.event.kind=="提示":sim.growth.forecast(sim.event,(sim.event.plan+1)%(sim.event.rank+1))
 			"自动战斗":sim.resolve()
 			"返回地图":
 				if sim.event.kind=="战报":
@@ -400,6 +400,11 @@ func action(key):
 		return
 	if key=="上一页":page=maxi(page-1,0);return
 	if key=="下一页":page+=1;return
+	if key=="成长" and panel=="武将":panel="成长";return
+	if key=="返回武将":panel="武将";return
+	if key.begins_with("佩戴/") and panel=="成长":
+		sim.growth.equip(sim,hero,int(key.get_slice("/",1)))
+		return
 	if key.begins_with("选像/"):
 		hero=key.get_slice("/",1)
 		return
@@ -574,8 +579,10 @@ func action(key):
 				"农田":a.grain+=300
 				"市集","矿场":sim.economy.nearest(sim,a.p).gold+=240
 				"兵营":
-					if not sim.pay(sim.economy.nearest(sim,a.p),140):return
-					a.men+=200
+					var add=mini(200,sim.capacity(a.names)-a.men)
+					if add<=0:sim.msg("部队已满编");return
+					if not sim.pay(sim.economy.nearest(sim,a.p),ceili(.7*add)):return
+					a.men+=add
 				"营寨":a.morale=100
 				"烽火台":
 					for unit in sim.armies.values():

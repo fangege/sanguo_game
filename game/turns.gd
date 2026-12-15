@@ -97,6 +97,7 @@ func remember(s):
 		cursor=-1
 		report_day=s.state.day
 	var note=("胜 · " if e.win else "败 · ")+e.title+"    我军损失 %d    敌方损失 %d"%[e.lost,e.kill]
+	if e.has("plan"):note+="    "+s.growth.PLANS[e.plan]+" 对 "+s.growth.PLANS[e.enemy_plan]
 	reports.append({p=e.p,id=e.get("id",-1),note=note})
 	s.bulletin(e.p,"战报",note,e.get("id",-1))
 	s.msg(note)
@@ -312,7 +313,7 @@ func publish(g):
 	for r in rows:
 		var u=s.heroes[r.name]
 		r.hp=g.hud.health(u)
-		r.energy=g.hud.stamina(u)
+		r.energy=roundi(100.*g.hud.stamina(u)/u.max_energy)
 		if r.action.ends_with("出征") and rows.any(func(other):return other.id!=r.id and other.name==r.name):
 			r.action=r.action.trim_suffix("出征")+"再出征"
 	rows.sort_custom(rank_notice)

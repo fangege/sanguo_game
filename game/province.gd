@@ -39,11 +39,13 @@ func nearest(s,p):
 	return best
 func develop(s,c,kind):
 	if kind not in ["农业","商业","修城"] or c.gold<250:return false
-	if kind=="农业" and c.farm<180:c.farm=mini(180,c.farm+8)
-	elif kind=="商业" and c.trade<180:c.trade=mini(180,c.trade+8)
-	elif kind=="修城" and c.wall<150:c.wall=mini(150,c.wall+8)
+	var gain=8+s.growth.civic(s,c)
+	if kind=="农业" and c.farm<180:c.farm=mini(180,c.farm+gain)
+	elif kind=="商业" and c.trade<180:c.trade=mini(180,c.trade+gain)
+	elif kind=="修城" and c.wall<150:c.wall=mini(150,c.wall+gain)
 	else:return false
 	c.gold-=250
+	if c.gov in c.pool and not s.heroes[c.gov].injury:s.growth.award(s,c.gov,10)
 	c.work=kind
 	return true
 func settle(s,c):
@@ -53,6 +55,7 @@ func settle(s,c):
 	c.order=clampi(c.order+([3,1,-2][c.tax] if c.food else -5),0,100)
 	c.pop=clampi(c.pop+int((c.order-32)*[1.55,1.,.45][c.tax]) if c.food else c.pop-100,0,15000*c.level)
 	if not c.food:c.guard=maxi(0,c.guard-ceili(c.guard*.03))
+	if c.food and c.order>32:c.pop=mini(15000*c.level,c.pop+5*s.growth.civic(s,c))
 	c.work=""
 	if c.policy==0:return
 	if c.side==s.player:

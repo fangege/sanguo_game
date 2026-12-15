@@ -251,6 +251,7 @@ func guide_checks(g):
 	g.action("重新出征")
 	print("PASS guidance hover, disabled controls, boundaries, stable cross-page sorts, draft, city and combat")
 func run(g):
+	await growth_checks(g)
 	await guide_checks(g)
 	check_bars(g.hud)
 	await roster_checks(g)
@@ -601,3 +602,69 @@ func enemy_phases(g):
 	s.regent.plan(s)
 	assert(s.state.ai_orders==2)
 	print("PASS recovery after food shortage")
+
+func growth_checks(g):
+	g.begin("shu")
+	var s=g.sim
+	var sys=s.growth
+	assert(s.heroes.size()==110 and sys.data.profiles.size()==110)
+	for n in s.heroes:
+		assert(n in sys.data.profiles and s.heroes[n].level==1 and s.heroes[n].command>0)
+	var guan=s.heroes["关羽"]
+	var zhou=s.heroes["周仓"]
+	var a=s.armies[0]
+	assert(s.capacity(["关羽","周仓","诸葛亮"])==11600)
+	assert(s.capacity(a.names)==13100)
+	sys.award(s,"关羽",900)
+	sys.award(s,"周仓",900)
+	assert(guan.level==10 and guan.war==107 and guan.lead==111 and guan.max_energy==127 and guan.command==6150)
+	assert(zhou.level==10 and zhou.command==3120 and guan.war>zhou.war)
+	g.action("画像/关羽")
+	await draw(g)
+	click(g,Vector2(270,580))
+	await draw(g)
+	assert(g.panel=="成长")
+	click(g,Vector2(1100,410))
+	assert(guan.kit==2 and guan.war==112 and not sys.equip(s,"关羽",1))
+	assert(not sys.equip(s,"曹操",1))
+	assert(s.save_game() and s.load_game() and s.heroes["关羽"].war==112)
+	s.growth.award(s,"关羽",99999)
+	assert(s.heroes["关羽"].level==30 and s.heroes["关羽"].xp==0)
+	g.begin("shu")
+	var c=s.cities[s.home()]
+	c.gov="庞统"
+	c.gold=5000
+	var farm=c.farm
+	assert(s.economy.develop(s,c,"农业") and c.farm==farm+11 and s.heroes["庞统"].xp==10)
+	var names=["庞统","黄忠","吴懿"]
+	var limit=s.capacity(names)
+	c.guard=limit+1000
+	c.food=20000
+	assert(s.dispatch(c,names,limit+1,"普通步兵")==-1)
+	var uid=s.dispatch(c,names,limit,"普通步兵")
+	assert(uid>=0 and s.armies[uid].men==limit)
+	a=s.armies[uid]
+	a.names.erase("吴懿")
+	c.pool.append("吴懿")
+	sys.reconcile(s,a)
+	assert(a.men==7000 and c.guard+a.men==limit+1000)
+	s.contact(a,s.by_id[s.cfg.starts.wei.capital])
+	assert(s.event.rank==3 and s.event.plan==3)
+	var high=s.event.chance
+	await draw(g)
+	click(g,Vector2(1120,151))
+	assert(s.event.plan==0 and s.event.chance<high)
+	g.action("战术")
+	g.action("战术")
+	assert(s.event.plan==2 and sys.loss(2)==.8)
+	s.resolve()
+	assert(s.event.kind=="战报" and s.heroes["庞统"].xp>=32)
+	g.begin("wu")
+	for u in s.heroes.values():
+		for k in ["level","xp","max_energy","command","kit"]:u.erase(k)
+	s.armies[0].men=15000
+	var before=s.cities[s.home()].guard
+	assert(s.save_game() and s.load_game())
+	assert(s.armies[0].men==12300 and s.cities[s.home()].guard==before+2700)
+	assert(s.heroes["孙策"].level==1 and s.heroes["孙策"].max_energy==100)
+	print("PASS growth 110 profiles, additive capacity, level cap, loadout, defense, tactics, veteran save and legacy transfer")

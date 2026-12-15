@@ -1,0 +1,85 @@
+extends RefCounted
+const MAX_LEVEL=30
+const KIT=["无","兵书","战马","印绶"]
+const EFFECT=["无加成","智力 +5","武力 +5","政治 +5"]
+const UNLOCK=[1,1,3,5]
+const SKILL={"骁勇":"武力","统御":"统率","筹谋":"智力","治政":"政治"}
+const INDEX={"骁勇":0,"统御":1,"筹谋":2,"治政":3}
+const PLANS=["正攻","奇袭","坚守","奇正"]
+const RULE=["战力不变","战力 +8%","战力 +2% · 减损 20%","战力 +12% · 减损 10%"]
+var data=JSON.parse_string(FileAccess.get_file_as_string("res://data/growth.json"))
+func profile(n):
+	return data.profiles.get(n,{"skill":"统御","base":[65,65,65,65,65,100,2500],"growth":[.5,.5,.5,.5,.5,2,80]})
+func need(u):return 60+10*(u.level-1)
+func passive(u):return 6 if u.level>=8 else 3 if u.level>=3 else 0
+func refresh(n,u):
+	var p=profile(n)
+	var old=u.get("max_energy",100)
+	u.level=clampi(u.get("level",1),1,MAX_LEVEL)
+	u.xp=u.get("xp",0)
+	u.kit=u.get("kit",0)
+	for j in data.fields.size():
+		var v=roundi(p.base[j]+(u.level-1)*p.growth[j])
+		if INDEX[p.skill]==j:v+=passive(u)
+		if j==[-1,2,0,3][u.kit]:v+=5
+		u[data.fields[j]]=v
+	u.energy=clampi(u.energy+u.max_energy-old,0,u.max_energy)
+func equip(s,n,k):
+	if not s.heroes.has(n) or k<0 or k>=KIT.size():return false
+	var u=s.heroes[n]
+	if u.level<UNLOCK[k] or u.status in ["阵亡","被俘"]:return false
+	if not s.armies.values().any(func(a):return a.side==s.player and n in a.names) and not s.cities.values().any(func(c):return c.side==s.player and n in c.pool):return false
+	if u.get("kit_day",-1)==s.state.day or k==u.kit:return false
+	u.kit=k
+	u.kit_day=s.state.day
+	refresh(n,u)
+	return true
+func award(s,n,amount):
+	var u=s.heroes[n]
+	if u.status in ["阵亡","被俘"] or u.level>=MAX_LEVEL:return
+	u.xp+=amount
+	var before=u.level
+	while u.level<MAX_LEVEL and u.xp>=need(u):
+		u.xp-=need(u)
+		u.level+=1
+	if u.level==MAX_LEVEL:u.xp=0
+	if before!=u.level:
+		var prev=u.command
+		refresh(n,u)
+		var own=s.armies.values().any(func(a):return a.side==s.player and n in a.names) or s.cities.values().any(func(c):return c.side==s.player and n in c.pool)
+		if own:
+			s.state.log.push_front("第%d日  %s 升至 %d 级，统军 +%d"%[s.state.day+1,n,u.level,u.command-prev])
+			if s.state.log.size()>30:s.state.log.pop_back()
+func battle(s,names,won):
+	for n in names:award(s,n,46 if won else 22)
+func capacity(s,names):
+	var sum=0
+	for n in names:sum+=s.heroes[n].command
+	return sum
+func reconcile(s,a):
+	var extra=a.men-capacity(s,a.names)
+	if extra<=0:return
+	var home=null
+	for c in s.cities.values():
+		if c.side==a.side and (home==null or s.point(c.p).distance_squared_to(a.pos)<s.point(home.p).distance_squared_to(a.pos)):home=c
+	a.men-=extra
+	if home:home.guard+=extra
+	s.msg("%s队超编 %d 兵，%s"%[a.names[0],extra,"转驻"+home.title if home else "无城可归，散去"])
+func civic(s,c):
+	if c.gov not in c.pool or s.heroes[c.gov].injury:return 0
+	return clampi(floori((s.heroes[c.gov].wit-60)/10.),0,5)
+func rank(s,names):
+	var wit=0
+	for n in names:
+		var u=s.heroes[n]
+		if not u.injury and u.status not in ["阵亡","被俘"]:wit=maxi(wit,u.wit)
+	return 3 if wit>=95 else 2 if wit>=85 else 1 if wit>=75 else 0
+func factor(k):return [1.,1.08,1.02,1.12][k]
+func loss(k):return [1.,1.,.8,.9][k]
+func best(s,names):
+	var k=rank(s,names)
+	return 1 if k==2 else k
+func forecast(e,k):
+	e.plan=k
+	var force=e.force_left*factor(k)
+	e.chance=clampi(roundi(100*force/maxf(1.,force+e.force_right)),6,96)
