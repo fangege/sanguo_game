@@ -3,8 +3,10 @@ extends RefCounted
 func plan(s):
 	var r=s.economy.rules.ai
 	if not r.active or s.state.day<int(r.firstDay):return
-	for side in ["shu","wu"]:
-		var offset=0 if side=="shu" else 1
+	var rivals=s.cfg.starts.keys().filter(func(k):return k!=s.player)
+	for side in rivals:
+		if side in s.state.defeated:continue
+		var offset=rivals.find(side)
 		if (s.state.day-int(r.firstDay)-offset)%int(r.interval)==0:launch(s,side,r)
 
 func launch(s,side,r):
@@ -23,7 +25,7 @@ func launch(s,side,r):
 			var steps=s.point(c.p).distance_to(s.point(d.p))/18.
 			if steps>15:continue
 			var ratio=men/float(maxi(d.guard,350))
-			var merit=minf(ratio,3.)*2.0-steps*.65+(.75 if d.side=="wei" else 0)
+			var merit=minf(ratio,3.)*2.0-steps*.65+(.75 if d.side==s.player else 0)
 			choices.append([merit,c,d,men])
 	choices.sort_custom(func(x,y):return x[0]>y[0])
 	for option in choices.slice(0,8):
@@ -66,7 +68,7 @@ func siege(s,a,c):
 	var defense=s.power(c.pool,c.guard,90)*(1+c.wall*.005)
 	var won=c.guard<=0 or s.rng.randf()<clampf(attack/(attack+defense),.08,.93)
 	var source=s.cfg.factions[a.side]+ "军"+a.names[0]
-	var notice=c.side=="wei"
+	var notice=c.side==s.player
 	var own=c.guard
 	var other=a.men
 	var defenders=c.pool.duplicate()
@@ -95,7 +97,7 @@ func siege(s,a,c):
 	s.armies.erase(a.id)
 	if notice:
 		s.event={kind="战报",win=not won,own=own,other=other,left=defenders,right=attackers,lost=lost,kill=kill,title=source,ltext=c.title+("失守，守将撤离" if won else "守城成功"),rtext="进驻城池" if won else "残部撤回",defense=true}
-		if not s.cities.values().any(func(x):return x.side=="wei") and not s.armies.values().any(func(x):return x.side=="wei"):s.state.ends="军势已尽"
+	s.outcomes()
 
 func move(s,a,dt):
 	if not a.has("objective") or not a.path or a.get("rest",0.)>0:
@@ -105,7 +107,7 @@ func move(s,a,dt):
 	for b in s.armies.values():
 		if b.side==a.side or b.port>=0:continue
 		if b.p!=p and b.p!=a.p and b.p not in s.links[a.p]:continue
-		if b.side=="wei":
+		if b.side==s.player:
 			if b.retreat or a.p==b.p:continue
 			a.rest=4.
 			s.contact(b,a.p,a.id)

@@ -135,7 +135,9 @@ def tree(x,z,r):
  for i in range(10):
   s=r*(.55-i*.023)
   roundform('pine' if i==0 else color,x+r*.41*sin(i*2.4),r*(.53+i*.13),z+r*.39*cos(i*2.4),s,s*1.55,s,6)
-for far in [True,False]:
+for theme,far in [(n,f) for n in ["chengdu","xuchang","jianye"] for f in [True,False]]:
+ if theme=="xuchang":palette.update(jade="344353",wall="99846d",red="742d24",roof="4c4540",white="d1b493",gold="d99f3d")
+ if theme=="jianye":palette.update(jade="265358",wall="a19c8f",red="6c3627",roof="394d54",white="fff9e1",gold="c4995d")
  random.seed(187);np.random.seed(285)
  parts=defaultdict(list);tiles=defaultdict(list)
  box('wall',0,-1.2,0,15.85,1.19,14.8)
@@ -156,9 +158,22 @@ for far in [True,False]:
   box('wall',side*7.31,1.04,0,1.05,.30,2.25)
   hall(0,1.4,side*6.28,2.54,1.26,2,True)
   hall(side*7.31,1.34,0,1.23,1.31)
+  if theme=="xuchang":
+   hall(side*4.43,0,-3.82,2.77,1.65,2,True)
+   hall(side*4.43,0,-1.28,2.71,1.41,1,True)
+   for step in range(4):box('wall',side*4.43,.05+step*.042,.19-.12*step,1.53,.07,.12)
+  if theme=="jianye":
+   box('water',side*4.36,.05,0,1.09,.025,11.47)
+   for zz in [-3.,1.,3.65]:
+    box('lane',side*4.36,.1,zz,1.53,.15,.64)
+    for d in [-1,1]:box('red',side*4.36,.23,zz+.31*d,1.53,.12,.04)
   for x in [1.51,3.34,5.44]:
    for j,z in enumerate([-4.76,-2.8,-.75,2.17,4.38]):
     if x<2 and z<1:continue
+    if theme=="xuchang" and z<1:continue
+    if theme=="jianye" and x==3.34:
+     tree(side*3.21,z,.5)
+     continue
     if x==3.34 and j in [1,3]:tree(side*x,z,.7);continue
     hall(side*x,0,z,1.22 if x<4 else 1.59,1.03,2 if j==0 or (j==4 and x>4) else 1)
   for x,z in [(2.7,4.82),(5.1,3.3),(6.6,-2.4),(4.3,-4.9),(6.42,1.2),(2.8,-.87),(4.3,.19),(2.2,2.85)]:tree(x*side,z,.48)
@@ -171,7 +186,12 @@ for far in [True,False]:
     roundform('plum',x,.66,z,.1,.22,.1)
     box('gold',x,.83,z,.16,.045,.16)
  box('wall',0,0,-3.16,4.71,.57,3.94)
- hall(0,.57,-3.13,3.82,2.26,3,True)
+ hall(0,.57,-3.13,3.94,2.26,2 if theme=="xuchang" else 3,True)
+ if theme=="xuchang":
+  for side in [-1,1]:
+   box('wall',side*1.34,0,1.6,.53,.48,.53)
+   box('red',side*1.34,.48,1.6,.29,1.87,.29)
+   roof(side*1.34,2.35,1.6,.92,.92,.53,'jade')
  box('water',0,.031,7.09,13,.025,.59)
  for side in [-1,1]:
   box('wall',side*3.73,.04,7.46,5.93,.11,.14)
@@ -186,4 +206,4 @@ for far in [True,False]:
    box('wall',side*.725,h+.31,6.55+j*.248,.054,.057,.255)
  for j in range(11):
   box('wall',0,.026+.125*sin(pi*j/10),6.55+j*.124,1.48,.1,.125)
- export('chengdu_far' if far else 'chengdu')
+ export(theme+('_far' if far else ''))

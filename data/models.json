@@ -1,3 +1,50 @@
 {
- "cd":{"model":"res://art/cities/chengdu.glb","far":"res://art/cities/chengdu_far.glb","distance":52,"scale":1.0,"rotation":0,"lift":0.32}
+ "cd": {
+  "model": "res://art/cities/chengdu.glb",
+  "far": "res://art/cities/chengdu_far.glb",
+  "distance": 52,
+  "scale": 1.0,
+  "rotation": 0,
+  "lift": 0.32
+ },
+ "n8": {
+  "model": "res://art/cities/xuchang.glb",
+  "far": "res://art/cities/xuchang_far.glb",
+  "distance": 52,
+  "scale": 1.0,
+  "rotation": 0,
+  "lift": 0.32
+ },
+ "n7": {
+  "model": "res://art/cities/xuchang.glb",
+  "far": "res://art/cities/xuchang_far.glb",
+  "distance": 52,
+  "scale": 0.88,
+  "rotation": 0,
+  "lift": 0.32
+ },
+ "n5": {
+  "model": "res://art/cities/xuchang.glb",
+  "far": "res://art/cities/xuchang_far.glb",
+  "distance": 52,
+  "scale": 0.88,
+  "rotation": 0,
+  "lift": 0.32
+ },
+ "jy": {
+  "model": "res://art/cities/jianye.glb",
+  "far": "res://art/cities/jianye_far.glb",
+  "distance": 52,
+  "scale": 1.0,
+  "rotation": 0,
+  "lift": 0.32
+ },
+ "wj": {
+  "model": "res://art/cities/jianye.glb",
+  "far": "res://art/cities/jianye_far.glb",
+  "distance": 52,
+  "scale": 0.88,
+  "rotation": 0,
+  "lift": 0.32
+ }
 }

@@ -1,6 +1,6 @@
 extends Node3D
 var sim
-var height=FileAccess.get_file_as_bytes("res://data/height26.bin").to_float32_array()
+var height=FileAccess.get_file_as_bytes("res://data/height30.bin").to_float32_array()
 var sun=DirectionalLight3D.new()
 var env=Environment.new()
 var towns=Node3D.new()
@@ -15,12 +15,12 @@ var weather
 var hulls=[]
 var wind
 func ground(p):
-	var v=(p*(82.0/18)+Vector2(67,67))/8
-	v=v.clamp(Vector2.ZERO,Vector2(479,223))
-	var x=clampi(int(v.x),0,478)
-	var y=clampi(int(v.y),0,222)
-	var a=x+y*480
-	return lerpf(lerpf(height[a],height[a+1],v.x-x),lerpf(height[a+480],height[a+481],v.x-x),v.y-y)*.21951
+	var v=(p*(48.0/18)+Vector2(36,36))/6
+	v=v.clamp(Vector2.ZERO,Vector2(647,351))
+	var x=clampi(int(v.x),0,646)
+	var y=clampi(int(v.y),0,350)
+	var a=x+y*648
+	return lerpf(lerpf(height[a],height[a+1],v.x-x),lerpf(height[a+648],height[a+649],v.x-x),v.y-y)
 func at(p):
 	return Vector3(p.x,ground(p),p.y)
 func place(i):return at(sim.point(i))
@@ -31,14 +31,14 @@ func land():
 	var uvs=PackedVector2Array()
 	var indices=PackedInt32Array()
 	var normals=PackedVector3Array()
-	for j in 224:
-		for i in 480:
-			var k=j*480+i
-			var p=(Vector2(i,j)*8-Vector2(67,67))*.2195122
-			vertices.push_back(Vector3(p.x,height[k]*.21951,p.y))
-			uvs.push_back(Vector2(i/480.,j/224.))
-			normals.push_back(Vector3(height[maxi(k-1,0)]-height[mini(k+1,height.size()-1)],10,height[maxi(k-480,0)]-height[mini(k+480,height.size()-1)]).normalized())
-			if i<479 and j<223:indices.append_array([k,k+1,k+480,k+1,k+481,k+480])
+	for j in 352:
+		for i in 648:
+			var k=j*648+i
+			var p=(Vector2(i,j)*6-Vector2(36,36))*.375
+			vertices.push_back(Vector3(p.x,height[k],p.y))
+			uvs.push_back(Vector2(i/648.,j/352.))
+			normals.push_back(Vector3(height[maxi(k-1,0)]-height[mini(k+1,height.size()-1)],4.5,height[maxi(k-648,0)]-height[mini(k+648,height.size()-1)]).normalized())
+			if i<647 and j<351:indices.append_array([k,k+1,k+648,k+1,k+649,k+648])
 	arrays[Mesh.ARRAY_VERTEX]=vertices
 	arrays[Mesh.ARRAY_NORMAL]=normals
 	arrays[Mesh.ARRAY_TEX_UV]=uvs
@@ -54,11 +54,11 @@ func land():
 	add_child(node)
 	var water=MeshInstance3D.new()
 	var plane=PlaneMesh.new()
-	plane.size=Vector2(610,34)
-	plane.subdivide_depth=65
-	plane.subdivide_width=640
+	plane.size=Vector2(1457,791)
+	plane.subdivide_depth=147
+	plane.subdivide_width=280
 	water.mesh=plane
-	water.position=Vector3(535,-.09,124.7)
+	water.position=Vector3(715,-.05,382)
 	var m=ShaderMaterial.new()
 	m.shader=load("res://game/water.gdshader")
 	water.material_override=m
@@ -71,16 +71,16 @@ func flush(parent):
 	for k in batches:
 		var mesh
 		if k[1]=="box":mesh=BoxMesh.new()
-		elif k[1]=="stone":
+		elif k[1] in ["stone","leaf"]:
 			mesh=SphereMesh.new()
-			mesh.radial_segments=7
-			mesh.rings=3
+			mesh.radial_segments=10 if k[1]=="leaf" else 7
+			mesh.rings=5 if k[1]=="leaf" else 3
 			mesh.height=1
 		else:
 			mesh=CylinderMesh.new()
 			mesh.height=1
-			mesh.top_radius=.018 if k[1]=="leaf" else .42
-			mesh.radial_segments=19 if k[1]=="leaf" else 8
+			mesh.top_radius=.42
+			mesh.radial_segments=8
 		var mat
 		if k[1]=="leaf":
 			mat=ShaderMaterial.new()
@@ -201,7 +201,7 @@ func forests(key,group):
 			var b=a+Vector2(rng.randf_range(-8,8),rng.randf_range(-7.7,7.7))
 			var p=at(b)
 			if i in sim.cities and sim.cities[i].id in catalog:continue
-			var to_city=b.distance_to(sim.point(sim.idx([5,7])))
+			var to_city=b.distance_to(sim.point(sim.by_id.cd))
 			if to_city<11:continue
 			if p.y<.08 or (sim.legal(i) and b.distance_to(a)<6.5) or (i in sim.cities and b.distance_to(a)<8):continue
 			var road=false
@@ -209,19 +209,19 @@ func forests(key,group):
 				if sim.roads.has(sim.edge(i,other)) and Geometry2D.get_closest_point_to_segment(b,a,sim.point(other)).distance_to(b)<2.4:road=true
 			if road:continue
 			var f=rng.randf_range(.65,1.35)
-			if to_city<28:
+			if to_city<28 or (a.y>332 and j%3==0) or (a.y<270 and a.x<500):
 				part(p+Vector3.UP*.62*f,Vector3(.14,1.58,.14)*f,"58402d","trunk")
 				for u in 6:
 					var offset=Vector3(.44*sin(u*2.4),1.12+u*.15,.44*cos(u*2.4))
-					part(p+offset*f,Vector3(1.17,1.24,1.14)*f,["214535","2d5b42","45663c","567944","668646","7d984c"][u],"stone",u)
+					part(p+offset*f,Vector3(1.17,1.24,1.14)*f,["214535","2d5b42","45663c","567944","668646","7d984c"][u],"leaf",u)
 				continue
 			if p.y>6 or j%11==0:
 				part(p,Vector3(2.7,1.33,2.1)*f,["888371","756b59","a39a80"][j%3],"stone",j)
 				continue
 			part(p+Vector3.UP*.97*f,Vector3(.25,2.43,.25)*f,"58402d","trunk")
 			for u in 4:
-				var w=2.54-u*.39
-				part(p+Vector3.UP*(1.52+.56*u)*f,Vector3(w,2.24-u*.16,w)*f,["1f4a33","305b34","466c36","5c7a3b","92843b"][(i+j+0)%5],"leaf",j+u)
+				var w=2.62-u*.39
+				part(p+Vector3.UP*(1.52+.56*u)*f,Vector3(w,1.34-u*.06,w*.93)*f,["1f4a33","305b34","466c36","5c7a3b","92843b"][(i+j)%4],"leaf",j+u)
 	flush(group)
 func house(p,s,stories,side):
 	var tint=sim.map.strategy.factions.get(side,"#897352")
@@ -267,7 +267,7 @@ func facility(p,t):
 	match t:
 		"桥梁":
 			for i in 24:
-				var v=Vector3(p.x,-.15+sin(PI*i/23)*.84,p.z+(i-12)*1.12)
+				var v=Vector3(p.x,.65+sin(PI*i/23)*.84,p.z+(i-12)*1.12)
 				part(v,Vector3(3,.46,1.09),"ab7548")
 				for s in [-1,1]:part(v+Vector3(1.46*s,.42,0),Vector3(.12,.82,1.14),"703c26")
 		"矿场":
@@ -295,6 +295,8 @@ func build(s):
 	sun.rotation_degrees=Vector3(-54,-38,0)
 	sun.light_color=Color("ffe5bb")
 	sun.shadow_enabled=true
+	sun.shadow_bias=.035
+	sun.shadow_normal_bias=.5
 	sun.directional_shadow_max_distance=123
 	var we=WorldEnvironment.new()
 	we.environment=env
@@ -309,6 +311,18 @@ func build(s):
 	add_child(we)
 	add_child(life)
 	life.start(self)
+func sea_point(a):
+	var pos=a.pos
+	if ground(pos)<0:return pos
+	var nearest=pos
+	var best=INF
+	for p in a.get("outbound",[]):
+		if sim.cells[p]!="~":continue
+		var q=sim.point(p)
+		if pos.distance_squared_to(q)<best:
+			best=pos.distance_squared_to(q)
+			nearest=q
+	return nearest
 func update(t,eye):
 	stream()
 	for id in landmarks.keys():
@@ -341,7 +355,7 @@ func update(t,eye):
 				moving.add_child(ship)
 				vessels[a.id]=ship
 				ship.scale=Vector3.ONE*1.42
-			vessels[a.id].position=Vector3(maxf(a.pos.x,254),.32,clampf(a.pos.y,123,126))
+			vessels[a.id].position=Vector3(sea_point(a).x,.32,sea_point(a).y)
 			vessels[a.id].rotation.y=atan2(a.dir.x,a.dir.y)
 		if not mounts.has(a.id):
 			var root=Node3D.new()

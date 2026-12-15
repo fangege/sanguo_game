@@ -13,7 +13,7 @@ var speed=1
 var pause=false
 var t=0.0
 var selected=[0]
-var panel=""
+var panel="选国"
 var berth=0
 var city_id=-1
 var draft=[]
@@ -48,6 +48,8 @@ func _ready():
 	cam.current=true
 	add_child(hud)
 	hud.g=self
+	focus=sim.point(sim.home())
+	smooth=focus
 	camera(1)
 	world.update(0,cam.position)
 	if tests and OS.is_debug_build():call_deferred("selftest")
@@ -56,17 +58,35 @@ func _ready():
 		if preview and "--record" in OS.get_cmdline_user_args():RenderingServer.frame_post_draw.connect(record)
 func location(a):
 	var q=a.pos
-	if a.port>=0:return Vector2(maxf(q.x,254),clampf(q.y,123,126))
+	if a.port>=0:return world.sea_point(a)
 	if a.port<0 and a.p in sim.cities:
 		var others=sim.armies.values().filter(func(b):return b.p==a.p)
 		var index=others.find(a)
 		var offset=Vector2(-9 if index%2==0 else 9,5-int(index/2)*5)
 		q+=offset*clampf(1.-q.distance_to(sim.point(a.p))/13,0,1)
 	return q
+func begin(side):
+	before_map={}
+	sim.reset(side)
+	squad_page=0
+	selected=[0]
+	panel=""
+	pause=false
+	speed=1
+	focus=sim.point(sim.home())
+	smooth=focus
+	zoom=54
+	distance=zoom
+	yaw=0.
+	pitch=.78
+	follow=false
+	hidden=false
+	labels={}
+	drag=null
 func chengdu():
 	leave_map()
 	follow=false
-	focus=sim.point(sim.idx([5,7]))
+	focus=sim.point(sim.by_id.cd)
 	smooth=focus
 	yaw=.36
 	pitch=.56
@@ -75,7 +95,7 @@ func chengdu():
 func camera(dt):
 	selected=selected.filter(func(i):return i in sim.armies)
 	if follow and selected:focus=location(sim.armies[selected[0]])
-	focus=focus.clamp(Vector2(-1,-1),Vector2(819,312))
+	focus=focus.clamp(Vector2(-1,-1),Vector2(sim.w*18-9,(sim.h-1)*sim.DZ))
 	smooth=smooth.lerp(focus,1-exp(-dt*9))
 	distance=lerpf(distance,zoom,1-exp(-dt*11))
 	var p=world.at(smooth)+Vector3.UP*2
@@ -109,13 +129,15 @@ func pick(pos):
 			best=d
 	if id>=0:return id
 	var cell=hit(pos)
-	if cell in sim.cities:return 1000+cell
-	if cell in sim.state.buildings:return 2000+cell
+	if cell in sim.cities:return 10000+cell
+	if cell in sim.state.buildings:return 20000+cell
 	return -1
+var squad_page=0
+var pool_page=0
 var receiver=0
 var cargo=2
 func owned():
-	var result=sim.cities.keys().filter(func(k):return sim.cities[k].side=="wei" and k!=city_id)
+	var result=sim.cities.keys().filter(func(k):return sim.cities[k].side==sim.player and k!=city_id)
 	result.sort_custom(func(a,b):return sim.point(a).distance_to(sim.point(city_id))<sim.point(b).distance_to(sim.point(city_id)))
 	return result
 func administration(k):
@@ -124,6 +146,7 @@ func administration(k):
 	panel="内政"
 func open_city(k):
 	city_id=k
+	pool_page=0
 	berth=0
 	panel="城池"
 	draft=[]
@@ -132,13 +155,13 @@ func open_city(k):
 	chosen=""
 func choose(pos,shift=false,twice=false):
 	var id=pick(pos)
-	if id>=2000:
-		selected_build=id-2000
+	if id>=20000:
+		selected_build=id-20000
 		panel="设施"
-	elif id>=1000:open_city(id-1000)
+	elif id>=10000:open_city(id-10000)
 	elif id>=0:
 		var a=sim.armies[id]
-		if a.side!="wei":
+		if a.side!=sim.player:
 			office=id
 			page=0
 			panel="军情"
@@ -160,15 +183,15 @@ func order(pos,shift=false,merge=false):
 	var p=hit(pos)
 	var mode="行军"
 	var target=-1
-	if id>=2000:p=id-2000
-	elif id>=1000:
-		p=id-1000
+	if id>=20000:p=id-20000
+	elif id>=10000:
+		p=id-10000
 		mode="入城" if not sim.hostile(p) else "攻城"
 	elif id>=0:
 		var b=sim.armies[id]
 		p=b.p
 		target=id
-		mode="追击" if b.side!="wei" else "合并" if merge else "跟随"
+		mode="追击" if b.side!=sim.player else "合并" if merge else "跟随"
 	elif p in sim.cities:mode="入城" if not sim.hostile(p) else "攻城"
 	if p<0:return
 	if sim.travel(selected,p,shift,mode,target):follow=true
@@ -206,6 +229,13 @@ func _input(e):
 	if e is InputEventMouse:mouse=e.position
 	if e is InputEventKey and e.pressed and not e.echo:
 		if sim.event:return
+		if panel=="选国":
+			match e.keycode:
+				KEY_1:begin("wei")
+				KEY_2:begin("shu")
+				KEY_3:begin("wu")
+				KEY_F9:action("读取")
+			return
 		if e.keycode==KEY_ESCAPE:
 			if panel!="":panel=""
 			elif before_map:leave_map()
@@ -224,10 +254,11 @@ func _input(e):
 			KEY_H:leave_map();hidden=not hidden
 			KEY_S:action("停止")
 			KEY_TAB:page=0;panel="武将"
-			KEY_F:leave_map();yaw=0.0;focus=sim.point(sim.idx([23,7]));zoom=52;follow=false
+			KEY_F:leave_map();yaw=0.0;focus=sim.point(sim.by_id[sim.cfg.starts[sim.player].port]);zoom=52;follow=false
 			KEY_N:leave_map();yaw=0.0
 			KEY_G:action("切图")
 			KEY_C:chengdu()
+			KEY_T:panel="战局"
 			KEY_B:action("郡府")
 			KEY_HOME:leave_map();yaw=0.0;focus=sim.point(sim.home());zoom=52;follow=false
 			KEY_M:action("全图")
@@ -248,7 +279,7 @@ func _input(e):
 					var r=Rect2(drag,mouse-drag).abs()
 					if not e.shift_pressed:selected=[]
 					for a in sim.armies.values():
-						if a.side=="wei" and a.id not in selected and r.has_point(unit_xy(a)):selected.append(a.id)
+						if a.side==sim.player and a.id not in selected and r.has_point(unit_xy(a)):selected.append(a.id)
 				else:choose(mouse,e.shift_pressed)
 			drag=null
 		return
@@ -271,16 +302,6 @@ func _input(e):
 	if before_map and not hidden and hud.atlas.has_point(mouse):
 		if mouse.distance_to(Vector2(1364,78))<50 and e.button_index==MOUSE_BUTTON_LEFT:return
 		var target=hud.map_pick(mouse)
-		if hud.national and e.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]:
-			if target>=0 and e.button_index==MOUSE_BUTTON_LEFT:
-				leave_map()
-				yaw=0.0
-				follow=false
-				focus=sim.point(target)
-				smooth=focus
-				distance=zoom
-				labels={}
-			return
 		if e.button_index==MOUSE_BUTTON_LEFT:
 			leave_map()
 			follow=false
@@ -312,6 +333,12 @@ func action(key):
 				if sim.event.kind=="战报":sim.event={}
 		return
 	var c=sim.cities.get(city_id)
+	if key=="换队":squad_page+=1;return
+	if key=="换将":pool_page+=1;return
+	if key=="补给":
+		for uid in selected:
+			if uid in sim.armies:sim.reinforce(sim.armies[uid])
+		return
 	if key=="上一页":page=maxi(page-1,0);return
 	if key=="下一页":page+=1;return
 	if key=="武将":page=0
@@ -334,13 +361,31 @@ func action(key):
 		follow=true
 		return
 	match key:
+		"魏","蜀","吴":begin({"魏":"wei","蜀":"shu","吴":"wu"}[key])
+		"战局":panel="战局"
+		"前线":
+			var a=sim.armies.get(selected.front()) if selected else null
+			var origin=a.p if a else sim.home()
+			var targets=sim.cities.keys().filter(func(k):return sim.cities[k].side!=sim.player)
+			targets.sort_custom(func(i,j):return sim.point(origin).distance_to(sim.point(i))<sim.point(origin).distance_to(sim.point(j)))
+			for k in targets:
+				if sim.path(origin,k):
+					panel=""
+					leave_map()
+					focus=sim.point(k)
+					smooth=focus
+					follow=false
+					zoom=55.
+					sim.msg("前线 · "+sim.cities[k].title+"    右键城名下令")
+					return
+			sim.msg("没有可达目标，请先处理周围敌军")
 		"成都":chengdu()
 		"郡府":
 			var target=sim.economy.nearest(sim,sim.nearest(focus))
 			if target:administration(target.p)
 		"内政":administration(city_id)
 		"前城","后城":
-			var list=sim.cities.keys().filter(func(k):return sim.cities[k].side=="wei")
+			var list=sim.cities.keys().filter(func(k):return sim.cities[k].side==sim.player)
 			administration(list[posmod(list.find(city_id)+(1 if key=="后城" else -1),list.size())])
 		"税率":c.tax=(c.tax+1)%3
 		"委任":
@@ -348,7 +393,7 @@ func action(key):
 			else:sim.msg("请先任命城内太守")
 		"全委任":
 			for town in sim.cities.values():
-				if town.side=="wei" and town.gov:town.policy=1
+				if town.side==sim.player and town.gov:town.policy=1
 			sim.msg("已委任所有在任太守")
 		"农业","商业","修城":
 			sim.msg("本城"+key+"提升" if sim.economy.develop(sim,c,key) else "府库不足或已达上限")
@@ -363,20 +408,17 @@ func action(key):
 			before_map={}
 			sim.reset()
 			selected=[0]
-			panel=""
-			pause=false
-			focus=Vector2(140,26)
-			zoom=61
-			yaw=0.0
-			pitch=.84
+			panel="选国"
+			hidden=false
 			follow=false
+			pause=false
 		"切图":
 			if not before_map:toggle_map()
 			hud.national=not hud.national
 			hud.seals={}
 			labels={}
 		"全图":toggle_map()
-		"汉中":leave_map();panel="";focus=sim.point(sim.home());zoom=52;pitch=.84;yaw=0.0;follow=false
+		"本营":leave_map();panel="";focus=sim.point(sim.home());zoom=52;pitch=.84;yaw=0.0;follow=false
 		"保存":sim.msg("已保存当前战役" if sim.save_game() else "无法写入存档")
 		"读取":
 			if sim.load_game():
@@ -384,6 +426,15 @@ func action(key):
 				follow=false
 				panel=""
 				selected=[]
+				for a in sim.armies.values():
+					if a.side==sim.player:
+						selected=[a.id]
+						break
+				focus=sim.point(sim.home())
+				smooth=focus
+				hidden=false
+				yaw=0.
+				zoom=54
 				sim.msg("已恢复战役")
 			else:sim.msg("没有可用存档")
 		"驻扎","停止","入城":
@@ -392,12 +443,13 @@ func action(key):
 				var a=sim.armies[k]
 				if a.retreat or a.voyage:continue
 				if key=="入城":
-					var best=INF
 					var dest=-1
-					for town in sim.cities.values():
-						if town.side!="wei":continue
-						var path=sim.path(a.p,town.p)
-						if (path or a.p==town.p) and path.size()<best:best=path.size();dest=town.p
+					var towns=sim.cities.values().filter(func(town):return town.side==sim.player)
+					towns.sort_custom(func(x,y):return sim.point(x.p).distance_to(a.pos)<sim.point(y.p).distance_to(a.pos))
+					for town in towns:
+						if a.p==town.p or sim.path(a.p,town.p):
+							dest=town.p
+							break
 					if dest>=0:sim.command(a,dest,false,"入城")
 					else:sim.msg("没有可达的己方城市")
 				else:
@@ -414,7 +466,10 @@ func action(key):
 			else:sim.msg("请先点击一名城内武将")
 		"减兵":troops=maxi(100,troops-100)
 		"加兵":troops=mini(c.guard,troops+100)
-		"全军":troops=c.guard
+		"全军":
+			var cap=0
+			for name in draft:cap+=sim.heroes[name].lead*50
+			troops=mini(cap,c.guard) if cap else c.guard
 		"兵种":unit_type=(unit_type+1)%3
 		"确认出征":
 			var uid=sim.dispatch(c,draft,troops,kinds[unit_type])
@@ -438,7 +493,7 @@ func action(key):
 				"营寨":a.morale=100
 				"烽火台":
 					for unit in sim.armies.values():
-						if unit.side!="wei":sim.msg("%s部在 %d 列 %d 行，兵力 %d"%[unit.names[0],unit.p%sim.w+1,int(unit.p/sim.w)+1,unit.men])
+						if unit.side!=sim.player:sim.msg("%s部在 %d 列 %d 行，兵力 %d"%[unit.names[0],unit.p%sim.w+1,int(unit.p/sim.w)+1,unit.men])
 					panel="军报"
 					return
 				_:return
@@ -470,33 +525,34 @@ func _process(dt):
 	hud.queue_redraw()
 func replay():
 	var f=demo
-	t=f*.10
-	if f==0:
-		sim.rng.seed=2
-		sim.timer=0
-	if f==0:
-		chengdu()
+	t=f*.1
+	if f in [5,15,25]:
+		begin({5:"wei",15:"shu",25:"wu"}[f])
+		sim.rng.seed=30
+		selected=[]
 		hidden=true
-	if f<15:yaw+=.037
-	if f==15:zoom=19;pitch=.38;yaw=0.12
-	if f>=15 and f<23:yaw-=.019
-	if f==23:
-		hidden=false
-		administration(sim.home())
-	if f==27:action("全委任")
-	if f==31:action("派车")
+		zoom=25
+		distance=zoom
+		pitch=.55
+		yaw=.15
+	if f>=5 and f<35:yaw+=.044
 	if f==35:
-		panel=""
-		toggle_map()
-	if f>=35 and f<51:
-		for j in 19:
-			if sim.event:break
-			sim.run(.2)
-	if f==51 and not sim.event:
+		hidden=false
+		selected=[0]
+		var dest=sim.by_id.xk
+		sim.command(sim.armies[0],dest)
+		follow=true
+		zoom=38
+		pitch=.73
+		yaw=0.
+	if f>=35 and f<49:sim.run(.24)
+	if f==49:
+		action("切图")
+	if f==57:action("切图")
+	if f==64:
 		leave_map()
-		panel="军报"
-	if f>=57:
-		panel=""
+		panel="战局"
+	if f>=70:
 		demo=-1
 		return
 	demo+=1
@@ -506,7 +562,5 @@ func record():
 	print("M26FRAME|",demo,"|",Marshalls.raw_to_base64(img.save_jpg_to_buffer(.9)))
 
 func selftest():
-	preload("res://game/test.gd").new().run(self)
-	await preload("res://game/controls_test.gd").new().run(self)
-	await preload("res://game/strategy_test.gd").new().run(self)
+	await preload("res://game/realm_test.gd").new().run(self)
 	get_tree().quit()

@@ -34,7 +34,7 @@ func start(w):
 		var b=w.place(c.p)+Vector3(-3,3.5,1)
 		for i in 5:smoke.append([shape(self,b,Vector3.ONE,"smoke",true),b,i])
 	for i in w.sim.cells.size():
-		if w.sim.cells[i]!="t" and i!=w.sim.home():continue
+		if w.sim.cells[i]!="t" or i%5!=0:continue
 		var n=Node3D.new()
 		add_child(n)
 		shape(n,Vector3.UP*.55,Vector3(.48,.87,.39),"885539")
@@ -77,7 +77,7 @@ func start(w):
 	for d in [-1,1]:shape(cart,Vector3(d*.76,.51,0),Vector3(.19,1,1),"32201a",true)
 	shape(cart,Vector3(0,.75,2.03),Vector3(.88,.96,1.48),"865233",true)
 	shape(cart,Vector3(0,1.24,2.8),Vector3(.58,.78,.72),"573823",true)
-	folk.append([cart,w.sim.point(w.sim.idx([6,6])),-1])
+	folk.append([cart,w.sim.point(w.sim.by_id.cd),-1])
 func step(t):
 	for s in smoke:
 		var u=fposmod(t*.26+s[2]*.2,1.)
@@ -91,12 +91,16 @@ func step(t):
 		else:p+=Vector2(sin(t*.52+f[2])*3,2.3)
 		f[0].position=world.at(p)+Vector3.UP*absf(sin(t*5))*.095
 	for j in ships.size():
-		var x=[270,307,372,408,501,551,642,761][j]+sin(t*.19+j)*10
-		ships[j].position=Vector3(x,.17+.08*sin(t*3+j),124.6+sin(x*.155+2.28)*2)
-		ships[j].rotation.y=PI*.5*signf(cos(t*.19+j))
+		var river=world.sim.map.rivers[j%2]
+		var index=clampi(int(river.size()*(1+j)/10.),0,river.size()-2)
+		var start=world.sim.point(world.sim.idx(river[index]))
+		var end=world.sim.point(world.sim.idx(river[index+1]))
+		var q=start.lerp(end,.5+.44*sin(t*.33+j))
+		ships[j].position=Vector3(q.x,.17+.08*sin(t*3+j),q.y)
+		ships[j].rotation.y=atan2(end.x-start.x,end.y-start.y)+(PI if cos(t*.33+j)<0 else 0)
 	for j in birds.size():
 		var bird=birds[j]
 		var a=t*.36+j*.19
-		bird.position=Vector3(139+cos(a)*25,9+sin(j)*2,28+sin(a)*15)
+		bird.position=world.place(world.sim.home())+Vector3(cos(a)*25,9+sin(j)*2,sin(a)*15)
 		bird.rotation.y=-a
 		for k in 2:bird.get_child(k).rotation.z=(k*2-1)*sin(t*7+j)*.48

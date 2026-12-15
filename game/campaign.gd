@@ -1,7 +1,7 @@
 extends RefCounted
 const STEP=18.0
 const DZ=15.588457
-var save_path="user://test285.save" if "--test" in OS.get_cmdline_user_args() else "user://campaign285.save"
+var save_path="user://test30.save" if "--test" in OS.get_cmdline_user_args() else "user://campaign30.save"
 var map=JSON.parse_string(FileAccess.get_file_as_string("res://data/world.json"))
 var cfg=JSON.parse_string(FileAccess.get_file_as_string("res://data/campaign.json"))
 var rows=map.grid.rows
@@ -10,7 +10,14 @@ var h=rows.size()
 var cells=[]
 var links=[]
 var roads={}
+var player="wei"
+var by_id={}
 var state={}
+class Routes extends AStar2D:
+	var weights={}
+	func _compute_cost(u,v):return weights[u][v]
+	func _estimate_cost(u,v):return get_point_position(u).distance_to(get_point_position(v))*.03
+var graph=Routes.new()
 var cities={}
 var armies={}
 var heroes={}
@@ -41,39 +48,80 @@ func _init():
 			var i=y*w+x
 			cells.append(rows[y][x])
 			var n=[]
-			for j in range(maxi(i-w-1,0),mini(i+w+2,w*h)):
-				if j!=i and point(j).distance_to(point(i))<18.1:n.append(j)
+			for dx in [-1,1]:
+				if x+dx>=0 and x+dx<w:n.append(i+dx)
+				if y+dx<0 or y+dx>=h:continue
+				n.append(i+dx*w)
+				var inset=2*(y%2)-1
+				if x+inset>=0 and x+inset<w:n.append(i+dx*w+inset)
 			links.append(n)
 	for path in map.roads:
 		for k in range(1,path.size()):roads[edge(idx(path[k-1]),idx(path[k]))]=true
+	for site in map.sites:by_id[site.id]=idx(site.at)
 	reset()
-func reset():
+	for i in cells.size():
+		if legal(i):
+			graph.add_point(i,point(i))
+			graph.weights[i]={}
+	for i in graph.weights:
+		for j in links[i]:
+			if graph.has_point(j):
+				if i<j:graph.connect_points(i,j)
+				graph.weights[i][j]=cost(i,j)
+func reset(side="wei"):
+	player=side
 	rng.randomize()
 	cities={}
 	armies={}
 	heroes={}
-	state={day=0,clock=0.0,next=0,cities=cities,armies=armies,heroes=heroes,log=[],ends="",serial=285,buildings={},ready=cfg.initial.unrecruited.duplicate(),weather="晴",fallen=[]}
+	state={day=0,clock=0.0,next=0,cities=cities,armies=armies,heroes=heroes,log=[],ends="",serial=30,player=player,conquests=0,defeated=[],buildings={},ready=cfg.initial.unrecruited.duplicate(),weather="晴",fallen=[]}
 	for site in map.sites:
 		var i=idx(site.at)
 		var lv=int(cfg.levels.get(site.id,1))
-		var side=map.strategy.owners.get(site.id,"shu")
+		var owner=map.strategy.owners.get(site.id,"shu")
 		var gov=cfg.captains[site.id]
-		cities[i]={id=site.id,p=i,title=site.name,type=site.type,side=side,level=lv,guard=int(cfg.garrison[site.id]),pop=8000*lv,trade=22+lv*8,farm=30+lv*7,order=85,wall=30+lv*10,gov=gov,pool=[gov],captives=[],built=[],ships=int(cfg.get("ships",{}).get(site.id,0))}
+		cities[i]={id=site.id,p=i,title=site.name,type=site.type,side=owner,level=lv,guard=int(cfg.garrison[site.id]),pop=8000*lv,trade=22+lv*8,farm=30+lv*7,order=85,wall=30+lv*10,gov=gov,pool=[gov],captives=[],built=[],ships=int(cfg.get("ships",{}).get(site.id,0))}
 		officer(gov)
-	for name in cfg.initial.reserve:
-		if not cities[home()].pool.has(name):cities[home()].pool.append(name)
-		officer(name)
+	for faction in cfg.starts:
+		var start=cfg.starts[faction]
+		var base=cities[by_id[start.capital]]
+		for name in start.reserve:
+			base.pool.append(name)
+			officer(name)
+		for group in start.troops:
+			for name in group.names:officer(name)
+			if faction==player:
+				spawn(base.p,group.names.duplicate(),int(group.men),player,group.kind,1250)
+			else:
+				base.pool.append_array(group.names)
+				base.guard+=int(group.men*.24)
 	for name in state.ready:officer(name)
-	for group in cfg.units+cfg.field:
-		var side="wei" if group.has("max") else "shu"
-		for name in group.commanders:officer(name)
-		spawn(idx(group.at),group.commanders.duplicate(),int(group.men),side,group.get("type","普通步兵"),500)
 	economy.init(self)
 	for item in cfg.facilities:state.buildings[idx([item[1],item[2]])]=item[0]
 	event={}
 	revision+=1
-	msg("C 看成都    ·    B 内政    ·    M 战区    ·    Home 汉中")
-func home():return idx(map.sites.filter(func(s):return s.id=="hz")[0].at)
+	msg("左键选队，右键下令    ·    M 军略    ·    G 天下    ·    T 战局")
+func home():
+	var p=by_id[cfg.starts[player].capital]
+	if cities[p].side==player:return p
+	for c in cities.values():
+		if c.side==player:return c.p
+	return p
+func total(side):
+	var count=0
+	for c in cities.values():
+		if c.side==side:count+=1
+	return count
+func outcomes():
+	for faction in cfg.starts:
+		if faction in state.defeated or total(faction)>0:continue
+		state.defeated.append(faction)
+		for uid in armies.keys():
+			if armies[uid].side==faction:armies.erase(uid)
+		msg(cfg.factions[faction]+"国已失去全部据点")
+	if player in state.defeated:state.ends="山河易主 · 败北"
+	elif total(player)==cities.size():state.ends=cfg.factions[player]+"国 · 天下一统"
+	elif not armies.values().any(func(x):return x.side==player) and not cities.values().any(func(c):return c.side==player and (c.pool or c.captives or state.ready)):state.ends="军势已尽"
 func officer(n):
 	if heroes.has(n):return
 	var a=cfg.attributes.get(n,[])
@@ -83,7 +131,7 @@ func officer(n):
 func spawn(p,names,men,side,kind,grain):
 	var uid=state.next
 	state.next+=1
-	armies[uid]={id=uid,p=p,names=names,men=men,side=side,kind=kind,grain=grain,morale=88,pos=point(p),path=[],queue=[],target=-1,mode="待命",camp=false,dir=Vector2(0,1 if side=="wei" else -1),voyage=[],port=-1,retreat=false}
+	armies[uid]={id=uid,p=p,names=names,men=men,side=side,kind=kind,grain=grain,morale=88,pos=point(p),path=[],queue=[],target=-1,mode="待命",camp=false,dir=Vector2(0,1 if side==player else -1),voyage=[],port=-1,retreat=false}
 	return uid
 func msg(t):
 	note=t
@@ -92,42 +140,28 @@ func msg(t):
 	if state.log.size()>30:state.log.pop_back()
 func enemy(p):
 	for a in armies.values():
-		if a.side!="wei" and a.p==p:return a.id
+		if a.side!=player and a.p==p and a.port<0:return a.id
 	return -1
-func hostile(p):return enemy(p)>=0 or cities.has(p) and cities[p].side!="wei"
+func hostile(p):return enemy(p)>=0 or cities.has(p) and cities[p].side!=player
 func legal(p):return p>=0 and p<cells.size() and (cities.has(p) or cells[p] not in ["m","F","~"] or state.buildings.get(p)=="桥梁")
 func cost(a,b):
 	if roads.has(edge(a,b)):return 0.68
 	return float(map.tiles[cells[b]].mp if map.tiles[cells[b]].mp!=null else 10)/10
-func path(src,dest,side="wei"):
-	if not legal(dest) or src==dest:return []
+func path(src,dest,side=""):
+	if not side:side=player
+	if not graph.has_point(src) or not graph.has_point(dest) or src==dest:return []
 	var blocked={}
 	for c in cities.values():
 		if c.side!=side:blocked[c.p]=true
 	for a in armies.values():
 		if a.side!=side and a.port<0:blocked[a.p]=true
-	var todo=[src]
-	var dist={src:0.0}
-	var prev={}
-	while not todo.is_empty():
-		var u=todo[0]
-		for v in todo:
-			if dist[v]<dist[u]:u=v
-		todo.erase(u)
-		if u==dest:
-			var result=[]
-			while u!=src:
-				result.push_front(u)
-				u=prev[u]
-			return result
-		for v in links[u]:
-			if not legal(v) or (v!=dest and blocked.has(v)):continue
-			var d=dist[u]+cost(u,v)
-			if d<dist.get(v,INF):
-				dist[v]=d
-				prev[v]=u
-				if not todo.has(v):todo.append(v)
-	return []
+	blocked.erase(src)
+	blocked.erase(dest)
+	for i in blocked:graph.set_point_disabled(i,true)
+	var route=Array(graph.get_id_path(src,dest))
+	for i in blocked:graph.set_point_disabled(i,false)
+	if route:route.pop_front()
+	return route
 func stop(a):
 	a.path=[]
 	a.queue=[]
@@ -136,7 +170,7 @@ func stop(a):
 	a.retreat=false
 	a.camp=false
 func command(a,p,append=false,mode="行军",target=-1):
-	if not event.is_empty() or a.side!="wei" or a.retreat or a.voyage:return false
+	if not event.is_empty() or a.side!=player or a.retreat or a.voyage:return false
 	if target==a.id:return false
 	if mode=="合并" and armies.has(target) and armies[target].names.size()+a.names.size()>3:
 		msg("合并后超过三名主将，请先回城重新编队")
@@ -156,7 +190,8 @@ func command(a,p,append=false,mode="行军",target=-1):
 	a.target=target
 	a.mode=mode
 	if p==a.p and a.pos.distance_to(point(p))>.1:a.path=[p]
-	if a.path.is_empty():arrive(a)
+	if p==a.p and hostile(p):contact(a,p)
+	elif a.path.is_empty():arrive(a)
 	return true
 func arrive(a):
 	if a.mode=="入城" and cities.has(a.p) and not hostile(a.p):
@@ -194,9 +229,9 @@ func run(dt):
 		state.clock-=cfg.initial.daySeconds
 		daily()
 	for a in armies.values():
-		if not event.is_empty():break
+		if not event.is_empty() or state.ends:break
 		if not armies.has(a.id):continue
-		if a.side!="wei":
+		if a.side!=player:
 			regent.move(self,a,dt)
 			continue
 		if a.voyage:
@@ -269,9 +304,14 @@ func daily():
 	regent.plan(self)
 	for a in armies.values():
 		var used=ceili(a.men/120.0)
-		if a.camp and a.side=="wei":
+		if a.camp and a.side==player:
 			var c=economy.nearest(self,a.p)
 			if c!=null and (a.p==c.p or c.p in links[a.p]):
+				var cap=0
+				for name in a.names:cap+=heroes[name].lead*50
+				var recruits=mini(mini(400,maxi(0,c.guard-300)),maxi(0,cap-a.men))
+				c.guard-=recruits
+				a.men+=recruits
 				var refill=mini(c.food,used*3)
 				a.grain+=refill
 				c.food-=refill
@@ -292,7 +332,7 @@ func pay(c,g,f=0):
 	c.food-=f
 	return true
 func manage(c,act):
-	if c.side!="wei":return false
+	if c.side!=player:return false
 	match act:
 		"征兵":
 			if c.pop<2000 or c.order<25:
@@ -343,7 +383,7 @@ func manage(c,act):
 	msg(c.title+" · "+act+"完成")
 	return true
 func dispatch(c,group,count,kind):
-	if c.side!="wei" or group.is_empty() or group.size()>3 or count<100 or count>c.guard:
+	if c.side!=player or group.is_empty() or group.size()>3 or count<100 or count>c.guard:
 		msg("请选一至三将，确认兵力不超过驻军")
 		return -1
 	var unique=[]
@@ -362,7 +402,7 @@ func dispatch(c,group,count,kind):
 	c.guard-=count
 	for n in group:c.pool.erase(n)
 	if c.gov not in c.pool:c.gov=c.pool.front() if c.pool.size() else ""
-	var uid=spawn(c.p,group.duplicate(),count,"wei",kind,grain)
+	var uid=spawn(c.p,group.duplicate(),count,player,kind,grain)
 	msg(group[0]+"率部出征")
 	return uid
 func power(names,men,morale):
@@ -425,7 +465,7 @@ func casualties(ns,defeat,removed,own):
 				if not own:
 					var c=economy.nearest(self,home())
 					if c:c.captives.append(n)
-			elif own:regent.resettle(self,"wei",[n],0,0,home())
+			elif own:regent.resettle(self,player,[n],0,0,home())
 			ns.erase(n)
 		elif roll<23:
 			hero.status="负伤"
@@ -453,7 +493,8 @@ func resolve():
 	else:
 		b.guard-=e.kill
 		if win:
-			b.side="wei"
+			state.conquests+=1
+			b.side=player
 			b.policy=0
 			b.gov=""
 			b.order=50
@@ -475,8 +516,7 @@ func resolve():
 	e.win=win
 	e.kind="战报"
 	msg(("攻克" if win else "失利于")+e.title)
-	if cities.values().filter(func(c):return c.side=="wei" and c.id in cfg.goals).size()==cfg.goals.size():state.ends="蜀道已通 · 大捷"
-	if not armies.values().any(func(x):return x.side=="wei") and not cities.values().any(func(c):return c.side=="wei" and (c.pool.size() or c.captives.size() or state.ready.size())):state.ends="军势已尽"
+	outcomes()
 func destinations(p):
 	var result=[]
 	for f in map.walk.ferries:
@@ -508,13 +548,14 @@ func travel(selection,p,append=false,mode="行军",target=-1):
 		for uid in selection.duplicate():
 			if uid not in armies:continue
 			var origin=armies[uid].p
-			if origin in cities and cities[origin].side=="wei" and p in destinations(origin):
+			if origin in cities and cities[origin].side==player and p in destinations(origin):
 				return port_action(cities[origin],"启航",selection,p)
+	var issued=false
 	for uid in selection.duplicate():
-		if uid in armies and uid!=target:command(armies[uid],p,append,mode,target)
-	return false
+		if uid in armies and uid!=target and command(armies[uid],p,append,mode,target):issued=true
+	return issued
 func port_action(c,key,selection,dest=-1):
-	if c.type!="port" or c.side!="wei":return false
+	if c.type!="port" or c.side!=player:return false
 	if key=="造船":
 		if not pay(c,450):return false
 		c.ships+=1
@@ -527,7 +568,7 @@ func port_action(c,key,selection,dest=-1):
 	for uid in selection.duplicate():
 		if not armies.has(uid):continue
 		var a=armies[uid]
-		if a.p==c.p and a.side=="wei" and not a.voyage and not a.retreat and a.pos.distance_to(point(c.p))<.1:
+		if a.p==c.p and a.side==player and not a.voyage and not a.retreat and a.pos.distance_to(point(c.p))<.1:
 			stop(a)
 			a.port=c.p
 			a.outbound=route.duplicate()
@@ -553,10 +594,11 @@ func load_game():
 	var f=FileAccess.open(save_path,FileAccess.READ)
 	if not f:return false
 	var s=f.get_var(false)
-	if not s is Dictionary or s.get("serial")!=285:return false
+	if not s is Dictionary or s.get("serial")!=30:return false
 	for key in state:
 		if str(key).begins_with("used"):continue
 		if not s.has(key) or typeof(s[key])!=typeof(state[key]):return false
+	if s.get("player","") not in cfg.starts:return false
 	if not s.has("seed_state") or s.cities.size()!=cities.size():return false
 	for a in s.armies.values():
 		if not a is Dictionary or not a.has_all(["p","id","names","pos","path","queue","mode","men"]):return false
@@ -564,10 +606,31 @@ func load_game():
 		for n in a.names:
 			if not s.heroes.has(n):return false
 	state=s
+	player=s.player
 	cities=s.cities
 	heroes=s.heroes
 	armies=s.armies
 	rng.state=s.seed_state
 	revision+=1
 	event={}
+	return true
+
+func reinforce(a):
+	if a.side!=player or a.retreat or a.voyage or event:return false
+	var c=economy.nearest(self,a.p)
+	if not c or a.pos.distance_to(point(c.p))>STEP+.1:
+		msg("靠近己方据点后可补兵补粮")
+		return false
+	var cap=0
+	for n in a.names:cap+=heroes[n].lead*50
+	var troops=mini(maxi(0,cap-a.men),maxi(0,c.guard-300))
+	var food=mini(maxi(0,ceili((a.men+troops)*.25)-a.grain),maxi(0,c.food-300))
+	if troops+food==0:
+		msg("已满编或府库不足，城内保留 300 兵粮")
+		return false
+	c.guard-=troops
+	c.food-=food
+	a.men+=troops
+	a.grain+=food
+	msg("%s拨付 %d 兵、%d 粮"%[c.title,troops,food])
 	return true

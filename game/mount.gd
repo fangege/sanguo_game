@@ -52,7 +52,7 @@ func build(hero,side,chief):
 		cone.top_radius=.09
 	phase=abs(hero.hash()%570)*.01
 	var blue=side=="wei"
-	var cloth="135ba5" if blue else "bd3122"
+	var cloth="135ba5" if blue else "116e5a" if side=="wu" else "bd3122"
 	var gold="e9b957" if chief else "d5c299"
 	var coat=["673825","342427","dcc7a5","904824"][absi(hero.hash())%4]
 	var dark="20191a"

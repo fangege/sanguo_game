@@ -9,11 +9,11 @@ func init(s):
 	for c in s.cities.values():
 		c.gold=int(base.baseGold+base.goldPerLevel*c.level)
 		c.food=int(base.baseFood+base.foodPerLevel*c.level)
-		if c.id=="hz":
+		if c.id==s.cfg.starts[c.side].capital:
 			c.gold=int(s.cfg.initial.gold)
 			c.food=int(s.cfg.initial.food)
 		c.tax=1
-		c.policy=0 if c.side=="wei" else 1
+		c.policy=0 if c.side==s.player else 1
 		c.work=""
 func income(s,c):
 	var pol=s.heroes[c.gov].politics if c.gov in s.heroes else 40
@@ -23,7 +23,7 @@ func treasury(s):
 	var g=0
 	var f=0
 	for c in s.cities.values():
-		if c.side=="wei":
+		if c.side==s.player:
 			g+=c.gold
 			f+=c.food
 	return [g,f]
@@ -31,7 +31,7 @@ func nearest(s,p):
 	var best=null
 	var d=INF
 	for c in s.cities.values():
-		if c.side!="wei":continue
+		if c.side!=s.player:continue
 		var r=s.point(p).distance_squared_to(s.point(c.p))
 		if r<d:
 			best=c
@@ -54,7 +54,7 @@ func settle(s,c):
 	c.pop=clampi(c.pop+int((c.order-32)*[1.55,1.,.45][c.tax]) if c.food else c.pop-100,0,15000*c.level)
 	if not c.food:c.guard=maxi(0,c.guard-ceili(c.guard*.03))
 	c.work=""
-	if c.policy==0 or (c.gov=="" and c.side=="wei"):return
+	if c.policy==0 or (c.gov=="" and c.side==s.player):return
 	if c.order<58 and c.food>=800:
 		c.food-=400
 		c.order+=18
@@ -66,8 +66,8 @@ func settle(s,c):
 			threat=true
 			break
 	if c.gold<550:return
-	var limit=int(rules.ai.recruitLimit if c.side!="wei" else 4000)
-	if (c.policy==3 or (threat and c.policy==1) or (c.side!="wei" and s.state.day%3==0)) and c.guard<limit and c.food>850 and c.pop>=2200 and c.order>=55:
+	var limit=int(rules.ai.recruitLimit if c.side!=s.player else 4000)
+	if (c.policy==3 or (threat and c.policy==1) or (c.side!=s.player and s.state.day%3==0)) and c.guard<limit and c.food>850 and c.pop>=2200 and c.order>=55:
 		c.gold-=300
 		c.food-=300
 		c.guard+=500
@@ -77,7 +77,7 @@ func settle(s,c):
 	elif threat and c.policy!=2 and c.wall<96:develop(s,c,"修城")
 	elif s.state.day%2==0:develop(s,c,"农业" if c.policy==2 or c.food<2000 or c.trade>c.farm else "商业")
 func send(s,c,dest,cargo):
-	if dest not in s.cities or dest==c.p or c.side!="wei" or s.cities[dest].side!="wei":return false
+	if dest not in s.cities or dest==c.p or c.side!=s.player or s.cities[dest].side!=s.player:return false
 	var route=s.path(c.p,dest)
 	if not route:
 		s.msg("没有安全的陆路，请先打通沿途据点")
