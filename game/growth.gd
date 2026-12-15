@@ -14,7 +14,7 @@ func need(u):return 60+10*(u.level-1)
 func passive(u):return 6 if u.level>=8 else 3 if u.level>=3 else 0
 func refresh(n,u):
 	var p=profile(n)
-	var old=u.get("max_energy",100)
+	var initial=not u.has("max_energy")
 	u.level=clampi(u.get("level",1),1,MAX_LEVEL)
 	u.xp=u.get("xp",0)
 	u.kit=u.get("kit",0)
@@ -23,7 +23,7 @@ func refresh(n,u):
 		if INDEX[p.skill]==j:v+=passive(u)
 		if j==[-1,2,0,3][u.kit]:v+=5
 		u[data.fields[j]]=v
-	u.energy=clampi(u.energy+u.max_energy-old,0,u.max_energy)
+	u.energy=clampi(u.energy+(u.max_energy-100 if initial else 0),0,u.max_energy)
 func equip(s,n,k):
 	if not s.heroes.has(n) or k<0 or k>=KIT.size():return false
 	var u=s.heroes[n]

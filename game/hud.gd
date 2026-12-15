@@ -319,7 +319,7 @@ func bars():
 	squad_strip()
 	if g.selected.size()==1 and g.transfer.allowed(s,g.selected[0]):
 		button(680,735,109,"调配","调配/"+str(g.selected[0]),jade,true,31)
-	elif g.selected:button(680,735,109,"补兵粮","补给",jade,true,31)
+	elif g.selected:button(680,735,109,"补粮","补给",jade,true,31)
 	for i in 6:
 		var name=["停止","驻扎","入城","武将","军报","全图"][i]
 		dock_command(i,name,i>=3 or not g.selected.is_empty())
@@ -419,6 +419,55 @@ func window(heading,extra=0):
 	draw_line(Vector2(292-extra,187),Vector2(1146+extra,187),hair)
 	if not s.event and not s.state.ends:button(1048+extra,133,96,"关闭")
 	if not extra and s.timer>0 and not s.event:center(720,654,s.note,16,gold)
+func city_squads(units,own):
+	for col in [[475,"队中武将"],[613,"队伍"],[725,"兵种"],[858,"兵力 / 统军"],[985,"携粮"],[1070,"行动力"],[1185,"调配"]]:
+		center(col[0],198,col[1],15,amber)
+	if not units:
+		center(826,335,"本城暂无驻城队伍",21,mist)
+		center(826,378,"选择编队出征，或右键此城让己方队伍入驻" if own else "切换到武将查看驻守人员",15,dim)
+	for i in units.size():
+		var a=units[i]
+		var y=229+i*48
+		var row=Rect2(398,y,718,46)
+		if own:buttons.append([row,"队/"+str(a.id)])
+		draw_rect(row,jade if a.id in g.selected else pale if row.has_point(g.mouse) else Color("192f39") if i%2==0 else Color("132630"))
+		var hint=PackedStringArray()
+		for j in a.names.size():
+			var n=a.names[j]
+			var u=s.heroes[n]
+			var x=407+j*47
+			portrait(n,x,y+2,35)
+			gauge(x,y+38,35,3,health(u),100,HP)
+			gauge(x,y+42,35,3,stamina(u),u.max_energy,STAMINA)
+			hint.append(n+" "+str(u.command))
+		explain(row,"统军  "+" + ".join(hint)+("    点击选中并定位" if own else ""))
+		center(613,y+11,a.names[0]+"队",16,gold)
+		center(725,y+11,a.kind,15,white)
+		var cap=s.capacity(a.names)
+		center(858,y+3,"%d / %d"%[a.men,cap],15,white)
+		gauge(799,y+29,118,6,a.men,cap,HP)
+		center(985,y+11,a.grain,15,mist)
+		center(1070,y+11,s.points(a),16,amber)
+		if own:button(1130,y+5,118,"调配","调配/"+str(a.id),jade,not s.hostile(a.p),36)
+
+func troop_bar(x,y,w,value,cap,low,high):
+	var scale=float(maxi(cap,1))
+	var left=x+w*clampf(low/scale,0.,1.)
+	var right=x+w*clampf(high/scale,0.,1.)
+	var knob=x+w*clampf(value/scale,0.,1.)
+	var area=Rect2(x-9,y-11,w+18,23)
+	var hot=area.has_point(g.mouse) or g.slider_panel==g.panel
+	draw_rect(Rect2(x,y-4,w,8),Color("0c171c"))
+	if high>=low and cap>0:
+		draw_rect(Rect2(left,y-4,right-left,8),Color("46646a"))
+		draw_rect(Rect2(x,y-3,knob-x,6),Color("42a999"))
+		draw_line(Vector2(left,y-6),Vector2(left,y+6),mist,1)
+		draw_line(Vector2(right,y-6),Vector2(right,y+6),mist,1)
+		draw_circle(Vector2(knob,y),9 if hot else 7,gold)
+		draw_circle(Vector2(knob,y),4,ink)
+		explain(area,"拖动调整兵力 · 可调 %d 至 %d 兵 · 统军合计 %d"%[low,high,cap])
+	else:explain(area,"请检查武将统军和城市驻军余量")
+
 func city():
 	var c=s.cities[g.city_id]
 	var own=c.side==s.player
@@ -427,15 +476,18 @@ func city():
 	var ec=s.economy
 	var z=ec.limits(c)
 	var site=ec.sites[c.id]
-	button(443,133,136,"资质与收支","资质",jade)
+	button(438,133,124,"资质与收支","资质",jade)
+	var posted=s.armies.values().filter(func(a):return a.p==c.p and s.stationed(a))
+	button(570,133,106,"队伍 %d"%posted.size(),"驻队",jade if g.team_tab else pale)
+
 	if not c.captives:g.prison=false
 	var names=sorted_names(c.captives if g.prison else c.pool,"prison" if g.prison else "city")
-	var pages=maxi(1,ceili(names.size()/6.0))
+	var pages=maxi(1,ceili((posted.size() if g.team_tab else names.size())/6.0))
 	g.pool_page=clampi(g.pool_page,0,pages-1)
 	var rows=names.slice(g.pool_page*6,g.pool_page*6+6)
 	if g.chosen not in rows:g.chosen=""
-	button(588,133,158,"驻将 %d / %d"%[c.pool.size(),z.staff],"驻将",pale if g.prison else jade)
-	button(754,133,158,"俘虏  %d"%c.captives.size(),"俘虏",jade if g.prison else pale,not c.captives.is_empty())
+	button(684,133,123,"武将 %d/%d"%[c.pool.size(),z.staff],"驻将",jade if not g.prison and not g.team_tab else pale)
+	button(813,133,100,"俘虏 %d"%c.captives.size(),"俘虏",jade if g.prison else pale,not c.captives.is_empty())
 	if own:button(924,133,199,"内政与运输","内政",jade)
 	var places={}
 	var guards=ec.defenders(s,c)
@@ -443,8 +495,10 @@ func city():
 		var role="囚" if g.prison else "太守" if n==c.gov else c.title
 		if n in guards:role+=" · "+("主守" if n==guards[0] else "副守")+("定" if n in c.leaders else "")
 		places[n]=role
-	officer_table(rows,places,"city")
-	if not rows:center(820,354,"本城暂无驻将",21,muted)
+	if g.team_tab:city_squads(posted.slice(g.pool_page*6,g.pool_page*6+6),own)
+	else:
+		officer_table(rows,places,"city")
+		if not rows:center(820,354,"本城暂无驻将",21,muted)
 	skin("quiet",178,202,202,409)
 	center(279,212,"太守   "+(c.gov if c.gov else "空缺"),19,gold)
 	var earn=s.daily_income(c)
@@ -455,14 +509,13 @@ func city():
 	var status="首阵 %d   预备 %d"%[front.men,c.guard-front.men]
 	if c.drill:status+="   ·   "+c.drill.kind+" 训练余%d轮"%c.drill.left
 	if ec.siege(s,c):status+="   ·   遭围城"
-	var posted=s.my_units(c.p) if own else []
-	if posted:
+	if own and posted:
 		button(180,636,145,"驻城队伍 %d"%posted.size(),"本城部队",jade)
 		text(333,643,status,13,gold,175)
 		explain(Rect2(333,637,175,40),status)
 	else:text(181,637,status,14,gold,328)
 	if own:
-		var valid=g.chosen in c.pool and not g.prison
+		var valid=g.chosen in c.pool and not g.prison and not g.team_tab
 		var appointed=valid and g.chosen in c.leaders
 		button(949,640,148,"撤下守将" if appointed else "指定守将","守将",jade,valid and (appointed or (not s.heroes[g.chosen].injury and c.leaders.size()<3)))
 		button(1107,640,146,"自动守城","自动守城",pale,not c.leaders.is_empty())
@@ -480,7 +533,7 @@ func city():
 		center(279,473,"农 %d%%    商 %d%%"%[site.farm,site.trade],17)
 		center(279,506,"城级 %d / %d    设施 %d / %d"%[c.level,site.maxLevel,c.works.size(),z.slots],15,muted)
 		center(279,548,"超编 · 额外耗粮" if c.guard>z.guard else "驻将超额 · 治安下降" if c.pool.size()>z.staff else "守军士气  %d"%c.spirit,16,coral if c.guard>z.guard else white)
-		center(279,579,g.chosen if g.chosen else "点选武将任命或设防",15,gold)
+		center(279,579,"驻城休整 · 体力 +12" if g.team_tab else g.chosen if g.chosen else "点选武将任命或设防",15,gold)
 	if own:
 		for j in 8:
 			var key=["任命","招募","征兵","升级","赈济","劝降","建设","出征"][j]
@@ -516,7 +569,8 @@ func dispatch():
 	elif g.troops<100 or g.troops>limit:issue="请调整兵力"
 	elif c.gold<fee or c.food<food:issue="本城金粮不足"
 	button(178,403,202,g.kinds[g.unit_type]+"    >","兵种")
-	text(180,453,"统军合计   %d"%cap,17,muted)
+	text(180,442,"统军合计   %d"%cap,16,muted)
+	troop_bar(189,476,180,g.troops,cap,100,limit)
 	button(178,488,51,"−","减兵",pale,g.troops>100)
 	center(279,495,"%d 兵"%g.troops,17,gold)
 	button(329,488,51,"+","加兵",pale,g.troops<limit)
@@ -597,7 +651,7 @@ func popup():
 			button(620,517,200,"返回地图","关闭")
 		"帮助":
 			window("军令    ·    主地图操作")
-			var lines=["左键选队，右键立即移动。每队每回合 64 点，耗尽后下回合续行。","右键友军跟随，Ctrl + 右键合并。入城保留编队，Z 查看队伍。","从己方渡口右键河道下水，水上耗点减半。右键渡口上岸，敌方渡口须先攻占。","登陆清空本回合行动点，余程下轮续行。F 定位起始港，港口直航消耗一艘船。","鼠标移到边缘或中键拖图，滚轮缩放。Shift + 中键旋转，W D 俯仰。","I 敌军，L 军务，V 范围，青色当轮，金色后续。空格待命队，回车结束回合。","左下小地图左键定位、右键下令。Home 本营，N 回正，M 全图，G 天下，R 重开。","Shift + 回车连行至多五轮。行动中空格加速，Esc 本轮停。J 回看战报。"]
+			var lines=["左键选队，右键立即移动。每队每回合 64 点，耗尽后下回合续行。","右键友军跟随。右键己城入驻，入城后可恢复体力、养伤、调兵。Z 查看队伍。","从己方渡口右键河道下水，水上耗点减半。右键渡口上岸，敌方渡口须先攻占。","登陆清空本回合行动点，余程下轮续行。F 定位起始港，港口直航消耗一艘船。","鼠标移到边缘或中键拖图，滚轮缩放。Shift + 中键旋转，W D 俯仰。","I 敌军，L 军务，V 范围，青色当轮，金色后续。空格待命队，回车结束回合。","左下小地图左键定位、右键下令。Home 本营，N 回正，M 全图，G 天下，R 重开。","Shift + 回车连行至多五轮。行动中空格加速，Esc 本轮停。J 回看战报。"]
 			for i in lines.size():text(301,207+i*43,lines[i],18)
 			button(301,572,174,"F5  保存","保存")
 			button(494,572,174,"F9  读取","读取")
@@ -610,9 +664,9 @@ func popup():
 		"设施":
 			var t=s.state.buildings[g.selected_build]
 			window(t+"    ·    野外设施")
-			center(720,293,{"市集":"交易获得 240 金","营寨":"士气恢复至 100","矿场":"采掘获得 240 金","农田":"补给 300 粮草","兵营":"每兵扣附近己城 1 人、0.7 金、0.6 粮及换装费，最多 200 兵","烽火台":"查阅军报"}[t],22,gold)
+			center(720,293,{"市集":"交易获得 240 金","营寨":"士气恢复至 100","矿场":"采掘获得 240 金","农田":"补给 300 粮草","兵营":"野外兵营不补兵，请先入城，再点队伍旁的调配","烽火台":"查阅军报"}[t],22,gold)
 			center(720,374,"先右键前往此处，再选中部队并点击设施。每处每日可用一次。",18)
-			button(618,517,204,"利用","",jade)
+			if t!="兵营":button(618,517,204,"利用","",jade)
 		"军报":
 			window("军报    ·    最近军情")
 			for i in mini(9,s.state.log.size()):text(306,204+i*47,s.state.log[i],17)

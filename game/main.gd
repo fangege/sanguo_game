@@ -151,6 +151,8 @@ var roster_city=-1
 var dismiss_id=-1
 var pool_page=0
 var prison=false
+var team_tab=true
+var slider_panel=""
 var receiver=0
 var cargo=2
 func owned():
@@ -163,6 +165,7 @@ func administration(k):
 	panel="内政"
 func open_city(k):
 	city_id=k
+	team_tab=true
 	pool_page=0
 	prison=false
 	berth=0
@@ -254,6 +257,7 @@ func _notification(what):
 		if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 			drag=null
 			middle=false
+			slider_panel=""
 
 # Use client pixels so letterboxing and DPI scaling cannot move the trigger zone.
 func edge_direction(pos:Vector2,size:Vector2)->Vector2:
@@ -269,10 +273,40 @@ func pan_camera(dt,keys,edge):
 	var v=(keys+edge).limit_length()
 	if v.length_squared()>0:slide(v*distance*.79*minf(dt,.1))
 
+func slide_troops(x):
+	if panel=="驻城调配":
+		var bounds=transfer.bounds(sim,draft,true)
+		var cap=sim.capacity(draft)
+		var wanted=roundi(clampf((x-558.)/535.,0.,1.)*cap)
+		transfer.soldiers=clampi(wanted,bounds[0],maxi(bounds[0],mini(bounds[1],cap)))
+	elif panel=="出征":
+		var cap=draft_limit()
+		var limit=mini(cap,sim.cities[city_id].guard)
+		if limit>=100:troops=clampi(roundi(clampf((x-189.)/180.,0.,1.)*cap),100,limit)
+
+func handle_slider(e):
+	if slider_panel!=panel:slider_panel=""
+	if e is InputEventKey and e.pressed:slider_panel=""
+	if not e is InputEventMouse:return false
+	if slider_panel:
+		if e is InputEventMouseMotion:slide_troops(e.position.x)
+		elif e.button_index==MOUSE_BUTTON_LEFT and not e.pressed:
+			slide_troops(e.position.x)
+			slider_panel=""
+		return true
+	if not e is InputEventMouseButton or e.button_index!=MOUSE_BUTTON_LEFT or not e.pressed:return false
+	if panel not in ["出征","驻城调配"] or sim.event or not draft:return false
+	var area=Rect2(547,496,557,30) if panel=="驻城调配" else Rect2(179,464,200,23)
+	if not area.has_point(e.position):return false
+	slider_panel=panel
+	slide_troops(e.position.x)
+	return true
+
 func _input(e):
 	if demo>=0:return
 	if e is InputEventMouse:mouse=e.position
 	if e is InputEventMouseMotion:pointer_ready=true
+	if handle_slider(e):return
 	if turns.active and not sim.event:
 		if e is InputEventKey and e.pressed and not e.echo:
 			if e.keycode==KEY_SPACE:turns.fast=not turns.fast
@@ -461,9 +495,10 @@ func action(key):
 		dismiss_id=-1
 		panel="部队列表"
 		return
-	if key in ["驻将","俘虏","驻上一页","驻下一页"]:
+	if key in ["驻队","驻将","俘虏","驻上一页","驻下一页"]:
 		chosen=""
-		if key in ["驻将","俘虏"]:
+		if key in ["驻队","驻将","俘虏"]:
+			team_tab=key=="驻队"
 			prison=key=="俘虏"
 			pool_page=0
 		else:pool_page=maxi(0,pool_page+(1 if key=="驻下一页" else -1))
@@ -664,14 +699,7 @@ func action(key):
 			match type:
 				"农田":a.grain+=300
 				"市集","矿场":sim.economy.deposit(sim.economy.nearest(sim,a.p),240,0)
-				"兵营":
-					var add=mini(200,sim.capacity(a.names)-a.men)
-					if add<=0:sim.msg("部队已满编");return
-					var base=sim.economy.nearest(sim,a.p)
-					if not base or base.pop<2000:sim.msg("附近己城人口不足");return
-					if not sim.pay(base,ceili(.7*add)+sim.economy.extra(base,a.kind,add),ceili(.6*add)):return
-					base.pop-=add
-					a.men+=add
+				"兵营":sim.msg("请入城调配兵力");return
 				"营寨":a.morale=100
 				"烽火台":
 					for unit in sim.armies.values():

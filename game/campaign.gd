@@ -223,8 +223,8 @@ func command(a,p,append=false,mode="行军",target=-1):
 	if not event.is_empty() or a.side!=player or a.retreat or a.voyage:return false
 	if a.port>=0 or (p>=0 and river.water.has_point(p)):return river.launch(self,a,p)
 	if target==a.id:return false
-	if mode=="合并" and armies.has(target) and armies[target].names.size()+a.names.size()>3:
-		msg("合并后超过三名主将，请先回城重新编队")
+	if mode=="合并":
+		msg("请先入城，再从队伍列表调配兵将")
 		return false
 	if append and not a.path.is_empty():
 		a.queue.append([p,mode,target])
@@ -254,17 +254,9 @@ func arrive(a):
 		stop(a)
 		msg(a.names[0]+"队已入驻"+cities[a.p].title+"，编队保留")
 		return
-	if a.mode=="合并" and armies.has(a.target):
-		var b=armies[a.target]
-		if a.id!=b.id and b.port<0 and a.p==b.p and b.side==a.side and b.names.size()+a.names.size()<=3:
-			if a.kind!=b.kind:b.kind="普通步兵"
-			b.names.append_array(a.names)
-			b.men+=a.men
-			b.grain+=a.grain
-			armies.erase(a.id)
-			msg("两军已合并")
-			return
-		msg("合并需同地，主将总数不得超过三人")
+	if a.mode=="合并":
+		stop(a)
+		return
 	if not a.queue.is_empty():
 		var q=a.queue.pop_front()
 		var rest=a.queue.duplicate()
@@ -341,7 +333,7 @@ func run(dt,phase="all"):
 						river.land(self,a)
 						if onward:
 							a.erase("local_ferry")
-							for name in a.names:heroes[name].energy=maxi(20,heroes[name].energy-2)
+							for name in a.names:heroes[name].energy=maxi(mini(20,heroes[name].energy),heroes[name].energy-2)
 							if not a.path:arrive(a)
 						else:stop(a)
 			continue
@@ -382,7 +374,7 @@ func run(dt,phase="all"):
 		var old=a.p
 		a.p=n
 		a.path.pop_front()
-		for name in a.names:heroes[name].energy=maxi(20,heroes[name].energy-2)
+		for name in a.names:heroes[name].energy=maxi(mini(20,heroes[name].energy),heroes[name].energy-2)
 		if a.retreat:
 			stop(a)
 			continue
@@ -399,6 +391,12 @@ func run(dt,phase="all"):
 		if event.is_empty() and a.path.is_empty():arrive(a)
 func daily_income(c):
 	return economy.income(self,c)
+func recover_in_city(c,u):
+	u.energy=mini(u.max_energy,u.energy+12)
+	if u.injury>0:
+		u.injury=maxi(0,u.injury-1-economy.lv(c,"医馆"))
+		if u.injury==0:u.status="在役"
+
 func daily():
 	state.day+=1
 	var season=int(state.day/90)%4
@@ -410,24 +408,16 @@ func daily():
 		if c.side==player and c.policy and c.work in ["征兵","农业","商业","修城","赈济"]:
 			bulletin(c.p,"内政",c.title+"  ·  "+c.work+(" 500人入训" if c.work=="征兵" else ""))
 		for hero in c.pool:
-			var u=heroes[hero]
-			u.energy=mini(u.max_energy,u.energy+12)
-			if u.injury>0:
-				u.injury=maxi(0,u.injury-1-economy.lv(c,"医馆"))
-				if u.injury==0:u.status="在役"
+			recover_in_city(c,heroes[hero])
 	economy.transit(self)
 	regent.plan(self)
 	for a in armies.values():
 		var used=economy.ration(a)
-		if a.camp and a.side==player:
-			var c=economy.nearest(self,a.p)
+		var inside=stationed(a)
+		if inside or (a.camp and a.side==player):
+			var c=cities[a.p] if inside else economy.nearest(self,a.p)
 			if c!=null and (a.p==c.p or c.p in links[a.p]):
-				var cap=capacity(a.names)
-				var recruits=0 if stationed(a) else mini(mini(400,maxi(0,c.guard-300)),maxi(0,cap-a.men))
-				recruits=outfit(c,a.kind,recruits)
-				used=ceili((a.men+recruits)*economy.scale.units[a.kind].food*.001)
-				a.men+=recruits
-				var refill=mini(c.food,used if stationed(a) else used*3)
+				var refill=mini(c.food,used if inside else used*3)
 				a.grain+=refill
 				c.food-=refill
 		var hungry=a.grain<used
@@ -437,10 +427,7 @@ func daily():
 		for n in a.names:
 			var u=heroes[n]
 			if not u.injury and not hungry:growth.award(self,n,5)
-			if a.path.is_empty():u.energy=mini(u.max_energy,u.energy+(12 if a.camp else 3))
-			if a.camp and u.injury:
-				u.injury-=1
-				if u.injury==0:u.status="在役"
+			if inside:recover_in_city(cities[a.p],u)
 func pay(c,g,f=0):
 	if c==null or c.gold<g or c.food<f:
 		msg("本城金粮不足，可从其他城池调运")
@@ -629,7 +616,7 @@ func resolve():
 	growth.battle(self,e.right,not win)
 	a.men-=e.lost
 	a.morale=clampi(a.morale+(5 if win else -25),10,100)
-	for n in a.names:heroes[n].energy=maxi(10,heroes[n].energy-16)
+	for n in a.names:heroes[n].energy=maxi(mini(10,heroes[n].energy),heroes[n].energy-16)
 	e.ltext=casualties(a.names,not win,a.men==0,true)
 	if e.f==-2:
 		e.rtext="渡口守军"
@@ -794,29 +781,19 @@ func load_game():
 	event={}
 	return true
 
-func outfit(c,kind,count):
-	var fee=economy.fee(c,kind,count)
-	if fee>c.gold:return 0
-	c.gold-=fee
-	economy.take(c,kind,count)
-	return count
 func reinforce(a):
 	if a.side!=player or a.retreat or a.port>=0 or event:return false
 	var c=economy.nearest(self,a.p)
 	if not c or a.pos.distance_to(point(c.p))>STEP+.1:
-		msg("靠近己方据点后可补兵补粮")
+		msg("靠近己方据点可补粮，补兵须先入城")
 		return false
-	var cap=capacity(a.names)
-	var troops=mini(maxi(0,cap-a.men),maxi(0,c.guard-300))
-	var food=mini(maxi(0,ceili((a.men+troops)*.25)-a.grain),maxi(0,c.food-300))
-	if troops+food==0:
-		msg("已满编或府库不足，城内保留 300 兵粮")
+	var food=mini(maxi(0,ceili(a.men*.25)-a.grain),maxi(0,c.food-300))
+	if food==0:
+		msg("携粮已足或城内余粮不足，补兵须入城调配")
 		return false
-	troops=outfit(c,a.kind,troops)
 	c.food-=food
-	a.men+=troops
 	a.grain+=food
-	msg("%s拨付 %d 兵、%d 粮"%[c.title,troops,food])
+	msg("%s拨付 %d 粮，补兵须入城调配"%[c.title,food])
 	return true
 
 func bulletin(p,category,body,uid=-1):

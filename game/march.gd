@@ -26,7 +26,7 @@ func forecast(s,a,route,ship=false):
 			if s.hostile(n):break
 			if n!=route.back():
 				ticks=budget+maxi(0,ceili(float(ticks-budget)/turn_ticks))*turn_ticks
-			energy=maxi(20,energy-2)
+			energy=maxi(mini(20,energy),energy-2)
 			pos=s.point(n)
 			p=n
 			continue
@@ -37,7 +37,7 @@ func forecast(s,a,route,ship=false):
 		var rate=s.sailing(a) if water else pace*(.65+energy*.0035)*(1.75 if a.retreat else 1.)/s.cost(p,n)
 		ticks+=maxi(1,ceili((pos.distance_to(s.point(n))-.001)/(rate*DT)))
 		costs.append(ticks)
-		energy=maxi(20,energy-2)
+		energy=maxi(mini(20,energy),energy-2)
 		pos=s.point(n)
 		p=n
 	var days=1+ceili(maxi(0,ticks-points(s,a))*DT/s.cfg.initial.daySeconds)

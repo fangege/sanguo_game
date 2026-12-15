@@ -124,6 +124,8 @@ func roster_checks(g):
 	assert(s.disband(unit.id))
 	g.open_city(c.p)
 	await draw(g)
+	click(g,Vector2(741,153))
+	await draw(g)
 	click(g,Vector2(845,654))
 	await draw(g)
 	assert(g.pool_page==1)
@@ -137,7 +139,7 @@ func roster_checks(g):
 		c.captives.append(n)
 		s.heroes[n].status="被俘"
 	await draw(g)
-	click(g,Vector2(813,153))
+	click(g,Vector2(860,153))
 	await draw(g)
 	assert(g.prison and g.pool_page==0 and g.chosen=="")
 	var target=c.captives[1]
@@ -190,6 +192,7 @@ func guide_checks(g):
 	await draw(g)
 	assert("快捷键" in h.hint and h.hint_box.end.x<=1440)
 	g.open_city(c.p)
+	g.action("驻将")
 	g.mouse=Vector2(470,547)
 	await draw(g)
 	assert("先在驻将" in h.hint)
@@ -338,7 +341,7 @@ func run(g):
 		var base=s.cities[s.home()]
 		var total=base.guard+s.armies[0].men
 		g.action("补给")
-		assert(s.armies[0].men>6800 and base.guard+s.armies[0].men==total)
+		assert(s.armies[0].men==6800 and base.guard+s.armies[0].men==total)
 		key(g,KEY_F5)
 		g.action("重新出征")
 		key(g,KEY_F9)

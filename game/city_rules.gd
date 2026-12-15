@@ -211,7 +211,7 @@ func assault(s,c,a,plan):
 		c.guard-=harm
 		if harm>0:
 			c.wall=maxi(0,c.wall-mini(35,ceili(60.*harm/limits(c).guard)))
-			for n in d.names:s.heroes[n].energy=maxi(10,s.heroes[n].energy-12)
+			for n in d.names:s.heroes[n].energy=maxi(mini(10,s.heroes[n].energy),s.heroes[n].energy-12)
 		rounds+=1
 		notes.append("%d轮  守军 %d  损 %d"%[rounds,d.men,harm])
 		if not win:break
@@ -228,7 +228,7 @@ func assault(s,c,a,plan):
 	var won=c.guard==0
 	s.growth.battle(s,names,not won)
 	s.growth.battle(s,a.names,won)
-	for n in a.names:s.heroes[n].energy=maxi(10,s.heroes[n].energy-16*maxi(1,rounds))
+	for n in a.names:s.heroes[n].energy=maxi(mini(10,s.heroes[n].energy),s.heroes[n].energy-16*maxi(1,rounds))
 	if won:
 		c.leaders=[]
 		c.pop+=500 if c.drill else 0

@@ -98,7 +98,7 @@ func bounds(s,names,troop):
 		var mid=ceili((left+high)*.5)
 		if s.economy.fee(c,a.kind,mid)<=c.gold:left=mid
 		else:high=mid-1
-	return [low,a.men+left]
+	return [low,mini(a.men+left,s.capacity(names))]
 
 func action(g,k):
 	var s=g.sim
@@ -119,6 +119,7 @@ func action(g,k):
 		var troop=k.get_slice("/",1)=="兵"
 		var count=int(k.get_slice("/",2))
 		var limits=bounds(s,g.draft,troop)
+		if limits[1]<limits[0]:return true
 		var value=soldiers if troop else food
 		if abs(count)>1000:value=limits[0] if count<0 else limits[1]
 		else:value=clampi(value+count,limits[0],limits[1])
@@ -160,6 +161,15 @@ func draw(h):
 		var amount=soldiers if j==0 else food
 		var label="兵" if j==0 else "粮"
 		var limits=bounds(s,g.draft,j==0)
+		if j==0:
+			var cap=s.capacity(g.draft)
+			h.center(825,472,"队内 %d / %d 兵   ·   变动 %+d"%[amount,cap,amount-a.men],15,h.gold)
+			h.troop_bar(558,511,535,amount,cap,limits[0],limits[1])
+			for i in 4:
+				var step=[-100,-1,1,100][i]
+				var enabled=limits[1]>=limits[0] and (amount>limits[0] if step<0 else amount<limits[1])
+				h.button([398,470,1112,1184][i],487,68,"%+d"%step,"拨/兵/"+str(step),h.pale if step<0 else h.jade,enabled,35)
+			continue
 		h.text(399,y+9,"退回城",15,h.mist)
 		h.text(1200,y+9,"调入队",15,h.mist)
 		for i in 8:
