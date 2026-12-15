@@ -56,12 +56,22 @@ func _ready():
 		if preview and "--record" in OS.get_cmdline_user_args():RenderingServer.frame_post_draw.connect(record)
 func location(a):
 	var q=a.pos
+	if a.port>=0:return Vector2(maxf(q.x,254),clampf(q.y,123,126))
 	if a.port<0 and a.p in sim.cities:
 		var others=sim.armies.values().filter(func(b):return b.p==a.p)
 		var index=others.find(a)
 		var offset=Vector2(-9 if index%2==0 else 9,5-int(index/2)*5)
 		q+=offset*clampf(1.-q.distance_to(sim.point(a.p))/13,0,1)
 	return q
+func chengdu():
+	leave_map()
+	follow=false
+	focus=sim.point(sim.idx([5,7]))
+	smooth=focus
+	yaw=.36
+	pitch=.56
+	zoom=25
+	distance=zoom
 func camera(dt):
 	selected=selected.filter(func(i):return i in sim.armies)
 	if follow and selected:focus=location(sim.armies[selected[0]])
@@ -102,6 +112,16 @@ func pick(pos):
 	if cell in sim.cities:return 1000+cell
 	if cell in sim.state.buildings:return 2000+cell
 	return -1
+var receiver=0
+var cargo=2
+func owned():
+	var result=sim.cities.keys().filter(func(k):return sim.cities[k].side=="wei" and k!=city_id)
+	result.sort_custom(func(a,b):return sim.point(a).distance_to(sim.point(city_id))<sim.point(b).distance_to(sim.point(city_id)))
+	return result
+func administration(k):
+	open_city(k)
+	receiver=0
+	panel="内政"
 func open_city(k):
 	city_id=k
 	berth=0
@@ -207,6 +227,8 @@ func _input(e):
 			KEY_F:leave_map();yaw=0.0;focus=sim.point(sim.idx([23,7]));zoom=52;follow=false
 			KEY_N:leave_map();yaw=0.0
 			KEY_G:action("切图")
+			KEY_C:chengdu()
+			KEY_B:action("郡府")
 			KEY_HOME:leave_map();yaw=0.0;focus=sim.point(sim.home());zoom=52;follow=false
 			KEY_M:action("全图")
 			KEY_R:panel="重开"
@@ -312,6 +334,27 @@ func action(key):
 		follow=true
 		return
 	match key:
+		"成都":chengdu()
+		"郡府":
+			var target=sim.economy.nearest(sim,sim.nearest(focus))
+			if target:administration(target.p)
+		"内政":administration(city_id)
+		"前城","后城":
+			var list=sim.cities.keys().filter(func(k):return sim.cities[k].side=="wei")
+			administration(list[posmod(list.find(city_id)+(1 if key=="后城" else -1),list.size())])
+		"税率":c.tax=(c.tax+1)%3
+		"委任":
+			if c.gov:c.policy=(c.policy+1)%4
+			else:sim.msg("请先任命城内太守")
+		"全委任":
+			for town in sim.cities.values():
+				if town.side=="wei" and town.gov:town.policy=1
+			sim.msg("已委任所有在任太守")
+		"农业","商业","修城":
+			sim.msg("本城"+key+"提升" if sim.economy.develop(sim,c,key) else "府库不足或已达上限")
+		"收货城":receiver=(receiver+1)%owned().size()
+		"货物":cargo=(cargo+1)%sim.economy.rules.transport.amounts.size()
+		"派车":sim.economy.send(sim,c,owned()[receiver],cargo)
 		"暂停":pause=not pause
 		"1×","2×","4×":speed=int(key[0]);pause=false
 		"关闭":panel=""
@@ -388,9 +431,9 @@ func action(key):
 			if sim.state.get("used"+str(a.p),-1)==sim.state.day:sim.msg("今日已使用");return
 			match type:
 				"农田":a.grain+=300
-				"市集","矿场":sim.state.gold+=240
+				"市集","矿场":sim.economy.nearest(sim,a.p).gold+=240
 				"兵营":
-					if not sim.pay(140):return
+					if not sim.pay(sim.economy.nearest(sim,a.p),140):return
 					a.men+=200
 				"营寨":a.morale=100
 				"烽火台":
@@ -431,34 +474,29 @@ func replay():
 	if f==0:
 		sim.rng.seed=2
 		sim.timer=0
-	if f==3:toggle_map()
-	if f==9:action("切图")
-	if f==15:
+	if f==0:
+		chengdu()
+		hidden=true
+	if f<15:yaw+=.037
+	if f==15:zoom=19;pitch=.38;yaw=0.12
+	if f>=15 and f<23:yaw-=.019
+	if f==23:
+		hidden=false
+		administration(sim.home())
+	if f==27:action("全委任")
+	if f==31:action("派车")
+	if f==35:
+		panel=""
+		toggle_map()
+	if f>=35 and f<51:
+		for j in 19:
+			if sim.event:break
+			sim.run(.2)
+	if f==51 and not sim.event:
 		leave_map()
-		focus=sim.point(sim.idx([23,7]))
-		smooth=focus
-		distance=48
-		zoom=48
-		yaw=.5
-		pitch=.68
-	if f==22:open_city(sim.idx([23,7]))
-	if f==26:action("换港")
-	if f==30:action("出征")
-	if f==33:action("将/曹休")
-	if f==36:action("加兵")
-	if f==39:action("确认出征")
-	if f==42:toggle_map()
-	
-	if f==49:
-		leave_map()
-		follow=sim.travel(selected,sim.idx([30,7]))
-		smooth=focus
-		distance=zoom
-	if f>=49:
-		sim.run(.39)
-		yaw+=.032
-		zoom=32
-	if f>=80:
+		panel="军报"
+	if f>=57:
+		panel=""
 		demo=-1
 		return
 	demo+=1
@@ -470,4 +508,5 @@ func record():
 func selftest():
 	preload("res://game/test.gd").new().run(self)
 	await preload("res://game/controls_test.gd").new().run(self)
+	await preload("res://game/strategy_test.gd").new().run(self)
 	get_tree().quit()

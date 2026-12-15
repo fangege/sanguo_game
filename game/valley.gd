@@ -104,6 +104,66 @@ var zones={}
 var active={}
 var last_zone=Vector2i(-999,-999)
 var detailed=false
+var catalog=JSON.parse_string(FileAccess.get_file_as_string("res://data/models.json"))
+var landmarks={}
+var model_dir=""
+var templates={}
+func external_catalog(folder):
+	var file=folder.path_join("models.json")
+	if not FileAccess.file_exists(file):return
+	var entries=JSON.parse_string(FileAccess.get_file_as_string(file))
+	if not entries is Dictionary:return
+	model_dir=folder
+	for id in entries:
+		var cfg=entries[id]
+		if not cfg is Dictionary or not cfg.get("model") is String:continue
+		var valid=true
+		for field in ["distance","scale","rotation","lift"]:
+			if cfg.has(field) and typeof(cfg[field]) not in [TYPE_FLOAT,TYPE_INT]:valid=false
+		if not valid or cfg.get("scale",1.)<=0:continue
+		if external_model(cfg.model)!=null:catalog[id]=cfg
+func external_model(file):
+	if not file is String or file.get_file()!=file or not file.to_lower().ends_with(".glb"):return null
+	if templates.has(file):return templates[file]
+	var path=model_dir.path_join(file)
+	if not FileAccess.file_exists(path):return null
+	var doc=GLTFDocument.new()
+	var state=GLTFState.new()
+	if doc.append_from_file(path,state)!=OK:return null
+	var root=doc.generate_scene(state)
+	if root==null:return null
+	var scene=PackedScene.new()
+	var success=scene.pack(root)==OK
+	root.free()
+	if not success:return null
+	templates[file]=scene
+	return scene
+func city_mesh(path):
+	if not path is String:return null
+	if path.begins_with("res://art/cities/") and ResourceLoader.exists(path):return load(path)
+	return external_model(path)
+func mount_city(group,c):
+	if not catalog.has(c.id):return false
+	var cfg=catalog[c.id]
+	var model=city_mesh(cfg.model)
+	if model==null:return false
+	var pivot=Node3D.new()
+	group.add_child(pivot)
+	pivot.position=place(c.p)+Vector3.UP*cfg.get("lift",0.)
+	pivot.scale=Vector3.ONE*cfg.get("scale",1.)
+	pivot.rotation_degrees.y=cfg.get("rotation",0.)
+	var near_node=model.instantiate()
+	pivot.add_child(near_node)
+	var far_node=null
+	var far_model=city_mesh(cfg.get("far"))
+	if far_model!=null:
+		far_node=far_model.instantiate()
+		pivot.add_child(far_node)
+	landmarks[c.id]=[pivot,near_node,far_node]
+	for i in c.built.size():
+		var q=sim.point(c.p)+Vector2(-6+i*2.4,8.8)
+		facility(at(q),c.built[i])
+	return true
 func chunk(p):
 	return Vector2i(floori(p.x/CHUNK),floori(p.y/CHUNK))
 func stream():
@@ -124,7 +184,7 @@ func stream():
 		active[key]=group
 		towns.add_child(group)
 		for i in zones[key]:
-			if i in sim.cities:build_city(sim.cities[i])
+			if i in sim.cities and not mount_city(group,sim.cities[i]):build_city(sim.cities[i])
 			if i in sim.state.buildings:facility(place(i),sim.state.buildings[i])
 		forests(key,group)
 func forests(key,group):
@@ -140,12 +200,21 @@ func forests(key,group):
 		for j in (41 if t in ["F","f"] else 15 if t=="m" else 6):
 			var b=a+Vector2(rng.randf_range(-8,8),rng.randf_range(-7.7,7.7))
 			var p=at(b)
+			if i in sim.cities and sim.cities[i].id in catalog:continue
+			var to_city=b.distance_to(sim.point(sim.idx([5,7])))
+			if to_city<11:continue
 			if p.y<.08 or (sim.legal(i) and b.distance_to(a)<6.5) or (i in sim.cities and b.distance_to(a)<8):continue
 			var road=false
 			for other in sim.links[i]:
 				if sim.roads.has(sim.edge(i,other)) and Geometry2D.get_closest_point_to_segment(b,a,sim.point(other)).distance_to(b)<2.4:road=true
 			if road:continue
 			var f=rng.randf_range(.65,1.35)
+			if to_city<28:
+				part(p+Vector3.UP*.62*f,Vector3(.14,1.58,.14)*f,"58402d","trunk")
+				for u in 6:
+					var offset=Vector3(.44*sin(u*2.4),1.12+u*.15,.44*cos(u*2.4))
+					part(p+offset*f,Vector3(1.17,1.24,1.14)*f,["214535","2d5b42","45663c","567944","668646","7d984c"][u],"stone",u)
+				continue
 			if p.y>6 or j%11==0:
 				part(p,Vector3(2.7,1.33,2.1)*f,["888371","756b59","a39a80"][j%3],"stone",j)
 				continue
@@ -213,6 +282,8 @@ func facility(p,t):
 			if t=="兵营" or t=="营寨":house(p+Vector3(2,0,2),.55,1,"wei")
 func build(s):
 	sim=s
+	if OS.has_feature("windows") and not OS.has_feature("editor"):
+		external_catalog(OS.get_executable_path().get_base_dir().path_join("cities"))
 	add_child(towns)
 	add_child(moving)
 	land()
@@ -240,6 +311,14 @@ func build(s):
 	life.start(self)
 func update(t,eye):
 	stream()
+	for id in landmarks.keys():
+		var nodes=landmarks[id]
+		if not is_instance_valid(nodes[0]):
+			landmarks.erase(id)
+			continue
+		if nodes[2]!=null:
+			nodes[1].visible=eye.distance_to(nodes[0].global_position)<catalog[id].get("distance",52)
+			nodes[2].visible=not nodes[1].visible
 	var light=sin((sim.state.day+sim.state.clock/sim.cfg.initial.daySeconds)*.785+1.2)
 	life.step(t)
 	sun.light_color=Color("9caede").lerp(Color("ffefd1"),(light+1)*.5)
@@ -262,7 +341,7 @@ func update(t,eye):
 				moving.add_child(ship)
 				vessels[a.id]=ship
 				ship.scale=Vector3.ONE*1.42
-			vessels[a.id].position=Vector3(a.pos.x,maxf(.31,ground(a.pos)+.1),a.pos.y)
+			vessels[a.id].position=Vector3(maxf(a.pos.x,254),.32,clampf(a.pos.y,123,126))
 			vessels[a.id].rotation.y=atan2(a.dir.x,a.dir.y)
 		if not mounts.has(a.id):
 			var root=Node3D.new()

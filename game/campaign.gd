@@ -1,7 +1,7 @@
 extends RefCounted
 const STEP=18.0
 const DZ=15.588457
-var save_path="user://test26.save" if "--test" in OS.get_cmdline_user_args() else "user://campaign26.save"
+var save_path="user://test285.save" if "--test" in OS.get_cmdline_user_args() else "user://campaign285.save"
 var map=JSON.parse_string(FileAccess.get_file_as_string("res://data/world.json"))
 var cfg=JSON.parse_string(FileAccess.get_file_as_string("res://data/campaign.json"))
 var rows=map.grid.rows
@@ -19,6 +19,8 @@ var note=""
 var timer=0.0
 var rng=RandomNumberGenerator.new()
 var revision=0
+var regent=preload("res://game/regent.gd").new()
+var economy=preload("res://game/province.gd").new()
 func idx(a): return int(a[1])*w+int(a[0])
 func point(i): return Vector2((i%w+0.5*(int(i/w)%2))*STEP,int(i/w)*DZ)
 func nearest(p):
@@ -50,7 +52,7 @@ func reset():
 	cities={}
 	armies={}
 	heroes={}
-	state={day=0,clock=0.0,gold=int(cfg.initial.gold),food=int(cfg.initial.food),next=0,cities=cities,armies=armies,heroes=heroes,log=[],ends="",serial=26,buildings={},ready=cfg.initial.unrecruited.duplicate(),weather="晴",fallen=[]}
+	state={day=0,clock=0.0,next=0,cities=cities,armies=armies,heroes=heroes,log=[],ends="",serial=285,buildings={},ready=cfg.initial.unrecruited.duplicate(),weather="晴",fallen=[]}
 	for site in map.sites:
 		var i=idx(site.at)
 		var lv=int(cfg.levels.get(site.id,1))
@@ -66,10 +68,11 @@ func reset():
 		var side="wei" if group.has("max") else "shu"
 		for name in group.commanders:officer(name)
 		spawn(idx(group.at),group.commanders.duplicate(),int(group.men),side,group.get("type","普通步兵"),500)
+	economy.init(self)
 	for item in cfg.facilities:state.buildings[idx([item[1],item[2]])]=item[0]
 	event={}
 	revision+=1
-	msg("M 全图定位    ·    F 前往夏口港    ·    Home 返回汉中")
+	msg("C 看成都    ·    B 内政    ·    M 战区    ·    Home 汉中")
 func home():return idx(map.sites.filter(func(s):return s.id=="hz")[0].at)
 func officer(n):
 	if heroes.has(n):return
@@ -96,8 +99,13 @@ func legal(p):return p>=0 and p<cells.size() and (cities.has(p) or cells[p] not 
 func cost(a,b):
 	if roads.has(edge(a,b)):return 0.68
 	return float(map.tiles[cells[b]].mp if map.tiles[cells[b]].mp!=null else 10)/10
-func path(src,dest):
+func path(src,dest,side="wei"):
 	if not legal(dest) or src==dest:return []
+	var blocked={}
+	for c in cities.values():
+		if c.side!=side:blocked[c.p]=true
+	for a in armies.values():
+		if a.side!=side and a.port<0:blocked[a.p]=true
 	var todo=[src]
 	var dist={src:0.0}
 	var prev={}
@@ -113,7 +121,7 @@ func path(src,dest):
 				u=prev[u]
 			return result
 		for v in links[u]:
-			if not legal(v) or (v!=dest and hostile(v)):continue
+			if not legal(v) or (v!=dest and blocked.has(v)):continue
 			var d=dist[u]+cost(u,v)
 			if d<dist.get(v,INF):
 				dist[v]=d
@@ -156,7 +164,7 @@ func arrive(a):
 		c.pool.append_array(a.names)
 		c.guard+=a.men
 		if c.gov=="":c.gov=a.names[0]
-		state.food+=a.grain
+		c.food+=a.grain
 		armies.erase(a.id)
 		msg(a.names[0]+"已入驻"+c.title)
 		return
@@ -186,8 +194,11 @@ func run(dt):
 		state.clock-=cfg.initial.daySeconds
 		daily()
 	for a in armies.values():
-		if not armies.has(a.id) or not event.is_empty():break
-		if a.side!="wei":continue
+		if not event.is_empty():break
+		if not armies.has(a.id):continue
+		if a.side!="wei":
+			regent.move(self,a,dt)
+			continue
 		if a.voyage:
 			var pier=a.voyage.front()
 			var v=point(pier)
@@ -241,33 +252,31 @@ func run(dt):
 				break
 		if event.is_empty() and a.path.is_empty():arrive(a)
 func daily_income(c):
-	var politics=heroes[c.gov].politics if heroes.has(c.gov) else 0
-	return [int((c.trade+politics*.3)*c.level*.55)+20,int(c.farm*c.level*1.8)]
+	return economy.income(self,c)
 func daily():
 	state.day+=1
 	var season=int(state.day/90)%4
 	state.weather=["晴","晴","雪" if season==3 else "雨","晴","雾","阴"][state.day%6]
 	for c in cities.values():
-		if c.side!="wei":continue
-		var income=daily_income(c)
-		c.pop+=int(c.order*.8)
-		state.gold+=income[0]
-		state.food+=income[1]
-		c.order=mini(100,c.order+1)
+		economy.settle(self,c)
 		for hero in c.pool:
 			var u=heroes[hero]
 			u.energy=mini(100,u.energy+12)
 			if u.injury>0:
 				u.injury-=1
 				if u.injury==0:u.status="在役"
+	economy.transit(self)
+	regent.plan(self)
 	for a in armies.values():
-		if a.side!="wei":continue
 		var used=ceili(a.men/120.0)
-		if a.camp:
-			var refill=mini(state.food,used*3)
-			a.grain+=refill
-			state.food-=refill
+		if a.camp and a.side=="wei":
+			var c=economy.nearest(self,a.p)
+			if c!=null and (a.p==c.p or c.p in links[a.p]):
+				var refill=mini(c.food,used*3)
+				a.grain+=refill
+				c.food-=refill
 		a.grain=maxi(0,a.grain-used)
+		if a.grain==0:a.men=maxi(1,a.men-ceili(a.men*.025))
 		a.morale=clampi(a.morale+(-9 if a.grain==0 else 4 if a.camp else 0),10,100)
 		for n in a.names:
 			var u=heroes[n]
@@ -275,12 +284,12 @@ func daily():
 			if a.camp and u.injury:
 				u.injury-=1
 				if u.injury==0:u.status="在役"
-func pay(g,f=0):
-	if state.gold<g or state.food<f:
-		msg("金钱或粮草不足")
+func pay(c,g,f=0):
+	if c==null or c.gold<g or c.food<f:
+		msg("本城金粮不足，可从其他城池调运")
 		return false
-	state.gold-=g
-	state.food-=f
+	c.gold-=g
+	c.food-=f
 	return true
 func manage(c,act):
 	if c.side!="wei":return false
@@ -289,26 +298,26 @@ func manage(c,act):
 			if c.pop<2000 or c.order<25:
 				msg("人口或治安过低")
 				return false
-			if not pay(300,300):return false
+			if not pay(c,300,300):return false
 			c.guard+=500
 			c.pop-=500
 			c.order-=4
 		"升级":
-			if c.level>=5 or not pay(c.level*650,500):return false
+			if c.level>=5 or not pay(c,c.level*650,500):return false
 			c.level+=1
 			c.wall+=12
 			revision+=1
 		"招募":
-			if not state.ready.size() or not pay(600):return false
+			if not state.ready.size() or not pay(c,600):return false
 			var n=state.ready.pop_front()
 			c.pool.append(n)
 			msg(n+"已加入"+c.title)
 			return true
 		"赈济":
-			if not pay(0,400):return false
+			if not pay(c,0,400):return false
 			c.order=mini(100,c.order+20)
 		"劝降":
-			if c.captives.is_empty() or not pay(200):return false
+			if c.captives.is_empty() or not pay(c,200):return false
 			var n=c.captives[0]
 			var bonus=heroes[c.gov].charm if heroes.has(c.gov) else 55
 			if rng.randi_range(0,99)<clampi(bonus+40-heroes[n].loyal,15,90):
@@ -322,7 +331,7 @@ func manage(c,act):
 				msg(n+"拒绝归降，忠诚下降")
 			return true
 		_:
-			if act not in ["兵营","农田","市集","烽火台","营寨","矿场"] or c.built.has(act) or not pay(500):return false
+			if act not in ["兵营","农田","市集","烽火台","营寨","矿场"] or c.built.has(act) or not pay(c,500):return false
 			c.built.append(act)
 			match act:
 				"农田":c.farm+=35
@@ -349,7 +358,7 @@ func dispatch(c,group,count,kind):
 		msg("统率不足，最多可带 %d 兵"%cap)
 		return -1
 	var grain=ceili(count*.25)
-	if not pay(ceili(count*.1) if kind=="骑兵" else 0,grain):return -1
+	if not pay(c,ceili(count*.1) if kind=="骑兵" else 0,grain):return -1
 	c.guard-=count
 	for n in group:c.pool.erase(n)
 	if c.gov not in c.pool:c.gov=c.pool.front() if c.pool.size() else ""
@@ -362,8 +371,8 @@ func power(names,men,morale):
 		var u=heroes[n]
 		bonus+=(u.war+u.lead+u.wit)*.00085*(.55+u.energy*.0045)*(.5 if u.injury else 1.0)
 	return men*(1+bonus)*(.55+morale*.005)
-func contact(a,p):
-	var f=enemy(p)
+func contact(a,p,foe_id=-1):
+	var f=enemy(p) if foe_id<0 else foe_id
 	var foe=armies[f] if f>=0 else cities[p]
 	var ns=foe.names if f>=0 else foe.pool
 	var men=foe.men if f>=0 else foe.guard
@@ -413,8 +422,10 @@ func casualties(ns,defeat,removed,own):
 		elif removed:
 			hero.status="被俘" if roll<68 else "逃脱"
 			if hero.status=="被俘":
-				if not own:cities[home()].captives.append(n)
-			elif own:cities[home()].pool.append(n)
+				if not own:
+					var c=economy.nearest(self,home())
+					if c:c.captives.append(n)
+			elif own:regent.resettle(self,"wei",[n],0,0,home())
 			ns.erase(n)
 		elif roll<23:
 			hero.status="负伤"
@@ -427,10 +438,10 @@ func resolve():
 	var e=event
 	var a=armies[e.id]
 	var b=armies[e.f] if e.f>=0 else cities[e.p]
-	var win=rng.randi_range(1,100)<=e.chance
+	var win=e.other==0 or rng.randi_range(1,100)<=e.chance
 	var bleed=rng.randf_range(.1,.26)+(.05 if e.f<0 else 0.0)
 	e.lost=mini(e.own-1,ceili(e.other*bleed)) if win else mini(e.own,ceili(e.own*rng.randf_range(.4,.78)))
-	e.kill=e.other if win else mini(e.other-1,ceili(e.own*bleed))
+	e.kill=e.other if win else mini(maxi(0,e.other-1),ceili(e.own*bleed))
 	a.men-=e.lost
 	a.morale=clampi(a.morale+(5 if win else -25),10,100)
 	for n in a.names:heroes[n].energy=maxi(10,heroes[n].energy-16)
@@ -443,6 +454,7 @@ func resolve():
 		b.guard-=e.kill
 		if win:
 			b.side="wei"
+			b.policy=0
 			b.gov=""
 			b.order=50
 			revision+=1
@@ -504,7 +516,7 @@ func travel(selection,p,append=false,mode="行军",target=-1):
 func port_action(c,key,selection,dest=-1):
 	if c.type!="port" or c.side!="wei":return false
 	if key=="造船":
-		if not pay(450):return false
+		if not pay(c,450):return false
 		c.ships+=1
 		msg("渡船已备妥")
 		return true
@@ -541,7 +553,7 @@ func load_game():
 	var f=FileAccess.open(save_path,FileAccess.READ)
 	if not f:return false
 	var s=f.get_var(false)
-	if not s is Dictionary or s.get("serial")!=26:return false
+	if not s is Dictionary or s.get("serial")!=285:return false
 	for key in state:
 		if str(key).begins_with("used"):continue
 		if not s.has(key) or typeof(s[key])!=typeof(state[key]):return false

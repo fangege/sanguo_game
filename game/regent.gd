@@ -1,0 +1,132 @@
+extends RefCounted
+
+func plan(s):
+	var r=s.economy.rules.ai
+	if not r.active or s.state.day<int(r.firstDay):return
+	for side in ["shu","wu"]:
+		var offset=0 if side=="shu" else 1
+		if (s.state.day-int(r.firstDay)-offset)%int(r.interval)==0:launch(s,side,r)
+
+func launch(s,side,r):
+	var targets=[]
+	for a in s.armies.values():
+		if a.side==side and a.has("objective"):targets.append(a.objective)
+	if targets.size()>=int(r.maxArmies):return
+	var choices=[]
+	for c in s.cities.values():
+		if c.side!=side or not c.pool or c.food<700 or c.guard<r.reserve+950:continue
+		var men=mini(int(r.forceLimit),mini(c.guard-int(r.reserve),int(c.guard*.7)))
+		var threatened=s.armies.values().any(func(a):return a.side!=side and (a.get("objective",-1)==c.p or a.p in s.links[c.p]))
+		if threatened:continue
+		for d in s.cities.values():
+			if d.side==side or d.p in targets:continue
+			var steps=s.point(c.p).distance_to(s.point(d.p))/18.
+			if steps>15:continue
+			var ratio=men/float(maxi(d.guard,350))
+			var merit=minf(ratio,3.)*2.0-steps*.65+(.75 if d.side=="wei" else 0)
+			choices.append([merit,c,d,men])
+	choices.sort_custom(func(x,y):return x[0]>y[0])
+	for option in choices.slice(0,8):
+		var c=option[1]
+		var d=option[2]
+		var path=s.path(c.p,d.p,side)
+		if not path or path.size()>18:continue
+		var n=c.pool.pop_back()
+		if c.gov==n:c.gov=c.pool.front() if c.pool else ""
+		var men=option[3]
+		c.guard-=men
+		c.food-=600
+		var uid=s.spawn(c.p,[n],men,side,"普通步兵",600)
+		var a=s.armies[uid]
+		a.origin=c.p
+		a.objective=d.p
+		a.mode="进攻"+d.title
+		a.path=path
+		s.state.ai_orders+=1
+		s.msg("%s军 %s 率 %d 人自%s出征，目标%s"%[s.cfg.factions[side],n,men,c.title,d.title])
+		return
+
+func resettle(s,side,names,men,grain,p):
+	var best=null
+	var dist=INF
+	for c in s.cities.values():
+		if c.side!=side:continue
+		var d=s.point(c.p).distance_to(s.point(p))
+		if d<dist:dist=d;best=c
+	if best!=null:
+		best.guard+=men
+		best.food+=grain
+		best.pool.append_array(names)
+		if not best.gov and best.pool:best.gov=best.pool.front()
+	else:
+		for n in names:s.heroes[n].status="流亡"
+
+func siege(s,a,c):
+	var attack=s.power(a.names,a.men,a.morale)
+	var defense=s.power(c.pool,c.guard,90)*(1+c.wall*.005)
+	var won=c.guard<=0 or s.rng.randf()<clampf(attack/(attack+defense),.08,.93)
+	var source=s.cfg.factions[a.side]+ "军"+a.names[0]
+	var notice=c.side=="wei"
+	var own=c.guard
+	var other=a.men
+	var defenders=c.pool.duplicate()
+	var attackers=a.names.duplicate()
+	var lost=own if won else mini(maxi(0,own-1),ceili(other*.26))
+	var kill=mini(other-1,ceili(own*.31)) if won else ceili(other*.63)
+	s.state.ai_battles+=1
+	if won:
+		var old=c.side
+		c.side=a.side
+		resettle(s,old,c.pool,0,0,c.p)
+		c.pool=a.names.duplicate()
+		c.gov=c.pool[0]
+		c.guard=a.men-kill
+		c.order=46
+		c.tax=1
+		c.policy=1
+		c.food+=a.grain
+		s.revision+=1
+		s.state.ai_captures+=1
+		s.msg(source+"攻克"+c.title+"，守将撤离")
+	else:
+		c.guard-=lost
+		resettle(s,a.side,a.names,a.men-kill,a.grain,a.p)
+		s.msg(c.title+"守军击退"+source)
+	s.armies.erase(a.id)
+	if notice:
+		s.event={kind="战报",win=not won,own=own,other=other,left=defenders,right=attackers,lost=lost,kill=kill,title=source,ltext=c.title+("失守，守将撤离" if won else "守城成功"),rtext="进驻城池" if won else "残部撤回",defense=true}
+		if not s.cities.values().any(func(x):return x.side=="wei") and not s.armies.values().any(func(x):return x.side=="wei"):s.state.ends="军势已尽"
+
+func move(s,a,dt):
+	if not a.has("objective") or not a.path or a.get("rest",0.)>0:
+		if a.has("rest"):a.rest-=dt
+		return
+	var p=a.path.front()
+	for b in s.armies.values():
+		if b.side==a.side or b.port>=0:continue
+		if b.p!=p and b.p!=a.p and b.p not in s.links[a.p]:continue
+		if b.side=="wei":
+			if b.retreat or a.p==b.p:continue
+			a.rest=4.
+			s.contact(b,a.p,a.id)
+			return
+		if b.p!=p:continue
+		var winner=a if s.power(a.names,a.men,a.morale)>=s.power(b.names,b.men,b.morale) else b
+		var loser=b if winner.id==a.id else a
+		winner.men=maxi(1,winner.men-ceili(loser.men*.25))
+		resettle(s,loser.side,loser.names,int(loser.men*.35),loser.grain,loser.p)
+		s.armies.erase(loser.id)
+		s.msg(winner.names[0]+"击退"+loser.names[0]+"部")
+		return
+	if p in s.cities and s.cities[p].side!=a.side:
+		siege(s,a,s.cities[p])
+		return
+	var q=s.point(p)
+	a.dir=(q-a.pos).normalized()
+	a.pos=a.pos.move_toward(q,dt*s.speed(a)/s.cost(a.p,p))
+	if a.pos.distance_to(q)>.01:return
+	a.p=p
+	a.path.pop_front()
+	if a.path.is_empty():
+		resettle(s,a.side,a.names,a.men,a.grain,p)
+		s.armies.erase(a.id)

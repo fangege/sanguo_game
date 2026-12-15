@@ -107,12 +107,12 @@ func bars():
 	box(20,10,40,40,red)
 	center(40,13,"魏",24,gold)
 	text(75,11,"三国乱世",25,gold)
-	text(208,18,"长江东行",16,muted)
+	button(195,11,124,"成都  C","成都")
 	var day=s.state.day
 	text(340,17,"%d 年  %d 月  %d 日    %s"%[228+int(day/360),int(day/30)%12+1,day%30+1,(["春","夏","秋","冬"][int(day/90)%4]+s.state.weather)],18)
-	text(600,17,"金  %d      粮  %d"%( [s.state.gold,s.state.food] ),18,gold)
-	var goal=s.cities.values().filter(func(c):return c.id in s.cfg.goals and c.side=="wei").size()
-	text(862,18,"城关  %d / 3"%goal,17,muted)
+	text(591,19,"金 %d    粮 %d"%s.economy.treasury(s),16,gold)
+	
+	button(859,11,136,"内政  B","郡府",jade)
 	button(1010,11,85,"继续" if g.pause else "暂停","暂停",red if g.pause else pale)
 	for j in 3:
 		var v=[1,2,4][j]
@@ -155,7 +155,8 @@ func city():
 	var own=c.side=="wei"
 	window(c.title+"    ·    "+s.cfg.factions[c.side]+"军    "+["","村落","县城","郡城","大城","都城"][c.level])
 	text(301,209,"太守   %s      驻军   %d      人口   %d      城防   %d"%[c.gov if c.gov else "空缺",c.guard,c.pop,c.wall],21)
-	text(301,259,"商业   %d          农业   %d          治安   %d          俘虏   %d"%[c.trade,c.farm,c.order,c.captives.size()],18,muted)
+	text(301,259,"商业 %d    农业 %d    治安 %d    俘虏 %d     金 %d    粮 %d"%[c.trade,c.farm,c.order,c.captives.size(),c.gold,c.food],17,muted)
+	if own:button(959,249,151,"内政与运输","内政",jade)
 	text(301,308,"驻城武将",19,gold)
 	if c.type=="port" and own:
 		text(412,306,"船 %d"%c.ships,18,gold)
@@ -230,6 +231,7 @@ func popup():
 		button(612,537,216,"重新出征","",red)
 		return
 	match g.panel:
+		"内政":province()
 		"城池":city()
 		"出征":dispatch()
 		"建设":
@@ -244,7 +246,7 @@ func popup():
 			button(304,583,170,"返回城池","城池")
 		"帮助":
 			window("军令    ·    主地图操作")
-			var lines=["左键选择或拖框多选。双击跟随。右键地面行军，Shift 追加路径。","右键友军跟随，Ctrl + 右键合并。右键己城入驻，右键敌人接战。","夏口港出征后，按 M 右键庐江港可直接乘船。每次消耗一艘船。","中键拖图，Shift + 中键旋转。滚轮缩放。方向键平移，Q E 旋转，W D 俯仰。","空格暂停，1 / 2 / 4 调速。S 停军，Tab 武将，H 隐藏界面，F 夏口港。","左下小地图左键定位、右键下令。Home 汉中，N 回正，M 全图，G 天下，R 重开。","目标为占领剑门关、梓潼和成都。战局自动按日结算，遭遇时暂停。"]
+			var lines=["左键选择或拖框多选。双击跟随。右键地面行军，Shift 追加路径。","右键友军跟随，Ctrl + 右键合并。右键己城入驻，右键敌人接战。","夏口港出征后，按 M 右键庐江港可直接乘船。每次消耗一艘船。","中键拖图，Shift + 中键旋转。滚轮缩放。方向键平移，Q E 旋转，W D 俯仰。","B 内政，C 成都，空格暂停，1 / 2 / 4 调速，S 停军，Tab 武将，H 隐藏界面。","左下小地图左键定位、右键下令。Home 汉中，N 回正，M 全图，G 天下，R 重开。","目标为占领剑门关、梓潼和成都。战局自动按日结算，遭遇时暂停。"]
 			for i in lines.size():text(301,219+i*46,lines[i],18)
 			button(301,572,174,"F5  保存","保存")
 			button(494,572,174,"F9  读取","读取")
@@ -415,6 +417,10 @@ func overview():
 				var p=chart(s.point(i))
 				draw_line(p-Vector2(0,11),p+Vector2(0,11),charcoal,8)
 				for j in 6:draw_line(p+Vector2(-3,j*4-10),p+Vector2(3,j*4-10),paper,2)
+		for v in s.state.convoys:
+			var spot=chart(s.point(v.p))
+			draw_circle(spot,10,paper)
+			print_name(spot,"运",15,charcoal,1)
 		for k in g.selected:
 			if k not in s.armies:continue
 			var a=s.armies[k]
@@ -486,3 +492,34 @@ func overview():
 		text(243,762,"左键定位    ·    右键行军    ·    圆环标出直航港    ·    G 查看天下",18,paper)
 	button(1096,753,154,"战区图  G" if national else "天下图  G","切图",pale,true,44)
 	button(1268,753,150,"返回  M","全图",jade,true,44)
+func province():
+	var c=s.cities[g.city_id]
+	var earns=s.daily_income(c)
+	var list=g.owned()
+	window(c.title+"    ·    郡府内政")
+	button(742,133,127,"上一城","前城")
+	button(882,133,127,"下一城","后城")
+	for i in 3:
+		var x=299+286*i
+		box(x,207,270,96,Color("19313b"))
+		text(x+17,217,["府库","粮仓","人口"][i],16,muted)
+		text(x+17,244,str([c.gold,c.food,c.pop][i]),26,gold)
+		text(x+130,256,["每日 +%d"%earns[0],"每日 %+d"%earns[1],"治安 %d"%c.order][i],15,white)
+	text(301,317,"太守    "+(c.gov if c.gov else "空缺")+"        农业 %d     商业 %d     城防 %d     驻军 %d"%[c.farm,c.trade,c.wall,c.guard],18)
+	button(300,361,191,"税赋 · "+["轻","常","重"][c.tax],"税率",pale)
+	button(506,361,213,"委任 · "+["手动","均衡","屯田","备战"][c.policy],"委任",jade)
+	text(743,368,"今日处置    "+(c.work if c.work else "暂无"),16,gold)
+	for j in 3:button(300+190*j,415,174,["垦田","通商","修城"][j]+"  250 金",["农业","商业","修城"][j])
+	button(872,415,267,"各城委任 · 均衡","全委任",jade)
+	text(300,477,"切换税赋可影响收入、人口和治安。委任须有太守，每日自动处置。",16,muted)
+	if list.size()>1:
+		var dest=list[g.receiver%list.size()]
+		var cargo=s.economy.rules.transport.amounts[g.cargo]
+		button(300,521,215,"送往 · "+s.cities[dest].title,"收货城")
+		button(530,521,240,"%d 金    %d 粮"%cargo,"货物")
+		button(786,521,139,"派车","派车",jade)
+	button(942,521,197,"返回城池","城池")
+	if s.state.convoys:
+		var v=s.state.convoys[0]
+		text(300,588,"%d 队在途    首队  %s → %s    %d 金  %d 粮    还需 %d 天"%[s.state.convoys.size(),s.cities[v.src].title,s.cities[v.dest].title,v.gold,v.food,ceili(v.route.size()/s.economy.rules.transport.stepsPerDay)],17,gold)
+	else:text(300,588,"陆路运输每日推进五格，途经敌军或失陷据点会损失物资。",16,muted)
