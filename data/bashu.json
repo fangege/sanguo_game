@@ -1,0 +1,413 @@
+{
+  "version": "1.0",
+  "id": "bashu",
+  "name": "巴蜀山河",
+  "seed": 31,
+  "grid": {
+    "layout": "odd-r",
+    "radius": 23,
+    "rows": [
+      "mmmgfggt..ggfmmmmmmmm",
+      "mmfgg.t..t.ggfmmmhgfm",
+      "mhmfgggg.ggfmmmmffggg",
+      "mmmmmmmm.mmmmmmmfgggg",
+      "mmmfggg...ggfmmmmfggg",
+      "mmfgstt..tgggfmmmfggf",
+      "mfg..t....tgffmmmggtf",
+      "mfgt...tggg...mmm..tg",
+      "mfgttt..g...t.~~~~~~~",
+      "mmfgg...t..gmmmmfgg.g",
+      "mmffsggt..gfmmmmfggtg",
+      "mmFFFFhFFFFFmmmmmfggg",
+      "mFFFfhhFFFFmmmmmmmmmf",
+      "mFfghfFFFmmmhggggfmmm",
+      "mgg...gfmmmgffggggfmm",
+      "mfggttgfmmmgggggffmmm"
+    ]
+  },
+  "tiles": {
+    ".": {
+      "name": "平原",
+      "height": 2,
+      "color": "#a5c967",
+      "mp": 10,
+      "style": "grass"
+    },
+    "g": {
+      "name": "草坡",
+      "height": 5,
+      "color": "#8cbb60",
+      "mp": 10,
+      "style": "grass"
+    },
+    "f": {
+      "name": "森林",
+      "height": 4,
+      "color": "#66a15c",
+      "mp": 15,
+      "style": "trees"
+    },
+    "F": {
+      "name": "密林",
+      "height": 6,
+      "color": "#407956",
+      "mp": null,
+      "style": "trees"
+    },
+    "m": {
+      "name": "山脉",
+      "height": 9,
+      "color": "#74946d",
+      "mp": null,
+      "style": "peak"
+    },
+    "h": {
+      "name": "山地",
+      "height": 7,
+      "color": "#94ae65",
+      "mp": 35,
+      "style": "hill"
+    },
+    "t": {
+      "name": "田野",
+      "height": 2,
+      "color": "#d4cc69",
+      "mp": 10,
+      "style": "farm"
+    },
+    "~": {
+      "name": "江河",
+      "height": 0,
+      "color": "#40b5bd",
+      "mp": 10,
+      "style": "water"
+    },
+    "s": {
+      "name": "浅丘",
+      "height": 4,
+      "color": "#b4ca74",
+      "mp": 20,
+      "style": "hill"
+    }
+  },
+  "elevations": [],
+  "regions": [
+    {
+      "name": "四川盆地",
+      "entrances": [
+        [
+          8,
+          3
+        ],
+        [
+          6,
+          11
+        ],
+        [
+          13,
+          8
+        ]
+      ],
+      "inside": [
+        5,
+        7
+      ],
+      "outside": [
+        [
+          8,
+          1
+        ],
+        [
+          3,
+          14
+        ],
+        [
+          18,
+          6
+        ]
+      ]
+    }
+  ],
+  "sites": [
+    {
+      "id": "cd",
+      "name": "成都",
+      "at": [
+        5,
+        7
+      ],
+      "type": "city"
+    },
+    {
+      "id": "zt",
+      "name": "梓潼",
+      "at": [
+        8,
+        5
+      ],
+      "type": "city"
+    },
+    {
+      "id": "hz",
+      "name": "汉中",
+      "at": [
+        8,
+        1
+      ],
+      "type": "city"
+    },
+    {
+      "id": "jm",
+      "name": "剑门关",
+      "at": [
+        8,
+        3
+      ],
+      "type": "gate"
+    },
+    {
+      "id": "jz",
+      "name": "江州",
+      "at": [
+        9,
+        8
+      ],
+      "type": "city"
+    },
+    {
+      "id": "yf",
+      "name": "鱼复",
+      "at": [
+        12,
+        7
+      ],
+      "type": "city"
+    },
+    {
+      "id": "yp",
+      "name": "鱼复港",
+      "at": [
+        13,
+        8
+      ],
+      "type": "port",
+      "city": "yf",
+      "berths": [
+        [
+          14,
+          8
+        ]
+      ]
+    },
+    {
+      "id": "jl",
+      "name": "江陵",
+      "at": [
+        18,
+        6
+      ],
+      "type": "city"
+    },
+    {
+      "id": "jp",
+      "name": "江陵港",
+      "at": [
+        17,
+        7
+      ],
+      "type": "port",
+      "city": "jl",
+      "berths": [
+        [
+          17,
+          8
+        ]
+      ]
+    },
+    {
+      "id": "nz",
+      "name": "南中",
+      "at": [
+        3,
+        14
+      ],
+      "type": "city"
+    },
+    {
+      "id": "ja",
+      "name": "犍为",
+      "at": [
+        7,
+        10
+      ],
+      "type": "city"
+    }
+  ],
+  "roads": [
+    [
+      [
+        8,
+        1
+      ],
+      [
+        8,
+        2
+      ],
+      [
+        8,
+        3
+      ],
+      [
+        8,
+        4
+      ],
+      [
+        8,
+        5
+      ],
+      [
+        7,
+        5
+      ],
+      [
+        7,
+        6
+      ],
+      [
+        6,
+        6
+      ],
+      [
+        5,
+        7
+      ]
+    ],
+    [
+      [
+        5,
+        7
+      ],
+      [
+        6,
+        7
+      ],
+      [
+        7,
+        8
+      ],
+      [
+        8,
+        8
+      ],
+      [
+        9,
+        8
+      ],
+      [
+        9,
+        7
+      ],
+      [
+        10,
+        7
+      ],
+      [
+        11,
+        7
+      ],
+      [
+        12,
+        7
+      ],
+      [
+        13,
+        7
+      ],
+      [
+        13,
+        8
+      ]
+    ],
+    [
+      [
+        5,
+        7
+      ],
+      [
+        5,
+        8
+      ],
+      [
+        5,
+        9
+      ],
+      [
+        6,
+        10
+      ],
+      [
+        7,
+        10
+      ]
+    ],
+    [
+      [
+        18,
+        6
+      ],
+      [
+        17,
+        7
+      ]
+    ]
+  ],
+  "strategy": {
+    "roadMP": 5,
+    "cityMP": 5,
+    "factions": {
+      "shu": "#b94932",
+      "wei": "#325683",
+      "wu": "#147969"
+    },
+    "owners": {
+      "cd": "shu",
+      "zt": "shu",
+      "hz": "wei",
+      "jm": "shu",
+      "jz": "shu",
+      "yf": "shu",
+      "yp": "shu",
+      "jl": "wu",
+      "jp": "wu",
+      "ja": "shu"
+    }
+  },
+  "walk": {
+    "spawn": [
+      6,
+      7
+    ],
+    "yaw": 257,
+    "eye": 1.65,
+    "speed": 1.6,
+    "boatSpeed": 3.5,
+    "ferries": [
+      {
+        "ports": [
+          "yp",
+          "jp"
+        ],
+        "via": [
+          [
+            15,
+            8
+          ],
+          [
+            16,
+            8
+          ]
+        ]
+      }
+    ]
+  }
+}

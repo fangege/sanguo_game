@@ -1,0 +1,84 @@
+{
+  "id": "sword-pass-2",
+  "title": "剑门入蜀",
+  "limit": 7,
+  "side": "wei",
+  "factions": {
+    "wei": "魏",
+    "shu": "蜀",
+    "wu": "吴",
+    "none": "中立"
+  },
+  "goals": [
+    "jm",
+    "zt",
+    "cd"
+  ],
+  "units": [
+    {
+      "id": "zh",
+      "name": "张郃",
+      "type": "普通步兵",
+      "at": [
+        8,
+        1
+      ],
+      "max": 100,
+      "men": 6200
+    },
+    {
+      "id": "xh",
+      "name": "徐晃",
+      "type": "重步兵",
+      "at": [
+        6,
+        1
+      ],
+      "max": 80,
+      "men": 5600
+    }
+  ],
+  "garrison": {
+    "jm": 4900,
+    "zt": 3300,
+    "cd": 5600,
+    "yf": 2600,
+    "yp": 1500,
+    "jl": 3400,
+    "jp": 1700,
+    "nz": 900,
+    "ja": 1900,
+    "jz": 2300,
+    "hz": 1800
+  },
+  "action": {
+    "attack": 30,
+    "gate": 10,
+    "siegePower": 0.53,
+    "gatePower": 0.46,
+    "attrition": 0.24,
+    "recover": 240,
+    "reinforce": 150,
+    "rest": 550,
+    "field": 20,
+    "power": 0.72
+  },
+  "field": [
+    {
+      "name": "王平",
+      "at": [
+        8,
+        2
+      ],
+      "men": 1800
+    },
+    {
+      "name": "吴懿",
+      "at": [
+        7,
+        6
+      ],
+      "men": 2100
+    }
+  ]
+}
