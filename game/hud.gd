@@ -4,7 +4,7 @@ var buttons=[]
 var mapbox=Rect2(12,663,215,139)
 var font=load("res://art/text.otf")
 var faces=preload("res://art/faces.png")
-var maptex=preload("res://art/basin.jpg")
+
 const ink=Color("101f26f5")
 const brass=Color("9e8252")
 const gold=Color("ffda8c")
@@ -39,20 +39,18 @@ func portrait(n,x,y,d):
 	else:
 		draw_circle(Vector2(x+d*.5,y+d*.5),d*.41,brass,false,2)
 		center(x+d/2,y+d*.23,n[0],int(d*.42),gold)
-func mini_xy(p):return mapbox.position+(p+margin)/extent*mapbox.size
+func mini_xy(p):return mapbox.position+chart(p)/atlas.size*mapbox.size
 func team(side):return blue if side=="wei" else red if side=="shu" else jade
 func mini_map():
-	draw_texture_rect(maptex,mapbox,false,Color(.8,.84,.77))
+	draw_texture_rect(scroll,mapbox,false)
 	for c in s.cities.values():
 		var p=mini_xy(s.point(c.p))
 		box(p.x-4,p.y-4,8,8,team(c.side),white)
 	for a in s.armies.values():draw_circle(mini_xy(g.location(a)),4,Color.CYAN if a.side=="wei" else Color.ORANGE_RED)
-	var dim=mapbox.size*Vector2(g.distance*1.35,g.distance*.81)/extent
-	if g.before_map:dim=mapbox.size
-	var p=mapbox.get_center() if g.before_map else mini_xy(g.smooth)
+	var dim=Vector2(g.distance*1.35,g.distance*.81)
 	var corners=PackedVector2Array()
 	for v in [Vector2(-1,-1),Vector2(1,-1),Vector2(1,1),Vector2(-1,1),Vector2(-1,-1)]:
-		var q=p+(v*dim*.5).rotated(-g.yaw)
+		var q=mini_xy(g.smooth+(v*dim*.5).rotated(-g.yaw))
 		corners.append(q.clamp(mapbox.position,mapbox.end))
 	draw_polyline(corners,gold,1.8)
 	draw_rect(mapbox,brass,false,2)
@@ -246,7 +244,7 @@ func popup():
 			button(304,583,170,"返回城池","城池")
 		"帮助":
 			window("军令    ·    主地图操作")
-			var lines=["左键选择或拖框多选。双击跟随。右键地面行军，Shift 追加路径。","右键友军跟随，Ctrl + 右键合并。右键己城入驻，右键敌人接战。","夏口港出征后，按 M 右键庐江港可直接乘船。每次消耗一艘船。","中键拖图，Shift + 中键旋转。滚轮缩放。方向键平移，Q E 旋转，W D 俯仰。","空格暂停，1 / 2 / 4 调速。S 停军，Tab 武将，H 隐藏界面，F 夏口港。","左下小地图左键定位、右键下令。Home 汉中，M 全图 / 返回，R 重开。","目标为占领剑门关、梓潼和成都。战局自动按日结算，遭遇时暂停。"]
+			var lines=["左键选择或拖框多选。双击跟随。右键地面行军，Shift 追加路径。","右键友军跟随，Ctrl + 右键合并。右键己城入驻，右键敌人接战。","夏口港出征后，按 M 右键庐江港可直接乘船。每次消耗一艘船。","中键拖图，Shift + 中键旋转。滚轮缩放。方向键平移，Q E 旋转，W D 俯仰。","空格暂停，1 / 2 / 4 调速。S 停军，Tab 武将，H 隐藏界面，F 夏口港。","左下小地图左键定位、右键下令。Home 汉中，N 回正，M 全图，G 天下，R 重开。","目标为占领剑门关、梓潼和成都。战局自动按日结算，遭遇时暂停。"]
 			for i in lines.size():text(301,219+i*46,lines[i],18)
 			button(301,572,174,"F5  保存","保存")
 			button(494,572,174,"F9  读取","读取")
@@ -294,65 +292,197 @@ func _draw():
 			else:draw_line(p,p+Vector2(-1,12),Color(.75,.87,1,.41),1.2)
 	if not g.hidden:
 		if g.before_map:overview()
-		else:tags()
-		bars()
+		else:
+			tags()
+			bars()
+			compass(Vector2(1387,123),g.yaw)
 	else:g.labels={}
 	if g.panel or s.event or s.state.ends:
 		buttons=[]
 		popup()
-const atlas=Rect2(0,62,1440,593)
-const margin=Vector2(67,67)*(18./82)
-const extent=Vector2(3840,1792)*(18./82)
-func chart(p):return atlas.position+(p+margin)/extent*atlas.size
+const atlas=Rect2(0,0,1440,740)
+var plan=JSON.parse_string(FileAccess.get_file_as_string("res://data/atlas.json"))
+var scroll=preload("res://art/scroll.jpg")
+var realm=preload("res://art/realm.jpg")
+var national=false
+var seals={}
+const paper=Color("fff3d2")
+const charcoal=Color("38372b")
+const cinnabar=Color("963e29")
+func curve(x,list):
+	for i in range(1,list.size()):
+		var a=list[i-1]
+		var b=list[i]
+		if x<=b[0]:return lerpf(a[1],b[1],(x-a[0])/(b[0]-a[0]))
+	return float(list.back()[1])
+func chart(p):
+	var x=40+p.x*29.6/s.STEP
+	var y=p.y/s.DZ
+	var r=curve(x,plan.river)
+	return Vector2(x,lerpf(42,r,y/8) if y<=8 else lerpf(r,curve(x,plan.bottom),(y-8)/12))
+func unchart(p):
+	var r=curve(p.x,plan.river)
+	var y=(p.y-42)*8/(r-42) if p.y<=r else 8+(p.y-r)*12/(curve(p.x,plan.bottom)-r)
+	return Vector2((p.x-40)*s.STEP/29.6,y*s.DZ)
+func map_pick(p):
+	for i in seals:
+		if seals[i].distance_to(p)<14:return i
+	for i in g.labels:
+		if g.labels[i].has_point(p):return i-1000
+	return -1 if national else s.nearest(unchart(p))
+func pigment(side):
+	return Color("174c83") if side=="wei" else Color("a22b1e") if side=="shu" else Color("00604f")
+func print_name(p,v,size,col,rim=4):
+	var w=font.get_string_size(v,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x
+	var loc=Vector2(round(p.x-w*.5),round(p.y+size*.35))
+	draw_string_outline(font,loc,v,HORIZONTAL_ALIGNMENT_LEFT,-1,size,rim,paper)
+	draw_string_outline(font,loc,v,HORIZONTAL_ALIGNMENT_LEFT,-1,size,1,col)
+	draw_string(font,loc,v,HORIZONTAL_ALIGNMENT_LEFT,-1,size,col)
+	return Rect2(loc.x-4,p.y-size*.5-3,w+8,size+6)
+func fort(p,kind,tint,large=false):
+	var k=.59 if national else 1.14 if large else .93
+	draw_set_transform(p,0,Vector2.ONE*k)
+	draw_circle(Vector2(1,2),13,Color("5b492747"))
+	draw_circle(Vector2.ZERO,12,paper)
+	if kind=="port":
+		draw_colored_polygon(PackedVector2Array([Vector2(-13,4),Vector2(13,4),Vector2(7,10),Vector2(-8,10)]),charcoal)
+		draw_line(Vector2(0,-12),Vector2(0,5),charcoal,2)
+		for side in [-1,1]:
+			var pts=PackedVector2Array([Vector2(side,-10),Vector2(side*9,1),Vector2(side,1),Vector2(side,-10)])
+			draw_colored_polygon(pts,tint)
+			draw_polyline(pts,charcoal,1.4,true)
+		draw_line(Vector2(-12,12),Vector2(12,12),Color("377782"),2)
+	else:
+		for d in [-1,1]:
+			draw_rect(Rect2(d*10-4,-1,8,10),charcoal)
+			draw_rect(Rect2(d*10-3,1,6,6),paper)
+			for j in 2:draw_rect(Rect2(d*10-4+5*j,-4,3,4),charcoal)
+		draw_rect(Rect2(-8,-6,16,16),charcoal)
+		draw_rect(Rect2(-6,-5,12,13),paper)
+		draw_rect(Rect2(-3,2,6,8),charcoal)
+		draw_circle(Vector2(0,2),3,charcoal)
+		for x in [-5,0,5]:draw_rect(Rect2(x-1,-5,2,4),tint)
+		for i in (2 if large or kind=="gate" else 1):
+			var y=-5-i*6
+			var w=11-3*i
+			draw_rect(Rect2(-5,y-5,10,4),tint)
+			var roof=PackedVector2Array([Vector2(-w,y-3),Vector2(-w*.63,y-3),Vector2(0,y-8),Vector2(w*.63,y-3),Vector2(w,y-3),Vector2(w-2,y),Vector2(2-w,y)])
+			draw_colored_polygon(roof,charcoal)
+			draw_line(Vector2(-w+2,y),Vector2(w-2,y),tint,2)
+	draw_set_transform(Vector2.ZERO)
+func compass(p,angle):
+	draw_circle(p,28,Color("f8ebcbdc"))
+	draw_arc(p,26,0,TAU,48,charcoal,1.2,true)
+	for i in 16:
+		var v=Vector2.UP.rotated(i*TAU/16)
+		draw_line(p+v*22,p+v*26,charcoal,1)
+	var v=Vector2.UP.rotated(angle)
+	var u=v.orthogonal()*5
+	for j in [-1,1]:
+		draw_colored_polygon(PackedVector2Array([p+u,p-u,p+v*j*22]),cinnabar if j==1 else charcoal)
+	draw_circle(p,2,paper)
+	print_name(p+v*38,"北",16,cinnabar)
 func overview():
 	g.labels={}
-	draw_texture_rect(maptex,atlas,false,Color(.79,.84,.75))
-	var river=PackedVector2Array()
-	for x in range(14,s.w):river.append(chart(s.point(s.idx([x,8]))))
-	draw_polyline(river,Color("145d70"),20,true)
-	for r in s.map.regions:
-		var pos=chart(s.point(s.idx([r[1],r[2]])))
-		center(pos.x+2,pos.y+2,r[0],29,ink)
-		center(pos.x,pos.y,r[0],29,gold)
-	for road in s.map.roads:
-		var points=PackedVector2Array()
-		for tile in road:points.append(chart(s.point(s.idx(tile))))
-		draw_polyline(points,Color("ffdb92cc"),2,true)
-	for f in s.map.walk.ferries:
-		var points=PackedVector2Array()
-		for tile in f.via:points.append(chart(s.point(s.idx(tile))))
-		draw_polyline(points,Color("76f8ff"),4,true)
-	for i in s.state.buildings:
-		if s.state.buildings[i]=="桥梁":
-			var p=chart(s.point(i))
-			box(p.x-4,p.y-14,8,28,gold,ink)
-	for k in g.selected:
-		if not s.armies.has(k):continue
-		var a=s.armies[k]
-		var p=chart(a.pos)
-		for step in a.path+a.voyage:
-			var q=chart(s.point(step))
-			draw_line(p,q,Color.WHITE,3,true)
-			p=q
-	for c in s.cities.values():
-		var p=chart(s.point(c.p))
-		draw_circle(p,5,gold)
-		var offset=Vector2(0,18 if c.p/s.w>=8 else -18)
-		if c.id in ["jp","xk"]:offset=Vector2(-54,0)
-		if c.id in ["ccp","jyp","wjp"]:offset=Vector2(52,4)
-		if c.id=="yp":offset=Vector2(-18,21)
-		tag(p+offset,c.title,team(c.side),1000+c.p)
-		if 1000+c.p in g.labels:
-			var rect=g.labels[1000+c.p]
-			draw_line(p,p.clamp(rect.position,rect.end),gold,1.5,true)
-	for a in s.armies.values():
-		var p=chart(g.location(a))
-		draw_circle(p,9,gold if a.id in g.selected else white)
-		draw_circle(p,6,team(a.side))
+	seals={}
+	draw_texture_rect(realm if national else scroll,atlas,false)
+	draw_rect(atlas.grow(-8),Color("866339a0"),false,1.5)
+	draw_rect(atlas.grow(-12),Color("86633970"),false,1.)
+	var title="天下形势" if national else "长江舆图"
+	box(33,32,53,176,Color("f8eccedb"),Color("735939"))
+	for i in 4:print_name(Vector2(60,57+40*i),title[i],29,charcoal,2)
+	box(44,215,33,34,cinnabar,paper)
+	print_name(Vector2(60,232),"汉",20,paper,0)
+	compass(Vector2(1364,78),0)
+	print_name(Vector2(1364,117),"南",15,charcoal)
+	print_name(Vector2(1325,78),"西",15,charcoal)
+	print_name(Vector2(1403,78),"东",15,charcoal)
+	if national:
+		for n in plan.northCities:
+			var p=Vector2(n[1]*(1.22 if national else 1.),n[2])
+			draw_circle(p,4,Color("736c5c"))
+			draw_circle(p,2,paper)
+			print_name(p+Vector2(0,-14),n[0],14,Color("736c5c"),3)
+		for n in [["凉 州",291,189],["益 州",316,356],["交 州",573,561],["扬 州",867,273],["幽 州",821,43],["青 州",855,213],["并 州",551,167]]:
+			print_name(Vector2(n[1]*(1.22 if national else 1.),n[2]),n[0],20,Color("796744"),2)
+		print_name(Vector2(1288,459),"东   海",25,Color("496b70"),2)
+		print_name(Vector2(1033,675),"南   海",22,Color("496b70"),2)
+	else:
+		for n in plan.regions:
+			print_name(Vector2(n[1]*(1.22 if national else 1.),n[2]),n[0],24,Color("937950"),2)
+		for i in s.state.buildings:
+			if s.state.buildings[i]=="桥梁":
+				var p=chart(s.point(i))
+				draw_line(p-Vector2(0,11),p+Vector2(0,11),charcoal,8)
+				for j in 6:draw_line(p+Vector2(-3,j*4-10),p+Vector2(3,j*4-10),paper,2)
+		for k in g.selected:
+			if k not in s.armies:continue
+			var a=s.armies[k]
+			var p=chart(a.pos)
+			for step in a.path+a.voyage:
+				var q=chart(s.point(step))
+				draw_line(p,q,paper,5,true)
+				draw_dashed_line(p,q,cinnabar,2.6,6)
+				p=q
+	var available=[]
 	if g.selected and g.selected[0] in s.armies:
 		var unit=s.armies[g.selected[0]]
-		if unit.p in s.cities and not unit.voyage:
-			for q in s.destinations(unit.p):
-				if 1000+q in g.labels:draw_rect(g.labels[1000+q].grow(2),Color("93ffff"),false,2.)
-	box(387,602,666,40)
-	center(720,610,"左键定位    ·    右键行军    ·    金色驿道    ·    青色航线    ·    M 返回",17,gold)
+		if unit.p in s.cities and not unit.voyage:available=s.destinations(unit.p)
+	for c in s.cities.values():
+		var tint=pigment(c.side)
+		var p
+		if national:
+			if c.id not in plan.places:continue
+			var pt=plan.places[c.id]
+			p=Vector2(pt[0]*1.22,pt[1])
+			fort(p,c.type,tint)
+			var off=Vector2(0,-20)
+			if c.id in ["jm","xy","hf","zt","ly","cc","nz","ja"]:off=Vector2(-37 if c.id=="jm" else -30,0)
+			if c.id in ["jy","dy","cs","cd","wl","gl"]:off=Vector2(0,17)
+			if c.id=="cd":off=Vector2(-32,0)
+			if c.id=="gl":off=Vector2(0,-21)
+			g.labels[1000+c.p]=print_name(p+off,c.title,16,tint,3)
+		else:
+			p=chart(s.point(c.p))
+			if c.type=="port":
+				var bank=Vector2(p.x,curve(p.x,plan.river))
+				p=p.lerp(bank,.49)
+				draw_line(p,bank,Color("376966"),2,true)
+			if c.p in available:
+				draw_circle(p,20,Color("fff6cc"))
+				draw_arc(p,19,0,TAU,32,Color("14796f"),2.5,true)
+			var large=c.level>=3 and c.type=="city"
+			fort(p,c.type,tint,large)
+			var offset=plan.labels.get(c.id,[0,-31 if large else -26])
+			g.labels[1000+c.p]=print_name(p+Vector2(offset[0],offset[1]),c.title,17 if c.type=="port" else 21 if large else 19,tint)
+		seals[c.p]=p
+	if not national:
+		for a in s.armies.values():
+			var p=chart(g.location(a))
+			var t=pigment(a.side)
+			if a.p in seals and not a.voyage and not a.path:p=seals[a.p]+Vector2(-19,6)
+			if a.id in g.selected:draw_arc(p,8,0,TAU,32,cinnabar,2,true)
+			draw_circle(p,6,paper)
+			draw_circle(p,4,t)
+			draw_line(p,p+Vector2(0,-19),charcoal,1.6)
+			draw_colored_polygon(PackedVector2Array([p+Vector2(0,-20),p+Vector2(-15,-17),p+Vector2(0,-11)]),t)
+	var hot=map_pick(g.mouse) if atlas.has_point(g.mouse) else -1
+	if hot in seals:
+		var c=s.cities[hot]
+		draw_arc(seals[hot],17,0,TAU,40,cinnabar,2,true)
+		var info=s.cfg.factions[c.side]+" · "+c.title+"    驻军 "+str(c.guard)
+		if c.type=="port":info+="    船 "+str(c.ships)
+		box(548,683,344,39)
+		center(720,691,info,17,gold)
+	box(0,740,1440,70)
+	for i in 3:
+		var side=["wei","shu","wu"][i]
+		draw_circle(Vector2(36+i*63,775),8,paper)
+		draw_circle(Vector2(36+i*63,775),6,pigment(side))
+		text(51+i*63,762,s.cfg.factions[side],18,paper)
+	if national:
+		text(243,762,"彩色城名可定位    ·    灰色地名仅作地理参照    ·    G 切换战区",18,paper)
+	else:
+		text(243,762,"左键定位    ·    右键行军    ·    圆环标出直航港    ·    G 查看天下",18,paper)
+	button(1096,753,154,"战区图  G" if national else "天下图  G","切图",pale,true,44)
+	button(1268,753,150,"返回  M","全图",jade,true,44)

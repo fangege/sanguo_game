@@ -3,11 +3,11 @@ var sim=preload("res://game/campaign.gd").new()
 var world=preload("res://game/valley.gd").new()
 var hud=preload("res://game/hud.gd").new()
 var cam=Camera3D.new()
-var focus=Vector2(136,22)
+var focus=Vector2(140,26)
 var smooth=focus
 var zoom=61.0
 var distance=61.0
-var yaw=3.4
+var yaw=0.0
 var pitch=.84
 var speed=1
 var pause=false
@@ -166,6 +166,7 @@ func toggle_map():
 		return
 	hidden=false
 	drag=null
+	hud.national=false
 	before_map={focus=focus,zoom=zoom,yaw=yaw,pitch=pitch,tracked=selected[0] if follow and selected else -1}
 	focus=Vector2(184,135)
 	zoom=422
@@ -203,8 +204,10 @@ func _input(e):
 			KEY_H:leave_map();hidden=not hidden
 			KEY_S:action("停止")
 			KEY_TAB:page=0;panel="武将"
-			KEY_F:leave_map();focus=sim.point(sim.idx([23,7]));zoom=52;follow=false
-			KEY_HOME:leave_map();focus=sim.point(sim.home());zoom=52;follow=false
+			KEY_F:leave_map();yaw=0.0;focus=sim.point(sim.idx([23,7]));zoom=52;follow=false
+			KEY_N:leave_map();yaw=0.0
+			KEY_G:action("切图")
+			KEY_HOME:leave_map();yaw=0.0;focus=sim.point(sim.home());zoom=52;follow=false
 			KEY_M:action("全图")
 			KEY_R:panel="重开"
 	if e is InputEventMouseMotion and middle and not before_map and panel=="" and not sim.event:
@@ -233,23 +236,34 @@ func _input(e):
 				action(btn[1])
 				return
 	if panel!="" or sim.event or sim.state.ends!="":return
-	if not hidden and hud.mapbox.has_point(mouse):
-		var pos=(mouse-hud.mapbox.position)/hud.mapbox.size*hud.extent-hud.margin
-		if e.button_index==MOUSE_BUTTON_LEFT:leave_map();focus=pos;follow=false
+	if not hidden and not before_map and e.button_index==MOUSE_BUTTON_LEFT and mouse.distance_to(Vector2(1387,123))<30:
+		yaw=0.0
+		return
+	if not hidden and not before_map and hud.mapbox.has_point(mouse):
+		var pos=hud.unchart((mouse-hud.mapbox.position)/hud.mapbox.size*hud.atlas.size)
+		if e.button_index==MOUSE_BUTTON_LEFT:leave_map();yaw=0.0;focus=pos;follow=false
 		elif e.button_index==MOUSE_BUTTON_RIGHT:
 			if sim.travel(selected,sim.nearest(pos),e.shift_pressed):leave_map();follow=true
 		return
-	if not hidden and (mouse.y<64 or mouse.y>655):return
+	if not hidden and not before_map and (mouse.y<64 or mouse.y>655):return
 	if before_map and not hidden and hud.atlas.has_point(mouse):
-		var target=sim.nearest((mouse-hud.atlas.position)/hud.atlas.size*hud.extent-hud.margin)
-		for id in labels:
-			if labels[id].has_point(mouse):
-				target=id-1000 if id>=1000 else sim.armies[id].p
-				break
+		if mouse.distance_to(Vector2(1364,78))<50 and e.button_index==MOUSE_BUTTON_LEFT:return
+		var target=hud.map_pick(mouse)
+		if hud.national and e.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]:
+			if target>=0 and e.button_index==MOUSE_BUTTON_LEFT:
+				leave_map()
+				yaw=0.0
+				follow=false
+				focus=sim.point(target)
+				smooth=focus
+				distance=zoom
+				labels={}
+			return
 		if e.button_index==MOUSE_BUTTON_LEFT:
 			leave_map()
 			follow=false
 			focus=sim.point(target)
+			yaw=0.0
 			smooth=focus
 			distance=zoom
 			labels={}
@@ -259,6 +273,7 @@ func _input(e):
 				leave_map()
 				follow=true
 			return
+	if before_map and e.button_index not in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:return
 	match e.button_index:
 		MOUSE_BUTTON_WHEEL_UP:zoom_in(.83)
 		MOUSE_BUTTON_WHEEL_DOWN:zoom_in(1.21)
@@ -307,13 +322,18 @@ func action(key):
 			selected=[0]
 			panel=""
 			pause=false
-			focus=Vector2(136,22)
+			focus=Vector2(140,26)
 			zoom=61
-			yaw=3.4
+			yaw=0.0
 			pitch=.84
 			follow=false
+		"切图":
+			if not before_map:toggle_map()
+			hud.national=not hud.national
+			hud.seals={}
+			labels={}
 		"全图":toggle_map()
-		"汉中":leave_map();panel="";focus=sim.point(sim.home());zoom=52;pitch=.84;yaw=3.4;follow=false
+		"汉中":leave_map();panel="";focus=sim.point(sim.home());zoom=52;pitch=.84;yaw=0.0;follow=false
 		"保存":sim.msg("已保存当前战役" if sim.save_game() else "无法写入存档")
 		"读取":
 			if sim.load_game():
@@ -411,7 +431,8 @@ func replay():
 	if f==0:
 		sim.rng.seed=2
 		sim.timer=0
-	if f==6:toggle_map()
+	if f==3:toggle_map()
+	if f==9:action("切图")
 	if f==15:
 		leave_map()
 		focus=sim.point(sim.idx([23,7]))

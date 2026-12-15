@@ -88,10 +88,10 @@ func run(g):
 	assert(g.selected==[0])
 	click(g,g.labels[1].get_center(),MOUSE_BUTTON_LEFT,true)
 	assert(g.selected.size()==2)
-	g.drag=Vector2(410,290)
+	g.drag=g.unit_xy(s.armies[0]).min(g.unit_xy(s.armies[1]))-Vector2(30,30)
 	var release=InputEventMouseButton.new()
 	release.button_index=MOUSE_BUTTON_LEFT
-	release.position=Vector2(1320,650)
+	release.position=g.unit_xy(s.armies[0]).max(g.unit_xy(s.armies[1]))+Vector2(30,30)
 	g._input(release)
 	assert(0 in g.selected and 1 in g.selected)
 	key(g,KEY_SPACE)
@@ -162,3 +162,41 @@ func run(g):
 	g.world.update(0,g.cam.position)
 	assert(g.world.active.has(g.world.chunk(g.focus)) and not g.world.active.has(g.world.chunk(s.point(s.home()))))
 	print("PASS atlas roads, 7 ferries, right click, voyage save, return, capital jump, streaming")
+	g.yaw=PI
+	key(g,KEY_N)
+	assert(is_zero_approx(g.yaw))
+	g.yaw=PI
+	click(g,Vector2(1387,123))
+	assert(is_zero_approx(g.yaw))
+	g.yaw=PI
+	key(g,KEY_HOME)
+	g.camera(2)
+	assert(is_zero_approx(g.yaw))
+	assert(g.screen(g.world.at(g.focus+Vector2(0,-8))).y<g.screen(g.world.at(g.focus+Vector2(0,8))).y)
+	assert(g.screen(g.world.at(g.focus+Vector2(-8,0))).x<g.screen(g.world.at(g.focus+Vector2(8,0))).x)
+	key(g,KEY_M)
+	g.hud.queue_redraw()
+	await g.get_tree().process_frame
+	await g.get_tree().process_frame
+	for i in s.cells.size():
+		assert(s.nearest(g.hud.unchart(g.hud.chart(s.point(i))))==i)
+	for i in s.cities:
+		assert(g.hud.map_pick(g.labels[1000+i].get_center())==i,s.cities[i].title)
+		assert(g.hud.map_pick(g.hud.seals[i])==i)
+	var cd=s.idx([5,7])
+	assert(g.hud.seals[s.home()].y<g.hud.seals[cd].y)
+	assert(g.hud.seals[cd].x<g.hud.seals[capital].x)
+	key(g,KEY_G)
+	g.hud.queue_redraw()
+	await g.get_tree().process_frame
+	await g.get_tree().process_frame
+	assert(g.hud.national and g.hud.seals.size()==26)
+	for i in g.hud.seals:
+		assert(g.hud.map_pick(g.labels[1000+i].get_center())==i,s.cities[i].title)
+	assert(g.hud.seals[s.home()].y<g.hud.seals[cd].y)
+	assert(g.hud.seals[cd].x<g.hud.seals[capital].x)
+	click(g,Vector2(100,450))
+	assert(g.before_map)
+	click(g,g.labels[1000+cd].get_center())
+	assert(g.focus==s.point(cd) and not g.before_map and is_zero_approx(g.yaw))
+	print("PASS north compass, 966 cells, 33 regional and 26 national labels")
