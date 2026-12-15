@@ -15,9 +15,9 @@ func verify(g):
 		assert(s.command(a,step))
 		var count=0
 		while a.path and count<65:
-			s.run(.125)
+			s.run(.125,"player")
 			count+=1
-		assert(count==eta.ticks and s.state.day==before and a.p==step)
+		assert(s.points(a)==64-count and count==eta.ticks and s.state.day==before and a.p==step)
 		assert(s.state.bulletins.front().category=="抵达")
 		key(g,KEY_V)
 		assert(not g.hud.show_range)

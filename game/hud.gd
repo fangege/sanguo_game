@@ -122,7 +122,7 @@ func bars():
 		button(1010,11,135,"常速" if turn.fast else "快进  空格","快进",jade)
 		button(1156,11,134,"本轮停  Esc","本轮停",red)
 		box(462,669,516,106)
-		center(720,681,"第 %d 回合    ·    各方行动中"%[day+1],23,gold)
+		center(720,681,"第 %d 回合    ·    %s"%[day+1,"我军完成行军" if turn.finishing else "敌方行动中"],23,gold)
 		draw_rect(Rect2(490,739,460,6),brass)
 		draw_rect(Rect2(490,739,460*clampf(1.-turn.remaining/s.cfg.initial.daySeconds,0.,1.),6),gold)
 		return
@@ -131,13 +131,13 @@ func bars():
 	var waiting=turn.pending(s).size()
 	var danger=turn.threats(s).size()
 	box(16,80,226,282)
-	text(31,90,"第 %d 回合   ·   规划"%(day+1),20,gold)
+	text(31,90,"第 %d 回合   ·   我方"%(day+1),20,gold)
 	button(28,126,201,"待命部队  %d   空格"%waiting,"待命队",jade,waiting>0)
 	button(28,171,98,"告急 %d"%danger,"告急",red,danger>0)
 	button(131,171,98,"战报 %d  J"%turn.reports.size(),"回看",pale,not turn.reports.is_empty())
 	button(28,216,201,"定位可达敌城   X","前线",pale,not g.selected.is_empty())
 	button(28,261,201,"军务清单   %d   L"%turn.tasks(s).size(),"军务",jade)
-	center(129,315,turn.summary if turn.summary else "右键下令，回车推进",14,muted)
+	center(129,315,turn.summary if turn.summary else "右键即走，回车结束",14,muted)
 	button(1307,11,110,"帮助  F1","帮助")
 	box(-1,655,1442,158)
 	mini_map()
@@ -145,7 +145,7 @@ func bars():
 		var a=s.armies[g.selected[0]]
 		portrait(a.names[0],249,680,107)
 		text(380,673,"   ".join(a.names),23,gold)
-		text(380,714,"%s    %d 兵    %s"%[a.kind,a.men,a.mode],18)
+		text(380,714,"%s  %d 兵  %s  移动力 %d"%[a.kind,a.men,a.mode,s.points(a)],17)
 		text(380,752,"士气 %d    粮草 %d    体力 %d"%[a.morale,a.grain,s.heroes[a.names[0]].energy],16,muted)
 		if a.path and g.selected.size()==1:
 			var goal=s.cities.get(a.path.back())
@@ -286,7 +286,7 @@ func popup():
 			button(304,583,170,"返回城池","城池")
 		"帮助":
 			window("军令    ·    主地图操作")
-			var lines=["左键选择或拖框多选。双击跟随。右键地面行军，Shift 追加路径。","右键友军跟随，Ctrl + 右键合并。右键己城入驻，右键敌人接战。","F 定位本方起始港。出征后，按 M 右键直航目的港，消耗一艘船。","中键拖图，Shift + 中键旋转。滚轮缩放。方向键平移，Q E 旋转，W D 俯仰。","L 军务，V 行军范围，青色当轮，金色后续。空格待命队，回车结束回合。","左下小地图左键定位、右键下令。Home 本营，N 回正，M 全图，G 天下，R 重开。","Shift + 回车连行至多五轮。行动中空格加速，Esc 本轮停。J 回看战报。"]
+			var lines=["左键选队，右键立即移动。每队每回合 64 点，耗尽后下回合续行。","右键友军跟随，Ctrl + 右键合并。右键己城入驻，右键敌人接战。","F 定位本方起始港。出征后，按 M 右键直航目的港，消耗一艘船。","中键拖图，Shift + 中键旋转。滚轮缩放。方向键平移，Q E 旋转，W D 俯仰。","L 军务，V 行军范围，青色当轮，金色后续。空格待命队，回车结束回合。","左下小地图左键定位、右键下令。Home 本营，N 回正，M 全图，G 天下，R 重开。","Shift + 回车连行至多五轮。行动中空格加速，Esc 本轮停。J 回看战报。"]
 			for i in lines.size():text(301,219+i*46,lines[i],18)
 			button(301,572,174,"F5  保存","保存")
 			button(494,572,174,"F9  读取","读取")
@@ -655,6 +655,7 @@ func movement(full=false):
 	if not g.selected or g.turns.active or g.panel or s.event:return
 	var a=s.armies.get(g.selected[0])
 	if not a:return
+	if s.moving(a):return
 	march.refresh(s,a)
 	if show_range and (not full or not national):
 		for n in march.reach:
@@ -676,7 +677,7 @@ func march_info(full=false):
 	if not a:return
 	var route=a.voyage if a.voyage else a.path
 	var probe=false
-	if not a.voyage and not a.retreat and g.mouse.y>66 and g.mouse.y<(730 if full else 648) and (full or not orders.has_point(g.mouse)):
+	if not s.moving(a) and not a.voyage and not a.retreat and g.mouse.y>66 and g.mouse.y<(730 if full else 648) and (full or not orders.has_point(g.mouse)):
 		var p=map_pick(g.mouse) if full else g.hit(g.mouse)
 		if not full:
 			var id=g.pick(g.mouse)
@@ -685,24 +686,26 @@ func march_info(full=false):
 		if p!=a.p and s.legal(p):
 			route=s.ferry(a.p,p) if a.p in s.cities and p in s.destinations(a.p) and s.cities[a.p].side==s.player else march.hover(s,a,p)
 			probe=true
-	var caption="移动力 %d    ·    V %s范围"%[march.points(s),"隐藏" if show_range else "显示"]
+	var caption="移动力 %d    ·    V %s范围"%[march.points(s,a),"隐藏" if show_range else "显示"]
 	if route:
 		var ship=probe and a.p in s.cities and route.back() in s.destinations(a.p) and s.cities[a.p].side==s.player
 		var plan=march.forecast(s,a,route,ship)
 		var goal=route.back()
 		var label=s.cities[goal].title if goal in s.cities else "目标"
 		var cost=plan.ticks
-		caption=("预览" if probe else "军令")+"    "+label+"    ·    消耗 %d / %d    ·    约 %d 回合%s"%[cost,march.points(s),plan.days,"接战" if s.hostile(goal) else "到达"]
+		caption=("预览" if probe else "军令")+"    "+label+"    ·    消耗 %d / %d    ·    约 %d 回合%s"%[cost,march.points(s,a),plan.days,"接战" if s.hostile(goal) else "到达"]
 		if ship and not s.cities[a.p].ships:caption="港口缺船，需先造船"
 		var prev=chart(a.pos) if full else g.screen(g.world.at(g.location(a))+Vector3.UP*.4)
 		for j in plan.costs.size():
 			var point=chart(s.point(route[j])) if full else g.screen(g.world.place(route[j])+Vector3.UP*.4)
-			var color=Color("45ccb1") if plan.costs[j]<=march.points(s) else Color("f4b557")
+			var color=Color("45ccb1") if plan.costs[j]<=march.points(s,a) else Color("f4b557")
 			if prev.x>-500 and point.x>-500:
 				draw_line(prev,point,Color("173538"),4,true)
 				draw_dashed_line(prev,point,color,2.7,7)
 			prev=point
 	elif probe:caption="陆路受阻，请检查沿途敌军或港口航线"
+	if s.points(a)==0:caption="移动力 0  ·  下回合自动续行" if a.path or a.voyage else "移动力 0  ·  回车结束回合"
+	elif s.moving(a):caption="行军中    ·    剩余移动力 %d    ·    S 停止"%s.points(a)
 	var y=751 if full else 72
 	box(265 if full else 447,y,351 if full else 546,40)
 	center(441 if full else 720,y+9,caption,14 if full else 16,gold)

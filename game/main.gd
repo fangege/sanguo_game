@@ -449,12 +449,14 @@ func action(key):
 		"全图":toggle_map()
 		"本营":leave_map();panel="";focus=sim.point(sim.home());zoom=52;pitch=.84;yaw=0.0;follow=false
 		"保存":
+			sim.state.report_day=turns.report_day
 			sim.state.auto_focus=turns.auto_focus
 			sim.state.last_reports=turns.reports.duplicate(true)
 			sim.msg("已保存当前战役" if sim.save_game() else "无法写入存档")
 		"读取":
 			if sim.load_game():
 				turns=Turns.new()
+				turns.report_day=sim.state.get("report_day",-1)
 				turns.auto_focus=sim.state.get("auto_focus",true)
 				turns.reports=sim.state.get("last_reports",[]).duplicate(true)
 				leave_map()
@@ -565,23 +567,14 @@ func replay():
 		begin("wei")
 		sim.rng.seed=228
 		sim.timer=0
-	if f==2:action("军务")
-	if f==4:panel="";action("郡府");action("全委任")
-	if f==6:
-		panel=""
-		action("前线")
-		sim.travel(selected,sim.nearest(focus),false,"攻城")
-	if f==8:turns.next(self)
-	if f==10:
-		action("驻扎")
-		selected=[0]
-		turns.start(self)
-	if f==20 and sim.event.get("kind")=="提示":action("自动战斗")
-	if f==22 and sim.event.get("kind")=="战报":action("返回地图")
-	if f>=10 and f<25:turns.advance(self,.15)
-	if f==25:turns.open_agenda(self,2)
-	if f==27:turns.open_agenda(self,1)
-	if f>=29:
+	if f==3:
+		var dest=sim.by_id.n5
+		sim.travel(selected,dest)
+		follow=true
+	if f>=3 and f<23:turns.advance(self,.14)
+	if f==25:turns.start(self)
+	if f>=25 and f<41:turns.advance(self,.14)
+	if f>=41:
 		demo=-1
 		return
 	demo+=1

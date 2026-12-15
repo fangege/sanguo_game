@@ -1,7 +1,10 @@
 extends RefCounted
-# Planning never ticks the campaign. Combat interrupts the same fixed-step day.
+# Player orders run independently of the AI clock.
 const STEP=.125
 var active=false
+var finishing=false
+var player_time=0.0
+var report_day=-1
 var fast=false
 var budget=0.
 var remaining=0.
@@ -11,7 +14,7 @@ var cursor=-1
 var summary=""
 var start_count=0
 func pending(s):
-	return s.armies.values().filter(func(a):return a.side==s.player and not a.path and not a.voyage and not a.camp and not a.retreat and a.target<0)
+	return s.armies.values().filter(func(a):return a.side==s.player and s.points(a)>0 and not a.path and not a.voyage and not a.camp and not a.retreat and a.target<0)
 func threats(s):
 	var result=[]
 	for a in s.armies.values():
@@ -59,9 +62,12 @@ func start(g,repeat_days=false):
 	g.drag=null
 	g.follow=false
 	g.hud.buttons=[]
-	reports=[]
-	cursor=-1
+	if report_day!=s.state.day:
+		reports=[]
+		cursor=-1
+	report_day=s.state.day
 	active=true
+	finishing=s.marching()
 	until_day=s.state.day+(5 if repeat_days else 1)
 	budget=0.
 	remaining=s.cfg.initial.daySeconds-s.state.clock
@@ -72,25 +78,55 @@ func start(g,repeat_days=false):
 		if a.path or a.voyage:g.follow=true
 func interrupt(g):
 	var e=g.sim.event
-	until_day=g.sim.state.day+int(remaining>0.)
+	if active:until_day=g.sim.state.day+int(remaining>0.)
 	focus_at(g,e.p,e.get("id",-1))
 func remember(s):
 	var e=s.event
+	if not active and report_day!=s.state.day:
+		reports=[]
+		cursor=-1
+		report_day=s.state.day
 	var note=("胜 · " if e.win else "败 · ")+e.title+"    我军损失 %d    敌方损失 %d"%[e.lost,e.kill]
 	reports.append({p=e.p,id=e.get("id",-1),note=note})
 	s.bulletin(e.p,"战报",note,e.get("id",-1))
 	s.msg(note)
 func advance(g,dt):
 	var s=g.sim
-	if not active or s.event:return
+	if s.event or s.state.ends:return
+	if not active:
+		if not s.marching():
+			player_time=0.
+			return
+		player_time+=minf(dt,.2)*3.
+		while player_time>=STEP and s.marching():
+			player_time-=STEP
+			s.run(STEP,"player")
+			if s.event:
+				player_time=0.
+				interrupt(g)
+				return
+		return
 	budget+=minf(dt,.2)*(24. if fast else 5.)
 	while active and not s.event:
+		if finishing:
+			if s.marching():
+				if budget<STEP:return
+				budget-=STEP
+				s.run(STEP,"player")
+				if s.event:
+					budget=0.
+					interrupt(g)
+					return
+				continue
+			finishing=false
+			g.follow=false
 		if remaining<=0.000001 or s.state.ends:
 			var todo=pending(s)
 			var dangers=threats(s)
 			var hungry=s.armies.values().filter(func(a):return a.side==s.player and a.grain<=ceili(a.men/120.)*2)
 			if s.state.day<until_day and not todo and not hungry and not dangers and not s.state.ends and not reports:
 				remaining=s.cfg.initial.daySeconds
+				finishing=s.marching()
 				continue
 			active=false
 			g.follow=false
@@ -106,7 +142,7 @@ func advance(g,dt):
 		if budget<delta:return
 		budget-=delta
 		remaining-=delta
-		s.run(delta)
+		s.run(delta,"ai")
 		if s.event:
 			budget=0.
 			interrupt(g)

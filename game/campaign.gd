@@ -100,7 +100,7 @@ func reset(side="wei"):
 	for item in cfg.facilities:state.buildings[idx([item[1],item[2]])]=item[0]
 	event={}
 	revision+=1
-	msg("空格切换待命队伍    ·    右键规划路线    ·    回车结束回合")
+	msg("空格切换待命队伍    ·    右键立即行军    ·    回车结束回合")
 func home():
 	var p=by_id[cfg.starts[player].capital]
 	if cities[p].side==player:return p
@@ -192,6 +192,7 @@ func command(a,p,append=false,mode="行军",target=-1):
 	if p==a.p and a.pos.distance_to(point(p))>.1:a.path=[p]
 	if p==a.p and hostile(p):a.path=[p]
 	elif a.path.is_empty():arrive(a)
+	elif points(a)==0:msg("移动力已用完，已安排下回合续行")
 	return true
 func arrive(a):
 	if not a.queue and a.mode not in ["跟随","合并"] and a.side==player:
@@ -224,19 +225,45 @@ func arrive(a):
 func speed(a):
 	var h1=heroes[a.names[0]]
 	return (11.0 if a.kind=="骑兵" else 7.2 if a.kind=="重步兵" else 8.8)*(0.65+h1.energy*.0035)*(0.75+a.morale*.0025)
-func run(dt):
+# Movement is charged to each commander so regrouping cannot refresh points.
+func allowance():
+	return ceili((cfg.initial.daySeconds-state.clock)/.125)
+func points(a):
+	var left=allowance()
+	for n in a.names:
+		var hero=heroes[n]
+		if hero.get("march_day",-1)==state.day:left=mini(left,hero.mp)
+	return left
+func spend(a):
+	var left=maxi(0,points(a)-1)
+	for n in a.names:
+		heroes[n].march_day=state.day
+		heroes[n].mp=left
+func moving(a):
+	if a.side!=player or points(a)<=0:return false
+	if a.path or a.voyage:return true
+	if not armies.has(a.target):return false
+	var target=armies[a.target]
+	return a.mode!="跟随" or (a.p!=target.p and target.p not in links[a.p])
+func marching():
+	return armies.values().any(moving)
+func run(dt,phase="all"):
 	if not event.is_empty() or state.ends!="":return
-	state.clock+=dt
-	while state.clock>=cfg.initial.daySeconds:
-		state.clock-=cfg.initial.daySeconds
-		daily()
+	if phase!="player":
+		state.clock+=dt
+		while state.clock>=cfg.initial.daySeconds:
+			state.clock-=cfg.initial.daySeconds
+			daily()
 	for a in armies.values():
 		if not event.is_empty() or state.ends:break
 		if not armies.has(a.id):continue
 		if a.side!=player:
-			regent.move(self,a,dt)
+			if phase!="player":regent.move(self,a,dt)
 			continue
+		if phase=="ai":continue
+		if phase=="player" and points(a)<=0:continue
 		if a.voyage:
+			if phase=="player":spend(a)
 			var pier=a.voyage.front()
 			var v=point(pier)
 			a.dir=(v-a.pos).normalized()
@@ -262,7 +289,11 @@ func run(dt):
 				a.path=[]
 				continue
 			if a.p!=to and (a.path.is_empty() or a.path.back()!=to):a.path=path(a.p,to)
-		if a.path.is_empty():continue
+			if a.p==to and hostile(to):a.path=[to]
+		if a.path.is_empty():
+			if a.target>=0:stop(a)
+			continue
+		if phase=="player":spend(a)
 		var n=a.path.front()
 		if hostile(n) and not a.retreat and (n==a.p or n in links[a.p]):
 			contact(a,n)
@@ -601,7 +632,7 @@ func load_game():
 	var s=f.get_var(false)
 	if not s is Dictionary or s.get("serial")!=30:return false
 	for key in state:
-		if key in ["last_reports","bulletins","auto_focus"] or str(key).begins_with("used"):continue
+		if key in ["last_reports","bulletins","auto_focus","report_day"] or str(key).begins_with("used"):continue
 		if not s.has(key) or typeof(s[key])!=typeof(state[key]):return false
 	if s.get("player","") not in cfg.starts:return false
 	if not s.has("seed_state") or s.cities.size()!=cities.size():return false

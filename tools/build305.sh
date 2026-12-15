@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+set -euo pipefail
+mkdir -p build
+touch build/.gdignore
+python3 tools/terrain.py
+python3 tools/atlas.py
+python3 tools/chengdu.py
+python3 tools/mods.py
+python3 tools/font.py "${CJK_FONT:-/usr/share/fonts/opentype/noto/NotoSerifCJK-Regular.ttc}"
+godot --headless --editor --import
+godot --headless -- --test 2>&1 | tee build/test.log
+for part in controls immediate phases turns march governance agenda external geography crossing regent outcomes; do grep -q "PASS $part" build/test.log; done
+if grep -qE 'SCRIPT ERROR|ERROR:' build/test.log; then exit 1; fi
+godot --headless --export-release Win64 build/SanGuo-M3.0.5.exe
+python3 - <<'PY'
+from zipfile import ZipFile, ZIP_DEFLATED
+from pathlib import Path
+import hashlib
+exe=Path("build/SanGuo-M3.0.5.exe")
+raw=exe.read_bytes()
+assert raw[:2]==b"MZ" and raw[int.from_bytes(raw[60:64],"little"):][:6]==b"PE\0\0d\x86"
+for item in ("data/height30.bin","data/world.json","data/campaign.json","data/atlas.json","data/models.json","data/rules.json"):assert Path(item).read_bytes() in raw
+name=Path("三国乱世-M3.0.5-Windows.zip")
+with ZipFile(name,"w",ZIP_DEFLATED,compresslevel=6) as z:
+ for p in [exe,Path("试玩说明.txt"),Path("docs/M3.0.5-即时行军.md"),*Path("art").glob("*.txt")]:
+  z.write(p,p.name)
+ for f in ("models.json","chengdu.glb","chengdu_far.glb","xuchang.glb","xuchang_far.glb","jianye.glb","jianye_far.glb"):
+  z.write(Path("build/cities")/f,"cities/"+f)
+with ZipFile(name) as z:
+ assert z.testzip() is None and z.read(exe.name)==raw
+ print(z.namelist(),name.stat().st_size,hashlib.sha256(name.read_bytes()).hexdigest())
+PY

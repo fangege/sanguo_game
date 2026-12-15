@@ -5,8 +5,8 @@ var reach={}
 var hover_key=[]
 var preview=[]
 # Movement points are simulation ticks, rounded up at each cell as in run().
-func points(s):
-	return ceili((s.cfg.initial.daySeconds-s.state.clock)/DT)
+func points(s,a=null):
+	return s.points(a) if a else s.allowance()
 func forecast(s,a,route,ship=false):
 	var p=a.p
 	var pos=a.pos
@@ -26,16 +26,17 @@ func forecast(s,a,route,ship=false):
 		energy=maxi(20,energy-2)
 		pos=s.point(n)
 		p=n
-	var days=1+ceili(maxi(0,ticks-points(s))*DT/s.cfg.initial.daySeconds)
+	var days=1+ceili(maxi(0,ticks-points(s,a))*DT/s.cfg.initial.daySeconds)
 	return {days=days,ticks=ticks,costs=costs}
 func refresh(s,a):
-	var now=[s.revision,s.state.day,a.id,a.p,a.pos,s.speed(a),a.port,a.retreat,points(s)]
+	var now=[s.revision,s.state.day,a.id,a.p,a.pos,s.speed(a),a.port,a.retreat,points(s,a)]
 	if now==key:return
 	key=now
 	hover_key=[]
 	reach={}
 	if a.port>=0 or a.retreat:return
-	var left=points(s)
+	var left=points(s,a)
+	if left<=0:return
 	var radius=s.speed(a)*DT*left/.68+20
 	var seen={a.p:true}
 	var todo=[a.p]
