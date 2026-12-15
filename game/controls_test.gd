@@ -67,7 +67,7 @@ func draft_checks(g):
 	s.heroes[injured].status="负伤"
 	g.open_city(c.p)
 	await draw(g)
-	click(g,Vector2(990,591))
+	click(g,Vector2(1150,591))
 	await draw(g)
 	assert(g.panel=="出征" and g.page==0 and not g.draft)
 	click(g,Vector2(635,302))
@@ -110,8 +110,68 @@ func draft_checks(g):
 	assert(injured in c.pool and third not in c.pool)
 	print("PASS draft wounded, multi-page selection, cap, leader change and dispatch")
 	g.action("重新出征")
+func roster_checks(g):
+	g.begin("wu")
+	var s=g.sim
+	var c=s.cities[s.home()]
+	var enemy=s.cities[s.by_id[s.cfg.starts.wei.capital]]
+	var unit=s.armies[1]
+	unit.mode="入城"
+	s.arrive(unit)
+	g.open_city(c.p)
+	await draw(g)
+	click(g,Vector2(845,654))
+	await draw(g)
+	assert(g.pool_page==1)
+	click(g,Vector2(566,252))
+	await draw(g)
+	assert(g.chosen==c.pool[6])
+	click(g,Vector2(496,547))
+	assert(c.gov==c.pool[6])
+	for i in 2:
+		var n=enemy.pool.pop_back()
+		c.captives.append(n)
+		s.heroes[n].status="被俘"
+	await draw(g)
+	click(g,Vector2(813,153))
+	await draw(g)
+	assert(g.prison and g.pool_page==0 and g.chosen=="")
+	var target=c.captives[1]
+	var gold=c.gold
+	click(g,Vector2(612,300))
+	await draw(g)
+	assert(g.chosen==target)
+	var other=c.captives[0]
+	var loyalty=s.heroes[target].loyal
+	click(g,Vector2(715,593))
+	await draw(g)
+	assert(other in c.captives and c.gold==gold-200)
+	assert(target in c.pool or s.heroes[target].loyal==loyalty-8)
+	g.open_city(s.by_id[s.cfg.starts.wu.port])
+	await draw(g)
+	assert(not g.prison and g.hud.buttons.any(func(b):return b[1]=="启航"))
+	g.open_city(enemy.p)
+	await draw(g)
+	assert(not g.hud.buttons.any(func(b):return b[1] in ["出征","任命","劝降"]))
+	g.panel=""
+	s.contact(s.armies[0],enemy.p)
+	await draw(g)
+	assert(s.event.left.size()+s.event.right.size()>8)
+	click(g,Vector2(844,657))
+	await draw(g)
+	assert(s.event.list_page==1)
+	click(g,Vector2(245,527))
+	await draw(g)
+	assert(s.event.kind=="战报" and s.event.list_page==0)
+	click(g,Vector2(844,657))
+	await draw(g)
+	assert(s.event.list_page==1)
+	g.action("返回地图")
+	g.action("重新出征")
+	print("PASS roster city, governor, captive target, port, enemy, contact and report pages")
 func run(g):
 	check_bars(g.hud)
+	await roster_checks(g)
 	await draft_checks(g)
 	var s=g.sim
 	var index=0
@@ -129,7 +189,7 @@ func run(g):
 			assert(slot not in slots and int(slot[1])<(4 if slot[0]==3 else 36))
 			slots.append(slot)
 		assert(slots.size()==110)
-		click(g,Vector2(368,710))
+		click(g,Vector2(368,730))
 		await draw(g)
 		assert(g.panel=="武将" and g.hero==s.armies[0].names[1])
 		click(g,Vector2(610,252))

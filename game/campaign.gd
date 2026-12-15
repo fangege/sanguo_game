@@ -367,7 +367,7 @@ func pay(c,g,f=0):
 	c.gold-=g
 	c.food-=f
 	return true
-func manage(c,act):
+func manage(c,act,prisoner=""):
 	if c.side!=player:return false
 	match act:
 		"征兵":
@@ -393,8 +393,9 @@ func manage(c,act):
 			if not pay(c,0,400):return false
 			c.order=mini(100,c.order+20)
 		"劝降":
+			if prisoner and prisoner not in c.captives:return false
 			if c.captives.is_empty() or not pay(c,200):return false
-			var n=c.captives[0]
+			var n=prisoner if prisoner else c.captives[0]
 			var bonus=heroes[c.gov].charm if heroes.has(c.gov) else 55
 			if rng.randi_range(0,99)<clampi(bonus+40-heroes[n].loyal,15,90):
 				c.captives.erase(n)
@@ -551,6 +552,7 @@ func resolve():
 			a.mode="返航"
 		else:a.port=-1
 	e.win=win
+	e.list_page=0
 	e.kind="战报"
 	msg(("攻克" if win else "失利于")+e.title)
 	outcomes()

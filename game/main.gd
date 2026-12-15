@@ -137,6 +137,7 @@ func pick(pos):
 	return -1
 var squad_page=0
 var pool_page=0
+var prison=false
 var receiver=0
 var cargo=2
 func owned():
@@ -150,6 +151,7 @@ func administration(k):
 func open_city(k):
 	city_id=k
 	pool_page=0
+	prison=false
 	berth=0
 	panel="城池"
 	draft=[]
@@ -346,6 +348,8 @@ func draft_limit():
 func action(key):
 	if sim.event:
 		match key:
+			"战上一页":sim.event.list_page=maxi(0,sim.event.get("list_page",0)-1)
+			"战下一页":sim.event.list_page=sim.event.get("list_page",0)+1
 			"撤退":sim.retreat()
 			"自动战斗":sim.resolve()
 			"返回地图":
@@ -359,7 +363,20 @@ func action(key):
 	if key.begins_with("定位/"):turns.jump(self,int(key.get_slice("/",1)));return
 	if key=="出征":page=0;panel="出征";return
 	if key=="换队":squad_page+=1;return
-	if key=="换将":pool_page+=1;return
+	if key in ["驻将","俘虏","驻上一页","驻下一页"]:
+		chosen=""
+		if key in ["驻将","俘虏"]:
+			prison=key=="俘虏"
+			pool_page=0
+		else:pool_page=maxi(0,pool_page+(1 if key=="驻下一页" else -1))
+		return
+	if key=="劝降":
+		if chosen in c.captives:
+			sim.manage(c,key,chosen)
+			if chosen in c.pool:
+				prison=false
+				pool_page=int(c.pool.find(chosen)/6)
+		return
 	if key=="补给":
 		for uid in selected:
 			if uid in sim.armies:sim.reinforce(sim.armies[uid])
