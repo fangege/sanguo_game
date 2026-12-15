@@ -110,3 +110,55 @@ func run(g):
 	click(g,Vector2(372,593))
 	assert(s.armies[0].retreat)
 	print("PASS controls city, recruit, deploy, select, box, speed, contact, disabled manual, retreat")
+	s.reset()
+	g.selected=[0]
+	g.follow=false
+	g.pause=false
+	g.panel=""
+	var port=s.idx([23,7])
+	var east=s.idx([30,7])
+	var south=s.idx([28,9])
+	assert(s.destinations(port).size()==3)
+	assert(s.path(s.home(),east).size()>20)
+	for road in s.map.roads:
+		for j in range(1,road.size()):
+			var u=s.idx(road[j-1])
+			var v=s.idx(road[j])
+			assert(v in s.links[u] and s.legal(v),str(road[j]))
+	for route in s.map.walk.ferries:
+		for cell in route.via:assert(s.cells[s.idx(cell)]=="~")
+	var id=s.dispatch(s.cities[port],["曹休"],1100,"普通步兵")
+	assert(id>=0)
+	g.selected=[id]
+	key(g,KEY_M)
+	g.camera(1)
+	g.world.update(0,g.cam.position)
+	assert(g.world.active.is_empty())
+	g.hud.queue_redraw()
+	await g.get_tree().process_frame
+	await g.get_tree().process_frame
+	assert(g.labels.has(1000+east))
+	click(g,g.labels[1000+east].get_center(),MOUSE_BUTTON_RIGHT)
+	assert(g.follow and g.before_map.is_empty() and s.armies[id].voyage.back()==east)
+	for j in 30:s.run(.1)
+	assert(s.save_game() and s.load_game())
+	for j in 100:s.run(.1)
+	assert(s.armies[id].p==east and s.armies[id].port==-1)
+	assert(s.travel(g.selected,south))
+	for j in 100:s.run(.1)
+	assert(s.event.get("landing",false))
+	s.retreat()
+	assert(s.armies[id].voyage.front()==s.idx([29,8]))
+	for j in 100:s.run(.1)
+	assert(s.armies[id].p==east and s.armies[id].port==-1)
+	key(g,KEY_M)
+	g.hud.queue_redraw()
+	await g.get_tree().process_frame
+	await g.get_tree().process_frame
+	var capital=s.idx([36,10])
+	click(g,g.labels[1000+capital].get_center())
+	assert(not g.before_map and g.focus==s.point(capital))
+	g.camera(1)
+	g.world.update(0,g.cam.position)
+	assert(g.world.active.has(g.world.chunk(g.focus)) and not g.world.active.has(g.world.chunk(s.point(s.home()))))
+	print("PASS atlas roads, 7 ferries, right click, voyage save, return, capital jump, streaming")

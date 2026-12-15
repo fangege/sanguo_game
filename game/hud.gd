@@ -39,7 +39,7 @@ func portrait(n,x,y,d):
 	else:
 		draw_circle(Vector2(x+d*.5,y+d*.5),d*.41,brass,false,2)
 		center(x+d/2,y+d*.23,n[0],int(d*.42),gold)
-func mini_xy(p):return mapbox.position+(p+Vector2(8,9))/Vector2(388,253)*mapbox.size
+func mini_xy(p):return mapbox.position+(p+margin)/extent*mapbox.size
 func team(side):return blue if side=="wei" else red if side=="shu" else jade
 func mini_map():
 	draw_texture_rect(maptex,mapbox,false,Color(.8,.84,.77))
@@ -47,8 +47,9 @@ func mini_map():
 		var p=mini_xy(s.point(c.p))
 		box(p.x-4,p.y-4,8,8,team(c.side),white)
 	for a in s.armies.values():draw_circle(mini_xy(g.location(a)),4,Color.CYAN if a.side=="wei" else Color.ORANGE_RED)
-	var dim=mapbox.size*Vector2(g.distance*1.35/388,g.distance*.81/253)
-	var p=mini_xy(g.smooth)
+	var dim=mapbox.size*Vector2(g.distance*1.35,g.distance*.81)/extent
+	if g.before_map:dim=mapbox.size
+	var p=mapbox.get_center() if g.before_map else mini_xy(g.smooth)
 	var corners=PackedVector2Array()
 	for v in [Vector2(-1,-1),Vector2(1,-1),Vector2(1,1),Vector2(-1,1),Vector2(-1,-1)]:
 		var q=p+(v*dim*.5).rotated(-g.yaw)
@@ -76,7 +77,7 @@ func tags():
 		var a=s.armies[k]
 		var pos=g.location(a)
 		var prev=g.screen(g.world.at(pos)+Vector3.UP*.17)
-		for n in a.path:
+		for n in a.path+a.voyage:
 			var next=g.screen(g.world.place(n)+Vector3.UP*.15)
 			if prev.x>0 and next.x>0:
 				draw_dashed_line(prev,next,gold,2,8)
@@ -108,7 +109,7 @@ func bars():
 	box(20,10,40,40,red)
 	center(40,13,"魏",24,gold)
 	text(75,11,"三国乱世",25,gold)
-	text(208,18,"剑门入蜀",16,muted)
+	text(208,18,"长江东行",16,muted)
 	var day=s.state.day
 	text(340,17,"%d 年  %d 月  %d 日    %s"%[228+int(day/360),int(day/30)%12+1,day%30+1,(["春","夏","秋","冬"][int(day/90)%4]+s.state.weather)],18)
 	text(600,17,"金  %d      粮  %d"%( [s.state.gold,s.state.food] ),18,gold)
@@ -129,7 +130,7 @@ func bars():
 		text(380,752,"士气 %d    粮草 %d    体力 %d"%[a.morale,a.grain,s.heroes[a.names[0]].energy],16,muted)
 		if g.selected.size()>1:text(694,676,"已选 %d 队"%g.selected.size(),18,gold)
 	else:
-		text(255,683,"剑门入蜀",25,gold)
+		text(255,683,"长江东行",25,gold)
 		text(255,727,"占领剑门关、梓潼、成都。点击汉中可征兵与出征。",17)
 	text(817,675,"我军",17,muted)
 	var ix=0
@@ -159,7 +160,9 @@ func city():
 	text(301,259,"商业   %d          农业   %d          治安   %d          俘虏   %d"%[c.trade,c.farm,c.order,c.captives.size()],18,muted)
 	text(301,308,"驻城武将",19,gold)
 	if c.type=="port" and own:
-		text(554,306,"渡船 %d 艘"%c.ships,18,gold)
+		text(412,306,"船 %d"%c.ships,18,gold)
+		var target=s.cities[s.destinations(c.p)[g.berth]]
+		button(480,299,216,"换港 · "+target.title+"  >","换港",team(target.side))
 		button(715,299,180,"造船 · 450金","造船")
 		button(913,299,199,"选中部队启航","启航",jade)
 	for i in c.pool.size():
@@ -189,7 +192,7 @@ func dispatch():
 	for n in g.draft:cap+=s.heroes[n].lead*50
 	text(301,379,"出战    "+"   ".join(g.draft),22,gold)
 	text(301,424,"驻军 %d     统率上限 %d     携粮 %d    骑兵每百人另收 10 金"%[c.guard,cap,ceili(g.troops*.25)],17,muted)
-	button(301,482,172,g.kinds[g.unit_type]+"  ›","兵种")
+	button(301,482,172,g.kinds[g.unit_type]+"  >","兵种")
 	button(502,482,95,"− 100","减兵")
 	center(685,487,str(g.troops)+" 兵",20,gold)
 	button(770,482,95,"+ 100","加兵")
@@ -243,7 +246,7 @@ func popup():
 			button(304,583,170,"返回城池","城池")
 		"帮助":
 			window("军令    ·    主地图操作")
-			var lines=["左键选择或拖框多选。双击跟随。右键地面行军，Shift 追加路径。","右键友军跟随，Ctrl + 右键合并。右键己城入驻，右键敌人接战。","点击汉中可招募、征兵、任命、建设、编队。点击野外设施查看用途。","中键拖图，Shift + 中键旋转。滚轮缩放。方向键平移，Q E 旋转，W D 俯仰。","空格暂停，1 / 2 / 4 调速。S 停军，Tab 武将，H 隐藏界面，F 跳转江面。","左下小地图左键定位、右键下令。Home 汉中，M 全图 / 返回，R 重开。","目标为占领剑门关、梓潼和成都。战局自动按日结算，遭遇时暂停。"]
+			var lines=["左键选择或拖框多选。双击跟随。右键地面行军，Shift 追加路径。","右键友军跟随，Ctrl + 右键合并。右键己城入驻，右键敌人接战。","夏口港出征后，按 M 右键庐江港可直接乘船。每次消耗一艘船。","中键拖图，Shift + 中键旋转。滚轮缩放。方向键平移，Q E 旋转，W D 俯仰。","空格暂停，1 / 2 / 4 调速。S 停军，Tab 武将，H 隐藏界面，F 夏口港。","左下小地图左键定位、右键下令。Home 汉中，M 全图 / 返回，R 重开。","目标为占领剑门关、梓潼和成都。战局自动按日结算，遭遇时暂停。"]
 			for i in lines.size():text(301,219+i*46,lines[i],18)
 			button(301,572,174,"F5  保存","保存")
 			button(494,572,174,"F9  读取","读取")
@@ -290,9 +293,66 @@ func _draw():
 			if snow:draw_circle(p,1.8,Color(1,1,1,.73))
 			else:draw_line(p,p+Vector2(-1,12),Color(.75,.87,1,.41),1.2)
 	if not g.hidden:
-		tags()
+		if g.before_map:overview()
+		else:tags()
 		bars()
 	else:g.labels={}
 	if g.panel or s.event or s.state.ends:
 		buttons=[]
 		popup()
+const atlas=Rect2(0,62,1440,593)
+const margin=Vector2(67,67)*(18./82)
+const extent=Vector2(3840,1792)*(18./82)
+func chart(p):return atlas.position+(p+margin)/extent*atlas.size
+func overview():
+	g.labels={}
+	draw_texture_rect(maptex,atlas,false,Color(.79,.84,.75))
+	var river=PackedVector2Array()
+	for x in range(14,s.w):river.append(chart(s.point(s.idx([x,8]))))
+	draw_polyline(river,Color("145d70"),20,true)
+	for r in s.map.regions:
+		var pos=chart(s.point(s.idx([r[1],r[2]])))
+		center(pos.x+2,pos.y+2,r[0],29,ink)
+		center(pos.x,pos.y,r[0],29,gold)
+	for road in s.map.roads:
+		var points=PackedVector2Array()
+		for tile in road:points.append(chart(s.point(s.idx(tile))))
+		draw_polyline(points,Color("ffdb92cc"),2,true)
+	for f in s.map.walk.ferries:
+		var points=PackedVector2Array()
+		for tile in f.via:points.append(chart(s.point(s.idx(tile))))
+		draw_polyline(points,Color("76f8ff"),4,true)
+	for i in s.state.buildings:
+		if s.state.buildings[i]=="桥梁":
+			var p=chart(s.point(i))
+			box(p.x-4,p.y-14,8,28,gold,ink)
+	for k in g.selected:
+		if not s.armies.has(k):continue
+		var a=s.armies[k]
+		var p=chart(a.pos)
+		for step in a.path+a.voyage:
+			var q=chart(s.point(step))
+			draw_line(p,q,Color.WHITE,3,true)
+			p=q
+	for c in s.cities.values():
+		var p=chart(s.point(c.p))
+		draw_circle(p,5,gold)
+		var offset=Vector2(0,18 if c.p/s.w>=8 else -18)
+		if c.id in ["jp","xk"]:offset=Vector2(-54,0)
+		if c.id in ["ccp","jyp","wjp"]:offset=Vector2(52,4)
+		if c.id=="yp":offset=Vector2(-18,21)
+		tag(p+offset,c.title,team(c.side),1000+c.p)
+		if 1000+c.p in g.labels:
+			var rect=g.labels[1000+c.p]
+			draw_line(p,p.clamp(rect.position,rect.end),gold,1.5,true)
+	for a in s.armies.values():
+		var p=chart(g.location(a))
+		draw_circle(p,9,gold if a.id in g.selected else white)
+		draw_circle(p,6,team(a.side))
+	if g.selected and g.selected[0] in s.armies:
+		var unit=s.armies[g.selected[0]]
+		if unit.p in s.cities and not unit.voyage:
+			for q in s.destinations(unit.p):
+				if 1000+q in g.labels:draw_rect(g.labels[1000+q].grow(2),Color("93ffff"),false,2.)
+	box(387,602,666,40)
+	center(720,610,"左键定位    ·    右键行军    ·    金色驿道    ·    青色航线    ·    M 返回",17,gold)

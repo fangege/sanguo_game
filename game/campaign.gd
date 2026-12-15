@@ -1,8 +1,8 @@
 extends RefCounted
 const STEP=18.0
 const DZ=15.588457
-var save_path="user://test25.save" if "--test" in OS.get_cmdline_user_args() else "user://campaign25.save"
-var map=JSON.parse_string(FileAccess.get_file_as_string("res://data/bashu.json"))
+var save_path="user://test26.save" if "--test" in OS.get_cmdline_user_args() else "user://campaign26.save"
+var map=JSON.parse_string(FileAccess.get_file_as_string("res://data/world.json"))
 var cfg=JSON.parse_string(FileAccess.get_file_as_string("res://data/campaign.json"))
 var rows=map.grid.rows
 var w=rows[0].length()
@@ -50,13 +50,13 @@ func reset():
 	cities={}
 	armies={}
 	heroes={}
-	state={day=0,clock=0.0,gold=int(cfg.initial.gold),food=int(cfg.initial.food),next=0,cities=cities,armies=armies,heroes=heroes,log=[],ends="",serial=25,buildings={},ready=cfg.initial.unrecruited.duplicate(),weather="晴",fallen=[]}
+	state={day=0,clock=0.0,gold=int(cfg.initial.gold),food=int(cfg.initial.food),next=0,cities=cities,armies=armies,heroes=heroes,log=[],ends="",serial=26,buildings={},ready=cfg.initial.unrecruited.duplicate(),weather="晴",fallen=[]}
 	for site in map.sites:
 		var i=idx(site.at)
 		var lv=int(cfg.levels.get(site.id,1))
 		var side=map.strategy.owners.get(site.id,"shu")
 		var gov=cfg.captains[site.id]
-		cities[i]={id=site.id,p=i,title=site.name,type=site.type,side=side,level=lv,guard=int(cfg.garrison[site.id]),pop=8000*lv,trade=22+lv*8,farm=30+lv*7,order=85,wall=30+lv*10,gov=gov,pool=[gov],captives=[],built=[],ships=0}
+		cities[i]={id=site.id,p=i,title=site.name,type=site.type,side=side,level=lv,guard=int(cfg.garrison[site.id]),pop=8000*lv,trade=22+lv*8,farm=30+lv*7,order=85,wall=30+lv*10,gov=gov,pool=[gov],captives=[],built=[],ships=int(cfg.get("ships",{}).get(site.id,0))}
 		officer(gov)
 	for name in cfg.initial.reserve:
 		if not cities[home()].pool.has(name):cities[home()].pool.append(name)
@@ -69,7 +69,7 @@ func reset():
 	for item in cfg.facilities:state.buildings[idx([item[1],item[2]])]=item[0]
 	event={}
 	revision+=1
-	msg("左键或框选部队，右键行军。点击汉中可招募、征兵和出征。")
+	msg("M 全图定位    ·    F 前往夏口港    ·    Home 返回汉中")
 func home():return idx(map.sites.filter(func(s):return s.id=="hz")[0].at)
 func officer(n):
 	if heroes.has(n):return
@@ -377,7 +377,7 @@ func retreat():
 	if event.get("kind")!="提示":return
 	var a=armies[event.id]
 	if event.get("landing",false):
-		var course=ferry(a.port)
+		var course=a.outbound.duplicate()
 		course.reverse()
 		course.pop_front()
 		course.append(a.port)
@@ -453,7 +453,7 @@ func resolve():
 	elif a.men==0:armies.erase(a.id)
 	if e.get("landing",false):
 		if not win and a.men>0:
-			var course=ferry(a.port)
+			var course=a.outbound.duplicate()
 			course.reverse()
 			course.pop_front()
 			course.append(a.port)
@@ -465,10 +465,17 @@ func resolve():
 	msg(("攻克" if win else "失利于")+e.title)
 	if cities.values().filter(func(c):return c.side=="wei" and c.id in cfg.goals).size()==cfg.goals.size():state.ends="蜀道已通 · 大捷"
 	if not armies.values().any(func(x):return x.side=="wei") and not cities.values().any(func(c):return c.side=="wei" and (c.pool.size() or c.captives.size() or state.ready.size())):state.ends="军势已尽"
-func ferry(p):
+func destinations(p):
+	var result=[]
+	for f in map.walk.ferries:
+		if cities[p].id in f.ports:
+			for c in cities.values():
+				if c.id in f.ports and c.p!=p:result.append(c.p)
+	return result
+func ferry(p,dest=-1):
 	if not cities.has(p):return []
 	for f in map.walk.ferries:
-		if cities[p].id not in f.ports:continue
+		if cities[p].id not in f.ports or (dest>=0 and (dest==p or cities[dest].id not in f.ports)):continue
 		var via=[]
 		var end=f.ports[1]
 		for q in f.via:via.append(idx(q))
@@ -480,25 +487,42 @@ func ferry(p):
 				via.append(c.p)
 				return via
 	return []
-func port_action(c,key,selection):
+func travel(selection,p,append=false,mode="行军",target=-1):
+	if not selection:
+		msg("请先左键选择我军")
+		return false
+	if p in cities and cities[p].type=="port" and mode=="入城":mode="行军"
+	if not append and target<0 and p in cities and cities[p].type=="port":
+		for uid in selection.duplicate():
+			if uid not in armies:continue
+			var origin=armies[uid].p
+			if origin in cities and cities[origin].side=="wei" and p in destinations(origin):
+				return port_action(cities[origin],"启航",selection,p)
+	for uid in selection.duplicate():
+		if uid in armies and uid!=target:command(armies[uid],p,append,mode,target)
+	return false
+func port_action(c,key,selection,dest=-1):
 	if c.type!="port" or c.side!="wei":return false
 	if key=="造船":
 		if not pay(450):return false
 		c.ships+=1
 		msg("渡船已备妥")
 		return true
-	var route=ferry(c.p)
+	var route=ferry(c.p,dest)
 	if not route or not c.ships:
 		msg("请先在港口造船")
 		return false
-	for uid in selection:
+	for uid in selection.duplicate():
 		if not armies.has(uid):continue
 		var a=armies[uid]
-		if a.p==c.p and a.side=="wei" and not a.voyage and not a.retreat:
+		if a.p==c.p and a.side=="wei" and not a.voyage and not a.retreat and a.pos.distance_to(point(c.p))<.1:
 			stop(a)
 			a.port=c.p
+			a.outbound=route.duplicate()
 			a.voyage=route
 			a.mode="渡江"
+			selection.erase(uid)
+			selection.push_front(uid)
 			c.ships-=1
 			msg("启航前往"+cities[route.back()].title)
 			return true
@@ -517,7 +541,7 @@ func load_game():
 	var f=FileAccess.open(save_path,FileAccess.READ)
 	if not f:return false
 	var s=f.get_var(false)
-	if not s is Dictionary or s.get("serial")!=25:return false
+	if not s is Dictionary or s.get("serial")!=26:return false
 	for key in state:
 		if str(key).begins_with("used"):continue
 		if not s.has(key) or typeof(s[key])!=typeof(state[key]):return false

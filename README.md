@@ -1,9 +1,10 @@
-# 三国乱世 · 剑门入蜀 M2.5.1
+# 三国乱世 · 长江东行 M2.6
 
 全图模式下点击右下角「返回」、按 M 或 Esc、向上滚动滚轮均可恢复进入前的镜头。点击小地图可回到局部视角并定位。
 
-Godot 4.7.2 单机三维即时策略原型，使用 OpenGL 兼容渲染。当前可玩剧本为巴蜀。点击汉中管理城市，调集武将出征，夺取剑门关、梓潼和成都。
+Godot 4.7.2 单机三维即时策略原型，使用 OpenGL 兼容渲染。当前地图覆盖巴蜀、荆州、江淮和江东。按 F 从夏口港出征，按 M 右键庐江港体验渡运。点击汉中管理城市，调集武将出征，夺取剑门关、梓潼和成都。
 
+- [M2.6 地图与交通](docs/M2.6-长江东行.md)
 - [试玩操作](试玩说明.txt)
 - [城市、部队、战斗与渡运规则](docs/M2.5-主地图.md)
 - [M2.1 历史规则](docs/M2.1-主将与遭遇战.md)
@@ -12,21 +13,21 @@ Godot 4.7.2 单机三维即时策略原型，使用 OpenGL 兼容渲染。当前
 
 ## 运行与构建
 
-使用 Godot 4.7.2 导入项目根目录，按 F5 即可运行。Windows 独立导出需要安装同版本 Windows x86_64 模板。使用编辑器的 Win64 预设或在 Linux 上执行下列命令。构建和测试无需外部素材下载。
+首次运行先用 Python 3 安装 numpy、scipy、Pillow、fonttools，并安装 Noto Serif CJK 字体。在项目根目录执行 python3 tools/terrain.py 生成高度文件和底图，再执行 python3 tools/font.py 生成字体子集。使用构建脚本时会自动完成这两步，非默认字体路径可用 CJK_FONT 指定。再使用 Godot 4.7.2 导入项目根目录，按 F5 即可运行。Windows 独立导出需要安装同版本 Windows x86_64 模板。使用编辑器的 Win64 预设或在 Linux 上执行下列命令。构建和测试无需外部素材下载。
 
 ```sh
-bash tools/build25.sh
+bash tools/build26.sh
 ```
 
-输出为 build/SanGuo-M2.5.1.exe。脚本在导出前运行回归测试。单独运行测试可执行 godot --headless -- --test，演示可执行 godot -- --demo。Preview 预设只用于渲染验证。发布包为 Windows x64，包含 Godot、字体和第三方许可信息。
+输出为 build/SanGuo-M2.6.exe。脚本在导出前运行回归测试。单独运行测试可执行 godot --headless -- --test，演示可执行 godot -- --demo。Preview 预设只用于渲染验证。发布包为 Windows x64，包含 Godot、字体和第三方许可信息。
 
 ## 工程结构
 
 - game/campaign.gd 管理时间、寻路、城市、武将、遭遇及独立存档。
 - game/main.gd 与 game/hud.gd 管理输入、镜头、界面与回放。
 - game/valley.gd、life.gd、mount.gd 和着色器负责地形、实例化建筑、环境及骨骼动画。
-- data/bashu.json 为共用区域地图。data/campaign.json 为 M2.5 兵力、武将、设施和经济配置。调整地貌后以 Python 3、NumPy、SciPy 和 Pillow 运行 python tools/terrain.py 重建高度与底图。目前曲线河道及地形尺寸针对巴蜀区域。增加新字时，使用 FontTools 执行 python tools/font.py /path/to/NotoSerifCJK-Regular.ttc，重新生成简体中文字体子集。
-- 早期的 src/、data/scenario.json 和 tools/build.py 保留给 M2.1 回溯，不参与当前游戏构建。M2.5 存档独立。
+- data/world.json 为共用区域地图。data/campaign.json 为 M2.6 兵力、武将、设施和经济配置。调整地貌后以 Python 3、NumPy、SciPy 和 Pillow 运行 python tools/terrain.py 重建高度与底图。目前曲线河道及地形尺寸针对长江区域。增加新字时，使用 FontTools 执行 python tools/font.py /path/to/NotoSerifCJK-Regular.ttc，重新生成简体中文字体子集。
+- 早期的 src/、data/scenario.json 和 tools/build.py 保留给 M2.1 回溯，不参与当前游戏构建。M2.6 存档独立。
 
 ## 素材与许可
 

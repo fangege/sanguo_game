@@ -14,6 +14,7 @@ var pause=false
 var t=0.0
 var selected=[0]
 var panel=""
+var berth=0
 var city_id=-1
 var draft=[]
 var troops=1000
@@ -64,7 +65,7 @@ func location(a):
 func camera(dt):
 	selected=selected.filter(func(i):return i in sim.armies)
 	if follow and selected:focus=location(sim.armies[selected[0]])
-	focus=focus.clamp(Vector2(-1,-1),Vector2(370,235))
+	focus=focus.clamp(Vector2(-1,-1),Vector2(819,312))
 	smooth=smooth.lerp(focus,1-exp(-dt*9))
 	distance=lerpf(distance,zoom,1-exp(-dt*11))
 	var p=world.at(smooth)+Vector3.UP*2
@@ -103,6 +104,7 @@ func pick(pos):
 	return -1
 func open_city(k):
 	city_id=k
+	berth=0
 	panel="城池"
 	draft=[]
 	troops=mini(1000,sim.cities[k].guard)
@@ -149,8 +151,7 @@ func order(pos,shift=false,merge=false):
 		mode="追击" if b.side!="wei" else "合并" if merge else "跟随"
 	elif p in sim.cities:mode="入城" if not sim.hostile(p) else "攻城"
 	if p<0:return
-	for k in selected.duplicate():
-		if k!=target and k in sim.armies:sim.command(sim.armies[k],p,shift,mode,target)
+	if sim.travel(selected,p,shift,mode,target):follow=true
 func leave_map():
 	if before_map.is_empty():return
 	focus=before_map.focus
@@ -163,6 +164,8 @@ func toggle_map():
 	if not before_map.is_empty():
 		leave_map()
 		return
+	hidden=false
+	drag=null
 	before_map={focus=focus,zoom=zoom,yaw=yaw,pitch=pitch,tracked=selected[0] if follow and selected else -1}
 	focus=Vector2(184,135)
 	zoom=422
@@ -173,7 +176,7 @@ func zoom_in(factor):
 	if before_map:
 		if factor<1:leave_map()
 		return
-	zoom=clampf(zoom*factor,12,422)
+	zoom=clampf(zoom*factor,12,145)
 func slide(v):
 	follow=false
 	focus+=v.rotated(-yaw)
@@ -197,14 +200,14 @@ func _input(e):
 			KEY_F1:panel="帮助"
 			KEY_F5:action("保存")
 			KEY_F9:action("读取")
-			KEY_H:hidden=not hidden
+			KEY_H:leave_map();hidden=not hidden
 			KEY_S:action("停止")
 			KEY_TAB:page=0;panel="武将"
-			KEY_F:leave_map();focus=Vector2(275,125);zoom=52;follow=false
+			KEY_F:leave_map();focus=sim.point(sim.idx([23,7]));zoom=52;follow=false
 			KEY_HOME:leave_map();focus=sim.point(sim.home());zoom=52;follow=false
 			KEY_M:action("全图")
 			KEY_R:panel="重开"
-	if e is InputEventMouseMotion and middle and panel=="" and not sim.event:
+	if e is InputEventMouseMotion and middle and not before_map and panel=="" and not sim.event:
 		if e.shift_pressed:
 			yaw-=e.relative.x*.006
 			pitch=clampf(pitch+e.relative.y*.004,.34,1.5)
@@ -231,13 +234,31 @@ func _input(e):
 				return
 	if panel!="" or sim.event or sim.state.ends!="":return
 	if not hidden and hud.mapbox.has_point(mouse):
-		var pos=(mouse-hud.mapbox.position)/hud.mapbox.size*Vector2(388,253)-Vector2(8,9)
+		var pos=(mouse-hud.mapbox.position)/hud.mapbox.size*hud.extent-hud.margin
 		if e.button_index==MOUSE_BUTTON_LEFT:leave_map();focus=pos;follow=false
 		elif e.button_index==MOUSE_BUTTON_RIGHT:
-			for k in selected:
-				if k in sim.armies:sim.command(sim.armies[k],sim.nearest(pos),e.shift_pressed)
+			if sim.travel(selected,sim.nearest(pos),e.shift_pressed):leave_map();follow=true
 		return
-	if not hidden and (mouse.y<64 or mouse.y>668):return
+	if not hidden and (mouse.y<64 or mouse.y>655):return
+	if before_map and not hidden and hud.atlas.has_point(mouse):
+		var target=sim.nearest((mouse-hud.atlas.position)/hud.atlas.size*hud.extent-hud.margin)
+		for id in labels:
+			if labels[id].has_point(mouse):
+				target=id-1000 if id>=1000 else sim.armies[id].p
+				break
+		if e.button_index==MOUSE_BUTTON_LEFT:
+			leave_map()
+			follow=false
+			focus=sim.point(target)
+			smooth=focus
+			distance=zoom
+			labels={}
+			return
+		if e.button_index==MOUSE_BUTTON_RIGHT:
+			if sim.travel(selected,target,e.shift_pressed,"攻城" if sim.hostile(target) else "行军"):
+				leave_map()
+				follow=true
+			return
 	match e.button_index:
 		MOUSE_BUTTON_WHEEL_UP:zoom_in(.83)
 		MOUSE_BUTTON_WHEEL_DOWN:zoom_in(1.21)
@@ -320,10 +341,11 @@ func action(key):
 					sim.stop(a)
 					if key=="驻扎":a.camp=true;a.mode="扎营"
 		"造船","启航":
-			if sim.port_action(c,key,selected) and key=="启航":
+			if sim.port_action(c,key,selected,sim.destinations(c.p)[berth]) and key=="启航":
 				leave_map()
 				panel=""
 				follow=true
+		"换港":berth=(berth+1)%sim.destinations(c.p).size()
 		"任命":
 			if chosen in c.pool:c.gov=chosen;sim.msg(chosen+"出任太守")
 			else:sim.msg("请先点击一名城内武将")
@@ -372,7 +394,7 @@ func _process(dt):
 			replay()
 	if panel=="" and not sim.event and not sim.state.ends:
 		if not pause and demo<0:sim.run(minf(.2,dt)*speed)
-		if not middle and demo<0 and drag==null:
+		if not before_map and not middle and demo<0 and drag==null:
 			var v=Input.get_vector("ui_left","ui_right","ui_up","ui_down")
 			if get_window().has_focus() and mouse.x>0 and mouse.y>0 and mouse.x<1440 and mouse.y<810:
 				v+=Vector2(int(mouse.x>1434)-int(mouse.x<6),int(mouse.y>804)-int(mouse.y<6))
@@ -389,53 +411,40 @@ func replay():
 	if f==0:
 		sim.rng.seed=2
 		sim.timer=0
-	if f==10:open_city(sim.home())
-	if f==16:action("征兵")
-	if f==23:action("招募")
-	if f==30:action("建设")
-	if f==36:action("市集")
-	if f==44:action("出征")
-	if f==49:action("将/陈泰")
-	if f==52:action("将/邓艾")
-	if f==55:action("兵种")
-	if f==58:action("兵种")
-	if f==65:action("确认出征")
-	if f==70:
-		sim.command(sim.armies[4],sim.idx([7,1]))
-		zoom=31
-		follow=true
-	if f>=70 and f<95:
-		if not sim.event:sim.run(.1)
-		yaw+=.017
-	if f==95:
-		if sim.event:sim.retreat()
-		follow=false
-		focus=Vector2(140,23)
-		zoom=53
-		yaw=3.3
-		selected=[0]
-	if f==103:
-		sim.command(sim.armies[0],sim.armies[2].p)
-		sim.run(.01)
-	if f==119:action("自动战斗")
-	if f==139:
-		action("返回地图")
-		focus=Vector2(276,125)
-		zoom=46
-		pitch=.58
-		yaw=1.3
+	if f==6:toggle_map()
+	if f==15:
+		leave_map()
+		focus=sim.point(sim.idx([23,7]))
+		smooth=focus
+		distance=48
+		zoom=48
+		yaw=.5
+		pitch=.68
+	if f==22:open_city(sim.idx([23,7]))
+	if f==26:action("换港")
+	if f==30:action("出征")
+	if f==33:action("将/曹休")
+	if f==36:action("加兵")
+	if f==39:action("确认出征")
+	if f==42:toggle_map()
+	
+	if f==49:
+		leave_map()
+		follow=sim.travel(selected,sim.idx([30,7]))
 		smooth=focus
 		distance=zoom
-	if f>=139 and f<165:yaw+=.018
-	if f==165:action("全图")
-	if f>=187:
+	if f>=49:
+		sim.run(.39)
+		yaw+=.032
+		zoom=32
+	if f>=80:
 		demo=-1
 		return
 	demo+=1
 func record():
 	if demo<=0:return
 	var img=get_viewport().get_texture().get_image()
-	print("M25FRAME|",demo,"|",Marshalls.raw_to_base64(img.save_jpg_to_buffer(.9)))
+	print("M26FRAME|",demo,"|",Marshalls.raw_to_base64(img.save_jpg_to_buffer(.9)))
 
 func selftest():
 	preload("res://game/test.gd").new().run(self)

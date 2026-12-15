@@ -1,6 +1,6 @@
 extends Node3D
 var sim
-var height=FileAccess.get_file_as_bytes("res://data/height.bin").to_float32_array()
+var height=FileAccess.get_file_as_bytes("res://data/height26.bin").to_float32_array()
 var sun=DirectionalLight3D.new()
 var env=Environment.new()
 var towns=Node3D.new()
@@ -15,12 +15,12 @@ var weather
 var hulls=[]
 var wind
 func ground(p):
-	var v=(p*(82.0/18)+Vector2(67,67))/5
-	v=v.clamp(Vector2.ZERO,Vector2(379,255))
-	var x=clampi(int(v.x),0,378)
-	var y=clampi(int(v.y),0,254)
-	var a=x+y*380
-	return lerpf(lerpf(height[a],height[a+1],v.x-x),lerpf(height[a+380],height[a+381],v.x-x),v.y-y)*.21951
+	var v=(p*(82.0/18)+Vector2(67,67))/8
+	v=v.clamp(Vector2.ZERO,Vector2(479,223))
+	var x=clampi(int(v.x),0,478)
+	var y=clampi(int(v.y),0,222)
+	var a=x+y*480
+	return lerpf(lerpf(height[a],height[a+1],v.x-x),lerpf(height[a+480],height[a+481],v.x-x),v.y-y)*.21951
 func at(p):
 	return Vector3(p.x,ground(p),p.y)
 func place(i):return at(sim.point(i))
@@ -31,14 +31,14 @@ func land():
 	var uvs=PackedVector2Array()
 	var indices=PackedInt32Array()
 	var normals=PackedVector3Array()
-	for j in 256:
-		for i in 380:
-			var k=j*380+i
-			var p=(Vector2(i,j)*5-Vector2(67,67))*.2195122
+	for j in 224:
+		for i in 480:
+			var k=j*480+i
+			var p=(Vector2(i,j)*8-Vector2(67,67))*.2195122
 			vertices.push_back(Vector3(p.x,height[k]*.21951,p.y))
-			uvs.push_back(Vector2(i/380.,j/256.))
-			normals.push_back(Vector3(height[maxi(k-1,0)]-height[mini(k+1,height.size()-1)],10,height[maxi(k-380,0)]-height[mini(k+380,height.size()-1)]).normalized())
-			if i<379 and j<255:indices.append_array([k,k+1,k+380,k+1,k+381,k+380])
+			uvs.push_back(Vector2(i/480.,j/224.))
+			normals.push_back(Vector3(height[maxi(k-1,0)]-height[mini(k+1,height.size()-1)],10,height[maxi(k-480,0)]-height[mini(k+480,height.size()-1)]).normalized())
+			if i<479 and j<223:indices.append_array([k,k+1,k+480,k+1,k+481,k+480])
 	arrays[Mesh.ARRAY_VERTEX]=vertices
 	arrays[Mesh.ARRAY_NORMAL]=normals
 	arrays[Mesh.ARRAY_TEX_UV]=uvs
@@ -54,11 +54,11 @@ func land():
 	add_child(node)
 	var water=MeshInstance3D.new()
 	var plane=PlaneMesh.new()
-	plane.size=Vector2(157,34)
+	plane.size=Vector2(610,34)
 	plane.subdivide_depth=65
-	plane.subdivide_width=170
+	plane.subdivide_width=640
 	water.mesh=plane
-	water.position=Vector3(308,-.09,124.7)
+	water.position=Vector3(535,-.09,124.7)
 	var m=ShaderMaterial.new()
 	m.shader=load("res://game/water.gdshader")
 	water.material_override=m
@@ -99,9 +99,37 @@ func flush(parent):
 		mi.multimesh=mm
 		parent.add_child(mi)
 	batches.clear()
-func forests():
-	rng.seed=319
-	for i in sim.cells.size():
+const CHUNK=96
+var zones={}
+var active={}
+var last_zone=Vector2i(-999,-999)
+var detailed=false
+func chunk(p):
+	return Vector2i(floori(p.x/CHUNK),floori(p.y/CHUNK))
+func stream():
+	var center=chunk(get_parent().smooth)
+	var near_view=get_parent().distance<150
+	if center==last_zone and near_view==detailed and rev==sim.revision:return
+	last_zone=center
+	detailed=near_view
+	for key in active.keys():
+		if not detailed or rev!=sim.revision or abs(key.x-center.x)>2 or abs(key.y-center.y)>2:
+			active[key].free()
+			active.erase(key)
+	rev=sim.revision
+	if not detailed:return
+	for key in zones:
+		if active.has(key) or abs(key.x-center.x)>2 or abs(key.y-center.y)>2:continue
+		var group=Node3D.new()
+		active[key]=group
+		towns.add_child(group)
+		for i in zones[key]:
+			if i in sim.cities:build_city(sim.cities[i])
+			if i in sim.state.buildings:facility(place(i),sim.state.buildings[i])
+		forests(key,group)
+func forests(key,group):
+	rng.seed=319+key.x+key.y*100
+	for i in zones[key]:
 		var t=sim.cells[i]
 		if t=="~":continue
 		var a=sim.point(i)
@@ -125,7 +153,7 @@ func forests():
 			for u in 4:
 				var w=2.54-u*.39
 				part(p+Vector3.UP*(1.52+.56*u)*f,Vector3(w,2.24-u*.16,w)*f,["1f4a33","305b34","466c36","5c7a3b","92843b"][(i+j+0)%5],"leaf",j+u)
-	flush(self)
+	flush(group)
 func house(p,s,stories,side):
 	var tint=sim.map.strategy.factions.get(side,"#897352")
 	for i in stories:
@@ -183,19 +211,15 @@ func facility(p,t):
 		_:
 			house(p,.8,1,"wei")
 			if t=="兵营" or t=="营寨":house(p+Vector3(2,0,2),.55,1,"wei")
-func rebuild():
-	for n in towns.get_children():n.free()
-	for c in sim.cities.values():build_city(c)
-	for i in sim.state.buildings:facility(place(i),sim.state.buildings[i])
-	flush(towns)
-	rev=sim.revision
 func build(s):
 	sim=s
 	add_child(towns)
 	add_child(moving)
 	land()
-	forests()
-	rebuild()
+	for i in sim.cells.size():
+		var key=chunk(sim.point(i))
+		if not zones.has(key):zones[key]=[]
+		zones[key].append(i)
 	add_child(sun)
 	sun.rotation_degrees=Vector3(-54,-38,0)
 	sun.light_color=Color("ffe5bb")
@@ -215,7 +239,7 @@ func build(s):
 	add_child(life)
 	life.start(self)
 func update(t,eye):
-	if rev!=sim.revision:rebuild()
+	stream()
 	var light=sin((sim.state.day+sim.state.clock/sim.cfg.initial.daySeconds)*.785+1.2)
 	life.step(t)
 	sun.light_color=Color("9caede").lerp(Color("ffefd1"),(light+1)*.5)

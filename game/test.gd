@@ -3,7 +3,7 @@ func run(g):
 	var s=g.sim
 	var home=s.home()
 	var h=s.cities[home]
-	assert(s.armies.size()==4 and s.cities.size()==11)
+	assert(s.armies.size()==4 and s.cities.size()==33)
 	assert(s.legal(home) and not s.legal(0))
 	assert(g.world.mounts[0].get_child_count()==3)
 	var pier=s.cities[s.idx([13,8])]
@@ -105,4 +105,4 @@ func run(g):
 			victories+=1
 			print("Campaign win ",k)
 	assert(victories>0)
-	print("PASS M2.5 squads, city, economy, routing, save/load, retreat, 80 battles, campaign wins ",victories)
+	print("PASS M2.6 squads, city, economy, routing, save/load, retreat, 80 battles, campaign wins ",victories)

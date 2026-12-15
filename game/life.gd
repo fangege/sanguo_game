@@ -41,13 +41,29 @@ func start(w):
 		shape(n,Vector3.UP*1.07,Vector3.ONE*.39,"b68251",true)
 		shape(n,Vector3.UP*1.3,Vector3(.78,.24,.78),"e7c778",true)
 		folk.append([n,w.sim.point(i),i])
-	for j in 3:
+	for j in 8:
 		var n=Node3D.new()
 		add_child(n)
 		shape(n,Vector3.ZERO,Vector3(1.8,.93,5.4),"713e27",true)
 		shape(n,Vector3(0,.48,0),Vector3(1.45,.15,4.26),"ad7142")
-		shape(n,Vector3(0,1.79,0),Vector3(.095,3.3,.095),"402821")
-		shape(n,Vector3(0,2.32,-.2),Vector3(1.79,1.98,.12),"e8ceb0").rotation.x=-.19
+		for side in [-1,1]:
+			shape(n,Vector3(.74*side,.56,0),Vector3(.09,.33,4.21),"733524")
+			shape(n,Vector3(.74*side,.76,0),Vector3(.12,.05,4.22),"d2a04c")
+			for k in 6:
+				shape(n,Vector3(.78*side,.62,k*.72-1.8),Vector3(.09,.41,.07),"522b1a")
+			shape(n,Vector3(.39*side,1.22,-1.38),Vector3(.94,.12,1.37),"384452").rotation.z=-side*.28
+		shape(n,Vector3(0,.88,-1.38),Vector3(1.32,.65,1.13),"944023")
+		for j2 in 3:
+			for side in [-1,1]:
+				shape(n,Vector3(.67*side,.93,-1.72+j2*.34),Vector3(.04,.27,.22),"ffd589")
+		shape(n,Vector3(0,2.13,.32),Vector3(.095,3.91,.095),"402821")
+		for k in 7:
+			var span=2.16-.055*k
+			var v=Vector3(.04*k,1.51+k*.318,.4+.23*sin(k*.5))
+			shape(n,v,Vector3(span,.325,.055),"f4ddab" if j%2==0 else "b45432")
+			shape(n,v+Vector3.UP*.15,Vector3(span+.09,.04,.08),"603322")
+		shape(n,Vector3(-.42,3.92,.32),Vector3(.84,.25,.04),"99351c")
+		shape(n,Vector3(0,.68,2.15),Vector3(1.32,.25,.68),"804126").rotation.x=-.32
 		ships.append(n)
 	for j in 12:
 		var n=Node3D.new()
@@ -75,7 +91,7 @@ func step(t):
 		else:p+=Vector2(sin(t*.52+f[2])*3,2.3)
 		f[0].position=world.at(p)+Vector3.UP*absf(sin(t*5))*.095
 	for j in ships.size():
-		var x=247+j*38+sin(t*.19+j)*13
+		var x=[270,307,372,408,501,551,642,761][j]+sin(t*.19+j)*10
 		ships[j].position=Vector3(x,.17+.08*sin(t*3+j),124.6+sin(x*.155+2.28)*2)
 		ships[j].rotation.y=PI*.5*signf(cos(t*.19+j))
 	for j in birds.size():
