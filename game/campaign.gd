@@ -100,7 +100,7 @@ func reset(side="wei"):
 	for item in cfg.facilities:state.buildings[idx([item[1],item[2]])]=item[0]
 	event={}
 	revision+=1
-	msg("左键选队，右键下令    ·    M 军略    ·    G 天下    ·    T 战局")
+	msg("空格切换待命队伍    ·    右键规划路线    ·    回车结束回合")
 func home():
 	var p=by_id[cfg.starts[player].capital]
 	if cities[p].side==player:return p
@@ -190,7 +190,7 @@ func command(a,p,append=false,mode="行军",target=-1):
 	a.target=target
 	a.mode=mode
 	if p==a.p and a.pos.distance_to(point(p))>.1:a.path=[p]
-	if p==a.p and hostile(p):contact(a,p)
+	if p==a.p and hostile(p):a.path=[p]
 	elif a.path.is_empty():arrive(a)
 	return true
 func arrive(a):
@@ -262,7 +262,7 @@ func run(dt):
 			if a.p!=to and (a.path.is_empty() or a.path.back()!=to):a.path=path(a.p,to)
 		if a.path.is_empty():continue
 		var n=a.path.front()
-		if hostile(n) and not a.retreat and n in links[a.p]:
+		if hostile(n) and not a.retreat and (n==a.p or n in links[a.p]):
 			contact(a,n)
 			break
 		var diff=point(n)-a.pos
@@ -596,7 +596,7 @@ func load_game():
 	var s=f.get_var(false)
 	if not s is Dictionary or s.get("serial")!=30:return false
 	for key in state:
-		if str(key).begins_with("used"):continue
+		if key=="last_reports" or str(key).begins_with("used"):continue
 		if not s.has(key) or typeof(s[key])!=typeof(state[key]):return false
 	if s.get("player","") not in cfg.starts:return false
 	if not s.has("seed_state") or s.cities.size()!=cities.size():return false

@@ -9,8 +9,8 @@ var zoom=61.0
 var distance=61.0
 var yaw=0.0
 var pitch=.84
-var speed=1
-var pause=false
+const Turns=preload("res://game/turns.gd")
+var turns=Turns.new()
 var t=0.0
 var selected=[0]
 var panel="选国"
@@ -71,8 +71,7 @@ func begin(side):
 	squad_page=0
 	selected=[0]
 	panel=""
-	pause=false
-	speed=1
+	turns=Turns.new()
 	focus=sim.point(sim.home())
 	smooth=focus
 	zoom=54
@@ -227,6 +226,14 @@ func slide(v):
 func _input(e):
 	if demo>=0:return
 	if e is InputEventMouse:mouse=e.position
+	if turns.active and not sim.event:
+		if e is InputEventKey and e.pressed and not e.echo:
+			if e.keycode==KEY_SPACE:turns.fast=not turns.fast
+			if e.keycode==KEY_ESCAPE:turns.until_day=sim.state.day+1
+		if e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT:
+			for btn in hud.buttons:
+				if btn[0].has_point(mouse) and btn[1] in ["快进","本轮停"]:action(btn[1]);return
+		return
 	if e is InputEventKey and e.pressed and not e.echo:
 		if sim.event:return
 		if panel=="选国":
@@ -244,10 +251,10 @@ func _input(e):
 			return
 		if panel!="" or sim.event:return
 		match e.keycode:
-			KEY_SPACE:pause=not pause
-			KEY_1:speed=1;pause=false
-			KEY_2:speed=2;pause=false
-			KEY_4:speed=4;pause=false
+			KEY_ENTER,KEY_KP_ENTER:turns.start(self,e.shift_pressed)
+			KEY_SPACE:turns.next(self)
+			KEY_J:turns.review(self)
+			KEY_X:action("前线")
 			KEY_F1:panel="帮助"
 			KEY_F5:action("保存")
 			KEY_F9:action("读取")
@@ -289,6 +296,7 @@ func _input(e):
 				action(btn[1])
 				return
 	if panel!="" or sim.event or sim.state.ends!="":return
+	if not hidden and not before_map and hud.orders.has_point(mouse):return
 	if not hidden and not before_map and e.button_index==MOUSE_BUTTON_LEFT and mouse.distance_to(Vector2(1387,123))<30:
 		yaw=0.0
 		return
@@ -330,7 +338,10 @@ func action(key):
 			"撤退":sim.retreat()
 			"自动战斗":sim.resolve()
 			"返回地图":
-				if sim.event.kind=="战报":sim.event={}
+				if sim.event.kind=="战报":
+					turns.remember(sim)
+					sim.event={}
+					if sim.state.ends:turns.active=false
 		return
 	var c=sim.cities.get(city_id)
 	if key=="换队":squad_page+=1;return
@@ -400,8 +411,15 @@ func action(key):
 		"收货城":receiver=(receiver+1)%owned().size()
 		"货物":cargo=(cargo+1)%sim.economy.rules.transport.amounts.size()
 		"派车":sim.economy.send(sim,c,owned()[receiver],cargo)
-		"暂停":pause=not pause
-		"1×","2×","4×":speed=int(key[0]);pause=false
+		"结束回合":turns.start(self)
+		"连行":turns.start(self,true)
+		"快进":turns.fast=not turns.fast
+		"本轮停":turns.until_day=sim.state.day+1
+		"待命队":turns.next(self)
+		"回看":turns.review(self)
+		"告急":
+			var targets=turns.threats(sim)
+			if targets:turns.focus_at(self,targets[(targets.find(sim.nearest(focus))+1)%targets.size()])
 		"关闭":panel=""
 		"重开","帮助","军报","武将","设施","建设","出征","城池","编制":panel=key
 		"重新出征":
@@ -411,7 +429,7 @@ func action(key):
 			panel="选国"
 			hidden=false
 			follow=false
-			pause=false
+			turns=Turns.new()
 		"切图":
 			if not before_map:toggle_map()
 			hud.national=not hud.national
@@ -419,9 +437,13 @@ func action(key):
 			labels={}
 		"全图":toggle_map()
 		"本营":leave_map();panel="";focus=sim.point(sim.home());zoom=52;pitch=.84;yaw=0.0;follow=false
-		"保存":sim.msg("已保存当前战役" if sim.save_game() else "无法写入存档")
+		"保存":
+			sim.state.last_reports=turns.reports.duplicate(true)
+			sim.msg("已保存当前战役" if sim.save_game() else "无法写入存档")
 		"读取":
 			if sim.load_game():
+				turns=Turns.new()
+				turns.reports=sim.state.get("last_reports",[]).duplicate(true)
 				leave_map()
 				follow=false
 				panel=""
@@ -511,8 +533,8 @@ func _process(dt):
 			demo_clock=0
 			replay()
 	if panel=="" and not sim.event and not sim.state.ends:
-		if not pause and demo<0:sim.run(minf(.2,dt)*speed)
-		if not before_map and not middle and demo<0 and drag==null:
+		if demo<0:turns.advance(self,dt)
+		if not turns.active and not before_map and not middle and demo<0 and drag==null:
 			var v=Input.get_vector("ui_left","ui_right","ui_up","ui_down")
 			if get_window().has_focus() and mouse.x>0 and mouse.y>0 and mouse.x<1440 and mouse.y<810:
 				v+=Vector2(int(mouse.x>1434)-int(mouse.x<6),int(mouse.y>804)-int(mouse.y<6))
@@ -526,33 +548,22 @@ func _process(dt):
 func replay():
 	var f=demo
 	t=f*.1
-	if f in [5,15,25]:
-		begin({5:"wei",15:"shu",25:"wu"}[f])
-		sim.rng.seed=30
-		selected=[]
-		hidden=true
-		zoom=25
-		distance=zoom
-		pitch=.55
-		yaw=.15
-	if f>=5 and f<35:yaw+=.044
-	if f==35:
-		hidden=false
+	if f==0:
+		begin("wei")
+		sim.rng.seed=228
+		sim.timer=0
+	if f==3:
+		action("前线")
+		sim.travel(selected,sim.nearest(focus),false,"攻城")
+	if f==6:turns.next(self)
+	if f==8:
+		action("驻扎")
 		selected=[0]
-		var dest=sim.by_id.xk
-		sim.command(sim.armies[0],dest)
-		follow=true
-		zoom=38
-		pitch=.73
-		yaw=0.
-	if f>=35 and f<49:sim.run(.24)
-	if f==49:
-		action("切图")
-	if f==57:action("切图")
-	if f==64:
-		leave_map()
-		panel="战局"
-	if f>=70:
+		turns.start(self)
+	if f==18 and sim.event.get("kind")=="提示":action("自动战斗")
+	if f==20 and sim.event.get("kind")=="战报":action("返回地图")
+	if f>=8 and f<23:turns.advance(self,.15)
+	if f>=23:
 		demo=-1
 		return
 	demo+=1

@@ -1,6 +1,7 @@
 extends Control
 var g
 var buttons=[]
+const orders=Rect2(16,80,226,235)
 var mapbox=Rect2(12,663,215,139)
 var font=load("res://art/text.otf")
 var faces=preload("res://art/faces.png")
@@ -58,6 +59,7 @@ func tag(p,v,color,id):
 	if p.y<78 or p.y>644 or p.x<0 or p.x>1440:return
 	var w=font.get_string_size(v,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x+26
 	var r=Rect2(p.x-w/2,p.y-15,w,30)
+	if r.intersects(orders):return
 	for j in 4:
 		var overlap=false
 		for b in g.labels.values():
@@ -113,10 +115,27 @@ func bars():
 	text(591,19,"金 %d    粮 %d"%s.economy.treasury(s),16,gold)
 	
 	button(859,11,136,"内政  B","郡府",jade)
-	button(1010,11,85,"继续" if g.pause else "暂停","暂停",red if g.pause else pale)
-	for j in 3:
-		var v=[1,2,4][j]
-		button(1106+62*j,11,55,str(v)+"×","",jade if v==g.speed else ink)
+	var turn=g.turns
+	if turn.active:
+		buttons=[]
+		button(1010,11,135,"常速" if turn.fast else "快进  空格","快进",jade)
+		button(1156,11,134,"本轮停  Esc","本轮停",red)
+		box(462,669,516,106)
+		center(720,681,"第 %d 回合    ·    各方行动中"%[day+1],23,gold)
+		draw_rect(Rect2(490,739,460,6),brass)
+		draw_rect(Rect2(490,739,460*clampf(1.-turn.remaining/s.cfg.initial.daySeconds,0.,1.),6),gold)
+		return
+	button(1007,11,117,"连行 5 轮","连行",pale)
+	button(1132,8,163,"结束回合  回车","结束回合",red,true,45)
+	var waiting=turn.pending(s).size()
+	var danger=turn.threats(s).size()
+	box(16,80,226,235)
+	text(31,90,"第 %d 回合   ·   规划"%(day+1),20,gold)
+	button(28,126,201,"待命部队  %d   空格"%waiting,"待命队",jade,waiting>0)
+	button(28,171,98,"告急 %d"%danger,"告急",red,danger>0)
+	button(131,171,98,"战报 %d  J"%turn.reports.size(),"回看",pale,not turn.reports.is_empty())
+	button(28,216,201,"定位可达敌城   X","前线",pale,not g.selected.is_empty())
+	center(129,270,turn.summary if turn.summary else "右键下令，回车推进",14,muted)
 	button(1307,11,110,"帮助  F1","帮助")
 	box(-1,655,1442,158)
 	mini_map()
@@ -126,6 +145,9 @@ func bars():
 		text(380,673,"   ".join(a.names),23,gold)
 		text(380,714,"%s    %d 兵    %s"%[a.kind,a.men,a.mode],18)
 		text(380,752,"士气 %d    粮草 %d    体力 %d"%[a.morale,a.grain,s.heroes[a.names[0]].energy],16,muted)
+		if a.path and g.selected.size()==1:
+			var goal=s.cities.get(a.path.back())
+			text(622,676,(goal.title if goal else "行军")+"  ·  余 %d 格"%a.path.size(),16,gold)
 		if g.selected.size()>1:text(694,676,"已选 %d 队"%g.selected.size(),18,gold)
 	else:
 		text(255,683,"三分归一",25,gold)
@@ -212,7 +234,10 @@ func dispatch():
 func meet():
 	var e=s.event
 	var result=e.kind=="战报"
-	window(("战报    ·    大捷" if e.win else "战报    ·    失利") if result else ("两军相遇" if e.f>=0 else "兵临城下"))
+	var site=s.cities.get(e.p)
+	var loc=site.title if site else "野外 %d，%d"%[e.p%s.w,int(e.p/s.w)]
+	var headline=("战报    ·    大捷" if e.win else "战报    ·    失利") if result else ("两军相遇" if e.f>=0 else "兵临城下")
+	window(headline+"    /    "+loc)
 	for i in 2:
 		var x=300+i*441
 		var ns=e.left if i==0 else e.right
@@ -228,7 +253,7 @@ func meet():
 		else:text(x+24,379,"兵力   %d"%total,24)
 	if result:
 		center(720,503,"兵力损失包括溃散人员。负伤武将可驻扎或入城休养。",18,muted)
-		button(606,573,228,"返回地图","",jade,true,51)
+		button(606,573,228,"继续结算" if g.turns.active and not s.state.ends else "返回地图","返回地图",jade,true,51)
 	else:
 		center(720,496,"预计胜率  %d%%     ·     接战后主将可能受伤、被俘或阵亡"%e.chance,20,gold)
 		button(318,567,243,"撤退","",pale,true,57)
@@ -258,7 +283,7 @@ func popup():
 			button(304,583,170,"返回城池","城池")
 		"帮助":
 			window("军令    ·    主地图操作")
-			var lines=["左键选择或拖框多选。双击跟随。右键地面行军，Shift 追加路径。","右键友军跟随，Ctrl + 右键合并。右键己城入驻，右键敌人接战。","F 定位本方起始港。出征后，按 M 右键直航目的港，消耗一艘船。","中键拖图，Shift + 中键旋转。滚轮缩放。方向键平移，Q E 旋转，W D 俯仰。","B 内政，C 成都，空格暂停，1 / 2 / 4 调速，S 停军，Tab 武将，H 隐藏界面。","左下小地图左键定位、右键下令。Home 本营，N 回正，M 全图，G 天下，R 重开。","T 战局与前线。占领全部据点统一天下，丢失全部据点败北。"]
+			var lines=["左键选择或拖框多选。双击跟随。右键地面行军，Shift 追加路径。","右键友军跟随，Ctrl + 右键合并。右键己城入驻，右键敌人接战。","F 定位本方起始港。出征后，按 M 右键直航目的港，消耗一艘船。","中键拖图，Shift + 中键旋转。滚轮缩放。方向键平移，Q E 旋转，W D 俯仰。","B 内政，C 成都，空格切待命队，回车结束回合，S 停军，Tab 武将，H 隐藏界面。","左下小地图左键定位、右键下令。Home 本营，N 回正，M 全图，G 天下，R 重开。","Shift + 回车连行至多五轮。行动中空格加速，Esc 本轮停。J 回看战报。"]
 			for i in lines.size():text(301,219+i*46,lines[i],18)
 			button(301,572,174,"F5  保存","保存")
 			button(494,572,174,"F9  读取","读取")
@@ -518,7 +543,9 @@ func overview():
 		draw_circle(Vector2(28+i*85,775),8,paper)
 		draw_circle(Vector2(28+i*85,775),6,pigment(side))
 		text(42+i*85,762,s.cfg.factions[side]+" "+str(s.total(side)),17,paper)
-	text(315,762,"左键定位    ·    右键行军    ·    T 战局    ·    G 切换军略与势力",17,paper)
+	text(288,762,"左键定位   ·   右键下令   ·   T 战局",17,paper)
+	button(633,753,205,"待命队伍 %d   空格"%g.turns.pending(s).size(),"待命队",jade,true,44)
+	button(860,753,210,"结束回合   回车","结束回合",red,true,44)
 	button(1096,753,154,"军略  G" if national else "天下  G","切图",pale,true,44)
 	button(1268,753,150,"返回  M","全图",jade,true,44)
 func province():

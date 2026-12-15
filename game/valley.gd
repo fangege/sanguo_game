@@ -376,4 +376,4 @@ func update(t,eye):
 			for mount in node.get_children():
 				var p=mount.global_position
 				mount.position.y=ground(Vector2(p.x,p.z))-node.position.y
-				mount.animate(t,not a.path.is_empty() and not get_parent().pause and not sim.event and not get_parent().panel)
+				mount.animate(t,not a.path.is_empty() and get_parent().turns.active and not sim.event and not get_parent().panel)

@@ -92,3 +92,70 @@ func run(g):
 				if not inst:inst=model.find_child("*",true,false) as MeshInstance3D
 				assert(inst and inst.mesh and inst.mesh.get_surface_count()>=10)
 		print("PASS external all capitals")
+func rounds(g):
+	g.begin("wei")
+	var s=g.sim
+	var turn=g.turns
+	await draw(g)
+	key(g,KEY_SPACE)
+	assert(g.selected==[1])
+	key(g,KEY_SPACE)
+	assert(g.selected==[0])
+	key(g,KEY_X)
+	assert(s.hostile(s.nearest(g.focus)))
+	var dest=s.by_id.n5
+	var a=s.armies[0]
+	assert(s.travel([0],dest))
+	var initial=a.pos
+	for j in 200:turn.advance(g,.2)
+	assert(s.state.day==0 and a.pos==initial and not s.state.ai_orders)
+	await draw(g)
+	click(g,Vector2(1210,27))
+	assert(turn.active)
+	key(g,KEY_S)
+	assert(a.path)
+	for i in 25:turn.advance(g,.2)
+	assert(not turn.active and s.state.day==1 and a.pos!=initial and a.path and g.selected==[1])
+	var still=a.pos
+	for j in 30:turn.advance(g,.2)
+	assert(a.pos==still)
+	key(g,KEY_F5)
+	key(g,KEY_F9)
+	assert(not g.turns.active and s.armies[0].path.back()==dest and s.state.day==1)
+	g.begin("wu")
+	turn=g.turns
+	g.selected=[0,1]
+	g.action("驻扎")
+	g.action("连行")
+	for j in 70:turn.advance(g,.2)
+	assert(s.state.day==5 and not turn.active and s.state.ai_orders>0)
+	g.begin("shu")
+	turn=g.turns
+	s.rng.seed=123
+	a=s.armies[0]
+	var city=s.cities.values().filter(func(c):return c.side!=s.player).front()
+	city.guard=0
+	a.p=s.links[city.p].filter(func(p):return s.legal(p)).front()
+	a.pos=s.point(a.p)
+	assert(s.command(a,city.p))
+	key(g,KEY_ENTER)
+	turn.advance(g,.2)
+	assert(s.event.kind=="提示" and g.focus==s.point(city.p))
+	await draw(g)
+	var hold=s.state.clock
+	turn.advance(g,.2)
+	assert(s.state.clock==hold)
+	g.action("自动战斗")
+	await draw(g)
+	g.action("返回地图")
+	for j in 20:turn.advance(g,.2)
+	assert(not turn.active and s.state.day==1 and turn.reports.size()==1)
+	key(g,KEY_F5)
+	key(g,KEY_F9)
+	key(g,KEY_J)
+	assert(g.focus==s.point(city.p))
+	g.begin("wei")
+	g.action("连行")
+	for j in 20:g.turns.advance(g,.2)
+	assert(s.state.day==1 and not g.turns.active)
+	print("PASS turns planning, routes, order lock, pending focus, AI, 5 turns, interrupt, report and save")

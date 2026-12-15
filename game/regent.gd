@@ -96,7 +96,7 @@ func siege(s,a,c):
 		s.msg(c.title+"守军击退"+source)
 	s.armies.erase(a.id)
 	if notice:
-		s.event={kind="战报",win=not won,own=own,other=other,left=defenders,right=attackers,lost=lost,kill=kill,title=source,ltext=c.title+("失守，守将撤离" if won else "守城成功"),rtext="进驻城池" if won else "残部撤回",defense=true}
+		s.event={kind="战报",win=not won,own=own,other=other,left=defenders,right=attackers,lost=lost,kill=kill,title=source,ltext=c.title+("失守，守将撤离" if won else "守城成功"),rtext="进驻城池" if won else "残部撤回",defense=true,p=c.p}
 	s.outcomes()
 
 func move(s,a,dt):
