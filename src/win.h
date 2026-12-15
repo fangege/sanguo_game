@@ -2,6 +2,7 @@
 typedef unsigned long long WP;
 typedef long long LP;
 typedef unsigned int D;
+extern D GetTickCount(void);
 typedef void *Handle;
 typedef struct {int x,y,r,b;} Rect;
 typedef struct {D size;int width,height;unsigned short planes,bits;D compression,bytes;int xd,yd;D used,important;} Header;
@@ -54,11 +55,13 @@ static LP windowProc(Handle hwnd,D msg,WP key,LP lp){
  if(msg==0x113){
   tick();T+=.04f;InvalidateRect(hwnd,0,0);return 0;
  }
+ if((modal||retTime)&&msg==0x100)return 0;
  if(msg==0x215){dragging=0;return 0;}
  if(msg>=0x200&&msg<=0x20a){
   int pt[2]={(short)lp,(short)(lp>>16)};
   if(msg==0x20a)ScreenToClient(hwnd,pt);
   mx=pt[0]*SW/cw;my=pt[1]*SH/ch;
+  if(modal||retTime){if(dragging){dragging=0;ReleaseCapture();}if(msg==0x201)left(mx,my);InvalidateRect(hwnd,0,0);return 0;}
   if(msg==0x201)left(mx,my);
   if(msg==0x204)right(mx,my);
   if(msg==0x207){dragging=1;dx=mx;dy=my;SetCapture(hwnd);}
@@ -72,7 +75,7 @@ static LP windowProc(Handle hwnd,D msg,WP key,LP lp){
   else if(key==27){if(showHelp)showHelp=0;else sel=-1;}
   else if(key==112)showHelp=!showHelp;
   else if(key=='R'){
-   if(game.result||MessageBoxW(hwnd,L"是否重新出征？未保存的进度会丢失。",L"剑门入蜀",0x124)==6)initialize();
+   if(game.result||MessageBoxW(hwnd,L"是否重新出征？未保存的进度会丢失。",L"剑门入蜀",0x124)==6){entropy=GetTickCount()|1;initialize();}
   }else if(!showHelp){
    if(key==116)store(1);
    if(key==120)store(0);
@@ -93,14 +96,15 @@ static LP windowProc(Handle hwnd,D msg,WP key,LP lp){
  dirty=1;InvalidateRect(hwnd,0,0);return 0;
 }
 void entry(void){
+ entropy=GetTickCount()|1;
  SetProcessDPIAware();initialize();Handle instance=GetModuleHandleW(0);
  D n=GetEnvironmentVariableW(L"LOCALAPPDATA",savename,440);
- if(n&&n<440){const Ch *suffix=L"\\SanGuoM2.save";while(*suffix)savename[n++]=*suffix++;savename[n]=0;}else savename[0]=0;
+ if(n&&n<440){const Ch *suffix=L"\\SanGuoM21.save";while(*suffix)savename[n++]=*suffix++;savename[n]=0;}else savename[0]=0;
  Class cls={35,windowProc,0,0,instance,0,LoadCursorW(0,(Ch*)32512),0,0,L"ShanheCampaign11"};
  if(!RegisterClassW(&cls)){ExitProcess(1);return;}
  int X=GetSystemMetrics(0),Y=GetSystemMetrics(1);
  int width=min(X-48,(Y-136)*SW/SH+16),height=(width-16)*SH/SW+39;
- Handle hwnd=CreateWindowExW(0,cls.name,L"三国乱世    ·    剑门入蜀     M2",0x00cf0000,(X-width)/2,(Y-height)/2-18,width,height,0,0,instance,0);
+ Handle hwnd=CreateWindowExW(0,cls.name,L"三国乱世    ·    剑门入蜀     M2.1",0x00cf0000,(X-width)/2,(Y-height)/2-18,width,height,0,0,instance,0);
  if(!hwnd){ExitProcess(2);return;}
  unsigned char fmt[40]={40,0,1,0,37,0,0,0,0,32};fmt[23]=24;
  device=GetDC(hwnd);int k=ChoosePixelFormat(device,fmt);

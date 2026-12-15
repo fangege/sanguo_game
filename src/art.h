@@ -33,8 +33,11 @@ static void roster(void){
  portrait(i,x,210,292);frameGold(x-4,206,300,300,BRASS);
  shade(x,502,292,46,i<2?0x244569:0x702e22,SLATE);
  center(x+146,507,generals[i],30,WHITE);
+ if(!(U(i).alive&1))center(x+145,350,L"阵亡",32,0xff9475);
  tmp[0]=0;add(tmp,i<2?L"魏军    ":L"蜀军    ");num(tmp,U(i).men);add(tmp,L" 兵");
- center(x+146,562,tmp,20,GOLD);}
+ center(x+146,562,tmp,20,GOLD);
+ tmp[0]=0;for(int k=0;k<3;k++)if(U(i).alive&(1<<k)){add(tmp,officers[i][k]);add(tmp,L" ");}
+ center(x+146,595,tmp,min(18,286/max(1,len(tmp))),WHITE);}
  center(680,626,L"Tab  或单击返回战场",19,MUTED);
 }
 static void hud(int p){
@@ -53,32 +56,33 @@ static void hud(int p){
  int x=14+317*i,b=BOT+13;
  shade(x,b,308,132,i==sel?0x32485b:0x1f303c,0x0a1119);
  frameGold(x,b,308,132,i==sel?GOLD:0x79664c);
- portrait(i,x+6,b+6,120);
+ if(U(i).alive&1)portrait(i,x+6,b+6,120);else center(x+65,b+43,U(i).men?leader(i):L"败退",27,GOLD);
  int l=x+140;
- label(l,b+10,generals[i],29,WHITE);label(l+83,b+17,i?L"重步兵":L"步兵",17,MUTED);
+ tmp[0]=0;
+ for(int k=0;k<3;k++)if(U(i).alive&(1<<k)){if(tmp[0])add(tmp,L" ");add(tmp,officers[i][k]);}
+ label(l,b+12,U(i).men?tmp:L"部队溃散",min(24,154/max(1,len(tmp))),WHITE);
  tmp[0]=0;num(tmp,U(i).men);add(tmp,L" 兵");label(l,b+50,tmp,20,GOLD);
  tmp[0]=0;num(tmp,U(i).mp);add(tmp,L"/");num(tmp,troops[i][2]);add(tmp,L" MP");
  label(l,b+81,tmp,16,WHITE);label(l+99,b+81,U(i).men?(U(i).attacked?L"已攻":U(i).dest>=0?L"行军":L"待命"):L"败退",16,MUTED);
  box(l,b+108,150,6,0x303d4c,256);box(l,b+108,150*U(i).mp/troops[i][2],6,0x76c6d9,256);}
  int f=p<0?-1:field(p),j=p<0?-1:SITE(p),l=666;
- int face=f;
+ int face=f>=0&&(U(f).alive&1)?f:-1;
  if(face>=0){
  portrait(face,l,BOT+21,116);frameGold(l-4,BOT+17,124,124,BRASS);l+=135;}
  if(p>=0){
- tmp[0]=0;add(tmp,f>=0?generals[f]:j>=0?names[j]:types[cells[p][4]]);
+ tmp[0]=0;add(tmp,f>=0?leader(f):j>=0?names[j]:types[cells[p][4]]);
  if(hostile(p)){add(tmp,L"    敌军 ");num(tmp,defense(p));}
  label(l,BOT+18,tmp,24,GOLD);
  if(sel>=0&&p!=U(sel).pos){
  int n=route(sel,p);tmp[0]=0;
- if(n>0){add(tmp,hostile(p)?L"右键进攻    ":L"右键移动    ");num(tmp,dist[p]);add(tmp,L" MP");
+ if(n>0){add(tmp,hostile(p)?L"右键接敌    ":L"右键移动    ");num(tmp,dist[p]);add(tmp,L" MP");
  if(dist[p]>U(sel).mp||(hostile(p)&&U(sel).attacked))add(tmp,L"    跨回合");}
  else add(tmp,L"无法通行");
  label(l,BOT+58,tmp,20,WHITE);
  if(n>0&&hostile(p)){
- tmp[0]=0;add(tmp,L"预计损兵 ");num(tmp,loss(sel,p));add(tmp,L"    敌余 ");num(tmp,defense(p)-damage(sel,p));
- label(l,BOT+96,tmp,18,MUTED);}
+ label(l,BOT+96,L"接近后选择撤退或自动战斗",18,MUTED);}
  else label(l,BOT+99,L"S 停军    G 网格    空格全图",17,MUTED);
- }else label(l,BOT+67,sel<0?L"左键选中蓝色军队，右键下令":L"移动鼠标查看路线和战损",19,WHITE);
+ }else label(l,BOT+67,sel<0?L"左键选中蓝色军队，右键下令":L"移动鼠标查看路线和敌情",19,WHITE);
  }else{
  label(l,BOT+19,L"汉中出征    ·    七回合夺取三城关",21,GOLD);
  label(l,BOT+63,L"左键选队    右键移动或进攻",20,WHITE);

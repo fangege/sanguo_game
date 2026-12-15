@@ -40,11 +40,12 @@ static int project(V p,int *x,int *y){
 }
 static int visible(V p,int margin){int x,y;return project(p,&x,&y)&&x>=-margin&&x<SW+margin&&y>=-margin&&y<SH+margin;}
 static V loc(int i,int p){
- V a=cell(p);if(SITE(p)>=0){a.x+=i==1?24:-24;a.z+=16;a.y=ht(a.x,a.z);}
+ V a=cell(p);if(SITE(p)>=0){a.x+=i==1?32:-32;a.z+=19;a.y=ht(a.x,a.z);}
  return a;
 }
 static V army(int i){
  V a=loc(i,U(i).pos);
+ if(retTime&&i==retUnit){a=mix(a,loc(i,retFrom),retTime/30.f);a.y=ht(a.x,a.z);return a;}
  if(U(i).wait&&U(i).dest>=0&&route(i,U(i).dest)>0){
  float t=U(i).wait/43.f;if(hostile(path[0]))t=t<.64f?t:.64f;
  a=mix(a,loc(i,path[0]),t);a.y=ht(a.x,a.z);}

@@ -11,38 +11,70 @@ int main(int argc,char**argv){
  int cfg[]={0x3033,1,0x3040,8,0x3025,24,0x3024,8,0x3023,8,0x3022,8,0x3038},surf[]={0x3057,SW,0x3056,SH,0x3038};
  assert(eglChooseConfig(d,cfg,&config,1,&n)&&n);Hnd b=eglCreatePbufferSurface(d,config,surf);
  assert(eglMakeCurrent(d,b,b,eglCreateContext(d,config,0,0)));
- initialize();setup();sel=0;toastTime=0;mx=640;my=360;
- snap("out/view.raw");clean=1;camX=600;camY=129;zoom=1500;yaw=-.52f;pitch=.37;snap("out/close.raw");
- camX=1410;camY=562;zoom=540;pitch=.55f;yaw=1.19f;snap("out/river.raw");
- initialize();camera();int x,y;position(0,&x,&y);left(x,y);assert(sel==0);
- position(2,&x,&y);right(x,y);assert(U(0).dest==U(2).pos);
- for(int k=0;k<45;k++)tick();assert(!U(2).men);
- int gate=bases[goals[0]][0];position(1,&x,&y);left(x,y);assert(sel==1);
- project(plus(cell(gate),V3(0,16,0)),&x,&y);
- fprintf(stderr,"gate %d %d pick %d\n",x,y,cellAt(x,y));
- right(x,y);for(int k=0;k<500;k++)tick();assert(U(1).attacked);
- nextRound();sel=0;order(0,gate);for(int k=0;k<100;k++)tick();assert(wonCount()==1);
- for(int k=0;k<6&&!game.result;k++){
- for(int i=0;i<2&&!game.result;i++)if(!U(i).attacked&&U(i).mp){
- sel=i;order(i,bases[goals[wonCount()]][0]);for(int t=0;t<650;t++)tick();}
- if(!game.result)nextRound();}
- assert(game.result==1);fprintf(stderr,"PASS round %d\n",game.round);
+ setup();entropy=1043;initialize();camera();int x,y;
+ assert(valid(&game)&&number(U(0).alive)==3&&number(U(1).alive)==2&&number(U(3).alive)==1);
+ int start=U(0).pos,enemy=U(2).pos,gate=bases[goals[0]][0];
+ position(0,&x,&y);left(x,y);assert(sel==0);
+ position(2,&x,&y);right(x,y);assert(modal==1&&battle.p==enemy);
+ int back=battle.back;assert(back>=0&&LAND(back)&&!adjacent(back,enemy));
+ left(925,550);nextRound();tick();right(0,0);assert(modal==1&&game.round==1&&U(0).mp==100&&U(0).pos==start);
+ left(410,550);assert(!modal&&retTime&&U(0).pos==back);
+ for(int k=0;k<35;k++)tick();
+ order(0,start);for(int k=0;k<60;k++)tick();
+ assert(modal==1&&battle.p==enemy&&U(0).pos==start);
+ left(682,560);assert(modal==2&&battle.win&&battle.foeFallen==1&&!U(2).men&&U(0).pos==enemy&&valid(&game));
+ int mp=U(0).mp;tick();assert(U(0).mp==mp);left(682,560);assert(!modal);
+ order(0,gate);assert(modal==1&&!ready());left(682,560);assert(!modal&&U(0).dest==gate);nextRound();tick();
+ assert(modal==1&&ready()&&battle.p==gate);left(682,560);assert(modal==2&&wonCount()==1&&valid(&game));
+ int defeats=0,deaths=0;
+ for(int seed=1;seed<=500;seed++){
+  initialize();game.rng=seed;order(0,enemy);resolve();
+  assert(modal==2&&valid(&game)&&battle.before==6200);
+  assert(U(0).men+battle.lost==battle.before&&U(2).men+battle.hit==battle.def);
+  if(!battle.win){defeats++;assert(U(0).pos==start&&U(2).men>0);}
+  if(battle.fallen){deaths++;assert(!(U(0).alive&battle.fallen));}
+ }
+ assert(defeats&&deaths);
+ fprintf(stderr,"PASS retreat, adjacency, disabled manual, city, next turn, 500 battles (%d defeats, %d own casualties among commanders)\n",defeats,deaths);
+ // Verify the full campaign can still be won with the encounter layer.
+ int success=0;
+ for(int seed=1;seed<=120&&!success;seed++){
+  initialize();game.rng=seed;
+  for(int turn=1;turn<=LAST&&!game.result;turn++){
+   for(int team=0;team<2&&!game.result;team++){
+    if(!U(team).men||U(team).attacked)continue;
+    int dest=U(2).men?enemy:U(3).men&&wonCount()>=2?U(3).pos:bases[goals[wonCount()]][0];
+    order(team,dest);
+    for(int t=0;t<850&&!modal&&U(team).dest>=0;t++)tick();
+    if(modal==1){choose(681,550);if(modal==2)choose(681,550);}
+    if(!modal)halt(team);
+    assert(valid(&game));
+   }
+   if(!game.result)nextRound();
+  }
+  if(game.result==1){success=seed;fprintf(stderr,"Campaign PASS seed %d round %d\n",seed,game.round);}
+ }
+ assert(success);
+ initialize();toastTime=0;sel=0;mx=0;my=0;snap("out/view.raw");
+ camX=732;camY=148;zoom=1470;yaw=-.48f;pitch=.35f;clean=1;snap("out/close.raw");
+ initialize();sel=0;order(0,enemy);snap("out/encounter.raw");resolve();snap("out/report.raw");
  if(argc<2)return 0;
- initialize();camera();toastTime=0;sel=0;mx=0;my=0;
- for(int frame=0;frame<960;frame++){int k=frame/2;float time=frame*.5f;
- T=time*.06666667f;
- if(k<65){clean=1;camX=600;camY=129;zoom=1530-6*time;yaw=.04f-time*.021f;pitch=.34f+.002f*time;sel=-1;}
- if(!(frame%2)&&k==65){clean=0;initialize();camera();toastTime=0;position(1,&mx,&my);left(mx,my);assert(sel==1);}
- if(!(frame%2)&&k==78){project(cell(W+7),&mx,&my);right(mx,my);assert(U(1).dest==W+7);}
- if(k>=81&&k<107){clean=1;V a=army(1);camX=a.x;camY=a.z;yaw=1.09f+(time-81)*.035f;zoom=1380;pitch=.34f;}
- if(!(frame%2)&&k==107){assert(U(1).pos==W+7);clean=0;camX=713;camY=167;yaw=3.35f;pitch=.61f;zoom=525;camera();position(0,&mx,&my);left(mx,my);assert(sel==0);position(2,&mx,&my);}
- if(!(frame%2)&&k==131){right(mx,my);assert(U(0).dest==U(2).pos);}
- if(k>=132&&k<158){clean=1;camX=731;camY=179;zoom=1100;pitch=.39f;yaw=1.38f+.012f*(time-132);}
- if(!(frame%2)&&k==158){assert(!U(2).men);clean=0;camX=716;camY=188;yaw=3.4f;pitch=.68f;zoom=530;camera();position(1,&mx,&my);left(mx,my);assert(sel==1);project(plus(cell(gate),V3(0,16,0)),&mx,&my);}
- if(!(frame%2)&&k==173){right(mx,my);assert(U(1).dest==gate);}
- if(!(frame%2)&&k==282){assert(U(1).attacked);nextRound();sel=0;order(0,gate);}
- if(k>=283&&k<350){clean=1;camX=746;camY=233;zoom=910;pitch=.46f;yaw=3.69f-.009f*(time-283);}
- if(k>=350&&k<440){assert(wonCount()==1);clean=1;camX=1360+(time-350);camY=578;zoom=713;pitch=.43f;yaw=1.26f+(time-350)*.008f;}
- if(k>=440){clean=0;camX=751;camY=232;zoom=550;pitch=.6f;yaw=3.76f;mx=my=0;}
- camera();snap(0);for(int t=frame*5/6;t<(frame+1)*5/6;t++)tick();}
+ initialize();toastTime=0;mx=my=0;sel=0;
+ for(int k=0;k<630;k++){
+  T=k/30.f;
+  if(k<90){clean=1;camX=732;camY=148;zoom=1490-k*3;yaw=-.33f+.008f*k;pitch=.36f;}
+  if(k==90){initialize();toastTime=0;position(0,&mx,&my);left(mx,my);}
+  if(k==111){position(2,&mx,&my);right(mx,my);}
+  if(k==138){mx=434;my=556;}
+  if(k==176){left(mx,my);assert(retTime);mx=my=0;}
+  if(k==222){order(0,start);}
+  if(k==286){assert(modal==1);mx=680;my=558;}
+  if(k==320){left(mx,my);assert(modal==2&&battle.win);}
+  if(k==409){left(mx,my);nextRound();mx=my=0;}
+  if(k==435){project(plus(cell(gate),V3(0,16,0)),&mx,&my);right(mx,my);assert(modal==1&&battle.p==gate);}
+  if(k==467){mx=680;my=555;}
+  if(k==496){left(mx,my);assert(modal==2&&wonCount()==1);}
+  if(k==578){left(mx,my);mx=my=0;camX=741;camY=249;zoom=828;pitch=.52f;yaw=3.7f;}
+  camera();snap(0);if(k%6!=0)tick();
+ }
 }

@@ -37,72 +37,101 @@ static void shadeGround(V a,float r,float l){
 #define VERM 0xbe2719
 #define METAL 0x475162
 #define RIM 0xedb454
-static void man(V a,int i,int j,float phase,float walk,float attack){
- base=a;int n=zoom>500?10:6;
- Color cloth=i<2?INDI:VERM,steel=j==0?0x94723c:METAL;
- float bob=.12f*si(T*2+phase*.02f)+walk*.24f*co(phase*2),y=4.45f+bob;
- for(int d=-1;d<=1;d+=2){
- float step=d*si(phase)*walk,lift=d*co(phase)*walk;if(lift<0)lift=0;
- float x=d*.69f,z=step*2.24f+d*.36f;
- V hip=P(x,y,0),knee=P(x,2.33f+lift*.61f,.38f+z*.54f+lift*.74f),foot=P(x,.5f+lift*1.33f,z);
- rod(hip,knee,.68f,.52f,0x2c2a30,n);rod(knee,foot,.53f,.38f,0x2d2420,n);
- rod(knee,mix(knee,foot,.16f),.56f,.54f,RIM,n);
- rod(foot,plus(foot,V3(fx*.89f,-.12f,fz*.89f)),.48f,.36f,0x201a17,n);
+// Rounded volumes in the mount's local coordinate system.
+static void oval(float x,float y,float z,float w,float h,float l,Color col){
+ int n=zoom>800?14:9;
+ for(int k=0;k<6;k++){
+  float t=PI*(k-3)/6,u=t+PI/6;
+  V p=base,q=base;
+  for(int m=0;m<=n;m++){
+   float a=m*2*PI/n,X=co(a),Z=si(a);
+   V b=P(x+w*X*co(t),y+h*si(t),z+l*Z*co(t));
+   V c=P(x+w*X*co(u),y+h*si(u),z+l*Z*co(u));
+   if(m)face(p,b,c,q,col,.79f+.26f*si(u)-.16f*(X*fz+Z*fx)*co(t));
+   p=b;q=c;
+  }
  }
- band(y-1.05f,1.88f,1.68f,1.19f,cloth,n);band(y-.89f,.16f,1.67f,1.65f,RIM,n);
- band(y+.5f,2.72f,1.18f,1.61f,steel,n);
- for(int k=0;k<5;k++)band(y+.56f+k*.47f,.108f,1.23f+k*.08f,1.25f+k*.08f,k==0?RIM:0x252931,n);
- band(y+3.15f,.43f,1.68f,.68f,cloth,n);
- band(y+3.48f,1.53f,.66f,1.02f,0xd99b65,n);
- if(zoom>=400){
- for(int side=-1;side<=1;side+=2){
- rod(P(.18f*side,y+4.32f,.89f),P(.57f*side,y+4.43f,.78f),.092f,.06f,0x221815,4);
- rod(P(.84f*side,y+4.63f,.34f),P(.76f*side,y+3.55f,.37f),.31f,.22f,steel,5);}
- rod(P(0,y+4.3f,.86f),P(0,y+4.03f,1.09f),.1f,.124f,0xcd894e,5);
- rod(P(0,y+3.92f,.77f),P(0,y+3.19f,.85f),.47f,.12f,0x32241d,7);}
- band(y+4.52f,.52f,1.22f,1.13f,steel,n);band(y+4.89f,.19f,1.34f,1.27f,RIM,n);
- band(y+5.04f,.65f,1.21f,.69f,steel,n);band(y+5.68f,.24f,.72f,.08f,RIM,n);
- rod(P(0,y+5.86f,0),P(0,y+6.69f,-.45f),.14f,.36f,cloth,n);
- rod(P(0,y+6.69f,-.45f),P(.12f*si(T*6),y+6.39f,-1.8f),.37f,.03f,cloth,n);
- for(int d=-1;d<=1;d+=2){
- float arm=-d*walk*si(phase),thrust=d==1?attack:0;
- V shoulder=P(1.54f*d,y+2.87f,0),elbow=P(d*1.86f,y+1.39f+thrust,arm*.9f+.4f+thrust),hand=P(d*1.89f,y+1.5f+thrust,1.88f+arm+thrust*1.5f);
- rod(shoulder,elbow,.72f,.46f,cloth,n);rod(elbow,hand,.53f,.43f,steel,n);
- rod(mix(elbow,hand,.8f),hand,.49f,.46f,RIM,n);
- rod(plus(shoulder,V3(0,.58f,0)),mix(shoulder,elbow,.53f),.45f,.89f,steel,n);
- rod(mix(shoulder,elbow,.5f),mix(shoulder,elbow,.62f),.94f,.91f,RIM,n);
- if(d<0){
- V front=V3(fx,0,fz);
- rod(hand,plus(hand,mul(front,.19f)),1.76f,1.76f,RIM,12);
- rod(plus(hand,mul(front,.18f)),plus(hand,mul(front,.59f)),1.62f,.41f,cloth,12);
- rod(plus(hand,mul(front,.58f)),plus(hand,mul(front,.88f)),.43f,0,RIM,9);
- }else{
- float angle=.24f+arm*.14f+attack*1.24f;
- V pole=V3(fx*si(angle),co(angle),fz*si(angle));
- rod(sub(hand,mul(pole,4.7f)),plus(hand,mul(pole,6.4f)),.119f,.098f,0x63391e,5);
- rod(plus(hand,mul(pole,5.6f)),plus(hand,mul(pole,6.47f)),.36f,.13f,0xe63923,6);
- rod(plus(hand,mul(pole,6.4f)),plus(hand,mul(pole,8.3f)),.32f,0,0xdbeafa,6);
- }}
- if(j==0)banner(P(-1,y,-1),13,cloth);
+}
+static void horse(int i,int slot,float t,float moving,int primary){
+ Color colors[]={0x703421,0xe0d5b9,0x403638,0x955332};
+ Color coat=colors[(slot+i)%4],cloth=i<2?INDI:VERM,trim=primary?RIM:0xc3c8c3;
+ Color armor=slot==0?0x435264:slot==1?0x805b36:0x34404a;
+ float y=6.25f+moving*.29f*co(t*2)+.07f*si(T*2+i);
+ float nod=moving*.45f*si(t*2)+.14f*co(T*2);
+ oval(0,y,0,2.02f,2.17f,4.74f,coat);
+ for(int end=-1;end<=1;end+=2){
+  oval(0,y,end*2.88f,1.88f,2.23f,2.15f,coat);
+  for(int side=-1;side<=1;side+=2){
+   float x=1.03f*side,z=end*3.21f,phase=side*end*si(t)*moving,lift=side*end*co(t)*moving;
+   if(lift<0)lift=0;
+   V thigh=P(x,y+.29f,z),knee=P(x,3.1f+lift*.86f,z+.64f*end+phase*1.2f+lift*.72f);
+   V foot=P(x,.6f+lift*1.55f,z+phase*2.51f);
+   rod(thigh,knee,1.02f,.54f,coat,8);rod(knee,foot,.49f,.28f,coat,8);
+   rod(mix(knee,foot,.72f),foot,.35f,.34f,0xe3c58f,7);
+   rod(foot,plus(foot,V3(0,-.57f,0)),.39f,.49f,0x271e19,7);
+  }
+ }
+ V tail=P(si(T*3)*.83f,y-2,-6.4f);
+ rod(P(0,y+.84f,-4),tail,.58f,.73f,0x241b19,8);
+ rod(tail,P(si(T*3)*1.32f,y-4.6f,-6.9f-moving*1.8f),.76f,.18f,0x32211c,8);
+ rod(P(0,y,2.9f),P(0,y+4+nod,4.74f),1.96f,1.14f,coat,10);
+ rod(P(0,y+1.3f,1.64f),P(0,y+4.76f+nod,4.36f),.48f,.57f,0x25201e,9);
+ oval(0,y+4+nod,5.34f,1.1f,1.26f,1.37f,coat);
+ rod(P(0,y+4.1f+nod,5.6f),P(0,y+2.84f+nod,7.18f),1.04f,.71f,coat,9);
+ oval(0,y+2.8f+nod,7.15f,.76f,.65f,.72f,0x392723);
+ rod(P(0,y+3.31f+nod,6.58f),P(0,y+3.11f+nod,6.85f),.91f,.9f,RIM,10);
+ for(int s=-1;s<=1;s+=2){
+  rod(P(s*.61f,y+4.8f+nod,5),P(s*.81f,y+6.15f+nod,5.34f),.37f,.04f,coat,7);
+  oval(s*.98f,y+4.29f+nod,5.72f,.19f,.17f,.23f,0x1d1610);
+  rod(P(s,y+4.9f+nod,5.18f),P(s*.9f,y+2.83f+nod,6.83f),.115f,.11f,0x542a17,5);
+  rod(P(s*.9f,y+2.83f+nod,6.83f),P(1.26f*s,y+3.66f,2.4f),.09f,.09f,0x492816,5);
+  face(P(s*1.69f,y+1.56f,-2.7f),P(s*1.74f,y+1.56f,1.6f),P(s*2.16f,y-1.17f,1.72f),P(s*2.19f,y-1.18f,-2.86f),cloth,1);
+  rod(P(s*2.19f,y-1.18f,-2.86f),P(s*2.16f,y-1.17f,1.72f),.14f,.14f,RIM,5);
+  V knee=P(s*2.06f,y+1.25f,1.48f),boot=P(s*2.4f,y-.98f,1.1f);
+  rod(P(s*.92f,y+2.32f,0),knee,.75f,.62f,armor,8);rod(knee,boot,.58f,.4f,0x38251e,8);
+  rod(boot,P(s*2.4f,y-1.1f,2.23f),.46f,.36f,0x291e18,8);
+ }
+ float b=y+2.08f;
+ band(b,3.88f,1.29f,1.91f,armor,12);
+ for(int k=0;k<7;k++)band(b+.48f*k,.13f,1.34f+k*.08f,1.37f+k*.08f,k%3?0x282534:trim,12);
+ band(b+3.78f,.55f,2,.89f,cloth,12);
+ band(b+4.24f,1.82f,.78f,1.12f,0xd19363,10);
+ for(int s=-1;s<=1;s+=2){
+  rod(P(.13f*s,b+5.18f,.94f),P(.67f*s,b+5.33f,.77f),.096f,.08f,0x271d17,5);
+  rod(P(s,b+5.79f,.24f),P(.95f*s,b+4.1f,.43f),.36f,.29f,armor,6);
+  V sh=P(s*1.82f,b+3.54f,0),el=P(2.13f*s,b+1.94f,.62f),hand=P(s*1.21f,b+1.62f,2.42f);
+  rod(sh,el,.8f,.59f,cloth,9);rod(el,hand,.61f,.43f,armor,9);
+  oval(1.84f*s,b+3.49f,0,1,.81f,1.05f,trim);
+  rod(sh,mix(sh,el,.49f),1.01f,1.12f,armor,10);
+  rod(mix(sh,el,.49f),mix(sh,el,.6f),1.13f,1.16f,trim,10);
+  rod(mix(el,hand,.78f),hand,.53f,.48f,trim,8);
+ }
+ rod(P(0,b+4.74f,.8f),P(0,b+3.71f-.32f*i,1.16f),.55f,.085f,0x291c17,9);
+ band(b+5.5f,.77f,1.47f,1.33f,armor,12);
+ band(b+5.96f,.22f,1.55f,1.54f,trim,12);band(b+6.16f,.86f,1.39f,.42f,armor,12);
+ band(b+7,.33f,.54f,.08f,trim,10);
+ for(int s=-1;s<=1;s+=2){
+ V crest=P(s*.42f,b+8.45f,-.74f);
+ rod(P(0,b+7.21f,0),crest,.22f,.39f,cloth,8);
+ rod(crest,P(s*.71f,b+8.07f+.34f*si(T*4),-3-slot*.56f),.39f,.04f,cloth,8);}
+ V l=P(-1.9f,b+3.69f,-.75f),r=P(1.9f,b+3.69f,-.75f);
+ for(int k=1;k<=9;k++){
+  float w=1.9f+k*.074f,Y=b+3.66f-k*(.61f-moving*.18f)+k*.074f*si(T*5-k*.63f),z=-1-k*(.53f+moving*.24f);
+  V a=P(-w,Y,z),c=P(w,Y+.22f,z);
+  face(l,r,c,a,k==9?trim:cloth,.87f+.16f*si(T*5-k*.63f));l=a;r=c;}
+ if(primary)banner(P(-2,b,-1.46f),12,cloth);
 }
 static V facing[4];
 static void squad(int i){
  V a=army(i);if(!visible(a,zoom/3))return;
- float walk=0,hit=0;
+ int retreat=retTime&&i==retUnit,walk=retreat||U(i).wait;
  if(!facing[i].z&&!facing[i].x)facing[i]=V3(0,0,i>=2?-1:1);
- if(U(i).wait&&route(i,U(i).dest)>0){
- V dir=sub(loc(i,path[0]),loc(i,U(i).pos));dir.y=0;facing[i]=norm(dir);walk=1;
- if(hostile(path[0])&&U(i).wait>=26){walk=0;hit=.54f-.53f*co((U(i).wait-26)*.72f);}}
- for(int k=0;k<2;k++)if(i>=2&&U(k).wait>26&&U(k).dest==U(i).pos)hit=.5f+.5f*si(T*19);
+ if(retreat|| (U(i).wait&&route(i,U(i).dest)>0)){
+ V dir=retreat?sub(loc(i,U(i).pos),loc(i,retFrom)):sub(loc(i,path[0]),loc(i,U(i).pos));dir.y=0;facing[i]=norm(dir);}
  fx=facing[i].x;fz=facing[i].z;
- for(int j=0;j<12;j++){
- base=a;V b=P((j%4-1.5f)*5.7f,0,(1-j/4)*6.5f);b.y=ht(b.x,b.z);
- shadeGround(plus(b,V3(1,0,1)),4,4);
- if(walk&&zoom>225){
-  for(int l=0;l<3;l++){
-   float f=T*2.4f+j*.36f+l*.33f;f-=(int)f;
-   V dust=plus(b,V3(-fx*6*f+si(j+l)*1.52f,.25f+f*1.55f,-fz*6*f+co(j+l)));
-   float r=.46f*(1-f);block(dust,r,.21f,r,0xd9b675);
-  }}
- man(b,i,j,T*16.6f+j*.37f+i*4,walk,hit);}
+ int index=0;
+ for(int j=0;j<3;j++)if(U(i).alive&(1<<j)){
+  base=a;V b=P(index==0?0:index==1?-8:8,0,index?-6:2);b.y=ht(b.x,b.z);
+  shadeGround(b,5,8);base=b;horse(i,j,T*12.6f+j*.84f+i*4,walk,index==0);index++;
+ }
 }

@@ -12,10 +12,18 @@ table('bases',sites.map(c=>[id(c),{city:1,gate:2,port:3}[c.site.type],({wei:1,sh
 table('troops',[...cfg.units,...cfg.field].map(u=>[id(w.get(u.at)),u.men,u.max||0]))
 H+='static const int goals[3]={'+cfg.goals.map(g=>sites.indexOf(w.sites.get(g))).join(',')+'};\n'
 for(let [k,v] of Object.entries(cfg.action))H+='#define RULE_'+k+' '+Math.round(v<1?v*100:v)+'\n'
-let chars=''
-for(let [k,v] of Object.entries({names,types:kinds.map(k=>d.tiles[k].name),generals:[...cfg.units,...cfg.field].map(u=>u.name)})){
+const armies=[...cfg.units,...cfg.field]
+const groups=armies.map(u=>u.commanders)
+const captains=sites.map(c=>cfg.captains[c.site.id])
+for(const [i,g] of groups.entries())if(!Array.isArray(g)||g.length<1||g.length>3||g[0]!==armies[i].name)throw Error('每队必须有 1 至 3 名主将，首将须与队名一致')
+const people=groups.flat().concat(captains)
+if(new Set(people).size!==people.length||people.some(v=>typeof v!=='string'||!/^([一-鿿]){1,5}$/.test(v)))throw Error('主将姓名需唯一，长度为 1 至 5 个汉字')
+H+='static const unsigned short officers[4][3][6]={'+groups.map(g=>'{'+g.map(v=>'L"'+v+'"').join(',')+'}').join(',')+'};\n'
+H+='static const int starting[4]={'+groups.map(g=>(1<<g.length)-1).join(',')+'};\n'
+let chars=people.join('')
+for(let [k,v] of Object.entries({names,captains,types:kinds.map(k=>d.tiles[k].name),generals:[...cfg.units,...cfg.field].map(u=>u.name)})){
  H+='static const unsigned short '+k+'['+v.length+'][10]={'+v.map(n=>'L"'+n+'"').join(',')+'};\n';chars+=v.join('')}
-chars=Array.from(new Set(Array.from(chars+(fs.readFileSync('src/game.c','utf8')+fs.readFileSync('src/art.h','utf8')+fs.readFileSync('src/win.h','utf8')+fs.readFileSync('src/demo.h','utf8')).replace(/[^\u3000-\u9fff\uff00-\uffef·→—×]/g,'')+Array.from({length:95},(_,i)=>String.fromCharCode(i+32)).join(''))))
+chars=Array.from(new Set(Array.from(chars+(fs.readFileSync('src/game.c','utf8')+fs.readFileSync('src/contact.h','utf8')+fs.readFileSync('src/panel.h','utf8')+fs.readFileSync('src/art.h','utf8')+fs.readFileSync('src/win.h','utf8')+fs.readFileSync('src/demo.h','utf8')).replace(/[^\u3000-\u9fff\uff00-\uffef·→—×]/g,'')+Array.from({length:95},(_,i)=>String.fromCharCode(i+32)).join(''))))
 H+='static const unsigned short glyphs[]={'+chars.map(c=>c.charCodeAt(0)).join(',')+',0};\n'
 let font=createCanvas(32*32,32*Math.ceil(chars.length/32)),f=font.getContext('2d')
 f.fillStyle='white';f.textAlign='center';f.textBaseline='middle'
