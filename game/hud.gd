@@ -3,7 +3,7 @@ var g
 var buttons=[]
 const orders=Rect2(16,80,226,325)
 var mapbox=Rect2(12,663,215,139)
-var font=load("res://art/text.otf")
+var font=load("res://art/ui.otf")
 var sheets=[preload("res://art/shu.png"),preload("res://art/wu.png"),preload("res://art/wei.png"),preload("res://art/faces.png")]
 var portraits=JSON.parse_string(FileAccess.get_file_as_string("res://data/portraits.json"))
 
@@ -25,16 +25,125 @@ func text(x,y,v,size=18,c=white,width=-1):
 	draw_string(font,Vector2(x,y+size),str(v),HORIZONTAL_ALIGNMENT_LEFT,width,size,c)
 func center(x,y,v,size=18,c=white):
 	text(x-font.get_string_size(str(v),HORIZONTAL_ALIGNMENT_LEFT,-1,size).x/2,y,v,size,c)
-func button(x,y,w,caption,key="",color=pale,enabled=true,h=38):
-	var k=caption if key=="" else key
-	var r=Rect2(x,y,w,h)
+var lacquer=preload("res://game/lacquer.gd").new()
+var serif=preload("res://art/text.otf")
+const amber=Color("e8c68b")
+const mist=Color("aec4c7")
+const dim=Color("809497")
+const coral=Color("ff9d82")
+const hair=Color("c0dace26")
+var heat={}
+func skin(k,x,y,w,h,tint=Color.WHITE):
+	draw_texture_rect(lacquer.get_skin(k,int(w),int(h)),Rect2(x,y,w,h),false,tint)
+func symbol(k,x,y,d,c=amber):
+	skin(k,x,y,d,d,c)
+func title(x,y,v,size=22,c=gold):
+	draw_string(serif,Vector2(x,y+size),v,HORIZONTAL_ALIGNMENT_LEFT,-1,size,c)
+func plate(x,y,w,h):
+	skin("panel",x+1,y+5,w,h,Color(0,0,0,.24))
+	skin("panel",x,y,w,h,Color(1,1,1,.97))
+	draw_line(Vector2(x+13,y+1),Vector2(x+58,y+1),amber,2)
+func cap(x,y,v,active=true):
+	var width=maxi(23,ceili(font.get_string_size(v,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x)+11)
+	skin("key",x,y,width,21,Color(1,1,1,.13 if active else .05))
+	center(x+width*.5,y+2,v,12,white if active else dim)
+func control(r,k,enabled=true):
 	var hot=r.has_point(g.mouse)
 	if hot:explain(r,Guide.describe(g,k,enabled))
 	if enabled:buttons.append([r,k])
-	box(x,y,w,h,color.lightened(.13) if hot and enabled else color if enabled else Color("283238"),gold if hot and enabled else brass if enabled else Color("475153"))
-	center(x+w/2,y+(h-21)/2,caption,17,white if enabled else Color("7f9093"))
+	var id=str(int(r.position.x))+"-"+str(int(r.position.y))+"-"+k.get_slice("/",0)
+	var state=heat.get(id,0.)
+	state=move_toward(state,1. if hot and enabled else 0.,clampf(get_process_delta_time()*10.,.04,1.))
+	if state>0:heat[id]=state
+	else:heat.erase(id)
+	return state if enabled else 0.
+func button(x,y,w,caption,key="",color=pale,enabled=true,h=38):
+	var k=caption if key=="" else key
+	var r=Rect2(x,y,w,h)
+	var light=control(r,k,enabled)
+	var down=enabled and r.has_point(g.mouse) and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	if down:y+=2
+	var primary=k in ["结束回合","确认出征","自动战斗","出征","重新出征","本轮停","撤退"]
+	var secondary=k in ["关闭","城池","收报","上一页","下一页","驻上一页","驻下一页","战上一页","战下一页","旧报","新报","敌情"]
+	var active=color==jade or color==blue
+	var kind="primary" if primary else "select" if active else "normal"
+	if not enabled:kind="quiet"
+	if not secondary:
+		if enabled and not down:skin(kind,x,y+2,w,h,Color(0,0,0,.34))
+		skin(kind,x,y,w,h,Color(1,1,1,1.0 if enabled else .65))
+	if light>0:
+		skin("chip",x,y,w,h,Color(1,.8,.48,light*.15))
+		draw_line(Vector2(x+9,y+h-1),Vector2(x+w-9,y+h-1),Color(amber,.8*light),1.6)
+	var col=dim if not enabled else Color("fff2d6") if primary else amber if secondary else white
+	var icon=k if k in ["关闭","出征","保存","补给","结束回合","切图"] else "上一页" if k.ends_with("上一页") or k=="旧报" else "下一页" if k.ends_with("下一页") or k=="新报" else ""
+	if icon=="切图":icon="全图"
+	if k=="收报":icon=caption
+	var fs=16 if h>=35 else 15
+	var tw=font.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,fs).x
+	if tw+34>w:icon=""
+	if tw>w-10:fs=14
+	if icon:symbol(icon,x+(w-tw-25)*.5,y+(h-18)*.5,18,col)
+	center(x+w*.5+(12 if icon else 0),y+(h-fs-5)*.5,caption,fs,col.lerp(gold,light*.4))
+func rail_action(x,w,label,key,shortcut=""):
+	var lum=control(Rect2(x,8,w,46),key)
+	if lum>0:skin("chip",x,9,w,44,Color(1,.9,.68,.12*lum))
+	symbol(key,x+9,20,22,amber)
+	text(x+39,19,label,16,white.lerp(gold,lum))
+	if shortcut:cap(x+w-36,20,shortcut)
+func command_row(x,y,w,label,key,count=-1,shortcut="",enabled=true,warning=false):
+	var lum=control(Rect2(x,y,w,40),key,enabled)
+	if lum>0 or warning:
+		skin("chip",x,y,w,40,Color(1,.38,.24,.13+lum*.09) if warning else Color(.59,.89,.82,lum*.16))
+	var tint=dim if not enabled else coral if warning else amber
+	symbol(key,x+8,y+10,20,tint)
+	text(x+36,y+9,label,16,dim if not enabled else coral if warning else white.lerp(gold,lum))
+	if count>=0:
+		center(x+w-(61 if shortcut else 20),y+8,str(count),16,tint)
+	if shortcut:cap(x+w-(43 if shortcut=="空格" else 32),y+10,shortcut,enabled)
+func dock_command(i,k,enabled):
+	var x=1107+105*(i%3)
+	var y=663+int(i/3)*69
+	var r=Rect2(x,y,98,65)
+	var lum=control(r,k,enabled)
+	var down=enabled and r.has_point(g.mouse) and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	if lum>0:skin("chip",x,y,98,65,Color(.64,.9,.83,.13*lum))
+	var tint=dim if not enabled else amber if i<3 else Color("a5d5cf")
+	symbol(k,x+36,y+7+int(down)*2-roundi(lum*2),26,tint.lerp(white,lum*.6))
+	center(x+49,y+36,k,15,white if enabled else dim)
+func top_rail():
+	skin("rail",0,0,1440,62)
+	draw_line(Vector2(0,61),Vector2(1440,61),Color("b5a57c90"))
+	skin("banner",18,4,44,54)
+	title(27,11,s.cfg.factions[s.player],26,Color("ffe1a3"))
+	title(75,13,"三国乱世",24,amber)
+	rail_action(188,132,"%d / %d"%[s.total(s.player),s.cities.size()],"战局")
+	var day=s.state.day
+	for x in [321,560,848,992,1306]:draw_line(Vector2(x,16),Vector2(x,45),hair)
+	text(343,19,"%d年 %d月%d日"%[228+int(day/360),day/30%12+1,day%30+1],17)
+	text(483,20,["春","夏","秋","冬"][int(day/90)%4]+s.state.weather,16,Color("a5d5cf"))
+	var treasury=s.economy.treasury(s)
+	for i in 2:
+		var x=582+i*130
+		symbol("金" if i==0 else "粮",x,20,22,amber)
+		text(x+30,18,str(treasury[i]),18,white)
+		explain(Rect2(x,10,122,42),"全境金钱总额，具体开支由当地府库承担" if i==0 else "全境粮草总额，出征消耗出发地粮草")
+	rail_action(859,125,"内政","郡府","B")
+func sidebar(turn,waiting,danger):
+	plate(16,80,226,315)
+	title(35,92,"第 %d 回合"%(s.state.day+1),21)
+	text(180,97,"我方",15,Color("9ed9c7"))
+	draw_line(Vector2(32,128),Vector2(226,128),hair)
+	command_row(24,133,210,"待命部队","待命队",waiting,"空格",waiting>0)
+	command_row(24,177,100,"警戒","告急",danger,"",danger>0,danger>0)
+	command_row(128,177,106,"战报","回看",turn.reports.size(),"",not turn.reports.is_empty())
+	command_row(24,221,210,"定位可达敌城","前线",-1,"X",not g.selected.is_empty())
+	command_row(24,265,210,"军务清单","军务",turn.tasks(s).size(),"L")
+	var deployed=s.armies.values().filter(func(a):return a.side!=s.player and a.has("objective")).size()
+	command_row(24,309,210,"敌军动向","分类/3",deployed,"I",true,danger>0)
+	draw_line(Vector2(32,355),Vector2(226,355),hair)
+	center(129,365,turn.summary if turn.summary else "右键即走，回车结束",13,mist)
 func portrait(n,x,y,d):
-	box(x-2,y-2,d+4,d+4,Color("243d46"))
+	skin("chip",x-2,y-2,d+4,d+4,Color("75684e"))
 	if not portraits.has(n):
 		center(x+d/2,y+d*.23,n.left(1),int(d*.42),gold)
 		return
@@ -99,7 +208,9 @@ func tag(p,v,color,id):
 		r.position.y-=h+1
 	if r.position.y<62:return
 	g.labels[id]=r
-	box(r.position.x,r.position.y,w,h,color,gold if id in g.selected or r.has_point(g.mouse) else brass)
+	var hot=id in g.selected or r.has_point(g.mouse)
+	skin("chip",r.position.x,r.position.y,w,h,color.lightened(.12) if hot else color.darkened(.16))
+	draw_line(r.position+Vector2(5,1),r.position+Vector2(w-5,1),gold if hot else Color("ffffff55"),2 if hot else 1)
 	center(p.x,r.position.y+4,v,16)
 	if unit:army_gauges(s.armies[id],r.position.x+6,r.position.y+27,w-12,5)
 func tags():
@@ -138,16 +249,7 @@ func tags():
 		draw_rect(rect,Color(.3,.76,.85,.14))
 		draw_rect(rect,gold,false,1.5)
 func bars():
-	box(-2,-1,1444,63)
-	box(20,10,40,40,team(s.player))
-	center(40,13,s.cfg.factions[s.player],24,gold)
-	text(75,11,"三国乱世",25,gold)
-	button(195,11,124,"战局 %d/%d"%[s.total(s.player),s.cities.size()],"战局")
-	var day=s.state.day
-	text(340,17,"%d 年  %d 月  %d 日    %s"%[228+int(day/360),int(day/30)%12+1,day%30+1,(["春","夏","秋","冬"][int(day/90)%4]+s.state.weather)],18)
-	text(591,19,"金 %d    粮 %d"%s.economy.treasury(s),16,gold)
-	
-	button(859,11,136,"内政  B","郡府",jade)
+	top_rail()
 	var turn=g.turns
 	if turn.active:
 		buttons=[]
@@ -155,26 +257,18 @@ func bars():
 		button(1010,11,135,"常速" if turn.fast else "快进  空格","快进",jade)
 		button(1156,11,134,"本轮停  Esc","本轮停",red)
 		box(462,669,516,106)
-		center(720,681,"第 %d 回合    ·    %s"%[day+1,"我军完成行军" if turn.finishing else "敌方行动中"],23,gold)
+		center(720,681,"第 %d 回合    ·    %s"%[s.state.day+1,"我军完成行军" if turn.finishing else "敌方行动中"],23,gold)
 		draw_rect(Rect2(490,739,460,6),brass)
 		draw_rect(Rect2(490,739,460*clampf(1.-turn.remaining/s.cfg.initial.daySeconds,0.,1.),6),gold)
 		return
-	button(1007,11,117,"连行 5 轮","连行",pale)
-	button(1132,8,163,"结束回合  回车","结束回合",red,true,45)
-	var waiting=turn.pending(s).size()
-	var danger=turn.threats(s).size()
-	box(16,80,226,325)
-	text(31,90,"第 %d 回合   ·   我方"%(day+1),20,gold)
-	button(28,126,201,"待命部队  %d   空格"%waiting,"待命队",jade,waiting>0)
-	button(28,171,98,"警戒 %d"%danger,"告急",red,danger>0)
-	button(131,171,98,"战报 %d  J"%turn.reports.size(),"回看",pale,not turn.reports.is_empty())
-	button(28,216,201,"定位可达敌城   X","前线",pale,not g.selected.is_empty())
-	button(28,261,201,"军务清单   %d   L"%turn.tasks(s).size(),"军务",jade)
-	var deployed=s.armies.values().filter(func(a):return a.side!=s.player and a.has("objective")).size()
-	button(28,306,201,"敌军动向    %d 队   I"%deployed,"分类/3",red if danger else pale)
-	center(129,354,turn.summary if turn.summary else "右键即走，回车结束",14,muted)
-	button(1307,11,110,"帮助  F1","帮助")
-	box(-1,655,1442,158)
+	rail_action(995,129,"连行 5 轮","连行")
+	button(1132,8,163,"结束回合","结束回合",red,true,46)
+	rail_action(1310,120,"帮助","帮助","F1")
+	sidebar(turn,turn.pending(s).size(),turn.threats(s).size())
+	skin("rail",0,655,1440,155)
+	draw_line(Vector2(0,655),Vector2(1440,655),Color("d9c18c9b"))
+	for x in [804,1096]:draw_line(Vector2(x,672),Vector2(x,794),hair)
+	draw_line(Vector2(1118,730),Vector2(1405,730),hair)
 	mini_map()
 	if g.selected and g.selected[0] in s.armies:
 		var a=s.armies[g.selected[0]]
@@ -194,9 +288,9 @@ func bars():
 			center(734,769,(goal.title if goal else "行军")+" 余%d格"%a.path.size(),14,gold)
 		if g.selected.size()>1:center(734,769,"已选 %d 队"%g.selected.size(),15,gold)
 	else:
-		text(255,683,"三分归一",25,gold)
+		title(258,683,"三分归一",26,amber)
 		text(255,727,"占领全部据点。按 T 查看战局，Home 回本营。",17)
-	text(817,675,"我军",17,muted)
+	title(825,670,"我军  ·  编队",18,amber)
 	var units=s.armies.values().filter(func(a):return a.side==s.player)
 	var pages=maxi(1,ceili(units.size()/6.))
 	g.squad_page%=pages
@@ -208,16 +302,15 @@ func bars():
 		ix+=1
 	for i in 6:
 		var name=["停止","驻扎","入城","武将","军报","全图"][i]
-		button(1111+105*(i%3),684+int(i/3)*55,97,"返回" if i==5 and g.before_map else name,name,jade if i<3 or (i==5 and g.before_map) else pale,i>=3 or not g.selected.is_empty(),45)
+		dock_command(i,name,i>=3 or not g.selected.is_empty())
 	if s.timer>0 and not g.panel and not s.event:
-		box(430,598,580,42)
+		skin("tip",430,598,580,42)
 		center(720,607,s.note,17,gold)
-func window(title,extra=0):
+func window(heading,extra=0):
 	draw_rect(Rect2(0,0,1440,810),Color(0.02,.06,.08,.46))
-	box(254-extra,108,932+2*extra,590,Color("101e26"))
-	draw_rect(Rect2(261-extra,115,918+2*extra,576),Color("544936"),false)
-	text(296-extra,134,title,28,gold)
-	draw_line(Vector2(292-extra,187),Vector2(1146+extra,187),brass)
+	plate(254-extra,108,932+2*extra,590)
+	title(296-extra,134,heading,28,gold)
+	draw_line(Vector2(292-extra,187),Vector2(1146+extra,187),hair)
 	if not s.event and not s.state.ends:button(1048+extra,133,96,"关闭")
 	if not extra and s.timer>0 and not s.event:center(720,654,s.note,16,gold)
 func city():
@@ -238,7 +331,7 @@ func city():
 	for n in rows:places[n]=c.title+(" · 囚" if g.prison else " · 太守" if n==c.gov else "")
 	officer_table(rows,places,"city")
 	if not rows:center(820,354,"本城暂无驻将",21,muted)
-	box(178,202,202,409,Color("182d34"),Color("584f3c"))
+	skin("quiet",178,202,202,409)
 	center(279,212,"太守   "+(c.gov if c.gov else "空缺"),19,gold)
 	var earn=s.daily_income(c)
 	var lines=["驻军    %d"%c.guard,"人口    %d"%c.pop,"城防 %d     治安 %d"%[c.wall,c.order],"农业 %d     商业 %d"%[c.farm,c.trade],"金 %d    粮 %d"%[c.gold,c.food],"每日  %d 金  %d 粮"%earn]
@@ -415,7 +508,7 @@ func officer_book():
 	text(923,143,"健康",16)
 	gauge(1002,153,40,7,100,100,STAMINA)
 	text(1053,143,"体力",16)
-	box(178,210,202,396,Color("182d34"),Color("584f3c"))
+	skin("quiet",178,210,202,396)
 	portrait(g.hero,188,220,182)
 	center(279,413,g.hero,26,gold)
 	center(279,454,h.status+"   "+places[g.hero],16,muted)
@@ -488,7 +581,7 @@ func compact_list(names,x,top,w,step,mode):
 		if live:explain(r,"从编队移除"+n if draft else "在武将录中查看"+n)
 		if live:buttons.append([r,("将/" if draft else "画像/")+n])
 		var d=step-11
-		box(x,y,w,step-3,pale if live and r.has_point(g.mouse) else Color("182e36"),brass if i==0 else Color("36515a"))
+		skin("chip",x,y,w,step-3,Color(.56,.8,.78,.22 if live and r.has_point(g.mouse) else .09))
 		portrait(n,x+5,y+4,d)
 		var left=x+d+12
 		text(left,y+int((step-24)/2),n,16,gold if i==0 else white)
@@ -896,7 +989,7 @@ func march_info(full=false):
 	if s.points(a)==0:caption="移动力 0  ·  下回合自动续行" if a.path or a.voyage else "移动力 0  ·  回车结束回合"
 	elif s.moving(a):caption="行军中    ·    剩余移动力 %d    ·    S 停止"%s.points(a)
 	var y=751 if full else 72
-	box(265 if full else 447,y,351 if full else 546,40)
+	skin("tip",265 if full else 447,y,351 if full else 546,40)
 	center(441 if full else 720,y+9,caption,14 if full else 16,gold)
 
 func agenda_panel():
@@ -936,8 +1029,9 @@ func news_strip():
 	var count=0 if turn.folded else mini(rows.size(),3)
 	var h=46 if turn.folded else 48+maxi(count*58,34)
 	news_rect=Rect2(16,413,355,h)
-	box(16,413,355,h)
-	text(27,424,"敌情  ·  第 %d 回合"%(s.state.day+1),17,gold)
+	plate(16,413,355,h)
+	symbol("敌情",29,425,21,coral)
+	title(59,423,"敌情快报",18,gold)
 	button(181,420,120,"全部 %d  K"%rows.size(),"敌情",jade,true,31)
 	button(308,420,55,"展开" if turn.folded else "收起","收报",pale,true,31)
 	if turn.folded:return
@@ -948,12 +1042,12 @@ func news_strip():
 		var rect=Rect2(23,y,341,54)
 		explain(rect,"点击定位相关据点或事发位置，按 K 查看完整报告")
 		buttons.append([rect,"快报/"+str(i)])
-		draw_rect(rect,pale if rect.has_point(g.mouse) else Color("182f38"))
+		skin("chip",23,y,341,54,Color(.56,.87,.82,.14 if rect.has_point(g.mouse) else .035))
 		portrait(r.name,30,y+6,42)
 		gauge(32,y+39,38,3,r.hp,100,HP)
 		gauge(32,y+44,38,3,r.energy,100,STAMINA)
 		text(82,y+3,"%s军  %s   %d兵"%[s.cfg.factions[r.side],r.name,r.men],16,white)
-		box(292,y+4,65,22,news_color(r),Color("927b50"))
+		skin("chip",292,y+4,65,22,news_color(r))
 		center(324,y+5,r.category,14,white)
 		text(82,y+28,r.action+"  ·  "+(r.alert if r.alert else r.desc),15,gold if r.rank<=1 else muted,277)
 func news_panel():
@@ -1015,7 +1109,8 @@ func paint_hint():
 	if hint_target.size.x>=850:y=138
 	if y<8:y=clampf(g.mouse.y+23,8,758)
 	hint_box=Rect2(x,y,w,43)
-	box(x,y,w,43,Color("081820"),brass)
+	skin("tip",x,y+3,w,43,Color(0,0,0,.33))
+	skin("tip",x,y,w,43)
 	draw_rect(Rect2(x+1,y+1,3,41),gold)
 	text(x+15,y+11,hint,16,white)
 const ATTRS={"武力":"war","统率":"lead","智力":"wit","政治":"politics","魅力":"charm","忠诚":"loyal","健康":"hp","体力":"energy","武将":"name","状态":"status","编队":"slot","阵营":"place","驻地 / 身份":"place","所在城池 / 队伍":"place"}
@@ -1069,7 +1164,7 @@ func sort_head(mode,col,x,w):
 	if col=="健康":desc+="  ·  红条"
 	explain(r,desc)
 	buttons.append([r,"排序/"+mode+"/"+col])
-	draw_rect(r,pale if hot else Color("254646") if active else Color("1b3039"))
+	draw_rect(r,pale if hot else Color("254646") if active else Color("ffffff07"))
 	center(x-5 if active else x,199,col,15,gold if active or hot else white)
 	if active:
 		var a=x+w/2.0-8

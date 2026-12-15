@@ -173,6 +173,14 @@ func guide_checks(g):
 	g.begin("wu")
 	var s=g.sim
 	var h=g.hud
+	for key in h.lacquer.GLYPHS:
+		var glyph=Image.new()
+		assert(glyph.load_svg_from_string(h.lacquer.source(key,32,32))==OK and glyph.get_used_rect().has_area())
+		assert(h.lacquer.get_skin(key,32,32)==h.lacquer.get_skin(key,32,32))
+	g.mouse=Vector2(1190,24)
+	await draw(g)
+	assert(h.heat.get("1132-8-结束回合",0)>0 and h.hint!="")
+	print("PASS interface glyphs, texture cache and turn button hover")
 	var c=s.cities[s.home()]
 	g.mouse=Vector2(1390,25)
 	await draw(g)
