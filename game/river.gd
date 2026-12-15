@@ -1,0 +1,111 @@
+extends RefCounted
+
+var water=AStar2D.new()
+var docks={}
+var berths={}
+
+func setup(s):
+	for river in s.map.rivers:
+		var last=-1
+		for xy in river:
+			var p=s.idx(xy)
+			if not water.has_point(p):water.add_point(p,s.point(p))
+			if last>=0:water.connect_points(last,p)
+			last=p
+	for f in s.map.walk.crossings:
+		var w=s.idx(f.water)
+		for xy in f.banks:
+			var p=s.idx(xy)
+			var delta=s.point(p)-s.point(w)
+			var bank=("北岸" if delta.y<0 else "南岸") if delta.y!=0 else ("东岸" if delta.x>0 else "西岸")
+			docks[p]=f.name+bank
+			berths[p]=[w]
+	for site in s.map.sites:
+		if site.type!="port":continue
+		var p=s.idx(site.at)
+		if p not in docks:
+			docks[p]=site.name
+			berths[p]=[]
+		for xy in site.berths:
+			if s.idx(xy) not in berths[p]:berths[p].append(s.idx(xy))
+
+func init_owners(s):
+	if not s.state.has("fords"):s.state.fords={}
+	for p in docks:
+		if p in s.cities or p in s.state.fords:continue
+		var closest=null
+		for c in s.cities.values():
+			if closest==null or s.point(c.p).distance_to(s.point(p))<s.point(closest.p).distance_to(s.point(p)):closest=c
+		s.state.fords[p]={side=closest.side,men=300,title=docks[p]}
+	for a in s.armies.values():
+		if a.port<0 and a.p in s.state.fords:s.state.fords[a.p].side=a.side
+
+func owner(s,p):
+	if p in s.cities:return s.cities[p].side
+	return s.state.fords[p].side if p in s.state.fords else ""
+
+func route(src,dest):
+	var best=[]
+	if src==dest or src<0 or dest<0:return best
+	for x in berths.get(src,[src]):
+		if not water.has_point(x):continue
+		for y in berths.get(dest,[dest]):
+			if not water.has_point(y):continue
+			var path=Array(water.get_id_path(x,y))
+			if not path:continue
+			if src==x:path.pop_front()
+			if dest!=y:path.append(dest)
+			if not best or path.size()<best.size():best=path
+	return best
+
+func launch(s,a,dest):
+	if a.side!=s.player or s.event or a.voyage or a.retreat:return false
+	if a.port<0:
+		if a.p not in docks or owner(s,a.p)!=a.side or a.pos.distance_to(s.point(a.p))>.1:
+			s.msg("请先率军抵达己方渡口，再右键河道下水")
+			return false
+		if s.hostile(a.p):
+			s.msg("须先击退渡口敌军")
+			return false
+	elif dest not in docks and not water.has_point(dest):
+		s.msg("只能从渡口上岸，请右键岸边的渡口")
+		return false
+	var course=route(a.p,dest)
+	if not course:
+		s.msg("没有连通的河道")
+		return false
+	if not s.points(a):
+		s.msg("本回合行动点已用尽")
+		return false
+	s.stop(a)
+	if a.port<0:
+		a.port=a.p
+		a.trail=[]
+	a.outbound=a.get("trail",[]).duplicate()+course
+	a.voyage=course
+	a.mode="水上行军"
+	return true
+
+func land(s,a):
+	a.port=-1
+	a.erase("trail")
+	a.erase("local_ferry")
+	a.landed=s.state.day
+	for n in a.names:
+		s.heroes[n].march_day=s.state.day
+		s.heroes[n].mp=0
+	if a.side==s.player:s.msg("已上岸，本回合行动点归零")
+
+func contest(s,a,p):
+	var post=s.state.fords[p]
+	var guard=post.men
+	s.event={kind="提示",id=a.id,p=p,f=-2,left=a.names.duplicate(),right=[],title=post.title,own=a.men,other=guard,force_left=s.economy.army_force(s,a),force_right=guard,enemy_plan=0,rank=s.growth.rank(s,a.names)}
+	s.growth.forecast(s.event,s.growth.best(s,a.names))
+	s.stop(a)
+
+func capture(s,p,side):
+	var post=s.state.fords[p]
+	post.side=side
+	post.men=300
+	s.revision+=1
+	s.bulletin(p,"渡口",s.cfg.factions[side]+"军占领"+post.title)

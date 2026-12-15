@@ -525,8 +525,9 @@ func check_intel(g):
 			assert(g.turns.folded)
 		if i==1:
 			assert(not g.turns.folded)
-			assert(rows[0].category=="失守" and rows[0].name=="关羽" and rows[0].action=="攻克")
+			assert(rows[0].category=="告急" and rows[0].name=="关羽" and rows[0].distance==1)
 		if i==2:
+			assert(rows[0].category=="失守" and rows[0].name=="关羽" and rows[0].action=="攻克")
 			assert(rows.any(func(r):return r.action=="攻城败退"))
 			assert(rows.any(func(r):return r.category=="邻近" and r.goal<0 and r.city>=0 and r.distance<=5))
 			key(g,KEY_K)

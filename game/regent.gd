@@ -114,7 +114,22 @@ func siege(s,a,c):
 		s.event={kind="战报",win=not won,own=own,other=other,left=defenders,right=attackers,lost=lost,kill=kill,title=source,ltext=c.title+("失守，守将撤离" if won else "守城成功"),rtext="进驻城池" if won else "残部撤回",defense=true,waves=battle.waves,detail=battle.detail,wall_loss=battle.wall_loss,p=c.p,plan=def,enemy_plan=atk}
 	s.outcomes()
 
+func secure(s,a,p):
+	if s.river.owner(s,p)==a.side:return true
+	if p not in s.state.fords:return false
+	var post=s.state.fords[p]
+	var loss=ceili(post.men*.35)
+	if a.men<=post.men:
+		post.men=maxi(1,post.men-ceili(a.men*.25))
+		resettle(s,a.side,a.names,0,0,a.p)
+		s.armies.erase(a.id)
+		return false
+	a.men-=loss
+	s.river.capture(s,p,a.side)
+	return true
+
 func move(s,a,dt):
+	if a.get("landed",-1)==s.state.day:return
 	if not a.has("objective") or not a.path or a.get("rest",0.)>0:
 		if a.has("rest"):a.rest-=dt
 		return
@@ -122,6 +137,7 @@ func move(s,a,dt):
 	var landed=false
 	if s.edge(a.p,p) in s.crossings:
 		if a.port<0:
+			if not secure(s,a,a.p):return
 			a.port=a.p
 			a.voyage=[s.crossings[s.edge(a.p,p)],p]
 			return
@@ -131,7 +147,7 @@ func move(s,a,dt):
 		if a.pos.distance_to(waypoint)>.01:return
 		a.voyage.pop_front()
 		if a.voyage:return
-		a.port=-1
+		s.river.land(s,a)
 		a.p=p
 		landed=true
 	for b in s.armies.values():
@@ -161,6 +177,7 @@ func move(s,a,dt):
 	if not landed:a.dir=(q-a.pos).normalized()
 	a.pos=a.pos.move_toward(q,dt*s.speed(a)/s.cost(a.p,p))
 	if a.pos.distance_to(q)>.01:return
+	if p in s.state.fords and not secure(s,a,p):return
 	a.p=p
 	a.scout_steps=a.get("scout_steps",0)+1
 	a.path.pop_front()

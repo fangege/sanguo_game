@@ -133,6 +133,9 @@ func pick(pos):
 			id=a.id
 			best=d
 	if id>=0:return id
+	if not hidden:
+		for p in hud.dock_hits:
+			if hud.dock_hits[p].has_point(pos):return 30000+p
 	var cell=hit(pos)
 	if cell in sim.cities:return 10000+cell
 	if cell in sim.state.buildings:return 20000+cell
@@ -163,7 +166,10 @@ func open_city(k):
 	chosen=""
 func choose(pos,shift=false,twice=false):
 	var id=pick(pos)
-	if id>=20000:
+	if id>=30000:
+		selected_build=id-30000
+		panel="渡口"
+	elif id>=20000:
 		selected_build=id-20000
 		panel="设施"
 	elif id>=10000:open_city(id-10000)
@@ -191,12 +197,14 @@ func order(pos,shift=false,merge=false):
 	var p=hit(pos)
 	var mode="行军"
 	var target=-1
-	if id>=20000:p=id-20000
+	if id>=30000:p=id-30000
+	elif id>=20000:p=id-20000
 	elif id>=10000:
 		p=id-10000
 		mode="入城" if not sim.hostile(p) else "攻城"
 	elif id>=0:
 		var b=sim.armies[id]
+		if b.port>=0:sim.msg("船队在水上，请改选渡口或河道");return
 		p=b.p
 		target=id
 		mode="追击" if b.side!=sim.player else "合并" if merge else "跟随"
@@ -555,7 +563,7 @@ func action(key):
 			for k in selected.duplicate():
 				if not k in sim.armies:continue
 				var a=sim.armies[k]
-				if a.retreat or a.voyage:continue
+				if a.retreat or a.port>=0:continue
 				if key=="入城":
 					var dest=-1
 					var towns=sim.cities.values().filter(func(town):return town.side==sim.player)

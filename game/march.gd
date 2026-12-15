@@ -13,14 +13,19 @@ func forecast(s,a,route,ship=false):
 	var ticks=0
 	var energy=s.heroes[a.names[0]].energy
 	var pace=s.speed(a)/(.65+energy*.0035)
-	var water=ship or not a.voyage.is_empty()
+	var water=ship or a.port>=0
+	var budget=points(s,a)
+	var turn_ticks=ceili(s.cfg.initial.daySeconds/DT)
 	var costs=[]
 	for n in route:
 		if not water and s.edge(p,n) in s.crossings:
 			var mid=s.point(s.crossings[s.edge(p,n)])
-			ticks+=1+ceili((pos.distance_to(mid)-.01)/(s.sailing(a)*DT))+ceili((mid.distance_to(s.point(n))-.01)/(s.sailing(a)*DT))
+			var step=2.*pace*(.65+energy*.0035)*DT
+			ticks+=1+ceili((pos.distance_to(mid)-.01)/step)+ceili((mid.distance_to(s.point(n))-.01)/step)
 			costs.append(ticks)
 			if s.hostile(n):break
+			if n!=route.back():
+				ticks=budget+maxi(0,ceili(float(ticks-budget)/turn_ticks))*turn_ticks
 			energy=maxi(20,energy-2)
 			pos=s.point(n)
 			p=n

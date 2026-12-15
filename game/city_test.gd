@@ -22,7 +22,7 @@ func check(g):
 	var horse=s.cities[s.by_id.n0]
 	assert(ec.extra(horse,"骑兵",1000)==300 and ec.extra(base,"骑兵",1000)==690)
 	assert(ec.extra(s.cities[s.by_id.jy],"水军",1000)==260)
-	assert(s.sailing({kind="水军"})>s.sailing({kind="骑兵"}))
+	for unit in s.armies.values():assert(is_equal_approx(s.sailing(unit),2.*s.speed(unit)))
 	var x=base.duplicate(true)
 	x.id="jl"
 	assert(ec.limits(x).crop==6600 and ec.limits(base).crop==6400 and ec.limits(x).store==300000)

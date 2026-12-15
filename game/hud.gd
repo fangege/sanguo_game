@@ -214,16 +214,24 @@ func tag(p,v,color,id):
 	draw_line(r.position+Vector2(5,1),r.position+Vector2(w-5,1),gold if hot else Color("ffffff55"),2 if hot else 1)
 	center(p.x,r.position.y+4,v,16)
 	if unit:army_gauges(s.armies[id],r.position.x+6,r.position.y+27,w-12,5)
+var dock_hits={}
 func ferries(full):
-	for f in s.map.walk.crossings:
-		var w=s.idx(f.water)
-		var spot=chart(s.point(w)) if full else g.screen(g.world.place(w)+Vector3.UP*1.6)
+	dock_hits.clear()
+	for p in s.river.docks:
+		var side=s.river.owner(s,p)
+		var spot=chart(s.point(p)) if full else g.screen(g.world.place(p)+Vector3.UP*1.1)
 		if spot.x<0 or spot.x>1440 or spot.y<0 or spot.y>810:continue
-		var d=9 if full else 13
-		draw_circle(spot,d+1,gold)
-		draw_circle(spot,d,Color("155262"))
-		center(spot.x,spot.y-d+1,"渡",13 if full else 17,white)
-		explain(Rect2(spot-Vector2(d,d),Vector2(d,d)*2),f.river+" · "+f.name+"    选中队伍，右键对岸自动乘渡")
+		if full and p in s.cities:spot+=Vector2(11,-9)
+		var d=7 if full else 13
+		var rect=Rect2(spot-Vector2(d,d),Vector2(d,d)*2)
+		dock_hits[p]=rect
+		var ours=side==s.player
+		draw_circle(spot,d+1,gold if ours else coral)
+		draw_circle(spot,d,team(side))
+		center(spot.x,spot.y-d,"渡",11 if full else 18,white)
+		var hint=s.river.docks[p]+"  ·  "+s.cfg.factions[side]+"军"
+		if p in s.state.fords:hint+="  守军 "+str(s.state.fords[p].men)
+		explain(rect,hint+("  ·  右键抵达，随后右键河道下水" if ours else "  ·  右键攻占后方可通行"))
 func tags():
 	g.labels={}
 	movement()
@@ -423,7 +431,7 @@ func dispatch():
 	button(329,488,51,"+","加兵",pale,g.troops<limit)
 	button(178,535,202,"全部   %d 兵"%limit,"全军",pale,limit>=100)
 	text(180,580,"携粮 %d    金 %d"%[food,fee],16,muted)
-	text(180,603,["标准行军与战力","战力 +12% · 行军稍慢","行军更快 · 耗粮较高","渡江更快 · 攻港 +20%"][g.unit_type],14,amber)
+	text(180,603,["标准行军与战力","战力 +12% · 行军稍慢","行军更快 · 耗粮较高","水上耗点减半 · 攻港 +20%"][g.unit_type],14,amber)
 	if issue:center(1098,649,issue,16,gold)
 	else:button(1023,640,237,"确认出征","确认出征",red)
 func meet():
@@ -484,10 +492,19 @@ func popup():
 		"建设":construction()
 		"资质":accounts()
 		"训练":training()
+		"渡口":
+			var p=g.selected_build
+			var side=s.river.owner(s,p)
+			window(s.river.docks[p]+"    ·    "+s.cfg.factions[side]+"军")
+			center(720,231,"守军 %d 人"%s.state.fords[p].men if p in s.state.fords else "归属"+s.cities[p].title,22,gold)
+			center(720,304,"己方渡口可登船，选中队伍后右键河道。" if side==s.player else "选中队伍，右键攻占该渡口。",20,white)
+			center(720,359,"沿河行军消耗减半，右键另一处渡口登陆。",19,mist)
+			center(720,407,"上岸后本回合行动点归零。",20,gold)
+			button(620,517,200,"返回地图","关闭")
 		"帮助":
 			window("军令    ·    主地图操作")
-			var lines=["左键选队，右键立即移动。每队每回合 64 点，耗尽后下回合续行。","右键友军跟随，Ctrl + 右键合并。右键己城入驻，右键敌人接战。","F 定位本方起始港。出征后，按 M 右键直航目的港，消耗一艘船。","中键拖图，Shift + 中键旋转。滚轮缩放。方向键平移，Q E 旋转，W D 俯仰。","I 敌军，L 军务，V 范围，青色当轮，金色后续。空格待命队，回车结束回合。","左下小地图左键定位、右键下令。Home 本营，N 回正，M 全图，G 天下，R 重开。","Shift + 回车连行至多五轮。行动中空格加速，Esc 本轮停。J 回看战报。"]
-			for i in lines.size():text(301,219+i*46,lines[i],18)
+			var lines=["左键选队，右键立即移动。每队每回合 64 点，耗尽后下回合续行。","右键友军跟随，Ctrl + 右键合并。右键己城入驻，右键敌人接战。","从己方渡口右键河道下水，水上耗点减半。右键渡口上岸，敌方渡口须先攻占。","登陆清空本回合行动点，余程下轮续行。F 定位起始港，港口直航消耗一艘船。","中键拖图，Shift + 中键旋转。滚轮缩放。方向键平移，Q E 旋转，W D 俯仰。","I 敌军，L 军务，V 范围，青色当轮，金色后续。空格待命队，回车结束回合。","左下小地图左键定位、右键下令。Home 本营，N 回正，M 全图，G 天下，R 重开。","Shift + 回车连行至多五轮。行动中空格加速，Esc 本轮停。J 回看战报。"]
+			for i in lines.size():text(301,207+i*43,lines[i],18)
 			button(301,572,174,"F5  保存","保存")
 			button(494,572,174,"F9  读取","读取")
 			button(690,572,174,"返回本营","本营")
@@ -692,7 +709,7 @@ func layout():
 	for n in plan.coast:border.append(Vector2(n[0]*1.22,n[1]).clamp(Vector2.ZERO,atlas.size))
 	border.append(Vector2(0,740))
 	var obstacles=[Rect2(23,20,80,240),Rect2(1306,15,134,121)]
-	for water in s.piers:obstacles.append(Rect2(chart(s.point(water))-Vector2(10,10),Vector2(20,20)))
+	for bank in s.river.docks:obstacles.append(Rect2(chart(s.point(bank))-Vector2(10,10),Vector2(20,20)))
 	for c in s.cities.values():
 		var p=chart(s.point(c.p))
 		obstacles.append(Rect2(p-Vector2(11,10),Vector2(22,20)))
@@ -1007,18 +1024,25 @@ func march_info(full=false):
 			var id=g.pick(g.mouse)
 			if id in s.armies:p=s.armies[id].p
 			elif id>=10000:p=id%10000
-		if p!=a.p and s.legal(p):
+		if p>=0 and (a.port>=0 or s.river.water.has_point(p)):
+			route=s.river.route(a.p,p)
+			probe=true
+		elif a.port<0 and p!=a.p and s.legal(p):
 			route=s.ferry(a.p,p) if a.p in s.cities and p in s.destinations(a.p) and s.cities[a.p].side==s.player else march.hover(s,a,p)
 			probe=true
 	var caption="移动力 %d    ·    V %s范围"%[march.points(s,a),"隐藏" if show_range else "显示"]
 	if route:
-		var ship=probe and a.p in s.cities and route.back() in s.destinations(a.p) and s.cities[a.p].side==s.player
+		var direct=probe and a.p in s.cities and route.back() in s.destinations(a.p) and s.cities[a.p].side==s.player
+		var ship=direct or s.river.water.has_point(route.front())
 		var plan=march.forecast(s,a,route,ship)
 		var goal=route.back()
 		var label=s.cities[goal].title if goal in s.cities else "目标"
 		var cost=plan.ticks
 		caption=("预览" if probe else "军令")+"    "+label+"    ·    消耗 %d / %d    ·    约 %d 回合%s"%[cost,march.points(s,a),plan.days,"接战" if s.hostile(goal) else "到达"]
-		if ship and not s.cities[a.p].ships:caption="港口缺船，需先造船"
+		if ship and goal in s.river.docks:caption="登陆"+s.river.docks[goal]+(" · 先攻占" if s.hostile(goal) else "")+" · 上岸行动点归零"
+		elif ship:caption="河道行军 · 耗点减半 · 预计消耗 %d 点"%cost
+		elif goal in s.river.docks and s.hostile(goal):caption="攻占"+s.river.docks[goal]+"  ·  约 %d 回合"%plan.days
+		if direct and not s.cities[a.p].ships:caption="港口缺船，需先造船"
 		var prev=chart(a.pos) if full else g.screen(g.world.at(g.location(a))+Vector3.UP*.4)
 		for j in plan.costs.size():
 			var point=chart(s.point(route[j])) if full else g.screen(g.world.place(route[j])+Vector3.UP*.4)
@@ -1030,6 +1054,10 @@ func march_info(full=false):
 	elif probe:caption="陆路受阻，请检查沿途敌军或港口航线"
 	if s.points(a)==0:caption="移动力 0  ·  下回合自动续行" if a.path or a.voyage else "移动力 0  ·  回车结束回合"
 	elif s.moving(a):caption="行军中    ·    剩余移动力 %d    ·    S 停止"%s.points(a)
+	if a.get("landed",-1)==s.state.day:caption="已登陆 · 行动点归零 · 下回合可行动"
+	elif a.port>=0 and not a.voyage and not route:caption="水上耗点减半 · 右键河道行船，右键渡口上岸"
+	elif a.port>=0 and a.voyage:caption="航行中 · 水上耗点减半 · 上岸后行动点归零"
+	elif not route and a.p in s.river.docks and not s.moving(a):caption="已抵达渡口 · 右键河道下水，或右键对岸渡口"
 	var y=751 if full else 72
 	skin("tip",265 if full else 447,y,351 if full else 546,40)
 	center(441 if full else 720,y+9,caption,14 if full else 16,gold)

@@ -74,6 +74,10 @@ func send(s,c,dest,cargo):
 	if not route:
 		s.msg("没有安全的陆路，请先打通沿途据点")
 		return false
+	for p in route:
+		if p in s.state.fords and s.hostile(p):
+			s.msg("运输路线经过敌方渡口，请先占领"+s.river.docks[p])
+			return false
 	var amount=rules.transport.amounts[cargo]
 	if s.cities[dest].gold+amount[0]>limits(s.cities[dest]).vault or s.cities[dest].food+amount[1]>limits(s.cities[dest]).store:
 		s.msg("目的地仓储不足")
@@ -90,7 +94,7 @@ func transit(s):
 			var crossing=s.edge(v.p,v.route.front()) in s.crossings
 			if crossing and j>0:break
 			var p=v.route.pop_front()
-			if s.hostile(p):
+			if s.hostile(p) or (crossing and s.hostile(v.p)):
 				s.msg("运往"+s.cities[v.dest].title+"的物资被截获")
 				s.state.convoys.erase(v)
 				break

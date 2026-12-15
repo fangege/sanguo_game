@@ -13,6 +13,7 @@ var links=[]
 var roads={}
 var crossings={}
 var piers={}
+var river=preload("res://game/river.gd").new()
 var player="wei"
 var by_id={}
 var state={}
@@ -62,6 +63,7 @@ func _init():
 	for path in map.roads:
 		for k in range(1,path.size()):roads[edge(idx(path[k-1]),idx(path[k]))]=true
 	for site in map.sites:by_id[site.id]=idx(site.at)
+	river.setup(self)
 	reset()
 	for i in cells.size():
 		if legal(i):
@@ -109,6 +111,7 @@ func reset(side="wei"):
 				base.guard+=int(group.men*.24)
 	for name in state.ready:officer(name)
 	economy.init(self)
+	river.init_owners(self)
 	for item in cfg.facilities:state.buildings[idx([item[1],item[2]])]=item[0]
 	event={}
 	revision+=1
@@ -154,7 +157,7 @@ func enemy(p):
 	for a in armies.values():
 		if a.side!=player and a.p==p and a.port<0:return a.id
 	return -1
-func hostile(p):return enemy(p)>=0 or cities.has(p) and cities[p].side!=player
+func hostile(p):return enemy(p)>=0 or (p in cities or p in state.fords) and river.owner(self,p)!=player
 func legal(p):return p>=0 and p<cells.size() and (cities.has(p) or cells[p] not in ["m","F","~"])
 func cost(a,b):
 	if roads.has(edge(a,b)):return 0.68
@@ -183,6 +186,7 @@ func stop(a):
 	a.camp=false
 func command(a,p,append=false,mode="行军",target=-1):
 	if not event.is_empty() or a.side!=player or a.retreat or a.voyage:return false
+	if a.port>=0 or (p>=0 and river.water.has_point(p)):return river.launch(self,a,p)
 	if target==a.id:return false
 	if mode=="合并" and armies.has(target) and armies[target].names.size()+a.names.size()>3:
 		msg("合并后超过三名主将，请先回城重新编队")
@@ -220,7 +224,7 @@ func arrive(a):
 		return
 	if a.mode=="合并" and armies.has(a.target):
 		var b=armies[a.target]
-		if a.id!=b.id and a.p==b.p and b.side==a.side and b.names.size()+a.names.size()<=3:
+		if a.id!=b.id and b.port<0 and a.p==b.p and b.side==a.side and b.names.size()+a.names.size()<=3:
 			if a.kind!=b.kind:b.kind="普通步兵"
 			b.names.append_array(a.names)
 			b.men+=a.men
@@ -235,7 +239,7 @@ func arrive(a):
 		command(a,q[0],false,q[1],q[2])
 		a.queue=rest
 	elif a.mode!="跟随":stop(a)
-func sailing(a):return 18. if a.kind=="水军" else 13.
+func sailing(a):return 2.0*speed(a)
 func speed(a):
 	var h1=heroes[a.names[0]]
 	return (11.0 if a.kind=="骑兵" else 7.2 if a.kind=="重步兵" else 8.8)*(0.65+h1.energy*.0035)*(0.75+a.morale*.0025)
@@ -273,7 +277,7 @@ func run(dt,phase="all"):
 		if not event.is_empty() or state.ends:break
 		if not armies.has(a.id):continue
 		if a.side!=player:
-			if phase!="player" and a.get("departure",-1)<=initial_day:regent.move(self,a,dt)
+			if phase!="player" and a.get("landed",-1)!=initial_day and a.get("departure",-1)<=initial_day:regent.move(self,a,dt)
 			continue
 		if phase=="ai":continue
 		if phase=="player" and points(a)<=0:continue
@@ -285,20 +289,31 @@ func run(dt,phase="all"):
 			a.pos=a.pos.move_toward(v,dt*sailing(a))
 			if a.pos.distance_to(v)<.01:
 				a.voyage.pop_front()
+				if river.water.has_point(pier):
+					if not a.has("trail"):a.trail=[]
+					a.trail.append(pier)
+					if not a.voyage:
+						a.p=pier
+						a.mode="水上待命"
+					continue
 				if not a.voyage:
+					if pier not in river.docks:
+						a.voyage=[a.port]
+						continue
 					if hostile(pier):
 						contact(a,pier)
 						event.landing=true
 					else:
 						a.p=pier
-						a.port=-1
-						if a.get("local_ferry",false):
+						var onward=a.get("local_ferry",false)
+						river.land(self,a)
+						if onward:
 							a.erase("local_ferry")
 							for name in a.names:heroes[name].energy=maxi(20,heroes[name].energy-2)
 							if not a.path:arrive(a)
 						else:stop(a)
 			continue
-		if a.target>=0 and not armies.has(a.target):stop(a)
+		if a.target>=0 and (not armies.has(a.target) or armies[a.target].port>=0):stop(a)
 		if a.target>=0 and a.mode=="合并" and a.p==armies[a.target].p:
 			arrive(a)
 			continue
@@ -315,7 +330,11 @@ func run(dt,phase="all"):
 		if phase=="player":spend(a)
 		var n=a.path.front()
 		if edge(a.p,n) in crossings:
+			if river.owner(self,a.p)!=a.side or hostile(a.p):
+				contact(a,a.p)
+				break
 			a.port=a.p
+			a.trail=[]
 			a.outbound=[crossings[edge(a.p,n)],n]
 			a.voyage=a.outbound.duplicate()
 			a.path.pop_front()
@@ -341,6 +360,7 @@ func run(dt,phase="all"):
 		var candidates=links[n].duplicate()
 		if not a.path.is_empty() and a.path.front() in links[n] and hostile(a.path.front()):candidates.push_front(a.path.front())
 		for q in candidates:
+			if q in state.fords and enemy(q)<0 and (not a.path or q!=a.path.front()):continue
 			if hostile(q) and (q not in links[old] or a.path.is_empty() or q==a.path.front()):
 				contact(a,q)
 				break
@@ -473,6 +493,9 @@ func power(names,men,morale):
 	return men*(1+bonus)*(.55+morale*.005)
 func contact(a,p,foe_id=-1):
 	var f=enemy(p) if foe_id<0 else foe_id
+	if f<0 and p in state.fords:
+		river.contest(self,a,p)
+		return
 	var foe=armies[f] if f>=0 else cities[p]
 	var line=economy.line(self,foe) if f<0 else {}
 	var ns=foe.names if f>=0 else line.names
@@ -542,8 +565,8 @@ func resolve():
 	if event.get("kind")!="提示":return
 	var e=event
 	var a=armies[e.id]
-	var b=armies[e.f] if e.f>=0 else cities[e.p]
-	if e.f<0:
+	var b=armies[e.f] if e.f>=0 else state.fords[e.p] if e.f==-2 else cities[e.p]
+	if e.f==-1:
 		var result=economy.assault(self,b,a,e.plan)
 		e.merge(result,true)
 		e.bench=e.bench.filter(func(n):return n not in result.foes)
@@ -574,6 +597,11 @@ func resolve():
 	a.morale=clampi(a.morale+(5 if win else -25),10,100)
 	for n in a.names:heroes[n].energy=maxi(10,heroes[n].energy-16)
 	e.ltext=casualties(a.names,not win,a.men==0,true)
+	if e.f==-2:
+		e.rtext="渡口守军"
+		b.men=maxi(1,b.men-e.kill)
+		finish_battle(e,a,win)
+		return
 	e.rtext=casualties(b.names if e.f>=0 else b.pool,win,win,false)
 	b.men-=e.kill
 	scouting[e.f]={action="交战败退" if win else "交战得胜",p=e.p,men=b.men,place="野外交战"}
@@ -584,6 +612,7 @@ func finish_battle(e,a,win):
 	if win:
 		a.p=e.p
 		a.pos=point(a.p)
+		if e.p in state.fords and river.owner(self,e.p)!=player:river.capture(self,e.p,player)
 	elif a.men==0:armies.erase(a.id)
 	if e.get("landing",false):
 		a.erase("local_ferry")
@@ -594,7 +623,11 @@ func finish_battle(e,a,win):
 			course.append(a.port)
 			a.voyage=course
 			a.mode="返航"
-		else:a.port=-1
+		elif win:
+			if hostile(a.p):
+				a.voyage=[a.p]
+				a.mode="夺取渡口"
+			else:river.land(self,a)
 	if armies.has(a.id):growth.reconcile(self,a)
 	e.win=win
 	e.list_page=0
@@ -627,10 +660,6 @@ func travel(selection,p,append=false,mode="行军",target=-1):
 	if not selection:
 		msg("请先左键选择我军")
 		return false
-	if p in piers and selection.front() in armies:
-		var banks=piers[p]
-		var at=armies[selection.front()].pos
-		p=banks[1] if at.distance_to(point(banks[0]))<=at.distance_to(point(banks[1])) else banks[0]
 	if p in cities and cities[p].type=="port" and mode=="入城":mode="行军"
 	if not append and target<0 and p in cities and cities[p].type=="port":
 		for uid in selection.duplicate():
@@ -656,7 +685,7 @@ func port_action(c,key,selection,dest=-1):
 	for uid in selection.duplicate():
 		if not armies.has(uid):continue
 		var a=armies[uid]
-		if a.p==c.p and a.side==player and not a.voyage and not a.retreat and a.pos.distance_to(point(c.p))<.1:
+		if a.p==c.p and a.port<0 and not hostile(c.p) and points(a)>0 and a.side==player and not a.voyage and not a.retreat and a.pos.distance_to(point(c.p))<.1:
 			stop(a)
 			a.port=c.p
 			a.outbound=route.duplicate()
@@ -684,7 +713,7 @@ func load_game():
 	var s=f.get_var(false)
 	if not s is Dictionary or s.get("serial")!=30:return false
 	for key in state:
-		if key in ["scout_days","last_reports","bulletins","auto_focus","report_day","ai_planned","ai_status"] or str(key).begins_with("used"):continue
+		if key in ["fords","scout_days","last_reports","bulletins","auto_focus","report_day","ai_planned","ai_status"] or str(key).begins_with("used"):continue
 		if not s.has(key) or typeof(s[key])!=typeof(state[key]):return false
 	if s.get("player","") not in cfg.starts:return false
 	if not s.has("seed_state") or s.cities.size()!=cities.size():return false
@@ -698,10 +727,11 @@ func load_game():
 	cities=s.cities
 	heroes=s.heroes
 	armies=s.armies
+	river.init_owners(self)
 	for i in state.buildings.keys():
 		if state.buildings[i]=="桥梁":state.buildings.erase(i)
 	for a in armies.values():
-		if a.voyage:continue
+		if a.port>=0:continue
 		if not legal(a.p) or a.path.any(func(i):return not legal(i)):
 			a.p=graph.get_closest_point(a.pos)
 			a.pos=point(a.p)
@@ -733,7 +763,7 @@ func outfit(c,kind,count):
 	economy.take(c,kind,count)
 	return count
 func reinforce(a):
-	if a.side!=player or a.retreat or a.voyage or event:return false
+	if a.side!=player or a.retreat or a.port>=0 or event:return false
 	var c=economy.nearest(self,a.p)
 	if not c or a.pos.distance_to(point(c.p))>STEP+.1:
 		msg("靠近己方据点后可补兵补粮")
