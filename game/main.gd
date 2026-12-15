@@ -5,6 +5,9 @@ var hud=preload("res://game/hud.gd").new()
 var cam=Camera3D.new()
 var focus=Vector2(140,26)
 var smooth=focus
+const MIN_ZOOM=12.0
+const MAX_ZOOM=290.0
+var pointer_ready=false
 var zoom=61.0
 var distance=61.0
 var yaw=0.0
@@ -236,13 +239,35 @@ func zoom_in(factor):
 	if before_map:
 		if factor<1:leave_map()
 		return
-	zoom=clampf(zoom*factor,12,145)
+	zoom=clampf(zoom*factor,MIN_ZOOM,MAX_ZOOM)
 func slide(v):
 	follow=false
 	focus+=v.rotated(-yaw)
+func _notification(what):
+	if what==NOTIFICATION_WM_MOUSE_EXIT or what==NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		pointer_ready=false
+		if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+			drag=null
+			middle=false
+
+# Use client pixels so letterboxing and DPI scaling cannot move the trigger zone.
+func edge_direction(pos:Vector2,size:Vector2)->Vector2:
+	if not Rect2(Vector2.ZERO,size).has_point(pos):return Vector2.ZERO
+	var edge=clampf(minf(size.x,size.y)*.021,12.,30.)
+	var gap=size-Vector2.ONE-pos
+	var x=clampf(1.-gap.x/edge,0.,1.)-clampf(1.-pos.x/edge,0.,1.)
+	var y=clampf(1.-gap.y/edge,0.,1.)-clampf(1.-pos.y/edge,0.,1.)
+	return Vector2(x,y).limit_length()
+
+func pan_camera(dt,keys,edge):
+	if panel or sim.event or sim.state.ends or turns.active or before_map or middle or demo>=0 or drag!=null:return
+	var v=(keys+edge).limit_length()
+	if v.length_squared()>0:slide(v*distance*.79*minf(dt,.1))
+
 func _input(e):
 	if demo>=0:return
 	if e is InputEventMouse:mouse=e.position
+	if e is InputEventMouseMotion:pointer_ready=true
 	if turns.active and not sim.event:
 		if e is InputEventKey and e.pressed and not e.echo:
 			if e.keycode==KEY_SPACE:turns.fast=not turns.fast
@@ -321,6 +346,9 @@ func _input(e):
 				action(btn[1])
 				return
 	if panel!="" or sim.event or sim.state.ends!="":return
+	if e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+		zoom_in(.83 if e.button_index==MOUSE_BUTTON_WHEEL_UP else 1.21)
+		return
 	if not hidden and not before_map and (hud.orders.has_point(mouse) or hud.news_rect.has_point(mouse)):return
 	if not hidden and not before_map and e.button_index==MOUSE_BUTTON_LEFT and mouse.distance_to(Vector2(1387,123))<30:
 		yaw=0.0
@@ -351,8 +379,6 @@ func _input(e):
 			return
 	if before_map and e.button_index not in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:return
 	match e.button_index:
-		MOUSE_BUTTON_WHEEL_UP:zoom_in(.83)
-		MOUSE_BUTTON_WHEEL_DOWN:zoom_in(1.21)
 		MOUSE_BUTTON_LEFT:
 			if e.double_click:choose(mouse,false,true)
 			else:drag=mouse
@@ -638,9 +664,10 @@ func _process(dt):
 		if demo<0:turns.advance(self,dt)
 		if not turns.active and not before_map and not middle and demo<0 and drag==null:
 			var v=Input.get_vector("ui_left","ui_right","ui_up","ui_down")
-			if get_window().has_focus() and mouse.x>0 and mouse.y>0 and mouse.x<1440 and mouse.y<810:
-				v+=Vector2(int(mouse.x>1434)-int(mouse.x<6),int(mouse.y>804)-int(mouse.y<6))
-			if v.length()>0:slide(v.normalized()*distance*.79*dt)
+			var edge=Vector2.ZERO
+			if pointer_ready and get_window().has_focus():
+				edge=edge_direction(Vector2(DisplayServer.mouse_get_position()-get_window().position),Vector2(get_window().size))
+			pan_camera(dt,v,edge)
 			yaw+=(int(Input.is_key_pressed(KEY_E))-int(Input.is_key_pressed(KEY_Q)))*dt*1.72
 			pitch=clampf(pitch+(int(Input.is_key_pressed(KEY_W))-int(Input.is_key_pressed(KEY_D)))*dt,.34,1.5)
 	hover=pick(mouse) if not panel and not sim.event and mouse.y>64 and mouse.y<651 else -1

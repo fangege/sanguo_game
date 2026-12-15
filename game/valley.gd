@@ -103,7 +103,7 @@ const CHUNK=96
 var zones={}
 var active={}
 var last_zone=Vector2i(-999,-999)
-var detailed=false
+var stream_radius=0
 var catalog=JSON.parse_string(FileAccess.get_file_as_string("res://data/models.json"))
 var landmarks={}
 var model_dir=""
@@ -167,37 +167,43 @@ func mount_city(group,c):
 func chunk(p):
 	return Vector2i(floori(p.x/CHUNK),floori(p.y/CHUNK))
 func stream():
+	if get_parent().before_map:return
 	var center=chunk(get_parent().smooth)
-	var near_view=get_parent().distance<150
-	if center==last_zone and near_view==detailed and rev==sim.revision:return
+	var radius=clampi(ceili(get_parent().distance*1.35/CHUNK),2,5)
+	if center==last_zone and radius==stream_radius and rev==sim.revision:return
 	last_zone=center
-	detailed=near_view
+	stream_radius=radius
 	for key in active.keys():
-		if not detailed or rev!=sim.revision or abs(key.x-center.x)>2 or abs(key.y-center.y)>2:
+		var delta=(key-center).abs()
+		var span=maxi(delta.x,delta.y)
+		if rev!=sim.revision or span>radius or active[key].get_meta("far")!=(span>2):
 			active[key].free()
 			active.erase(key)
 	rev=sim.revision
-	if not detailed:return
 	for key in zones:
-		if active.has(key) or abs(key.x-center.x)>2 or abs(key.y-center.y)>2:continue
+		var delta=(key-center).abs()
+		var span=maxi(delta.x,delta.y)
+		if active.has(key) or span>radius:continue
 		var group=Node3D.new()
+		group.set_meta("far",span>2)
 		active[key]=group
 		towns.add_child(group)
 		for i in zones[key]:
 			if i in sim.cities and not mount_city(group,sim.cities[i]):build_city(sim.cities[i])
 			if i in sim.state.buildings:facility(place(i),sim.state.buildings[i])
-		forests(key,group)
-func forests(key,group):
+		forests(key,group,span>2)
+func forests(key,group,far_zone):
 	rng.seed=319+key.x+key.y*100
 	for i in zones[key]:
 		var t=sim.cells[i]
 		if t=="~":continue
 		var a=sim.point(i)
-		if t=="t":
+		if t=="t" and not far_zone:
 			for j in 11:
 				var loc=a+Vector2(-6+j*.57,4.2)
 				part(at(loc)+Vector3.UP*.13,Vector3(.46,.23,4.6),"c69c41" if j%3 else "9c8a39")
-		for j in (41 if t in ["F","f"] else 15 if t=="m" else 6):
+		var count=41 if t in ["F","f"] else 15 if t=="m" else 6
+		for j in (ceili(count*.25) if far_zone else count):
 			var b=a+Vector2(rng.randf_range(-8,8),rng.randf_range(-7.7,7.7))
 			var p=at(b)
 			if i in sim.cities and sim.cities[i].id in catalog:continue
@@ -209,6 +215,9 @@ func forests(key,group):
 				if sim.roads.has(sim.edge(i,other)) and Geometry2D.get_closest_point_to_segment(b,a,sim.point(other)).distance_to(b)<2.4:road=true
 			if road:continue
 			var f=rng.randf_range(.65,1.35)
+			if far_zone:
+				part(p+Vector3.UP*1.6*f,Vector3(2.4,3.8,2.4)*f,"305b34","leaf")
+				continue
 			if to_city<28 or (a.y>332 and j%3==0) or (a.y<270 and a.x<500):
 				part(p+Vector3.UP*.62*f,Vector3(.14,1.58,.14)*f,"58402d","trunk")
 				for u in 6:
@@ -366,7 +375,7 @@ func update(t,eye):
 		node.position=at(get_parent().location(a))
 		node.scale=Vector3.ONE*clampf(get_parent().distance/51,1,2.05)
 		node.rotation.y=atan2(a.dir.x,a.dir.y)
-		node.visible=a.port<0 and eye.distance_to(node.position)<480
+		node.visible=a.port<0 and eye.distance_to(node.position)<cam_limit()
 		if node.visible:
 			for mount in node.get_children():
 				var p=mount.global_position
@@ -374,3 +383,5 @@ func update(t,eye):
 				var turn=get_parent().turns
 				var running=(not turn.active or turn.finishing) and sim.moving(a) if a.side==sim.player else turn.active and not turn.finishing and not a.path.is_empty()
 				mount.animate(t,running and not sim.event and not get_parent().panel)
+
+func cam_limit():return maxf(480.,get_parent().distance*2.35)
