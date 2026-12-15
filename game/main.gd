@@ -19,7 +19,8 @@ var city_id=-1
 var draft=[]
 var troops=1000
 var unit_type=0
-var kinds=["普通步兵","重步兵","骑兵"]
+var recruit_type=0
+var kinds=["普通步兵","重步兵","骑兵","水军"]
 var mouse=Vector2.ZERO
 var drag=null
 var middle=false
@@ -158,6 +159,7 @@ func open_city(k):
 	draft=[]
 	troops=mini(1000,sim.cities[k].guard)
 	unit_type=0
+	recruit_type=0
 	chosen=""
 func choose(pos,shift=false,twice=false):
 	var id=pick(pos)
@@ -366,6 +368,21 @@ func action(key):
 					if sim.state.ends:turns.active=false
 		return
 	var c=sim.cities.get(city_id)
+	if key=="资质":panel="资质";return
+	if c and c.side==sim.player:
+		match key:
+			"征兵":panel="训练";return
+			"训练兵种":recruit_type=(recruit_type+1)%kinds.size();return
+			"开始训练":sim.manage(c,"征兵",kinds[recruit_type]);return
+			"守将":
+				if chosen in c.leaders:c.leaders.erase(chosen)
+				elif chosen in c.pool and not sim.heroes[chosen].injury and c.leaders.size()<3:c.leaders.append(chosen)
+				return
+			"自动守城":c.leaders=[];return
+			"解甲":sim.manage(c,"解甲");return
+		if key.begins_with("营造/"):
+			sim.manage(c,key.get_slice("/",1))
+			return
 	if key=="敌情":turns.open_scout(self);return
 	if key=="收报":turns.folded=not turns.folded;return
 	if key in ["旧报","新报"]:
@@ -561,7 +578,7 @@ func action(key):
 		"减兵":troops=maxi(100,troops-100)
 		"加兵":troops=mini(draft_limit(),mini(c.guard,troops+100))
 		"全军":troops=mini(draft_limit(),c.guard)
-		"兵种":unit_type=(unit_type+1)%3
+		"兵种":unit_type=(unit_type+1)%kinds.size()
 		"确认出征":
 			var uid=sim.dispatch(c,draft,troops,kinds[unit_type])
 			if uid>=0:
@@ -577,11 +594,14 @@ func action(key):
 			if sim.state.get("used"+str(a.p),-1)==sim.state.day:sim.msg("今日已使用");return
 			match type:
 				"农田":a.grain+=300
-				"市集","矿场":sim.economy.nearest(sim,a.p).gold+=240
+				"市集","矿场":sim.economy.deposit(sim.economy.nearest(sim,a.p),240,0)
 				"兵营":
 					var add=mini(200,sim.capacity(a.names)-a.men)
 					if add<=0:sim.msg("部队已满编");return
-					if not sim.pay(sim.economy.nearest(sim,a.p),ceili(.7*add)):return
+					var base=sim.economy.nearest(sim,a.p)
+					if not base or base.pop<2000:sim.msg("附近己城人口不足");return
+					if not sim.pay(base,ceili(.7*add)+sim.economy.extra(base,a.kind,add),ceili(.6*add)):return
+					base.pop-=add
 					a.men+=add
 				"营寨":a.morale=100
 				"烽火台":

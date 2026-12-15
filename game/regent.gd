@@ -42,6 +42,7 @@ func launch(s,side,r):
 		if not path:continue
 		var n=option[4]
 		c.pool.erase(n)
+		c.leaders.erase(n)
 		if c.gov==n:c.gov=c.pool.front() if c.pool else ""
 		var men=option[3]
 		c.guard-=men
@@ -69,32 +70,25 @@ func resettle(s,side,names,men,grain,p):
 		if d<dist:dist=d;best=c
 	if best!=null:
 		best.guard+=men
-		best.food+=grain
+		s.economy.deposit(best,0,grain)
 		best.pool.append_array(names)
 		if not best.gov and best.pool:best.gov=best.pool.front()
 	else:
 		for n in names:s.heroes[n].status="流亡"
 
 func siege(s,a,c):
-	var attack=s.power(a.names,a.men,a.morale)
-	var defense=s.power(c.pool,c.guard,90)*(1+c.wall*.005)
 	var atk=s.growth.best(s,a.names)
-	var def=s.growth.best(s,c.pool)
-	attack*=s.growth.factor(atk)
-	defense*=s.growth.factor(def)
-	var won=c.guard<=0 or s.rng.randf()<clampf(attack/(attack+defense),.08,.93)
-	var source=s.cfg.factions[a.side]+ "军"+a.names[0]
+	var def=s.economy.line(s,c).plan
+	var source=s.cfg.factions[a.side]+"军"+a.names[0]
 	var notice=c.side==s.player
-	var own=c.guard
-	var other=a.men
-	var defenders=c.pool.duplicate()
 	var attackers=a.names.duplicate()
-	var lost=own if won else mini(maxi(0,own-1),ceili(other*.26))
-	var kill=mini(other-1,ceili(own*.31)) if won else ceili(other*.63)
-	kill=ceili(kill*s.growth.loss(atk))
-	if not won:lost=ceili(lost*s.growth.loss(def))
-	s.growth.battle(s,attackers,won)
-	s.growth.battle(s,defenders,not won)
+	var battle=s.economy.assault(s,c,a,atk)
+	var won=battle.win
+	var own=battle.other
+	var other=battle.own
+	var defenders=battle.foes
+	var lost=battle.kill
+	var kill=battle.lost
 	s.state.ai_battles+=1
 	if won:
 		var old=c.side
@@ -102,23 +96,22 @@ func siege(s,a,c):
 		resettle(s,old,c.pool,0,0,c.p)
 		c.pool=a.names.duplicate()
 		c.gov=c.pool[0]
-		c.guard=a.men-kill
+		c.guard=a.men
 		c.order=46
 		c.tax=1
 		c.policy=1
-		c.food+=a.grain
+		s.economy.deposit(c,0,a.grain)
 		s.revision+=1
 		s.state.ai_captures+=1
 		s.msg(source+"攻克"+c.title+"，守将撤离")
 	else:
-		c.guard-=lost
-		resettle(s,a.side,a.names,a.men-kill,a.grain,a.p)
+		resettle(s,a.side,a.names,a.men,a.grain,a.p)
 		s.msg(c.title+"守军击退"+source)
-	s.scouting[a.id]={action="攻克" if won else "攻城败退",p=c.p,men=a.men-kill,place=c.title,own=notice}
+	s.scouting[a.id]={action="攻克" if won else "攻城败退",p=c.p,men=a.men,place=c.title,own=notice}
 	s.armies.erase(a.id)
 	if not notice:s.bulletin(c.p,"战况",source+("攻克" if won else "未能攻克")+c.title)
 	if notice:
-		s.event={kind="战报",win=not won,own=own,other=other,left=defenders,right=attackers,lost=lost,kill=kill,title=source,ltext=c.title+("失守，守将撤离" if won else "守城成功"),rtext="进驻城池" if won else "残部撤回",defense=true,p=c.p,plan=def,enemy_plan=atk}
+		s.event={kind="战报",win=not won,own=own,other=other,left=defenders,right=attackers,lost=lost,kill=kill,title=source,ltext=c.title+("失守，守将撤离" if won else "守城成功"),rtext="进驻城池" if won else "残部撤回",defense=true,waves=battle.waves,detail=battle.detail,wall_loss=battle.wall_loss,p=c.p,plan=def,enemy_plan=atk}
 	s.outcomes()
 
 func move(s,a,dt):
@@ -135,7 +128,7 @@ func move(s,a,dt):
 			s.contact(b,a.p,a.id)
 			return
 		if b.p!=p:continue
-		var winner=a if s.power(a.names,a.men,a.morale)*s.growth.factor(s.growth.best(s,a.names))>=s.power(b.names,b.men,b.morale)*s.growth.factor(s.growth.best(s,b.names)) else b
+		var winner=a if s.economy.army_force(s,a)*s.growth.factor(s.growth.best(s,a.names))>=s.economy.army_force(s,b)*s.growth.factor(s.growth.best(s,b.names)) else b
 		var loser=b if winner.id==a.id else a
 		s.growth.battle(s,winner.names,true)
 		s.growth.battle(s,loser.names,false)

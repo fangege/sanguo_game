@@ -1,0 +1,130 @@
+{
+  "levels": [
+    {
+      "pop": 15000,
+      "guard": 3000,
+      "staff": 3,
+      "coin": 150,
+      "crop": 350,
+      "vault": 5000,
+      "store": 10000,
+      "slots": 3
+    },
+    {
+      "pop": 30000,
+      "guard": 6000,
+      "staff": 5,
+      "coin": 320,
+      "crop": 750,
+      "vault": 12000,
+      "store": 25000,
+      "slots": 5
+    },
+    {
+      "pop": 60000,
+      "guard": 12000,
+      "staff": 8,
+      "coin": 650,
+      "crop": 1500,
+      "vault": 25000,
+      "store": 50000,
+      "slots": 7
+    },
+    {
+      "pop": 100000,
+      "guard": 20000,
+      "staff": 12,
+      "coin": 1100,
+      "crop": 2600,
+      "vault": 50000,
+      "store": 100000,
+      "slots": 9
+    },
+    {
+      "pop": 150000,
+      "guard": 30000,
+      "staff": 16,
+      "coin": 1800,
+      "crop": 4000,
+      "vault": 100000,
+      "store": 200000,
+      "slots": 12
+    }
+  ],
+  "foodPerThousand": 6,
+  "guardFood": 15,
+  "guardPay": 10,
+  "salary": 3,
+  "units": {
+    "普通步兵": {
+      "extra": 0,
+      "food": 22,
+      "pay": 12,
+      "drill": 1,
+      "power": 1.0
+    },
+    "重步兵": {
+      "extra": 300,
+      "food": 28,
+      "pay": 16,
+      "drill": 2,
+      "power": 1.12
+    },
+    "骑兵": {
+      "extra": 600,
+      "food": 40,
+      "pay": 22,
+      "drill": 3,
+      "power": 1.0
+    },
+    "水军": {
+      "extra": 400,
+      "food": 26,
+      "pay": 17,
+      "drill": 2,
+      "power": 1.0
+    }
+  },
+  "buildings": {
+    "农田": {
+      "cost": 500,
+      "effect": "产粮与上限 +10%"
+    },
+    "市集": {
+      "cost": 500,
+      "effect": "产金与上限 +10%"
+    },
+    "民居": {
+      "cost": 400,
+      "effect": "人口增长 +20%"
+    },
+    "粮仓": {
+      "cost": 400,
+      "effect": "储粮上限 +25%"
+    },
+    "兵营": {
+      "cost": 600,
+      "effect": "驻军 +20% · 训练减时"
+    },
+    "城墙": {
+      "cost": 500,
+      "effect": "城防上限及耐久 +25"
+    },
+    "医馆": {
+      "cost": 500,
+      "effect": "每轮额外疗伤 1 天"
+    },
+    "马场": {
+      "cost": 600,
+      "effect": "骑兵换装费 −15%"
+    },
+    "书院": {
+      "cost": 500,
+      "effect": "驻将经验 +2"
+    },
+    "船坞": {
+      "cost": 500,
+      "effect": "造船费 −15%"
+    }
+  }
+}

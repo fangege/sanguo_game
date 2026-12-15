@@ -204,13 +204,14 @@ func arrive(a):
 		c.pool.append_array(a.names)
 		c.guard+=a.men
 		if c.gov=="":c.gov=a.names[0]
-		c.food+=a.grain
+		economy.deposit(c,0,a.grain)
 		armies.erase(a.id)
 		msg(a.names[0]+"已入驻"+c.title)
 		return
 	if a.mode=="合并" and armies.has(a.target):
 		var b=armies[a.target]
 		if a.id!=b.id and a.p==b.p and b.side==a.side and b.names.size()+a.names.size()<=3:
+			if a.kind!=b.kind:b.kind="普通步兵"
 			b.names.append_array(a.names)
 			b.men+=a.men
 			b.grain+=a.grain
@@ -224,6 +225,7 @@ func arrive(a):
 		command(a,q[0],false,q[1],q[2])
 		a.queue=rest
 	elif a.mode!="跟随":stop(a)
+func sailing(a):return 18. if a.kind=="水军" else 13.
 func speed(a):
 	var h1=heroes[a.names[0]]
 	return (11.0 if a.kind=="骑兵" else 7.2 if a.kind=="重步兵" else 8.8)*(0.65+h1.energy*.0035)*(0.75+a.morale*.0025)
@@ -270,7 +272,7 @@ func run(dt,phase="all"):
 			var pier=a.voyage.front()
 			var v=point(pier)
 			a.dir=(v-a.pos).normalized()
-			a.pos=a.pos.move_toward(v,dt*13.)
+			a.pos=a.pos.move_toward(v,dt*sailing(a))
 			if a.pos.distance_to(v)<.01:
 				a.voyage.pop_front()
 				if not a.voyage:
@@ -330,36 +332,38 @@ func daily():
 	state.weather=["晴","晴","雪" if season==3 else "雨","晴","雾","阴"][state.day%6]
 	for c in cities.values():
 		for n in c.pool:
-			if not heroes[n].injury:growth.award(self,n,8 if c.gov==n else 2)
+			if not heroes[n].injury:growth.award(self,n,(8 if c.gov==n else 2)+2*economy.lv(c,"书院"))
 		economy.settle(self,c)
 		if c.side==player and c.policy and c.work in ["征兵","农业","商业","修城","赈济"]:
-			bulletin(c.p,"内政",c.title+"  ·  "+c.work+(" +500" if c.work=="征兵" else ""))
+			bulletin(c.p,"内政",c.title+"  ·  "+c.work+(" 500人入训" if c.work=="征兵" else ""))
 		for hero in c.pool:
 			var u=heroes[hero]
 			u.energy=mini(u.max_energy,u.energy+12)
 			if u.injury>0:
-				u.injury-=1
+				u.injury=maxi(0,u.injury-1-economy.lv(c,"医馆"))
 				if u.injury==0:u.status="在役"
 	economy.transit(self)
 	regent.plan(self)
 	for a in armies.values():
-		var used=ceili(a.men/120.0)
+		var used=economy.ration(a)
 		if a.camp and a.side==player:
 			var c=economy.nearest(self,a.p)
 			if c!=null and (a.p==c.p or c.p in links[a.p]):
 				var cap=capacity(a.names)
 				var recruits=mini(mini(400,maxi(0,c.guard-300)),maxi(0,cap-a.men))
-				c.guard-=recruits
+				recruits=outfit(c,a.kind,recruits)
+				used=ceili((a.men+recruits)*economy.scale.units[a.kind].food*.001)
 				a.men+=recruits
 				var refill=mini(c.food,used*3)
 				a.grain+=refill
 				c.food-=refill
+		var hungry=a.grain<used
 		a.grain=maxi(0,a.grain-used)
-		if a.grain==0:a.men=maxi(1,a.men-ceili(a.men*.025))
-		a.morale=clampi(a.morale+(-9 if a.grain==0 else 4 if a.camp else 0),10,100)
+		if hungry:a.men=maxi(1,a.men-ceili(a.men*.025))
+		a.morale=clampi(a.morale+(-9 if hungry else 4 if a.camp else 0),10,100)
 		for n in a.names:
 			var u=heroes[n]
-			if not u.injury and a.grain:growth.award(self,n,5)
+			if not u.injury and not hungry:growth.award(self,n,5)
 			if a.path.is_empty():u.energy=mini(u.max_energy,u.energy+(12 if a.camp else 3))
 			if a.camp and u.injury:
 				u.injury-=1
@@ -375,19 +379,19 @@ func manage(c,act,prisoner=""):
 	if c.side!=player:return false
 	match act:
 		"征兵":
-			if c.pop<2000 or c.order<25:
-				msg("人口或治安过低")
-				return false
-			if not pay(c,300,300):return false
-			c.guard+=500
-			c.pop-=500
-			c.order-=4
+			var kind=prisoner if prisoner in economy.scale.units else "普通步兵"
+			if not economy.train(c,kind):msg(economy.block(c,kind));return false
+			msg("%s 500 人入训，%d 回合后入列"%[kind,c.drill.left])
+			return true
+		"解甲":
+			if not economy.discharge(c):return false
 		"升级":
-			if c.level>=5 or not pay(c,c.level*650,500):return false
+			if c.level>=economy.sites[c.id].maxLevel or not pay(c,c.level*650,500):return false
 			c.level+=1
-			c.wall+=12
+			c.wall=mini(economy.limits(c).wall,c.wall+12)
 			revision+=1
 		"招募":
+			if c.pool.size()>=economy.limits(c).staff:msg("驻将已满");return false
 			if not state.ready.size() or not pay(c,600):return false
 			var n=state.ready.pop_front()
 			c.pool.append(n)
@@ -412,15 +416,7 @@ func manage(c,act,prisoner=""):
 				msg(n+"拒绝归降，忠诚下降")
 			return true
 		_:
-			if act not in ["兵营","农田","市集","烽火台","营寨","矿场"] or c.built.has(act) or not pay(c,500):return false
-			c.built.append(act)
-			match act:
-				"农田":c.farm+=35
-				"市集","矿场":c.trade+=32
-				"兵营":c.guard+=500
-				"烽火台":c.wall+=20
-				"营寨":c.order=mini(100,c.order+15)
-			revision+=1
+			if not economy.build(c,act):msg(economy.build_issue(c,act));return false
 	msg(c.title+" · "+act+"完成")
 	return true
 func dispatch(c,group,count,kind):
@@ -439,9 +435,11 @@ func dispatch(c,group,count,kind):
 		msg("统军能力不足，最多可带 %d 兵"%cap)
 		return -1
 	var grain=ceili(count*.25)
-	if not pay(c,ceili(count*.1) if kind=="骑兵" else 0,grain):return -1
-	c.guard-=count
-	for n in group:c.pool.erase(n)
+	if not kind in economy.scale.units or not pay(c,economy.fee(c,kind,count),grain):return -1
+	economy.take(c,kind,count)
+	for n in group:
+		c.pool.erase(n)
+		c.leaders.erase(n)
 	if c.gov not in c.pool:c.gov=c.pool.front() if c.pool.size() else ""
 	var uid=spawn(c.p,group.duplicate(),count,player,kind,grain)
 	msg(group[0]+"率部出征")
@@ -455,13 +453,16 @@ func power(names,men,morale):
 func contact(a,p,foe_id=-1):
 	var f=enemy(p) if foe_id<0 else foe_id
 	var foe=armies[f] if f>=0 else cities[p]
-	var ns=foe.names if f>=0 else foe.pool
-	var men=foe.men if f>=0 else foe.guard
-	var own=power(a.names,a.men,a.morale)
-	var other=power(ns,men,foe.morale if f>=0 else 90)
-	if f<0:other*=1+foe.wall*.004
+	var line=economy.line(self,foe) if f<0 else {}
+	var ns=foe.names if f>=0 else line.names
+	var men=foe.men if f>=0 else line.men
+	var own=economy.army_force(self,a,foe if f<0 else null)
+	var other=economy.army_force(self,foe) if f>=0 else line.power
 	var defense=growth.best(self,ns)
 	event={kind="提示",id=a.id,p=p,f=f,left=a.names.duplicate(),right=ns.duplicate(),title=ns[0]+"军" if f>=0 else foe.title,own=a.men,other=men,force_left=own,force_right=other*growth.factor(defense),enemy_plan=defense,rank=growth.rank(self,a.names)}
+	if f<0:
+		event.reserve=foe.guard-men
+		event.bench=foe.pool.filter(func(n):return n not in ns)
 	growth.forecast(event,growth.best(self,a.names))
 	stop(a)
 func retreat():
@@ -520,6 +521,25 @@ func resolve():
 	var e=event
 	var a=armies[e.id]
 	var b=armies[e.f] if e.f>=0 else cities[e.p]
+	if e.f<0:
+		var result=economy.assault(self,b,a,e.plan)
+		e.merge(result,true)
+		e.bench=e.bench.filter(func(n):return n not in result.foes)
+		e.right=result.foes
+		a.morale=clampi(a.morale+(5 if e.win else -25),10,100)
+		e.ltext=casualties(a.names,not e.win,a.men==0,true)
+		e.rtext=""
+		if e.win:
+			e.rtext=casualties(b.pool,true,true,false)
+			state.conquests+=1
+			b.side=player
+			b.policy=0
+			b.quota=4000
+			b.gov=""
+			b.order=50
+			revision+=1
+		finish_battle(e,a,e.win)
+		return
 	var win=e.other==0 or rng.randi_range(1,100)<=e.chance
 	var bleed=rng.randf_range(.1,.26)+(.05 if e.f<0 else 0.0)
 	e.lost=mini(e.own-1,ceili(e.other*bleed)) if win else mini(e.own,ceili(e.own*rng.randf_range(.4,.78)))
@@ -533,22 +553,12 @@ func resolve():
 	for n in a.names:heroes[n].energy=maxi(10,heroes[n].energy-16)
 	e.ltext=casualties(a.names,not win,a.men==0,true)
 	e.rtext=casualties(b.names if e.f>=0 else b.pool,win,win,false)
-	if e.f>=0:
-		b.men-=e.kill
-		scouting[e.f]={action="交战败退" if win else "交战得胜",p=e.p,men=b.men,place="野外交战"}
-		if win:armies.erase(e.f)
-		else:growth.reconcile(self,b)
-	else:
-		b.guard-=e.kill
-		if win:
-			state.conquests+=1
-			b.side=player
-			b.policy=0
-			b.quota=4000
-			b.gov=""
-			b.order=50
-			revision+=1
-		elif b.gov not in b.pool:b.gov=b.pool.front() if b.pool.size() else ""
+	b.men-=e.kill
+	scouting[e.f]={action="交战败退" if win else "交战得胜",p=e.p,men=b.men,place="野外交战"}
+	if win:armies.erase(e.f)
+	else:growth.reconcile(self,b)
+	finish_battle(e,a,win)
+func finish_battle(e,a,win):
 	if win:
 		a.p=e.p
 		a.pos=point(a.p)
@@ -608,7 +618,7 @@ func travel(selection,p,append=false,mode="行军",target=-1):
 func port_action(c,key,selection,dest=-1):
 	if c.type!="port" or c.side!=player:return false
 	if key=="造船":
-		if not pay(c,450):return false
+		if not pay(c,economy.ship(c)):return false
 		c.ships+=1
 		msg("渡船已备妥")
 		return true
@@ -661,6 +671,7 @@ func load_game():
 	cities=s.cities
 	heroes=s.heroes
 	armies=s.armies
+	for c in cities.values():economy.setup(c)
 	for n in heroes:growth.refresh(n,heroes[n])
 	for a in armies.values():growth.reconcile(self,a)
 	rng.state=s.seed_state
@@ -668,6 +679,12 @@ func load_game():
 	event={}
 	return true
 
+func outfit(c,kind,count):
+	var fee=economy.fee(c,kind,count)
+	if fee>c.gold:return 0
+	c.gold-=fee
+	economy.take(c,kind,count)
+	return count
 func reinforce(a):
 	if a.side!=player or a.retreat or a.voyage or event:return false
 	var c=economy.nearest(self,a.p)
@@ -680,7 +697,7 @@ func reinforce(a):
 	if troops+food==0:
 		msg("已满编或府库不足，城内保留 300 兵粮")
 		return false
-	c.guard-=troops
+	troops=outfit(c,a.kind,troops)
 	c.food-=food
 	a.men+=troops
 	a.grain+=food

@@ -156,7 +156,7 @@ func roster_checks(g):
 	g.panel=""
 	s.contact(s.armies[0],enemy.p)
 	await draw(g)
-	assert(s.event.left.size()+s.event.right.size()>8)
+	assert(s.event.right.size()==3 and s.event.left.size()+s.event.right.size()+s.event.bench.size()>8)
 	click(g,Vector2(844,657))
 	await draw(g)
 	assert(s.event.list_page==1)
@@ -525,9 +525,9 @@ func check_intel(g):
 			assert(g.turns.folded)
 		if i==1:
 			assert(not g.turns.folded)
-			assert(rows.any(func(r):return r.name=="关羽" and r.action=="攻城败退"))
+			assert(rows[0].category=="失守" and rows[0].name=="关羽" and rows[0].action=="攻克")
 		if i==2:
-			assert(rows[0].category=="失守")
+			assert(rows.any(func(r):return r.action=="攻城败退"))
 			assert(rows.any(func(r):return r.category=="邻近" and r.goal<0 and r.city>=0 and r.distance<=5))
 			key(g,KEY_K)
 			await draw(g)

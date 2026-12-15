@@ -20,7 +20,7 @@ func forecast(s,a,route,ship=false):
 			ticks=maxi(ticks,1)
 			costs.append(ticks)
 			break
-		var rate=13. if water else pace*(.65+energy*.0035)*(1.75 if a.retreat else 1.)/s.cost(p,n)
+		var rate=s.sailing(a) if water else pace*(.65+energy*.0035)*(1.75 if a.retreat else 1.)/s.cost(p,n)
 		ticks+=maxi(1,ceili((pos.distance_to(s.point(n))-.001)/(rate*DT)))
 		costs.append(ticks)
 		energy=maxi(20,energy-2)
