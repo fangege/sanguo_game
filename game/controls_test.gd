@@ -40,6 +40,8 @@ func check_bars(hud):
 	assert(hud.strength(a)[0]==cap)
 	a.mode="入城"
 	sim.arrive(a)
+	assert(sim.stationed(a) and hud.officer_places(false)[n]==a.names[0]+"队")
+	assert(sim.disband(a.id))
 	assert(hud.officer_places(false)[n]==c.title)
 	sim.daily()
 	assert(hud.health(h)==50 and hud.stamina(h)==52)
@@ -61,6 +63,7 @@ func draft_checks(g):
 		var a=s.armies[id]
 		a.mode="入城"
 		s.arrive(a)
+		assert(s.disband(id))
 	assert(c.pool.size()>8)
 	var injured=c.pool[1]
 	s.heroes[injured].injury=3
@@ -118,6 +121,7 @@ func roster_checks(g):
 	var unit=s.armies[1]
 	unit.mode="入城"
 	s.arrive(unit)
+	assert(s.disband(unit.id))
 	g.open_city(c.p)
 	await draw(g)
 	click(g,Vector2(845,654))
@@ -490,6 +494,7 @@ func rounds(g):
 	uid=s.dispatch(base,[actor],1000,"普通步兵")
 	s.spend(s.armies[uid])
 	assert(s.command(s.armies[uid],base.p,false,"入城"))
+	assert(s.stationed(s.armies[uid]) and s.disband(uid))
 	uid=s.dispatch(base,[actor],1000,"普通步兵")
 	assert(s.points(s.armies[uid])==63)
 	print("PASS phases frozen AI, group move, early end, instant voyage, preserved points on redispatch")

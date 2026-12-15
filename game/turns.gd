@@ -55,7 +55,7 @@ func next(g,first=false):
 			if units[k].id==g.selected[0]:i=(k+1)%units.size()
 	var a=units[i]
 	focus_at(g,a.p,a.id)
-	g.squad_page=int(s.armies.values().filter(func(b):return b.side==s.player).find(a)/6)
+	g.squad_page=int(s.armies.values().filter(func(b):return b.side==s.player).find(a)/3)
 func review(g):
 	if not reports:return
 	cursor=(cursor+1)%reports.size()

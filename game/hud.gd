@@ -64,7 +64,7 @@ func button(x,y,w,caption,key="",color=pale,enabled=true,h=38):
 	var light=control(r,k,enabled)
 	var down=enabled and r.has_point(g.mouse) and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 	if down:y+=2
-	var primary=k in ["结束回合","确认出征","自动战斗","出征","重新出征","本轮停","撤退"]
+	var primary=k in ["确认解散","结束回合","确认出征","自动战斗","出征","重新出征","本轮停","撤退"]
 	var secondary=k in ["关闭","城池","收报","上一页","下一页","驻上一页","驻下一页","战上一页","战下一页","旧报","新报","敌情"]
 	var active=color==jade or color==blue
 	var kind="primary" if primary else "select" if active else "normal"
@@ -251,10 +251,16 @@ func tags():
 		for j in 37:ring.append(g.screen(g.world.at(pos+Vector2(3.65,0).rotated(j*TAU/36))+.13*Vector3.UP))
 		if ring[0].x>-100:draw_polyline(ring,gold,2.2,true)
 	for a in s.armies.values():
+		if s.stationed(a):continue
 		var xy=g.unit_xy(a)
 		xy.y-=clampf(3200/g.distance,23,105)
 		tag(xy,a.names[0]+"  "+str(a.men),team(a.side),a.id)
-	for c in s.cities.values():tag(g.city_xy(c),c.title,team(c.side),10000+c.p)
+	var posted={}
+	for a in s.my_units():
+		if s.stationed(a):posted[a.p]=posted.get(a.p,0)+1
+	for c in s.cities.values():
+		var suffix=" · %d队"%posted[c.p] if c.p in posted else ""
+		tag(g.city_xy(c),c.title+suffix,team(c.side),10000+c.p)
 	if g.distance<95:
 		for i in s.state.buildings:
 			var pos=g.screen(g.world.place(i)+Vector3.UP*2)
@@ -310,22 +316,97 @@ func bars():
 	else:
 		title(258,683,"三分归一",26,amber)
 		text(255,727,"占领全部据点。按 T 查看战局，Home 回本营。",17)
-	title(825,670,"我军  ·  编队",18,amber)
-	var units=s.armies.values().filter(func(a):return a.side==s.player)
-	var pages=maxi(1,ceili(units.size()/6.))
-	g.squad_page%=pages
-	if pages>1:button(923,661,154,"换队   %d / %d"%[g.squad_page+1,pages],"换队")
+	squad_strip()
 	if g.selected:button(680,735,109,"补兵粮","补给",jade,true,31)
-	var ix=0
-	for a in units.slice(g.squad_page*6,g.squad_page*6+6):
-		button(817+ix%3*92,706+int(ix/3)*43,86,a.names[0]+"队","队/"+str(a.id),blue if a.id in g.selected else pale)
-		ix+=1
 	for i in 6:
 		var name=["停止","驻扎","入城","武将","军报","全图"][i]
 		dock_command(i,name,i>=3 or not g.selected.is_empty())
 	if s.timer>0 and not g.panel and not s.event:
 		skin("tip",430,598,580,42)
 		center(720,607,s.note,17,gold)
+func squad_strip():
+	var units=s.my_units()
+	var pages=maxi(1,ceili(units.size()/3.))
+	g.squad_page=clampi(g.squad_page,0,pages-1)
+	button(814,661,146,"全部队伍 %d   Z"%units.size(),"部队列表",jade,true,30)
+	if pages>1:
+		button(967,661,54,"上页","队上一页",pale,g.squad_page>0,30)
+		button(1028,661,54,"下页","队下一页",pale,g.squad_page+1<pages,30)
+	else:
+		center(992,668,"兵力",13,mist)
+		center(1054,668,"行动力",13,mist)
+	if not units:center(950,731,"暂无队伍 · 可从城池出征",15,muted)
+	for i in mini(3,units.size()-g.squad_page*3):
+		var a=units[g.squad_page*3+i]
+		var y=694+i*37
+		var rect=Rect2(814,y,273,35)
+		var picked=a.id in g.selected
+		var points=s.points(a)
+		buttons.append([rect,"队/"+str(a.id)])
+		explain(rect,"%s队 · %s · %d 兵 · 剩余行动力 %d    点击选中并定位"%[a.names[0],s.unit_place(a),a.men,points])
+		skin("chip",814,y,273,35,jade if picked else pale if rect.has_point(g.mouse) else Color("1b333d"))
+		if picked:draw_rect(Rect2(814,y,3,35),gold)
+		portrait(a.names[0],820,y+2,31)
+		text(858,y+1,a.names[0]+"队",14,gold if picked else white)
+		text(858,y+18,s.unit_place(a),11,mist,98)
+		center(992,y+7,a.men,15,white)
+		center(1054,y+2,points,14,amber if points else dim)
+		gauge(1031,y+24,46,5,points,s.allowance(),STAMINA)
+
+func squad_book():
+	var units=s.my_units(g.roster_city)
+	var pages=maxi(1,ceili(units.size()/7.))
+	g.page=clampi(g.page,0,pages-1)
+	window(("我军队伍" if g.roster_city<0 else s.cities[g.roster_city].title+"驻队")+"  ·  %d 队"%units.size(),112)
+	text(515,143,"点击队伍定位，右键目的地即可出发",16,mist)
+	if g.roster_city>=0:button(943,133,156,"全部队伍","部队列表",jade)
+	for item in [[263,"编队武将"],[425,"队伍"],[564,"位置 / 状态"],[719,"兵种"],[857,"兵力 / 上限"],[1019,"剩余行动力"],[1193,"管理"]]:
+		center(item[0],198,item[1],16,amber)
+	if not units:center(720,394,"暂无驻城队伍" if g.roster_city>=0 else "暂无队伍，请在己方城池编队出征",20,mist)
+	for i in mini(7,units.size()-g.page*7):
+		var a=units[g.page*7+i]
+		var y=229+i*56
+		var row=Rect2(178,y,939,53)
+		var points=s.points(a)
+		var cap=s.capacity(a.names)
+		buttons.append([row,"队/"+str(a.id)])
+		explain(row,"、".join(a.names)+"    ·    携粮 %d    士气 %d    ·    点击选中并定位"%[a.grain,a.morale])
+		draw_rect(row,jade if a.id in g.selected else pale if row.has_point(g.mouse) else Color("192f39") if i%2==0 else Color("132630"))
+		for j in a.names.size():portrait(a.names[j],192+j*50,y+5,43)
+		center(425,y+14,a.names[0]+"队",17,gold)
+		center(564,y+14,s.unit_place(a),16,mist)
+		center(719,y+14,a.kind,16,white)
+		center(857,y+4,"%d / %d"%[a.men,cap],16,white)
+		gauge(802,y+34,110,7,a.men,cap,HP)
+		center(1019,y+4,"%d / %d"%[points,s.allowance()],16,amber if points else dim)
+		gauge(964,y+34,110,7,points,s.allowance(),STAMINA)
+		button(1130,y+7,126,"解散" if s.stationed(a) else "需先入城","解编/"+str(a.id),pale,s.stationed(a) and not s.hostile(a.p))
+	officer_footer(pages)
+	text(185,647,"驻城保留编队与兵力",16,mist)
+	if s.timer>0:box(340,707,760,40);center(720,715,s.note,16,gold)
+
+func confirm_dismiss():
+	var a=s.armies.get(g.dismiss_id)
+	window("解散队伍")
+	if not a or not s.stationed(a):return
+	var c=s.cities[a.p]
+	var limit=s.economy.limits(c)
+	var stored=mini(a.grain,maxi(0,limit.store-c.food))
+	center(720,214,a.names[0]+"队    ·    "+c.title,24,gold)
+	for j in a.names.size():
+		var x=720+(j-(a.names.size()-1)*.5)*143
+		portrait(a.names[j],x-45,263,90)
+		center(x,363,a.names[j],18,white)
+	center(720,412,"%d 名武将转为驻将，%d 兵转为驻军，%d 粮入库。"%[a.names.size(),a.men,stored],19,white)
+	center(720,454,"解散后需重新编队出征，武将剩余行动力不变。",17,mist)
+	var warnings=[]
+	if stored<a.grain:warnings.append("仓满，损失 %d 粮"%(a.grain-stored))
+	if c.guard+a.men>limit.guard:warnings.append("驻军超编")
+	if c.pool.size()+a.names.size()>limit.staff:warnings.append("驻将超额")
+	center(720,493,"    ·    ".join(warnings),16,coral)
+	button(432,561,240,"取消","取消解散",pale,true,46)
+	button(768,561,240,"确认解散","确认解散",red,true,46)
+
 func window(heading,extra=0):
 	draw_rect(Rect2(0,0,1440,810),Color(0.02,.06,.08,.46))
 	plate(254-extra,108,932+2*extra,590)
@@ -369,7 +450,12 @@ func city():
 	var status="首阵 %d   预备 %d"%[front.men,c.guard-front.men]
 	if c.drill:status+="   ·   "+c.drill.kind+" 训练余%d轮"%c.drill.left
 	if ec.siege(s,c):status+="   ·   遭围城"
-	text(181,637,status,14,gold,328)
+	var posted=s.my_units(c.p) if own else []
+	if posted:
+		button(180,636,145,"驻城队伍 %d"%posted.size(),"本城部队",jade)
+		text(333,643,status,13,gold,175)
+		explain(Rect2(333,637,175,40),status)
+	else:text(181,637,status,14,gold,328)
 	if own:
 		var valid=g.chosen in c.pool and not g.prison
 		var appointed=valid and g.chosen in c.leaders
@@ -483,6 +569,8 @@ func popup():
 		return
 	match g.panel:
 		"敌情":news_panel()
+		"部队列表":squad_book()
+		"解散确认":confirm_dismiss()
 		"军务":agenda_panel()
 		"全国武将","全国城池":ranks.draw(self)
 		"战局":standings()
@@ -503,7 +591,7 @@ func popup():
 			button(620,517,200,"返回地图","关闭")
 		"帮助":
 			window("军令    ·    主地图操作")
-			var lines=["左键选队，右键立即移动。每队每回合 64 点，耗尽后下回合续行。","右键友军跟随，Ctrl + 右键合并。右键己城入驻，右键敌人接战。","从己方渡口右键河道下水，水上耗点减半。右键渡口上岸，敌方渡口须先攻占。","登陆清空本回合行动点，余程下轮续行。F 定位起始港，港口直航消耗一艘船。","鼠标移到边缘或中键拖图，滚轮缩放。Shift + 中键旋转，W D 俯仰。","I 敌军，L 军务，V 范围，青色当轮，金色后续。空格待命队，回车结束回合。","左下小地图左键定位、右键下令。Home 本营，N 回正，M 全图，G 天下，R 重开。","Shift + 回车连行至多五轮。行动中空格加速，Esc 本轮停。J 回看战报。"]
+			var lines=["左键选队，右键立即移动。每队每回合 64 点，耗尽后下回合续行。","右键友军跟随，Ctrl + 右键合并。入城保留编队，Z 查看队伍。","从己方渡口右键河道下水，水上耗点减半。右键渡口上岸，敌方渡口须先攻占。","登陆清空本回合行动点，余程下轮续行。F 定位起始港，港口直航消耗一艘船。","鼠标移到边缘或中键拖图，滚轮缩放。Shift + 中键旋转，W D 俯仰。","I 敌军，L 军务，V 范围，青色当轮，金色后续。空格待命队，回车结束回合。","左下小地图左键定位、右键下令。Home 本营，N 回正，M 全图，G 天下，R 重开。","Shift + 回车连行至多五轮。行动中空格加速，Esc 本轮停。J 回看战报。"]
 			for i in lines.size():text(301,207+i*43,lines[i],18)
 			button(301,572,174,"F5  保存","保存")
 			button(494,572,174,"F9  读取","读取")
@@ -860,6 +948,7 @@ func overview():
 		g.labels[10000+c.p]=print_name(loc,c.title,16 if c.type=="city" else 14,tint,3)
 	if not national:
 		for a in s.armies.values():
+			if s.stationed(a):continue
 			var p=chart(g.location(a))
 			var t=pigment(a.side)
 			if a.p in seals and not a.voyage and not a.path:p=seals[a.p]+Vector2(-14 if a.id%2==0 else 14,4)

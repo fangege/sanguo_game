@@ -375,7 +375,7 @@ func update(t,eye):
 		node.position=at(get_parent().location(a))
 		node.scale=Vector3.ONE*clampf(get_parent().distance/51,1,2.05)
 		node.rotation.y=atan2(a.dir.x,a.dir.y)
-		node.visible=a.port<0 and eye.distance_to(node.position)<cam_limit()
+		node.visible=a.port<0 and not sim.stationed(a) and eye.distance_to(node.position)<cam_limit()
 		if node.visible:
 			for mount in node.get_children():
 				var p=mount.global_position

@@ -64,9 +64,10 @@ func _ready():
 		if preview and "--record" in OS.get_cmdline_user_args():RenderingServer.frame_post_draw.connect(record)
 func location(a):
 	var q=a.pos
+	if sim.stationed(a):return q
 	if a.port>=0:return world.sea_point(a)
 	if a.port<0 and a.p in sim.cities:
-		var others=sim.armies.values().filter(func(b):return b.p==a.p)
+		var others=sim.armies.values().filter(func(b):return b.p==a.p and not sim.stationed(b))
 		var index=others.find(a)
 		var offset=Vector2(-9 if index%2==0 else 9,5-int(index/2)*5)
 		q+=offset*clampf(1.-q.distance_to(sim.point(a.p))/13,0,1)
@@ -131,6 +132,7 @@ func pick(pos):
 	var best=clampf(1000/distance,15,62)
 	var id=-1
 	for a in sim.armies.values():
+		if sim.stationed(a):continue
 		var d=unit_xy(a).distance_to(pos)
 		if d<best:
 			id=a.id
@@ -144,6 +146,8 @@ func pick(pos):
 	if cell in sim.state.buildings:return 20000+cell
 	return -1
 var squad_page=0
+var roster_city=-1
+var dismiss_id=-1
 var pool_page=0
 var prison=false
 var receiver=0
@@ -313,6 +317,7 @@ func _input(e):
 			KEY_N:leave_map();yaw=0.0
 			KEY_G:action("切图")
 			KEY_C:chengdu()
+			KEY_Z:action("部队列表")
 			KEY_P:action("全国武将")
 			KEY_U:action("全国城池")
 			KEY_T:panel="战局"
@@ -336,7 +341,7 @@ func _input(e):
 					var r=Rect2(drag,mouse-drag).abs()
 					if not e.shift_pressed:selected=[]
 					for a in sim.armies.values():
-						if a.side==sim.player and a.id not in selected and r.has_point(unit_xy(a)):selected.append(a.id)
+						if a.side==sim.player and not sim.stationed(a) and a.id not in selected and r.has_point(unit_xy(a)):selected.append(a.id)
 				else:choose(mouse,e.shift_pressed)
 			drag=null
 		return
@@ -433,7 +438,26 @@ func action(key):
 	if key.begins_with("分类/"):turns.open_agenda(self,int(key.get_slice("/",1)));return
 	if key.begins_with("定位/"):turns.jump(self,int(key.get_slice("/",1)));return
 	if key=="出征":page=0;panel="出征";return
-	if key=="换队":squad_page+=1;return
+	if key in ["部队列表","本城部队"]:
+		roster_city=city_id if key=="本城部队" else -1
+		page=0
+		panel="部队列表"
+		return
+	if key=="队上一页":squad_page=maxi(0,squad_page-1);return
+	if key=="队下一页":squad_page+=1;return
+	if key.begins_with("解编/") and panel=="部队列表":
+		var uid=int(key.get_slice("/",1))
+		if uid in sim.armies and sim.armies[uid].side==sim.player and sim.stationed(sim.armies[uid]):
+			dismiss_id=uid
+			panel="解散确认"
+		return
+	if panel=="解散确认" and key in ["确认解散","取消解散"]:
+		if key=="确认解散" and sim.disband(dismiss_id):
+			selected.erase(dismiss_id)
+			if not selected:follow=false
+		dismiss_id=-1
+		panel="部队列表"
+		return
 	if key in ["驻将","俘虏","驻上一页","驻下一页"]:
 		chosen=""
 		if key in ["驻将","俘虏"]:
@@ -482,7 +506,11 @@ func action(key):
 		return
 	if key.begins_with("队/"):
 		leave_map()
-		selected=[int(key.substr(2))]
+		var uid=int(key.substr(2))
+		if uid not in sim.armies or sim.armies[uid].side!=sim.player:return
+		panel=""
+		selected=[uid]
+		squad_page=int(sim.my_units().find(sim.armies[uid])/3)
 		focus=location(sim.armies[selected[0]])
 		follow=true
 		return
@@ -602,7 +630,7 @@ func action(key):
 					else:sim.msg("没有可达的己方城市")
 				else:
 					sim.stop(a)
-					if key=="驻扎":a.camp=true;a.mode="扎营"
+					if key=="驻扎" and not sim.stationed(a):a.camp=true;a.mode="扎营"
 		"造船","启航":
 			if sim.port_action(c,key,selected,sim.destinations(c.p)[berth]) and key=="启航":
 				leave_map()
@@ -621,6 +649,7 @@ func action(key):
 			if uid>=0:
 				leave_map()
 				selected=[uid]
+				squad_page=int(sim.my_units().find(sim.armies[uid])/3)
 				focus=location(sim.armies[uid])
 				panel=""
 				follow=false

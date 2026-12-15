@@ -77,6 +77,7 @@ func launch(s,a,dest):
 	if not s.points(a):
 		s.msg("本回合行动点已用尽")
 		return false
+	a.erase("station")
 	s.stop(a)
 	if a.port<0:
 		a.port=a.p
@@ -101,6 +102,7 @@ func contest(s,a,p):
 	var guard=post.men
 	s.event={kind="提示",id=a.id,p=p,f=-2,left=a.names.duplicate(),right=[],title=post.title,own=a.men,other=guard,force_left=s.economy.army_force(s,a),force_right=guard,enemy_plan=0,rank=s.growth.rank(s,a.names)}
 	s.growth.forecast(s.event,s.growth.best(s,a.names))
+	a.erase("station")
 	s.stop(a)
 
 func capture(s,p,side):

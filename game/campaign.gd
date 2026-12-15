@@ -177,13 +177,44 @@ func path(src,dest,side=""):
 	for i in blocked:graph.set_point_disabled(i,false)
 	if route:route.pop_front()
 	return route
+func my_units(city=-1):
+	return armies.values().filter(func(a):return a.side==player and (city<0 or (a.p==city and stationed(a))))
+
+func stationed(a):
+	return a.get("station",-1)==a.p and a.p in cities and cities[a.p].side==a.side and a.port<0 and not a.retreat and not a.path and not a.voyage and a.pos.distance_to(point(a.p))<.1
+
+func unit_place(a):
+	if stationed(a):return cities[a.p].title+" · 驻城"
+	if a.port>=0:return "水上待命" if not a.voyage else "航行中"
+	if a.retreat:return "撤退中"
+	if a.camp:return "扎营"
+	if a.path:return "前往"+cities[a.path.back()].title if a.path.back() in cities else a.mode
+	return cities[a.p].title+"附近" if a.p in cities else a.mode
+
+func disband(uid):
+	var a=armies.get(uid)
+	if not a or event or a.side!=player or not stationed(a) or hostile(a.p):return false
+	var c=cities[a.p]
+	for n in a.names:
+		if n in c.pool:return false
+	c.pool.append_array(a.names)
+	c.guard+=a.men
+	if a.kind in c.gear:c.gear[a.kind]+=a.men
+	if not c.gov:c.gov=a.names.front()
+	var returned=mini(a.grain,maxi(0,economy.limits(c).store-c.food))
+	economy.deposit(c,0,returned)
+	armies.erase(uid)
+	revision+=1
+	msg("%s队已解散，%d 将、%d 兵、%d 粮归入%s"%[a.names.front(),a.names.size(),a.men,returned,c.title])
+	return true
+
 func stop(a):
 	a.path=[]
 	a.queue=[]
 	a.target=-1
-	a.mode="待命"
 	a.retreat=false
-	a.camp=false
+	a.camp=stationed(a)
+	a.mode="驻城" if a.camp else "待命"
 func command(a,p,append=false,mode="行军",target=-1):
 	if not event.is_empty() or a.side!=player or a.retreat or a.voyage:return false
 	if a.port>=0 or (p>=0 and river.water.has_point(p)):return river.launch(self,a,p)
@@ -201,6 +232,7 @@ func command(a,p,append=false,mode="行军",target=-1):
 	if route.is_empty() and p!=a.p:
 		msg("沿途有敌军或山河阻断")
 		return false
+	a.erase("station")
 	stop(a)
 	a.path=route
 	a.target=target
@@ -213,14 +245,10 @@ func command(a,p,append=false,mode="行军",target=-1):
 func arrive(a):
 	if not a.queue and a.mode not in ["跟随","合并"] and a.side==player:
 		bulletin(a.p,"抵达",a.names[0]+"部抵达"+(cities[a.p].title if a.p in cities else "指定位置"),a.id)
-	if a.mode=="入城" and cities.has(a.p) and not hostile(a.p):
-		var c=cities[a.p]
-		c.pool.append_array(a.names)
-		c.guard+=a.men
-		if c.gov=="":c.gov=a.names[0]
-		economy.deposit(c,0,a.grain)
-		armies.erase(a.id)
-		msg(a.names[0]+"已入驻"+c.title)
+	if a.mode=="入城" and not a.queue and cities.has(a.p) and not hostile(a.p):
+		a.station=a.p
+		stop(a)
+		msg(a.names[0]+"队已入驻"+cities[a.p].title+"，编队保留")
 		return
 	if a.mode=="合并" and armies.has(a.target):
 		var b=armies[a.target]
@@ -391,7 +419,7 @@ func daily():
 			var c=economy.nearest(self,a.p)
 			if c!=null and (a.p==c.p or c.p in links[a.p]):
 				var cap=capacity(a.names)
-				var recruits=mini(mini(400,maxi(0,c.guard-300)),maxi(0,cap-a.men))
+				var recruits=0 if stationed(a) else mini(mini(400,maxi(0,c.guard-300)),maxi(0,cap-a.men))
 				recruits=outfit(c,a.kind,recruits)
 				used=ceili((a.men+recruits)*economy.scale.units[a.kind].food*.001)
 				a.men+=recruits
@@ -532,6 +560,8 @@ func retreat():
 			best=q
 			score=dot
 	if best>=0:
+		a.erase("station")
+		a.camp=false
 		a.path=[best]
 		a.retreat=true
 		a.mode="撤退"
@@ -609,7 +639,10 @@ func resolve():
 	else:growth.reconcile(self,b)
 	finish_battle(e,a,win)
 func finish_battle(e,a,win):
-	if win:
+	if win and stationed(a) and e.f>=0:
+		# A defending formation holds its city instead of pursuing a defeated attacker.
+		a.pos=point(a.p)
+	elif win:
 		a.p=e.p
 		a.pos=point(a.p)
 		if e.p in state.fords and river.owner(self,e.p)!=player:river.capture(self,e.p,player)
@@ -660,7 +693,7 @@ func travel(selection,p,append=false,mode="行军",target=-1):
 	if not selection:
 		msg("请先左键选择我军")
 		return false
-	if p in cities and cities[p].type=="port" and mode=="入城":mode="行军"
+	if p in cities and cities[p].side==player and mode=="行军" and target<0:mode="入城"
 	if not append and target<0 and p in cities and cities[p].type=="port":
 		for uid in selection.duplicate():
 			if uid not in armies:continue
@@ -686,6 +719,7 @@ func port_action(c,key,selection,dest=-1):
 		if not armies.has(uid):continue
 		var a=armies[uid]
 		if a.p==c.p and a.port<0 and not hostile(c.p) and points(a)>0 and a.side==player and not a.voyage and not a.retreat and a.pos.distance_to(point(c.p))<.1:
+			a.erase("station")
 			stop(a)
 			a.port=c.p
 			a.outbound=route.duplicate()
