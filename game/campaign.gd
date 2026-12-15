@@ -11,6 +11,8 @@ var h=rows.size()
 var cells=[]
 var links=[]
 var roads={}
+var crossings={}
+var piers={}
 var player="wei"
 var by_id={}
 var state={}
@@ -70,6 +72,14 @@ func _init():
 			if graph.has_point(j):
 				if i<j:graph.connect_points(i,j)
 				graph.weights[i][j]=cost(i,j)
+	for f in map.walk.crossings:
+		var x=idx(f.banks[0])
+		var y=idx(f.banks[1])
+		crossings[edge(x,y)]=idx(f.water)
+		piers[idx(f.water)]=[x,y]
+		graph.connect_points(x,y)
+		graph.weights[x][y]=4.0
+		graph.weights[y][x]=4.0
 func reset(side="wei"):
 	player=side
 	rng.randomize()
@@ -145,7 +155,7 @@ func enemy(p):
 		if a.side!=player and a.p==p and a.port<0:return a.id
 	return -1
 func hostile(p):return enemy(p)>=0 or cities.has(p) and cities[p].side!=player
-func legal(p):return p>=0 and p<cells.size() and (cities.has(p) or cells[p] not in ["m","F","~"] or state.buildings.get(p)=="桥梁")
+func legal(p):return p>=0 and p<cells.size() and (cities.has(p) or cells[p] not in ["m","F","~"])
 func cost(a,b):
 	if roads.has(edge(a,b)):return 0.68
 	return float(map.tiles[cells[b]].mp if map.tiles[cells[b]].mp!=null else 10)/10
@@ -282,7 +292,11 @@ func run(dt,phase="all"):
 					else:
 						a.p=pier
 						a.port=-1
-						stop(a)
+						if a.get("local_ferry",false):
+							a.erase("local_ferry")
+							for name in a.names:heroes[name].energy=maxi(20,heroes[name].energy-2)
+							if not a.path:arrive(a)
+						else:stop(a)
 			continue
 		if a.target>=0 and not armies.has(a.target):stop(a)
 		if a.target>=0 and a.mode=="合并" and a.p==armies[a.target].p:
@@ -300,6 +314,13 @@ func run(dt,phase="all"):
 			continue
 		if phase=="player":spend(a)
 		var n=a.path.front()
+		if edge(a.p,n) in crossings:
+			a.port=a.p
+			a.outbound=[crossings[edge(a.p,n)],n]
+			a.voyage=a.outbound.duplicate()
+			a.path.pop_front()
+			a.local_ferry=true
+			continue
 		if hostile(n) and not a.retreat and (n==a.p or n in links[a.p]):
 			contact(a,n)
 			break
@@ -318,7 +339,7 @@ func run(dt,phase="all"):
 			arrive(a)
 			continue
 		var candidates=links[n].duplicate()
-		if not a.path.is_empty() and hostile(a.path.front()):candidates.push_front(a.path.front())
+		if not a.path.is_empty() and a.path.front() in links[n] and hostile(a.path.front()):candidates.push_front(a.path.front())
 		for q in candidates:
 			if hostile(q) and (q not in links[old] or a.path.is_empty() or q==a.path.front()):
 				contact(a,q)
@@ -469,6 +490,7 @@ func retreat():
 	if event.get("kind")!="提示":return
 	var a=armies[event.id]
 	if event.get("landing",false):
+		a.erase("local_ferry")
 		var course=a.outbound.duplicate()
 		course.reverse()
 		course.pop_front()
@@ -564,6 +586,7 @@ func finish_battle(e,a,win):
 		a.pos=point(a.p)
 	elif a.men==0:armies.erase(a.id)
 	if e.get("landing",false):
+		a.erase("local_ferry")
 		if not win and a.men>0:
 			var course=a.outbound.duplicate()
 			course.reverse()
@@ -604,6 +627,10 @@ func travel(selection,p,append=false,mode="行军",target=-1):
 	if not selection:
 		msg("请先左键选择我军")
 		return false
+	if p in piers and selection.front() in armies:
+		var banks=piers[p]
+		var at=armies[selection.front()].pos
+		p=banks[1] if at.distance_to(point(banks[0]))<=at.distance_to(point(banks[1])) else banks[0]
 	if p in cities and cities[p].type=="port" and mode=="入城":mode="行军"
 	if not append and target<0 and p in cities and cities[p].type=="port":
 		for uid in selection.duplicate():
@@ -663,7 +690,7 @@ func load_game():
 	if not s.has("seed_state") or s.cities.size()!=cities.size():return false
 	for a in s.armies.values():
 		if not a is Dictionary or not a.has_all(["p","id","names","pos","path","queue","mode","men"]):return false
-		if a.names.size()<1 or a.names.size()>3 or not legal(a.p):return false
+		if a.names.size()<1 or a.names.size()>3 or a.p<0 or a.p>=cells.size():return false
 		for n in a.names:
 			if not s.heroes.has(n):return false
 	state=s
@@ -671,6 +698,26 @@ func load_game():
 	cities=s.cities
 	heroes=s.heroes
 	armies=s.armies
+	for i in state.buildings.keys():
+		if state.buildings[i]=="桥梁":state.buildings.erase(i)
+	for a in armies.values():
+		if a.voyage:continue
+		if not legal(a.p) or a.path.any(func(i):return not legal(i)):
+			a.p=graph.get_closest_point(a.pos)
+			a.pos=point(a.p)
+			var dest=a.path.back() if a.path else a.p
+			a.path=path(a.p,dest,a.side)
+			if not a.path:
+				stop(a)
+				a.erase("objective")
+	for v in state.convoys.duplicate():
+		if not legal(v.p) or v.route.any(func(i):return not legal(i)):
+			v.p=graph.get_closest_point(point(v.p))
+			v.route=path(v.p,v.dest)
+			if not v.route:
+				var base=cities[v.dest if v.p==v.dest else v.src]
+				economy.deposit(base,v.gold,v.food)
+				state.convoys.erase(v)
 	for c in cities.values():economy.setup(c)
 	for n in heroes:growth.refresh(n,heroes[n])
 	for a in armies.values():growth.reconcile(self,a)

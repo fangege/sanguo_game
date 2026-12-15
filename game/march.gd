@@ -16,6 +16,15 @@ func forecast(s,a,route,ship=false):
 	var water=ship or not a.voyage.is_empty()
 	var costs=[]
 	for n in route:
+		if not water and s.edge(p,n) in s.crossings:
+			var mid=s.point(s.crossings[s.edge(p,n)])
+			ticks+=1+ceili((pos.distance_to(mid)-.01)/(s.sailing(a)*DT))+ceili((mid.distance_to(s.point(n))-.01)/(s.sailing(a)*DT))
+			costs.append(ticks)
+			if s.hostile(n):break
+			energy=maxi(20,energy-2)
+			pos=s.point(n)
+			p=n
+			continue
 		if not water and not a.retreat and s.hostile(n):
 			ticks=maxi(ticks,1)
 			costs.append(ticks)
@@ -42,7 +51,7 @@ func refresh(s,a):
 	var todo=[a.p]
 	while todo:
 		var p=todo.pop_back()
-		for n in s.links[p]:
+		for n in s.graph.get_point_connections(p):
 			if seen.has(n):continue
 			seen[n]=true
 			if not s.legal(n) or a.pos.distance_to(s.point(n))>radius:continue

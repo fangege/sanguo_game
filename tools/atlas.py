@@ -76,9 +76,8 @@ def render(nation):
   if width>=4:line(d,p,(215,231,215,172),width*.29)
  if nation:
   for k,path in enumerate(world['rivers']):
-   water([((9+18*i+9*(j%2))/1.22,7+14.8*j) for i,j in path],[6,5,3,3][k])
+   water([((9+18*i+9*(j%2))/1.22,7+14.8*j) for i,j in path],[6,5,3,3,3][k])
   water([(674,470),(663,413),(650,395)],2)
-  water([(728,290),(800,301),(921,281)],2)
   coast=jitter(meta['coast'],.13)
  sea=Image.new('L',(W,H));ms=ImageDraw.Draw(sea)
  poly(ms,coast+[(1450,760),(1450,-20)],255)

@@ -87,6 +87,8 @@ func transit(s):
 	for v in s.state.convoys.duplicate():
 		if siege(s,s.cities[v.dest])==2 and s.cities[v.dest].side==s.player:continue
 		for j in roundi(rules.transport.stepsPerDay*(1.+.01*v.get("boost",0))):
+			var crossing=s.edge(v.p,v.route.front()) in s.crossings
+			if crossing and j>0:break
 			var p=v.route.pop_front()
 			if s.hostile(p):
 				s.msg("运往"+s.cities[v.dest].title+"的物资被截获")
@@ -101,6 +103,7 @@ func transit(s):
 				s.msg(city.title+"收到 %d 金、%d 粮"%[v.gold,v.food])
 				s.state.convoys.erase(v)
 				break
+			if crossing:break
 
 func best_officer(s,c):
 	var best=""

@@ -228,7 +228,7 @@ func observe(s):
 			a.scout_steps=0
 			previous[a.id]={p=a.p,pos=a.pos,men=a.men,name=a.names[0],side=a.side}
 func nearby(s,p):
-	# Shortest legal land distance, ignoring transient occupants. Never follow a ferry.
+	# Count local ferry links in threat range, but exclude long port voyages.
 	if nearby_cache.has(p):return nearby_cache[p]
 	var q=[p]
 	var steps={}
@@ -240,7 +240,7 @@ func nearby(s,p):
 			found.append([k,d])
 			continue
 		if d>=WATCH:continue
-		for j in s.links[k]:
+		for j in s.graph.get_point_connections(k):
 			if steps.has(j) or not s.legal(j):continue
 			steps[j]=d+1
 			q.append(j)

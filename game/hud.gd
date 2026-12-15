@@ -1,6 +1,7 @@
 extends Control
 var g
 var buttons=[]
+var ranks=preload("res://game/rankings.gd").new()
 const orders=Rect2(16,80,226,325)
 var mapbox=Rect2(12,663,215,139)
 var font=load("res://art/ui.otf")
@@ -115,7 +116,7 @@ func top_rail():
 	draw_line(Vector2(0,61),Vector2(1440,61),Color("b5a57c90"))
 	skin("banner",18,4,44,54)
 	title(27,11,s.cfg.factions[s.player],26,Color("ffe1a3"))
-	title(75,13,"三国乱世",24,amber)
+	button(70,11,112,"细作情报","全国武将",jade)
 	rail_action(188,132,"%d / %d"%[s.total(s.player),s.cities.size()],"战局")
 	var day=s.state.day
 	for x in [321,560,848,992,1306]:draw_line(Vector2(x,16),Vector2(x,45),hair)
@@ -213,15 +214,26 @@ func tag(p,v,color,id):
 	draw_line(r.position+Vector2(5,1),r.position+Vector2(w-5,1),gold if hot else Color("ffffff55"),2 if hot else 1)
 	center(p.x,r.position.y+4,v,16)
 	if unit:army_gauges(s.armies[id],r.position.x+6,r.position.y+27,w-12,5)
+func ferries(full):
+	for f in s.map.walk.crossings:
+		var w=s.idx(f.water)
+		var spot=chart(s.point(w)) if full else g.screen(g.world.place(w)+Vector3.UP*1.6)
+		if spot.x<0 or spot.x>1440 or spot.y<0 or spot.y>810:continue
+		var d=9 if full else 13
+		draw_circle(spot,d+1,gold)
+		draw_circle(spot,d,Color("155262"))
+		center(spot.x,spot.y-d+1,"渡",13 if full else 17,white)
+		explain(Rect2(spot-Vector2(d,d),Vector2(d,d)*2),f.river+" · "+f.name+"    选中队伍，右键对岸自动乘渡")
 func tags():
 	g.labels={}
 	movement()
+	ferries(false)
 	for k in g.selected:
 		if not k in s.armies:continue
 		var a=s.armies[k]
 		var pos=g.location(a)
 		var prev=g.screen(g.world.at(pos)+Vector3.UP*.17)
-		for n in a.path+a.voyage:
+		for n in a.voyage+a.path if a.side==s.player else a.path:
 			var next=g.screen(g.world.place(n)+Vector3.UP*.15)
 			if prev.x>0 and next.x>0:
 				draw_dashed_line(prev,next,gold,2,8)
@@ -464,6 +476,7 @@ func popup():
 	match g.panel:
 		"敌情":news_panel()
 		"军务":agenda_panel()
+		"全国武将","全国城池":ranks.draw(self)
 		"战局":standings()
 		"内政":province()
 		"城池":city()
@@ -486,9 +499,9 @@ func popup():
 		"设施":
 			var t=s.state.buildings[g.selected_build]
 			window(t+"    ·    野外设施")
-			center(720,293,{"市集":"交易获得 240 金","营寨":"士气恢复至 100","矿场":"采掘获得 240 金","农田":"补给 300 粮草","兵营":"每兵扣附近己城 1 人、0.7 金、0.6 粮及换装费，最多 200 兵","烽火台":"查阅军报","桥梁":"允许陆军通过该水域"}[t],22,gold)
+			center(720,293,{"市集":"交易获得 240 金","营寨":"士气恢复至 100","矿场":"采掘获得 240 金","农田":"补给 300 粮草","兵营":"每兵扣附近己城 1 人、0.7 金、0.6 粮及换装费，最多 200 兵","烽火台":"查阅军报"}[t],22,gold)
 			center(720,374,"先右键前往此处，再选中部队并点击设施。每处每日可用一次。",18)
-			if t!="桥梁":button(618,517,204,"利用","",jade)
+			button(618,517,204,"利用","",jade)
 		"军报":
 			window("军报    ·    最近军情")
 			for i in mini(9,s.state.log.size()):text(306,204+i*47,s.state.log[i],17)
@@ -524,7 +537,8 @@ func officer_book():
 	var rows=names.slice(g.page*COUNT,(g.page+1)*COUNT)
 	if g.hero not in rows:g.hero=rows[0]
 	var h=s.heroes[g.hero]
-	text(354,143,"共 %d 人    ·    点表头排序，点武将查看画像"%names.size(),16,muted)
+	button(354,133,139,"全国武将榜","全国武将",jade)
+	text(516,143,"共 %d 人   ·   点表头排序"%names.size(),16,muted)
 	gauge(872,153,40,7,100,100,HP)
 	text(923,143,"健康",16)
 	gauge(1002,153,40,7,100,100,STAMINA)
@@ -678,6 +692,7 @@ func layout():
 	for n in plan.coast:border.append(Vector2(n[0]*1.22,n[1]).clamp(Vector2.ZERO,atlas.size))
 	border.append(Vector2(0,740))
 	var obstacles=[Rect2(23,20,80,240),Rect2(1306,15,134,121)]
+	for water in s.piers:obstacles.append(Rect2(chart(s.point(water))-Vector2(10,10),Vector2(20,20)))
 	for c in s.cities.values():
 		var p=chart(s.point(c.p))
 		obstacles.append(Rect2(p-Vector2(11,10),Vector2(22,20)))
@@ -788,18 +803,14 @@ func overview():
 			var ribbon=PackedVector2Array()
 			for n in road:ribbon.append(chart(s.point(s.idx(n))))
 			draw_polyline(ribbon,Color("784f2c90"),1.5,true)
-		for i in s.state.buildings:
-			if s.state.buildings[i]=="桥梁":
-				var p=chart(s.point(i))
-				draw_line(p-Vector2(0,5),p+Vector2(0,5),charcoal,5)
-				draw_line(p-Vector2(0,5),p+Vector2(0,5),paper,2)
 		for v in s.state.convoys:print_name(chart(s.point(v.p)),"运",15,charcoal,1)
 	movement(true)
+	ferries(true)
 	for k in g.selected:
 		if k not in s.armies:continue
 		var a=s.armies[k]
 		var p=chart(a.pos)
-		for step in a.path+a.voyage:
+		for step in a.voyage+a.path if a.side==s.player else a.path:
 			var q=chart(s.point(step))
 			draw_line(p,q,paper,4,true)
 			draw_dashed_line(p,q,cinnabar,2.5,6)
@@ -938,6 +949,8 @@ func opening():
 	if s.timer>0 and s.note=="没有可用存档":center(720,640,s.note,16,gold)
 func standings():
 	window("天下战局    ·    "+s.cfg.factions[s.player]+"军")
+	button(690,133,145,"全国武将榜","全国武将",jade)
+	button(845,133,145,"全国城池榜","全国城池",jade)
 	text(300,206,"统一进度    %d / %d     ·     第 %d 日      ·      已攻占 %d 次"%[s.total(s.player),s.cities.size(),s.state.day+1,s.state.conquests],21,gold)
 	for j in 3:
 		var side=["wei","shu","wu"][j]

@@ -119,11 +119,26 @@ func move(s,a,dt):
 		if a.has("rest"):a.rest-=dt
 		return
 	var p=a.path.front()
+	var landed=false
+	if s.edge(a.p,p) in s.crossings:
+		if a.port<0:
+			a.port=a.p
+			a.voyage=[s.crossings[s.edge(a.p,p)],p]
+			return
+		var waypoint=s.point(a.voyage.front())
+		a.dir=(waypoint-a.pos).normalized()
+		a.pos=a.pos.move_toward(waypoint,dt*s.sailing(a))
+		if a.pos.distance_to(waypoint)>.01:return
+		a.voyage.pop_front()
+		if a.voyage:return
+		a.port=-1
+		a.p=p
+		landed=true
 	for b in s.armies.values():
 		if b.side==a.side or b.port>=0:continue
 		if b.p!=p and b.p!=a.p and b.p not in s.links[a.p]:continue
 		if b.side==s.player:
-			if b.retreat or a.p==b.p:continue
+			if b.retreat or (a.p==b.p and not landed):continue
 			a.rest=4.
 			s.contact(b,a.p,a.id)
 			return
@@ -143,7 +158,7 @@ func move(s,a,dt):
 		siege(s,a,s.cities[p])
 		return
 	var q=s.point(p)
-	a.dir=(q-a.pos).normalized()
+	if not landed:a.dir=(q-a.pos).normalized()
 	a.pos=a.pos.move_toward(q,dt*s.speed(a)/s.cost(a.p,p))
 	if a.pos.distance_to(q)>.01:return
 	a.p=p

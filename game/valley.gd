@@ -265,11 +265,6 @@ func build_city(c):
 		facility(at(q),c.built[j])
 func facility(p,t):
 	match t:
-		"桥梁":
-			for i in 24:
-				var v=Vector3(p.x,.65+sin(PI*i/23)*.84,p.z+(i-12)*1.12)
-				part(v,Vector3(3,.46,1.09),"ab7548")
-				for s in [-1,1]:part(v+Vector3(1.46*s,.42,0),Vector3(.12,.82,1.14),"703c26")
 		"矿场":
 			for j in 6:part(p+Vector3(cos(j),.45,sin(j)),Vector3(2,2+cos(j),2),"777066","stone")
 		"农田":

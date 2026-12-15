@@ -280,6 +280,8 @@ func _input(e):
 			KEY_N:leave_map();yaw=0.0
 			KEY_G:action("切图")
 			KEY_C:chengdu()
+			KEY_P:action("全国武将")
+			KEY_U:action("全国城池")
 			KEY_T:panel="战局"
 			KEY_B:action("郡府")
 			KEY_HOME:leave_map();yaw=0.0;focus=sim.point(sim.home());zoom=52;follow=false
@@ -367,6 +369,7 @@ func action(key):
 					sim.event={}
 					if sim.state.ends:turns.active=false
 		return
+	if hud.ranks.action(self,key):return
 	var c=sim.cities.get(city_id)
 	if key=="资质":panel="资质";return
 	if c and c.side==sim.player:
