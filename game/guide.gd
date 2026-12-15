@@ -93,7 +93,7 @@ static func describe(g,k,enabled):
 	if k=="确认解散":return "撤销这支编队，武将回城，行动力不重置"
 	if k=="取消解散":return "保留编队，返回队伍列表"
 	if k=="资质":return "查看地域、生产上限、金粮收支和围城影响"
-	if k=="征兵":return "预览征兵后的收支，选择兵种训练，或解甲还乡"
+	if k=="征兵":return "额外募兵 500 人，消耗人口和金粮，也可解甲还乡"
 	if k=="守将":return "先点驻将，再依次指定主守和两名副守。空位自动补齐，伤员暂不参战"
 	if k=="自动守城":return "清除手动指派，按统军能力自动选出三名健康驻将"
 	if k=="训练兵种":return "切换兵种，专门训练会预付相应装备，出征时优先抵扣"
@@ -120,7 +120,7 @@ static func describe(g,k,enabled):
 		if k=="加兵":return "请先选择出征武将" if not g.draft else "已达驻军数量或带兵上限"
 		if k in ["农田","市集","兵营","烽火台","矿场","营寨"]:return "本城已建造该设施"
 		return LOCKED.get(k,"当前条件不满足")
-	if k=="升级":return "消耗 %d 金、500 粮，提升据点等级和 12 点城防"%(g.sim.cities[g.city_id].level*650)
+	if k=="升级":return "花 %d 金立即升级，发展越多越便宜，城防增加 12 点"%g.sim.economy.upgrade_cost(g.sim.cities[g.city_id])
 	if k=="收报":return "展开本轮敌情快报" if g.turns.folded else "收起快报，下回合自动展开"
 	if k.begins_with("队/"):return "选择这支队伍并跟随行军"
 	if k.begins_with("定位/"):return "前往记录对应的位置，内政待办可直接进入管理"

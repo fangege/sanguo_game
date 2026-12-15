@@ -1,4 +1,5 @@
 {
+  "development": {"pointsPerLevel": 18, "volunteersPerLevel": 10, "goldPerLevel": 650},
   "levels": [
     {
       "pop": 15000,

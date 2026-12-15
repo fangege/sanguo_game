@@ -196,7 +196,7 @@ func disband(uid):
 	if not a or event or a.side!=player or not stationed(a) or hostile(a.p):return false
 	var c=cities[a.p]
 	var z=economy.limits(c)
-	if a.men+c.guard>z.guard or a.grain+c.food>z.store or c.pool.size()+a.names.size()>z.staff:
+	if a.men>economy.free_beds(c) or a.grain+c.food>z.store or c.pool.size()+a.names.size()>z.staff:
 		msg("城内容量不足，无法解散")
 		return false
 	for n in a.names:
@@ -446,10 +446,9 @@ func manage(c,act,prisoner=""):
 		"解甲":
 			if not economy.discharge(c):return false
 		"升级":
-			if c.level>=economy.sites[c.id].maxLevel or not pay(c,c.level*650,500):return false
-			c.level+=1
-			c.wall=mini(economy.limits(c).wall,c.wall+12)
-			revision+=1
+			if c.level>=economy.sites[c.id].maxLevel or not pay(c,economy.upgrade_cost(c)):return false
+			economy.promote(self,c)
+			msg("%s 已升至 %d 级"%[c.title,c.level])
 		"招募":
 			if c.pool.size()>=economy.limits(c).staff:msg("驻将已满");return false
 			if not state.ready.size() or not pay(c,600):return false

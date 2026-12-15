@@ -501,10 +501,18 @@ func city():
 		if not rows:center(820,354,"本城暂无驻将",21,muted)
 	skin("quiet",178,202,202,409)
 	center(279,212,"太守   "+(c.gov if c.gov else "空缺"),19,gold)
-	var earn=s.daily_income(c)
+	var l=ec.ledger(s,c)
+	var earn=[l.gold,l.food]
+	var forecast=ec.outlook(s,c,l)
+	var full=c.level>=site.maxLevel
 	var lines=["驻军 %d/%d"%[c.guard,z.guard],"人口 %d/%d"%[c.pop,z.pop],"城防 %d     治安 %d"%[c.wall,c.order],"农业 %d     商业 %d"%[c.farm,c.trade],"金 %d    粮 %d"%[c.gold,c.food],"净收 %+d金 %+d粮"%earn]
-	for i in lines.size():center(279,249+i*29,lines[i],16,white if i<4 else gold)
-	ledger_hint(c,Rect2(178,362,202,61))
+	for i in lines.size():center(279,240+i*22,lines[i],15,white if i<4 else gold)
+	ledger_hint(c,Rect2(178,328,202,44))
+	center(279,374,"城级 %d · 已满级"%c.level if full else "发展 %d/%d   +%d"%[c.progress,ec.threshold(c),forecast.points],15,amber)
+	if not full:gauge(196,395,166,4,c.progress,ec.threshold(c),STAMINA)
+	center(279,401,"预备兵  +%d / 回合"%forecast.men,15,white if forecast.men else muted)
+	explain(Rect2(178,373,202,27),"已达本城等级上限" if full else "人口增长或已满、净金为正、净粮为正各 +1，满后免费升级"+(" · "+forecast.reason if not forecast.points else ""))
+	explain(Rect2(178,400,202,25),forecast.reason if forecast.reason else "从新增人口中取至多一半，每级最多 10 人，编入驻军，不扣金粮")
 	var front=ec.line(s,c)
 	var status="首阵 %d   预备 %d"%[front.men,c.guard-front.men]
 	if c.drill:status+="   ·   "+c.drill.kind+" 训练余%d轮"%c.drill.left
@@ -537,7 +545,7 @@ func city():
 	if own:
 		for j in 8:
 			var key=["任命","招募","征兵","升级","赈济","劝降","建设","出征"][j]
-			var desc=["任命太守","招募 · 600金","征兵与解甲","升级 · "+str(c.level*650)+"金","赈济 · 400粮","劝降 · 200金","建设设施","编队出征"][j]
+			var desc=["任命太守","招将 · 600金","募兵与解甲","已满级" if full else "速升 · %d金"%ec.upgrade_cost(c),"赈济 · 400粮","劝降 · 200金","建设设施","编队出征"][j]
 			var enabled=not ((j==0 and g.chosen not in c.pool) or (j==5 and g.chosen not in c.captives) or (j==3 and c.level>=site.maxLevel) or (j==1 and (not s.state.ready or c.pool.size()>=z.staff)))
 			button(398+j%4*217,528+int(j/4)*46,210,desc,key,red if j==7 else pale,enabled,39)
 	else:center(824,562,"选择我方部队后，右键此城发起进攻。",18)
@@ -1070,7 +1078,7 @@ func province():
 	button(529,467,224,"择优任命太守","择优",pale,not c.pool.is_empty())
 	button(766,467,150,"全境手动","全手动")
 	button(929,467,210,"全境备战","全备战",red)
-	text(300,624,["手动管理，切换委任可启用自动处置","均衡发展，按需征兵","优先农业，不自动征兵","优先征兵，其次修城"][c.policy]+"    ·    自动征兵后至少保留 250 金、800 粮",15,muted)
+	text(300,624,["自动发展与补充预备兵，可另设委任","均衡发展，按需征兵","优先农业，不额外募兵","优先征兵，其次修城"][c.policy]+"    ·    委任募兵后至少保留 250 金、800 粮",15,muted)
 	if list.size()>1:
 		var dest=list[g.receiver%list.size()]
 		var cargo=s.economy.rules.transport.amounts[g.cargo]
@@ -1481,7 +1489,7 @@ func training():
 	copy.order=maxi(0,c.order-4)
 	var after=ec.ledger(s,copy)
 	var problem=ec.block(c,k)
-	window(c.title+"   ·   征兵与解甲",112)
+	window(c.title+"   ·   募兵与解甲",112)
 	text(625,142,"%s  ·  %d 回合后入列"%[c.drill.kind,c.drill.left] if c.drill else "每批 500 人    ·    治安 −4",18,gold)
 	skin("quiet",180,208,371,390)
 	button(201,229,328,k+"    ›","训练兵种",jade)

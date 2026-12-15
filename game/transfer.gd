@@ -49,7 +49,7 @@ func issue(s,names):
 	if soldiers<1:return "队伍至少保留 1 兵"
 	if soldiers>a.men+c.guard:return "城内兵力不足"
 	if soldiers>s.capacity(names):return "统军不足，请退回 %d 兵或增派武将"%(soldiers-s.capacity(names))
-	extra=a.men-soldiers-maxi(0,z.guard-c.guard)
+	extra=a.men-soldiers-s.economy.free_beds(c)
 	if extra>0:return "驻军容量不足，还差 %d 人"%extra
 	if food<0 or food>a.grain+c.food:return "粮草数量不足"
 	extra=a.grain-food-maxi(0,z.store-c.food)
@@ -91,7 +91,7 @@ func bounds(s,names,troop):
 	var c=s.cities[city]
 	var z=s.economy.limits(c)
 	if not troop:return [maxi(0,a.grain-maxi(0,z.store-c.food)),a.grain+c.food]
-	var low=maxi(1,a.men-maxi(0,z.guard-c.guard))
+	var low=maxi(1,a.men-s.economy.free_beds(c))
 	var high=mini(c.guard,maxi(0,s.capacity(names)-a.men))
 	var left=0
 	while left<high:

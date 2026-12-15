@@ -38,11 +38,12 @@ func verify(g):
 	c.gold=1100
 	c.food=2400
 	var prev=c.pop
+	var recruits=s.economy.outlook(s,c,s.economy.ledger(s,c)).men
 	await draw(g)
 	key(g,KEY_ESCAPE)
 	key(g,KEY_ENTER)
 	for i in 20:g.turns.advance(g,.2)
-	assert(c.guard==1000 and c.drill.left==1 and c.pop<prev and c.work=="征兵" and c.gold>=250 and c.food>=800)
+	assert(c.guard==1000+recruits and c.drill.left==1 and c.pop<prev and c.work=="征兵" and c.gold>=250 and c.food>=800)
 	var original=c.guard
 	c.gold=549
 	s.economy.govern(s,c)

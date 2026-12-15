@@ -3,6 +3,7 @@ var sites=JSON.parse_string(FileAccess.get_file_as_string("res://data/cities.jso
 var scale=JSON.parse_string(FileAccess.get_file_as_string("res://data/city_rules.json"))
 var rules=JSON.parse_string(FileAccess.get_file_as_string("res://data/rules.json"))
 func setup(c):
+	c.progress=clampi(int(c.get("progress",0)),0,threshold(c)-1) if c.level<sites[c.id].maxLevel else 0
 	if not c.has("works"):
 		c.works={}
 		for b in c.built:
@@ -144,24 +145,63 @@ func deposit(c,g,f):
 	var z=limits(c)
 	c.gold=maxi(0,mini(maxi(c.gold,z.vault),c.gold+g))
 	c.food=maxi(0,mini(maxi(c.food,z.store),c.food+f))
+func threshold(c):
+	return int(scale.development.pointsPerLevel)*c.level
+
+func upgrade_cost(c):
+	return ceili(float(threshold(c)-c.progress)*int(scale.development.goldPerLevel)*c.level/threshold(c))
+
+func promote(s,c):
+	c.level+=1
+	c.progress=0
+	c.wall=mini(limits(c).wall,c.wall+12)
+	s.revision+=1
+
+func free_beds(c):
+	return maxi(0,limits(c).guard-c.guard-(500 if c.drill else 0))
+
+# Shared by the city forecast and settlement. Positive migration is split before the population cap.
+func outlook(s,c,l):
+	var shortage=c.food+l.food<0
+	var penalty=[0,0,2,4,7][l.excess]+maxi(0,c.pool.size()-l.z.staff)
+	var order=clampi(c.order+(-5 if shortage else [3,1,-2][c.tax])-penalty,0,100)
+	var change=(order-32)*[1.55,1.,.45][c.tax]
+	if change>0:change=(change+5*s.growth.civic(s,c))*(1+.2*lv(c,"民居")+.01*perk(c,"人口增长"))
+	var result={order=order,growth=int(change),points=0,men=0,reason=""}
+	if l.stage:result.reason="围城中"
+	elif shortage or c.gold+l.gold<0:result.reason="缺粮或欠饷"
+	elif order<33:result.reason="治安过低"
+	if result.reason:return result
+	if c.level<sites[c.id].maxLevel:
+		result.points=int(result.growth>0 or c.pop>=l.z.pop)+int(l.gold>0)+int(l.food>0)
+	if free_beds(c)==0:result.reason="驻军已满或已预留训练名额"
+	elif l.gold<=0 or l.food<=0:result.reason="金粮须均有净收入"
+	else:
+		result.men=mini(free_beds(c),mini(int(change*.5),c.level*int(scale.development.volunteersPerLevel)))
+		if not result.men:result.reason="新增人口不足"
+	return result
+
 func collect(s,c):
 	var l=ledger(s,c)
+	var forecast=outlook(s,c,l)
 	var shortfall=maxi(0,-(c.food+l.food))
 	var unpaid=c.gold+l.gold<0
 	deposit(c,l.gold,l.food)
 	c.spirit=clampi(c.spirit+(-10 if unpaid or shortfall else 3),20,90)
 	if unpaid:
 		for a in l.teams:a.morale=maxi(10,a.morale-12)
-	var penalty=[0,0,2,4,7][l.excess]+maxi(0,c.pool.size()-l.z.staff)
-	c.order=clampi(c.order+(-5 if shortfall else [3,1,-2][c.tax])-penalty,0,100)
+	c.order=forecast.order
 	if shortfall:
 		var gap=float(shortfall)/maxi(1,l.mouths+l.army)
 		c.pop=maxi(0,c.pop-ceili(c.pop*.03*gap))
 		c.guard=maxi(0,c.guard-ceili(c.guard*.03*gap))
-	elif c.pop<l.z.pop:
-		var change=(c.order-32)*[1.55,1.,.45][c.tax]
-		if change>0:change=(change+5*s.growth.civic(s,c))*(1+.2*lv(c,"民居")+.01*perk(c,"人口增长"))
-		c.pop=clampi(c.pop+int(change),0,l.z.pop)
+	else:
+		c.pop=clampi(c.pop+forecast.growth-forecast.men,0,maxi(l.z.pop,c.pop))
+		c.guard+=forecast.men
+	c.progress+=forecast.points
+	if c.progress>=threshold(c) and c.level<sites[c.id].maxLevel:
+		promote(s,c)
+		if c.side==s.player:s.bulletin(c.p,"内政","%s 自然升至 %d 级"%[c.title,c.level])
 	c.guard=maxi(0,c.guard-ceili(c.guard*[0.,0.,.01,.03,.05][l.excess]))
 	if c.side==s.player and (unpaid or shortfall):s.bulletin(c.p,"民生",c.title+(" 缺粮，人口流失" if shortfall else " 欠饷，士气下降"))
 	advance_training(c)
