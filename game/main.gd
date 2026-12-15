@@ -316,7 +316,9 @@ func _input(e):
 				if btn[0].has_point(mouse) and btn[1] in ["快进","本轮停"]:action(btn[1]);return
 		return
 	if e is InputEventKey and e.pressed and not e.echo:
-		if sim.event:return
+		if sim.event:
+			if e.keycode==KEY_ESCAPE and sim.event.kind=="战报":action("返回地图")
+			return
 		if panel=="选国":
 			match e.keycode:
 				KEY_1:begin("wei")
@@ -440,7 +442,7 @@ func action(key):
 			"自动战斗":sim.resolve()
 			"返回地图":
 				if sim.event.kind=="战报":
-					turns.remember(sim)
+					if not sim.event.get("replay",false):turns.remember(sim)
 					sim.event={}
 					if sim.state.ends:turns.active=false
 		return

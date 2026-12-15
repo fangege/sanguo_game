@@ -508,9 +508,9 @@ func city():
 	var lines=["驻军 %d/%d"%[c.guard,z.guard],"人口 %d/%d"%[c.pop,z.pop],"城防 %d     治安 %d"%[c.wall,c.order],"农业 %d     商业 %d"%[c.farm,c.trade],"金 %d    粮 %d"%[c.gold,c.food],"净收 %+d金 %+d粮"%earn]
 	for i in lines.size():center(279,240+i*22,lines[i],15,white if i<4 else gold)
 	ledger_hint(c,Rect2(178,328,202,44))
-	center(279,374,"城级 %d · 已满级"%c.level if full else "发展 %d/%d   +%d"%[c.progress,ec.threshold(c),forecast.points],15,amber)
+	center(279,374,"缺太守 · 暂停发展" if not ec.governed(s,c) else "城级 %d · 已满级"%c.level if full else "发展 %d/%d   +%d"%[c.progress,ec.threshold(c),forecast.points],15,amber)
 	if not full:gauge(196,395,166,4,c.progress,ec.threshold(c),STAMINA)
-	center(279,401,"预备兵  +%d / 回合"%forecast.men,15,white if forecast.men else muted)
+	center(279,401,"请在武将页任命太守" if own and not ec.governed(s,c) else "预备兵  +%d / 回合"%forecast.men,15,white if forecast.men else muted)
 	explain(Rect2(178,373,202,27),"已达本城等级上限" if full else "人口增长或已满、净金为正、净粮为正各 +1，满后免费升级"+(" · "+forecast.reason if not forecast.points else ""))
 	explain(Rect2(178,400,202,25),forecast.reason if forecast.reason else "从新增人口中取至多一半，每级最多 10 人，编入驻军，不扣金粮")
 	var front=ec.line(s,c)
@@ -592,35 +592,51 @@ func meet():
 	var result=e.kind=="战报"
 	var site=s.cities.get(e.p)
 	var loc=site.title if site else "野外 %d，%d"%[e.p%s.w,int(e.p/s.w)]
-	var headline=("战报    ·    大捷" if e.win else "战报    ·    失利") if result else ("两军相遇" if e.f>=0 else "兵临城下")
-	window(headline+"    /    "+loc,112)
-	if e.has("plan"):
-		text(726,140,"我方 "+s.growth.PLANS[e.plan]+"   ·   敌方 "+s.growth.PLANS[e.enemy_plan],16,amber)
-		if not result:button(974,132,279,"战术  "+s.growth.RULE[e.plan]+"  ›","战术",jade,e.rank>0,42)
-		else:text(985,140,"参战经验  +%d"%(46 if e.win else 22),16,white)
-	var participants=e.left+e.right+e.get("bench",[])
+	if e.p in s.state.fords:loc=s.state.fords[e.p].title
+	if result:
+		window("战报  ·  "+loc+"    "+e.sides[0 if e.win else 1]+"胜",112)
+		text(724,140,"第 %d 回合   ·   %s 对 %s"%[e.day+1,e.sides[0],e.sides[1]],17,amber)
+		if e.has("plan"):text(1000,140,s.growth.PLANS[e.plan]+" 对 "+s.growth.PLANS[e.enemy_plan],16,white)
+	else:
+		window(("两军相遇" if e.f>=0 else "兵临城下")+"    /    "+loc,112)
+		if e.has("plan"):
+			text(726,140,"我方 "+s.growth.PLANS[e.plan]+"   ·   敌方 "+s.growth.PLANS[e.enemy_plan],16,amber)
+			button(974,132,279,"战术  "+s.growth.RULE[e.plan]+"  ›","战术",jade,e.rank>0,42)
+	var participants=e.left+e.get("left_bench",[])+e.right+e.get("bench",[])
 	var pages=maxi(1,ceili(participants.size()/8.0))
 	var page=clampi(e.get("list_page",0),0,pages-1)
 	var places={}
 	for n in e.left:places[n]="我军"
 	for n in e.right:places[n]="敌军"
 	for n in e.get("bench",[]):places[n]="预备"
+	if result:
+		for n in participants:
+			var dest=e.get("fates",{}).get(n,{}).get("where","")
+			places[n]=e.sides[0 if n in e.left or n in e.get("left_bench",[]) else 1]+(" · "+dest if dest else "")
 	officer_table(sorted_names(participants,"battle",places).slice(page*8,page*8+8),places,"battle")
 	officer_footer(pages,page,"战")
 	for i in 2:
-		var y=208+i*129
+		var y=201+i*164 if result else 208+i*129
 		var total=e.own if i==0 else e.other
-		box(178,y,202,116,Color("1b3649") if i==0 else Color("492b2a"))
-		center(279,y+10,"我军" if i==0 else e.title,20,gold)
-		var lost=(e.lost if i==0 else e.kill) if result else 0
-		center(279,y+46,"兵力  %d"%(total-lost),17)
-		center(279,y+79,("损失  %d"%lost) if result else "%d 名武将"%(e.left.size() if i==0 else e.right.size()),16,muted)
+		box(178,y,202,156 if result else 116,Color("1b3649") if i==0 else Color("492b2a"))
+		if result:
+			var lost=e.lost if i==0 else e.kill
+			var counts=e.totals[i]
+			center(279,y+7,e.sides[i]+("  ·  胜" if e.win==(i==0) else "  ·  败"),18,gold)
+			center(279,y+37,"%d  →  %d 兵"%[total,total-lost],17)
+			center(279,y+65,"兵力损失  %d"%lost,17,coral)
+			center(279,y+97,"阵亡 %d    负伤 %d"%[counts["阵亡"],counts["负伤"]],15,white)
+			center(279,y+125,"被俘 %d    投降 %d"%[counts["被俘"],counts["投降"]],15,amber)
+		else:
+			center(279,y+10,"我军" if i==0 else e.title,20,gold)
+			center(279,y+46,"兵力  %d"%total,17)
+			center(279,y+79,"%d 名武将"%(e.left.size() if i==0 else e.right.size()),16,muted)
 	if result:
-		center(279,486,"损失含溃散人员",16,muted)
+		center(279,530,"兵损含伤亡与溃散",15,muted)
 		if e.has("waves"):
-			center(279,518,"%d 轮 · 城防 −%d"%[e.waves,e.wall_loss],16,gold)
-			explain(Rect2(178,512,202,36),e.detail.left(64) if e.detail else "空城接管")
-		button(178,559,202,"继续结算" if g.turns.active and not s.state.ends else "返回地图","返回地图",jade,true,46)
+			center(279,561,"%d 轮 · 城防 −%d"%[e.waves,e.wall_loss],16,gold)
+			explain(Rect2(178,553,202,36),e.detail.left(64) if e.detail else "空城接管")
+		button(178,634,202,"继续结算" if g.turns.active and not s.state.ends else "返回地图","返回地图",jade,true,46)
 	else:
 		center(279,469,("首轮胜率  %d%%" if e.has("reserve") else "预计胜率  %d%%")%e.chance,20,gold)
 		if e.has("reserve"):center(1095,647,"预备 %d 兵 · 自动续战"%e.reserve,16,amber)
@@ -744,10 +760,10 @@ func officer_table(rows,places,mode):
 	sort_head(scope,"体力",644,76)
 	for j in 6:sort_head(scope,stats[j],706+47*j,46)
 	sort_head(scope,"状态",1056,56)
-	sort_head(scope,"编队" if drafting else "阵营" if battle else "驻地 / 身份" if city_list else "所在城池 / 队伍",1172,168)
+	sort_head(scope,"编队" if drafting else "原属 / 去向" if battle and s.event.has("roster") else "阵营" if battle else "驻地 / 身份" if city_list else "所在城池 / 队伍",1172,168)
 	for i in rows.size():
 		var n=rows[i]
-		var u=s.heroes[n]
+		var u=s.event.roster[n] if battle and s.event.has("roster") else s.heroes[n]
 		var y=231+i*48
 		var r=Rect2(398,y,862,46)
 		var slot=g.draft.find(n) if drafting else -1
@@ -1078,7 +1094,7 @@ func province():
 	button(529,467,224,"择优任命太守","择优",pale,not c.pool.is_empty())
 	button(766,467,150,"全境手动","全手动")
 	button(929,467,210,"全境备战","全备战",red)
-	text(300,624,["自动发展与补充预备兵，可另设委任","均衡发展，按需征兵","优先农业，不额外募兵","优先征兵，其次修城"][c.policy]+"    ·    委任募兵后至少保留 250 金、800 粮",15,muted)
+	text(300,624,["太守在城才自然发展，可另设委任","均衡发展，按需征兵","优先农业，不额外募兵","优先征兵，其次修城"][c.policy]+"    ·    委任募兵后至少保留 250 金、800 粮",15,muted)
 	if list.size()>1:
 		var dest=list[g.receiver%list.size()]
 		var cargo=s.economy.rules.transport.amounts[g.cargo]
@@ -1240,7 +1256,7 @@ func agenda_panel():
 		center(346,y+10,item.category,17,paper)
 		var date="第 %d 日   "%(item.day+1) if item.has("day") else ""
 		text(415,y+10,date+item.body,17,white,570)
-		if item.p>=0:button(1002,y,136,"处理" if item.category in ["空缺","民生"] else "定位","定位/"+str(i))
+		if item.p>=0:button(1002,y,136,"查看战报" if item.has("report") else "处理" if item.category in ["空缺","民生"] else "定位","定位/"+str(i))
 	if not rows:center(720,388,"暂无记录" if g.turns.tab else "各项军务已安排妥当",21,gold)
 	button(300,591,127,"上一页","上一页",pale,g.page>0)
 	button(439,591,127,"下一页","下一页",pale,start+6<rows.size())
@@ -1346,7 +1362,7 @@ func paint_hint():
 	skin("tip",x,y,w,43)
 	draw_rect(Rect2(x+1,y+1,3,41),gold)
 	text(x+15,y+11,hint,16,white)
-const ATTRS={"统军":"command","等级":"level","武力":"war","统率":"lead","智力":"wit","政治":"politics","魅力":"charm","忠诚":"loyal","健康":"hp","体力":"energy","武将":"name","状态":"status","编队":"slot","阵营":"place","驻地 / 身份":"place","所在城池 / 队伍":"place"}
+const ATTRS={"统军":"command","等级":"level","武力":"war","统率":"lead","智力":"wit","政治":"politics","魅力":"charm","忠诚":"loyal","健康":"hp","体力":"energy","武将":"name","状态":"status","编队":"slot","原属 / 去向":"place","阵营":"place","驻地 / 身份":"place","所在城池 / 队伍":"place"}
 var sorts={}
 func change_sort(mode,col):
 	if not col in ATTRS:return
@@ -1372,7 +1388,7 @@ func sorted_names(names,mode,places={}):
 	for i in names.size():
 		var n=names[i]
 		original[n]=i
-		var u=g.sim.heroes[n]
+		var u=g.sim.event.roster[n] if mode=="battle" and g.sim.event.has("roster") else g.sim.heroes[n]
 		match attr:
 			"name":values[n]=n
 			"hp":values[n]=health(u)

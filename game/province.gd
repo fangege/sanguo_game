@@ -52,6 +52,7 @@ func settle(s,c):
 	if c.side==s.player:
 		govern(s,c)
 		return
+	if not governed(s,c):return
 	if c.order<58 and c.food>=800:
 		c.food-=400
 		c.order+=18

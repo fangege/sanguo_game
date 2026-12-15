@@ -56,12 +56,13 @@ func next(g,first=false):
 	var a=units[i]
 	focus_at(g,a.p,a.id)
 	g.squad_page=int(s.armies.values().filter(func(b):return b.side==s.player).find(a)/3)
-func review(g):
+func review(g,details=true):
 	if not reports:return
 	cursor=(cursor+1)%reports.size()
 	var r=reports[cursor]
 	focus_at(g,r.p,r.id)
-	g.sim.msg(r.note)
+	if details and r.has("report"):replay(g,r.report)
+	else:g.sim.msg(r.note)
 func start(g,repeat_days=false):
 	var s=g.sim
 	if active or s.event or s.state.ends or g.panel:return
@@ -96,11 +97,14 @@ func remember(s):
 		reports=[]
 		cursor=-1
 		report_day=s.state.day
-	var note=("胜 · " if e.win else "败 · ")+e.title+"    我军损失 %d    敌方损失 %d"%[e.lost,e.kill]
-	if e.has("plan"):note+="    "+s.growth.PLANS[e.plan]+" 对 "+s.growth.PLANS[e.enemy_plan]
-	reports.append({p=e.p,id=e.get("id",-1),note=note})
-	s.bulletin(e.p,"战报",note,e.get("id",-1))
-	s.msg(note)
+	reports.append({p=e.p,id=e.get("id",-1),note=e.note,report=e.duplicate(true)})
+	s.msg(e.note)
+
+func replay(g,report):
+	g.sim.event=report.duplicate(true)
+	g.sim.event.list_page=0
+	g.sim.event.replay=true
+
 func advance(g,dt):
 	var s=g.sim
 	if s.event or s.state.ends:return
@@ -149,7 +153,7 @@ func advance(g,dt):
 				if dangers:focus_at(g,dangers[0]);s.msg(s.cities[dangers[0]].title+" 周边敌情  ·  K 查看")
 				elif hungry:focus_at(g,hungry[0].p,hungry[0].id);s.msg(hungry[0].names[0]+"部缺粮，请就近补给")
 				elif todo:next(g,true)
-				elif reports:review(g)
+				elif reports:review(g,false)
 			return
 		var delta=minf(remaining,STEP)
 		if budget<delta:return
@@ -178,7 +182,7 @@ func tasks(s):
 		if c.side!=s.player:continue
 		if c.food<800 or c.order<45:
 			rows.append({category="民生",body=c.title+"   粮 "+str(c.food)+"   治安 "+str(c.order),p=c.p,id=-1})
-		if not c.gov:
+		if not s.economy.governed(s,c):
 			rows.append({category="空缺",body=c.title+"   缺太守，"+("可择优任命" if s.economy.best_officer(s,c) else "需派将入城"),p=c.p,id=-1})
 	return rows
 func open_agenda(g,section=0):
@@ -212,6 +216,7 @@ func jump(g,i):
 	var a=g.sim.armies.get(r.id)
 	var current=tab==0 and a and a.side==g.sim.player
 	focus_at(g,a.p if current else r.p,r.id if current else -1)
+	if r.has("report"):replay(g,r.report);return
 	if tab==0 and r.category in ["空缺","民生"]:g.administration(r.p)
 	else:g.sim.msg(r.body)
 

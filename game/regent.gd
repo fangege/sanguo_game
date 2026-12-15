@@ -81,6 +81,9 @@ func siege(s,a,c):
 	var def=s.economy.line(s,c).plan
 	var source=s.cfg.factions[a.side]+"军"+a.names[0]
 	var notice=c.side==s.player
+	var old=c.side
+	var garrison=c.pool.duplicate()
+	var fates={}
 	var attackers=a.names.duplicate()
 	var battle=s.economy.assault(s,c,a,atk)
 	var won=battle.win
@@ -91,11 +94,11 @@ func siege(s,a,c):
 	var kill=battle.lost
 	s.state.ai_battles+=1
 	if won:
-		var old=c.side
 		c.side=a.side
-		resettle(s,old,c.pool,0,0,c.p)
 		c.pool=a.names.duplicate()
 		c.gov=c.pool[0]
+		c.leaders=[]
+		s.casualties(garrison.duplicate(),true,true,old,a.side,c.p,fates)
 		c.guard=a.men
 		c.order=46
 		c.tax=1
@@ -103,30 +106,40 @@ func siege(s,a,c):
 		s.economy.deposit(c,0,a.grain)
 		s.revision+=1
 		s.state.ai_captures+=1
-		s.msg(source+"攻克"+c.title+"，守将撤离")
+		s.msg(source+"攻克"+c.title)
 	else:
-		resettle(s,a.side,a.names,a.men,a.grain,a.p)
+		if a.men>0:resettle(s,a.side,a.names,a.men,a.grain,a.p)
+		else:s.casualties(a.names,true,true,a.side,old,c.p,fates)
 		s.msg(c.title+"守军击退"+source)
 	s.scouting[a.id]={action="攻克" if won else "攻城败退",p=c.p,men=a.men,place=c.title,own=notice}
 	s.armies.erase(a.id)
-	if not notice:s.bulletin(c.p,"战况",source+("攻克" if won else "未能攻克")+c.title)
-	if notice:
-		s.event={kind="战报",win=not won,own=own,other=other,left=defenders,right=attackers,lost=lost,kill=kill,title=source,ltext=c.title+("失守，守将撤离" if won else "守城成功"),rtext="进驻城池" if won else "残部撤回",defense=true,waves=battle.waves,detail=battle.detail,wall_loss=battle.wall_loss,p=c.p,plan=def,enemy_plan=atk}
+	var bench=garrison.filter(func(n):return n not in defenders)
+	var report={win=not won,own=own,other=other,left=defenders,left_bench=bench,right=attackers,lost=lost,kill=kill,title=source,defense=true,waves=battle.waves,detail=battle.detail,wall_loss=battle.wall_loss,p=c.p,plan=def,enemy_plan=atk,fates=fates}
+	s.chronicle(report,old,a.side)
+	if notice:s.event=report
 	s.outcomes()
 
 func secure(s,a,p):
 	if s.river.owner(s,p)==a.side:return true
 	if p not in s.state.fords:return false
 	var post=s.state.fords[p]
-	var loss=ceili(post.men*.35)
-	if a.men<=post.men:
+	var side=post.side
+	var won=a.men>post.men
+	var report={win=not won,p=p,title=post.title,left=[],right=a.names.duplicate(),own=post.men,other=a.men,fates={}}
+	if not won:
 		post.men=maxi(1,post.men-ceili(a.men*.25))
-		resettle(s,a.side,a.names,0,0,a.p)
+		report.lost=report.own-post.men
+		report.kill=a.men
+		s.casualties(a.names,true,true,a.side,side,p,report.fates)
 		s.armies.erase(a.id)
-		return false
-	a.men-=loss
-	s.river.capture(s,p,a.side)
-	return true
+	else:
+		report.lost=post.men
+		report.kill=ceili(post.men*.35)
+		a.men-=report.kill
+		s.river.capture(s,p,a.side)
+	s.chronicle(report,side,a.side)
+	if side==s.player:s.event=report
+	return won
 
 func move(s,a,dt):
 	if a.get("landed",-1)==s.state.day:return
@@ -163,7 +176,10 @@ func move(s,a,dt):
 		var loser=b if winner.id==a.id else a
 		s.growth.battle(s,winner.names,true)
 		s.growth.battle(s,loser.names,false)
+		var before=winner.men
 		winner.men=maxi(1,winner.men-ceili(loser.men*.25*s.growth.loss(s.growth.best(s,winner.names))))
+		var report={p=p,win=true,title="野战",left=winner.names.duplicate(),right=loser.names.duplicate(),own=before,other=loser.men,lost=before-winner.men,kill=loser.men-int(loser.men*.35)}
+		s.chronicle(report,winner.side,loser.side)
 		resettle(s,loser.side,loser.names,int(loser.men*.35),loser.grain,loser.p)
 		s.scouting[loser.id]={action="交战败退",p=p,men=int(loser.men*.35),place="败于"+winner.names[0]+"部"}
 		s.scouting[winner.id]={action="击退"+loser.names[0],p=p,men=winner.men}

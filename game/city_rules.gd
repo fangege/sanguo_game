@@ -161,6 +161,9 @@ func free_beds(c):
 	return maxi(0,limits(c).guard-c.guard-(500 if c.drill else 0))
 
 # Shared by the city forecast and settlement. Positive migration is split before the population cap.
+func governed(s,c):
+	return c.gov in c.pool and s.heroes.has(c.gov) and s.heroes[c.gov].status not in ["阵亡","被俘","流亡"]
+
 func outlook(s,c,l):
 	var shortage=c.food+l.food<0
 	var penalty=[0,0,2,4,7][l.excess]+maxi(0,c.pool.size()-l.z.staff)
@@ -168,7 +171,10 @@ func outlook(s,c,l):
 	var change=(order-32)*[1.55,1.,.45][c.tax]
 	if change>0:change=(change+5*s.growth.civic(s,c))*(1+.2*lv(c,"民居")+.01*perk(c,"人口增长"))
 	var result={order=order,growth=int(change),points=0,men=0,reason=""}
-	if l.stage:result.reason="围城中"
+	if not governed(s,c):
+		result.growth=mini(0,result.growth)
+		result.reason="太守空缺，任命后恢复发展"
+	elif l.stage:result.reason="围城中"
 	elif shortage or c.gold+l.gold<0:result.reason="缺粮或欠饷"
 	elif order<33:result.reason="治安过低"
 	if result.reason:return result

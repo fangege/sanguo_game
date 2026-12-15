@@ -469,6 +469,7 @@ func manage(c,act,prisoner=""):
 				c.pool.append(n)
 				heroes[n].status="投降"
 				heroes[n].loyal=60
+				bulletin(c.p,"招降",n+" 在"+c.title+"受劝投降我军")
 				msg(n+"归降我军")
 			else:
 				heroes[n].loyal-=8
@@ -558,8 +559,14 @@ func retreat():
 		msg("向后撤离一格")
 	else:msg("退路受阻，原地停军")
 	event={}
-func casualties(ns,defeat,removed,own):
-	var result=[]
+func refuge(side,p):
+	var best=null
+	for c in cities.values():
+		if c.side==side and (best==null or point(c.p).distance_squared_to(point(p))<point(best.p).distance_squared_to(point(p))):
+			best=c
+	return best
+
+func casualties(ns,defeat,removed,side,victor,p,fates):
 	for n in ns.duplicate():
 		var hero=heroes[n]
 		var roll=rng.randi_range(0,99)
@@ -568,36 +575,68 @@ func casualties(ns,defeat,removed,own):
 			state.fallen.append(n)
 			ns.erase(n)
 		elif removed:
-			hero.status="被俘" if roll<68 else "逃脱"
-			if hero.status=="被俘":
-				if not own:
-					var c=economy.nearest(self,home())
-					if c:c.captives.append(n)
-			elif own:regent.resettle(self,player,[n],0,0,home())
+			var host=refuge(victor,p) if roll<68 else null
+			if host:
+				if hero.loyal<50 and host.pool.size()<economy.limits(host).staff:
+					hero.status="投降"
+					hero.loyal=60
+					host.pool.append(n)
+				else:
+					hero.status="被俘"
+					host.captives.append(n)
+				fates[n]={status=hero.status,where=host.title}
+			else:
+				hero.status="逃脱"
+				regent.resettle(self,side,[n],0,0,p)
 			ns.erase(n)
 		elif roll<23:
 			hero.status="负伤"
 			hero.injury=3
 		else:continue
-		result.append(n+" "+hero.status)
-	return "   ".join(result) if result.size() else "无伤亡"
+		if not fates.has(n):fates[n]={status=hero.status,where=""}
+
+# Archive the final roster before another day, transfer or persuasion changes it.
+func chronicle(e,side,other_side):
+	e.sides=[cfg.factions.get(side,"中立")+"军",cfg.factions.get(other_side,"中立")+"军"]
+	e.day=state.day
+	e.roster={}
+	e.totals=[]
+	e.list_page=0
+	e.kind="战报"
+	var fates=e.get("fates",{})
+	for group in [e.left+e.get("left_bench",[]),e.right+e.get("bench",[])]:
+		var counts={"阵亡":0,"负伤":0,"被俘":0,"投降":0}
+		for n in group:
+			var u=heroes[n].duplicate(true)
+			u.status=fates.get(n,{}).get("status","未参战" if n in e.get("bench",[]) or n in e.get("left_bench",[]) else "平安")
+			if u.status in counts:counts[u.status]+=1
+			e.roster[n]=u
+		e.totals.append(counts)
+	var loc=cities[e.p].title if e.p in cities else state.fords[e.p].title if e.p in state.fords else "野战"
+	e.note="%s · %s胜   %s损%d  %s损%d"%[loc,e.sides[0 if e.win else 1],e.sides[0],e.lost,e.sides[1],e.kill]
+	bulletin(e.p,"战报",e.note,e.get("id",-1))
+	state.bulletins[0].report=e.duplicate(true)
+
 func resolve():
 	if event.get("kind")!="提示":return
 	var e=event
 	var a=armies[e.id]
 	var b=armies[e.f] if e.f>=0 else state.fords[e.p] if e.f==-2 else cities[e.p]
+	e.fates={}
+	e.opponent=b.side
 	if e.f==-1:
 		var result=economy.assault(self,b,a,e.plan)
 		e.merge(result,true)
 		e.bench=e.bench.filter(func(n):return n not in result.foes)
 		e.right=result.foes
 		a.morale=clampi(a.morale+(5 if e.win else -25),10,100)
-		e.ltext=casualties(a.names,not e.win,a.men==0,true)
-		e.rtext=""
+		casualties(a.names,not e.win,a.men==0,player,b.side,e.p,e.fates)
 		if e.win:
-			e.rtext=casualties(b.pool,true,true,false)
+			var displaced=b.pool.duplicate()
+			b.pool.clear()
 			state.conquests+=1
 			b.side=player
+			casualties(displaced,true,true,e.opponent,player,e.p,e.fates)
 			b.policy=0
 			b.quota=4000
 			b.gov=""
@@ -616,13 +655,13 @@ func resolve():
 	a.men-=e.lost
 	a.morale=clampi(a.morale+(5 if win else -25),10,100)
 	for n in a.names:heroes[n].energy=maxi(mini(10,heroes[n].energy),heroes[n].energy-16)
-	e.ltext=casualties(a.names,not win,a.men==0,true)
+	casualties(a.names,not win,a.men==0,player,b.side,e.p,e.fates)
 	if e.f==-2:
 		e.rtext="渡口守军"
 		b.men=maxi(1,b.men-e.kill)
 		finish_battle(e,a,win)
 		return
-	e.rtext=casualties(b.names if e.f>=0 else b.pool,win,win,false)
+	casualties(b.names,win,win,b.side,player,e.p,e.fates)
 	b.men-=e.kill
 	scouting[e.f]={action="交战败退" if win else "交战得胜",p=e.p,men=b.men,place="野外交战"}
 	if win:armies.erase(e.f)
@@ -653,8 +692,7 @@ func finish_battle(e,a,win):
 			else:river.land(self,a)
 	if armies.has(a.id):growth.reconcile(self,a)
 	e.win=win
-	e.list_page=0
-	e.kind="战报"
+	chronicle(e,player,e.opponent)
 	msg(("攻克" if win else "失利于")+e.title)
 	outcomes()
 func destinations(p):
