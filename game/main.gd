@@ -339,6 +339,10 @@ func _input(e):
 			if e.double_click:choose(mouse,false,true)
 			else:drag=mouse
 		MOUSE_BUTTON_RIGHT:order(mouse,e.shift_pressed,e.ctrl_pressed)
+func draft_limit():
+	var cap=0
+	for n in draft:cap+=sim.heroes[n].lead*50
+	return cap
 func action(key):
 	if sim.event:
 		match key:
@@ -353,6 +357,7 @@ func action(key):
 	var c=sim.cities.get(city_id)
 	if key.begins_with("分类/"):turns.open_agenda(self,int(key.get_slice("/",1)));return
 	if key.begins_with("定位/"):turns.jump(self,int(key.get_slice("/",1)));return
+	if key=="出征":page=0;panel="出征";return
 	if key=="换队":squad_page+=1;return
 	if key=="换将":pool_page+=1;return
 	if key=="补给":
@@ -379,8 +384,8 @@ func action(key):
 		chosen=n
 		if panel=="出征":
 			if n in draft:draft.erase(n)
-			elif draft.size()<3:draft.append(n)
-			else:sim.msg("每支队伍最多三名主将")
+			elif n in c.pool and not sim.heroes[n].injury and draft.size()<3:draft.append(n)
+			if draft:troops=mini(troops,mini(c.guard,draft_limit()))
 		return
 	if key.begins_with("队/"):
 		leave_map()
@@ -445,7 +450,7 @@ func action(key):
 			var targets=turns.threats(sim)
 			if targets:turns.focus_at(self,targets[(targets.find(sim.nearest(focus))+1)%targets.size()])
 		"关闭":panel=""
-		"重开","帮助","军报","武将","设施","建设","出征","城池","编制":panel=key
+		"重开","帮助","军报","武将","设施","建设","城池","编制":panel=key
 		"重新出征":
 			before_map={}
 			sim.reset()
@@ -515,11 +520,8 @@ func action(key):
 			if chosen in c.pool:c.gov=chosen;sim.msg(chosen+"出任太守")
 			else:sim.msg("请先点击一名城内武将")
 		"减兵":troops=maxi(100,troops-100)
-		"加兵":troops=mini(c.guard,troops+100)
-		"全军":
-			var cap=0
-			for name in draft:cap+=sim.heroes[name].lead*50
-			troops=mini(cap,c.guard) if cap else c.guard
+		"加兵":troops=mini(draft_limit(),mini(c.guard,troops+100))
+		"全军":troops=mini(draft_limit(),c.guard)
 		"兵种":unit_type=(unit_type+1)%3
 		"确认出征":
 			var uid=sim.dispatch(c,draft,troops,kinds[unit_type])
@@ -579,15 +581,16 @@ func replay():
 	if f==0:
 		begin("wu")
 		sim.timer=0
-	if f==6:action("画像/周瑜")
-	if f==11:action("选像/孙策")
-	if f==15:action("下一页")
-	if f==19:action("上一页")
-	if f==22:action("关闭")
-	if f==25:
-		begin("shu")
-		sim.timer=0
-	if f==29:action("画像/赵云")
+	if f==3:
+		open_city(sim.home())
+		action("出征")
+	if f==7:action("将/孙权")
+	if f==11:action("将/陆抗")
+	if f==14:action("将/孙尚香")
+	if f==17:action("全军")
+	if f==21:action("将/陆抗")
+	if f==24:action("将/张昭")
+	if f==27:action("确认出征")
 	if f>=32:
 		demo=-1
 		return

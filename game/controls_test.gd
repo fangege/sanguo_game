@@ -53,8 +53,66 @@ func check_bars(hud):
 	assert(hud.health(h)==0 and hud.stamina(h)==0 and hud.officer_places(false)[n]=="—")
 	hud.s=old
 	print("PASS gauges health, recovery, energy, army, city, captive and fallen")
+func draft_checks(g):
+	g.begin("wu")
+	var s=g.sim
+	var c=s.cities[s.home()]
+	for id in [0,1]:
+		var a=s.armies[id]
+		a.mode="入城"
+		s.arrive(a)
+	assert(c.pool.size()>8)
+	var injured=c.pool[1]
+	s.heroes[injured].injury=3
+	s.heroes[injured].status="负伤"
+	g.open_city(c.p)
+	await draw(g)
+	click(g,Vector2(990,591))
+	await draw(g)
+	assert(g.panel=="出征" and g.page==0 and not g.draft)
+	click(g,Vector2(635,302))
+	assert(not g.draft)
+	var lead=c.pool[0]
+	var second=c.pool[2]
+	var third=c.pool[8]
+	click(g,Vector2(635,251))
+	await draw(g)
+	click(g,Vector2(635,348))
+	await draw(g)
+	click(g,Vector2(858,656))
+	await draw(g)
+	assert(g.page==1 and g.draft==[lead,second])
+	click(g,Vector2(635,251))
+	await draw(g)
+	click(g,Vector2(635,303))
+	assert(g.draft==[lead,second,third])
+	click(g,Vector2(247,550))
+	await draw(g)
+	assert(g.troops==mini(c.guard,g.draft_limit()))
+	click(g,Vector2(344,251))
+	await draw(g)
+	assert(g.draft==[second,third] and g.troops==g.draft_limit())
+	click(g,Vector2(558,658))
+	await draw(g)
+	assert(g.page==0 and g.draft==[second,third])
+	click(g,Vector2(635,251))
+	await draw(g)
+	click(g,Vector2(220,420))
+	await draw(g)
+	var before=c.guard
+	var food=c.food
+	click(g,Vector2(1110,657))
+	await draw(g)
+	assert(not g.panel and g.selected.size()==1)
+	var unit=s.armies[g.selected[0]]
+	assert(unit.names==[second,third,lead] and unit.kind==g.kinds[1])
+	assert(before==c.guard+unit.men and food==c.food+unit.grain)
+	assert(injured in c.pool and third not in c.pool)
+	print("PASS draft wounded, multi-page selection, cap, leader change and dispatch")
+	g.action("重新出征")
 func run(g):
 	check_bars(g.hud)
+	await draft_checks(g)
 	var s=g.sim
 	var index=0
 	for side in ["wei","shu","wu"]:

@@ -267,23 +267,48 @@ func city():
 		button(302+j%4*212,508+int(j/4)*65,198,desc,key,red if j==7 else pale,not ((j==5 and not c.captives) or (j==3 and c.level==5) or (j==1 and not s.state.ready)),48)
 func dispatch():
 	var c=s.cities[g.city_id]
-	window(c.title+"    ·    编队出征")
-	text(301,215,"点选 1 至 3 名主将，首位领军。再次点击可取消选择。",18,muted)
-	var names=roster(c,268)
-	for i in names.size():
-		var n=names[i]
-		button(301+i%6*119,268+int(i/6)*47,109,n,"将/"+n,jade if n in g.draft else pale,not s.heroes[n].injury)
-	var cap=0
-	for n in g.draft:cap+=s.heroes[n].lead*50
-	text(301,379,"出战    "+"   ".join(g.draft),22,gold)
-	text(301,424,"驻军 %d     统率上限 %d     携粮 %d    骑兵每百人另收 10 金"%[c.guard,cap,ceili(g.troops*.25)],17,muted)
-	button(301,482,172,g.kinds[g.unit_type]+"  >","兵种")
-	button(502,482,95,"− 100","减兵")
-	center(685,487,str(g.troops)+" 兵",20,gold)
-	button(770,482,95,"+ 100","加兵")
-	button(884,482,110,"全部","全军")
-	button(301,580,144,"返回城池","城池")
-	button(931,580,198,"确认出征","确认出征",red,true,46)
+	window(c.title+"  ·  编队出征",112)
+	text(535,142,"点击行选将或取消，首位领军",17,muted)
+	text(931,142,"驻军  %d"%c.guard,18,gold)
+	var pages=maxi(1,ceili(c.pool.size()/8.0))
+	g.page=clampi(g.page,0,pages-1)
+	officer_table(c.pool.slice(g.page*8,g.page*8+8),{},true)
+	if not c.pool:center(827,380,"本城暂无驻将",22,muted)
+	officer_footer(pages)
+	button(178,640,144,"返回城池","城池")
+	text(180,201,"已选  %d / 3"%g.draft.size(),17,gold)
+	for i in 3:
+		var y=231+i*54
+		var r=Rect2(178,y,202,50)
+		if i>=g.draft.size():
+			box(178,y,202,50,Color("13242c"),pale)
+			center(279,y+14,"待选领军" if i==0 else "待选同行",16,muted)
+			continue
+		var n=g.draft[i]
+		buttons.append([r,"将/"+n])
+		box(178,y,202,50,pale if r.has_point(g.mouse) else Color("1b353d"),brass if i==0 else jade)
+		portrait(n,184,y+5,40)
+		text(236,y+3,n,17,gold)
+		text(236,y+25,"统率 %d"%s.heroes[n].lead,14,muted)
+		text(332,y+14,"移除",15,white)
+	var cap=g.draft_limit()
+	var limit=mini(cap,c.guard)
+	var food=ceili(g.troops*.25)
+	var fee=ceili(g.troops*.1) if g.kinds[g.unit_type]=="骑兵" else 0
+	var issue=""
+	if not g.draft:issue="请先选择武将"
+	elif c.guard<100:issue="驻军不足 100 人"
+	elif g.troops<100 or g.troops>limit:issue="请调整兵力"
+	elif c.gold<fee or c.food<food:issue="本城金粮不足"
+	button(178,403,202,g.kinds[g.unit_type]+"    >","兵种")
+	text(180,453,"统率上限   %d"%cap,17,muted)
+	button(178,488,51,"−","减兵",pale,g.troops>100)
+	center(279,495,"%d 兵"%g.troops,17,gold)
+	button(329,488,51,"+","加兵",pale,g.troops<limit)
+	button(178,535,202,"全部   %d 兵"%limit,"全军",pale,limit>=100)
+	text(180,585,"携粮 %d    金 %d"%[food,fee],16,muted)
+	if issue:center(1098,649,issue,16,gold)
+	else:button(1023,640,237,"确认出征","确认出征",red)
 func meet():
 	var e=s.event
 	var result=e.kind=="战报"
@@ -402,23 +427,29 @@ func officer_book():
 		text(194,y,["健康","体力"][j],16,white)
 		text(291,y,"%d / 100"%value,15,muted)
 		gauge(195,y+26,168,9,value,100,HP if j==0 else STAMINA)
+	officer_table(rows,places,false)
+	officer_footer(pages)
+func officer_table(rows,places,drafting):
 	var stats=["武力","统率","智力","政治","魅力","忠诚"]
 	var keys=["war","lead","wit","politics","charm","loyal"]
 	text(412,201,"武将",16,muted)
 	center(606,201,"健康 / 体力",16,muted)
 	for j in 6:center(711+52*j,201,stats[j],16,muted)
 	center(1047,201,"状态",16,muted)
-	center(1172,201,"所在城池 / 队伍",16,muted)
+	center(1172,201,"编队" if drafting else "所在城池 / 队伍",16,muted)
 	for i in rows.size():
 		var n=rows[i]
 		var u=s.heroes[n]
 		var y=231+i*48
 		var r=Rect2(398,y,862,46)
-		buttons.append([r,"选像/"+n])
-		draw_rect(r,jade if n==g.hero else pale if r.has_point(g.mouse) else Color("182c35") if i%2==0 else Color("13242c"))
-		if n==g.hero:draw_rect(Rect2(398,y,3,46),gold)
+		var slot=g.draft.find(n) if drafting else -1
+		var picked=slot>=0 if drafting else n==g.hero
+		var enabled=not drafting or picked or (not u.injury and g.draft.size()<3)
+		if enabled:buttons.append([r,("将/" if drafting else "选像/")+n])
+		draw_rect(r,jade if picked else pale if enabled and r.has_point(g.mouse) else Color("182c35") if i%2==0 else Color("13242c"))
+		if picked:draw_rect(Rect2(398,y,3,46),gold)
 		portrait(n,409,y+4,38)
-		text(459,y+11,n,17,gold if n==g.hero else white)
+		text(459,y+11,n,17,gold if picked else white)
 		gauge(533,y+10,109,8,health(u),100,HP)
 		gauge(533,y+29,109,8,stamina(u),100,STAMINA)
 		center(664,y+2,health(u),14)
@@ -427,7 +458,11 @@ func officer_book():
 			var v=int(u[keys[j]])
 			center(711+52*j,y+11,v,17,gold if v>=90 else white)
 		center(1047,y+12,u.status,16,muted if u.status=="在役" else gold)
-		center(1172,y+11,places[n],17,Color("96d8ef") if places[n].ends_with("队") else white)
+		if drafting:
+			var label=["领军","同行一","同行二"][slot] if picked else "养伤中" if u.injury else "可选" if enabled else "已满"
+			center(1172,y+11,label,17,gold if picked else white if enabled else muted)
+		else:center(1172,y+11,places[n],17,Color("96d8ef") if places[n].ends_with("队") else white)
+func officer_footer(pages):
 	draw_line(Vector2(180,625),Vector2(1258,625),brass)
 	button(513,640,119,"上一页","",pale,g.page>0)
 	center(720,647,"%d   /   %d"%[g.page+1,pages],18,gold)
