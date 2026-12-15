@@ -1,7 +1,7 @@
 extends RefCounted
 
 const PEOPLE=[["武将","name",304],["势力","side",395],["等级","level",458],["武力","war",518],["统率","lead",578],["智力","wit",638],["政治","politics",698],["魅力","charm",758],["忠诚","loyal",818],["统军","command",889],["健康","hp",968],["体力","energy",1046],["驻地 / 队伍","place",1172]]
-const CITIES=[["城池","name",283],["势力","side",365],["等级","level",429],["等级上限","limit",513],["人口","pop",606],["农业潜力","agri",701],["商业潜力","biz",799],["驻军","guard",891],["城防","wall",965],["治安","order",1030],["金库","gold",1110],["存粮","food",1208]]
+const CITIES=[["城池","name",283],["势力","side",365],["等级","level",429],["等级上限","limit",513],["人口","pop",606],["农业潜力","agri",701],["商业潜力","biz",799],["驻军","guard",891],["城防","wall",965],["治安","order",1030],["净金","net",1110],["存粮","food",1208]]
 const SIDES=["","wei","shu","wu","other"]
 var faction=""
 var field="level"
@@ -35,7 +35,7 @@ func rows(h,people):
 		elif not faction or c.side==faction:
 			var site=s.economy.sites[c.id]
 			var row=c.duplicate()
-			row.merge({name=c.title,limit=int(site.maxLevel),agri=int(site.farm),biz=int(site.trade)})
+			row.merge({net=s.economy.ledger(s,c).gold,name=c.title,limit=int(site.maxLevel),agri=int(site.farm),biz=int(site.trade)})
 			result.append(row)
 	if people:
 		for a in s.armies.values():
@@ -85,7 +85,7 @@ func draw(h):
 		h.center(202,y+11,str(rank+1),17,h.gold if rank<3 else h.muted)
 		if people:
 			h.portrait(row.name,235,y+5,36)
-			h.explain(rect,"%s · %s    健康 %d / 100    体力 %d / %d"%[row.name,row.status,row.hp,row.energy,row.max_energy])
+			h.explain(rect,("名将 · " if row.name in h.s.economy.rules.renowned else "")+"%s · %s    健康 %d / 100    体力 %d / %d"%[row.name,row.status,row.hp,row.energy,row.max_energy])
 		else:
 			h.buttons.append([rect,"查城/"+str(row.p)])
 			var site=h.s.economy.sites[row.id]

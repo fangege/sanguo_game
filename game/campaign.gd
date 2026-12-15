@@ -408,7 +408,9 @@ func daily():
 	for c in cities.values():
 		for n in c.pool:
 			if not heroes[n].injury:growth.award(self,n,(8 if c.gov==n else 2)+2*economy.lv(c,"书院"))
-		economy.settle(self,c)
+	var books=economy.close_books(self)
+	for c in cities.values():
+		economy.settle(self,c,books[c.p])
 		if c.side==player and c.policy and c.work in ["征兵","农业","商业","修城","赈济"]:
 			bulletin(c.p,"内政",c.title+"  ·  "+c.work+(" 500人入训" if c.work=="征兵" else ""))
 		for hero in c.pool:
@@ -433,10 +435,11 @@ func daily():
 			if not u.injury and not hungry:growth.award(self,n,5)
 			if inside:recover_in_city(cities[a.p],u)
 func pay(c,g,f=0):
-	if c==null or c.gold<g or c.food<f:
-		msg("本城金粮不足，可从其他城池调运")
+	if c==null or g<0 or f<0:return false
+	if economy.funds[c.side]<g or c.food<f:
+		msg("国库还差 %d 金"%(g-economy.funds[c.side]) if economy.funds[c.side]<g else "本城还差 %d 粮"%(f-c.food))
 		return false
-	c.gold-=g
+	economy.funds[c.side]-=g
 	c.food-=f
 	return true
 func manage(c,act,prisoner=""):
@@ -570,16 +573,24 @@ func refuge(side,p):
 			best=c
 	return best
 
+func fate(n,roll,defeat,removed,can_die):
+	var rates=economy.rules.fates
+	var rate=rates.renowned if n in economy.rules.renowned else rates.ordinary
+	if can_die and roll<(rate.deathLoss if defeat else rate.deathWin):return "阵亡"
+	if removed:return "逃脱" if roll>=100-rate.escape else "被俘"
+	return "负伤" if roll<23 else "平安"
+
 func casualties(ns,defeat,removed,side,victor,p,fates):
 	for n in ns.duplicate():
 		var hero=heroes[n]
 		var roll=rng.randi_range(0,99)
-		if roll<(14 if defeat else 2) and (removed or ns.size()>1):
+		var outcome=fate(n,roll,defeat,removed,removed or ns.size()>1)
+		if outcome=="阵亡":
 			hero.status="阵亡"
 			state.fallen.append(n)
 			ns.erase(n)
 		elif removed:
-			var host=refuge(victor,p) if roll<68 else null
+			var host=refuge(victor,p) if outcome=="被俘" else null
 			if host:
 				if hero.loyal<50 and host.pool.size()<economy.limits(host).staff:
 					hero.status="投降"
@@ -593,7 +604,7 @@ func casualties(ns,defeat,removed,side,victor,p,fates):
 				hero.status="逃脱"
 				regent.resettle(self,side,[n],0,0,p)
 			ns.erase(n)
-		elif roll<23:
+		elif outcome=="负伤":
 			hero.status="负伤"
 			hero.injury=3
 		else:continue
@@ -789,6 +800,7 @@ func load_game():
 		for n in a.names:
 			if not s.heroes.has(n):return false
 	state=s
+	economy.funds=state.funds
 	player=s.player
 	cities=s.cities
 	heroes=s.heroes
@@ -812,7 +824,7 @@ func load_game():
 			v.route=path(v.p,v.dest)
 			if not v.route:
 				var base=cities[v.dest if v.p==v.dest else v.src]
-				economy.deposit(base,v.gold,v.food)
+				economy.deposit(base,0,v.food)
 				state.convoys.erase(v)
 	for c in cities.values():economy.setup(c)
 	for n in heroes:growth.refresh(n,heroes[n])

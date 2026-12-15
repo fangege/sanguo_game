@@ -54,7 +54,7 @@ func issue(s,names):
 	if food<0 or food>a.grain+c.food:return "粮草数量不足"
 	extra=a.grain-food-maxi(0,z.store-c.food)
 	if extra>0:return "粮仓容量不足，还差 %d 粮"%extra
-	if fee(s,a,c)>c.gold:return "换装还差 %d 金"%(fee(s,a,c)-c.gold)
+	if fee(s,a,c)>s.economy.funds[c.side]:return "换装还差 %d 金"%(fee(s,a,c)-s.economy.funds[c.side])
 	if names==a.names and soldiers==a.men and food==a.grain:return "点击武将行换将，或用下方按钮调兵、调粮"
 	return ""
 
@@ -64,7 +64,7 @@ func commit(s,names):
 	var c=s.cities[city]
 	var remaining=mini(s.points(a),s.points({names=names}))
 	var delta=soldiers-a.men
-	c.gold-=fee(s,a,c)
+	s.economy.funds[c.side]-=fee(s,a,c)
 	if delta>0:s.economy.take(c,a.kind,delta)
 	else:
 		c.guard-=delta
@@ -96,7 +96,7 @@ func bounds(s,names,troop):
 	var left=0
 	while left<high:
 		var mid=ceili((left+high)*.5)
-		if s.economy.fee(c,a.kind,mid)<=c.gold:left=mid
+		if s.economy.fee(c,a.kind,mid)<=s.economy.funds[c.side]:left=mid
 		else:high=mid-1
 	return [low,mini(a.men+left,s.capacity(names))]
 
@@ -139,7 +139,7 @@ func draw(h):
 	g.page=clampi(g.page,0,pages-1)
 	h.window(c.title+"  ·  驻城调配",112)
 	h.text(529,142,"高亮为队中武将，点行调入或调回，首位领军",16,h.mist)
-	h.text(960,142,"换装 %d / %d 金"%[fee(s,a,c),c.gold],16,h.gold)
+	h.text(960,142,"换装 %d / 国库 %d 金"%[fee(s,a,c),s.economy.funds[c.side]],16,h.gold)
 	h.officer_table(pool.slice(g.page*5,g.page*5+5),{},"transfer")
 	h.skin("quiet",178,198,202,414)
 	h.center(279,211,"调配后 · "+c.title,18,h.gold)

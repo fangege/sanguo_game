@@ -37,7 +37,7 @@ func check(g):
 		s.rng.randi_range(1,100)
 		s.rng.randf_range(.1,.26)
 		for n in a.names:s.rng.randi_range(0,99)
-		if s.rng.randi_range(0,99)<14 and s.rng.randi_range(0,99) in range(14,68) and s.rng.randi_range(0,99) in range(14,68):
+		if s.rng.randi_range(0,99)<2 and s.rng.randi_range(0,99) in range(14,20) and s.rng.randi_range(0,99) in range(14,20):
 			s.rng.seed=seed_value
 			break
 	s.heroes[group[1]].loyal=90

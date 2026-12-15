@@ -10,7 +10,7 @@ func check(g):
 	var z=s.economy.limits(c)
 	var pool=c.pool.duplicate()
 	var names=a.names.duplicate()
-	var gold=c.gold
+	var gold=s.economy.funds[c.side]
 	var men=a.men
 	var food=a.grain
 	var gear=c.gear[a.kind]
@@ -48,7 +48,7 @@ func check(g):
 	click(g,Vector2(1011,547))
 	await draw(g)
 	click(g,Vector2(1133,656))
-	assert(a.men==men and a.grain==food and c.gold==gold and c.gear[a.kind]==gear)
+	assert(a.men==men and a.grain==food and s.economy.funds[c.side]==gold and c.gear[a.kind]==gear)
 	t.begin(g,0)
 	await draw(g)
 	click(g,Vector2(580,343))

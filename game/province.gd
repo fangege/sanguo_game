@@ -1,29 +1,30 @@
 extends "res://game/city_rules.gd"
 func init(s):
 	s.state.convoys=[]
+	funds={}
+	s.state.funds=funds
 	s.state.ai_orders=0
 	s.state.ai_battles=0
 	s.state.ai_captures=0
 	var base=rules.treasury
 	for c in s.cities.values():
-		c.gold=int(base.baseGold+base.goldPerLevel*c.level)
+		var opening=int(base.baseGold+base.goldPerLevel*c.level)
 		c.food=int(base.baseFood+base.foodPerLevel*c.level)
 		if c.id==s.cfg.starts[c.side].capital:
-			c.gold=int(s.cfg.initial.gold)
+			opening=int(s.cfg.initial.gold)
 			c.food=int(s.cfg.initial.food)
+		funds[c.side]=funds.get(c.side,0)+opening
 		setup(c)
 		c.pop=mini(c.pop,limits(c).pop)
 		c.tax=1
 		c.policy=0 if c.side==s.player else 1
 		c.work=""
 func treasury(s):
-	var g=0
 	var f=0
 	for c in s.cities.values():
 		if c.side==s.player:
-			g+=c.gold
 			f+=c.food
-	return [g,f]
+	return [funds[s.player],f]
 func nearest(s,p):
 	var best=null
 	var d=INF
@@ -35,18 +36,18 @@ func nearest(s,p):
 			d=r
 	return best
 func develop(s,c,kind):
-	if kind not in ["农业","商业","修城"] or c.gold<devcost(c,kind):return false
+	if kind not in ["农业","商业","修城"] or funds[c.side]<devcost(c,kind):return false
 	var gain=8+s.growth.civic(s,c)
 	if kind=="农业" and c.farm<180:c.farm=mini(180,c.farm+gain)
 	elif kind=="商业" and c.trade<180:c.trade=mini(180,c.trade+gain)
 	elif kind=="修城" and c.wall<limits(c).wall:c.wall=mini(limits(c).wall,c.wall+gain)
 	else:return false
-	c.gold-=devcost(c,kind)
+	funds[c.side]-=devcost(c,kind)
 	if c.gov in c.pool and not s.heroes[c.gov].injury:s.growth.award(s,c.gov,10)
 	c.work=kind
 	return true
-func settle(s,c):
-	collect(s,c)
+func settle(s,c,book=null):
+	collect(s,c,book)
 	c.work=""
 	if c.policy==0:return
 	if c.side==s.player:
@@ -63,7 +64,7 @@ func settle(s,c):
 		if a.side!=c.side and (a.get("objective",-1)==c.p or s.point(a.p).distance_to(s.point(c.p))<41):
 			threat=true
 			break
-	if c.gold<550:return
+	if funds[c.side]<550:return
 	var limit=int(rules.ai.recruitLimit if c.side!=s.player else 4000)
 	if (c.policy==3 or (threat and c.policy==1) or (c.side!=s.player and s.state.day%3==0)) and c.guard<limit and c.food>850 and c.pop>=2200 and c.order>=55:
 		train(c,"普通步兵")
@@ -79,13 +80,13 @@ func send(s,c,dest,cargo):
 		if p in s.state.fords and s.hostile(p):
 			s.msg("运输路线经过敌方渡口，请先占领"+s.river.docks[p])
 			return false
-	var amount=rules.transport.amounts[cargo]
-	if s.cities[dest].gold+amount[0]>limits(s.cities[dest]).vault or s.cities[dest].food+amount[1]>limits(s.cities[dest]).store:
+	var amount=int(rules.transport.amounts[cargo])
+	if s.cities[dest].food+amount>limits(s.cities[dest]).store:
 		s.msg("目的地仓储不足")
 		return false
 	if siege(s,c)==2 or siege(s,s.cities[dest])==2:s.msg("全面围城，运输暂停");return false
-	if not s.pay(c,int(amount[0]),int(amount[1])):return false
-	s.state.convoys.append({src=c.p,p=c.p,dest=dest,route=route,boost=perk(c,"运输"),gold=int(amount[0]),food=int(amount[1])})
+	if not s.pay(c,0,amount):return false
+	s.state.convoys.append({src=c.p,p=c.p,dest=dest,route=route,boost=perk(c,"运输"),food=amount})
 	s.msg(c.title+"发往"+s.cities[dest].title+"的车队已出发")
 	return true
 func transit(s):
@@ -102,10 +103,9 @@ func transit(s):
 			v.p=p
 			if v.route.is_empty():
 				var city=s.cities[v.dest]
-				v.gold=mini(v.gold,maxi(0,limits(city).vault-city.gold))
 				v.food=mini(v.food,maxi(0,limits(city).store-city.food))
-				deposit(city,v.gold,v.food)
-				s.msg(city.title+"收到 %d 金、%d 粮"%[v.gold,v.food])
+				deposit(city,0,v.food)
+				s.msg(city.title+"收到 %d 粮"%v.food)
 				s.state.convoys.erase(v)
 				break
 			if crossing:break
@@ -137,7 +137,7 @@ func govern(s,c):
 		return
 	var risk=s.armies.values().any(func(a):return a.side!=c.side and (a.get("objective",-1)==c.p or s.point(a.p).distance_to(s.point(c.p))<41))
 	var goal=c.get("quota",4000)
-	if c.gold<550:
+	if funds[c.side]<550:
 		c.work="留金"
 		return
 	if c.policy!=2 and c.guard<goal and c.food>=1100 and c.pop>=2500 and (risk or c.policy==3 or c.guard<goal*.75 or s.state.day%2==0):

@@ -36,7 +36,7 @@ func verify(g):
 	g.action("择优")
 	assert(c.gov==s.economy.best_officer(s,c) and c.gov!="")
 	c.guard=1000
-	c.gold=1100
+	s.economy.funds[c.side]=25000
 	c.food=2400
 	var prev=c.pop
 	var recruits=s.economy.outlook(s,c,s.economy.ledger(s,c)).men
@@ -44,12 +44,12 @@ func verify(g):
 	key(g,KEY_ESCAPE)
 	key(g,KEY_ENTER)
 	for i in 20:g.turns.advance(g,.2)
-	assert(c.guard==1000+recruits and c.drill.left==1 and c.pop<prev and c.work=="征兵" and c.gold>=250 and c.food>=800)
+	assert(c.guard==1000+recruits and c.drill.left==1 and c.pop<prev and c.work=="征兵" and s.economy.funds[c.side]>=250 and c.food>=800)
 	var original=c.guard
-	c.gold=549
+	s.economy.funds[c.side]=549
 	s.economy.govern(s,c)
 	assert(c.guard==original and c.work=="留金")
-	c.gold=2000
+	s.economy.funds[c.side]=2000
 	c.policy=2
 	var farm=c.farm
 	s.economy.govern(s,c)

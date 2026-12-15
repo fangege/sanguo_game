@@ -7,7 +7,7 @@ func check(g):
 	for c in s.cities.values():
 		var p=ec.sites[c.id]
 		var z=ec.limits(c)
-		assert(c.title==p.name and p.maxLevel>=c.level and z.pop>=c.pop and z.vault>=c.gold and z.store>=c.food and z.slots>=2)
+		assert(c.title==p.name and p.maxLevel>=c.level and z.pop>=c.pop and not c.has("gold") and z.store>=c.food and z.slots>=2)
 		var l=ec.ledger(s,c)
 		assert(l.gold==l.coin-l.pay-l.salary-l.field and l.food==l.crop-l.mouths-l.army)
 		assert(l.crop<=z.crop and l.coin<=z.coin)
@@ -29,21 +29,23 @@ func check(g):
 	assert(ec.limits(x).crop==6600 and ec.limits(base).crop==6400 and ec.limits(x).store==300000)
 	x.id="n7"
 	assert(ec.limits(x).coin==2880 and ec.limits(x).pop==195000)
+	var initial=ec.funds[x.side]
 	ec.deposit(x,999999,999999)
-	assert(x.gold==100000 and x.food==200000)
+	assert(ec.funds[x.side]==initial+999999 and x.food==200000)
 	x.food=0
 	x.farm=0
-	x.gold=0
+	ec.funds[x.side]=0
 	x.trade=0
 	var population=x.pop
 	var spirits=x.spirit
 	ec.collect(s,x)
-	assert(x.pop<population and x.spirit<spirits and x.food==0 and x.gold==0)
+	assert(x.pop<population and x.spirit<spirits and x.food==0 and ec.funds[x.side]==0)
 	x=base.duplicate(true)
 	x.guard=61000
 	assert(ec.ledger(s,x).excess==4 and ec.block(x,"普通步兵")!="")
 	ec.collect(s,x)
 	assert(x.guard<61000)
+	ec.funds[base.side]=initial
 	print("PASS economy city profiles 74, region, caps, storage, famine, arrears, overload")
 	g.open_city(base.p)
 	await draw(g)
@@ -62,14 +64,15 @@ func check(g):
 	g.action("训练兵种")
 	var old_pop=base.pop
 	var old_guard=base.guard
-	var old_gold=base.gold
+	var old_gold=ec.funds[base.side]
 	var expected=ec.ledger(s,base)
 	var trial_balance=base.duplicate(true)
 	trial_balance.policy=0
 	ec.collect(s,trial_balance)
-	assert(trial_balance.gold-old_gold==expected.gold and trial_balance.food-base.food==expected.food)
+	assert(ec.funds[base.side]-old_gold==expected.gold and trial_balance.food-base.food==expected.food)
+	ec.funds[base.side]=initial
 	click(g,Vector2(1100,651))
-	assert(base.drill.left==3 and base.pop==old_pop-500 and base.guard==old_guard and base.gold==old_gold-645)
+	assert(base.drill.left==3 and base.pop==old_pop-500 and base.guard==old_guard and ec.funds[base.side]==old_gold-645)
 	assert(not ec.train(base,"骑兵"))
 	assert(s.save_game() and s.load_game())
 	base=s.cities[s.home()]
@@ -87,7 +90,7 @@ func check(g):
 	assert(not ec.build(base,"船坞"))
 	var small=river.duplicate(true)
 	small.level=1
-	small.gold=10000
+	ec.funds[small.side]=10000
 	for b in ["农田","市集","民居"]:assert(ec.build(small,b))
 	assert(ec.build_issue(small,"书院")=="建筑槽已满")
 	print("PASS training UI ledger, delayed muster save/load, equipment, discharge and construction")

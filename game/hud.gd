@@ -127,7 +127,7 @@ func top_rail():
 		var x=582+i*130
 		symbol("金" if i==0 else "粮",x,20,22,amber)
 		text(x+30,18,str(treasury[i]),18,white)
-		explain(Rect2(x,10,122,42),"全境金钱总额，具体开支由当地府库承担" if i==0 else "全境粮草总额，出征消耗出发地粮草")
+		explain(Rect2(x,10,122,42),"本势力国库，所有城池共用，募兵和建设均从这里扣款" if i==0 else "全境粮草总额，出征消耗出发地粮草")
 	rail_action(859,125,"内政","郡府","B")
 func sidebar(turn,waiting,danger):
 	plate(16,80,226,315)
@@ -503,9 +503,14 @@ func city():
 	center(279,212,"太守   "+(c.gov if c.gov else "空缺"),19,gold)
 	var l=ec.ledger(s,c)
 	var earn=[l.gold,l.food]
+	if l.gold<0:
+		var projected=ec.funds[c.side]+l.gold
+		for other in s.cities.values():
+			if other.p!=c.p and other.side==c.side:projected+=ec.ledger(s,other).gold
+		l.unpaid=projected<0
 	var forecast=ec.outlook(s,c,l)
 	var full=c.level>=site.maxLevel
-	var lines=["驻军 %d/%d"%[c.guard,z.guard],"人口 %d/%d"%[c.pop,z.pop],"城防 %d     治安 %d"%[c.wall,c.order],"农业 %d     商业 %d"%[c.farm,c.trade],"金 %d    粮 %d"%[c.gold,c.food],"净收 %+d金 %+d粮"%earn]
+	var lines=["驻军 %d/%d"%[c.guard,z.guard],"人口 %d/%d"%[c.pop,z.pop],"城防 %d     治安 %d"%[c.wall,c.order],"农业 %d     商业 %d"%[c.farm,c.trade],"国库 %d  粮 %d"%[s.economy.funds[c.side],c.food],"净收 %+d金 %+d粮"%earn]
 	for i in lines.size():center(279,240+i*22,lines[i],15,white if i<4 else gold)
 	ledger_hint(c,Rect2(178,328,202,44))
 	center(279,374,"缺太守 · 暂停发展" if not ec.governed(s,c) else "城级 %d · 已满级"%c.level if full else "发展 %d/%d   +%d"%[c.progress,ec.threshold(c),forecast.points],15,amber)
@@ -575,7 +580,8 @@ func dispatch():
 	if not g.draft:issue="请先选择武将"
 	elif c.guard<100:issue="驻军不足 100 人"
 	elif g.troops<100 or g.troops>limit:issue="请调整兵力"
-	elif c.gold<fee or c.food<food:issue="本城金粮不足"
+	elif s.economy.funds[c.side]<fee:issue="国库金钱不足"
+	elif c.food<food:issue="本城粮食不足"
 	button(178,403,202,g.kinds[g.unit_type]+"    >","兵种")
 	text(180,442,"统军合计   %d"%cap,16,muted)
 	troop_bar(189,476,180,g.troops,cap,100,limit)
@@ -735,7 +741,7 @@ func officer_book():
 	skin("quiet",178,210,202,396)
 	portrait(g.hero,188,220,182)
 	center(279,411,"%s  ·  %d 级"%[g.hero,h.level],22,gold)
-	center(279,446,h.status+"   "+places[g.hero],16,muted)
+	center(279,446,("名将 · " if g.hero in s.economy.rules.renowned else "")+h.status+"   "+places[g.hero],15,muted)
 	for j in 2:
 		var y=477+j*40
 		var value=health(h) if j==0 else stamina(h)
@@ -1080,9 +1086,9 @@ func province():
 	for i in 3:
 		var x=299+286*i
 		box(x,207,270,96,Color("19313b"))
-		text(x+17,217,["府库","粮仓","人口"][i],16,muted)
-		text(x+17,244,str([c.gold,c.food,c.pop][i]),26,gold)
-		text(x+130,256,["每日 %+d"%earns[0],"每日 %+d"%earns[1],"治安 %d"%c.order][i],15,white)
+		text(x+17,217,["国库","粮仓","人口"][i],16,muted)
+		text(x+17,244,str([s.economy.funds[c.side],c.food,c.pop][i]),26,gold)
+		text(x+130,256,["本城 %+d"%earns[0],"每日 %+d"%earns[1],"治安 %d"%c.order][i],15,white)
 	ledger_hint(c,Rect2(299,207,558,96))
 	text(301,317,"太守    "+(c.gov if c.gov else "空缺")+"        农业 %d     商业 %d     城防 %d     驻军 %d"%[c.farm,c.trade,c.wall,c.guard],18)
 	button(300,361,191,"税赋 · "+["轻","常","重"][c.tax],"税率",pale)
@@ -1099,12 +1105,12 @@ func province():
 		var dest=list[g.receiver%list.size()]
 		var cargo=s.economy.rules.transport.amounts[g.cargo]
 		button(300,521,215,"送往 · "+s.cities[dest].title,"收货城")
-		button(530,521,240,"%d 金    %d 粮"%cargo,"货物")
+		button(530,521,240,"运粮  %d"%cargo,"货物")
 		button(786,521,139,"派车","派车",jade)
 	button(942,521,197,"返回城池","城池")
 	if s.state.convoys:
 		var v=s.state.convoys[0]
-		text(300,588,"%d 队在途    首队  %s → %s    %d 金  %d 粮    还需 %d 天"%[s.state.convoys.size(),s.cities[v.src].title,s.cities[v.dest].title,v.gold,v.food,ceili(float(v.route.size())/roundi(s.economy.rules.transport.stepsPerDay*(1.+.01*v.get("boost",0))))],17,gold)
+		text(300,588,"%d 队在途    首队  %s → %s    %d 粮    还需 %d 天"%[s.state.convoys.size(),s.cities[v.src].title,s.cities[v.dest].title,v.food,ceili(float(v.route.size())/roundi(s.economy.rules.transport.stepsPerDay*(1.+.01*v.get("boost",0))))],17,gold)
 	else:text(300,588,"陆路运输每日推进五格，途经敌军或失陷据点会损失物资。",16,muted)
 func opening():
 	g.labels={}
@@ -1484,8 +1490,8 @@ func accounts():
 		title(x+58,227,["农业潜力","商业潜力","骑兵换装价"][i],21)
 		center(x+265,220,"%d%%"%potential,30,amber)
 		gauge(x+24,275,296,5,potential,180,STAMINA if i==2 else amber)
-		var labels=[["本轮产粮 / 上限","平民口粮","驻军耗粮","粮仓 / 容量","本轮净粮"],["本轮产金 / 上限","驻军及外军军饷","武将俸禄","府库 / 容量","本轮净金"],["人口 / 上限","驻军 / 容量","驻将 / 容量","守军士气","建筑 / 槽位"]][i]
-		var values=[["%d / %d"%[l.crop,z.crop],"−%d"%l.mouths,"−%d"%l.army,"%d / %d"%[c.food,z.store],"%+d"%l.food],["%d / %d"%[l.coin,z.coin],"−%d"%[l.pay+l.field],"−%d"%l.salary,"%d / %d"%[c.gold,z.vault],"%+d"%l.gold],["%d / %d"%[c.pop,z.pop],"%d / %d"%[c.guard,z.guard],"%d / %d"%[c.pool.size(),z.staff],str(c.spirit),"%d / %d"%[c.works.size(),z.slots]]][i]
+		var labels=[["本轮产粮 / 上限","平民口粮","驻军耗粮","粮仓 / 容量","本轮净粮"],["本轮产金 / 上限","驻军及外军军饷","武将俸禄","势力国库","本轮净金"],["人口 / 上限","驻军 / 容量","驻将 / 容量","守军士气","建筑 / 槽位"]][i]
+		var values=[["%d / %d"%[l.crop,z.crop],"−%d"%l.mouths,"−%d"%l.army,"%d / %d"%[c.food,z.store],"%+d"%l.food],["%d / %d"%[l.coin,z.coin],"−%d"%[l.pay+l.field],"−%d"%l.salary,str(s.economy.funds[c.side]),"%+d"%l.gold],["%d / %d"%[c.pop,z.pop],"%d / %d"%[c.guard,z.guard],"%d / %d"%[c.pool.size(),z.staff],str(c.spirit),"%d / %d"%[c.works.size(),z.slots]]][i]
 		for j in 5:
 			var y=303+j*48
 			text(x+22,y,labels[j],16,muted)
@@ -1515,7 +1521,8 @@ func training():
 	var rows=["训练费用     %d 金    300 粮"%ec.cost(c,k),"训练时间     %d 回合"%ec.duration(c,k),"储备装备     %d 套"%c.gear.get(k,0),"出征千人     军饷 %d    粮耗 %d"%[ec.scale.units[k].pay,ec.scale.units[k].food]]
 	for j in rows.size():text(209,295+j*45,rows[j],17,white)
 	text(209,489,"普通步兵不另收换装费" if k=="普通步兵" else "专训费用含 500 套对应装备",16,amber)
-	text(209,526,"入列后归入驻军，出征优先使用库存",15,muted)
+	text(209,526,"国库 %d 金   ·   本城 %d 粮"%[ec.funds[c.side],c.food],16,gold)
+	text(209,557,"入列后归入驻军，出征优先使用库存",15,muted)
 	skin("quiet",570,208,683,390)
 	title(604,228,"入列前后    ·    按当前税率估算",21)
 	var items=[["平民人口",c.pop,copy.pop],["驻军",c.guard,copy.guard],["治安",c.order,copy.order],["每回合净金",before.gold,after.gold],["每回合净粮",before.food,after.food]]
@@ -1545,7 +1552,7 @@ func construction():
 		center(x+100,y+15,"%s  ·  %d 级"%[b,ec.lv(c,b)],19,gold)
 		center(x+100,y+59,ec.scale.buildings[b].effect,14,mist)
 		var reason=ec.build_issue(c,b)
-		button(x+12,y+109,177,reason if reason and reason!="府库不足" else ("升级" if ec.lv(c,b) else "建造")+"  %d 金"%ec.price(c,b),"营造/"+b,jade,not reason,43)
+		button(x+12,y+109,177,reason if reason and reason!="国库不足" else ("升级" if ec.lv(c,b) else "建造")+"  %d 金"%ec.price(c,b),"营造/"+b,jade,not reason,43)
 		i+=1
 	button(182,633,188,"返回城池","城池")
-	text(437,641,"府库 %d 金    ·    效果按等级累加，升级不占新槽位"%c.gold,17,muted)
+	text(437,641,"国库 %d 金    ·    效果按等级累加，升级不占新槽位"%s.economy.funds[c.side],17,muted)

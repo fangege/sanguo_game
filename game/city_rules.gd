@@ -2,6 +2,7 @@ extends RefCounted
 var sites=JSON.parse_string(FileAccess.get_file_as_string("res://data/cities.json"))
 var scale=JSON.parse_string(FileAccess.get_file_as_string("res://data/city_rules.json"))
 var rules=JSON.parse_string(FileAccess.get_file_as_string("res://data/rules.json"))
+var funds={}
 func setup(c):
 	c.progress=clampi(int(c.get("progress",0)),0,threshold(c)-1) if c.level<sites[c.id].maxLevel else 0
 	if not c.has("works"):
@@ -43,12 +44,12 @@ func build_issue(c,b):
 	if b=="船坞" and c.type!="port":return "仅港口可建"
 	if lv(c,b)>=mini(c.level,3):return "已达本级上限"
 	if not lv(c,b) and c.works.size()>=limits(c).slots:return "建筑槽已满"
-	if c.gold<price(c,b):return "府库不足"
+	if funds[c.side]<price(c,b):return "国库不足"
 	return ""
 func price(c,b):return int(scale.buildings[b].cost)*(1+lv(c,b))
 func build(c,b):
 	if build_issue(c,b):return false
-	c.gold-=price(c,b)
+	funds[c.side]-=price(c,b)
 	if not lv(c,b):c.built.append(b)
 	c.works[b]=lv(c,b)+1
 	if b=="城墙":c.wall+=25
@@ -71,11 +72,12 @@ func block(c,k):
 	if c.drill:return "已有新兵在训"
 	if c.guard+500>limits(c).guard:return "驻军余量不足 500"
 	if c.pop<2000 or c.order<25:return "人口不足 2000 或治安低于 25"
-	if c.gold<cost(c,k) or c.food<300:return "金粮不足"
+	if funds[c.side]<cost(c,k):return "国库还差 %d 金"%(cost(c,k)-funds[c.side])
+	if c.food<300:return "本城还差 %d 粮"%(300-c.food)
 	return ""
 func train(c,k):
 	if block(c,k):return false
-	c.gold-=cost(c,k)
+	funds[c.side]-=cost(c,k)
 	c.food-=300
 	c.pop-=500
 	c.order-=4
@@ -143,7 +145,7 @@ func income(s,c):
 	return [l.gold,l.food]
 func deposit(c,g,f):
 	var z=limits(c)
-	c.gold=maxi(0,mini(maxi(c.gold,z.vault),c.gold+g))
+	funds[c.side]=maxi(0,funds[c.side]+g)
 	c.food=maxi(0,mini(maxi(c.food,z.store),c.food+f))
 func threshold(c):
 	return int(scale.development.pointsPerLevel)*c.level
@@ -175,7 +177,7 @@ func outlook(s,c,l):
 		result.growth=mini(0,result.growth)
 		result.reason="太守空缺，任命后恢复发展"
 	elif l.stage:result.reason="围城中"
-	elif shortage or c.gold+l.gold<0:result.reason="缺粮或欠饷"
+	elif shortage or l.get("unpaid",funds[c.side]+l.gold<0):result.reason="缺粮或欠饷"
 	elif order<33:result.reason="治安过低"
 	if result.reason:return result
 	if c.level<sites[c.id].maxLevel:
@@ -187,12 +189,25 @@ func outlook(s,c,l):
 		if not result.men:result.reason="新增人口不足"
 	return result
 
-func collect(s,c):
-	var l=ledger(s,c)
+# Pool taxes and payroll before any city can spend on its own policy.
+func close_books(s):
+	var books={}
+	var balance=funds.duplicate()
+	for c in s.cities.values():
+		var l=ledger(s,c)
+		books[c.p]=l
+		balance[c.side]+=l.gold
+	for side in balance:funds[side]=maxi(0,balance[side])
+	for c in s.cities.values():
+		books[c.p].unpaid=balance[c.side]<0 and books[c.p].gold<0
+	return books
+
+func collect(s,c,book=null):
+	var l=ledger(s,c) if book==null else book
 	var forecast=outlook(s,c,l)
 	var shortfall=maxi(0,-(c.food+l.food))
-	var unpaid=c.gold+l.gold<0
-	deposit(c,l.gold,l.food)
+	var unpaid=l.get("unpaid",funds[c.side]+l.gold<0)
+	deposit(c,l.gold if book==null else 0,l.food)
 	c.spirit=clampi(c.spirit+(-10 if unpaid or shortfall else 3),20,90)
 	if unpaid:
 		for a in l.teams:a.morale=maxi(10,a.morale-12)

@@ -154,7 +154,7 @@ func roster_checks(g):
 	await draw(g)
 	assert(g.prison and g.pool_page==0 and g.chosen=="")
 	var target=c.captives[1]
-	var gold=c.gold
+	var gold=s.economy.funds[c.side]
 	click(g,Vector2(612,300))
 	await draw(g)
 	assert(g.chosen==target)
@@ -162,7 +162,7 @@ func roster_checks(g):
 	var loyalty=s.heroes[target].loyal
 	click(g,Vector2(715,593))
 	await draw(g)
-	assert(other in c.captives and c.gold==gold-200)
+	assert(other in c.captives and s.economy.funds[c.side]==gold-200)
 	assert(target in c.pool or s.heroes[target].loyal==loyalty-8)
 	g.open_city(s.by_id[s.cfg.starts.wu.port])
 	await draw(g)
@@ -656,7 +656,7 @@ func growth_checks(g):
 	g.begin("shu")
 	var c=s.cities[s.home()]
 	c.gov="庞统"
-	c.gold=5000
+	s.economy.funds[c.side]=5000
 	var farm=c.farm
 	assert(s.economy.develop(s,c,"农业") and c.farm==farm+11 and s.heroes["庞统"].xp==10)
 	var names=["庞统","刘备","法正"]

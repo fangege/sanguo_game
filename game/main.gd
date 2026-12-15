@@ -597,7 +597,7 @@ func action(key):
 			for town in sim.cities.values():sim.economy.delegate(sim,town,mode)
 			sim.msg("己方据点已统一调整，缺太守时自动委任暂缓")
 		"农业","商业","修城":
-			sim.msg("本城"+key+"提升" if sim.economy.develop(sim,c,key) else "府库不足或已达上限")
+			sim.msg("本城"+key+"提升" if sim.economy.develop(sim,c,key) else "国库不足或已达上限")
 		"收货城":receiver=(receiver+1)%owned().size()
 		"货物":cargo=(cargo+1)%sim.economy.rules.transport.amounts.size()
 		"派车":sim.economy.send(sim,c,owned()[receiver],cargo)
@@ -652,7 +652,7 @@ func action(key):
 				yaw=0.
 				zoom=54
 				sim.msg("已恢复战役")
-			else:sim.msg("没有可用存档")
+			else:sim.msg("没有本版本可用存档，请新开战役")
 		"驻扎","停止","入城":
 			for k in selected.duplicate():
 				if not k in sim.armies:continue
