@@ -254,6 +254,8 @@ func _input(e):
 			KEY_ENTER,KEY_KP_ENTER:turns.start(self,e.shift_pressed)
 			KEY_SPACE:turns.next(self)
 			KEY_J:turns.review(self)
+			KEY_L:turns.open_agenda(self)
+			KEY_V:hud.show_range=not hud.show_range
 			KEY_X:action("前线")
 			KEY_F1:panel="帮助"
 			KEY_F5:action("保存")
@@ -344,6 +346,8 @@ func action(key):
 					if sim.state.ends:turns.active=false
 		return
 	var c=sim.cities.get(city_id)
+	if key.begins_with("分类/"):turns.open_agenda(self,int(key.get_slice("/",1)));return
+	if key.begins_with("定位/"):turns.jump(self,int(key.get_slice("/",1)));return
 	if key=="换队":squad_page+=1;return
 	if key=="换将":pool_page+=1;return
 	if key=="补给":
@@ -399,13 +403,20 @@ func action(key):
 			var list=sim.cities.keys().filter(func(k):return sim.cities[k].side==sim.player)
 			administration(list[posmod(list.find(city_id)+(1 if key=="后城" else -1),list.size())])
 		"税率":c.tax=(c.tax+1)%3
-		"委任":
-			if c.gov:c.policy=(c.policy+1)%4
-			else:sim.msg("请先任命城内太守")
-		"全委任":
-			for town in sim.cities.values():
-				if town.side==sim.player and town.gov:town.policy=1
-			sim.msg("已委任所有在任太守")
+		"军务":turns.open_agenda(self)
+		"自动定位":turns.auto_focus=not turns.auto_focus
+		"目标兵力":
+			var choices=[2000,4000,6000,8000]
+			c.quota=choices[(choices.find(c.get("quota",4000))+1)%choices.size()]
+		"择优":
+			var n=sim.economy.best_officer(sim,c)
+			if n:c.gov=n;sim.msg(n+" 出任太守")
+			else:sim.msg("暂无健康驻将")
+		"委任":sim.economy.delegate(sim,c,(c.policy+1)%4)
+		"全委任","全手动","全备战":
+			var mode={"全委任":1,"全手动":0,"全备战":3}[key]
+			for town in sim.cities.values():sim.economy.delegate(sim,town,mode)
+			sim.msg("己方据点已统一调整，缺太守时自动委任暂缓")
 		"农业","商业","修城":
 			sim.msg("本城"+key+"提升" if sim.economy.develop(sim,c,key) else "府库不足或已达上限")
 		"收货城":receiver=(receiver+1)%owned().size()
@@ -438,11 +449,13 @@ func action(key):
 		"全图":toggle_map()
 		"本营":leave_map();panel="";focus=sim.point(sim.home());zoom=52;pitch=.84;yaw=0.0;follow=false
 		"保存":
+			sim.state.auto_focus=turns.auto_focus
 			sim.state.last_reports=turns.reports.duplicate(true)
 			sim.msg("已保存当前战役" if sim.save_game() else "无法写入存档")
 		"读取":
 			if sim.load_game():
 				turns=Turns.new()
+				turns.auto_focus=sim.state.get("auto_focus",true)
 				turns.reports=sim.state.get("last_reports",[]).duplicate(true)
 				leave_map()
 				follow=false
@@ -552,18 +565,23 @@ func replay():
 		begin("wei")
 		sim.rng.seed=228
 		sim.timer=0
-	if f==3:
+	if f==2:action("军务")
+	if f==4:panel="";action("郡府");action("全委任")
+	if f==6:
+		panel=""
 		action("前线")
 		sim.travel(selected,sim.nearest(focus),false,"攻城")
-	if f==6:turns.next(self)
-	if f==8:
+	if f==8:turns.next(self)
+	if f==10:
 		action("驻扎")
 		selected=[0]
 		turns.start(self)
-	if f==18 and sim.event.get("kind")=="提示":action("自动战斗")
-	if f==20 and sim.event.get("kind")=="战报":action("返回地图")
-	if f>=8 and f<23:turns.advance(self,.15)
-	if f>=23:
+	if f==20 and sim.event.get("kind")=="提示":action("自动战斗")
+	if f==22 and sim.event.get("kind")=="战报":action("返回地图")
+	if f>=10 and f<25:turns.advance(self,.15)
+	if f==25:turns.open_agenda(self,2)
+	if f==27:turns.open_agenda(self,1)
+	if f>=29:
 		demo=-1
 		return
 	demo+=1

@@ -54,7 +54,10 @@ func settle(s,c):
 	c.pop=clampi(c.pop+int((c.order-32)*[1.55,1.,.45][c.tax]) if c.food else c.pop-100,0,15000*c.level)
 	if not c.food:c.guard=maxi(0,c.guard-ceili(c.guard*.03))
 	c.work=""
-	if c.policy==0 or (c.gov=="" and c.side==s.player):return
+	if c.policy==0:return
+	if c.side==s.player:
+		govern(s,c)
+		return
 	if c.order<58 and c.food>=800:
 		c.food-=400
 		c.order+=18
@@ -103,3 +106,46 @@ func transit(s):
 				s.msg(city.title+"收到 %d 金、%d 粮"%[v.gold,v.food])
 				s.state.convoys.erase(v)
 				break
+
+func best_officer(s,c):
+	var best=""
+	for n in c.pool:
+		if s.heroes[n].injury>0:continue
+		if not best or s.heroes[n].politics>s.heroes[best].politics:best=n
+	return best
+
+func delegate(s,c,mode):
+	if c.side!=s.player:return
+	c.policy=mode
+	if mode and not c.gov:c.gov=best_officer(s,c)
+
+func govern(s,c):
+	if not c.gov or c.gov not in c.pool:
+		c.gov=best_officer(s,c)
+		if not c.gov:
+			c.work="缺太守"
+			return
+	if c.order<58:
+		if c.food>=1200:
+			c.food-=400
+			c.order+=18
+			c.work="赈济"
+		else:c.work="留粮"
+		return
+	var risk=s.armies.values().any(func(a):return a.side!=c.side and (a.get("objective",-1)==c.p or s.point(a.p).distance_to(s.point(c.p))<41))
+	var goal=c.get("quota",4000)
+	if c.gold<550:
+		c.work="留金"
+		return
+	if c.policy!=2 and c.guard<goal and c.food>=1100 and c.pop>=2500 and (risk or c.policy==3 or c.guard<goal*.75 or s.state.day%2==0):
+		c.gold-=300
+		c.food-=300
+		c.guard+=500
+		c.pop-=500
+		c.order-=4
+		c.work="征兵"
+		return
+	if (risk or c.policy==3) and c.wall<100 and develop(s,c,"修城"):return
+	var farm=c.food<2000 or c.policy==2 or c.trade>=c.farm
+	if not develop(s,c,"农业" if farm else "商业"):
+		if not develop(s,c,"商业" if farm else "农业"):c.work="储备"

@@ -67,7 +67,7 @@ func start(g,repeat_days=false):
 	remaining=s.cfg.initial.daySeconds-s.state.clock
 	start_count=s.total(s.player)
 	summary=""
-	if g.selected and g.selected[0] in s.armies:
+	if auto_focus and g.selected and g.selected[0] in s.armies:
 		var a=s.armies[g.selected[0]]
 		if a.path or a.voyage:g.follow=true
 func interrupt(g):
@@ -78,6 +78,7 @@ func remember(s):
 	var e=s.event
 	var note=("胜 · " if e.win else "败 · ")+e.title+"    我军损失 %d    敌方损失 %d"%[e.lost,e.kill]
 	reports.append({p=e.p,id=e.get("id",-1),note=note})
+	s.bulletin(e.p,"战报",note,e.get("id",-1))
 	s.msg(note)
 func advance(g,dt):
 	var s=g.sim
@@ -87,16 +88,18 @@ func advance(g,dt):
 		if remaining<=0.000001 or s.state.ends:
 			var todo=pending(s)
 			var dangers=threats(s)
-			if s.state.day<until_day and not todo and not dangers and not s.state.ends and not reports:
+			var hungry=s.armies.values().filter(func(a):return a.side==s.player and a.grain<=ceili(a.men/120.)*2)
+			if s.state.day<until_day and not todo and not hungry and not dangers and not s.state.ends and not reports:
 				remaining=s.cfg.initial.daySeconds
 				continue
 			active=false
 			g.follow=false
 			g.hud.buttons=[]
 			summary="据点 %+d    战报 %d    受威胁 %d"%[s.total(s.player)-start_count,reports.size(),dangers.size()]
-			if not s.state.ends:
-				if todo:next(g,true)
-				elif dangers:focus_at(g,dangers[0])
+			if not s.state.ends and auto_focus:
+				if dangers:focus_at(g,dangers[0]);s.msg(s.cities[dangers[0]].title+" 告急")
+				elif hungry:focus_at(g,hungry[0].p,hungry[0].id);s.msg(hungry[0].names[0]+"部缺粮，请就近补给")
+				elif todo:next(g,true)
 				elif reports:review(g)
 			return
 		var delta=minf(remaining,STEP)
@@ -108,3 +111,38 @@ func advance(g,dt):
 			budget=0.
 			interrupt(g)
 			return
+
+var auto_focus=true
+var agenda=[]
+var tab=0
+func tasks(s):
+	var rows=[]
+	for p in threats(s):
+		rows.append({category="告急",body=s.cities[p].title+" 正遭敌军进攻",p=p,id=-1})
+	for a in s.armies.values():
+		if a.side==s.player and a.grain<=ceili(a.men/120.)*2:
+			rows.append({category="缺粮",body=a.names[0]+"部余粮 "+str(a.grain)+"，请就近补给",p=a.p,id=a.id})
+	for a in pending(s):
+		rows.append({category="待命",body=a.names[0]+"部   "+str(a.men)+" 兵，等待军令",p=a.p,id=a.id})
+	for c in s.cities.values():
+		if c.side!=s.player:continue
+		if c.food<800 or c.order<45:
+			rows.append({category="民生",body=c.title+"   粮 "+str(c.food)+"   治安 "+str(c.order),p=c.p,id=-1})
+		if not c.gov:
+			rows.append({category="空缺",body=c.title+"   缺太守，"+("可择优任命" if s.economy.best_officer(s,c) else "需派将入城"),p=c.p,id=-1})
+	return rows
+func open_agenda(g,section=0):
+	g.hidden=false
+	g.panel="军务"
+	g.page=0
+	tab=section
+	agenda=tasks(g.sim) if section==0 else g.sim.state.get("bulletins",[]).filter(func(r):return (r.category=="内政")==(section==2))
+func jump(g,i):
+	if i<0 or i>=agenda.size():return
+	var r=agenda[i]
+	g.panel=""
+	var a=g.sim.armies.get(r.id)
+	var current=tab==0 and a and a.side==g.sim.player
+	focus_at(g,a.p if current else r.p,r.id if current else -1)
+	if tab==0 and r.category in ["空缺","民生"]:g.administration(r.p)
+	else:g.sim.msg(r.body)

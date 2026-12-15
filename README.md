@@ -1,7 +1,8 @@
-# 三国乱世 · 军令回合 M3.0.1
+# 三国乱世 · 军务统筹 M3.0.4
 
 Godot 4.7.2 三维战略回合制，Windows x64。选魏、蜀或吴，从两支主将队出发，攻占全部 74 个据点。另两方自主征兵和进攻。跨年代架空剧本，战斗使用自动结算。
 
+- [M3.0.4 行军估算、委任与军务清单](docs/M3.0.4-军务统筹.md)
 - [M3.0.1 回合规则与操作](docs/M3.0.1-军令回合.md)
 - [M3.0 试玩、规则、模型与后续计划](docs/M3.0-三分归一.md)
 - [快捷操作](试玩说明.txt)
@@ -23,10 +24,10 @@ Godot 4.7.2 三维战略回合制，Windows x64。选魏、蜀或吴，从两支
 首次运行先用 Python 3 安装 numpy、scipy、Pillow、fonttools，并安装 Noto Serif CJK 字体。在项目根目录依次执行 python3 tools/terrain.py 、python3 tools/atlas.py 和 python3 tools/chengdu.py 生成地形、底图和模型，再执行 python3 tools/font.py 生成字体子集。使用构建脚本时会自动完成以上步骤，非默认字体路径可用 CJK_FONT 指定。再使用 Godot 4.7.2 导入项目根目录，按 F5 即可运行。Windows 独立导出需要安装同版本 Windows x86_64 模板。使用编辑器的 Win64 预设或在 Linux 上执行下列命令。构建和测试无需外部素材下载。
 
 ```sh
-bash tools/build301.sh
+bash tools/build304.sh
 ```
 
-输出为 build/SanGuo-M3.0.1.exe 及根目录的 Windows ZIP。脚本在导出前运行回归测试。单独运行测试可执行 godot --headless -- --test，演示可执行 godot -- --demo。Preview 预设只用于渲染验证。发布包为 Windows x64，包含 Godot、字体和第三方许可信息。
+输出为 build/SanGuo-M3.0.4.exe 及根目录的 Windows ZIP。脚本在导出前运行回归测试。单独运行测试可执行 godot --headless -- --test，演示可执行 godot -- --demo。Preview 预设只用于渲染验证。发布包为 Windows x64，包含 Godot、字体和第三方许可信息。
 
 ## 工程结构
 
@@ -37,7 +38,7 @@ bash tools/build301.sh
 - data/world.json 定义 80 × 50 棋盘、道路、河流和航线。data/campaign.json 配置武将、兵力和开局。data/rules.json 配置经济和 AI。修改后重新构建。
 - tools/chengdu.py 生成三套城市的近远景 GLB，tools/mods.py 导出可替换的城市包。项目构建需要先生成资源，生成物不在此提交内。
 - 在项目根目录执行 `godot --headless --script tools/autoplay.gd` 可模拟三次完整征服。脚本仅固定随机种子并调用玩家命令。种子 228 下本次测试魏、吴、蜀分别耗时 218、640、970 个游戏日，单次结果不代表阵营胜率。
-- 早期 src/、data/scenario.json 等保留给历史版本。当前构建请使用 tools/build301.sh。
+- 早期 src/、data/scenario.json 等保留给历史版本。当前构建请使用 tools/build304.sh。
 
 ## 素材与许可
 

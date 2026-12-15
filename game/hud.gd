@@ -1,7 +1,7 @@
 extends Control
 var g
 var buttons=[]
-const orders=Rect2(16,80,226,235)
+const orders=Rect2(16,80,226,282)
 var mapbox=Rect2(12,663,215,139)
 var font=load("res://art/text.otf")
 var faces=preload("res://art/faces.png")
@@ -72,6 +72,7 @@ func tag(p,v,color,id):
 	center(p.x,r.position.y+4,v,16)
 func tags():
 	g.labels={}
+	movement()
 	for k in g.selected:
 		if not k in s.armies:continue
 		var a=s.armies[k]
@@ -95,7 +96,7 @@ func tags():
 		for i in s.state.buildings:
 			var pos=g.screen(g.world.place(i)+Vector3.UP*2)
 			if pos.distance_to(g.mouse)<110:tag(pos,s.state.buildings[i],Color("384432"),20000+i)
-	if g.hover>=0 and g.hover in s.armies:
+	if g.hover>=0 and g.hover in s.armies and not g.selected:
 		var info=s.armies[g.hover]
 		box(533,73,374,57)
 		center(720,78,"   ".join(info.names),17,gold)
@@ -129,13 +130,14 @@ func bars():
 	button(1132,8,163,"结束回合  回车","结束回合",red,true,45)
 	var waiting=turn.pending(s).size()
 	var danger=turn.threats(s).size()
-	box(16,80,226,235)
+	box(16,80,226,282)
 	text(31,90,"第 %d 回合   ·   规划"%(day+1),20,gold)
 	button(28,126,201,"待命部队  %d   空格"%waiting,"待命队",jade,waiting>0)
 	button(28,171,98,"告急 %d"%danger,"告急",red,danger>0)
 	button(131,171,98,"战报 %d  J"%turn.reports.size(),"回看",pale,not turn.reports.is_empty())
 	button(28,216,201,"定位可达敌城   X","前线",pale,not g.selected.is_empty())
-	center(129,270,turn.summary if turn.summary else "右键下令，回车推进",14,muted)
+	button(28,261,201,"军务清单   %d   L"%turn.tasks(s).size(),"军务",jade)
+	center(129,315,turn.summary if turn.summary else "右键下令，回车推进",14,muted)
 	button(1307,11,110,"帮助  F1","帮助")
 	box(-1,655,1442,158)
 	mini_map()
@@ -267,6 +269,7 @@ func popup():
 		button(612,537,216,"重新出征","",red)
 		return
 	match g.panel:
+		"军务":agenda_panel()
 		"战局":standings()
 		"内政":province()
 		"城池":city()
@@ -283,7 +286,7 @@ func popup():
 			button(304,583,170,"返回城池","城池")
 		"帮助":
 			window("军令    ·    主地图操作")
-			var lines=["左键选择或拖框多选。双击跟随。右键地面行军，Shift 追加路径。","右键友军跟随，Ctrl + 右键合并。右键己城入驻，右键敌人接战。","F 定位本方起始港。出征后，按 M 右键直航目的港，消耗一艘船。","中键拖图，Shift + 中键旋转。滚轮缩放。方向键平移，Q E 旋转，W D 俯仰。","B 内政，C 成都，空格切待命队，回车结束回合，S 停军，Tab 武将，H 隐藏界面。","左下小地图左键定位、右键下令。Home 本营，N 回正，M 全图，G 天下，R 重开。","Shift + 回车连行至多五轮。行动中空格加速，Esc 本轮停。J 回看战报。"]
+			var lines=["左键选择或拖框多选。双击跟随。右键地面行军，Shift 追加路径。","右键友军跟随，Ctrl + 右键合并。右键己城入驻，右键敌人接战。","F 定位本方起始港。出征后，按 M 右键直航目的港，消耗一艘船。","中键拖图，Shift + 中键旋转。滚轮缩放。方向键平移，Q E 旋转，W D 俯仰。","L 军务，V 行军范围，青色当轮，金色后续。空格待命队，回车结束回合。","左下小地图左键定位、右键下令。Home 本营，N 回正，M 全图，G 天下，R 重开。","Shift + 回车连行至多五轮。行动中空格加速，Esc 本轮停。J 回看战报。"]
 			for i in lines.size():text(301,219+i*46,lines[i],18)
 			button(301,572,174,"F5  保存","保存")
 			button(494,572,174,"F9  读取","读取")
@@ -334,6 +337,7 @@ func _draw():
 		if g.before_map:overview()
 		else:
 			tags()
+			march_info()
 			bars()
 			compass(Vector2(1387,123),g.yaw)
 	else:g.labels={}
@@ -481,6 +485,7 @@ func overview():
 				draw_line(p-Vector2(0,5),p+Vector2(0,5),charcoal,5)
 				draw_line(p-Vector2(0,5),p+Vector2(0,5),paper,2)
 		for v in s.state.convoys:print_name(chart(s.point(v.p)),"运",15,charcoal,1)
+	movement(true)
 	for k in g.selected:
 		if k not in s.armies:continue
 		var a=s.armies[k]
@@ -526,6 +531,7 @@ func overview():
 			draw_circle(p,3,t)
 			draw_line(p,p+Vector2(0,-16),charcoal,1.5)
 			draw_colored_polygon(PackedVector2Array([p+Vector2(0,-16),p+Vector2(-12,-14),p+Vector2(0,-8)]),t)
+	march_info(true)
 	var hot=map_pick(g.mouse) if atlas.has_point(g.mouse) else -1
 	if hot in seals:
 		var c=s.cities[hot]
@@ -543,7 +549,7 @@ func overview():
 		draw_circle(Vector2(28+i*85,775),8,paper)
 		draw_circle(Vector2(28+i*85,775),6,pigment(side))
 		text(42+i*85,762,s.cfg.factions[side]+" "+str(s.total(side)),17,paper)
-	text(288,762,"左键定位   ·   右键下令   ·   T 战局",17,paper)
+	if not g.selected:text(288,762,"左键定位   ·   右键下令   ·   T 战局",17,paper)
 	button(633,753,205,"待命队伍 %d   空格"%g.turns.pending(s).size(),"待命队",jade,true,44)
 	button(860,753,210,"结束回合   回车","结束回合",red,true,44)
 	button(1096,753,154,"军略  G" if national else "天下  G","切图",pale,true,44)
@@ -567,7 +573,11 @@ func province():
 	text(743,368,"今日处置    "+(c.work if c.work else "暂无"),16,gold)
 	for j in 3:button(300+190*j,415,174,["垦田","通商","修城"][j]+"  250 金",["农业","商业","修城"][j])
 	button(872,415,267,"各城委任 · 均衡","全委任",jade)
-	text(300,477,"切换税赋可影响收入、人口和治安。委任须有太守，每日自动处置。",16,muted)
+	button(300,467,216,"驻军目标   %d"%c.get("quota",4000),"目标兵力",jade)
+	button(529,467,224,"择优任命太守","择优",pale,not c.pool.is_empty())
+	button(766,467,150,"全境手动","全手动")
+	button(929,467,210,"全境备战","全备战",red)
+	text(300,624,["手动管理，切换委任可启用自动处置","均衡发展，按需征兵","优先农业，不自动征兵","优先征兵，其次修城"][c.policy]+"    ·    自动征兵后至少保留 250 金、800 粮",15,muted)
 	if list.size()>1:
 		var dest=list[g.receiver%list.size()]
 		var cargo=s.economy.rules.transport.amounts[g.cargo]
@@ -638,3 +648,83 @@ func standings():
 	button(540,588,235,"定位可达敌城","前线",jade)
 	button(800,588,161,"军报","军报")
 	button(981,588,156,"存档 F5","保存")
+
+var march=preload("res://game/march.gd").new()
+var show_range=true
+func movement(full=false):
+	if not g.selected or g.turns.active or g.panel or s.event:return
+	var a=s.armies.get(g.selected[0])
+	if not a:return
+	march.refresh(s,a)
+	if show_range and (not full or not national):
+		for n in march.reach:
+			var p=s.point(n)
+			var q=chart(p) if full else g.screen(g.world.place(n))
+			if q.x<0 or q.x>1440 or q.y<60 or q.y>735:continue
+			var tint=Color("ffab6e") if s.hostile(n) else Color("78ecce")
+			if full:
+				draw_circle(q,6,Color(tint,.52))
+			else:
+				var ring=PackedVector2Array()
+				for i in 7:ring.append(g.screen(g.world.at(p+Vector2.UP.rotated(PI*i/3.)*9.8)+Vector3.UP*.22))
+				if not ring.has(Vector2(-1000,-1000)):
+					draw_polyline(ring,Color(tint,.46),1.35,true)
+					draw_circle(q,3.,tint)
+func march_info(full=false):
+	if not g.selected or g.panel or s.event or g.turns.active:return
+	var a=s.armies.get(g.selected[0])
+	if not a:return
+	var route=a.voyage if a.voyage else a.path
+	var probe=false
+	if not a.voyage and not a.retreat and g.mouse.y>66 and g.mouse.y<(730 if full else 648) and (full or not orders.has_point(g.mouse)):
+		var p=map_pick(g.mouse) if full else g.hit(g.mouse)
+		if not full:
+			var id=g.pick(g.mouse)
+			if id in s.armies:p=s.armies[id].p
+			elif id>=10000:p=id%10000
+		if p!=a.p and s.legal(p):
+			route=s.ferry(a.p,p) if a.p in s.cities and p in s.destinations(a.p) and s.cities[a.p].side==s.player else march.hover(s,a,p)
+			probe=true
+	var caption="移动力 %d    ·    V %s范围"%[march.points(s),"隐藏" if show_range else "显示"]
+	if route:
+		var ship=probe and a.p in s.cities and route.back() in s.destinations(a.p) and s.cities[a.p].side==s.player
+		var plan=march.forecast(s,a,route,ship)
+		var goal=route.back()
+		var label=s.cities[goal].title if goal in s.cities else "目标"
+		var cost=plan.ticks
+		caption=("预览" if probe else "军令")+"    "+label+"    ·    消耗 %d / %d    ·    约 %d 回合%s"%[cost,march.points(s),plan.days,"接战" if s.hostile(goal) else "到达"]
+		if ship and not s.cities[a.p].ships:caption="港口缺船，需先造船"
+		var prev=chart(a.pos) if full else g.screen(g.world.at(g.location(a))+Vector3.UP*.4)
+		for j in plan.costs.size():
+			var point=chart(s.point(route[j])) if full else g.screen(g.world.place(route[j])+Vector3.UP*.4)
+			var color=Color("45ccb1") if plan.costs[j]<=march.points(s) else Color("f4b557")
+			if prev.x>-500 and point.x>-500:
+				draw_line(prev,point,Color("173538"),4,true)
+				draw_dashed_line(prev,point,color,2.7,7)
+			prev=point
+	elif probe:caption="陆路受阻，请检查沿途敌军或港口航线"
+	var y=751 if full else 72
+	box(265 if full else 447,y,351 if full else 546,40)
+	center(441 if full else 720,y+9,caption,14 if full else 16,gold)
+
+func agenda_panel():
+	window("军务    ·    第 %d 回合"%(s.state.day+1))
+	for i in 3:
+		button(299+177*i,204,164,["待办","行军与战报","内政记录"][i],"分类/"+str(i),jade if g.turns.tab==i else pale)
+	button(874,204,267,"自动定位  ·  "+("开启" if g.turns.auto_focus else "关闭"),"自动定位")
+	var rows=g.turns.agenda
+	var start=g.page*6
+	for i in range(start,mini(start+6,rows.size())):
+		var item=rows[i]
+		var y=257+(i-start)*53
+		var tint=red if item.category in ["告急","缺粮"] else jade
+		box(300,y,92,43,tint)
+		center(346,y+10,item.category,17,paper)
+		var date="第 %d 日   "%(item.day+1) if item.has("day") else ""
+		text(415,y+10,date+item.body,17,white,570)
+		button(1002,y,136,"处理" if item.category in ["空缺","民生"] else "定位","定位/"+str(i))
+	if not rows:center(720,388,"暂无记录" if g.turns.tab else "各项军务已安排妥当",21,gold)
+	button(300,591,127,"上一页","上一页",pale,g.page>0)
+	button(439,591,127,"下一页","下一页",pale,start+6<rows.size())
+	center(695,599,"共 %d 项    %d / %d"%[rows.size(),g.page+1,maxi(1,ceili(rows.size()/6.))],16,gold)
+	button(870,591,268,"返回地图","关闭",jade)

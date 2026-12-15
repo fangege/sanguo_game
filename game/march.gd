@@ -1,0 +1,58 @@
+extends RefCounted
+const DT=.125
+var key=[]
+var reach={}
+var hover_key=[]
+var preview=[]
+# Movement points are simulation ticks, rounded up at each cell as in run().
+func points(s):
+	return ceili((s.cfg.initial.daySeconds-s.state.clock)/DT)
+func forecast(s,a,route,ship=false):
+	var p=a.p
+	var pos=a.pos
+	var ticks=0
+	var energy=s.heroes[a.names[0]].energy
+	var pace=s.speed(a)/(.65+energy*.0035)
+	var water=ship or not a.voyage.is_empty()
+	var costs=[]
+	for n in route:
+		if not water and not a.retreat and s.hostile(n):
+			ticks=maxi(ticks,1)
+			costs.append(ticks)
+			break
+		var rate=13. if water else pace*(.65+energy*.0035)*(1.75 if a.retreat else 1.)/s.cost(p,n)
+		ticks+=maxi(1,ceili((pos.distance_to(s.point(n))-.001)/(rate*DT)))
+		costs.append(ticks)
+		energy=maxi(20,energy-2)
+		pos=s.point(n)
+		p=n
+	var days=1+ceili(maxi(0,ticks-points(s))*DT/s.cfg.initial.daySeconds)
+	return {days=days,ticks=ticks,costs=costs}
+func refresh(s,a):
+	var now=[s.revision,s.state.day,a.id,a.p,a.pos,s.speed(a),a.port,a.retreat,points(s)]
+	if now==key:return
+	key=now
+	hover_key=[]
+	reach={}
+	if a.port>=0 or a.retreat:return
+	var left=points(s)
+	var radius=s.speed(a)*DT*left/.68+20
+	var seen={a.p:true}
+	var todo=[a.p]
+	while todo:
+		var p=todo.pop_back()
+		for n in s.links[p]:
+			if seen.has(n):continue
+			seen[n]=true
+			if not s.legal(n) or a.pos.distance_to(s.point(n))>radius:continue
+			var route=s.path(a.p,n)
+			if not route:continue
+			var cost=forecast(s,a,route).ticks
+			if cost<=left:
+				reach[n]=cost
+				if not s.hostile(n):todo.append(n)
+func hover(s,a,p):
+	if hover_key!=[key,p]:
+		hover_key=[key,p]
+		preview=s.path(a.p,p)
+	return preview

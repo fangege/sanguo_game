@@ -194,6 +194,8 @@ func command(a,p,append=false,mode="行军",target=-1):
 	elif a.path.is_empty():arrive(a)
 	return true
 func arrive(a):
+	if not a.queue and a.mode not in ["跟随","合并"] and a.side==player:
+		bulletin(a.p,"抵达",a.names[0]+"部抵达"+(cities[a.p].title if a.p in cities else "指定位置"),a.id)
 	if a.mode=="入城" and cities.has(a.p) and not hostile(a.p):
 		var c=cities[a.p]
 		c.pool.append_array(a.names)
@@ -294,6 +296,8 @@ func daily():
 	state.weather=["晴","晴","雪" if season==3 else "雨","晴","雾","阴"][state.day%6]
 	for c in cities.values():
 		economy.settle(self,c)
+		if c.side==player and c.policy and c.work in ["征兵","农业","商业","修城","赈济"]:
+			bulletin(c.p,"内政",c.title+"  ·  "+c.work+(" +500" if c.work=="征兵" else ""))
 		for hero in c.pool:
 			var u=heroes[hero]
 			u.energy=mini(100,u.energy+12)
@@ -496,6 +500,7 @@ func resolve():
 			state.conquests+=1
 			b.side=player
 			b.policy=0
+			b.quota=4000
 			b.gov=""
 			b.order=50
 			revision+=1
@@ -596,7 +601,7 @@ func load_game():
 	var s=f.get_var(false)
 	if not s is Dictionary or s.get("serial")!=30:return false
 	for key in state:
-		if key=="last_reports" or str(key).begins_with("used"):continue
+		if key in ["last_reports","bulletins","auto_focus"] or str(key).begins_with("used"):continue
 		if not s.has(key) or typeof(s[key])!=typeof(state[key]):return false
 	if s.get("player","") not in cfg.starts:return false
 	if not s.has("seed_state") or s.cities.size()!=cities.size():return false
@@ -634,3 +639,12 @@ func reinforce(a):
 	a.grain+=food
 	msg("%s拨付 %d 兵、%d 粮"%[c.title,troops,food])
 	return true
+
+func bulletin(p,category,body,uid=-1):
+	if not state.has("bulletins"):state.bulletins=[]
+	state.bulletins.push_front({p=p,category=category,body=body,id=uid,day=state.day})
+	if state.bulletins.size()>300:
+		var last=state.bulletins.size()-1
+		if state.bulletins[last].category!="内政" and state.bulletins.slice(200).any(func(r):return r.category=="内政"):
+			while state.bulletins[last].category!="内政":last-=1
+		state.bulletins.remove_at(last)
