@@ -1,0 +1,181 @@
+extends RefCounted
+
+var uid=-1
+var city=-1
+var soldiers=0
+var food=0
+var previous=""
+var previous_page=0
+
+func allowed(s,id):
+	var a=s.armies.get(id)
+	return a!=null and not s.event and a.side==s.player and s.stationed(a) and not s.hostile(a.p)
+
+func begin(g,id):
+	if not allowed(g.sim,id):return
+	var a=g.sim.armies[id]
+	uid=id
+	city=a.p
+	soldiers=a.men
+	food=a.grain
+	previous=g.panel
+	previous_page=g.page
+	g.draft=a.names.duplicate()
+	g.page=0
+	g.panel="驻城调配"
+
+func leave(g):
+	g.panel=previous
+	g.page=previous_page
+	g.draft=[]
+	uid=-1
+
+func fee(s,a,c):
+	return s.economy.fee(c,a.kind,maxi(0,soldiers-a.men))
+
+func issue(s,names):
+	if not allowed(s,uid) or s.armies[uid].p!=city:return "队伍已离开驻地"
+	var a=s.armies[uid]
+	var c=s.cities[city]
+	var z=s.economy.limits(c)
+	if not names or names.size()>3:return "请保留 1 至 3 名武将"
+	var seen={}
+	for n in names:
+		if seen.has(n) or (n not in a.names and n not in c.pool):return "请检查武将归属"
+		if n not in a.names and s.heroes[n].injury:return "伤员需先在城内养伤"
+		seen[n]=true
+	var extra=a.names.size()-names.size()-maxi(0,z.staff-c.pool.size())
+	if extra>0:return "驻将席位不足，还需调出 %d 将"%extra
+	if soldiers<1:return "队伍至少保留 1 兵"
+	if soldiers>a.men+c.guard:return "城内兵力不足"
+	if soldiers>s.capacity(names):return "统军不足，请退回 %d 兵或增派武将"%(soldiers-s.capacity(names))
+	extra=a.men-soldiers-maxi(0,z.guard-c.guard)
+	if extra>0:return "驻军容量不足，还差 %d 人"%extra
+	if food<0 or food>a.grain+c.food:return "粮草数量不足"
+	extra=a.grain-food-maxi(0,z.store-c.food)
+	if extra>0:return "粮仓容量不足，还差 %d 粮"%extra
+	if fee(s,a,c)>c.gold:return "换装还差 %d 金"%(fee(s,a,c)-c.gold)
+	if names==a.names and soldiers==a.men and food==a.grain:return "点击武将行换将，或用下方按钮调兵、调粮"
+	return ""
+
+func commit(s,names):
+	if issue(s,names):return false
+	var a=s.armies[uid]
+	var c=s.cities[city]
+	var remaining=mini(s.points(a),s.points({names=names}))
+	var delta=soldiers-a.men
+	c.gold-=fee(s,a,c)
+	if delta>0:s.economy.take(c,a.kind,delta)
+	else:
+		c.guard-=delta
+		if a.kind in c.gear:c.gear[a.kind]-=delta
+	c.food+=a.grain-food
+	for n in a.names:
+		if n not in names:c.pool.append(n)
+	for n in names:
+		c.pool.erase(n)
+		c.leaders.erase(n)
+		s.heroes[n].march_day=s.state.day
+		s.heroes[n].mp=remaining
+	if c.gov not in c.pool:c.gov=c.pool.front() if c.pool else ""
+	a.names=names.duplicate()
+	a.men=soldiers
+	a.grain=food
+	s.revision+=1
+	s.msg("%s · %s队调配完成，%d 将、%d 兵、%d 粮"%[c.title,a.names[0],a.names.size(),soldiers,food])
+	return true
+
+# Bounds include the original quantities so a pending change can always be undone.
+func bounds(s,names,troop):
+	var a=s.armies[uid]
+	var c=s.cities[city]
+	var z=s.economy.limits(c)
+	if not troop:return [maxi(0,a.grain-maxi(0,z.store-c.food)),a.grain+c.food]
+	var low=maxi(1,a.men-maxi(0,z.guard-c.guard))
+	var high=mini(c.guard,maxi(0,s.capacity(names)-a.men))
+	var left=0
+	while left<high:
+		var mid=ceili((left+high)*.5)
+		if s.economy.fee(c,a.kind,mid)<=c.gold:left=mid
+		else:high=mid-1
+	return [low,a.men+left]
+
+func action(g,k):
+	var s=g.sim
+	if k.begins_with("调配/"):
+		begin(g,int(k.get_slice("/",1)))
+		return true
+	if g.panel!="驻城调配":return false
+	if k in ["关闭","取消调配"]:
+		leave(g)
+	elif k=="确认调配":
+		if commit(s,g.draft):leave(g)
+	elif k.begins_with("将/"):
+		var n=k.get_slice("/",1)
+		var a=s.armies[uid]
+		if n in g.draft:g.draft.erase(n)
+		elif g.draft.size()<3 and (n in a.names or (n in s.cities[city].pool and not s.heroes[n].injury)):g.draft.append(n)
+	elif k.begins_with("拨/"):
+		var troop=k.get_slice("/",1)=="兵"
+		var count=int(k.get_slice("/",2))
+		var limits=bounds(s,g.draft,troop)
+		var value=soldiers if troop else food
+		if abs(count)>1000:value=limits[0] if count<0 else limits[1]
+		else:value=clampi(value+count,limits[0],limits[1])
+		if troop:soldiers=value
+		else:food=value
+	else:return false
+	return true
+
+func draw(h):
+	var g=h.g
+	var s=g.sim
+	var a=s.armies[uid]
+	var c=s.cities[city]
+	var z=s.economy.limits(c)
+	var pool=h.sorted_names(a.names+c.pool,"transfer")
+	var pages=maxi(1,ceili(pool.size()/5.))
+	g.page=clampi(g.page,0,pages-1)
+	h.window(c.title+"  ·  驻城调配",112)
+	h.text(529,142,"高亮为队中武将，点行调入或调回，首位领军",16,h.mist)
+	h.text(960,142,"换装 %d / %d 金"%[fee(s,a,c),c.gold],16,h.gold)
+	h.officer_table(pool.slice(g.page*5,g.page*5+5),{},"transfer")
+	h.skin("quiet",178,198,202,414)
+	h.center(279,211,"调配后 · "+c.title,18,h.gold)
+	var stats=[["驻军",c.guard+a.men-soldiers,z.guard],["驻将",c.pool.size()+a.names.size()-g.draft.size(),z.staff],["粮仓",c.food+a.grain-food,z.store]]
+	for i in 3:
+		var item=stats[i]
+		h.center(279,250+i*34,"%s  %d / %d"%item,15,h.coral if item[1]>item[2] else h.white)
+	h.draw_line(Vector2(193,359),Vector2(365,359),h.brass)
+	h.center(279,371,(g.draft.front()+"队" if g.draft else "未选领军")+" · "+a.kind,16,h.gold)
+	h.center(279,404,"统军 %d  ·  行动力 %d"%[s.capacity(g.draft),mini(s.points(a),s.points({names=g.draft}))],14,h.mist)
+	for i in g.draft.size():
+		var n=g.draft[i]
+		var y=441+i*52
+		h.portrait(n,194,y,42)
+		h.text(250,y+1,n,15,h.white)
+		h.text(250,y+21,"统军 %d"%s.heroes[n].command,13,h.amber)
+	for j in 2:
+		var y=480+j*49
+		var amount=soldiers if j==0 else food
+		var label="兵" if j==0 else "粮"
+		var limits=bounds(s,g.draft,j==0)
+		h.text(399,y+9,"退回城",15,h.mist)
+		h.text(1200,y+9,"调入队",15,h.mist)
+		for i in 8:
+			var step=[-999999,-1000,-100,-1,1,100,1000,999999][i]
+			var x=456+i*71+(172 if i>=4 else 0)
+			var enabled=amount>limits[0] if step<0 else amount<limits[1]
+			var value="最多" if abs(step)>1000 else "%+d"%step
+			h.button(x,y,66,value,"拨/"+label+"/"+str(step),h.pale if step<0 else h.jade,enabled,37)
+		var original=a.men if j==0 else a.grain
+		h.center(826,y,"队内 %d %s"%[amount,label],16,h.gold)
+		h.center(826,y+20,"变动 %+d"%(amount-original),12,h.mist)
+	var reason=issue(s,g.draft)
+	var tip="确认后生效 · 城内余 %d 兵、%d 粮"%[stats[0][1],stats[2][1]]
+	if c.gov and c.gov in g.draft:tip+=" · 将更换太守"
+	if c.leaders.any(func(n):return n in g.draft):tip+=" · 将撤下守将"
+	h.center(830,584,reason if reason else tip,16,h.amber if reason else h.white)
+	h.officer_footer(pages)
+	h.button(180,640,174,"取消","取消调配")
+	h.button(1054,638,200,"确认调配","确认调配",h.red,not reason,42)

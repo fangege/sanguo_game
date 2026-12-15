@@ -195,6 +195,10 @@ func disband(uid):
 	var a=armies.get(uid)
 	if not a or event or a.side!=player or not stationed(a) or hostile(a.p):return false
 	var c=cities[a.p]
+	var z=economy.limits(c)
+	if a.men+c.guard>z.guard or a.grain+c.food>z.store or c.pool.size()+a.names.size()>z.staff:
+		msg("城内容量不足，无法解散")
+		return false
 	for n in a.names:
 		if n in c.pool:return false
 	c.pool.append_array(a.names)
@@ -423,7 +427,7 @@ func daily():
 				recruits=outfit(c,a.kind,recruits)
 				used=ceili((a.men+recruits)*economy.scale.units[a.kind].food*.001)
 				a.men+=recruits
-				var refill=mini(c.food,used*3)
+				var refill=mini(c.food,used if stationed(a) else used*3)
 				a.grain+=refill
 				c.food-=refill
 		var hungry=a.grain<used

@@ -74,6 +74,15 @@ const LOCKED={
 "择优":"本城没有驻将","旧报":"已经是最早的可查报告","新报":"已经是最新报告"
 }
 static func describe(g,k,enabled):
+	if k.begins_with("调配/"):return "调配本城与队伍之间的兵力、粮草、武将"
+	if k=="确认调配":return "一次应用全部调配" if enabled else "请检查调配提示"
+	if k=="取消调配":return "放弃本次调整，原编队保持不变"
+	if k.begins_with("拨/"):
+		var step=int(k.get_slice("/",2))
+		var label=k.get_slice("/",1)
+		if not enabled:return "已到可调上限，检查库存、统军及换装费用" if step>0 else "无法再退回，检查城市容量和队伍余量"
+		return ("退回城内" if step<0 else "调入队伍")+("最多可调的" if abs(step)>1000 else str(abs(step)))+label+"，不足时按实际可调数量"
+	if k=="确认解散" and not enabled:return "城内容量不足，请先腾出空间"
 	if k=="全国武将":return "细作情报 · 全国武将排行 [P]  /  城池排行 [U]"
 	if k=="全国城池":return "查看各势力的城池、人口与发展潜力 [U]"
 	if k.begins_with("细作/"):return "按所属势力筛选，全部显示全国排名"

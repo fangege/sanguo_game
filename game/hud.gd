@@ -64,7 +64,7 @@ func button(x,y,w,caption,key="",color=pale,enabled=true,h=38):
 	var light=control(r,k,enabled)
 	var down=enabled and r.has_point(g.mouse) and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 	if down:y+=2
-	var primary=k in ["确认解散","结束回合","确认出征","自动战斗","出征","重新出征","本轮停","撤退"]
+	var primary=k in ["确认调配","确认解散","结束回合","确认出征","自动战斗","出征","重新出征","本轮停","撤退"]
 	var secondary=k in ["关闭","城池","收报","上一页","下一页","驻上一页","驻下一页","战上一页","战下一页","旧报","新报","敌情"]
 	var active=color==jade or color==blue
 	var kind="primary" if primary else "select" if active else "normal"
@@ -317,7 +317,9 @@ func bars():
 		title(258,683,"三分归一",26,amber)
 		text(255,727,"占领全部据点。按 T 查看战局，Home 回本营。",17)
 	squad_strip()
-	if g.selected:button(680,735,109,"补兵粮","补给",jade,true,31)
+	if g.selected.size()==1 and g.transfer.allowed(s,g.selected[0]):
+		button(680,735,109,"调配","调配/"+str(g.selected[0]),jade,true,31)
+	elif g.selected:button(680,735,109,"补兵粮","补给",jade,true,31)
 	for i in 6:
 		var name=["停止","驻扎","入城","武将","军报","全图"][i]
 		dock_command(i,name,i>=3 or not g.selected.is_empty())
@@ -366,7 +368,7 @@ func squad_book():
 	for i in mini(7,units.size()-g.page*7):
 		var a=units[g.page*7+i]
 		var y=229+i*56
-		var row=Rect2(178,y,939,53)
+		var row=Rect2(178,y,912,53)
 		var points=s.points(a)
 		var cap=s.capacity(a.names)
 		buttons.append([row,"队/"+str(a.id)])
@@ -380,7 +382,10 @@ func squad_book():
 		gauge(802,y+34,110,7,a.men,cap,HP)
 		center(1019,y+4,"%d / %d"%[points,s.allowance()],16,amber if points else dim)
 		gauge(964,y+34,110,7,points,s.allowance(),STAMINA)
-		button(1130,y+7,126,"解散" if s.stationed(a) else "需先入城","解编/"+str(a.id),pale,s.stationed(a) and not s.hostile(a.p))
+		if s.stationed(a):
+			button(1098,y+7,77,"调配","调配/"+str(a.id),jade,not s.hostile(a.p))
+			button(1182,y+7,77,"解散","解编/"+str(a.id),pale,not s.hostile(a.p))
+		else:center(1179,y+15,"需先入城",15,dim)
 	officer_footer(pages)
 	text(185,647,"驻城保留编队与兵力",16,mist)
 	if s.timer>0:box(340,707,760,40);center(720,715,s.note,16,gold)
@@ -400,12 +405,12 @@ func confirm_dismiss():
 	center(720,412,"%d 名武将转为驻将，%d 兵转为驻军，%d 粮入库。"%[a.names.size(),a.men,stored],19,white)
 	center(720,454,"解散后需重新编队出征，武将剩余行动力不变。",17,mist)
 	var warnings=[]
-	if stored<a.grain:warnings.append("仓满，损失 %d 粮"%(a.grain-stored))
+	if stored<a.grain:warnings.append("粮仓还差 %d"% (a.grain-stored))
 	if c.guard+a.men>limit.guard:warnings.append("驻军超编")
 	if c.pool.size()+a.names.size()>limit.staff:warnings.append("驻将超额")
 	center(720,493,"    ·    ".join(warnings),16,coral)
 	button(432,561,240,"取消","取消解散",pale,true,46)
-	button(768,561,240,"确认解散","确认解散",red,true,46)
+	button(768,561,240,"确认解散","确认解散",red,warnings.is_empty(),46)
 
 func window(heading,extra=0):
 	draw_rect(Rect2(0,0,1440,810),Color(0.02,.06,.08,.46))
@@ -569,6 +574,7 @@ func popup():
 		return
 	match g.panel:
 		"敌情":news_panel()
+		"驻城调配":g.transfer.draw(self)
 		"部队列表":squad_book()
 		"解散确认":confirm_dismiss()
 		"军务":agenda_panel()
@@ -663,7 +669,7 @@ func officer_book():
 	officer_table(rows,places,"book")
 	officer_footer(pages)
 func officer_table(rows,places,mode):
-	var drafting=mode=="draft"
+	var drafting=mode in ["draft","transfer"]
 	var city_list=mode=="city"
 	var battle=mode=="battle"
 	var stats=["武力","统率","智力","政治","魅力","忠诚"]
@@ -684,9 +690,12 @@ func officer_table(rows,places,mode):
 		var r=Rect2(398,y,862,46)
 		var slot=g.draft.find(n) if drafting else -1
 		var picked=slot>=0 if drafting else n==g.chosen if city_list else not battle and n==g.hero
-		var enabled=not battle and (not drafting or picked or (not u.injury and g.draft.size()<3))
+		var returning=mode=="transfer" and n in s.armies[g.transfer.uid].names
+		var enabled=not battle and (not drafting or picked or ((not u.injury or returning) and g.draft.size()<3))
 		if r.has_point(g.mouse):
-			if drafting:
+			if mode=="transfer":
+				explain(r,"调回城内 · "+n if picked else "调入队伍 · "+n if enabled else "养伤中" if u.injury and not returning else "已满三人，请先点队中武将调回")
+			elif drafting:
 				explain(r,"点击移除"+n if picked else "点击将"+n+"加入编队" if enabled else "正在养伤，暂时不能出征" if u.injury else "已选满三人，请先移除一人")
 			elif city_list:
 				explain(r,"选择"+n+("，然后点击劝降" if g.prison else "，然后点击任命太守") if s.cities[g.city_id].side==s.player else n+"  ·  "+u.status)
@@ -708,6 +717,9 @@ func officer_table(rows,places,mode):
 		center(1056,y+12,u.status,16,muted if u.status=="在役" else gold)
 		if drafting:
 			var label=["领军","同行一","同行二"][slot] if picked else "养伤中" if u.injury else "可选" if enabled else "已满"
+			if mode=="transfer" and not picked:
+				var c=s.cities[g.transfer.city]
+				label="太守" if n==c.gov else "守将" if n in c.leaders else "驻将"
 			center(1172,y+11,label,17,gold if picked else white if enabled else muted)
 		else:center(1172,y+11,places[n],16,Color("ffad91") if places[n]=="敌军" else Color("96d8ef") if places[n]=="我军" or places[n].ends_with("队") else gold if "太守" in places[n] else white)
 func officer_footer(pages,page=-1,prefix=""):

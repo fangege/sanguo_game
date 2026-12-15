@@ -20,6 +20,7 @@ var panel="选国"
 var berth=0
 var city_id=-1
 var draft=[]
+var transfer=preload("res://game/transfer.gd").new()
 var troops=1000
 var unit_type=0
 var recruit_type=0
@@ -290,7 +291,8 @@ func _input(e):
 				KEY_F9:action("读取")
 			return
 		if e.keycode==KEY_ESCAPE:
-			if panel!="":panel=""
+			if panel=="驻城调配":transfer.leave(self)
+			elif panel!="":panel=""
 			elif before_map:leave_map()
 			elif hidden:hidden=false
 			else:selected=[]
@@ -408,6 +410,7 @@ func action(key):
 					sim.event={}
 					if sim.state.ends:turns.active=false
 		return
+	if transfer.action(self,key):return
 	if hud.ranks.action(self,key):return
 	var c=sim.cities.get(city_id)
 	if key=="资质":panel="资质";return
