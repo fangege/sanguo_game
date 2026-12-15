@@ -149,7 +149,9 @@ func rounds(g):
 	key(g,KEY_S)
 	assert(a.path)
 	for i in 8:turn.advance(g,.2)
-	assert(not turn.active and s.state.day==1 and a.pos==still and s.points(a)==64 and g.selected==[1])
+	assert(not turn.active and s.state.day==1 and a.pos==still and s.points(a)==64)
+	if turn.threats(s):assert(s.nearest(g.focus) in turn.threats(s))
+	else:assert(g.selected==[1])
 	turn.advance(g,.1)
 	assert(a.pos!=still and s.points(a)<64 and s.state.day==1)
 	print("PASS immediate real mouse right click, second order, stop, per-army points, save, no double move, resume")
@@ -159,7 +161,15 @@ func rounds(g):
 	g.action("驻扎")
 	g.action("连行")
 	for j in 70:turn.advance(g,.2)
-	assert(s.state.day==5 and not turn.active and s.state.ai_orders>0)
+	assert(s.state.day==1 and not turn.active and turn.threats(s) and s.state.ai_orders==2)
+	g.begin("wu")
+	g.selected=[0,1]
+	g.action("驻扎")
+	s.economy.rules.ai.active=false
+	g.action("连行")
+	for j in 70:g.turns.advance(g,.2)
+	s.economy.rules.ai.active=true
+	assert(s.state.day==5 and not g.turns.active)
 	g.begin("shu")
 	turn=g.turns
 	s.rng.seed=123
@@ -222,3 +232,57 @@ func rounds(g):
 	uid=s.dispatch(base,[actor],1000,"普通步兵")
 	assert(s.points(s.armies[uid])==63)
 	print("PASS phases frozen AI, group move, early end, instant voyage, preserved points on redispatch")
+
+func enemy_phases(g):
+	var s=g.sim
+	for side in s.cfg.starts:
+		g.begin(side)
+		s.rng.seed=228
+		var actors={}
+		for i in 20:
+			key(g,KEY_ENTER)
+			for j in 80:
+				if s.event:
+					if s.event.kind=="提示":g.action("自动战斗")
+					else:g.action("返回地图")
+					continue
+				if not g.turns.active:break
+				g.turns.advance(g,.2)
+			assert(not g.turns.active and not s.event and s.state.day==i+1 and s.state.ai_planned==i+1)
+			for rival in s.cfg.starts:
+				if rival==side:continue
+				var group=s.armies.values().filter(func(a):return a.side==rival)
+				assert(group.size()<=s.economy.rules.ai.maxArmies)
+				if i==0:
+					assert(group.size()==1 and group[0].p==group[0].origin and group[0].path)
+					actors[group[0].id]=group[0].pos
+			if i==0:
+				assert(s.state.ai_orders==2)
+				key(g,KEY_F5)
+				key(g,KEY_F9)
+				s.regent.plan(s)
+				assert(s.state.ai_orders==2)
+				key(g,KEY_I)
+				await draw(g)
+				assert(g.turns.tab==3 and g.turns.agenda.size()==2)
+				var first=g.turns.agenda[0]
+				click(g,Vector2(1050,275))
+				assert(g.panel=="" and g.focus==s.point(first.p))
+				for j in 10:g.turns.advance(g,.2)
+				for id in actors:assert(s.armies[id].pos==actors[id])
+			if i==1:
+				for id in actors:assert(not s.armies.has(id) or s.armies[id].pos!=actors[id])
+		assert(s.state.ai_battles>0 and s.state.ai_orders>10)
+		print("PASS deployments ",side," 20 turns, orders=",s.state.ai_orders," sieges=",s.state.ai_battles)
+	g.begin("wei")
+	for c in s.cities.values():
+		if c.side!="wei":c.food=0
+	s.state.day=1
+	s.regent.plan(s)
+	assert(not s.state.ai_orders)
+	for c in s.cities.values():
+		if c.side!="wei":c.food=2500
+	s.state.day+=1
+	s.regent.plan(s)
+	assert(s.state.ai_orders==2)
+	print("PASS recovery after food shortage")

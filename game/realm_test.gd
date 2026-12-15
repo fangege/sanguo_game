@@ -5,3 +5,4 @@ func run(g):
 	preload("res://game/test.gd").new().run(g)
 	preload("res://game/strategy_test.gd").new().run(g)
 	await preload("res://game/staff_test.gd").new().verify(g)
+	await preload("res://game/controls_test.gd").new().enemy_phases(g)

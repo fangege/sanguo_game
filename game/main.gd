@@ -255,6 +255,7 @@ func _input(e):
 			KEY_SPACE:turns.next(self)
 			KEY_J:turns.review(self)
 			KEY_L:turns.open_agenda(self)
+			KEY_I:turns.open_agenda(self,3)
 			KEY_V:hud.show_range=not hud.show_range
 			KEY_X:action("前线")
 			KEY_F1:panel="帮助"
@@ -567,14 +568,13 @@ func replay():
 		begin("wei")
 		sim.rng.seed=228
 		sim.timer=0
-	if f==3:
-		var dest=sim.by_id.n5
-		sim.travel(selected,dest)
-		follow=true
-	if f>=3 and f<23:turns.advance(self,.14)
-	if f==25:turns.start(self)
-	if f>=25 and f<41:turns.advance(self,.14)
-	if f>=41:
+	if f==2:turns.start(self)
+	if f>=2 and f<12:turns.advance(self,.2)
+	if f==12:turns.open_agenda(self,3)
+	if f==16:turns.jump(self,0)
+	if f==20:turns.start(self)
+	if f>=20 and f<32:turns.advance(self,.14)
+	if f>=32:
 		demo=-1
 		return
 	demo+=1

@@ -1,7 +1,7 @@
 extends Control
 var g
 var buttons=[]
-const orders=Rect2(16,80,226,282)
+const orders=Rect2(16,80,226,325)
 var mapbox=Rect2(12,663,215,139)
 var font=load("res://art/text.otf")
 var faces=preload("res://art/faces.png")
@@ -130,14 +130,16 @@ func bars():
 	button(1132,8,163,"结束回合  回车","结束回合",red,true,45)
 	var waiting=turn.pending(s).size()
 	var danger=turn.threats(s).size()
-	box(16,80,226,282)
+	box(16,80,226,325)
 	text(31,90,"第 %d 回合   ·   我方"%(day+1),20,gold)
 	button(28,126,201,"待命部队  %d   空格"%waiting,"待命队",jade,waiting>0)
 	button(28,171,98,"告急 %d"%danger,"告急",red,danger>0)
 	button(131,171,98,"战报 %d  J"%turn.reports.size(),"回看",pale,not turn.reports.is_empty())
 	button(28,216,201,"定位可达敌城   X","前线",pale,not g.selected.is_empty())
 	button(28,261,201,"军务清单   %d   L"%turn.tasks(s).size(),"军务",jade)
-	center(129,315,turn.summary if turn.summary else "右键即走，回车结束",14,muted)
+	var deployed=s.armies.values().filter(func(a):return a.side!=s.player and a.has("objective")).size()
+	button(28,306,201,"敌军动向    %d 队   I"%deployed,"分类/3",red if danger else pale)
+	center(129,354,turn.summary if turn.summary else "右键即走，回车结束",14,muted)
 	button(1307,11,110,"帮助  F1","帮助")
 	box(-1,655,1442,158)
 	mini_map()
@@ -286,7 +288,7 @@ func popup():
 			button(304,583,170,"返回城池","城池")
 		"帮助":
 			window("军令    ·    主地图操作")
-			var lines=["左键选队，右键立即移动。每队每回合 64 点，耗尽后下回合续行。","右键友军跟随，Ctrl + 右键合并。右键己城入驻，右键敌人接战。","F 定位本方起始港。出征后，按 M 右键直航目的港，消耗一艘船。","中键拖图，Shift + 中键旋转。滚轮缩放。方向键平移，Q E 旋转，W D 俯仰。","L 军务，V 行军范围，青色当轮，金色后续。空格待命队，回车结束回合。","左下小地图左键定位、右键下令。Home 本营，N 回正，M 全图，G 天下，R 重开。","Shift + 回车连行至多五轮。行动中空格加速，Esc 本轮停。J 回看战报。"]
+			var lines=["左键选队，右键立即移动。每队每回合 64 点，耗尽后下回合续行。","右键友军跟随，Ctrl + 右键合并。右键己城入驻，右键敌人接战。","F 定位本方起始港。出征后，按 M 右键直航目的港，消耗一艘船。","中键拖图，Shift + 中键旋转。滚轮缩放。方向键平移，Q E 旋转，W D 俯仰。","I 敌军，L 军务，V 范围，青色当轮，金色后续。空格待命队，回车结束回合。","左下小地图左键定位、右键下令。Home 本营，N 回正，M 全图，G 天下，R 重开。","Shift + 回车连行至多五轮。行动中空格加速，Esc 本轮停。J 回看战报。"]
 			for i in lines.size():text(301,219+i*46,lines[i],18)
 			button(301,572,174,"F5  保存","保存")
 			button(494,572,174,"F9  读取","读取")
@@ -712,20 +714,20 @@ func march_info(full=false):
 
 func agenda_panel():
 	window("军务    ·    第 %d 回合"%(s.state.day+1))
-	for i in 3:
-		button(299+177*i,204,164,["待办","行军与战报","内政记录"][i],"分类/"+str(i),jade if g.turns.tab==i else pale)
+	for i in 4:
+		button(299+142*i,204,132,["待办","行军与战报","内政记录","敌军动向"][i],"分类/"+str(i),jade if g.turns.tab==i else pale)
 	button(874,204,267,"自动定位  ·  "+("开启" if g.turns.auto_focus else "关闭"),"自动定位")
 	var rows=g.turns.agenda
 	var start=g.page*6
 	for i in range(start,mini(start+6,rows.size())):
 		var item=rows[i]
 		var y=257+(i-start)*53
-		var tint=red if item.category in ["告急","缺粮"] else jade
+		var tint=red if item.category in ["告急","缺粮","来袭"] else jade
 		box(300,y,92,43,tint)
 		center(346,y+10,item.category,17,paper)
 		var date="第 %d 日   "%(item.day+1) if item.has("day") else ""
 		text(415,y+10,date+item.body,17,white,570)
-		button(1002,y,136,"处理" if item.category in ["空缺","民生"] else "定位","定位/"+str(i))
+		if item.p>=0:button(1002,y,136,"处理" if item.category in ["空缺","民生"] else "定位","定位/"+str(i))
 	if not rows:center(720,388,"暂无记录" if g.turns.tab else "各项军务已安排妥当",21,gold)
 	button(300,591,127,"上一页","上一页",pale,g.page>0)
 	button(439,591,127,"下一页","下一页",pale,start+6<rows.size())

@@ -17,12 +17,14 @@ func run(g):
 	if not c.ships:s.port_action(c,"造船",[])
 	assert(s.travel([uid],s.by_id.jp))
 	for i in 200:
-		s.run(.2)
+		s.run(.125,"player")
+		if not s.points(s.armies[uid]):s.state.day+=1
 		if s.event:break
 	assert(s.event.get("landing",false))
 	s.retreat()
 	for i in 200:
-		s.run(.2)
+		s.run(.125,"player")
+		if not s.points(s.armies[uid]):s.state.day+=1
 		if s.armies[uid].port<0:break
 	assert(s.armies[uid].port<0 and s.armies[uid].p==c.p)
 	print("PASS crossing and return")

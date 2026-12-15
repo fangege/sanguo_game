@@ -249,6 +249,7 @@ func marching():
 	return armies.values().any(moving)
 func run(dt,phase="all"):
 	if not event.is_empty() or state.ends!="":return
+	var initial_day=state.day
 	if phase!="player":
 		state.clock+=dt
 		while state.clock>=cfg.initial.daySeconds:
@@ -258,7 +259,7 @@ func run(dt,phase="all"):
 		if not event.is_empty() or state.ends:break
 		if not armies.has(a.id):continue
 		if a.side!=player:
-			if phase!="player":regent.move(self,a,dt)
+			if phase!="player" and a.get("departure",-1)<=initial_day:regent.move(self,a,dt)
 			continue
 		if phase=="ai":continue
 		if phase=="player" and points(a)<=0:continue
@@ -632,7 +633,7 @@ func load_game():
 	var s=f.get_var(false)
 	if not s is Dictionary or s.get("serial")!=30:return false
 	for key in state:
-		if key in ["last_reports","bulletins","auto_focus","report_day"] or str(key).begins_with("used"):continue
+		if key in ["last_reports","bulletins","auto_focus","report_day","ai_planned","ai_status"] or str(key).begins_with("used"):continue
 		if not s.has(key) or typeof(s[key])!=typeof(state[key]):return false
 	if s.get("player","") not in cfg.starts:return false
 	if not s.has("seed_state") or s.cities.size()!=cities.size():return false

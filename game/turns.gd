@@ -172,10 +172,28 @@ func open_agenda(g,section=0):
 	g.panel="军务"
 	g.page=0
 	tab=section
+	if section==3:
+		agenda=[]
+		var s=g.sim
+		for side in s.cfg.starts:
+			if side==s.player or side in s.state.defeated:continue
+			var count=0
+			for a in s.armies.values():
+				if a.side!=side or not a.has("objective"):continue
+				var goal=s.cities[a.objective]
+				var info="%s军  %s   %d 兵    %s → %s    余 %d 格"%[s.cfg.factions[side],a.names[0],a.men,s.cities[a.origin].title,goal.title,a.path.size()]
+				agenda.append({category="来袭" if goal.side==s.player else "出征",body=info,p=a.p,id=a.id})
+				count+=1
+			if count==0:
+				var why=s.state.get("ai_status",{}).get(side,"等待回合结算")
+				if why in ["已出征","在外部队已达上限"]:why="已收兵，等待下次调度"
+				agenda.append({category=s.cfg.factions[side]+"军",body=why,p=-1,id=-1})
+		return
 	agenda=tasks(g.sim) if section==0 else g.sim.state.get("bulletins",[]).filter(func(r):return (r.category=="内政")==(section==2))
 func jump(g,i):
 	if i<0 or i>=agenda.size():return
 	var r=agenda[i]
+	if r.p<0:return
 	g.panel=""
 	var a=g.sim.armies.get(r.id)
 	var current=tab==0 and a and a.side==g.sim.player

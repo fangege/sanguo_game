@@ -3,50 +3,61 @@ extends RefCounted
 func plan(s):
 	var r=s.economy.rules.ai
 	if not r.active or s.state.day<int(r.firstDay):return
-	var rivals=s.cfg.starts.keys().filter(func(k):return k!=s.player)
-	for side in rivals:
-		if side in s.state.defeated:continue
-		var offset=rivals.find(side)
-		if (s.state.day-int(r.firstDay)-offset)%int(r.interval)==0:launch(s,side,r)
+	if s.state.get("ai_planned",-1)==s.state.day:return
+	if (s.state.day-int(r.firstDay))%maxi(1,int(r.interval))!=0:return
+	s.state.ai_planned=s.state.day
+	s.state.ai_status={}
+	for side in s.cfg.starts:
+		if side==s.player or side in s.state.defeated:continue
+		s.state.ai_status[side]=launch(s,side,r)
 
 func launch(s,side,r):
 	var targets=[]
 	for a in s.armies.values():
 		if a.side==side and a.has("objective"):targets.append(a.objective)
-	if targets.size()>=int(r.maxArmies):return
+	if targets.size()>=int(r.maxArmies):return "在外部队已达上限"
 	var choices=[]
+	var ready=0
 	for c in s.cities.values():
 		if c.side!=side or not c.pool or c.food<700 or c.guard<r.reserve+950:continue
 		var men=mini(int(r.forceLimit),mini(c.guard-int(r.reserve),int(c.guard*.7)))
 		var threatened=s.armies.values().any(func(a):return a.side!=side and (a.get("objective",-1)==c.p or a.p in s.links[c.p]))
 		if threatened:continue
+		var officers=c.pool.filter(func(n):return s.heroes[n].injury<=0)
+		if not officers:continue
+		ready+=1
 		for d in s.cities.values():
 			if d.side==side or d.p in targets:continue
 			var steps=s.point(c.p).distance_to(s.point(d.p))/18.
-			if steps>15:continue
+
 			var ratio=men/float(maxi(d.guard,350))
-			var merit=minf(ratio,3.)*2.0-steps*.65+(.75 if d.side==s.player else 0)
-			choices.append([merit,c,d,men])
+			var merit=minf(ratio,3.)*2.0-steps*.65+(.35 if d.side==s.player else 0)
+			choices.append([merit,c,d,men,officers.back()])
 	choices.sort_custom(func(x,y):return x[0]>y[0])
-	for option in choices.slice(0,8):
+	for option in choices:
 		var c=option[1]
 		var d=option[2]
 		var path=s.path(c.p,d.p,side)
-		if not path or path.size()>18:continue
-		var n=c.pool.pop_back()
+		if not path:continue
+		var n=option[4]
+		c.pool.erase(n)
 		if c.gov==n:c.gov=c.pool.front() if c.pool else ""
 		var men=option[3]
 		c.guard-=men
 		c.food-=600
 		var uid=s.spawn(c.p,[n],men,side,"普通步兵",600)
 		var a=s.armies[uid]
+		a.departure=s.state.day
 		a.origin=c.p
 		a.objective=d.p
 		a.mode="进攻"+d.title
 		a.path=path
 		s.state.ai_orders+=1
-		s.msg("%s军 %s 率 %d 人自%s出征，目标%s"%[s.cfg.factions[side],n,men,c.title,d.title])
-		return
+		var message="%s军 %s 率 %d 人自%s出征，目标%s"%[s.cfg.factions[side],n,men,c.title,d.title]
+		s.msg(message)
+		s.bulletin(c.p,"出征",message,uid)
+		return "已出征"
+	return "无可达目标" if ready else "休整中，暂无可调兵将或粮草"
 
 func resettle(s,side,names,men,grain,p):
 	var best=null
@@ -95,6 +106,7 @@ func siege(s,a,c):
 		resettle(s,a.side,a.names,a.men-kill,a.grain,a.p)
 		s.msg(c.title+"守军击退"+source)
 	s.armies.erase(a.id)
+	if not notice:s.bulletin(c.p,"战况",source+("攻克" if won else "未能攻克")+c.title)
 	if notice:
 		s.event={kind="战报",win=not won,own=own,other=other,left=defenders,right=attackers,lost=lost,kill=kill,title=source,ltext=c.title+("失守，守将撤离" if won else "守城成功"),rtext="进驻城池" if won else "残部撤回",defense=true,p=c.p}
 	s.outcomes()

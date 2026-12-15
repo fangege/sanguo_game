@@ -59,8 +59,9 @@ func verify(g):
 	s.armies[uid].grain=0
 	key(g,KEY_L)
 	await draw(g)
-	assert(g.panel=="军务" and g.turns.agenda[0].category=="缺粮")
-	click(g,Vector2(1040,280))
+	var row=g.turns.threats(s).size()
+	assert(g.panel=="军务" and g.turns.agenda[row].category=="缺粮")
+	click(g,Vector2(1040,280+53*row))
 	assert(g.panel=="" and g.selected==[uid])
 	key(g,KEY_L)
 	g.action("自动定位")
@@ -82,10 +83,12 @@ func verify(g):
 	g.begin("wu")
 	g.selected=[0,1]
 	g.action("驻扎")
+	s.economy.rules.ai.active=false
 	s.armies[0].grain=0
 	s.armies[0].camp=false
 	s.armies[0].path=s.path(s.home(),s.by_id.n5)
 	g.action("连行")
 	for i in 40:g.turns.advance(g,.2)
+	s.economy.rules.ai.active=true
 	assert(s.state.day==1 and not g.turns.active and g.selected==[0])
 	print("PASS agenda prioritization, pagination, jump, interruption and shared save")
