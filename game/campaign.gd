@@ -1,0 +1,537 @@
+extends RefCounted
+const STEP=18.0
+const DZ=15.588457
+var save_path="user://test25.save" if "--test" in OS.get_cmdline_user_args() else "user://campaign25.save"
+var map=JSON.parse_string(FileAccess.get_file_as_string("res://data/bashu.json"))
+var cfg=JSON.parse_string(FileAccess.get_file_as_string("res://data/campaign.json"))
+var rows=map.grid.rows
+var w=rows[0].length()
+var h=rows.size()
+var cells=[]
+var links=[]
+var roads={}
+var state={}
+var cities={}
+var armies={}
+var heroes={}
+var event={}
+var note=""
+var timer=0.0
+var rng=RandomNumberGenerator.new()
+var revision=0
+func idx(a): return int(a[1])*w+int(a[0])
+func point(i): return Vector2((i%w+0.5*(int(i/w)%2))*STEP,int(i/w)*DZ)
+func nearest(p):
+	var r=clampi(roundi(p.y/DZ),0,h-1)
+	var best=0
+	var dist=INF
+	for y in range(maxi(0,r-1),mini(h,r+2)):
+		var j=y*w+clampi(roundi(p.x/STEP-0.5*(y%2)),0,w-1)
+		var d=p.distance_squared_to(point(j))
+		if d<dist:
+			best=j
+			dist=d
+	return best
+func edge(a,b): return mini(a,b)*10000+maxi(a,b)
+func _init():
+	for y in h:
+		for x in w:
+			var i=y*w+x
+			cells.append(rows[y][x])
+			var n=[]
+			for j in range(maxi(i-w-1,0),mini(i+w+2,w*h)):
+				if j!=i and point(j).distance_to(point(i))<18.1:n.append(j)
+			links.append(n)
+	for path in map.roads:
+		for k in range(1,path.size()):roads[edge(idx(path[k-1]),idx(path[k]))]=true
+	reset()
+func reset():
+	rng.randomize()
+	cities={}
+	armies={}
+	heroes={}
+	state={day=0,clock=0.0,gold=int(cfg.initial.gold),food=int(cfg.initial.food),next=0,cities=cities,armies=armies,heroes=heroes,log=[],ends="",serial=25,buildings={},ready=cfg.initial.unrecruited.duplicate(),weather="晴",fallen=[]}
+	for site in map.sites:
+		var i=idx(site.at)
+		var lv=int(cfg.levels.get(site.id,1))
+		var side=map.strategy.owners.get(site.id,"shu")
+		var gov=cfg.captains[site.id]
+		cities[i]={id=site.id,p=i,title=site.name,type=site.type,side=side,level=lv,guard=int(cfg.garrison[site.id]),pop=8000*lv,trade=22+lv*8,farm=30+lv*7,order=85,wall=30+lv*10,gov=gov,pool=[gov],captives=[],built=[],ships=0}
+		officer(gov)
+	for name in cfg.initial.reserve:
+		if not cities[home()].pool.has(name):cities[home()].pool.append(name)
+		officer(name)
+	for name in state.ready:officer(name)
+	for group in cfg.units+cfg.field:
+		var side="wei" if group.has("max") else "shu"
+		for name in group.commanders:officer(name)
+		spawn(idx(group.at),group.commanders.duplicate(),int(group.men),side,group.get("type","普通步兵"),500)
+	for item in cfg.facilities:state.buildings[idx([item[1],item[2]])]=item[0]
+	event={}
+	revision+=1
+	msg("左键或框选部队，右键行军。点击汉中可招募、征兵和出征。")
+func home():return idx(map.sites.filter(func(s):return s.id=="hz")[0].at)
+func officer(n):
+	if heroes.has(n):return
+	var a=cfg.attributes.get(n,[])
+	if a.is_empty():
+		for k in 6:a.append(58+absi((n+str(k)).hash())%37)
+	heroes[n]={war=int(a[0]),lead=int(a[1]),wit=int(a[2]),politics=int(a[3]),charm=int(a[4]),loyal=int(a[5]),energy=100,injury=0,status="在役"}
+func spawn(p,names,men,side,kind,grain):
+	var uid=state.next
+	state.next+=1
+	armies[uid]={id=uid,p=p,names=names,men=men,side=side,kind=kind,grain=grain,morale=88,pos=point(p),path=[],queue=[],target=-1,mode="待命",camp=false,dir=Vector2(0,1 if side=="wei" else -1),voyage=[],port=-1,retreat=false}
+	return uid
+func msg(t):
+	note=t
+	timer=3.0
+	state.log.push_front("第%d日  "%(state.day+1)+t)
+	if state.log.size()>30:state.log.pop_back()
+func enemy(p):
+	for a in armies.values():
+		if a.side!="wei" and a.p==p:return a.id
+	return -1
+func hostile(p):return enemy(p)>=0 or cities.has(p) and cities[p].side!="wei"
+func legal(p):return p>=0 and p<cells.size() and (cities.has(p) or cells[p] not in ["m","F","~"] or state.buildings.get(p)=="桥梁")
+func cost(a,b):
+	if roads.has(edge(a,b)):return 0.68
+	return float(map.tiles[cells[b]].mp if map.tiles[cells[b]].mp!=null else 10)/10
+func path(src,dest):
+	if not legal(dest) or src==dest:return []
+	var todo=[src]
+	var dist={src:0.0}
+	var prev={}
+	while not todo.is_empty():
+		var u=todo[0]
+		for v in todo:
+			if dist[v]<dist[u]:u=v
+		todo.erase(u)
+		if u==dest:
+			var result=[]
+			while u!=src:
+				result.push_front(u)
+				u=prev[u]
+			return result
+		for v in links[u]:
+			if not legal(v) or (v!=dest and hostile(v)):continue
+			var d=dist[u]+cost(u,v)
+			if d<dist.get(v,INF):
+				dist[v]=d
+				prev[v]=u
+				if not todo.has(v):todo.append(v)
+	return []
+func stop(a):
+	a.path=[]
+	a.queue=[]
+	a.target=-1
+	a.mode="待命"
+	a.retreat=false
+	a.camp=false
+func command(a,p,append=false,mode="行军",target=-1):
+	if not event.is_empty() or a.side!="wei" or a.retreat or a.voyage:return false
+	if target==a.id:return false
+	if mode=="合并" and armies.has(target) and armies[target].names.size()+a.names.size()>3:
+		msg("合并后超过三名主将，请先回城重新编队")
+		return false
+	if append and not a.path.is_empty():
+		a.queue.append([p,mode,target])
+		return true
+	if not legal(p):
+		msg("地形阻隔，无法到达")
+		return false
+	var route=path(a.p,p)
+	if route.is_empty() and p!=a.p:
+		msg("沿途有敌军或山河阻断")
+		return false
+	stop(a)
+	a.path=route
+	a.target=target
+	a.mode=mode
+	if p==a.p and a.pos.distance_to(point(p))>.1:a.path=[p]
+	if a.path.is_empty():arrive(a)
+	return true
+func arrive(a):
+	if a.mode=="入城" and cities.has(a.p) and not hostile(a.p):
+		var c=cities[a.p]
+		c.pool.append_array(a.names)
+		c.guard+=a.men
+		if c.gov=="":c.gov=a.names[0]
+		state.food+=a.grain
+		armies.erase(a.id)
+		msg(a.names[0]+"已入驻"+c.title)
+		return
+	if a.mode=="合并" and armies.has(a.target):
+		var b=armies[a.target]
+		if a.id!=b.id and a.p==b.p and b.side==a.side and b.names.size()+a.names.size()<=3:
+			b.names.append_array(a.names)
+			b.men+=a.men
+			b.grain+=a.grain
+			armies.erase(a.id)
+			msg("两军已合并")
+			return
+		msg("合并需同地，主将总数不得超过三人")
+	if not a.queue.is_empty():
+		var q=a.queue.pop_front()
+		var rest=a.queue.duplicate()
+		command(a,q[0],false,q[1],q[2])
+		a.queue=rest
+	elif a.mode!="跟随":stop(a)
+func speed(a):
+	var h1=heroes[a.names[0]]
+	return (11.0 if a.kind=="骑兵" else 7.2 if a.kind=="重步兵" else 8.8)*(0.65+h1.energy*.0035)*(0.75+a.morale*.0025)
+func run(dt):
+	if not event.is_empty() or state.ends!="":return
+	state.clock+=dt
+	while state.clock>=cfg.initial.daySeconds:
+		state.clock-=cfg.initial.daySeconds
+		daily()
+	for a in armies.values():
+		if not armies.has(a.id) or not event.is_empty():break
+		if a.side!="wei":continue
+		if a.voyage:
+			var pier=a.voyage.front()
+			var v=point(pier)
+			a.dir=(v-a.pos).normalized()
+			a.pos=a.pos.move_toward(v,dt*13.)
+			if a.pos.distance_to(v)<.01:
+				a.voyage.pop_front()
+				if not a.voyage:
+					if hostile(pier):
+						contact(a,pier)
+						event.landing=true
+					else:
+						a.p=pier
+						a.port=-1
+						stop(a)
+			continue
+		if a.target>=0 and not armies.has(a.target):stop(a)
+		if a.target>=0 and a.mode=="合并" and a.p==armies[a.target].p:
+			arrive(a)
+			continue
+		if a.target>=0:
+			var to=armies[a.target].p
+			if a.mode=="跟随" and (a.p==to or to in links[a.p]):
+				a.path=[]
+				continue
+			if a.p!=to and (a.path.is_empty() or a.path.back()!=to):a.path=path(a.p,to)
+		if a.path.is_empty():continue
+		var n=a.path.front()
+		if hostile(n) and not a.retreat and n in links[a.p]:
+			contact(a,n)
+			break
+		var diff=point(n)-a.pos
+		a.dir=diff.normalized()
+		a.pos=a.pos.move_toward(point(n),dt*speed(a)/cost(a.p,n)*(1.75 if a.retreat else 1.0))
+		if a.pos.distance_to(point(n))>.001:continue
+		var old=a.p
+		a.p=n
+		a.path.pop_front()
+		for name in a.names:heroes[name].energy=maxi(20,heroes[name].energy-2)
+		if a.retreat:
+			stop(a)
+			continue
+		if a.mode=="入城" and a.path.is_empty():
+			arrive(a)
+			continue
+		var candidates=links[n].duplicate()
+		if not a.path.is_empty() and hostile(a.path.front()):candidates.push_front(a.path.front())
+		for q in candidates:
+			if hostile(q) and (q not in links[old] or a.path.is_empty() or q==a.path.front()):
+				contact(a,q)
+				break
+		if event.is_empty() and a.path.is_empty():arrive(a)
+func daily_income(c):
+	var politics=heroes[c.gov].politics if heroes.has(c.gov) else 0
+	return [int((c.trade+politics*.3)*c.level*.55)+20,int(c.farm*c.level*1.8)]
+func daily():
+	state.day+=1
+	var season=int(state.day/90)%4
+	state.weather=["晴","晴","雪" if season==3 else "雨","晴","雾","阴"][state.day%6]
+	for c in cities.values():
+		if c.side!="wei":continue
+		var income=daily_income(c)
+		c.pop+=int(c.order*.8)
+		state.gold+=income[0]
+		state.food+=income[1]
+		c.order=mini(100,c.order+1)
+		for hero in c.pool:
+			var u=heroes[hero]
+			u.energy=mini(100,u.energy+12)
+			if u.injury>0:
+				u.injury-=1
+				if u.injury==0:u.status="在役"
+	for a in armies.values():
+		if a.side!="wei":continue
+		var used=ceili(a.men/120.0)
+		if a.camp:
+			var refill=mini(state.food,used*3)
+			a.grain+=refill
+			state.food-=refill
+		a.grain=maxi(0,a.grain-used)
+		a.morale=clampi(a.morale+(-9 if a.grain==0 else 4 if a.camp else 0),10,100)
+		for n in a.names:
+			var u=heroes[n]
+			if a.path.is_empty():u.energy=mini(100,u.energy+(12 if a.camp else 3))
+			if a.camp and u.injury:
+				u.injury-=1
+				if u.injury==0:u.status="在役"
+func pay(g,f=0):
+	if state.gold<g or state.food<f:
+		msg("金钱或粮草不足")
+		return false
+	state.gold-=g
+	state.food-=f
+	return true
+func manage(c,act):
+	if c.side!="wei":return false
+	match act:
+		"征兵":
+			if c.pop<2000 or c.order<25:
+				msg("人口或治安过低")
+				return false
+			if not pay(300,300):return false
+			c.guard+=500
+			c.pop-=500
+			c.order-=4
+		"升级":
+			if c.level>=5 or not pay(c.level*650,500):return false
+			c.level+=1
+			c.wall+=12
+			revision+=1
+		"招募":
+			if not state.ready.size() or not pay(600):return false
+			var n=state.ready.pop_front()
+			c.pool.append(n)
+			msg(n+"已加入"+c.title)
+			return true
+		"赈济":
+			if not pay(0,400):return false
+			c.order=mini(100,c.order+20)
+		"劝降":
+			if c.captives.is_empty() or not pay(200):return false
+			var n=c.captives[0]
+			var bonus=heroes[c.gov].charm if heroes.has(c.gov) else 55
+			if rng.randi_range(0,99)<clampi(bonus+40-heroes[n].loyal,15,90):
+				c.captives.erase(n)
+				c.pool.append(n)
+				heroes[n].status="投降"
+				heroes[n].loyal=60
+				msg(n+"归降我军")
+			else:
+				heroes[n].loyal-=8
+				msg(n+"拒绝归降，忠诚下降")
+			return true
+		_:
+			if act not in ["兵营","农田","市集","烽火台","营寨","矿场"] or c.built.has(act) or not pay(500):return false
+			c.built.append(act)
+			match act:
+				"农田":c.farm+=35
+				"市集","矿场":c.trade+=32
+				"兵营":c.guard+=500
+				"烽火台":c.wall+=20
+				"营寨":c.order=mini(100,c.order+15)
+			revision+=1
+	msg(c.title+" · "+act+"完成")
+	return true
+func dispatch(c,group,count,kind):
+	if c.side!="wei" or group.is_empty() or group.size()>3 or count<100 or count>c.guard:
+		msg("请选一至三将，确认兵力不超过驻军")
+		return -1
+	var unique=[]
+	var cap=0
+	for n in group:
+		if n not in c.pool or n in unique or heroes[n].injury>0:
+			msg("该武将不在城内或正在养伤")
+			return -1
+		unique.append(n)
+		cap+=heroes[n].lead*50
+	if count>cap:
+		msg("统率不足，最多可带 %d 兵"%cap)
+		return -1
+	var grain=ceili(count*.25)
+	if not pay(ceili(count*.1) if kind=="骑兵" else 0,grain):return -1
+	c.guard-=count
+	for n in group:c.pool.erase(n)
+	if c.gov not in c.pool:c.gov=c.pool.front() if c.pool.size() else ""
+	var uid=spawn(c.p,group.duplicate(),count,"wei",kind,grain)
+	msg(group[0]+"率部出征")
+	return uid
+func power(names,men,morale):
+	var bonus=0.0
+	for n in names:
+		var u=heroes[n]
+		bonus+=(u.war+u.lead+u.wit)*.00085*(.55+u.energy*.0045)*(.5 if u.injury else 1.0)
+	return men*(1+bonus)*(.55+morale*.005)
+func contact(a,p):
+	var f=enemy(p)
+	var foe=armies[f] if f>=0 else cities[p]
+	var ns=foe.names if f>=0 else foe.pool
+	var men=foe.men if f>=0 else foe.guard
+	var own=power(a.names,a.men,a.morale)
+	var other=power(ns,men,foe.morale if f>=0 else 90)
+	if f<0:other*=1+foe.wall*.004
+	var chance=clampi(roundi(100*own/(own+other)),6,96)
+	event={kind="提示",id=a.id,p=p,f=f,left=a.names.duplicate(),right=ns.duplicate(),title=ns[0]+"军" if f>=0 else foe.title,own=a.men,other=men,chance=chance}
+	stop(a)
+func retreat():
+	if event.get("kind")!="提示":return
+	var a=armies[event.id]
+	if event.get("landing",false):
+		var course=ferry(a.port)
+		course.reverse()
+		course.pop_front()
+		course.append(a.port)
+		a.voyage=course
+		a.mode="返航"
+		event={}
+		return
+	var away=(point(a.p)-point(event.p)).normalized()
+	var best=-1
+	var score=0.0
+	for q in links[a.p]:
+		if not legal(q) or hostile(q) or armies.values().any(func(b):return b.p==q):continue
+		var dot=(point(q)-point(a.p)).dot(away)
+		if dot>score:
+			best=q
+			score=dot
+	if best>=0:
+		a.path=[best]
+		a.retreat=true
+		a.mode="撤退"
+		msg("向后撤离一格")
+	else:msg("退路受阻，原地停军")
+	event={}
+func casualties(ns,defeat,removed,own):
+	var result=[]
+	for n in ns.duplicate():
+		var hero=heroes[n]
+		var roll=rng.randi_range(0,99)
+		if roll<(14 if defeat else 2) and (removed or ns.size()>1):
+			hero.status="阵亡"
+			state.fallen.append(n)
+			ns.erase(n)
+		elif removed:
+			hero.status="被俘" if roll<68 else "逃脱"
+			if hero.status=="被俘":
+				if not own:cities[home()].captives.append(n)
+			elif own:cities[home()].pool.append(n)
+			ns.erase(n)
+		elif roll<23:
+			hero.status="负伤"
+			hero.injury=3
+		else:continue
+		result.append(n+" "+hero.status)
+	return "   ".join(result) if result.size() else "无伤亡"
+func resolve():
+	if event.get("kind")!="提示":return
+	var e=event
+	var a=armies[e.id]
+	var b=armies[e.f] if e.f>=0 else cities[e.p]
+	var win=rng.randi_range(1,100)<=e.chance
+	var bleed=rng.randf_range(.1,.26)+(.05 if e.f<0 else 0.0)
+	e.lost=mini(e.own-1,ceili(e.other*bleed)) if win else mini(e.own,ceili(e.own*rng.randf_range(.4,.78)))
+	e.kill=e.other if win else mini(e.other-1,ceili(e.own*bleed))
+	a.men-=e.lost
+	a.morale=clampi(a.morale+(5 if win else -25),10,100)
+	for n in a.names:heroes[n].energy=maxi(10,heroes[n].energy-16)
+	e.ltext=casualties(a.names,not win,a.men==0,true)
+	e.rtext=casualties(b.names if e.f>=0 else b.pool,win,win,false)
+	if e.f>=0:
+		b.men-=e.kill
+		if win:armies.erase(e.f)
+	else:
+		b.guard-=e.kill
+		if win:
+			b.side="wei"
+			b.gov=""
+			b.order=50
+			revision+=1
+		elif b.gov not in b.pool:b.gov=b.pool.front() if b.pool.size() else ""
+	if win:
+		a.p=e.p
+		a.pos=point(a.p)
+	elif a.men==0:armies.erase(a.id)
+	if e.get("landing",false):
+		if not win and a.men>0:
+			var course=ferry(a.port)
+			course.reverse()
+			course.pop_front()
+			course.append(a.port)
+			a.voyage=course
+			a.mode="返航"
+		else:a.port=-1
+	e.win=win
+	e.kind="战报"
+	msg(("攻克" if win else "失利于")+e.title)
+	if cities.values().filter(func(c):return c.side=="wei" and c.id in cfg.goals).size()==cfg.goals.size():state.ends="蜀道已通 · 大捷"
+	if not armies.values().any(func(x):return x.side=="wei") and not cities.values().any(func(c):return c.side=="wei" and (c.pool.size() or c.captives.size() or state.ready.size())):state.ends="军势已尽"
+func ferry(p):
+	if not cities.has(p):return []
+	for f in map.walk.ferries:
+		if cities[p].id not in f.ports:continue
+		var via=[]
+		var end=f.ports[1]
+		for q in f.via:via.append(idx(q))
+		if cities[p].id==end:
+			via.reverse()
+			end=f.ports[0]
+		for c in cities.values():
+			if c.id==end:
+				via.append(c.p)
+				return via
+	return []
+func port_action(c,key,selection):
+	if c.type!="port" or c.side!="wei":return false
+	if key=="造船":
+		if not pay(450):return false
+		c.ships+=1
+		msg("渡船已备妥")
+		return true
+	var route=ferry(c.p)
+	if not route or not c.ships:
+		msg("请先在港口造船")
+		return false
+	for uid in selection:
+		if not armies.has(uid):continue
+		var a=armies[uid]
+		if a.p==c.p and a.side=="wei" and not a.voyage and not a.retreat:
+			stop(a)
+			a.port=c.p
+			a.voyage=route
+			a.mode="渡江"
+			c.ships-=1
+			msg("启航前往"+cities[route.back()].title)
+			return true
+	msg("先选中港口内已出征的部队")
+	return false
+func save_game():
+	if event:return false
+	state.seed_state=rng.state
+	var f=FileAccess.open(save_path,FileAccess.WRITE)
+	if not f:return false
+	f.store_var(state,false)
+	f.close()
+	return true
+func load_game():
+	if not FileAccess.file_exists(save_path):return false
+	var f=FileAccess.open(save_path,FileAccess.READ)
+	if not f:return false
+	var s=f.get_var(false)
+	if not s is Dictionary or s.get("serial")!=25:return false
+	for key in state:
+		if str(key).begins_with("used"):continue
+		if not s.has(key) or typeof(s[key])!=typeof(state[key]):return false
+	if not s.has("seed_state") or s.cities.size()!=cities.size():return false
+	for a in s.armies.values():
+		if not a is Dictionary or not a.has_all(["p","id","names","pos","path","queue","mode","men"]):return false
+		if a.names.size()<1 or a.names.size()>3 or not legal(a.p):return false
+		for n in a.names:
+			if not s.heroes.has(n):return false
+	state=s
+	cities=s.cities
+	heroes=s.heroes
+	armies=s.armies
+	rng.state=s.seed_state
+	revision+=1
+	event={}
+	return true

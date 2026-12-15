@@ -1,0 +1,411 @@
+extends Node3D
+var sim=preload("res://game/campaign.gd").new()
+var world=preload("res://game/valley.gd").new()
+var hud=preload("res://game/hud.gd").new()
+var cam=Camera3D.new()
+var focus=Vector2(136,22)
+var smooth=focus
+var zoom=61.0
+var distance=61.0
+var yaw=3.4
+var pitch=.84
+var speed=1
+var pause=false
+var t=0.0
+var selected=[0]
+var panel=""
+var city_id=-1
+var draft=[]
+var troops=1000
+var unit_type=0
+var kinds=["普通步兵","重步兵","骑兵"]
+var mouse=Vector2.ZERO
+var drag=null
+var middle=false
+var hidden=false
+var preview=false
+var demo=-1
+var demo_clock=0.0
+var tests=false
+var hover=-1
+var follow=false
+var labels={}
+var office=-1
+var chosen=""
+var selected_build=-1
+var page=0
+func _ready():
+	tests=OS.is_debug_build() and "--test" in OS.get_cmdline_user_args()
+	preview=OS.has_feature("web")
+	add_child(world)
+	world.build(sim)
+	add_child(cam)
+	cam.fov=44
+	cam.near=.15
+	cam.far=950
+	cam.current=true
+	add_child(hud)
+	hud.g=self
+	camera(1)
+	world.update(0,cam.position)
+	if tests and OS.is_debug_build():call_deferred("selftest")
+	if "--demo" in OS.get_cmdline_user_args() or "--record" in OS.get_cmdline_user_args():
+		demo=0
+		if preview and "--record" in OS.get_cmdline_user_args():RenderingServer.frame_post_draw.connect(record)
+func location(a):
+	var q=a.pos
+	if a.port<0 and a.p in sim.cities:
+		var others=sim.armies.values().filter(func(b):return b.p==a.p)
+		var index=others.find(a)
+		var offset=Vector2(-9 if index%2==0 else 9,5-int(index/2)*5)
+		q+=offset*clampf(1.-q.distance_to(sim.point(a.p))/13,0,1)
+	return q
+func camera(dt):
+	selected=selected.filter(func(i):return i in sim.armies)
+	if follow and selected:focus=location(sim.armies[selected[0]])
+	focus=focus.clamp(Vector2(-1,-1),Vector2(370,235))
+	smooth=smooth.lerp(focus,1-exp(-dt*9))
+	distance=lerpf(distance,zoom,1-exp(-dt*11))
+	var p=world.at(smooth)+Vector3.UP*2
+	cam.position=p+Vector3(sin(yaw)*cos(pitch),sin(pitch),cos(yaw)*cos(pitch))*distance
+	cam.look_at(p)
+func screen(v):
+	if cam.is_position_behind(v):return Vector2(-1000,-1000)
+	return cam.unproject_position(v)
+func unit_xy(a):return screen(world.at(location(a))+Vector3.UP*2.4)
+func city_xy(c):return screen(world.place(c.p)+Vector3.UP*(6.4 if c.type=="city" else 4.6))
+func hit(pos):
+	var ray=cam.project_ray_normal(pos)
+	if ray.y>=-.01:return -1
+	var origin=cam.project_ray_origin(pos)
+	var p=origin-ray*(origin.y/ray.y)
+	for j in 3:
+		var alt=world.ground(Vector2(p.x,p.z))
+		p=origin+ray*((alt-origin.y)/ray.y)
+	var v=Vector2(p.x,p.z)
+	var n=sim.nearest(v)
+	return n if sim.point(n).distance_to(v)<12 else -1
+func pick(pos):
+	for idx in labels.keys():
+		if labels[idx].has_point(pos):return idx
+	var best=clampf(1000/distance,15,62)
+	var id=-1
+	for a in sim.armies.values():
+		var d=unit_xy(a).distance_to(pos)
+		if d<best:
+			id=a.id
+			best=d
+	if id>=0:return id
+	var cell=hit(pos)
+	if cell in sim.cities:return 1000+cell
+	if cell in sim.state.buildings:return 2000+cell
+	return -1
+func open_city(k):
+	city_id=k
+	panel="城池"
+	draft=[]
+	troops=mini(1000,sim.cities[k].guard)
+	unit_type=0
+	chosen=""
+func choose(pos,shift=false,twice=false):
+	var id=pick(pos)
+	if id>=2000:
+		selected_build=id-2000
+		panel="设施"
+	elif id>=1000:open_city(id-1000)
+	elif id>=0:
+		var a=sim.armies[id]
+		if a.side!="wei":
+			office=id
+			page=0
+			panel="军情"
+			return
+		if not shift:selected=[]
+		if id in selected and shift:selected.erase(id)
+		elif id not in selected:selected.append(id)
+		follow=twice
+		if twice:focus=location(a)
+	elif not shift:selected=[]
+func order(pos,shift=false,merge=false):
+	if selected.is_empty():
+		sim.msg("请先左键选择我军")
+		return
+	var id=pick(pos)
+	var p=hit(pos)
+	var mode="行军"
+	var target=-1
+	if id>=2000:p=id-2000
+	elif id>=1000:
+		p=id-1000
+		mode="入城" if not sim.hostile(p) else "攻城"
+	elif id>=0:
+		var b=sim.armies[id]
+		p=b.p
+		target=id
+		mode="追击" if b.side!="wei" else "合并" if merge else "跟随"
+	elif p in sim.cities:mode="入城" if not sim.hostile(p) else "攻城"
+	if p<0:return
+	for k in selected.duplicate():
+		if k!=target and k in sim.armies:sim.command(sim.armies[k],p,shift,mode,target)
+func zoom_in(factor):
+	zoom=clampf(zoom*factor,12,422)
+func slide(v):
+	follow=false
+	focus+=v.rotated(-yaw)
+func _input(e):
+	if demo>=0:return
+	if e is InputEventMouse:mouse=e.position
+	if e is InputEventKey and e.pressed and not e.echo:
+		if sim.event:return
+		if e.keycode==KEY_ESCAPE:
+			if panel!="":panel=""
+			elif hidden:hidden=false
+			else:selected=[]
+			return
+		if panel!="" or sim.event:return
+		match e.keycode:
+			KEY_SPACE:pause=not pause
+			KEY_1:speed=1;pause=false
+			KEY_2:speed=2;pause=false
+			KEY_4:speed=4;pause=false
+			KEY_F1:panel="帮助"
+			KEY_F5:action("保存")
+			KEY_F9:action("读取")
+			KEY_H:hidden=not hidden
+			KEY_S:action("停止")
+			KEY_TAB:page=0;panel="武将"
+			KEY_F:focus=Vector2(275,125);zoom=52;follow=false
+			KEY_HOME:focus=sim.point(sim.home());zoom=52;follow=false
+			KEY_M:action("全图")
+			KEY_R:panel="重开"
+	if e is InputEventMouseMotion and middle and panel=="" and not sim.event:
+		if e.shift_pressed:
+			yaw-=e.relative.x*.006
+			pitch=clampf(pitch+e.relative.y*.004,.34,1.5)
+		else:slide(-e.relative*distance*.0012)
+	if not e is InputEventMouseButton:return
+	if e.button_index==MOUSE_BUTTON_MIDDLE:
+		middle=e.pressed
+		return
+	if not e.pressed:
+		if e.button_index==MOUSE_BUTTON_LEFT and drag!=null:
+			if panel=="" and not sim.event and not sim.state.ends:
+				if drag.distance_to(mouse)>8:
+					var r=Rect2(drag,mouse-drag).abs()
+					if not e.shift_pressed:selected=[]
+					for a in sim.armies.values():
+						if a.side=="wei" and a.id not in selected and r.has_point(unit_xy(a)):selected.append(a.id)
+				else:choose(mouse,e.shift_pressed)
+			drag=null
+		return
+	if e.button_index==MOUSE_BUTTON_LEFT:
+		for btn in hud.buttons:
+			if btn[0].has_point(mouse):
+				action(btn[1])
+				return
+	if panel!="" or sim.event or sim.state.ends!="":return
+	if not hidden and hud.mapbox.has_point(mouse):
+		var pos=(mouse-hud.mapbox.position)/hud.mapbox.size*Vector2(388,253)-Vector2(8,9)
+		if e.button_index==MOUSE_BUTTON_LEFT:focus=pos;follow=false
+		elif e.button_index==MOUSE_BUTTON_RIGHT:
+			for k in selected:
+				if k in sim.armies:sim.command(sim.armies[k],sim.nearest(pos),e.shift_pressed)
+		return
+	if not hidden and (mouse.y<64 or mouse.y>668):return
+	match e.button_index:
+		MOUSE_BUTTON_WHEEL_UP:zoom_in(.83)
+		MOUSE_BUTTON_WHEEL_DOWN:zoom_in(1.21)
+		MOUSE_BUTTON_LEFT:
+			if e.double_click:choose(mouse,false,true)
+			else:drag=mouse
+		MOUSE_BUTTON_RIGHT:order(mouse,e.shift_pressed,e.ctrl_pressed)
+func action(key):
+	if sim.event:
+		match key:
+			"撤退":sim.retreat()
+			"自动战斗":sim.resolve()
+			"返回地图":
+				if sim.event.kind=="战报":sim.event={}
+		return
+	var c=sim.cities.get(city_id)
+	if key=="上一页":page=maxi(page-1,0);return
+	if key=="下一页":page+=1;return
+	if key=="武将":page=0
+	if key.begins_with("敌情/"):
+		office=int(key.substr(3))
+		panel="军情"
+		return
+	if key.begins_with("将/"):
+		var n=key.substr(2)
+		chosen=n
+		if panel=="出征":
+			if n in draft:draft.erase(n)
+			elif draft.size()<3:draft.append(n)
+			else:sim.msg("每支队伍最多三名主将")
+		return
+	if key.begins_with("队/"):
+		selected=[int(key.substr(2))]
+		focus=location(sim.armies[selected[0]])
+		follow=true
+		return
+	match key:
+		"暂停":pause=not pause
+		"1×","2×","4×":speed=int(key[0]);pause=false
+		"关闭":panel=""
+		"重开","帮助","军报","武将","设施","建设","出征","城池","编制":panel=key
+		"重新出征":
+			sim.reset()
+			selected=[0]
+			panel=""
+			pause=false
+			focus=Vector2(136,22)
+			zoom=61
+			yaw=3.4
+			pitch=.84
+			follow=false
+		"全图":focus=Vector2(184,135);zoom=422;yaw=0;pitch=1.5;follow=false
+		"汉中":panel="";focus=sim.point(sim.home());zoom=52;pitch=.84;yaw=3.4;follow=false
+		"保存":sim.msg("已保存当前战役" if sim.save_game() else "无法写入存档")
+		"读取":
+			if sim.load_game():
+				panel=""
+				selected=[]
+				sim.msg("已恢复战役")
+			else:sim.msg("没有可用存档")
+		"驻扎","停止","入城":
+			for k in selected.duplicate():
+				if not k in sim.armies:continue
+				var a=sim.armies[k]
+				if a.retreat or a.voyage:continue
+				if key=="入城":
+					var best=INF
+					var dest=-1
+					for town in sim.cities.values():
+						if town.side!="wei":continue
+						var path=sim.path(a.p,town.p)
+						if (path or a.p==town.p) and path.size()<best:best=path.size();dest=town.p
+					if dest>=0:sim.command(a,dest,false,"入城")
+					else:sim.msg("没有可达的己方城市")
+				else:
+					sim.stop(a)
+					if key=="驻扎":a.camp=true;a.mode="扎营"
+		"造船","启航":
+			if sim.port_action(c,key,selected) and key=="启航":
+				panel=""
+				follow=true
+		"任命":
+			if chosen in c.pool:c.gov=chosen;sim.msg(chosen+"出任太守")
+			else:sim.msg("请先点击一名城内武将")
+		"减兵":troops=maxi(100,troops-100)
+		"加兵":troops=mini(c.guard,troops+100)
+		"全军":troops=c.guard
+		"兵种":unit_type=(unit_type+1)%3
+		"确认出征":
+			var uid=sim.dispatch(c,draft,troops,kinds[unit_type])
+			if uid>=0:
+				selected=[uid]
+				focus=location(sim.armies[uid])
+				panel=""
+				follow=false
+		"利用":
+			var a=sim.armies.get(selected.front()) if selected else null
+			if a==null or a.p!=selected_build:sim.msg("请先派队伍到此处");return
+			var type=sim.state.buildings[a.p]
+			if sim.state.get("used"+str(a.p),-1)==sim.state.day:sim.msg("今日已使用");return
+			match type:
+				"农田":a.grain+=300
+				"市集","矿场":sim.state.gold+=240
+				"兵营":
+					if not sim.pay(140):return
+					a.men+=200
+				"营寨":a.morale=100
+				"烽火台":
+					for unit in sim.armies.values():
+						if unit.side!="wei":sim.msg("%s部在 %d 列 %d 行，兵力 %d"%[unit.names[0],unit.p%sim.w+1,int(unit.p/sim.w)+1,unit.men])
+					panel="军报"
+					return
+				_:return
+			sim.state["used"+str(a.p)]=sim.state.day
+			sim.msg(type+"已完成补给")
+		_:
+			if c:sim.manage(c,key)
+func _process(dt):
+	if tests:return
+	t+=dt
+	sim.timer=maxf(0,sim.timer-dt)
+	if demo>=0:
+		demo_clock+=dt
+		if preview or demo_clock>=.10:
+			demo_clock=0
+			replay()
+	if panel=="" and not sim.event and not sim.state.ends:
+		if not pause and demo<0:sim.run(minf(.2,dt)*speed)
+		if not middle and demo<0 and drag==null:
+			var v=Input.get_vector("ui_left","ui_right","ui_up","ui_down")
+			if get_window().has_focus() and mouse.x>0 and mouse.y>0 and mouse.x<1440 and mouse.y<810:
+				v+=Vector2(int(mouse.x>1434)-int(mouse.x<6),int(mouse.y>804)-int(mouse.y<6))
+			if v.length()>0:slide(v.normalized()*distance*.79*dt)
+			yaw+=(int(Input.is_key_pressed(KEY_E))-int(Input.is_key_pressed(KEY_Q)))*dt*1.72
+			pitch=clampf(pitch+(int(Input.is_key_pressed(KEY_W))-int(Input.is_key_pressed(KEY_D)))*dt,.34,1.5)
+	hover=pick(mouse) if not panel and not sim.event and mouse.y>64 and mouse.y<651 else -1
+	camera(.1 if demo>=0 else dt)
+	world.update(t,cam.position)
+	hud.queue_redraw()
+func replay():
+	var f=demo
+	t=f*.10
+	if f==0:
+		sim.rng.seed=2
+		sim.timer=0
+	if f==10:open_city(sim.home())
+	if f==16:action("征兵")
+	if f==23:action("招募")
+	if f==30:action("建设")
+	if f==36:action("市集")
+	if f==44:action("出征")
+	if f==49:action("将/陈泰")
+	if f==52:action("将/邓艾")
+	if f==55:action("兵种")
+	if f==58:action("兵种")
+	if f==65:action("确认出征")
+	if f==70:
+		sim.command(sim.armies[4],sim.idx([7,1]))
+		zoom=31
+		follow=true
+	if f>=70 and f<95:
+		if not sim.event:sim.run(.1)
+		yaw+=.017
+	if f==95:
+		if sim.event:sim.retreat()
+		follow=false
+		focus=Vector2(140,23)
+		zoom=53
+		yaw=3.3
+		selected=[0]
+	if f==103:
+		sim.command(sim.armies[0],sim.armies[2].p)
+		sim.run(.01)
+	if f==119:action("自动战斗")
+	if f==139:
+		action("返回地图")
+		focus=Vector2(276,125)
+		zoom=46
+		pitch=.58
+		yaw=1.3
+		smooth=focus
+		distance=zoom
+	if f>=139 and f<165:yaw+=.018
+	if f==165:action("全图")
+	if f>=187:
+		demo=-1
+		return
+	demo+=1
+func record():
+	if demo<=0:return
+	var img=get_viewport().get_texture().get_image()
+	print("M25FRAME|",demo,"|",Marshalls.raw_to_base64(img.save_jpg_to_buffer(.9)))
+
+func selftest():
+	preload("res://game/test.gd").new().run(self)
+	await preload("res://game/controls_test.gd").new().run(self)
+	get_tree().quit()

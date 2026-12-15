@@ -1,0 +1,262 @@
+extends Node3D
+var sim
+var height=FileAccess.get_file_as_bytes("res://data/height.bin").to_float32_array()
+var sun=DirectionalLight3D.new()
+var env=Environment.new()
+var towns=Node3D.new()
+var moving=Node3D.new()
+var mounts={}
+var vessels={}
+var batches={}
+var rng=RandomNumberGenerator.new()
+var rev=-1
+var life=preload("res://game/life.gd").new()
+var weather
+var hulls=[]
+var wind
+func ground(p):
+	var v=(p*(82.0/18)+Vector2(67,67))/5
+	v=v.clamp(Vector2.ZERO,Vector2(379,255))
+	var x=clampi(int(v.x),0,378)
+	var y=clampi(int(v.y),0,254)
+	var a=x+y*380
+	return lerpf(lerpf(height[a],height[a+1],v.x-x),lerpf(height[a+380],height[a+381],v.x-x),v.y-y)*.21951
+func at(p):
+	return Vector3(p.x,ground(p),p.y)
+func place(i):return at(sim.point(i))
+func land():
+	var arrays=[]
+	arrays.resize(Mesh.ARRAY_MAX)
+	var vertices=PackedVector3Array()
+	var uvs=PackedVector2Array()
+	var indices=PackedInt32Array()
+	var normals=PackedVector3Array()
+	for j in 256:
+		for i in 380:
+			var k=j*380+i
+			var p=(Vector2(i,j)*5-Vector2(67,67))*.2195122
+			vertices.push_back(Vector3(p.x,height[k]*.21951,p.y))
+			uvs.push_back(Vector2(i/380.,j/256.))
+			normals.push_back(Vector3(height[maxi(k-1,0)]-height[mini(k+1,height.size()-1)],10,height[maxi(k-380,0)]-height[mini(k+380,height.size()-1)]).normalized())
+			if i<379 and j<255:indices.append_array([k,k+1,k+380,k+1,k+381,k+380])
+	arrays[Mesh.ARRAY_VERTEX]=vertices
+	arrays[Mesh.ARRAY_NORMAL]=normals
+	arrays[Mesh.ARRAY_TEX_UV]=uvs
+	arrays[Mesh.ARRAY_INDEX]=indices
+	var mesh=ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+	var node=MeshInstance3D.new()
+	node.mesh=mesh
+	var mat=StandardMaterial3D.new()
+	mat.albedo_texture=load("res://art/basin.jpg")
+	mat.cull_mode=BaseMaterial3D.CULL_DISABLED
+	node.material_override=mat
+	add_child(node)
+	var water=MeshInstance3D.new()
+	var plane=PlaneMesh.new()
+	plane.size=Vector2(157,34)
+	plane.subdivide_depth=65
+	plane.subdivide_width=170
+	water.mesh=plane
+	water.position=Vector3(308,-.09,124.7)
+	var m=ShaderMaterial.new()
+	m.shader=load("res://game/water.gdshader")
+	water.material_override=m
+	add_child(water)
+func part(p,size,col,kind="box",rot=0.0):
+	var key=[col,kind]
+	if not batches.has(key):batches[key]=[]
+	batches[key].append(Transform3D(Basis(Vector3.UP,rot).scaled_local(size),p))
+func flush(parent):
+	for k in batches:
+		var mesh
+		if k[1]=="box":mesh=BoxMesh.new()
+		elif k[1]=="stone":
+			mesh=SphereMesh.new()
+			mesh.radial_segments=7
+			mesh.rings=3
+			mesh.height=1
+		else:
+			mesh=CylinderMesh.new()
+			mesh.height=1
+			mesh.top_radius=.018 if k[1]=="leaf" else .42
+			mesh.radial_segments=19 if k[1]=="leaf" else 8
+		var mat
+		if k[1]=="leaf":
+			mat=ShaderMaterial.new()
+			mat.shader=load("res://game/wind.gdshader")
+			mat.set_shader_parameter("tint",Color(k[0]))
+		else:
+			mat=StandardMaterial3D.new()
+			mat.albedo_color=Color(k[0])
+		mesh.material=mat
+		var mm=MultiMesh.new()
+		mm.transform_format=MultiMesh.TRANSFORM_3D
+		mm.mesh=mesh
+		mm.instance_count=batches[k].size()
+		for j in mm.instance_count:mm.set_instance_transform(j,batches[k][j])
+		var mi=MultiMeshInstance3D.new()
+		mi.multimesh=mm
+		parent.add_child(mi)
+	batches.clear()
+func forests():
+	rng.seed=319
+	for i in sim.cells.size():
+		var t=sim.cells[i]
+		if t=="~":continue
+		var a=sim.point(i)
+		if t=="t":
+			for j in 11:
+				var loc=a+Vector2(-6+j*.57,4.2)
+				part(at(loc)+Vector3.UP*.13,Vector3(.46,.23,4.6),"c69c41" if j%3 else "9c8a39")
+		for j in (41 if t in ["F","f"] else 15 if t=="m" else 6):
+			var b=a+Vector2(rng.randf_range(-8,8),rng.randf_range(-7.7,7.7))
+			var p=at(b)
+			if p.y<.08 or (sim.legal(i) and b.distance_to(a)<6.5) or (i in sim.cities and b.distance_to(a)<8):continue
+			var road=false
+			for other in sim.links[i]:
+				if sim.roads.has(sim.edge(i,other)) and Geometry2D.get_closest_point_to_segment(b,a,sim.point(other)).distance_to(b)<2.4:road=true
+			if road:continue
+			var f=rng.randf_range(.65,1.35)
+			if p.y>6 or j%11==0:
+				part(p,Vector3(2.7,1.33,2.1)*f,["888371","756b59","a39a80"][j%3],"stone",j)
+				continue
+			part(p+Vector3.UP*.97*f,Vector3(.25,2.43,.25)*f,"58402d","trunk")
+			for u in 4:
+				var w=2.54-u*.39
+				part(p+Vector3.UP*(1.52+.56*u)*f,Vector3(w,2.24-u*.16,w)*f,["1f4a33","305b34","466c36","5c7a3b","92843b"][(i+j+0)%5],"leaf",j+u)
+	flush(self)
+func house(p,s,stories,side):
+	var tint=sim.map.strategy.factions.get(side,"#897352")
+	for i in stories:
+		var a=p+Vector3.UP*i*1.72*s
+		part(a+Vector3.UP*.77*s,Vector3(3,1.55,2.05)*s,"b2482c")
+		for z in [-1,1]:
+			for x in 5:part(a+Vector3((x-2)*.612,.88,z*1.045)*s,Vector3(.4,.91,.075)*s,"f4c684" if x%2 else "392720")
+		for k in 6:
+			part(a+Vector3.UP*(1.56+k*.137)*s,Vector3(4.58-k*.413,.18,3.28-k*.54)*s,"be8a43" if k==0 else "354451")
+		for x in [-1,1]:
+			for z in [-1,1]:part(a+Vector3(x*2.13,1.8,z*1.44)*s,Vector3(.29,.46,.29)*s,"c8a054")
+		for d in [-1,1]:
+			part(a+Vector3(d*1.38,2.49,0)*s,Vector3(.38,.44,.22)*s,"d7a64b")
+		part(a+Vector3.UP*2.4*s,Vector3(2.96,.12,.25)*s,"e3ae57")
+	part(p+Vector3(1.42,1.5,1.24)*s,Vector3(.09,3,.09)*s,"513320")
+	part(p+Vector3(1.89,2.53,1.24)*s,Vector3(.91,.83,.11)*s,tint)
+func build_city(c):
+	var p=place(c.p)
+	var r=2.9+c.level*.63
+	if c.type=="port":
+		for i in 13:part(p+Vector3(0,.25,i*.43),Vector3(5,.5,.39),"926440")
+		house(p,1,1,c.side)
+	else:
+		for d in [-1,1]:
+			var h=1.8+c.level*.3
+			for z in [-1,1]:
+				part(p+Vector3(d*(r*.5+.58),h*.5-.52,z*r),Vector3(r-1,h+1,.81),"918774")
+				for k in 6:part(p+Vector3(d*(1.35+k*(r-1.4)/5),h+.21,z*r),Vector3(.38,.56,.71),"b4a489")
+			part(p+Vector3(d*r,h*.5-.53,0),Vector3(.78,h+1,r*2),"827969")
+			part(p+Vector3(0,h-.28,r*d),Vector3(2.58,.68,1),"ac9873")
+			house(p+Vector3(0,h,r*d),.69,1,c.side)
+			if c.level>=3:
+				for z in [-1,1]:house(p+Vector3(d*r,h,z*r),.58,1,c.side)
+		house(p+Vector3.UP*.06,1.09+c.level*.14,1+int(c.level/2),c.side)
+		for j in c.level*2:
+			var offset=Vector2(1,0).rotated(j*2.4)*(r+1.4)
+			house(at(sim.point(c.p)+offset),.44,1,c.side)
+	for j in c.built.size():
+		var q=sim.point(c.p)+Vector2(1,0).rotated(j*1.04)*(r+2.5)
+		facility(at(q),c.built[j])
+func facility(p,t):
+	match t:
+		"桥梁":
+			for i in 24:
+				var v=Vector3(p.x,-.15+sin(PI*i/23)*.84,p.z+(i-12)*1.12)
+				part(v,Vector3(3,.46,1.09),"ab7548")
+				for s in [-1,1]:part(v+Vector3(1.46*s,.42,0),Vector3(.12,.82,1.14),"703c26")
+		"矿场":
+			for j in 6:part(p+Vector3(cos(j),.45,sin(j)),Vector3(2,2+cos(j),2),"777066","stone")
+		"农田":
+			for j in 10:part(p+Vector3(j*.42-2,.17,0),Vector3(.33,.33,4),"d5ad51")
+		"烽火台":
+			part(p+Vector3.UP*2,Vector3(1.53,4,1.53),"736653")
+			house(p+Vector3.UP*4,.61,1,"wei")
+		_:
+			house(p,.8,1,"wei")
+			if t=="兵营" or t=="营寨":house(p+Vector3(2,0,2),.55,1,"wei")
+func rebuild():
+	for n in towns.get_children():n.free()
+	for c in sim.cities.values():build_city(c)
+	for i in sim.state.buildings:facility(place(i),sim.state.buildings[i])
+	flush(towns)
+	rev=sim.revision
+func build(s):
+	sim=s
+	add_child(towns)
+	add_child(moving)
+	land()
+	forests()
+	rebuild()
+	add_child(sun)
+	sun.rotation_degrees=Vector3(-54,-38,0)
+	sun.light_color=Color("ffe5bb")
+	sun.shadow_enabled=true
+	sun.directional_shadow_max_distance=123
+	var we=WorldEnvironment.new()
+	we.environment=env
+	env.background_mode=Environment.BG_COLOR
+	env.background_color=Color("b9ced5")
+	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color=Color("d9ebff")
+	env.ambient_light_energy=.68
+	env.fog_enabled=true
+	env.fog_light_color=Color("c1d6df")
+	env.fog_density=.0021
+	add_child(we)
+	add_child(life)
+	life.start(self)
+func update(t,eye):
+	if rev!=sim.revision:rebuild()
+	var light=sin((sim.state.day+sim.state.clock/sim.cfg.initial.daySeconds)*.785+1.2)
+	life.step(t)
+	sun.light_color=Color("9caede").lerp(Color("ffefd1"),(light+1)*.5)
+	sun.light_energy=.33+light*.235
+	sun.rotation_degrees.x=-39-light*18
+	env.ambient_light_energy=.32+light*.055
+	env.fog_density=(.005 if sim.state.weather=="雾" else .0017)*minf(1,70/maxf(eye.y,1))
+	for uid in mounts.keys():
+		if not sim.armies.has(uid) or mounts[uid].get_meta("group")!=sim.armies[uid].names:
+			mounts[uid].free()
+			mounts.erase(uid)
+	for uid in vessels.keys():
+		if not sim.armies.has(uid) or sim.armies[uid].port<0:
+			vessels[uid].free()
+			vessels.erase(uid)
+	for a in sim.armies.values():
+		if a.port>=0:
+			if not vessels.has(a.id):
+				var ship=life.ships[0].duplicate()
+				moving.add_child(ship)
+				vessels[a.id]=ship
+				ship.scale=Vector3.ONE*1.42
+			vessels[a.id].position=Vector3(a.pos.x,maxf(.31,ground(a.pos)+.1),a.pos.y)
+			vessels[a.id].rotation.y=atan2(a.dir.x,a.dir.y)
+		if not mounts.has(a.id):
+			var root=Node3D.new()
+			moving.add_child(root)
+			root.set_meta("group",a.names.duplicate())
+			mounts[a.id]=root
+			for j in a.names.size():
+				var m=preload("res://game/mount.gd").new()
+				root.add_child(m)
+				m.build(a.names[j],a.side,j==0)
+				m.position=Vector3([0,-1.94,1.94][j],0,0 if j==0 else -1.47)
+		var node=mounts[a.id]
+		node.position=at(get_parent().location(a))
+		node.scale=Vector3.ONE*clampf(get_parent().distance/51,1,2.05)
+		node.rotation.y=atan2(a.dir.x,a.dir.y)
+		node.visible=a.port<0 and eye.distance_to(node.position)<480
+		if node.visible:
+			for mount in node.get_children():
+				var p=mount.global_position
+				mount.position.y=ground(Vector2(p.x,p.z))-node.position.y
+				mount.animate(t,not a.path.is_empty() and not get_parent().pause and not sim.event and not get_parent().panel)

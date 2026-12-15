@@ -1,34 +1,31 @@
-# 三国乱世 M2.1
+# 三国乱世 · 剑门入蜀 M2.5
 
-Windows x64 原生三维战场原型。操作见试玩说明。战役逻辑与视图分离，Linux 回放通过 EGL 调用同一套 C 渲染代码，Windows 使用 WGL。
-
-- data/bashu.json 与 data/scenario.json 控制巴蜀地图、道路、阵营和战役数值。修改后需要重建。地图固定为本关尺寸，东部河道的曲线在 tools/land.py 中，水面范围在 src/world.h 中。河道改线时二者需要与 JSON 水格同步。
-- tools/art.cjs、world.js 生成格点和单位数据、字库。tools/make.cjs 只提取界面肖像。tools/land.py 生成地形采样和颜色纹理。
-- src/game.c 处理选队、指令、寻路与回合。src/space.h 处理相机、坐标、点选和 OpenGL 批量绘制。src/models.h 生成主将、战马、披风和旗帜。src/world.h 生成城关、树冠风动、草、水面和路径。模型通过程序生成，无需 FBX 文件。
-- src/win.h 创建原生窗口、WGL 上下文并处理输入、存档。src/demo.h 含选择、攻击、夺关、通关断言和脚本回放。
-
-- src/contact.h 处理遭遇、撤退和随机战斗。src/panel.h 绘制选择面板和战报。
-
-## 构建与回放
-
-Linux x86-64，GCC 14、GNU binutils 2.44（含 i386pep）、libLLVM.so.19.1、Node.js 和 Noto CJK 简体字体、Python 3、Mesa GL/EGL、ImageMagick、FFmpeg 与 libx264。在源码根目录执行
-
-```sh
-npm install --no-save @napi-rs/canvas@0.1.100
-python3 -m pip install numpy scipy pillow
-python3 tools/build.py
-bash tools/test.sh
-bash tools/demo.sh
-```
-
-输出 out/SanGuo-M2.1.exe 和 out/M2.1-30.mp4。交叉构建通过 MS ABI 和 LLVM COFF 汇编器生成 PE，构建时生成的导入库只用于链接。回放按脚本驱动，采样率与实际帧率无关。当前未验证 Windows 显卡、窗口输入和本地存档。
-
-
-## 项目文档
+Godot 4.7.2 单机三维即时策略原型，使用 OpenGL 兼容渲染。当前可玩剧本为巴蜀。点击汉中管理城市，调集武将出征，夺取剑门关、梓潼和成都。
 
 - [试玩操作](试玩说明.txt)
-- [M2.1 主将与遭遇战](docs/M2.1-主将与遭遇战.md)
-- [三国乱世单机策略游戏策划案 V0.1](docs/三国乱世_单机策略游戏策划案_V0.1.md)
-- [三国乱世单机策略游戏策划案 V0.2](docs/三国乱世_单机策略游戏策划案_V0.2.md)
+- [城市、部队、战斗与渡运规则](docs/M2.5-主地图.md)
+- [M2.1 历史规则](docs/M2.1-主将与遭遇战.md)
+- [策划案 V0.1](docs/三国乱世_单机策略游戏策划案_V0.1.md)
+- [策划案 V0.2](docs/三国乱世_单机策略游戏策划案_V0.2.md)
 
-策划案记录目标设计，当前实现范围以 M2.1 试玩说明为准。
+## 运行与构建
+
+使用 Godot 4.7.2 导入项目根目录，按 F5 即可运行。Windows 独立导出需要安装同版本 Windows x86_64 模板。使用编辑器的 Win64 预设或在 Linux 上执行下列命令。构建和测试无需外部素材下载。
+
+```sh
+bash tools/build25.sh
+```
+
+输出为 build/SanGuo-M2.5.exe。脚本在导出前运行回归测试。单独运行测试可执行 godot --headless -- --test，演示可执行 godot -- --demo。Preview 预设只用于渲染验证。发布包为 Windows x64，包含 Godot、字体和第三方许可信息。
+
+## 工程结构
+
+- game/campaign.gd 管理时间、寻路、城市、武将、遭遇及独立存档。
+- game/main.gd 与 game/hud.gd 管理输入、镜头、界面与回放。
+- game/valley.gd、life.gd、mount.gd 和着色器负责地形、实例化建筑、环境及骨骼动画。
+- data/bashu.json 为共用区域地图。data/campaign.json 为 M2.5 兵力、武将、设施和经济配置。调整地貌后以 Python 3、NumPy、SciPy 和 Pillow 运行 python tools/terrain.py 重建高度与底图。目前曲线河道及地形尺寸针对巴蜀区域。增加新字时，使用 FontTools 执行 python tools/font.py /path/to/NotoSerifCJK-Regular.ttc，重新生成简体中文字体子集。
+- 早期的 src/、data/scenario.json 和 tools/build.py 保留给 M2.1 回溯，不参与当前游戏构建。M2.5 存档独立。
+
+## 素材与许可
+
+art/faces.png 为原项目武将肖像，art/text.otf 是 Noto Serif CJK SC 的字形子集，见 art/OFL.txt。Godot 引擎及依赖许可见 art/Godot-LICENSE.txt 和 art/Godot-COPYRIGHT.txt。

@@ -5,3 +5,5 @@ __pycache__/
 *.exe
 *.mp4
 *.zip
+/.godot/
+/build/
