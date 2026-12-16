@@ -109,6 +109,7 @@ func setup(s,trial):
 		gap=6.5
 		gate_max=550.+(500. if trial else 9.*s.cities[s.event.p].wall)
 		gate=gate_max
+		for id in [-3,-2,-1,1,2,3]:walls[id]=gate_max*2.
 	for group in groups:
 		var side=group.side
 		var dir=1-2*side
@@ -248,7 +249,7 @@ func command(group,mode,dest=Vector2.ZERO,foe=-1,append=false):
 		var u=squad[i]
 		var point=dest+row*(floori(float(i)/rows)-(cols-1)*.5)*1.62+axis*(i%rows-(rows-1)*.5)*1.85
 		var order=[mode,constrain(point),foe]
-		if append and u.mode in ["move","attack","focus","patrol"]:
+		if append and u.mode in ["move","attack","focus","patrol","bombard"]:
 			if u.orders.size()<24:u.orders.append(order)
 		else:
 			u.orders.clear()
@@ -258,14 +259,68 @@ func next(u):
 	else:assign(u,["hunt" if (u.side or u.allied) else "guard",u.p,-1])
 func divided(a,b):
 	return (a.x-barrier)*(b.x-barrier)<=0.
+# 0 is the gate. Signed indices run out from the gate along either wing.
+const SPAN=14.5
+var walls={}
+func section(y):
+	return 0 if absf(y)<=gap else int(signf(y))*mini(3,ceili((absf(y)-gap)/SPAN))
+func middle(id):
+	return 0. if not id else signf(id)*(gap+(absi(id)-.5)*SPAN)
+func structure(id):
+	return Vector2(barrier,middle(id))
+func health(id):
+	return gate if not id else walls[id]
+func structure_name(id):
+	if not id:return "城门"
+	return ("北墙" if id<0 else "南墙")+str(absi(id))
+func bombard(group,id,append=false):
+	if not siege or defending or (id and not walls.has(id)) or health(id)<=0:return false
+	var sent=false
+	for u in group:
+		if u.branch!=6 or u.side or u.allied or not u.active or u.hp<=0:continue
+		var order=["bombard",structure(id),id]
+		if append and u.mode in ["move","attack","focus","patrol","bombard"]:
+			if u.orders.size()>=24:continue
+			u.orders.append(order)
+		else:
+			u.orders.clear()
+			assign(u,order)
+		sent=true
+	return sent
+func launch(u,id):
+	u.reload=2.4
+	u.swing=.39
+	var dest=structure(id)
+	var duration=maxf(.24,u.p.distance_to(dest)/15.)
+	missiles.append([u.p,-1,duration,duration,u.power*7.,true,id])
+func impact(id,damage):
+	if health(id)<=0:return
+	var hp=maxf(0.,health(id)-damage)
+	if id:walls[id]=hp
+	else:gate=hp
+	var fx=[structure(id),1-wall_team,.85,2.2 if hp else 6.,"破门"]
+	if not hp:fx.append(structure_name(id)+"已破")
+	pulses.append(fx)
 func blocked(a,b):
-	return siege and gate>0 and divided(a,b)
+	if not siege or not divided(a,b):return false
+	var t=(barrier-a.x)/(b.x-a.x) if not is_equal_approx(a.x,b.x) else 0.
+	return health(section(lerpf(a.y,b.y,t)))>0
 func lane(p):
-	if siege:return 0.
-	return clampf(roundf(p.y/29.)*29.,-29.,29.)
+	if not siege:return clampf(roundf(p.y/29.)*29.,-29.,29.)
+	var best=0.
+	var dist=absf(p.y) if gate<=0 else INF
+	for id in walls:
+		if walls[id]>0:continue
+		var d=absf(p.y-middle(id))
+		if d<dist:
+			best=middle(id)
+			dist=d
+	return best
+func solid(y):
+	return health(section(y))>0 if siege else absf(y-lane(Vector2(0,y)))>gap
 func constrain(p):
 	p=p.clamp(-LIMIT,LIMIT)
-	if absf(p.x-barrier)<width and (gate>0 or absf(p.y-lane(p))>gap):
+	if absf(p.x-barrier)<width and solid(p.y):
 		p.x=barrier+(-width if p.x<barrier else width)
 	return p
 func route_to(u,to):
@@ -282,10 +337,13 @@ func breach(u):
 	if u.side==wall_team or u.mode=="hold":return true
 	if delta>maxf(width+.85,u.reach+.7):return false
 	u.face=u.p.direction_to(door)
+	if u.branch==6:
+		if u.reload<=0:launch(u,0)
+		return true
 	if u.reload<=0:
 		u.swing=.39
 		u.reload=1.5
-		gate=maxf(0.,gate-u.power*(5. if u.branch==6 else .3 if u.branch==3 else 1.))
+		gate=maxf(0.,gate-u.power*(.3 if u.branch==3 else 1.))
 		pulses.append([door,u.side,.85,1.5,"破门"])
 	return true
 func acquire(u):
@@ -334,6 +392,19 @@ func act(u,dt):
 		if (tick+u.id)%17==0:
 			for k in [3,0,1]:
 				if (u.side or u.allied or u.auto[k]) and talents.cast(self,u,k,true):break
+	if u.mode=="bombard":
+		if health(u.focus)<=0:
+			next(u)
+			return
+		u.face=u.p.direction_to(u.goal)
+		if u.p.distance_to(u.goal)<=u.reach:
+			if u.reload<=0:launch(u,u.focus)
+		elif u.rooted<=0:
+			var move=u.speed*dt
+			u.p=constrain(u.p+u.face*move)
+			u.moving=true
+			u.stride+=move*3.4
+		return
 	if u.mode=="focus":
 		if units[u.focus].hp<=0:next(u)
 		else:u.target=u.focus
@@ -362,8 +433,8 @@ func act(u,dt):
 			return
 	elif u.mode not in ["move","attack","patrol"]:return
 	if u.mode=="hold" or u.rooted>0:return
-	if blocked(u.p,aim) and breach(u):return
-	if divided(u.p,aim) and (lane(u.p)!=lane(aim) or absf(u.p.y-lane(u.p))>gap or absf(aim.y-lane(u.p))>gap or gate>0):aim=route_to(u,aim)
+	if siege and gate>0 and lane(u.p)==0. and divided(u.p,aim) and breach(u):return
+	if divided(u.p,aim) and (lane(u.p)!=lane(aim) or absf(u.p.y-lane(u.p))>gap or absf(aim.y-lane(u.p))>gap or (siege and solid(aim.y))):aim=route_to(u,aim)
 	elif absf(u.p.x-barrier)<width and absf(u.p.y-lane(u.p))<gap and absf(aim.y-lane(u.p))>gap:
 		aim=Vector2(barrier+signf(aim.x-barrier)*(width+.5),lane(u.p))
 	if u.p.distance_to(aim)<.48 and aim==u.goal:
@@ -390,6 +461,10 @@ func step(dt):
 		var shot=missiles[i]
 		shot[2]-=dt
 		if shot[2]<=0:
+			if shot[1]==-1:
+				impact(shot[6],shot[4])
+				missiles.remove_at(i)
+				continue
 			var victim=units[shot[1]]
 			hurt(victim,shot[4])
 			if shot[5]:pulses.append([victim.p,victim.side,.85,2.2,"破门"])

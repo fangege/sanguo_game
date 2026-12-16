@@ -7,6 +7,7 @@ var center=Vector2.ZERO
 var distance=81.
 var battle
 var door
+var segments={}
 func elevation(v):
 	return 0. if battle.siege else .92*sin(v.x*.098)*sin(v.y*.136)*smoothstep(4.,24.,absf(v.x))
 func pt(v,h=0.):return Vector3(v.x,h+elevation(v),v.y)
@@ -209,6 +210,7 @@ func spawn(u):
 	bodies[u.id]=[root,torso,legs,crowd]
 func refresh():
 	if door:door.visible=battle.gate>0
+	for id in segments:segments[id].visible=battle.health(id)>0
 	for u in battle.units:
 		if not u.active:continue
 		if not bodies[u.id]:spawn(u)

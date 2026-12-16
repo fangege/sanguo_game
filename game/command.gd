@@ -24,7 +24,7 @@ const TEAL=Color("69f3cd")
 const FIRE=Color("ff836d")
 const TEXTS={
 "全军":"选中存活的我军  [Tab]",
-"进攻":"左键点地面，沿路主动接敌。点敌军集火  [A]",
+"进攻":"左键点地面，沿路主动接敌。选投石兵可点城门或城墙轰击  [A]",
 "移动":"左键指定目的地，沿途不接战  [M]",
 "坚守":"原地攻击射程内敌人，不追击  [H]",
 "停止":"清除队列，恢复就近自卫  [S]",
@@ -87,7 +87,25 @@ func skill(k):
 	elif not model.talents.cast(model,u,k):notice="范围内无敌军"
 	else:notice=u.hero+" · "+u.labels[k]
 	notice_time=1.6
+func target_wall(pixel):
+	if not model.siege or model.defending or pixel.y<54 or pixel.y>641:return null
+	var ground=field.ground(pixel)
+	if absf(ground.x-model.barrier)>2.9:return null
+	# Aim halfway up the wall so rampart clicks map to the same segment as its base.
+	var ray=field.cam.project_ray_normal(pixel)
+	var y=ground.y+ray.z*2.4/ray.y
+	if absf(y)>model.LIMIT.y+2:return null
+	return model.section(y)
 func give(where,enemy,shift):
+	if pending=="进攻" and model.siege and not model.defending and absf(where.x-model.barrier)<=2.9 and selection.any(func(u):return u.branch==6):
+		var id=model.section(where.y)
+		if model.bombard(selection,id,shift):
+			marker=[model.structure(id),.65,"bombard"]
+			notice="投石兵 · 轰击"+model.structure_name(id)
+		else:notice="目标已破或无法轰击"
+		notice_time=1.5
+		pending=""
+		return
 	var mode="attack" if pending=="进攻" else "patrol" if pending=="巡逻" else "move"
 	if enemy and pending!="移动":mode="focus"
 	if not enemy and model.siege and not model.defending and absf(where.x-model.barrier)<3.5 and absf(where.y)<model.gap+2:
@@ -223,6 +241,10 @@ func input(g,e):
 		return
 	if pointer.y>641 or pointer.y<54:return
 	if right or (left and pending):
+		var id=target_wall(pointer) if pending=="进攻" else null
+		if id!=null and selection.any(func(v):return v.branch==6):
+			give(model.structure(id),null,e.shift_pressed)
+			return
 		var foe=pick(pointer,1)
 		give(foe.p if foe else field.ground(pointer).clamp(-model.LIMIT,model.LIMIT),foe,e.shift_pressed)
 	elif left:
@@ -270,7 +292,7 @@ func draw(h):
 		if u.burn>0:h.draw_circle(pos+Vector2(0,9),4,Color("ff8647"))
 		if u.ward>0 or u.rooted>0:ring(h,u.p,1.3,h.gold if u.ward>0 else Color("aabfff"))
 		if sel or u==hover or u.hero:ring(h,u.p,u.radius+.23,h.gold if hover==u else c,2.2 if sel else 1.)
-		if sel and u.mode in ["move","attack","focus","patrol"] and (paused or selection.size()<6):
+		if sel and u.mode in ["move","attack","focus","patrol","bombard"] and (paused or selection.size()<6):
 			var dest=model.units[u.focus].p if u.mode=="focus" else u.goal
 			h.draw_dashed_line(field.screen(u.p),field.screen(dest),Color(c,.45),1.25,5.)
 			h.draw_circle(field.screen(dest),3,c)
@@ -295,10 +317,11 @@ func draw(h):
 			h.draw_arc(a,1360./field.distance,ang-.88,ang+.88,9,Color(h.gold,u.swing*2),2.,true)
 	for m in model.missiles:
 		var k=1.-m[2]/m[3]
-		var dest=model.units[m[1]].p
-		var pos=field.screen(m[0].lerp(dest,k),1.35+6*k*(1.-k))
+		var dest=model.structure(m[6]) if m[1]==-1 else model.units[m[1]].p
+		var arc=24. if m[1]==-1 else 6.
+		var pos=field.screen(m[0].lerp(dest,k),1.35+arc*k*(1.-k))
 		var t=maxf(0.,k-.15)
-		var prev=field.screen(m[0].lerp(dest,t),1.35+6*t*(1.-t))
+		var prev=field.screen(m[0].lerp(dest,t),1.35+arc*t*(1.-t))
 		h.draw_line(prev,pos,Color(h.gold,.55),2. if m[5] else 1.,true)
 		if m[5]:
 			h.draw_circle(pos,6.,Color("f3944044"))
@@ -318,10 +341,19 @@ func draw(h):
 				var point=pulse[0]+Vector2.RIGHT.rotated(j*TAU/12.)*radius
 				h.draw_line(field.screen(point),field.screen(point,2.*pulse[2]),Color(tint,pulse[2]),2.5)
 	if model.siege:
-		var door=field.screen(Vector2(model.barrier,0),6)
-		h.box(door.x-64,door.y-26,128,28,h.ink)
-		h.center(door.x,door.y-25,"城门 %d"%ceili(model.gate) if model.gate>0 else "城门已破",15,h.gold)
-		h.gauge(door.x-57,door.y-5,114,5,model.gate,model.gate_max,FIRE)
+		var aiming=target_wall(pointer)
+		var shown=[0]
+		for u in selection:
+			if u.mode=="bombard" and u.focus not in shown:shown.append(u.focus)
+		if aiming!=null and aiming not in shown:shown.append(aiming)
+		for id in shown:
+			var door=field.screen(model.structure(id),6)
+			var hp=model.health(id)
+			var limit=model.gate_max*(2 if id else 1)
+			if id==aiming and pending=="进攻":ring(h,model.structure(id),3.,h.gold)
+			h.box(door.x-76,door.y-26,152,28,h.ink)
+			h.center(door.x,door.y-25,model.structure_name(id)+(" %d/%d"%[ceili(hp),int(limit)] if hp>0 else "已破"),14,h.gold)
+			h.gauge(door.x-67,door.y-5,134,5,hp,limit,FIRE)
 	if notice_time>0:h.center(720,569,notice,18,h.gold)
 	if marker:ring(h,marker[0],marker[1]*1.7+.3,TEAL if marker[2]=="move" else FIRE,3.)
 	if drag!=null:
@@ -348,7 +380,7 @@ func draw(h):
 	h.plate(0,641,1440,169)
 	h.box(19,657,196,135,Color("34443c"))
 	for j in range(-50,51):
-		if absf(j-model.lane(Vector2(0,j)))>model.gap or model.gate>0:h.draw_circle(map_dot(Vector2(model.barrier,j)),1.8,h.gold if model.siege else Color("70acc3"))
+		if model.solid(j):h.draw_circle(map_dot(Vector2(model.barrier,j)),1.8,h.gold if model.siege else Color("70acc3"))
 	for u in model.units:
 		if u.active and u.hp>0:h.draw_circle(map_dot(u.p),3.7 if u.hero else 2.,FIRE if u.side else Color("64adff") if u.allied else TEAL)
 	h.draw_rect(Rect2(map_dot(field.ground(Vector2(0,54))),Vector2.ZERO).expand(map_dot(field.ground(Vector2(1440,641)))),h.white,false,1.)
@@ -430,4 +462,4 @@ func draw(h):
 			h.button(745,422,190,"确认离开","确认")
 	elif pending or paused:
 		h.box(430,66,580,40)
-		h.center(720,74,pending+"  ·  左键选择目标，右键取消" if pending else ("守住城门   ·   坚持 4 分钟或歼敌   ·   P 开战" if model.defending else "右键城门攻城   ·   破门后消灭守军   ·   P 开战" if model.siege else "浅滩可过河   ·   按 A 点地面进攻   ·   P 开战") if state=="deploy" else "暂停中  ·  可继续下令，按 P 恢复",17,h.gold)
+		h.center(720,74,"投石兵  ·  左键轰击城门或城墙，右键取消" if pending=="进攻" and model.siege and not model.defending and selection.any(func(u):return u.branch==6) else pending+"  ·  左键选择目标，右键取消" if pending else ("守住城门   ·   坚持 4 分钟或歼敌   ·   P 开战" if model.defending else "投石兵 A 点门或墙   ·   右键攻门   ·   P 开战" if model.siege else "浅滩可过河   ·   按 A 点地面进攻   ·   P 开战") if state=="deploy" else "暂停中  ·  可继续下令，按 P 恢复",17,h.gold)

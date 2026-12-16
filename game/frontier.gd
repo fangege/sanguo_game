@@ -46,17 +46,20 @@ func fort(f):
 	var gate=Form.new()
 	var x=f.battle.barrier
 	for d in [-1,1]:
-		var center=Vector3(x,0,29.*d)
-		wall.block(center+Vector3.UP*2.32,Vector3(3.,4.64,45),"777361",.984)
-		for j in 8:
-			wall.block(center+Vector3.UP*(.55*j+.37),Vector3(3.04,.065,45),"5b574b")
-		for j in 26:
-			var p=Vector3(x,4.94,d*(7.2+1.72*j))
-			wall.block(p,Vector3(2.91,.65,1.05),"ada389")
-		for z in [9.,30.,49.]:
-			var p=Vector3(x,0,z*d)
-			wall.block(p+Vector3.UP*2.55,Vector3(5.6,5.1,5.1),"8c806a",.9)
-			wall.hall(p+Vector3.UP*5.1,2.25,2.,2,true)
+		for j in range(1,4):
+			var id=d*j
+			var section=Town.new()
+			var center=Vector3(x,0,f.battle.middle(id))
+			var span=f.battle.SPAN
+			section.block(center+Vector3.UP*2.32,Vector3(3.,4.64,span),"777361")
+			for row in 8:
+				section.block(center+Vector3.UP*(.55*row+.37),Vector3(3.04,.065,span),"5b574b")
+			for k in 8:
+				section.block(center+Vector3(0,4.94,(k-3.5)*span/8.),Vector3(2.91,.65,1.05),"ada489")
+			var p=Vector3(x,0,[0.,9.,30.,47.][j]*d)
+			section.block(p+Vector3.UP*2.55,Vector3(5.6,5.1,5.1),"8c806a",.9)
+			section.hall(p+Vector3.UP*5.1,2.25,2.,2,true)
+			f.segments[id]=section.add(f,"masonry",preload("res://game/masonry.gdshader"))
 		for i in 8:
 			gate.block(Vector3(x,2.35,d*(i+.5)*.81),Vector3(.69,4.7,.8),"853923" if i%2 else "742e21")
 			for h in [1.,2.3,3.6]:
