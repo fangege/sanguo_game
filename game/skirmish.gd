@@ -3,6 +3,9 @@ extends RefCounted
 const LIMIT=Vector2(80,50)
 const LABEL=["甲士","弓手","轻骑","主将"]
 class Fighter:
+	var checkpoint=Vector2.INF
+	var yielding=false
+	var passage=INF
 	var ammo=0
 	var branch=0
 	var source=-1
@@ -27,6 +30,7 @@ class Fighter:
 	var reach:float
 	var power:float
 	var reload=0.
+	var casting=0.
 	var swing=0.
 	var flash=0.
 	var moving=false
@@ -231,30 +235,51 @@ func own():
 	return units.filter(func(u):return u.side==0 and not u.allied and u.active and u.hp>0)
 func assign(u,order):
 	u.origin=u.p
+	u.passage=INF
+	u.yielding=false
+	u.checkpoint=Vector2.INF
 	u.mode=order[0]
 	u.goal=order[1]
 	u.focus=order[2]
 	u.target=-1
-func command(group,mode,dest=Vector2.ZERO,foe=-1,append=false):
+const SHAPES=["方阵","横阵","纵队"]
+var formation=0
+func line_rank(u):
+	if u.branch==1:return 0
+	if u.role==0:return 1
+	if u.role==2:return 2
+	if u.hero:return 3
+	return 5 if u.branch==6 else 4
+
+func slots(group,dest,append=false):
 	var squad=group.filter(func(u):return u.hp>0 and u.side==0 and u.active and not u.allied)
-	if not squad:return
+	var plan=[]
+	if not squad:return plan
 	var center=Vector2.ZERO
-	for u in squad:center+=u.p
-	center/=squad.size()
-	var axis=center.direction_to(dest)
+	for u in squad:center+=u.orders.back()[1] if append and u.orders else u.goal if append else u.p
+	var axis=(center/squad.size()).direction_to(dest)
 	if axis.is_zero_approx():axis=Vector2.RIGHT
 	var row=Vector2(-axis.y,axis.x)
-	var cols=ceili(sqrt(squad.size()*1.75))
+	var cols=mini(squad.size(),ceili(sqrt(squad.size()*[1.45,4.2,.32][formation])))
 	var rows=ceili(float(squad.size())/cols)
-	squad.sort_custom(func(a,b):return a.p.dot(row)<b.p.dot(row))
-	for j in range(0,squad.size(),rows):
-		var file=squad.slice(j,j+rows)
-		file.sort_custom(func(a,b):return (0 if a.role==1 else 1 if a.hero else 2)<(0 if b.role==1 else 1 if b.hero else 2))
-		for n in file.size():squad[j+n]=file[n]
-	for i in squad.size():
-		var u=squad[i]
-		var point=dest+row*(floori(float(i)/rows)-(cols-1)*.5)*1.62+axis*(i%rows-(rows-1)*.5)*1.85
-		var order=[mode,constrain(point),foe]
+	# Move the footprint as a whole at the map edge, rather than stacking clamped slots.
+	var extent=row.abs()*(cols-1)*.91+axis.abs()*(rows-1)*1.02
+	dest=dest.clamp(-LIMIT+extent,LIMIT-extent)
+	squad.sort_custom(func(a,b):
+		if line_rank(a)!=line_rank(b):return line_rank(a)<line_rank(b)
+		return a.p.dot(axis)>b.p.dot(axis))
+	for j in rows:
+		var line=squad.slice(j*cols,(j+1)*cols)
+		line.sort_custom(func(a,b):return a.p.dot(row)<b.p.dot(row))
+		for i in line.size():
+			var point=dest+row*(i-(line.size()-1)*.5)*1.82+axis*((rows-1)*.5-j)*2.04
+			plan.append([line[i],constrain(point)])
+	return plan
+
+func command(group,mode,dest=Vector2.ZERO,foe=-1,append=false):
+	for slot in slots(group,dest,append):
+		var u=slot[0]
+		var order=[mode,u.p if mode in ["guard","hold"] else slot[1],foe]
 		if append and u.mode in ["move","attack","focus","patrol","bombard"]:
 			if u.orders.size()<24:u.orders.append(order)
 		else:
@@ -334,14 +359,39 @@ func constrain(p):
 	if absf(p.x-barrier)<width and solid(p.y):
 		p.x=barrier+(-width if p.x<barrier else width)
 	return p
+func best_passage(a,to):
+	var options=[-29.,0.,29.]
+	if siege:
+		options=[]
+		if gate<=0:options.append(0.)
+		for id in walls:
+			if walls[id]<=0:options.append(middle(id))
+	var best=0.
+	var cost=INF
+	for y in options:
+		var entry=Vector2(barrier+signf(a.x-barrier)*width,y)
+		var exit=Vector2(2*barrier-entry.x,y)
+		var length=a.distance_to(entry)+to.distance_to(exit)
+		if length<cost:
+			cost=length
+			best=y
+	return best
+
 func route_to(u,to):
 	var a=u.p
 	var dx=a.x-barrier
-	var y=lane(a)
-	if not divided(a,to) and absf(to.x-barrier)>=width:return to
-	if absf(a.y-y)>gap-.7 and absf(dx)>=width:
-		return Vector2(barrier+signf(dx)*(width+1.),y+clampf(a.y-y,-gap+1.,gap-1.))
-	return Vector2(barrier-signf(dx)*(width+1.),y+clampf(to.y-y,-gap+.9,gap-.9))
+	if absf(dx)<width:
+		u.passage=lane(a)
+	elif is_inf(u.passage) or (tick+u.id)%30==0:
+		u.passage=best_passage(a,to)
+	var y=u.passage
+	var room=gap-u.radius-.32
+	# Preserve separate files inside a ford, even when the destination is far off axis.
+	var offset=clampf((u.id%7-3)*1.31,-room,room)
+	if absf(dx)>=width and absf(a.y-y)>room:
+		return Vector2(barrier+signf(dx)*(width+1.),y+offset)
+	return Vector2(barrier+signf(to.x-barrier)*(width+1.),y+offset)
+
 func breach(u):
 	var door=Vector2(barrier,clampf(u.p.y,-gap+.5,gap-.5))
 	var delta=u.p.distance_to(door)
@@ -385,10 +435,14 @@ func hurt(v,dmg):
 func act(u,dt):
 	u.moving=false
 	if u.hp<=0:
+		u.flash=maxf(0.,u.flash-dt)
+		u.swing=0.
+		u.casting=0.
 		u.fallen+=dt
 		return
 	u.reload-=dt
 	u.flash-=dt
+	u.casting-=dt
 	u.swing-=dt
 	u.buff-=dt
 	u.ward-=dt
@@ -461,11 +515,14 @@ func act(u,dt):
 			return
 	elif u.mode not in ["move","attack","patrol"]:return
 	if u.mode=="hold" or u.rooted>0:return
-	if siege and gate>0 and lane(u.p)==0. and divided(u.p,aim) and breach(u):return
+	if u.mode=="move" and (tick+u.id)%30==0:
+		u.yielding=u.checkpoint.distance_squared_to(u.p)<.36
+		u.checkpoint=u.p
+	if siege and gate>0 and divided(u.p,aim) and lane(u.p)==0. and breach(u):return
 	if divided(u.p,aim) and (lane(u.p)!=lane(aim) or absf(u.p.y-lane(u.p))>gap or absf(aim.y-lane(u.p))>gap or (siege and solid(aim.y))):aim=route_to(u,aim)
 	elif absf(u.p.x-barrier)<width and absf(u.p.y-lane(u.p))<gap and absf(aim.y-lane(u.p))>gap:
 		aim=Vector2(barrier+signf(aim.x-barrier)*(width+.5),lane(u.p))
-	if u.p.distance_to(aim)<.48 and aim==u.goal:
+	if u.p.distance_to(aim)<.65 and aim==u.goal:
 		if u.mode=="patrol" and not u.orders:
 			var start=u.origin
 			u.origin=u.goal
@@ -474,6 +531,7 @@ func act(u,dt):
 		return
 	u.face=u.p.direction_to(aim)
 	var step=u.speed*dt*(1.4 if u.haste>0 else 1.)*(.5 if u.slow>0 else 1.)
+	step=minf(step,u.p.distance_to(aim))
 	u.p=constrain(u.p+u.face*step)
 	u.route+=step
 	u.stride+=step*3.4
@@ -517,10 +575,20 @@ func step(dt):
 				for v in grid[key]:
 					var d=u.p-v.p
 					var r=u.radius+v.radius
+					if u.side==v.side and not (u.yielding or v.yielding) and (u.moving or v.moving) and d.length_squared()<(r+.6)*(r+.6):
+						var closing=(u.face if u.moving else Vector2.ZERO)-(v.face if v.moving else Vector2.ZERO)
+						if d.dot(closing)<-.2:
+							var tangent=Vector2(-closing.y,closing.x).normalized()
+							var side_step=tangent*(.043 if d.dot(tangent)>=0 else -.043)
+							if u.moving:u.p+=side_step
+							if v.moving:v.p-=side_step
+					if u.side==v.side and (u.mode=="move" or v.mode=="move"):r*=.56 if u.yielding or v.yielding else .76
 					if d.length_squared()<r*r:
 						var push=(d.normalized() if d!=Vector2.ZERO else Vector2.RIGHT)*(r-d.length())*.46
-						u.p+=push
-						v.p-=push
+						var share=.5
+						if u.side==v.side and u.moving!=v.moving:share=.6 if u.moving else .4
+						u.p+=push*(2.*share)
+						v.p-=push*(2.-2.*share)
 		if not grid.has(cell):grid[cell]=[]
 		grid[cell].append(u)
 	for u in live:u.p=constrain(u.p)

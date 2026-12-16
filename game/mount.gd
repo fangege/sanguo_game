@@ -21,6 +21,7 @@ const Form=preload("res://game/sculpt.gd")
 const leather="442725"
 const ink="231e21"
 const gold="ecc279"
+var hand
 var seat
 func build(hero,side,chief):
 	add_child(skeleton)
@@ -90,6 +91,10 @@ func build(hero,side,chief):
 		silk(banner,cloth,true)
 	animate(0,false)
 func rider(hero,cloth):
+	var pivot=Vector3(.31,.965,0)
+	hand=joint("Gesture",pivot,seat.bone_idx)
+	var grip=Form.new()
+	grip.frame.origin=-pivot
 	var scholar=hero in ["诸葛亮","庞统","司马懿","郭嘉","荀彧","鲁肃","陆逊","贾诩","徐庶","张昭","法正"]
 	var silver=hero in ["马超","赵云","孙尚香","周瑜","吕布"]
 	var steel="b1c2ce" if silver else "384457" if hero.hash()%2 else "504348"
@@ -107,9 +112,10 @@ func rider(hero,cloth):
 		a.bar(foot+Vector3(0,-.1,.03),foot+Vector3(0,-.1,.18),.023,gold)
 		var elbow=Vector3(s*.456,.657,.16)
 		var fist=Vector3(s*.22,.625,.56)
-		q.bar(Vector3(.31*s,.965,0),elbow,.176,robe,.123,14)
-		a.bar(elbow,fist,.127,steel,.086,14)
-		q.bar(fist,fist+Vector3(0,0,.131),.09,skin,.074,12)
+		var sleeve=grip if s>0 else q
+		sleeve.bar(Vector3(.31*s,.965,0),elbow,.176,robe,.123,14)
+		sleeve.bar(elbow,fist,.127,steel,.086,14)
+		sleeve.bar(fist,fist+Vector3(0,0,.131),.09,skin,.074,12)
 		for j in 3:
 			var y=.79+j*.093
 			a.loft([[y,.202,.24,0,s*.394],[y+.088,.175,.217,0,s*.382],[y+.14,.129,.19,0,s*.358]],gold if j==2 else steel)
@@ -152,12 +158,29 @@ func rider(hero,cloth):
 	if scholar:
 		for j in 9:
 			var angle=(j-4)*.17
-			q.bar(Vector3(.25,.63,.63),Vector3(.25+.59*sin(angle),.63+.68*cos(angle),.75),.018,"e7dfc5",.064,9)
+			grip.bar(Vector3(.25,.63,.63),Vector3(.25+.59*sin(angle),.63+.68*cos(angle),.75),.018,"e7dfc5",.064,9)
 	elif hero in ["关羽","张飞","赵云","马超","张辽","徐晃"]:
-		a.bar(Vector3(.31,-.19,.52),Vector3(.34,2.32,.71),.041,"75442c")
-		a.bar(Vector3(.34,2.32,.71),Vector3(.35,2.92,.74),.095,gold,.004)
-		for j in 5:q.bar(Vector3(.34,2.28,.71),Vector3(.3-j*.057,2.02,-.04),.038,cloth,.014)
-		if hero=="关羽":a.loft([[2.22,.07,.09,.71,.34],[2.65,.084,.27,.89,.34],[3.04,.01,.01,.78,.34]],"d7e2dc")
+		grip.bar(Vector3(.31,-.19,.52),Vector3(.34,2.32,.71),.041,"75442c")
+		grip.bar(Vector3(.34,2.32,.71),Vector3(.35,2.92,.74),.095,gold,.004)
+		for j in 5:grip.bar(Vector3(.34,2.28,.71),Vector3(.3-j*.057,2.02,-.04),.038,cloth,.014)
+		if hero=="关羽":grip.loft([[2.22,.07,.09,.71,.34],[2.65,.084,.27,.89,.34],[3.04,.01,.01,.78,.34]],"d7e2dc")
+	else:
+		grip.bar(Vector3(.19,.46,.53),Vector3(.255,.84,.69),.04,leather)
+		grip.bar(Vector3(.13,.82,.68),Vector3(.39,.82,.68),.036,gold)
+		grip.loft([[.83,.063,.037,.69,.26],[1.43,.053,.028,1.04,.37],[1.75,.005,.004,1.31,.39]],"dce6e3",10)
+	grip.add(hand,"metal")
+	# Layered court braid, side streamers and a distinct crest for the officer.
+	for d in [-1,1]:
+		for i in 8:
+			var t=i/8.
+			var v=t+.125
+			q.bar(Vector3(d*(.34-.29*t),1.02-.4*t,.19+.1*t),Vector3(d*(.34-.29*v),1.02-.4*v,.19+.1*v),.022,gold if i%2 else robe)
+		q.bar(Vector3(d*.27,.36,.17),Vector3(d*.32,-.22,.29),.066,robe,.028)
+		for j in 4:
+			var t=.36*j
+			a.bar(Vector3(.18*d*sin(t),1.6+.17*cos(t),.26),Vector3(.18*d*sin(t+.36),1.6+.17*cos(t+.36),.26),.018,gold)
+	a.bar(Vector3(0,1.64,.231),Vector3(0,1.64,.313),.071,gold,.033)
+	q.bar(Vector3(0,1.64,.31),Vector3(0,1.64,.339),.037,"258e80",.018)
 	q.add(seat)
 	a.add(seat,"metal")
 func plume(s,u,hero):

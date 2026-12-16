@@ -8,6 +8,7 @@ var drag=null
 var pan=null
 var pointer=Vector2(720,405)
 var pending=""
+var show_all=false
 var notice=""
 var notice_time=0.
 var paused=true
@@ -97,6 +98,10 @@ func target_wall(pixel):
 	if absf(y)>model.LIMIT.y+2:return null
 	return model.section(y)
 func give(where,enemy,shift):
+	if not selection:
+		notice="未选择部队  ·  Tab 选择全军"
+		notice_time=1.3
+		return
 	if pending=="进攻" and model.siege and not model.defending and absf(where.x-model.barrier)<=2.9 and selection.any(func(u):return u.branch==6):
 		var id=model.section(where.y)
 		if model.bombard(selection,id,shift):
@@ -129,6 +134,11 @@ func action(g,k):
 		return
 	pending=""
 	match k:
+		"阵型":
+			model.formation=(model.formation+1)%model.SHAPES.size()
+			notice=model.SHAPES[model.formation]+"  ·  下次移动或进攻生效"
+			notice_time=1.6
+		"血条":show_all=not show_all
 		"变速":pace=(pace+1)%3
 		"暂停":
 			paused=not paused
@@ -180,14 +190,19 @@ func key(g,e):
 		return
 	if k>=KEY_0 and k<=KEY_9:
 		var j=k-KEY_0
-		if e.ctrl_pressed:groups[j]=selection.duplicate()
+		if e.ctrl_pressed or e.shift_pressed:
+			if e.ctrl_pressed or not groups.has(j):groups[j]=[]
+			for u in selection:
+				if u not in groups[j]:groups[j].append(u)
+			notice="第 %d 队  ·  %d 个单位"%[j,groups[j].size()]
+			notice_time=1.4
 		else:recall(j)
 		return
 	if k>=KEY_F1 and k<=KEY_F3:
 		var officers=model.units.filter(func(u):return u.hero!="" and not u.side and not u.allied)
 		if officers.size()>k-KEY_F1 and officers[k-KEY_F1].hp>0:action(g,"将/"+str(officers[k-KEY_F1].id))
 		return
-	var keys={KEY_T:"变速",KEY_G:"巡逻",KEY_R:"术3",KEY_W:"术1",KEY_A:"进攻",KEY_S:"停止",KEY_H:"坚守",KEY_Q:"术0",KEY_M:"移动",KEY_TAB:"全军",KEY_P:"暂停",KEY_ENTER:"暂停",KEY_SPACE:"居中",KEY_ESCAPE:"撤出"}
+	var keys={KEY_Z:"阵型",KEY_V:"血条",KEY_T:"变速",KEY_G:"巡逻",KEY_R:"术3",KEY_W:"术1",KEY_A:"进攻",KEY_S:"停止",KEY_H:"坚守",KEY_Q:"术0",KEY_M:"移动",KEY_TAB:"全军",KEY_P:"暂停",KEY_ENTER:"暂停",KEY_SPACE:"居中",KEY_ESCAPE:"撤出"}
 	if k in keys:action(g,keys[k])
 func input(g,e):
 	if e is InputEventKey and e.pressed and not e.echo:key(g,e);return
@@ -293,14 +308,22 @@ func draw(h):
 		if u.burn>0:h.draw_circle(pos+Vector2(0,9),4,Color("ff8647"))
 		if u.ward>0 or u.rooted>0:ring(h,u.p,1.3,h.gold if u.ward>0 else Color("aabfff"))
 		if sel or u==hover or u.hero:ring(h,u.p,u.radius+.23,h.gold if hover==u else c,2.2 if sel else 1.)
-		if sel and u.mode in ["move","attack","focus","patrol","bombard"] and (paused or selection.size()<6):
+		if sel and u.mode in ["move","attack","focus","patrol","bombard"] and (selection.size()<6 or u==selection[0]):
 			var dest=model.units[u.focus].p if u.mode=="focus" else u.goal
 			h.draw_dashed_line(field.screen(u.p),field.screen(dest),Color(c,.45),1.25,5.)
 			h.draw_circle(field.screen(dest),3,c)
+			for order in u.orders:
+				var next=model.units[order[2]].p if order[0]=="focus" else order[1]
+				h.draw_dashed_line(field.screen(dest),field.screen(next),Color(h.gold,.74),1.6,6.)
+				h.draw_circle(field.screen(next),4,h.gold)
+				dest=next
+		if sel and u.mode in ["move","attack","patrol"] and paused:
+			h.draw_circle(field.screen(u.goal),3.1,Color(c,.82))
 		var width=56 if u.hero else clampi(int(1170/field.distance),17,42)
 		var x=pos.x-width*.5
-		h.draw_rect(Rect2(x-1,pos.y-2,width+2,7),Color("101c22de"))
-		h.draw_rect(Rect2(x,pos.y-1,width*u.hp/u.cap,4),h.white if u.flash>0 else c)
+		if show_all or u.hero or u==hover or sel or u.hp<u.cap:
+			h.draw_rect(Rect2(x-1,pos.y-2,width+2,7),Color("101c22de"))
+			h.draw_rect(Rect2(x,pos.y-1,width*u.hp/u.cap,4),h.white if u.flash>0 else c)
 		if u.branch==6 and (sel or u==hover):
 			h.center(pos.x,pos.y-24,"石弹 %d"%u.ammo if u.ammo else "已耗尽",13,h.gold if u.ammo else FIRE)
 		if u==hover:
@@ -357,6 +380,14 @@ func draw(h):
 			h.box(door.x-76,door.y-26,152,28,h.ink)
 			h.center(door.x,door.y-25,model.structure_name(id)+(" %d/%d"%[ceili(hp),int(limit)] if hp>0 else "已破"),14,h.gold)
 			h.gauge(door.x-67,door.y-5,134,5,hp,limit,FIRE)
+	if pending in ["移动","进攻","巡逻"] and pointer.y>54 and pointer.y<641 and state in ["deploy","play"]:
+		var dest=field.ground(pointer)
+		if not pick(pointer,1) and not (model.siege and pending=="进攻" and target_wall(pointer)!=null):
+			for slot in model.slots(selection,dest,Input.is_key_pressed(KEY_SHIFT)):
+				var point=field.screen(slot[1],.1)
+				var tint=h.gold if slot[0].hero else TEAL if pending!="进攻" else FIRE
+				h.draw_circle(point,5.,Color("071824bb"))
+				h.draw_circle(point,3.2,tint)
 	if notice_time>0:h.center(720,569,notice,18,h.gold)
 	if marker:ring(h,marker[0],marker[1]*1.7+.3,TEAL if marker[2]=="move" else FIRE,3.)
 	if drag!=null:
@@ -365,6 +396,14 @@ func draw(h):
 		h.draw_rect(rect,TEAL,false,1.5)
 	h.plate(0,0,1440,54)
 	h.title(26,11,model.arena,21)
+	var troops=[0,0]
+	for u in model.units:
+		if u.count and u.hp>0:troops[u.side]+=ceili(u.count*u.hp/u.cap)
+	var split=300.*troops[0]/maxi(1,troops[0]+troops[1])
+	h.draw_rect(Rect2(570,47,300,4),FIRE)
+	h.draw_rect(Rect2(570,47,split,4),TEAL)
+	h.draw_rect(Rect2(569+split,44,2,9),h.gold)
+	h.explain(Rect2(568,40,304,14),"当前兵力含援军和后备  ·  我方 %d 人  /  敌方 %d 人"%troops)
 	if model.siege:h.center(1086,15,"门 %d%%"%ceili(100.*model.gate/model.gate_max) if model.gate>0 else "已破门",16,h.gold)
 	h.center(481,13,"直属 %d   友援 %d   后备 %d"%[model.own().size(),model.present[0]-model.own().size(),model.reserves[0].size()],16,TEAL)
 	var left=maxi(0,240-int(model.elapsed))
@@ -382,11 +421,21 @@ func draw(h):
 		h.button(x,597,54,"%d · %d"%[j,live.size()],"组/"+str(j),h.jade if live==selection else h.pale,not live.is_empty(),33)
 		h.explain(Rect2(x,597,54,33),"选择第 %d 队，双击定位"%j)
 	h.plate(0,641,1440,169)
-	h.box(19,657,196,135,Color("34443c"))
+	for x in [226,606,947]:
+		h.draw_line(Vector2(x,656),Vector2(x,796),h.hair)
+	h.box(19,657,196,135,Color("233c38"))
+	for j in 5:
+		var a=map_dot(Vector2(-80,j*20-40))
+		h.draw_line(a,a+Vector2(196,0),Color("668b8033"))
+	for j in 7:
+		var a=map_dot(Vector2(j*20-60,-50))
+		h.draw_line(a,a+Vector2(0,135),Color("668b8033"))
 	for j in range(-50,51):
 		if model.solid(j):h.draw_circle(map_dot(Vector2(model.barrier,j)),1.8,h.gold if model.siege else Color("70acc3"))
 	for u in model.units:
-		if u.active and u.hp>0:h.draw_circle(map_dot(u.p),3.7 if u.hero else 2.,FIRE if u.side else Color("64adff") if u.allied else TEAL)
+		if u.active and u.hp>0:
+			h.draw_circle(map_dot(u.p),3.7 if u.hero else 2.,FIRE if u.side else Color("64adff") if u.allied else TEAL)
+			if u.hero:h.draw_arc(map_dot(u.p),4.,0,TAU,12,h.gold,1.)
 	h.draw_rect(Rect2(map_dot(field.ground(Vector2(0,54))),Vector2.ZERO).expand(map_dot(field.ground(Vector2(1440,641)))),h.white,false,1.)
 	var officer=hero()
 	if officer:
@@ -403,6 +452,9 @@ func draw(h):
 			var on=rank>0 and cd<=0 and (k==2 or officer.mana>=model.talents.COST[k])
 			h.skin("select" if on else "quiet",x,686,90,78)
 			h.draw_line(Vector2(x+3,688),Vector2(x+87,688),color if on else h.mist,2.)
+			if cd>0:
+				h.draw_rect(Rect2(x+2,689,86,72*clampf(cd/model.talents.CD[k],0.,1.)),Color("08131ca1"))
+			if officer.auto[k] and k!=2:h.draw_rect(r.grow(-2),TEAL,false,1.6)
 			h.text(x+7,691,"QWER"[k],17,color)
 			h.center(x+59,692,"被动" if k==2 else "自动" if officer.auto[k] else "%d 蓝"%model.talents.COST[k],12,h.mist)
 			h.center(x+45,712,officer.labels[k],15,h.white if on else h.mist)
@@ -432,6 +484,7 @@ func draw(h):
 	for u in model.units:
 		if not u.hero or u.side or u.allied:continue
 		var x=620+slot*108
+		if u in selection:h.draw_rect(Rect2(x-3,657,70,70),h.gold,false,1.5)
 		h.portrait(u.hero,x,660,64)
 		h.gauge(x,726,64,3,u.mana,100,Color("77b8f5"))
 		h.center(x+32,732,"F%d  %s"%[slot+1,u.hero],14,h.gold if u in selection else h.mist)
@@ -444,6 +497,10 @@ func draw(h):
 		else:h.draw_rect(Rect2(x,660,64,64),Color("000000aa"))
 		slot+=1
 	h.text(240,774,"右键技能切换自动施放   ·   技能自动选敌   ·   E 为被动" if officer else "右键移动或集火   ·   Shift 追加   ·   Ctrl + 数字编队",14,h.mist)
+	h.button(615,774,151,model.SHAPES[model.formation]+"  Z","阵型",h.jade,true,28)
+	h.explain(Rect2(615,774,151,28),"切换方阵、横阵、纵队，下次下令生效。按 M 或 A 预览落位")
+	h.button(773,774,163,"全部血条  V" if show_all else "精简血条  V","血条",h.pale,true,28)
+	h.explain(Rect2(773,774,163,28),"精简时只显示主将、所选、受伤和鼠标指向的单位")
 	for j in 9:
 		var k=["移动","进攻","停止","坚守","兵种","全军","居中","暂停","撤出"][j]
 		var cap=k+"  "+["M","A","S","H","","Tab","空格","P","Esc"][j]
@@ -453,7 +510,17 @@ func draw(h):
 		var x=968+(j%3)*151
 		var y=655+floori(j/3.)*48
 		var enabled=j>=4 or not selection.is_empty()
-		h.button(x,y,142,cap,k,h.jade if k==pending or j==7 else h.pale,enabled,42)
+		var rect=Rect2(x,y,142,42)
+		var light=h.control(rect,k,enabled)
+		var tint=h.gold if k==pending else FIRE if j in [1,8] else TEAL if j==7 else h.white
+		if not enabled:tint=h.dim
+		h.skin("select" if k==pending or j==7 else "quiet",x,y,142,42)
+		if light>0:h.draw_rect(rect.grow(-2),Color(tint,.16*light))
+		badge(h,Vector2(x+21,y+21),j,tint)
+		h.text(x+41,y+10,cap.get_slice(" ",0),16,tint)
+		var shortcut=cap.split(" ",false)[-1]
+		if shortcut!=k:h.center(x+115,y+12,shortcut,13,h.mist)
+		if k==pending:h.draw_line(rect.end-Vector2(138,2),rect.end-Vector2(4,2),tint,2.)
 		h.explain(Rect2(x,y,142,42),"离开演武场，不影响战役" if trial and j==8 else "弃守将失去据点及全部守军" if j==8 and model.defending else TEXTS[k])
 	if state in ["done","confirm"]:
 		h.buttons.clear()
@@ -474,3 +541,25 @@ func draw(h):
 	elif pending or paused:
 		h.box(430,66,580,40)
 		h.center(720,74,"投石兵  ·  左键轰击城门或城墙，右键取消" if pending=="进攻" and model.siege and not model.defending and selection.any(func(u):return u.branch==6) else pending+"  ·  左键选择目标，右键取消" if pending else ("守住城门   ·   坚持 4 分钟或歼敌   ·   P 开战" if model.defending else "投石兵 A 点门或墙   ·   右键攻门   ·   P 开战" if model.siege else "浅滩可过河   ·   按 A 点地面进攻   ·   P 开战") if state=="deploy" else "暂停中  ·  可继续下令，按 P 恢复",17,h.gold)
+
+func badge(h,o,j,c):
+	var paths=[
+		[[-9,7],[7,-8],[6,3],[7,-8],[-4,-7]],
+		[[-7,7],[7,-7],[2,-7],[7,-7],[7,-2]],
+		[[-6,-6],[6,-6],[6,6],[-6,6],[-6,-6]],
+		[[-8,-6],[0,-9],[8,-6],[7,2],[0,9],[-7,2],[-8,-6]],
+		[[-9,4],[0,-3],[9,4]],
+		[[-6,8],[-6,-9],[7,-6],[6,2],[-6,0]],
+		[[-10,0],[10,0]],
+		[[-4,-7],[-4,7]],
+		[[0,-7],[-7,0],[0,7],[-7,0],[9,0]]]
+	var line=PackedVector2Array()
+	for p in paths[j]:line.append(o+Vector2(p[0],p[1]))
+	if j==7 and paused:line=PackedVector2Array([o+Vector2(-5,-8),o+Vector2(7,0),o+Vector2(-5,8),o+Vector2(-5,-8)])
+	h.draw_polyline(line,c,1.8,true)
+	if j==1:h.draw_line(o+Vector2(-6,-6),o+Vector2(7,7),c,1.8,true)
+	if j==4:h.draw_polyline(PackedVector2Array([o+Vector2(-9,9),o+Vector2(0,2),o+Vector2(9,9)]),c,1.8,true)
+	if j==6:
+		h.draw_arc(o,7,0,TAU,20,c,1.6,true)
+		h.draw_line(o+Vector2(0,-10),o+Vector2(0,10),c,1.8,true)
+	if j==7 and not paused:h.draw_line(o+Vector2(4,-7),o+Vector2(4,7),c,2.,true)

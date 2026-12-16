@@ -84,5 +84,6 @@ func cast(m,u,k,auto=false):
 	u.mana-=COST[k]
 	u.cool[k]=CD[k]*(1.-(.07*u.skills[2] if u.effects[2]=="明策" else 0.))
 	u.swing=.39
+	u.casting=.62
 	m.pulses.append([aim,u.side,.85,minf(radius,15.),effect,u.labels[k]])
 	return true

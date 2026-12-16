@@ -8,6 +8,7 @@ var distance=81.
 var battle
 var door
 var segments={}
+var sparks=preload("res://game/sparks.gd").new()
 func elevation(v):
 	return 0. if battle.siege else .92*sin(v.x*.098)*sin(v.y*.136)*smoothstep(4.,24.,absf(v.x))
 func pt(v,h=0.):return Vector3(v.x,h+elevation(v),v.y)
@@ -23,6 +24,7 @@ func position_cam():
 	cam.look_at(Vector3(center.x,0,center.y))
 func start(b):
 	battle=b
+	add_child(sparks)
 	add_child(cam)
 	cam.fov=47
 	cam.current=true
@@ -80,9 +82,16 @@ func kit(role,side,branch):
 	q.loft([[1.51,.241,.24],[1.66,.196,.181],[1.75,.081,.081]],iron,12)
 	q.loft([[1.51,.25,.25],[1.548,.24,.24]],gold,12)
 	q.bar(Vector3(0,1.71,0),Vector3(0,1.93,-.2),.08,cloth,.04)
+	# A separate pivot lets the working arm move independently of the shield and breastplate.
+	var rig=Form.new()
+	var pivot=Vector3(0,1.47,.4) if branch==6 else Vector3(-.28,1.25,0)
+	rig.frame.origin=-pivot
 	for d in [-1,1]:
-		q.bar(Vector3(d*.28,1.26,0),Vector3(d*.36,.99,.14),.126,cloth,.093)
-		q.bar(Vector3(d*.36,.99,.14),Vector3(d*.27,1.05,.4),.088,"85462d",.07)
+		var arm=rig if d<0 and branch!=6 else q
+		arm.bar(Vector3(d*.28,1.26,0),Vector3(d*.36,.99,.14),.126,cloth,.093)
+		arm.bar(Vector3(d*.36,.99,.14),Vector3(d*.27,1.05,.4),.088,"85462d",.07)
+		arm.bar(Vector3(d*.27,1.05,.36),Vector3(d*.27,1.05,.47),.075,"d69261",.059,10)
+		arm.bar(Vector3(d*.32,1.018,.26),Vector3(d*.31,1.02,.29),.092,gold)
 	if branch==1:
 		q.bar(Vector3(.3,1,.37),Vector3(.3,1,.457),.38,iron)
 		q.bar(Vector3(.3,1,.46),Vector3(.3,1,.47),.305,cloth)
@@ -94,11 +103,11 @@ func kit(role,side,branch):
 		q.loft([[.73,.28,.28,.64],[.94,.33,.33,.64],[1.18,.16,.16,.64]],"817668",9)
 	elif role==1:
 		for d in [-1,1]:
-			q.bar(Vector3(-.25,1.08,.49),Vector3(-.25,1.08+.57*d,.23),.038,gold)
-		q.bar(Vector3(-.25,.51,.23),Vector3(-.25,1.65,.23),.01,"f4e3bf")
+			rig.bar(Vector3(-.25,1.08,.49),Vector3(-.25,1.08+.57*d,.23),.038,gold)
+		rig.bar(Vector3(-.25,.51,.23),Vector3(-.25,1.65,.23),.01,"f4e3bf")
 	if branch in [1,2,4,5]:
-		q.bar(Vector3(-.27,.41,.13),Vector3(-.27,2.76 if branch==2 else 2.1,.79),.032,"8d6040")
-		q.bar(Vector3(-.27,2.76 if branch==2 else 2.1,.79),Vector3(-.27,3.16 if branch==2 else 2.43,.92),.081,"e0dfd0",.002)
+		rig.bar(Vector3(-.27,.41,.13),Vector3(-.27,2.76 if branch==2 else 2.1,.79),.032,"8d6040")
+		rig.bar(Vector3(-.27,2.76 if branch==2 else 2.1,.79),Vector3(-.27,3.16 if branch==2 else 2.43,.92),.081,"e0dfd0",.002)
 	# Collar, lacquered scale rows, hair, brow and sash.
 	q.loft([[1.24,.28,.2],[1.32,.194,.16],[1.36,.15,.14]],"382328",14)
 	for d in [-1,1]:
@@ -118,8 +127,8 @@ func kit(role,side,branch):
 				var arc=(i-3)*.34
 				q.block(Vector3(sin(arc)*.32,y,cos(arc)*.238),Vector3(.026,.025,.023),gold)
 	if branch==0:
-		q.bar(Vector3(-.3,.81,.24),Vector3(-.27,1.6,.66),.051,"bac4bc",.018)
-		q.bar(Vector3(-.42,1.14,.41),Vector3(-.128,1.14,.41),.037,gold)
+		rig.bar(Vector3(-.3,.81,.24),Vector3(-.27,1.6,.66),.051,"bac4bc",.018)
+		rig.bar(Vector3(-.42,1.14,.41),Vector3(-.128,1.14,.41),.037,gold)
 	if branch==3:
 		q.bar(Vector3(.12,.81,-.26),Vector3(.3,1.44,-.28),.12,"784530")
 		for i in 4:q.bar(Vector3(.24,1.26,-.28),Vector3(.24+i*.053,1.71,-.3),.018,"ebddba")
@@ -128,14 +137,52 @@ func kit(role,side,branch):
 			q.bar(Vector3(d*.5,.49,.47),Vector3(d*.46,1.5,.39),.082,"a97647")
 			q.bar(Vector3(d*.5,.49,1.15),Vector3(d*.46,1.5,.39),.073,"573a23")
 		q.bar(Vector3(-.6,1.47,.4),Vector3(.6,1.47,.4),.08,"302c24")
-		q.bar(Vector3(0,1.06,.93),Vector3(0,2.15,-.42),.088,"9e6630")
-		q.loft([[1.97,.12,.12,-.42],[2.2,.27,.25,-.42],[2.39,.13,.13,-.42]],"4b4853",10)
+		rig.bar(Vector3(0,1.06,.93),Vector3(0,2.15,-.42),.088,"9e6630")
+		rig.loft([[1.97,.12,.12,-.42],[2.2,.27,.25,-.42],[2.39,.13,.13,-.42]],"4b4853",10)
 	if branch in [4,5]:
 		q.loft([[1.66,.072,.08],[2.01,.081,.091,-.34],[1.82,.01,.025,-.79]],cloth,12)
 	if branch==1:
 		for i in 10:
 			var t=i*TAU/10
 			q.block(Vector3(.3+sin(t)*.345,1.+cos(t)*.345,.463),Vector3(.044,.044,.028),gold)
+	# Cloth pleats, back plates, helmet crests and distinct profiles at tactical zoom.
+	if branch in [0,3,6]:
+		for j in 15:
+			var a=j*TAU/15.
+			q.bar(Vector3(.255*sin(a),.81,.196*cos(a)),Vector3(.351*sin(a),.55,.26*cos(a)),.011,"d7b985" if j%5==0 else cloth)
+		if branch==0:
+			q.loft([[1.56,.362,.36],[1.59,.34,.34],[1.76,.048,.048]],"c99b56",24)
+		if branch==3:
+			for k in [-1,1]:
+				for j in 5:
+					var a=.31416*j
+					var b=a+.31416
+					rig.bar(Vector3(-.25,1.08+k*.57*sin(a),.24+.28*cos(a)),Vector3(-.25,1.08+k*.57*sin(b),.24+.28*cos(b)),.031,"7d4723",.024)
+			q.loft([[1.61,.169,.16],[1.81,.108,.12,-.09],[1.89,.05,.05,-.16]],cloth)
+		if branch==6:
+			for d in [-1,1]:
+				for j in 10:
+					var a=j*TAU/10.
+					var hub=Vector3(d*.73,.41,.63)
+					var edge=hub+Vector3(0,.345*cos(a),.345*sin(a))
+					q.bar(hub,edge,.021,"ba894e")
+					q.bar(edge,edge+Vector3(.015*d,0,0),.024,gold)
+				q.bar(Vector3(.71*d,.41,.63),Vector3(.8*d,.41,.63),.094,gold)
+	else:
+		for j in 4:
+			var y=.55+j*.068
+			q.loft([[y,.376-.019*j,.295-.014*j],[y+.07,.337-.019*j,.263-.014*j]],iron,18)
+			q.loft([[y,.378-.019*j,.297-.014*j],[y+.015,.372-.019*j,.292-.014*j]],gold if j==0 else "242936",18)
+		for d in [-1,1]:
+			q.bar(Vector3(d*.186,1.54,-.03),Vector3(d*.199,1.32,-.067),.078,iron,.087)
+		if branch==1:
+			for d in [-1,1]:
+				q.bar(Vector3(.3,1.28,.476),Vector3(.3+d*.24,1,.476),.026,gold)
+				q.bar(Vector3(.3,.72,.476),Vector3(.3+d*.24,1,.476),.026,gold)
+		if branch==2:
+			for j in 4:rig.bar(Vector3(-.27,2.68,.77),Vector3(-.39+.071*j,2.36,.59),.035,"c34228",.012)
+		if branch==4:q.bar(Vector3(0,1.72,0),Vector3(0,1.83,-.87),.064,"e9dcbe",.014)
+		if branch==5:q.loft([[1.34,.235,.245],[1.48,.24,.251]],iron,18)
 	var torso=q.mesh("brocade",preload("res://game/brocade.gdshader"))
 	q=Form.new()
 	q.loft([[-.66,.093,.09],[-.37,.102,.107,.04],[0,.128,.12]],iron,8)
@@ -158,7 +205,13 @@ func kit(role,side,branch):
 		if branch==5:
 			q.loft([[-.2,.43,.86],[.19,.416,.87],[.32,.37,.64]],iron)
 			q.loft([[.52,.25,.32,.91],[.83,.212,.29,.92]],gold)
-	cache[key]=[torso,leg,q.mesh() if role==2 else null]
+		for d in [-1,1]:
+			q.bar(Vector3(.159*d,.7,1.01),Vector3(.19*d,.717,1.045),.036,"160f10")
+			if branch==5:
+				for j in 5:
+					q.loft([[-.31+j*.109,.47,.897],[-.21+j*.109,.449,.872]],iron if j%2 else "2d3542")
+					q.bar(Vector3(d*.449,-.24+j*.109,0),Vector3(d*.472,-.24+j*.109,0),.029,gold)
+	cache[key]=[torso,leg,q.mesh() if role==2 else null,rig.mesh("metal"),pivot]
 	return cache[key]
 func spawn(u):
 	var root=Node3D.new()
@@ -172,6 +225,8 @@ func spawn(u):
 		return
 	var set_=kit(u.role,2 if u.allied else u.side,u.branch)
 	var torso=piece(root,set_[0])
+	var arm=piece(torso,set_[3])
+	arm.position=set_[4]
 	var legs=[]
 	if u.role==2:
 		piece(root,set_[2]).position.y=.96
@@ -190,54 +245,70 @@ func spawn(u):
 			var t=root.global_transform.affine_inverse()*n.global_transform
 			if n==torso and u.role==2:t.origin.y=.65
 			elif n.get_parent()==torso and u.role==2:t.origin.y+=.65
+			elif n==torso:t.origin.y=0.
 			var a=n.mesh.surface_get_arrays(0)
 			var start=model.vertices.size()
 			for j in a[0].size():
 				model.vertices.append(t*a[0][j])
 				model.normals.append((t.basis*a[1][j]).normalized())
-				model.colors.append(a[3][j])
+				var tint=a[3][j]
+				tint.a=.25 if n in legs else .5 if n==arm else 1.
+				model.colors.append(tint)
 			for ix in a[Mesh.ARRAY_INDEX]:model.indices.append(start+ix)
-		cache[key]=model.mesh()
+		cache[key]=model.mesh("ranks",preload("res://game/ranks.gdshader"))
 	var mm=MultiMesh.new()
 	mm.transform_format=MultiMesh.TRANSFORM_3D
+	mm.use_custom_data=true
 	mm.mesh=cache[key]
 	mm.instance_count=8
 	for i in 8:
-		var j=i if i<4 else i+1
+		var j=[3,5,1,7,0,8,2,6][i]
 		mm.set_instance_transform(i,Transform3D(Basis.IDENTITY,Vector3((j%3-1)*1.1,0,(floori(j/3.)-1)*(2.68 if u.role==2 else 1.24))))
 	crowd.multimesh=mm
 	root.add_child(crowd)
-	bodies[u.id]=[root,torso,legs,crowd]
+	bodies[u.id]=[root,torso,legs,crowd,arm]
 func refresh():
+	sparks.update_field(self)
 	if door:door.visible=battle.gate>0
 	for id in segments:segments[id].visible=battle.health(id)>0
 	for u in battle.units:
 		if not u.active:continue
 		if not bodies[u.id]:spawn(u)
-		if u.fallen>=1.6:
+		if u.fallen>=1.5:
 			bodies[u.id][0].visible=false
 			continue
 		var set_=bodies[u.id]
 		var root=set_[0]
 		root.visible=absf(u.p.x-center.x)<distance*1.15+6 and absf(u.p.y-center.y)<distance*.85+6
 		if not root.visible:continue
-		root.position=pt(u.p,-maxf(0,u.fallen-1.)*.75)
-		root.rotation=Vector3(0,atan2(u.face.x,u.face.y),minf(1.53,u.fallen*3.6)+maxf(0,u.flash)*1.8)
-		var strike=sin(maxf(u.swing,0.)*8.)
+		var collapse=smoothstep(0.,.55,u.fallen)
+		root.position=pt(u.p-u.face*(u.flash*u.flash*5. if u.flash>0 else .2*collapse),collapse*.24-maxf(0,u.fallen-.92)*1.45)
+		root.rotation=Vector3(0,atan2(u.face.x,u.face.y),(1.54*collapse+maxf(0,u.flash)*1.26)*(1. if u.id%2 else -1.))
+		var phase=1.-clampf(u.swing/.39,0.,1.)
+		var strike=sin(PI*phase)*smoothstep(.15,.48,phase)-.31*sin(PI*minf(phase/.34,1.))
 		if u.hero:
 			set_[1].animate(battle.elapsed,u.moving)
 			set_[1].rotation.x=strike*.19
-			set_[1].rotate_joint(set_[1].seat.bone_idx,-strike*.65,Vector3.UP)
+			var rider=set_[1]
+			rider.skeleton.set_bone_pose_rotation(rider.seat.bone_idx,rider.skeleton.get_bone_pose_rotation(rider.seat.bone_idx)*Quaternion(Vector3.UP,-strike*.86))
+			rider.rotate_joint(rider.hand.bone_idx,strike*1.2-.12*float(u.moving)-.87*sin(PI*maxf(0.,u.casting)/.62))
 		else:
 			var f=sin(u.stride) if u.moving else 0.
-			var level=8 if distance<27. else 4 if distance<41. else 0
-			set_[3].multimesh.visible_instance_count=mini(level,ceili(u.count*u.hp/u.cap*.09)-1) if u.hp>0 else 0
-			set_[3].position.y=.045*absf(f)
-			root.scale=Vector3.ONE*(.32 if level and u.role==2 else .41 if level else .86)
+			var level=8 if distance<31. else 4 if distance<46. else 0
+			var mm=set_[3].multimesh
+			var amount=clampi(ceili(u.count*u.hp/u.cap*.09)-1,0,level)
+			mm.visible_instance_count=amount
+			var blend=smoothstep(29.,46.,distance)
+			var size=lerpf(.32 if u.role==2 else .41,.86,blend)
+			root.scale=Vector3.ONE*size
+			for i in amount:
+				var gait=sin(u.stride+i*2.37) if u.moving else 0.
+				mm.set_instance_custom_data(i,Color(.5+.5*gait,.4+.5*strike,(1.-blend) if i<4 else (1.-smoothstep(23.,31.,distance)),float(u.role==2)))
+			set_[4].rotation.x=strike*[.93,1.11,1.29,-.21,.84,.94,1.04][u.branch]
+			set_[4].rotation.y=-strike*.58 if u.role==0 else 0.
 			set_[1].position.y=(.65 if u.role==2 else 0.)+.064*absf(f)
 			set_[1].rotation.x=(.36 if u.role!=1 else -.19)*strike-.88*maxf(0,u.flash)
 			set_[1].rotation.y=-.45*strike if u.role==0 else -.13*f
 			set_[3].rotation.x=.14*strike
-			if level:
-				set_[3].rotation.y=-.12*strike
+			set_[3].rotation.y=-.12*strike
 			for i in set_[2].size():set_[2][i].rotation.x=f*(.54 if i in [0,3] else -.54)
