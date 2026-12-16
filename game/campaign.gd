@@ -498,7 +498,7 @@ func feed_armies():
 				var why=("城粮耗尽" if inside else "随军粮耗尽")+" %d/3"%a.empty_days if empty else "携粮低于两成"
 				if a.empty_days==2:why+="，下回合仍为零将解散"
 				bulletin(a.p,"缺粮","%s队%s，逃兵 %d 人"%[a.names.front(),why,loss],a.id)
-		a.morale=clampi(a.morale+(-9 if hungry else 4 if a.camp else 0),10,100)
+		a.morale=clampi(a.morale+(-9 if hungry else 4 if a.camp and not economy.payroll(self,a.side).days else 0),10,100)
 		for n in a.names:
 			var u=heroes[n]
 			if not u.injury and not hungry:growth.award(self,n,5)

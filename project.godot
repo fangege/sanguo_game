@@ -1,7 +1,7 @@
 config_version=5
 
 [application]
-config/name="三国乱世 · 军粮与溃散 M4.1.7"
+config/name="三国乱世 · 欠饷与逃兵 M4.1.7.1"
 run/main_scene="res://game/main.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/use_custom_user_dir=true

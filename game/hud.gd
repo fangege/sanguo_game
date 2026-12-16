@@ -123,11 +123,13 @@ func top_rail():
 	text(343,19,"%d年 %d月%d日"%[228+int(day/360),day/30%12+1,day%30+1],17)
 	text(483,20,["春","夏","秋","冬"][int(day/90)%4]+s.state.weather,16,Color("a5d5cf"))
 	var treasury=s.economy.treasury(s)
+	var wages=s.economy.payroll(s,s.player)
+	var pay_tip=s.economy.payroll_summary(wages) if wages.days else "全国共用国库。连续欠饷会逃兵 2%、5%、10%，足额发饷后清零"
 	for i in 2:
 		var x=582+i*130
 		symbol("金" if i==0 else "粮",x,20,22,amber)
-		text(x+30,18,str(treasury[i]),18,white)
-		explain(Rect2(x,10,122,42),"本势力国库，所有城池共用，募兵和建设均从这里扣款" if i==0 else "全境粮草合计。驻城只吃本城粮，野外只吃携粮，低于两成逃兵，连续三回合零粮解散")
+		text(x+30,18,str(treasury[i]),18,coral if i==0 and wages.days else white)
+		explain(Rect2(x,10,122,42),pay_tip if i==0 else "全境粮草合计。驻城只吃本城粮，野外只吃携粮，低于两成逃兵，连续三回合零粮解散")
 	rail_action(859,125,"内政","郡府","B")
 func sidebar(turn,waiting,danger):
 	plate(16,80,226,315)
@@ -508,11 +510,10 @@ func city():
 	center(279,212,"太守   "+(c.gov if c.gov else "空缺"),19,gold)
 	var l=ec.ledger(s,c)
 	var earn=[l.gold,l.food]
-	if l.gold<0:
-		var projected=ec.funds[c.side]+l.gold
-		for other in s.cities.values():
-			if other.p!=c.p and other.side==c.side:projected+=ec.ledger(s,other).gold
-		l.unpaid=projected<0
+	var projected=ec.funds[c.side]+l.gold
+	for other in s.cities.values():
+		if other.p!=c.p and other.side==c.side:projected+=ec.ledger(s,other).gold
+	l.unpaid=projected<0
 	var forecast=ec.outlook(s,c,l)
 	var full=c.level>=site.maxLevel
 	var lines=["驻军 %d/%d"%[c.guard,z.guard],"人口 %d/%d"%[c.pop,z.pop],"城防 %d     治安 %d"%[c.wall,c.order],"农业 %d     商业 %d"%[c.farm,c.trade],"国库 %d  粮 %d"%[s.economy.funds[c.side],c.food],"净收 %+d金 %+d粮"%earn]
@@ -1280,11 +1281,15 @@ func agenda_panel():
 	for i in range(start,mini(start+6,rows.size())):
 		var item=rows[i]
 		var y=257+(i-start)*53
-		var tint=red if item.category in ["告急","缺粮","来袭"] else jade
+		var tint=red if item.category in ["告急","缺粮","欠饷","来袭"] else jade
 		box(300,y,92,43,tint)
 		center(346,y+10,item.category,17,paper)
 		var date="第 %d 日   "%(item.day+1) if item.has("day") else ""
-		text(415,y+10,date+item.body,17,white,570)
+		if item.category=="欠饷":
+			var parts=item.body.split(" · ")
+			text(415,y+1,date+parts[0]+"  "+parts[1],15,coral,570)
+			text(415,y+21,"逃兵人数    "+parts[2],14,white,570)
+		else:text(415,y+10,date+item.body,17,white,570)
 		if item.p>=0:button(1002,y,136,"查看战报" if item.has("report") else "处理" if item.category in ["空缺","民生"] else "定位","定位/"+str(i))
 	if not rows:center(720,388,"暂无记录" if g.turns.tab else "各项军务已安排妥当",21,gold)
 	button(300,591,127,"上一页","上一页",pale,g.page>0)

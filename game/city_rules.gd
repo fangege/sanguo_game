@@ -138,7 +138,6 @@ func ledger(s,c):
 	var salary=c.pool.size()*int(scale.salary)
 	var field=0
 	var posted_food=0
-	var teams=[]
 	for a in s.armies.values():
 		if a.side!=c.side:continue
 		if a.p==c.p and s.stationed(a):posted_food+=ration(a)
@@ -146,8 +145,7 @@ func ledger(s,c):
 		if base and base.p==c.p:
 			field+=ceili(a.men*(corps.weight(a,self,"pay") if a.has("mix") else scale.units[a.kind].pay)*.001)
 			salary+=a.names.size()*int(scale.salary)
-			teams.append(a)
-	return {z=z,stage=stage,coin=coin,crop=crop,mouths=mouths,army=army+posted_food,posted_food=posted_food,pay=pay,salary=salary,field=field,teams=teams,excess=excess,gold=coin-pay-salary-field,food=crop-mouths-army-posted_food,pol=pol}
+	return {z=z,stage=stage,coin=coin,crop=crop,mouths=mouths,army=army+posted_food,posted_food=posted_food,pay=pay,salary=salary,field=field,excess=excess,gold=coin-pay-salary-field,food=crop-mouths-army-posted_food,pol=pol}
 func income(s,c):
 	var l=ledger(s,c)
 	return [l.gold,l.food]
@@ -197,6 +195,43 @@ func outlook(s,c,l):
 		if not result.men:result.reason="新增人口不足"
 	return result
 
+func payroll(s,side):
+	return s.state.get("payroll",{}).get(side,{days=0,gap=0,rate=0,morale=0,reserve=0,posted=0,field=0})
+
+func payroll_summary(w):
+	return "欠饷第%d轮，缺%d金 · 逃兵%d%%，士气−%d · 预备兵%d 驻队%d 野外%d"%[w.days,w.gap,w.rate,w.morale,w.reserve,w.posted,w.field]
+
+func settle_payroll(s,balance):
+	var results={}
+	for side in balance:
+		var old=payroll(s,side).days
+		var days=old+1 if balance[side]<0 else 0
+		var tier=mini(days,3)
+		results[side]={days=days,gap=maxi(0,-balance[side]),rate=int(rules.arrears.desertPercent[tier]),morale=int(rules.arrears.moraleLoss[tier]),reserve=0,posted=0,field=0}
+		if old and not days and side==s.player:
+			s.bulletin(s.home(),"军饷","本轮军饷发足，连续欠饷已清零")
+	s.state.payroll=results
+	# Count each formation once, independent of its payroll city and location.
+	for c in s.cities.values():
+		var w=results[c.side]
+		if not w.days:continue
+		var loss=ceili(c.guard*w.rate/100.)
+		c.guard-=loss
+		w.reserve+=loss
+		c.spirit=maxi(20,c.spirit-w.morale)
+		corps.sync(c)
+	for a in s.armies.values():
+		var w=results[a.side]
+		if not w.days:continue
+		var loss=mini(maxi(0,a.men-1),ceili(a.men*w.rate/100.))
+		a.men-=loss
+		a.morale=maxi(10,a.morale-w.morale)
+		corps.sync(a)
+		if s.stationed(a):w.posted+=loss
+		else:w.field+=loss
+	var own=results[s.player]
+	if own.days:s.bulletin(s.home(),"欠饷",payroll_summary(own))
+
 # Pool taxes and payroll before any city can spend on its own policy.
 func close_books(s):
 	var books={}
@@ -206,8 +241,9 @@ func close_books(s):
 		books[c.p]=l
 		balance[c.side]+=l.gold
 	for side in balance:funds[side]=maxi(0,balance[side])
+	settle_payroll(s,balance)
 	for c in s.cities.values():
-		books[c.p].unpaid=balance[c.side]<0 and books[c.p].gold<0
+		books[c.p].unpaid=balance[c.side]<0
 	return books
 
 func collect(s,c,book=null):
@@ -216,9 +252,7 @@ func collect(s,c,book=null):
 	var shortfall=maxi(0,-(c.food+l.food))
 	var unpaid=l.get("unpaid",funds[c.side]+l.gold<0)
 	deposit(c,l.gold if book==null else 0,l.food)
-	c.spirit=clampi(c.spirit+(-10 if unpaid or shortfall else 3),20,90)
-	if unpaid:
-		for a in l.teams:a.morale=maxi(10,a.morale-12)
+	c.spirit=clampi(c.spirit+(-10 if shortfall else 0 if unpaid else 3),20,90)
 	c.order=forecast.order
 	if shortfall:
 		var gap=float(shortfall)/maxi(1,l.mouths+l.army)
@@ -233,7 +267,7 @@ func collect(s,c,book=null):
 		promote(s,c)
 		if c.side==s.player:s.bulletin(c.p,"内政","%s 自然升至 %d 级"%[c.title,c.level])
 	c.guard=maxi(0,c.guard-ceili(c.guard*[0.,0.,.01,.03,.05][l.excess]))
-	if c.side==s.player and (unpaid or shortfall):s.bulletin(c.p,"民生",c.title+(" 缺粮，人口流失" if shortfall else " 欠饷，士气下降"))
+	if c.side==s.player and shortfall:s.bulletin(c.p,"民生",c.title+" 缺粮，人口流失")
 	corps.sync(c)
 	advance_training(c)
 

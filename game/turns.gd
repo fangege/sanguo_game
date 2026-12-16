@@ -140,7 +140,8 @@ func advance(g,dt):
 			var todo=pending(s)
 			var dangers=threats(s)
 			var hungry=s.armies.values().filter(func(a):return a.side==s.player and s.supply_alarm(a))
-			if s.state.day<until_day and not todo and not hungry and not dangers and not s.state.ends and not reports:
+			var wages=s.economy.payroll(s,s.player)
+			if s.state.day<until_day and not wages.days and not todo and not hungry and not dangers and not s.state.ends and not reports:
 				observe(s)
 				remaining=s.cfg.initial.daySeconds
 				finishing=s.marching()
@@ -152,6 +153,7 @@ func advance(g,dt):
 			if not s.state.ends and auto_focus:
 				if dangers:focus_at(g,dangers[0]);s.msg(s.cities[dangers[0]].title+" 周边敌情  ·  K 查看")
 				elif hungry:focus_at(g,hungry[0].p,hungry[0].id);s.msg(hungry[0].names[0]+"部缺粮，请就近补给")
+				elif wages.days:s.msg(s.economy.payroll_summary(wages))
 				elif todo:next(g,true)
 				elif reports:review(g,false)
 			return
@@ -170,6 +172,8 @@ var agenda=[]
 var tab=0
 func tasks(s):
 	var rows=[]
+	var wages=s.economy.payroll(s,s.player)
+	if wages.days:rows.append({category="欠饷",body=s.economy.payroll_summary(wages),p=s.home(),id=-1})
 	for p in threats(s):
 		var direct=s.armies.values().any(func(a):return a.side!=s.player and a.get("objective",-1)==p)
 		rows.append({category="告急" if direct else "邻近",body=s.cities[p].title+(" 正遭敌军进攻" if direct else " 周边出现敌军"),p=p,id=-1})
