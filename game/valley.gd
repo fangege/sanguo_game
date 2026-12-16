@@ -1,6 +1,8 @@
 extends Node3D
 var sim
 var ground_paint
+var ground_node
+var classic_ground
 var river_paint
 var style_pack
 func restyle(pack):
@@ -13,7 +15,15 @@ func restyle(pack):
 	env.background_color=Color(pack.sky)
 	env.ambient_light_color=Color(pack.air)
 	env.fog_light_color=Color(pack.fog)
-	for mat in [ground_paint,river_paint]:mat.set_shader_parameter("style_id",int(pack.mode))
+	ground_paint=classic_ground
+	if pack.mode==4:
+		ground_paint=ShaderMaterial.new()
+		ground_paint.shader=preload("res://game/themes/hero_land.gdshader")
+		ground_paint.set_shader_parameter("atlas",load("res://art/hero_atlas.webp"))
+		ground_paint.set_shader_parameter("paths",load("res://art/hero_paths.png"))
+		ground_paint.set_shader_parameter("detail_map",classic_ground.get_shader_parameter("detail_map"))
+	ground_node.material_override=ground_paint
+	for mat in [classic_ground,river_paint]:mat.set_shader_parameter("style_id",int(pack.mode))
 	for node in active.values():node.free()
 	active.clear()
 	local_lod.clear()
@@ -83,6 +93,8 @@ func land():
 	var noise_tex=ImageTexture.create_from_image(detail)
 	mat.set_shader_parameter("detail_map",noise_tex)
 	ground_paint=mat
+	classic_ground=mat
+	ground_node=node
 	node.material_override=mat
 	add_child(node)
 	var water=MeshInstance3D.new()
@@ -111,7 +123,9 @@ func flush(parent):
 		var mesh
 		if k[1]=="box":mesh=BoxMesh.new()
 		elif k[1] in ["pine","leaf"]:
-			if not crowns.has(k[1]):crowns[k[1]]=preload("res://game/grove.gd").new().make(k[1]=="pine",int(style_pack.mode))
+			if not crowns.has(k[1]):
+				if style_pack.mode==4:crowns[k[1]]=preload("res://game/themes/hero_crown.gd").new().make(k[1]=="pine")
+				else:crowns[k[1]]=preload("res://game/grove.gd").new().make(k[1]=="pine",int(style_pack.mode))
 			mesh=crowns[k[1]]
 		elif k[1]=="stone" and style_pack.mode==4:
 			if not crowns.has("crag"):crowns.crag=preload("res://game/grove.gd").new().crag()
@@ -129,14 +143,20 @@ func flush(parent):
 		var mat
 		if k[1] in ["pine","leaf"]:
 			mat=ShaderMaterial.new()
-			mat.shader=load("res://game/wind.gdshader")
-			mat.set_shader_parameter("tint",Color(k[0])*Color(style_pack.leaves))
+			if style_pack.mode==4:
+				mat.shader=preload("res://game/themes/hero_leaf.gdshader")
+				mat.set_shader_parameter("sprays",load("res://art/hero_boughs.webp"))
+				mat.set_shader_parameter("tint",Color(k[0])*Color(style_pack.leaves))
+			else:
+				mat.shader=load("res://game/wind.gdshader")
+				mat.set_shader_parameter("tint",Color(k[0])*Color(style_pack.leaves))
+		elif style_pack.mode==4 and k[1]=="stone":
+			mat=ShaderMaterial.new()
+			mat.shader=preload("res://game/themes/hero_rock.gdshader")
+			mat.set_shader_parameter("atlas",load("res://art/hero_atlas.webp"))
 		else:
 			mat=StandardMaterial3D.new()
 			mat.albedo_color=Color(k[0])
-			if style_pack.mode==4 and k[1]=="stone":
-				mat.vertex_color_use_as_albedo=true
-				mat.albedo_color=Color("a49e92")
 		var mm=MultiMesh.new()
 		mm.transform_format=MultiMesh.TRANSFORM_3D
 		mm.mesh=mesh
@@ -283,12 +303,13 @@ func forests(key,group,far_zone):
 				part(p+Vector3.UP*1.6*f,Vector3(2.4,3.8,2.4)*f,"305b34","leaf")
 				continue
 			if p.y>8 or j%13==0:
-				part(p,(Vector3(3.8,3.74,3.35) if style_pack.mode==4 else Vector3(2.7,1.33,2.1))*f,["888371","756b59","a39a80"][j%3],"stone",j)
+				part(p,(Vector3(1.63,.86,1.38) if style_pack.mode==4 and p.y<8 else Vector3(3.8,3.74,3.35) if style_pack.mode==4 else Vector3(2.7,1.33,2.1))*f,["888371","756b59","a39a80"][j%3],"stone",j)
 				continue
 			var pine=p.y>4.5 or (a.y<300 and j%4!=0) or j%5==1
 			part(p+Vector3.UP*.68*f,Vector3(.18,1.76,.18)*f,"59422d","trunk")
 			if style_pack.mode==4 and j%4==0:
 				part(p+Vector3(.86,.33,.61),Vector3(1.46,1.18,1.34)*f,"83aa39","leaf",j)
+			if style_pack.mode==4:f*=1.18
 			if pine:
 				part(p+Vector3.UP*2.03*f,Vector3(2.28,3.55,2.28)*f,["28513c","345e48","38564a"][j%3],"pine",j)
 			else:
@@ -443,7 +464,7 @@ func update(t,eye):
 	var light=sin((sim.state.day+sim.state.clock/sim.cfg.initial.daySeconds)*.785+1.2)
 	life.step(t)
 	sun.light_color=Color("9caede").lerp(Color("ffefd1"),(light+1)*.5)*Color(style_pack.sun)
-	sun.light_energy=(.94+light*.23) if style_pack.mode==4 else .65+light*.29
+	sun.light_energy=(.82+light*.17) if style_pack.mode==4 else .65+light*.29
 	sun.rotation_degrees.x=-39-light*18
 	env.ambient_light_energy=(.47+light*.055)*style_pack.ambient
 	env.fog_density=(.004 if sim.state.weather=="雾" else .0011)*style_pack.mist*minf(1,70/maxf(eye.y,1))

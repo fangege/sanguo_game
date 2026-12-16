@@ -1,18 +1,6 @@
 extends "res://game/sculpt.gd"
 # Multiple tilted crowns with a shaded underside and torn silhouettes.
 func make(cedar,look=0):
-	if look==4:
-		for j in (5 if cedar else 8):
-			var a=j*2.4
-			var t=j/7.
-			var r=.49-j*.074 if cedar else .295-.075*t
-			var offset=0. if cedar else .265*(1.-t)
-			var x=cos(a)*offset
-			var z=sin(a)*offset
-			var y=j*.175-.4 if cedar else t*.51-.25
-			var tone=Color.WHITE.darkened(.37-.34*t)
-			loft([[y-.06,r*.72,r*.76,z,x],[y,r,r,z,x],[y+.17,r*.65,r*.7,z,x],[y+(.42 if cedar else .245),.02,.02,z,x]],tone,8)
-		return mesh()
 	if look==3:
 		for i in 4:
 			var w=1.-.19*i

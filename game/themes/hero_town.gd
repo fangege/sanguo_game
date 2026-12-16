@@ -49,6 +49,25 @@ func landmark(kind,level,side,nearby,capital):
 		var throne=Vector3(0,.09,-r*.32)
 		for j in 3:
 			block(throne+Vector3.UP*(.15+j*.25),Vector3(5.4-j*.42,.3,3.87-j*.25),"c8a271",.93)
+		if detail:
+			# Central ramp, lantern plinths and flanking rows of banners.
+			for j in 7:
+				var step_height=(j+1)*.107
+				block(throne+Vector3(0,step_height*.5,3.06-j*.19),Vector3(1.74,step_height,.22),"c8a271")
+			for d in [-1,1]:
+				var foot=throne+Vector3(d*.94,.16,3.18)
+				bar(foot,foot+Vector3(0,.68,-1.27),.089,CLAY)
+				for k in 3:
+					var post=foot+Vector3(0,.34*k,-.635*k)
+					bar(post,post+Vector3.UP*.3,.065,STONE)
+					bar(post+Vector3.UP*.3,post+Vector3.UP*.39,.091,GOLD,.03)
+				var standard_at=Vector3(d*2.09,.05,r-1.48)
+				bar(standard_at,standard_at+Vector3.UP*3.35,.055,OAK)
+				var edge=standard_at+Vector3.UP*3.12
+				bar(edge-Vector3.RIGHT*.41,edge+Vector3.RIGHT*.41,.037,GOLD)
+				block(edge-Vector3.UP*.61,Vector3(.64,1.2,.048),tile)
+				for y in [-.15,-1.1]:block(edge+Vector3.UP*y,Vector3(.66,.067,.063),GOLD)
+				bar(edge+Vector3.UP*.18,edge+Vector3.UP*.55,.093,GOLD,.005)
 		var floors=4 if capital else 2+int(level>=3)
 		hall(throne+Vector3.UP*.78,1.84,1.31,floors,true)
 		for d in [-1,1]:
@@ -56,9 +75,13 @@ func landmark(kind,level,side,nearby,capital):
 			if detail:
 				for j in 4:
 					var a=Vector3(d*1.18,.11,r-.9-j*.65)
+					block(a,Vector3(.28,.27,.28),BASE,.83)
 					bar(a,a+Vector3.UP*.9,.049,OAK)
+					bar(a+Vector3.UP*1.08,a+Vector3.UP*1.19,.174,OAK,.046)
 					bar(a+Vector3.UP*.82,a+Vector3.UP*1.08,.126,"ffb638")
-	return mesh("hero_keep",preload("res://game/themes/hero_keep.gdshader"))
+	var keep=mesh("hero_keep",preload("res://game/themes/hero_keep.gdshader"))
+	keep.surface_get_material(0).set_shader_parameter("atlas",load("res://art/hero_atlas.webp"))
+	return keep
 
 func standard(side):
 	var cloth={"wei":"428afa","wu":"16d397","shu":"ff4431"}.get(side,"ded2bf")

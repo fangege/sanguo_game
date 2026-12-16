@@ -23,14 +23,22 @@ func check(g):
 		assert(h.lacquer.pack==w.style_pack and h.gold==Color(w.style_pack.gold))
 		assert(g.selected==choice and g.focus==point and s.state.day==day and s.armies[0].pos==army and funds==s.economy.funds)
 		if id=="hero":
+			assert(w.ground_node.material_override==w.ground_paint and w.ground_paint!=w.classic_ground)
+			assert(w.ground_paint.get_shader_parameter("atlas").get_width()>1024)
+			assert(w.ground_paint.get_shader_parameter("paths").get_width()==3888)
+			assert(w.crowns.leaf.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV].size()>60)
+			assert(w.crowns.pine.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV].size()>60)
 			assert(w.local_lod.has(s.cfg.starts.wei.capital))
 			var pair=w.local_lod[s.cfg.starts.wei.capital]
 			assert(pair[1].mesh.get_aabb().size.y>6. and pair[1].mesh.surface_get_array_len(0)>pair[2].mesh.surface_get_array_len(0))
 			assert(w.architecture.has("hero_flag_wei") and w.crowns.has("leaf"))
 			for kind in ["gate","port","city"]:
 				var model=preload("res://game/themes/hero_town.gd").new().landmark(kind,2,"shu",true,false)
+				assert(model.surface_get_material(0).get_shader_parameter("atlas")!=null)
 				assert(model.get_aabb().size.is_finite() and model.get_aabb().size.y>3.)
-		elif id=="classic":assert(w.landmarks.has(s.cfg.starts.wei.capital))
+		elif id=="classic":
+			assert(w.landmarks.has(s.cfg.starts.wei.capital) and w.ground_node.material_override==w.classic_ground)
+	print("PASS painted road mask, material atlas, layered leaves, pines and ground reset")
 	print("PASS heroic capital, towers, port, flags, vegetation and classic restoration")
 	key(g,KEY_F1)
 	await draw(g)
