@@ -7,7 +7,15 @@ var faction=""
 var field="level"
 var desc=true
 func action(g,k):
-	if k in ["全国武将","全国城池"]:
+	if k=="势力地图":
+		g.panel=k
+		faction=""
+	elif k.begins_with("辖区/"):
+		g.panel="全国城池"
+		field="pop"
+		desc=true
+		faction=k.get_slice("/",1)
+	elif k in ["全国武将","全国城池"]:
 		if g.panel not in ["全国武将","全国城池"] or faction=="other":faction=""
 		g.panel=k
 		desc=true
@@ -57,12 +65,17 @@ func rows(h,people):
 func draw(h):
 	var g=h.g
 	var people=g.panel=="全国武将"
+	var map_view=g.panel=="势力地图"
+	h.window("细作情报",112)
+	h.button(330,133,126,"武将榜","全国武将",h.jade if people else h.pale)
+	h.button(465,133,126,"城池榜","全国城池",h.jade if not people and not map_view else h.pale)
+	h.button(602,133,103,"势力地图","势力地图",h.jade if map_view else h.pale)
+	if map_view:
+		territory(h)
+		return
 	var data=rows(h,people)
 	var cols=PEOPLE if people else CITIES
-	h.window("细作情报" if people else "城池总览",112)
-	if not people:h.button(602,133,103,"全境择优","全境择优",h.jade)
-	h.button(330,133,126,"武将榜","全国武将",h.jade if people else h.pale)
-	h.button(465,133,126,"城池榜","全国城池",h.pale if people else h.jade)
+	if not people:h.button(1049,133,103,"全境择优","全境择优",h.jade)
 	for j in (5 if people else 4):
 		h.button(714+84*j,133,78,["全部","魏","蜀","吴","其他"][j],"细作/"+SIDES[j],h.jade if SIDES[j]==faction else h.pale)
 	h.center(202,198,"排名",15,h.muted)
@@ -105,3 +118,81 @@ func draw(h):
 	h.officer_footer(pages)
 	h.text(185,648,"共 %d %s   ·   点击表头排序"%[data.size(),"人" if people else "处"],16,h.muted)
 	h.text(955,648,"其他含在野、被俘及阵亡将领" if people else "特产 0 至 5 星 · 点行查城",15,h.muted)
+
+func totals(s):
+	var result={}
+	for side in s.cfg.starts:
+		result[side]={sites=0,cities=0,pop=0,officers={},troops=0}
+	for c in s.cities.values():
+		var r=result[c.side]
+		r.sites+=1
+		r.cities+=int(c.type=="city")
+		r.pop+=c.pop
+		r.troops+=c.guard
+		for n in c.pool:r.officers[n]=true
+	for a in s.armies.values():
+		var r=result[a.side]
+		r.troops+=a.men
+		for n in a.names:r.officers[n]=true
+	for ford in s.state.fords.values():
+		if ford.side in result:result[ford.side].troops+=ford.men
+	return result
+
+func territory(h):
+	var s=h.s
+	var stats=totals(s)
+	var area=Rect2(180,216,720,370)
+	h.layout()
+	h.draw_texture_rect(h.realm,area,false,h.atlas_tint)
+	var colors={}
+	for side in ["wei","shu","wu"]:
+		var ink=h.Insignia.tint(side)
+		for swatch in h.Insignia.SWATCH:
+			if ink not in colors.values():break
+			ink=Color(swatch)
+		colors[side]=ink
+	var hover=""
+	for j in 3:
+		var side=SIDES[j+1]
+		var r=stats[side]
+		var y=204+j*140
+		var card=Rect2(921,y,334,128)
+		var active=card.has_point(h.g.mouse)
+		if active:hover=side
+		h.buttons.append([card,"辖区/"+side])
+		h.skin("quiet",921,y,334,128)
+		h.draw_rect(Rect2(921,y,6,128),colors[side])
+		if active:h.draw_rect(card,h.gold,false,1.5)
+		h.text(945,y+8,s.cfg.factions[side]+"军"+("  ·  我方" if s.player==side else ""),20,h.gold)
+		h.text(1107,y+13,"%d 城  %d 港关"%[r.cities,r.sites-r.cities],15,h.mist)
+		h.text(945,y+49,"总城市   %d"%r.sites,16)
+		h.text(1080,y+49,"总人口  %d"%r.pop,16)
+		h.text(945,y+86,"总将领   %d"%r.officers.size(),16)
+		h.text(1080,y+86,"总兵力  %d"%r.troops,16)
+		h.explain(card,"点击查看"+s.cfg.factions[side]+"军全部据点")
+	for c in s.cities.values():
+		var color=colors[c.side]
+		for outline in h.domains[c.p]:
+			if outline.size()<3:continue
+			var points=PackedVector2Array()
+			for p in outline:points.append(area.position+p*.5)
+			h.draw_colored_polygon(points,Color(color,.64 if not hover or hover==c.side else .12))
+			h.draw_polyline(points,Color(h.charcoal,.35),1.,true)
+	var closest=null
+	var distance=11.
+	for c in s.cities.values():
+		var p=area.position+h.chart(s.point(c.p))*.5
+		var size=5 if c.type=="city" else 3
+		h.draw_circle(p,size+1,h.charcoal)
+		h.draw_circle(p,size,colors[c.side])
+		if c.id==s.cfg.starts[c.side].capital:
+			h.draw_circle(p,9,h.paper,false,2.,true)
+			h.print_name(p+Vector2(0,-20),c.title,15,h.charcoal)
+		var d=p.distance_to(h.g.mouse)
+		if d<distance:closest=c;distance=d
+	if closest:
+		var rect=Rect2(area.position+h.chart(s.point(closest.p))*.5-Vector2(11,11),Vector2(22,22))
+		h.buttons.append([rect,"查城/"+str(closest.p)])
+		h.explain(rect,"%s · %s军    人口 %d    驻军 %d    点击查城"%[closest.title,s.cfg.factions[closest.side],closest.pop,closest.guard])
+	h.center(540,603,"点击城点查看详情    ·    悬停势力高亮版图，点击查看辖区",16,h.gold)
+	h.text(183,649,"总城市含港口和关隘。将领按驻将与部队武将去重，不含俘虏。兵力含城内预备兵、部队和渡口守军。",16,h.mist)

@@ -16,6 +16,7 @@ const Turns=preload("res://game/turns.gd")
 var turns=Turns.new()
 var t=0.0
 var selected=[0]
+var archives=preload("res://game/archives.gd").new()
 var panel="选国"
 var berth=0
 var city_id=-1
@@ -394,6 +395,9 @@ func _input(e):
 		if e.keycode==KEY_F10 and panel in ["选国","","帮助"] and not sim.state.ends:
 			styles.cycle()
 			return
+		if panel=="战役档案":
+			if e.keycode==KEY_ESCAPE:archives.cancel(self)
+			return
 		if panel=="选国":
 			match e.keycode:
 				KEY_F5:open_field(4)
@@ -530,6 +534,7 @@ func decide_prisoner(key):
 				if not sim.prisoners():panel=""
 
 func action(key):
+	if panel=="战役档案":archives.action(self,key);return
 	if key=="配色":
 		options=true
 		middle=false
@@ -750,32 +755,10 @@ func action(key):
 			labels={}
 		"全图":toggle_map()
 		"本营":leave_map();panel="";focus=sim.point(sim.home());zoom=52;pitch=.84;yaw=0.0;follow=false
-		"保存":
-			sim.state.report_day=turns.report_day
-			sim.state.auto_focus=turns.auto_focus
-			sim.state.last_reports=turns.reports.duplicate(true)
-			sim.msg("已保存当前战役" if sim.save_game() else "无法写入存档")
+		"档案":archives.open(self)
+		"保存":sim.msg("已保存当前战役" if save_campaign(sim.save_path) else "无法写入存档")
 		"读取":
-			if sim.load_game():
-				turns=Turns.new()
-				turns.report_day=sim.state.get("report_day",-1)
-				turns.auto_focus=sim.state.get("auto_focus",true)
-				turns.reports=sim.state.get("last_reports",[]).duplicate(true)
-				leave_map()
-				follow=false
-				panel=""
-				selected=[]
-				for a in sim.armies.values():
-					if a.side==sim.player:
-						selected=[a.id]
-						break
-				focus=sim.point(sim.home())
-				smooth=focus
-				hidden=false
-				yaw=0.
-				zoom=54
-				sim.msg("已恢复战役")
-			else:sim.msg("没有本版本可用存档，请新开战役")
+			if not restore_campaign(sim.save_path):sim.msg("没有可用存档")
 		"驻扎","停止","入城":
 			for k in selected.duplicate():
 				if not k in sim.armies:continue
@@ -892,3 +875,37 @@ func record():
 func selftest():
 	await preload("res://game/realm_test.gd").new().run(self)
 	get_tree().quit()
+
+func save_campaign(path):
+	sim.state.report_day=turns.report_day
+	sim.state.auto_focus=turns.auto_focus
+	sim.state.last_reports=turns.reports.duplicate(true)
+	return sim.save_game(path)
+
+func restore_campaign(path):
+	if not sim.load_game(path):return false
+	turns=Turns.new()
+	turns.report_day=sim.state.get("report_day",-1)
+	turns.auto_focus=sim.state.get("auto_focus",true)
+	turns.reports=sim.state.get("last_reports",[]).duplicate(true)
+	leave_map()
+	follow=false
+	panel=""
+	selected=[]
+	for a in sim.armies.values():
+		if a.side==sim.player:
+			selected=[a.id]
+			break
+	focus=sim.point(sim.home())
+	smooth=focus
+	hidden=false
+	yaw=0.
+	zoom=54
+	sim.msg("已恢复战役")
+	hud.sorts.clear()
+	labels={}
+	squad_page=0
+	draft=[]
+	layout.saved=[]
+	city_id=sim.home()
+	return true

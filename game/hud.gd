@@ -321,7 +321,8 @@ func bars():
 		return
 	rail_action(995,129,"连行 5 轮","连行")
 	button(1132,8,163,"结束回合","结束回合",red,true,46)
-	rail_action(1310,120,"帮助","帮助","F1")
+	button(1304,11,62,"存读档","档案",jade)
+	button(1370,11,65,"帮助","帮助")
 	sidebar(turn,turn.pending(s).size(),turn.threats(s).size())
 	skin("rail",0,655,1440,155)
 	draw_line(Vector2(0,655),Vector2(1440,655),Color("d9c18c9b"))
@@ -699,7 +700,7 @@ func popup():
 		"部队列表":squad_book()
 		"解散确认":confirm_dismiss()
 		"军务":agenda_panel()
-		"全国武将","全国城池":ranks.draw(self)
+		"全国武将","全国城池","势力地图":ranks.draw(self)
 		"战局":standings()
 		"城池":city()
 		"处置俘将":prisoner_panel()
@@ -719,8 +720,8 @@ func popup():
 			text(303,634,"主题 F10",16,gold)
 			var lines=["左键选队，右键立即移动。每队每回合 64 点，耗尽后下回合续行。","右键友军跟随。右键己城入驻，入城后可恢复体力、养伤、调兵。Z 查看队伍。","从己方渡口右键河道下水，水上耗点减半。右键渡口上岸，敌方渡口须先攻占。","登陆清空本回合行动点，余程下轮续行。F 定位起始港，港口直航消耗一艘船。","鼠标移到边缘或中键拖图，滚轮缩放。Shift + 中键旋转，W D 俯仰。","I 敌军，L 军务，V 范围，青色当轮，金色后续。空格待命队，回车结束回合。","左下小地图左键定位、右键下令。Home 本营，N 回正，M 全图，G 天下，R 重开。","Shift + 回车连行至多五轮。行动中空格加速，Esc 本轮停。J 回看战报。","B 查看己方城池，U 查看天下。城市自动发展，预估胜率达 80% 时自动战斗必胜。"]
 			for i in lines.size():text(301,201+i*40,lines[i],18)
-			button(301,572,174,"F5  保存","保存")
-			button(494,572,174,"F9  读取","读取")
+			button(301,572,174,"保存 / 加载","档案")
+			button(494,572,174,"势力地图","势力地图",jade)
 			button(690,572,174,"返回本营","本营")
 			button(881,572,124,"重新开始","重开")
 			button(1016,572,134,"配色 F11","配色",jade)
@@ -892,6 +893,10 @@ func draw_game():
 		return
 	if g.layout.mode:
 		g.layout.draw(self)
+		paint_hint()
+		return
+	if g.panel=="战役档案":
+		g.archives.draw(self)
 		paint_hint()
 		return
 	if g.panel=="选国":
@@ -1162,8 +1167,7 @@ func opening():
 		center(x+164,563,"起兵    "+str(i+1),20,paper)
 		explain(r,"选择"+s.cfg.factions[side]+"国，首都"+capital.title+"，"+"、".join(fronts)+"  ["+str(i+1)+"]")
 		buttons.append([r,s.cfg.factions[side]])
-	var saved=FileAccess.file_exists(s.save_path)
-	button(180,674,220,"继续上次战局    F9" if saved else "尚无战役存档","读取",ink,saved,48)
+	button(180,674,220,"加载档案","档案",jade,true,48)
 	button(412,674,201,"守城演武    F5","守城演武",jade,true,48)
 	button(625,674,201,"攻城演武    F6","攻城演武",jade,true,48)
 	button(838,674,205,"援军演武    F7","援军演武",jade,true,48)
@@ -1173,29 +1177,29 @@ func opening():
 	if s.timer>0 and s.note=="没有可用存档":center(720,640,s.note,16,gold)
 func standings():
 	window("天下战局    ·    "+s.cfg.factions[s.player]+"军")
+	button(556,133,123,"势力地图","势力地图",jade)
 	button(690,133,145,"全国武将榜","全国武将",jade)
 	button(845,133,145,"全国城池榜","全国城池",jade)
 	text(300,206,"统一进度    %d / %d     ·     第 %d 日      ·      已攻占 %d 次"%[s.total(s.player),s.cities.size(),s.state.day+1,s.state.conquests],21,gold)
+	var stats=ranks.totals(s)
 	for j in 3:
 		var side=["wei","shu","wu"][j]
 		var y=264+86*j
 		var n=s.total(side)
-		var soldiers=0
+		var soldiers=stats[side].troops
 		var field=0
-		for c in s.cities.values():
-			if c.side==side:soldiers+=c.guard
 		for a in s.armies.values():
-			if a.side==side:soldiers+=a.men;field+=1
+			if a.side==side:field+=1
 		box(301,y,56,56,team(side))
 		center(329,y+9,s.cfg.factions[side],25,gold)
-		text(384,y,("据点 %d    总兵力 %d    在外 %d 队"%[n,soldiers,field]) if n else "势力已灭",18)
+		text(384,y,("据点 %d    总兵力 %d    部队 %d 队"%[n,soldiers,field]) if n else "势力已灭",18)
 		draw_rect(Rect2(385,y+38,724,11),Color("31404a"))
 		draw_rect(Rect2(385,y+38,724.*n/s.cities.size(),11),pigment(side).lightened(.24))
 	text(301,530,"占领全部据点获胜，失去最后一处据点则败北。定位前线后可右键敌城下令。",17,muted)
 	button(300,588,215,"前往本营","本营")
 	button(540,588,235,"定位可达敌城","前线",jade)
 	button(800,588,161,"军报","军报")
-	button(981,588,156,"存档 F5","保存")
+	button(981,588,156,"保存 / 加载","档案")
 
 var march=preload("res://game/march.gd").new()
 var show_range=true

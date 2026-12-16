@@ -17,6 +17,7 @@ var river=preload("res://game/river.gd").new()
 var player="wei"
 var by_id={}
 var state={}
+var save_types={}
 class Routes extends AStar2D:
 	var weights={}
 	func _compute_cost(u,v):return weights[u][v]
@@ -119,6 +120,10 @@ func reset(side="wei"):
 				front.guard+=int(group.men*.24)
 	for name in state.ready:officer(name)
 	economy.init(self)
+	# Optional records (payroll, reports, etc.) appear as the campaign progresses.
+	save_types.clear()
+	for k in state:
+		if k not in ["grain","fords"]:save_types[k]=typeof(state[k])
 	for a in armies.values():
 		a.mix=corps.plan(self,cities[a.p],null,a.names,mini(a.men,cities[a.p].guard))
 		a.mix=corps.allocate(self,a.names,corps.add(a.mix,[a.men,0,0,0,0,0,0]),a.men)
@@ -905,31 +910,48 @@ func port_action(c,key,selection,dest=-1):
 			return true
 	msg("先选中港口内已出征的部队")
 	return false
-func save_game():
+func save_game(path=save_path):
 	if event:return false
 	state.seed_state=rng.state
-	var f=FileAccess.open(save_path,FileAccess.WRITE)
+	var temp=path+".tmp"
+	var f=FileAccess.open(temp,FileAccess.WRITE)
 	if not f:return false
 	f.store_var(state,false)
+	f.flush()
+	var ok=f.get_error()==OK
 	f.close()
-	return true
-func load_game():
-	encounter.cancel()
-	if not FileAccess.file_exists(save_path):return false
-	var f=FileAccess.open(save_path,FileAccess.READ)
-	if not f:return false
+	if not ok or read_campaign(temp).is_empty():return false
+	return DirAccess.rename_absolute(temp,path)==OK
+
+func read_campaign(path):
+	if not FileAccess.file_exists(path):return {}
+	var f=FileAccess.open(path,FileAccess.READ)
+	if not f or f.get_length()<4:return {}
+	var size=f.get_32()
+	if size!=f.get_length()-4:return {}
+	f.seek(0)
 	var s=f.get_var(false)
-	if not s is Dictionary or s.get("serial")!=30:return false
-	for key in state:
-		if key in ["grain","fords","scout_days","last_reports","bulletins","auto_focus","report_day","ai_planned","ai_status"] or str(key).begins_with("used"):continue
-		if not s.has(key) or typeof(s[key])!=typeof(state[key]):return false
-	if s.get("player","") not in cfg.starts:return false
-	if not s.has("seed_state") or s.cities.size()!=cities.size():return false
+	if not s is Dictionary or s.get("serial")!=30:return {}
+	for key in save_types:
+		if not s.has(key) or typeof(s[key])!=save_types[key]:return {}
+	if s.has("grain") and not s.grain is Dictionary:return {}
+	if s.has("fords") and not s.fords is Dictionary:return {}
+	if s.get("player","") not in cfg.starts:return {}
+	if not s.has("seed_state") or s.cities.size()!=cities.size():return {}
 	for a in s.armies.values():
-		if not a is Dictionary or not a.has_all(["p","id","names","pos","path","queue","mode","men"]):return false
-		if a.names.size()<1 or a.names.size()>3 or a.p<0 or a.p>=cells.size():return false
+		if not a is Dictionary or not a.has_all(["p","id","names","pos","path","queue","mode","men"]):return {}
+		if a.names.size()<1 or a.names.size()>3 or a.p<0 or a.p>=cells.size():return {}
 		for n in a.names:
-			if not s.heroes.has(n):return false
+			if not s.heroes.has(n):return {}
+	for p in cities:
+		var c=s.cities.get(p)
+		if not c is Dictionary or c.get("side") not in cfg.starts or c.get("id")!=cities[p].id:return {}
+	return s
+
+func load_game(path=save_path):
+	var s=read_campaign(path)
+	if not s:return false
+	encounter.cancel()
 	state=s
 	economy.funds=state.funds
 	player=s.player
