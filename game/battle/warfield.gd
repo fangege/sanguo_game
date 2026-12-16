@@ -8,7 +8,7 @@ var distance=81.
 var battle
 var door
 var segments={}
-var sparks=preload("res://game/sparks.gd").new()
+var sparks=preload("res://game/battle/sparks.gd").new()
 func elevation(v):
 	return 0. if battle.siege else .92*sin(v.x*.098)*sin(v.y*.136)*smoothstep(4.,24.,absf(v.x))
 func pt(v,h=0.):return Vector3(v.x,h+elevation(v),v.y)
@@ -52,11 +52,11 @@ func start(b):
 	ground_mesh.mesh.subdivide_width=250
 	ground_mesh.mesh.subdivide_depth=170
 	var mat=ShaderMaterial.new()
-	mat.shader=preload("res://game/meadow.gdshader")
+	mat.shader=preload("res://game/battle/meadow.gdshader")
 	mat.set_shader_parameter("siege",b.siege)
 	ground_mesh.material_override=mat
 	add_child(ground_mesh)
-	var land=preload("res://game/frontier.gd").new()
+	var land=preload("res://game/battle/frontier.gd").new()
 	land.trees(self)
 	if b.siege:land.fort(self)
 	bodies.resize(b.units.size())
@@ -255,7 +255,7 @@ func spawn(u):
 				tint.a=.25 if n in legs else .5 if n==arm else 1.
 				model.colors.append(tint)
 			for ix in a[Mesh.ARRAY_INDEX]:model.indices.append(start+ix)
-		cache[key]=model.mesh("ranks",preload("res://game/ranks.gdshader"))
+		cache[key]=model.mesh("ranks",preload("res://game/battle/ranks.gdshader"))
 	var mm=MultiMesh.new()
 	mm.transform_format=MultiMesh.TRANSFORM_3D
 	mm.use_custom_data=true

@@ -349,14 +349,14 @@ func build_city(c,parent):
 	if hero:
 		var banner=MeshInstance3D.new()
 		var flag_key="hero_flag_"+c.side
-		if not architecture.has(flag_key):architecture[flag_key]=preload("res://game/hero_town.gd").new().standard(c.side)
+		if not architecture.has(flag_key):architecture[flag_key]=preload("res://game/themes/hero_town.gd").new().standard(c.side)
 		banner.mesh=architecture[flag_key]
 		banner.position=Vector3(-3.42,5.35,-2.66) if c.type=="port" else Vector3(-5.65,7.12,0.) if c.type=="gate" else Vector3(0,8.6 if capital else 7.12 if c.level>=3 else 5.86,-.32*(3.45+.53*c.level))
 		pivot.add_child(banner)
 	for near in [true,false]:
 		var key=[c.type,c.level,c.side,near,capital] if hero else [c.type,c.level,style,near]
 		if not architecture.has(key):
-			if hero:architecture[key]=preload("res://game/hero_town.gd").new().landmark(c.type,c.level,c.side,near,capital)
+			if hero:architecture[key]=preload("res://game/themes/hero_town.gd").new().landmark(c.type,c.level,c.side,near,capital)
 			else:architecture[key]=preload("res://game/citadel.gd").new().make(c.type,c.level,style,near,int(style_pack.mode))
 		var node=MeshInstance3D.new()
 		node.mesh=architecture[key]

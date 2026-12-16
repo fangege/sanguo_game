@@ -28,7 +28,7 @@ func gather(s):
 		a.pos=s.point(a.p)
 func check_bars(hud):
 	var old=hud.s
-	var sim=preload("res://game/campaign.gd").new()
+	var sim=preload("res://game/strategy/campaign.gd").new()
 	sim.reset("wu")
 	gather(sim)
 	hud.s=sim

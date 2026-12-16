@@ -40,7 +40,7 @@ func check(g):
 	g.begin("wei")
 
 func check_water():
-	var s=preload("res://game/campaign.gd").new()
+	var s=preload("res://game/strategy/campaign.gd").new()
 	assert(s.crossings.size()==18 and "桥梁" not in s.state.buildings.values())
 	for river in s.map.rivers:
 		for pt in river:assert(not s.graph.has_point(s.idx(pt)))
@@ -115,7 +115,7 @@ func check_water():
 	print("PASS ferries 18 crossings, river barriers, contested landing, return, AI and migration")
 
 func check_boat():
-	var s=preload("res://game/campaign.gd").new()
+	var s=preload("res://game/strategy/campaign.gd").new()
 	var a=s.armies[0]
 	s.rng.seed=228
 	var water=s.piers.keys()[0]

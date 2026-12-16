@@ -42,56 +42,54 @@ var surface=ColorRect.new()
 var effect=ShaderMaterial.new()
 var classic_catalog={}
 var classic_dir=""
-func start(g):
+signal notice(message)
+signal changed(pack,atlas,models)
+signal palette_changed(pack)
+var tests=false
+var suspended=false
+func start(catalog,model_dir,testing):
+	tests=testing
 	if OS.has_feature("windows") and not OS.has_feature("editor"):
 		for id in themes:
 			var cfg_path=folder(id).path_join("theme.json")
 			if FileAccess.file_exists(cfg_path):overrides(themes[id],JSON.parse_string(FileAccess.get_file_as_string(cfg_path)))
-	classic_catalog=g.world.catalog.duplicate(true)
-	classic_dir=g.world.model_dir
-	effect.shader=preload("res://game/map_finish.gdshader")
+	classic_catalog=catalog.duplicate(true)
+	classic_dir=model_dir
+	effect.shader=preload("res://game/themes/map_finish.gdshader")
 	surface.material=effect
 	surface.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	g.add_child(surface)
-	surface.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var cfg=ConfigFile.new()
-	if not g.tests and cfg.load(PREF)==OK:
+	if not tests and cfg.load(PREF)==OK:
 		current=cfg.get_value("map","theme","classic")
 	if not themes.has(current):current="classic"
-	apply(g,current,false)
+	apply(current,false)
 
-func cycle(g):
+func cycle():
 	var ids=themes.keys()
-	apply(g,ids[(ids.find(current)+1)%ids.size()])
+	apply(ids[(ids.find(current)+1)%ids.size()])
 
-func apply(g,id,remember=true):
-	if g.rts or not themes.has(id):return
+func apply(id,remember=true):
+	if suspended or not themes.has(id):return
 	current=id
 	var pack=themes[id]
-	var w=g.world
-	w.catalog={} if id=="hero" else classic_catalog.duplicate(true)
-	w.model_dir=classic_dir
-	w.templates.clear()
+	var models={catalog={} if id=="hero" else classic_catalog.duplicate(true),base=classic_dir,override_dir=""}
 	if OS.has_feature("windows") and not OS.has_feature("editor"):
 		var dir=folder(id)
 		if FileAccess.file_exists(dir.path_join("models.json")):
-			w.catalog={} if id=="hero" else JSON.parse_string(FileAccess.get_file_as_string("res://data/models.json"))
-			w.external_catalog(dir)
-	w.restyle(pack)
+			if id!="hero":models.catalog=JSON.parse_string(FileAccess.get_file_as_string("res://data/models.json"))
+			models.override_dir=dir
 	effect.set_shader_parameter("style_id",int(pack.mode))
 	effect.set_shader_parameter("block_size",float(pack.block))
 	surface.visible=pack.mode!=0
-	g.hud.realm=map_texture(pack)
-	g.hud.scroll=g.hud.realm
-	g.hud.palette(pack)
-	g.hud.queue_redraw()
+	changed.emit(pack.duplicate(true),map_texture(pack),models)
 	if remember:
-		g.sim.msg("主地图 · "+pack.title+"    F10 切换")
-		if not g.tests:
+		notice.emit("主地图 · "+pack.title+"    F10 切换")
+		if not tests:
 			var cfg=ConfigFile.new()
 			cfg.set_value("map","theme",id)
-			if cfg.save(PREF)!=OK:g.sim.msg("主题已切换，偏好未能写入")
+			if cfg.save(PREF)!=OK:notice.emit("主题已切换，偏好未能写入")
 
-func battle(g,in_battle):
+func suspend(in_battle):
+	suspended=in_battle
 	surface.visible=not in_battle and themes[current].mode!=0
-	g.hud.palette(battle_palette if in_battle else themes[current])
+	palette_changed.emit((battle_palette if in_battle else themes[current]).duplicate(true))

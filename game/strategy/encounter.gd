@@ -1,0 +1,105 @@
+extends RefCounted
+# Owns the only pending settlement ticket. No references to campaign objects cross the boundary.
+const Protocol=preload("res://game/shared/contract.gd")
+var serial=0
+var pending={}
+var source_event={}
+
+func cancel():
+	pending={}
+	source_event={}
+
+func officer(s,n,practice=false):
+	var h=s.heroes.get(n,{})
+	return {war=h.get("war",76),wit=h.get("wit",85),energy=h.get("energy",100),
+		level=8 if practice else h.get("level",1),xp=0 if practice else h.get("xp",0),
+		talent_seed=randi() if practice else h.get("talent_seed",n.hash()),
+		skill=s.growth.profile(n).skill,elite=n in s.economy.rules.renowned}
+
+func build(s,trial=false):
+	var e=s.event
+	var siege=false
+	var defending=false
+	var factions=["shu","wei"]
+	var names=[]
+	var groups=[]
+	var arena=""
+	var wall=0
+	var odds={}
+	if trial:
+		siege=typeof(trial)==TYPE_INT and trial in [3,4]
+		defending=typeof(trial)==TYPE_INT and trial==4
+		arena=("守城演武" if defending else "攻城演武") if siege else "清溪原 · 野战"
+		names=[["赵云","张飞","诸葛亮"],["曹操","张辽","郭嘉"]]
+		for side in 2:groups.append({side=side,mix=[300,900,600,800,500,300,100],names=names[side],index=-1,angle=0.,power=1.48 if not side else 1.4})
+		if typeof(trial)==TYPE_INT and trial==2:
+			arena="援军演武"
+			for side in 2:groups.append({side=side,mix=[0,200,200,200,300,100,0],names=[["关羽","徐晃"][side]],index=side,angle=-2.35 if not side else .79,power=1.42})
+	else:
+		if e.get("kind")!="提示":return {}
+		defending=e.get("protect",false)
+		siege=e.p in s.cities and (e.f==-1 or defending)
+		var core=s.muster.primary(s,e)
+		factions=[s.player,core[1].side]
+		arena=e.title+" · "+("守城" if siege and defending else "攻城" if siege else "渡口" if e.p in s.state.fords else "野战")
+		names=[e.left,e.right]
+		groups=s.muster.detachments(s,e)
+		if siege:wall=s.cities[e.p].wall
+		odds={chance=s.muster.odds(s,e) if groups.size()>2 else e.get("chance",50),
+			own=e.own,other=e.other+e.get("reserve",0),ford=e.p in s.state.fords,
+			left_loss=s.growth.loss(e.plan),right_loss=s.growth.loss(e.enemy_plan)}
+		if siege and groups.size()==2:odds.lines=waves(s,core[int(not defending)],core[int(defending)],e.enemy_plan if defending else e.plan)
+		for group in groups:
+			var o=core[group.side] if group.index<0 else s.muster.source(s,e.aids[group.index])
+			group.origin={kind="army" if o.has("names") else "city" if o.has("guard") else "ford",key=o.id if o.has("names") else o.get("p",e.p)}
+	var heroes={}
+	for group in groups:
+		group.slot=group.index if group.index>=0 else -1-group.side
+		for n in group.names:
+			if not heroes.has(n):heroes[n]=officer(s,n,trial)
+	var spec={version=Protocol.VERSION,ticket=0,practice=bool(trial),arena=arena,weather=s.state.weather,
+		siege=siege,defending=defending,factions=factions,names=names,groups=groups,heroes=heroes,
+		branches=s.corps.K,ammo=maxi(1,int(s.economy.rules.catapultShots)),wall=wall,
+		gate_hp=1050. if trial else 550.+9.*wall,seconds=240,odds=odds}
+	if not trial:
+		serial+=1
+		spec.ticket=serial
+		pending=spec.duplicate(true)
+		source_event=e
+	return spec.duplicate(true)
+
+# Compute the order of relief waves from copies. Battle receives coefficients, never city or army objects.
+func waves(s,city,army,plan):
+	var c=city.duplicate(true)
+	var a=army.duplicate(true)
+	var lines=[]
+	var removed=[]
+	for i in 12:
+		if c.guard<=0:break
+		var d=s.economy.line(s,c)
+		var attack=s.economy.army_force(s,a,c)*s.growth.factor(plan)/maxi(1,a.men)
+		lines.append({men=d.men,names=d.names,attack=attack,defense=d.power*s.growth.factor(d.plan),
+			loss=s.growth.loss(plan),resist=s.growth.loss(d.plan)})
+		c.guard-=d.men
+		c.wall=maxi(0,c.wall-mini(35,ceili(60.*d.men/s.economy.limits(c).guard)))
+		for n in d.names:
+			if n in c.pool:c.pool.erase(n);removed.append(n)
+		if s.economy.defenders(s,c).is_empty():
+			c.pool.append_array(removed)
+			removed=[]
+		a.morale=maxi(20,a.morale-4)
+	return lines
+
+func accept(s,answer):
+	if pending.is_empty() or not is_same(source_event,s.event) or s.event.get("kind")!="提示":return false
+	if not Protocol.valid(pending,answer):return false
+	var clean={}
+	for key in Protocol.result(pending,"",false,0,0):clean[key]=answer[key]
+	clean=clean.duplicate(true)
+	clean.automatic=clean.mode=="auto"
+	cancel()
+	for n in clean.officers:
+		var xp=clean.officers[n].earned
+		if xp>0:s.growth.award(s,n,xp)
+	s.settle_battle(clean)
+	return true

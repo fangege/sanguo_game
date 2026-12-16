@@ -62,7 +62,7 @@ class Fighter:
 	var wisdom=70
 	var fallen=0.
 	var radius=.49
-var talents=preload("res://game/talents.gd").new()
+var talents=preload("res://game/shared/talents.gd").new()
 var barrier=0.
 var width=3.4
 var gap=6.
@@ -97,40 +97,31 @@ var reserves=[[],[]]
 var present=[0,0]
 var brought=[0,0]
 const MAX_ACTIVE=100
-func setup(s,trial):
-	ammo_limit=maxi(1,int(s.economy.rules.catapultShots))
-	var groups=[]
-	if trial:
-		siege=typeof(trial)==TYPE_INT and trial in [3,4]
-		defending=typeof(trial)==TYPE_INT and trial==4
-		arena=("守城演武" if defending else "攻城演武") if siege else "清溪原 · 野战"
-		names=[["赵云","张飞","诸葛亮"],["曹操","张辽","郭嘉"]]
-		for side in 2:groups.append({side=side,mix=[300,900,600,800,500,300,100],names=names[side],index=-1,angle=0.,power=1.48 if not side else 1.4})
-		if typeof(trial)==TYPE_INT and trial==2:
-			arena="援军演武"
-			for side in 2:groups.append({side=side,mix=[0,200,200,200,300,100,0],names=[["关羽","徐晃"][side]],index=side,angle=-2.35 if not side else .79,power=1.42})
-	else:
-		var e=s.event
-		defending=e.get("protect",false)
-		siege=e.p in s.cities and (e.f==-1 or defending)
-		factions=[s.player,s.muster.primary(s,e)[1].side]
-		arena=e.title+" · "+("守城" if siege and defending else "攻城" if siege else "渡口" if e.p in s.state.fords else "野战")
-		names=[e.left,e.right]
-		groups=s.muster.detachments(s,e)
+var spec={}
+const Protocol=preload("res://game/shared/contract.gd")
+func setup(request):
+	spec=request.duplicate(true)
+	ammo_limit=spec.ammo
+	siege=spec.siege
+	defending=spec.defending
+	factions=spec.factions
+	arena=spec.arena
+	names=spec.names
+	var groups=spec.groups
 	if siege:
 		wall_team=0 if defending else 1
 		barrier=-23. if defending else 23.
 		post=Vector2(barrier+signf(barrier)*26.,0.)
 		width=1.45
 		gap=6.5
-		gate_max=550.+(500. if trial else 9.*s.cities[s.event.p].wall)
+		gate_max=spec.gate_hp
 		gate=gate_max
 		for id in [-3,-2,-1,1,2,3]:walls[id]=gate_max*2.
 	for group in groups:
 		var side=group.side
 		var dir=1-2*side
 		var wave=[]
-		var count=s.corps.total(group.mix)
+		var count=Protocol.total(group.mix)
 		if group.index<0:men[side]=count
 		var row=0
 		var riders=0
@@ -150,13 +141,13 @@ func setup(s,trial):
 				if u.role==3:
 					u.hero=group.names[i]
 					u.count=0
-					u.wisdom=s.heroes.get(u.hero,{"wit":85,"energy":100,"war":76}).wit
-					u.mana=clampf(s.heroes.get(u.hero,{"wit":85,"energy":100,"war":76}).energy,0,100)
-					u.valor=s.heroes.get(u.hero,{"war":76}).war
-					talents.init(s,u,trial)
+					u.wisdom=spec.heroes.get(u.hero,{"wit":85,"energy":100,"war":76}).wit
+					u.mana=clampf(spec.heroes.get(u.hero,{"wit":85,"energy":100,"war":76}).energy,0,100)
+					u.valor=spec.heroes.get(u.hero,{"war":76}).war
+					talents.init(spec.heroes[u.hero],u)
 					u.p=Vector2(-dir*16,(i-(size-1)*.5)*3.)
 					u.cap=238.
-					u.power=13.+s.heroes.get(u.hero,{"wit":85,"energy":100,"war":76}).war*.12
+					u.power=13.+spec.heroes.get(u.hero,{"wit":85,"energy":100,"war":76}).war*.12
 					u.radius=.85
 					u.speed=4.3
 					u.reach=2.38
@@ -668,10 +659,11 @@ func step(dt):
 	for u in live:u.p=constrain(u.p)
 	if siege:occupation(dt)
 	if tick%30==0:live=live.filter(func(u):return u.hp>0 or u.fallen<2.)
-	if not alive[0] or not alive[1] or elapsed>=240:finish(alive[0]>0 and (alive[1]==0 or (defending and elapsed>=240)))
+	if not alive[0] or not alive[1] or elapsed>=spec.seconds:finish(alive[0]>0 and (alive[1]==0 or (defending and elapsed>=spec.seconds)))
 func finish(win,retreat=false):
 	if result:return
 	var survivors={}
+	for group in spec.groups:survivors[group.slot]=[0,0,0,0,0,0,0]
 	for u in units:
 		if u.hero:continue
 		if not survivors.has(u.source):survivors[u.source]=[0,0,0,0,0,0,0]
@@ -681,4 +673,14 @@ func finish(win,retreat=false):
 	var left=survivors[-1].reduce(func(a,b):return a+b)
 	var right=survivors[-2].reduce(func(a,b):return a+b)
 	if defending and not win:left=0
-	result={win=win,lost=men[0]-maxi(left,int(win)),kill=men[1] if win else men[1]-maxi(1,right),seconds=ceili(elapsed),withdraw=retreat,survivors=survivors}
+	left=mini(men[0],maxi(left,int(win)))
+	right=0 if win else mini(men[1],maxi(1,right))
+	result=Protocol.result(spec,"rts",win,men[0]-left,men[1]-right)
+	result.seconds=ceili(elapsed)
+	result.withdraw=retreat
+	for group in spec.groups:
+		var n=left if group.slot==-1 else right if group.slot==-2 else Protocol.total(survivors[group.slot])
+		if n!=Protocol.total(survivors[group.slot]):survivors[group.slot]=Protocol.portion(group.mix,n)
+	result.survivors=survivors
+	for u in units:
+		if u.hero:result.officers[u.hero]={earned=u.earned,hp=u.hp,mana=u.mana}

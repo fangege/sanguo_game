@@ -308,7 +308,12 @@ func assault(s,c,a,plan,manual={}):
 			if n not in names:names.append(n)
 		var win=false
 		var harm=0
-		if manual:
+		if manual.get("rounds",[]):
+			var row=manual.rounds[rounds]
+			harm=row.kill
+			a.men-=row.lost
+			win=harm==d.men
+		elif manual:
 			win=manual.win
 			harm=manual.kill
 			a.men-=manual.lost

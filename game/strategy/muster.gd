@@ -6,7 +6,7 @@ func primary(s,e):
 	var right=s.armies[e.f] if e.f>=0 else post
 	return [left,right]
 func troop(s,a):
-	if a.has("guard") or a.has("names"):return s.corps.sync(a).duplicate()
+	if a.has("guard") or a.has("names"):return s.corps.sync(a.duplicate(true))
 	return [a.men,0,0,0,0,0,0]
 func scan(s,e):
 	if e.has("aids") or e.kind!="提示":return
@@ -36,7 +36,7 @@ func scan(s,e):
 func source(s,r):return s.cities[r.key] if r.town else s.armies[r.key]
 func strength(s,r):
 	var o=source(s,r)
-	return s.power(r.names,r.n,o.spirit if r.town else o.morale)*s.corps.weight(o,s.economy,"power")
+	return s.power(r.names,r.n,o.spirit if r.town else o.morale)*s.corps.weight(o.duplicate(true),s.economy,"power")
 func detachments(s,e):
 	scan(s,e)
 	var core=primary(s,e)
@@ -59,13 +59,6 @@ func prepare(s,e,manual):
 	scan(s,e)
 	for o in primary(s,e):o.aided=s.state.day
 	if not e.aids.any(func(r):return r.on):return manual
-	var automatic=not manual
-	if automatic:
-		var chance=odds(s,e)
-		var win=s.rng.randi_range(1,100)<=chance
-		var cnt=e.other+e.get("reserve",0)
-		var left=mini(e.own-1,roundi(e.own*(1.-chance*.01)*.52)) if win else e.own if e.get("protect",false) else ceili(e.own*.58)
-		manual={win=win,lost=left,kill=cnt if win else mini(cnt-1,roundi(cnt*chance*.005)),automatic=true}
 	for i in e.aids.size():
 		var r=e.aids[i]
 		if not r.on:continue
@@ -73,7 +66,7 @@ func prepare(s,e,manual):
 		var won=manual.win==(r.side==0)
 		var v=troop(s,o)
 		var part=s.corps.portion(v,r.n)
-		var left=manual.get("survivors",{}).get(i,part if not automatic else s.corps.portion(part,roundi(r.n*(.84 if won else .57))))
+		var left=manual.survivors[i]
 		r.loss=r.n-s.corps.total(left)
 		o.mix=s.corps.add(s.corps.add(v,part,-1),left)
 		o.aided=s.state.day
@@ -102,4 +95,13 @@ func bots(s,a,b,p):
 	var plan=s.growth.best(s,ns)
 	var e={bots=true,kind="提示",p=p,id=a.id,f=-1 if town else b.id,own=a.men,other=d.men if town else b.men,plan=s.growth.best(s,a.names),force_left=s.economy.army_force(s,a),force_right=(d.power if town else s.economy.army_force(s,b))*s.growth.factor(plan)}
 	if town:e.reserve=b.guard-d.men
-	return prepare(s,e,{})
+	scan(s,e)
+	if not e.aids.any(func(r):return r.on):return prepare(s,e,{})
+	e.left=a.names
+	e.right=ns
+	e.enemy_plan=plan
+	var groups=detachments(s,e)
+	for group in groups:group.slot=group.index if group.index>=0 else -1-group.side
+	var request={ticket=0,groups=groups,defending=false,odds={own=e.own,other=e.other+e.get("reserve",0),chance=odds(s,e)}}
+	var outcome=preload("res://game/battle/automatic.gd").simulate(request,s.rng)
+	return prepare(s,e,outcome)

@@ -17,14 +17,13 @@ func ranks(level,elite,seed_value):
 				if out[k]<3:options.append(k)
 			if options:out[options[rng.randi_range(0,options.size()-1)]]+=1
 	return out
-func init(s,u,trial):
-	var h=s.heroes.get(u.hero,{})
-	u.level=8 if trial else h.get("level",1)
-	u.xp=0 if trial else h.get("xp",0)
-	u.path_seed=randi() if trial else h.get("talent_seed",u.hero.hash())
-	var base=db.normal[s.growth.profile(u.hero).skill]
+func init(h,u):
+	u.level=h.level
+	u.xp=h.xp
+	u.path_seed=h.talent_seed
+	var base=db.normal[h.skill]
 	u.labels=base.duplicate()
-	if db.elite.has(u.hero) and u.hero in s.economy.rules.renowned:
+	if db.elite.has(u.hero) and h.elite:
 		var kit=db.elite[u.hero]
 		u.labels=[kit[0],kit[1],base[2],kit[2]]
 	for i in u.labels.size():u.effects.append(db.elite[u.hero][3] if i==3 else db.aliases.get(u.labels[i],u.labels[i]))

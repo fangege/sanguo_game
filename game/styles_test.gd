@@ -1,5 +1,5 @@
 extends "res://game/controls_test.gd"
-const Arena=preload("res://game/skirmish.gd")
+const Arena=preload("res://game/battle/skirmish.gd")
 func check(g):
 	g.begin("wei")
 	var s=g.sim
@@ -28,7 +28,7 @@ func check(g):
 			assert(pair[1].mesh.get_aabb().size.y>6. and pair[1].mesh.surface_get_array_len(0)>pair[2].mesh.surface_get_array_len(0))
 			assert(w.architecture.has("hero_flag_wei") and w.crowns.has("leaf"))
 			for kind in ["gate","port","city"]:
-				var model=preload("res://game/hero_town.gd").new().landmark(kind,2,"shu",true,false)
+				var model=preload("res://game/themes/hero_town.gd").new().landmark(kind,2,"shu",true,false)
 				assert(model.get_aabb().size.is_finite() and model.get_aabb().size.y>3.)
 		elif id=="classic":assert(w.landmarks.has(s.cfg.starts.wei.capital))
 	print("PASS heroic capital, towers, port, flags, vegetation and classic restoration")
@@ -45,12 +45,12 @@ func check(g):
 	assert(g.rts and not styles.surface.visible and h.lacquer.pack.mode==0)
 	key(g,KEY_F10)
 	assert(styles.current=="hero")
-	g.rts.close(g)
+	g.rts.close()
 	assert(styles.surface.visible and h.lacquer.pack.mode==4)
-	styles.apply(g,"classic",false)
+	styles.apply("classic",false)
 	print("PASS styles five palettes, streaming, buttons, campaign state and isolated battles")
 	var m=Arena.new()
-	m.setup(s,true)
+	m.setup(s.encounter.build(s,true))
 	var rider=m.live.filter(func(u):return u.side==1 and u.role==2).front()
 	rider.p=Vector2(-11.,29.)
 	m.tactics(rider)
@@ -64,7 +64,7 @@ func check(g):
 	print("PASS maneuver cavalry flank, withdraw once and return")
 	for trial in [3,4]:
 		m=Arena.new()
-		m.setup(s,trial)
+		m.setup(s.encounter.build(s,trial))
 		var a=m.forces_live[1-m.wall_team][0]
 		var d=m.forces_live[m.wall_team][0]
 		for u in m.live:u.p=Vector2(0,30)

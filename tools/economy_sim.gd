@@ -1,6 +1,6 @@
 extends SceneTree
 func _initialize():
-	var s=preload("res://game/campaign.gd").new()
+	var s=preload("res://game/strategy/campaign.gd").new()
 	for faction in ["shu","wu","wei"]:
 		s.reset(faction)
 		s.rng.seed=228

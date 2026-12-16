@@ -1,7 +1,7 @@
 extends SceneTree
 # Smoke run with only player actions after choosing a faction and fixing the RNG.
 func _init():
-	var s=load("res://game/campaign.gd").new()
+	var s=load("res://game/strategy/campaign.gd").new()
 	for side in ["wei","wu","shu"]:
 		s.reset(side)
 		s.rng.seed=228

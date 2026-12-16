@@ -58,7 +58,7 @@ func landmark(kind,level,side,nearby,capital):
 					var a=Vector3(d*1.18,.11,r-.9-j*.65)
 					bar(a,a+Vector3.UP*.9,.049,OAK)
 					bar(a+Vector3.UP*.82,a+Vector3.UP*1.08,.126,"ffb638")
-	return mesh("hero_keep",preload("res://game/hero_keep.gdshader"))
+	return mesh("hero_keep",preload("res://game/themes/hero_keep.gdshader"))
 
 func standard(side):
 	var cloth={"wei":"428afa","wu":"16d397","shu":"ff4431"}.get(side,"ded2bf")
@@ -71,4 +71,4 @@ func standard(side):
 			var b=a+Vector3(.17,0,0)
 			var drop=Vector3.DOWN*.15
 			if i<11 or j in [0,1,6,7]:quad(a,b,b+drop,a+drop,color)
-	return mesh("hero_flag",preload("res://game/hero_flag.gdshader"))
+	return mesh("hero_flag",preload("res://game/themes/hero_flag.gdshader"))

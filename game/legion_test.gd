@@ -96,7 +96,7 @@ func check(g):
 	assert(soldiers==a.men and not m.own().any(func(u):return u.allied))
 	for i in 120:m.step(1./30.)
 	c.field.distance=23
-	c.advance(g,0)
+	c.advance(0)
 	await g.get_tree().process_frame
 	var friend=m.units.filter(func(u):return u.allied and u.active and not u.hero).front()
 	assert(friend.source==idx and friend.mode!="guard")
@@ -106,14 +106,14 @@ func check(g):
 	m.command([friend],"hold")
 	assert(friend.mode==prev)
 	var trigger=m.units.filter(func(u):return u.allied and u.hero).front()
-	c.action(g,"将/"+str(trigger.id))
+	c.action("将/"+str(trigger.id))
 	assert(trigger not in c.selection)
 	var remaining=ally.men
 	var standing=ally.p
 	m.hurt(friend,friend.cap)
 	m.finish(false,true)
 	c.state="done"
-	c.close(g)
+	c.close()
 	assert(ally.men<remaining and ally.p==standing and ally.aided==s.state.day)
 	assert(ally.men==lib.total(ally.mix) and s.event.aids[idx].loss==remaining-ally.men)
 	g.action("集结")
@@ -127,8 +127,8 @@ func check(g):
 	a.mix=[30000,0,0,0,0,0,0]
 	s.contact(a,s.by_id[s.cfg.starts.wei.capital])
 	s.event.aids=[]
-	m=preload("res://game/skirmish.gd").new()
-	m.setup(s,false)
+	m=preload("res://game/battle/skirmish.gd").new()
+	m.setup(s.encounter.build(s,false))
 	assert(m.totals[0]==303 and m.present[0]==100 and m.reserves[0].size()==203)
 	m.hurt(m.own().back(),9999)
 	m.deploy()

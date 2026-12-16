@@ -1,5 +1,5 @@
 extends Node3D
-var sim=preload("res://game/campaign.gd").new()
+var sim=preload("res://game/strategy/campaign.gd").new()
 var world=preload("res://game/valley.gd").new()
 var hud=preload("res://game/hud.gd").new()
 var cam=Camera3D.new()
@@ -44,7 +44,7 @@ var selected_build=-1
 var page=0
 var hero=""
 var seek_hero=false
-var styles=preload("res://game/map_styles.gd").new()
+var styles=preload("res://game/themes/map_styles.gd").new()
 func _ready():
 	tests=OS.is_debug_build() and "--test" in OS.get_cmdline_user_args()
 	preview=OS.has_feature("web")
@@ -55,7 +55,12 @@ func _ready():
 	cam.near=.15
 	cam.far=950
 	cam.current=true
-	styles.start(self)
+	styles.notice.connect(sim.msg)
+	styles.changed.connect(apply_theme)
+	styles.palette_changed.connect(hud.palette)
+	styles.start(world.catalog,world.model_dir,tests)
+	add_child(styles.surface)
+	styles.surface.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(hud)
 	hud.g=self
 	focus=sim.point(sim.home())
@@ -66,6 +71,17 @@ func _ready():
 	if "--demo" in OS.get_cmdline_user_args() or "--record" in OS.get_cmdline_user_args():
 		demo=0
 		if preview and "--record" in OS.get_cmdline_user_args():RenderingServer.frame_post_draw.connect(record)
+func apply_theme(pack,atlas,models):
+	world.catalog=models.catalog
+	world.model_dir=models.base
+	world.templates.clear()
+	if models.override_dir:world.external_catalog(models.override_dir)
+	world.restyle(pack)
+	hud.realm=atlas
+	hud.scroll=atlas
+	hud.palette(pack)
+	hud.queue_redraw()
+
 func location(a):
 	var q=a.pos
 	if sim.stationed(a):return q
@@ -316,14 +332,36 @@ func open_field(practice=false):
 	if practice:
 		if panel!="选国":return
 	elif sim.event.get("kind")!="提示" or sim.event.own<=0 or sim.event.other<=0:return
-	rts=preload("res://game/command.gd").new()
-	styles.battle(self,true)
-	rts.start(self,practice)
+	rts=preload("res://game/battle/command.gd").new()
+	var request=sim.encounter.build(sim,practice)
+	styles.suspend(true)
+	world.hide()
+	add_child(rts.field)
+	rts.completed.connect(close_field)
+	rts.start(request,mouse)
+	hud.buttons=[]
+	hud.queue_redraw()
+
+func close_field(answer):
+	if not rts:return
+	if not rts.trial and not sim.encounter.accept(sim,answer):
+		sim.encounter.cancel()
+		sim.msg("战斗数据不一致，未结算，请重新进入战斗")
+	cam.current=true
+	world.show()
+	rts.field.queue_free()
+	rts=null
+	styles.suspend(false)
+	hud.buttons=[]
+	drag=null
+	middle=false
+	hud.queue_redraw()
+
 func _input(e):
 	if demo>=0:return
 	if e is InputEventMouse:mouse=e.position
 	if e is InputEventMouseMotion:pointer_ready=true
-	if rts:rts.input(self,e);return
+	if rts:rts.input(e,hud.buttons);return
 	if layout.mode:layout.input(self,e);return
 	if handle_slider(e):return
 	if turns.active and not sim.event:
@@ -339,7 +377,7 @@ func _input(e):
 			if e.keycode==KEY_ESCAPE and sim.event.kind=="战报":action("返回地图")
 			return
 		if e.keycode==KEY_F10 and panel in ["选国","","帮助"] and not sim.state.ends:
-			styles.cycle(self)
+			styles.cycle()
 			return
 		if panel=="选国":
 			match e.keycode:
@@ -478,7 +516,7 @@ func decide_prisoner(key):
 
 func action(key):
 	if key.begins_with("主题/") and not rts and not sim.event and not turns.active:
-		styles.apply(self,key.get_slice("/",1))
+		styles.apply(key.get_slice("/",1))
 		return
 	if panel=="处置俘将":
 		decide_prisoner(key)
@@ -779,7 +817,10 @@ func action(key):
 			if c:sim.manage(c,key)
 func _process(dt):
 	if tests:return
-	if rts:rts.advance(self,dt);return
+	if rts:
+		rts.advance(dt,edge_direction(rts.pointer,Vector2(1440,810)) if pointer_ready and get_window().has_focus() else Vector2.ZERO)
+		hud.queue_redraw()
+		return
 	t+=dt
 	sim.timer=maxf(0,sim.timer-dt)
 	if demo>=0:

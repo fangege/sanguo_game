@@ -1,14 +1,14 @@
 extends "res://game/controls_test.gd"
-const Arena=preload("res://game/skirmish.gd")
+const Arena=preload("res://game/battle/skirmish.gd")
 func check(g):
 	g.begin("shu")
 	var s=g.sim
-	var lib=preload("res://game/talents.gd").new()
+	var lib=preload("res://game/shared/talents.gd").new()
 	var elite=0
 	for n in s.heroes:
 		var u=Arena.Fighter.new()
 		u.hero=n
-		lib.init(s,u,false)
+		lib.init(s.encounter.officer(s,u.hero),u)
 		if u.labels.size()==4:elite+=1
 		for effect in u.effects:assert(effect in lib.DESC)
 		assert(u.skills==[1,0,0,0])
@@ -57,13 +57,13 @@ func check(g):
 		for unit in m.live:assert(unit.p.x>23. if unit.side else unit.p.x<23.)
 	c.field.refresh()
 	assert(m.gate==0 and not c.field.door.visible)
-	c.close(g)
+	c.close()
 	key(g,KEY_F5)
 	assert(g.rts.model.siege and g.rts.model.defending and g.rts.model.barrier<0)
-	g.rts.close(g)
+	g.rts.close()
 	print("PASS gates mirrored walls, gate attack, blocked cast, W R and auto")
 	var field=Arena.new()
-	field.setup(s,true)
+	field.setup(s.encounter.build(s,true))
 	var a=field.units[0]
 	a.p=Vector2(-18,16)
 	field.command([a],"move",Vector2(18,16))

@@ -1,6 +1,6 @@
 extends RefCounted
-var model=preload("res://game/skirmish.gd").new()
-var field=preload("res://game/warfield.gd").new()
+var model=preload("res://game/battle/skirmish.gd").new()
+var field=preload("res://game/battle/warfield.gd").new()
 var trial
 var selection=[]
 var groups={}
@@ -35,31 +35,18 @@ const TEXTS={
 "居中":"镜头移到所选部队  [空格]",
 "暂停":"暂停时可以下令，再按 P 继续  [P]",
 "撤出":"确认后离开战场，战役撤军额外损失剩余兵力的10%  [Esc]"}
-func start(g,practice):
-	trial=practice
-	model.setup(g.sim,trial)
-	g.world.hide()
-	g.add_child(field)
+signal completed(answer)
+func start(request,mouse):
+	trial=request.practice
+	model.setup(request)
 	field.start(model)
 	selection=model.own()
-	pointer=g.mouse
-	g.hud.buttons=[]
-	g.hud.queue_redraw()
-func close(g):
-	if not trial:
-		if not model.result:return
-		for u in model.units:
-			if u.hero and u.earned and u.hero in g.sim.heroes:g.sim.growth.award(g.sim,u.hero,u.earned)
-		g.sim.resolve(model.result)
-	g.cam.current=true
-	g.world.show()
-	field.queue_free()
-	g.rts=null
-	g.styles.battle(g,false)
-	g.hud.buttons=[]
-	g.drag=null
-	g.middle=false
-	g.hud.queue_redraw()
+	pointer=mouse
+
+func close():
+	if not trial and not model.result:return
+	completed.emit({} if trial else model.result.duplicate(true))
+
 func pick(pixel,side=-1):
 	var best=INF
 	var found=null
@@ -127,14 +114,14 @@ func give(where,enemy,shift):
 	model.command(selection,mode,where,enemy.id if enemy else -1,shift)
 	marker=[where,.65,mode]
 	pending=""
-func action(g,k):
+func action(k):
 	if state=="done":
-		if k=="收兵":close(g)
+		if k=="收兵":close()
 		return
 	if state=="confirm":
 		if k=="继续":state="play" if model.elapsed>0 else "deploy"
 		elif k=="确认":
-			if trial:close(g)
+			if trial:close()
 			else:
 				model.finish(false,true)
 				state="done"
@@ -182,14 +169,14 @@ func recall(j):
 	if last_group==j and now-last_time<380:focus()
 	last_group=j
 	last_time=now
-func key(g,e):
+func key(e):
 	var k=e.keycode
 	if state=="done":
-		if k in [KEY_ENTER,KEY_ESCAPE]:action(g,"收兵")
+		if k in [KEY_ENTER,KEY_ESCAPE]:action("收兵")
 		return
 	if state=="confirm":
-		if k==KEY_ESCAPE:action(g,"继续")
-		if k==KEY_ENTER:action(g,"确认")
+		if k==KEY_ESCAPE:action("继续")
+		if k==KEY_ENTER:action("确认")
 		return
 	if k==KEY_ESCAPE and (pending or drag!=null):
 		pending=""
@@ -207,12 +194,12 @@ func key(g,e):
 		return
 	if k>=KEY_F1 and k<=KEY_F3:
 		var officers=model.units.filter(func(u):return u.hero!="" and not u.side and not u.allied)
-		if officers.size()>k-KEY_F1 and officers[k-KEY_F1].hp>0:action(g,"将/"+str(officers[k-KEY_F1].id))
+		if officers.size()>k-KEY_F1 and officers[k-KEY_F1].hp>0:action("将/"+str(officers[k-KEY_F1].id))
 		return
 	var keys={KEY_Z:"阵型",KEY_V:"血条",KEY_T:"变速",KEY_G:"巡逻",KEY_R:"术3",KEY_W:"术1",KEY_A:"进攻",KEY_S:"停止",KEY_H:"坚守",KEY_Q:"术0",KEY_M:"移动",KEY_TAB:"全军",KEY_P:"暂停",KEY_ENTER:"暂停",KEY_SPACE:"居中",KEY_ESCAPE:"撤出"}
-	if k in keys:action(g,keys[k])
-func input(g,e):
-	if e is InputEventKey and e.pressed and not e.echo:key(g,e);return
+	if k in keys:action(keys[k])
+func input(e,buttons):
+	if e is InputEventKey and e.pressed and not e.echo:key(e);return
 	if not e is InputEventMouse:return
 	pointer=e.position
 	if e is InputEventMouseMotion:
@@ -225,14 +212,14 @@ func input(g,e):
 	var left=e.button_index==MOUSE_BUTTON_LEFT
 	var right=e.button_index==MOUSE_BUTTON_RIGHT
 	if right and e.pressed and state in ["play","deploy"] and hero():
-		for btn in g.hud.buttons:
+		for btn in buttons:
 			if btn[0].has_point(pointer) and btn[1].begins_with("术"):
 				var k=int(btn[1].substr(1))
 				hero().auto[k]=not hero().auto[k]
 				return
 	if left and e.pressed:
-		for btn in g.hud.buttons:
-			if btn[0].has_point(pointer):action(g,btn[1]);return
+		for btn in buttons:
+			if btn[0].has_point(pointer):action(btn[1]);return
 	if state in ["done","confirm"]:return
 	if e.button_index==MOUSE_BUTTON_MIDDLE:pan=pointer if e.pressed else null;return
 	if not e.pressed:
@@ -275,7 +262,7 @@ func input(g,e):
 		if u and (e.double_click or e.ctrl_pressed):
 			selection=model.own().filter(func(v):return v.branch==u.branch and Rect2(0,54,1440,587).has_point(field.screen(v.p)))
 		else:drag=pointer
-func advance(g,dt):
+func advance(dt,edge=Vector2.ZERO):
 	notice_time-=dt
 	if marker:
 		marker[1]-=dt
@@ -283,7 +270,7 @@ func advance(g,dt):
 	if state not in ["done","confirm"]:
 		if drag==null and pan==null:
 			var axis=Input.get_vector("ui_left","ui_right","ui_up","ui_down")
-			if g.pointer_ready and g.get_window().has_focus():axis+=g.edge_direction(pointer,Vector2(1440,810))
+			axis+=edge
 			field.center+=axis.limit_length()*dt*field.distance*.62
 			field.position_cam()
 		if not paused or model.result:
@@ -298,7 +285,6 @@ func advance(g,dt):
 				pan=null
 		field.refresh()
 		hover=pick(pointer)
-	g.hud.queue_redraw()
 func ring(h,p,r,c,w=2.):
 	var pts=PackedVector2Array()
 	for i in 25:pts.append(field.screen(p+Vector2.RIGHT.rotated(TAU*i/24.)*r,.07))
@@ -334,7 +320,7 @@ func draw(h):
 		if u.branch==6 and (sel or u==hover):
 			h.center(pos.x,pos.y-24,"石弹 %d"%u.ammo if u.ammo else "已耗尽",13,h.gold if u.ammo else FIRE)
 		if u==hover:
-			h.center(pos.x,pos.y-48,("援军 · " if u.allied else "")+(u.hero if u.hero else h.s.corps.K[u.branch]+"  %d人"%ceili(u.count*u.hp/u.cap)),16,h.gold)
+			h.center(pos.x,pos.y-48,("援军 · " if u.allied else "")+(u.hero if u.hero else model.spec.branches[u.branch]+"  %d人"%ceili(u.count*u.hp/u.cap)),16,h.gold)
 		if u.hero:
 			h.draw_rect(Rect2(x,pos.y+4,width*u.mana/100.,3),Color("7caaf9"))
 			h.box(x-3,pos.y-24,width+6,21,h.ink,c)
@@ -425,7 +411,7 @@ func draw(h):
 	if model.siege:h.center(1086,15,"门 %d%%"%ceili(100.*model.gate/model.gate_max) if model.gate>0 else "已破门",16,h.gold)
 	var direct=model.own().size()
 	h.center(481,13,"直属 %d   友援 %d   后备 %d"%[direct,model.present[0]-direct,model.reserves[0].size()],16,TEAL)
-	var left=maxi(0,240-int(model.elapsed))
+	var left=maxi(0,model.spec.seconds-int(model.elapsed))
 	h.center(720,10,"剩余  %02d : %02d"%[floori(left/60.),left%60],20,h.gold)
 	h.center(923,13,"敌军 %d   主将 %d"%[model.alive[1],model.commanders[1]],17,FIRE)
 	h.explain(Rect2(818,8,201,38),"直属主将全部倒下即败，援军不计。无将守军仍须击溃。")
@@ -497,7 +483,7 @@ func draw(h):
 		for j in 8:
 			var branch=j if j<7 else -1
 			var n=selection.filter(func(v):return v.branch==branch).size()
-			var label=h.s.corps.K[j] if j<7 else "主将"
+			var label=model.spec.branches[j] if j<7 else "主将"
 			var x=240+(j%4)*90
 			var y=689+floori(j/4.)*35
 			h.button(x,y,85,label+" "+str(n),"类/"+str(branch),h.jade if n else h.pale,true,32)
@@ -552,7 +538,7 @@ func draw(h):
 		if state=="done":
 			var r=model.result
 			h.center(720,288,"大捷" if r.win else "撤军" if r.withdraw else "战败",32,h.gold)
-			if r.has("reason"):h.center(720,328,r.reason+" · 兵损含溃散",16,h.gold)
+			if r.get("reason",""):h.center(720,328,r.reason+" · 兵损含溃散",16,h.gold)
 			h.center(720,354,"我方主力损 %d 兵      敌方主力损 %d 兵"%[r.lost,r.kill],19)
 			h.button(570,418,300,"返回主菜单" if trial else "查看战报","收兵",h.jade,true,49)
 		else:

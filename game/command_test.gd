@@ -46,11 +46,11 @@ func check(g):
 	click(g,c.field.screen(Vector2.ZERO),MOUSE_BUTTON_RIGHT)
 	click(g,c.field.screen(Vector2(2,0)),MOUSE_BUTTON_RIGHT,true)
 	assert(subset[0].mode=="move" and subset[0].orders.size()==1)
-	c.advance(g,.1)
+	c.advance(.1)
 	assert(m.elapsed==0.)
 	key(g,KEY_P)
 	var old=subset[0].p
-	c.advance(g,.2)
+	c.advance(.2)
 	assert(m.elapsed>0 and old.distance_to(subset[0].p)>.1)
 	key(g,KEY_S)
 	assert(not subset[0].orders and subset[0].mode=="guard")

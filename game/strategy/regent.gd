@@ -115,10 +115,11 @@ func siege(s,a,c,manual={}):
 	var attackers=a.names.duplicate()
 	var attack={}
 	if manual:
-		attack={win=not manual.win,lost=manual.kill,kill=manual.lost}
+		attack={win=not manual.win,lost=manual.kill,kill=manual.lost,rounds=manual.rounds}
 	if not notice and not manual:
 		attack=s.muster.bots(s,a,c,c.p)
 	var battle=s.economy.assault(s,c,a,atk,attack)
+	if manual:a.mix=manual.survivors[-2].duplicate()
 	var won=battle.win
 	var own=battle.other
 	var other=battle.own

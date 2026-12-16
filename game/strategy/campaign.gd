@@ -31,9 +31,10 @@ var note=""
 var timer=0.0
 var rng=RandomNumberGenerator.new()
 var revision=0
-var regent=preload("res://game/regent.gd").new()
+var regent=preload("res://game/strategy/regent.gd").new()
 var economy=preload("res://game/province.gd").new()
-var muster=preload("res://game/muster.gd").new()
+var encounter=preload("res://game/strategy/encounter.gd").new()
+var muster=preload("res://game/strategy/muster.gd").new()
 var corps=preload("res://game/corps.gd").new()
 func idx(a): return int(a[1])*w+int(a[0])
 func point(i): return Vector2((i%w+0.5*(int(i/w)%2))*STEP,int(i/w)*DZ)
@@ -85,6 +86,7 @@ func _init():
 		graph.weights[x][y]=4.0
 		graph.weights[y][x]=4.0
 func reset(side="wei"):
+	encounter.cancel()
 	player=side
 	rng.randomize()
 	cities={}
@@ -647,6 +649,7 @@ func contact(a,p,foe_id=-1):
 	growth.forecast(event,growth.best(self,a.names))
 	stop(a)
 func retreat():
+	encounter.cancel()
 	if event.get("kind")!="提示" or event.get("protect",false):return
 	var a=armies[event.id]
 	if event.get("landing",false):
@@ -733,6 +736,7 @@ func chronicle(e,side,other_side):
 	e.list_page=0
 	e.kind="战报"
 	if e.has("manual") and e.manual.has("aids"):e.aids=e.manual.aids
+	if e.has("manual"):e.battle_mode=e.manual.mode
 	if e.get("manual",{}).get("automatic",false):e.erase("manual")
 	var fates=e.get("fates",{})
 	for group in [e.left+e.get("left_bench",[]),e.right+e.get("bench",[])]:
@@ -748,7 +752,13 @@ func chronicle(e,side,other_side):
 	bulletin(e.p,"战报",e.note,e.get("id",-1))
 	state.bulletins[0].report=e.duplicate(true)
 
-func resolve(manual={}):
+func resolve():
+	if event.get("kind")!="提示":return false
+	var spec=encounter.build(self)
+	var answer=preload("res://game/battle/automatic.gd").simulate(spec,rng)
+	return encounter.accept(self,answer)
+
+func settle_battle(manual):
 	if event.get("kind")!="提示":return
 	var e=event
 	manual=muster.prepare(self,e,manual)
@@ -760,16 +770,12 @@ func resolve(manual={}):
 	var b=armies[e.f] if e.f>=0 else state.fords[e.p] if e.f==-2 else cities[e.p]
 	e.fates={}
 	e.opponent=b.side
-	if manual.has("survivors"):
-		if manual.survivors.has(-1):a.mix=manual.survivors[-1].duplicate()
-		if manual.survivors.has(-2) and e.f!=-2:b.mix=manual.survivors[-2].duplicate()
-	if manual:
-		e.manual=manual.duplicate()
-		e.manual.lost=clampi(manual.lost,0,e.own-int(manual.win))
-		var defenders=e.other+e.get("reserve",0)
-		e.manual.kill=defenders if manual.win else clampi(manual.kill,0,maxi(0,defenders-1))
+	a.mix=manual.survivors[-1].duplicate()
+	if e.f>=0:b.mix=manual.survivors[-2].duplicate()
+	e.manual=manual.duplicate()
 	if e.f==-1:
-		var result=economy.assault(self,b,a,e.plan,e.get("manual",{}))
+		var result=economy.assault(self,b,a,e.plan,manual)
+		b.mix=manual.survivors[-2].duplicate()
 		e.merge(result,true)
 		e.bench=e.bench.filter(func(n):return n not in result.foes)
 		e.right=result.foes
@@ -788,18 +794,9 @@ func resolve(manual={}):
 			revision+=1
 		finish_battle(e,a,e.win)
 		return
-	var win=false
-	if manual:
-		win=manual.win
-		e.lost=e.manual.lost
-		e.kill=e.manual.kill
-	else:
-		win=e.other==0 or rng.randi_range(1,100)<=e.chance
-		var bleed=rng.randf_range(.1,.26)+(.05 if e.f<0 else 0.0)
-		e.lost=mini(e.own-1,ceili(e.other*bleed)) if win else mini(e.own,ceili(e.own*rng.randf_range(.4,.78)))
-		e.kill=e.other if win else mini(maxi(0,e.other-1),ceili(e.own*bleed))
-		e.lost=ceili(e.lost*growth.loss(e.get("plan",0)))
-		if not win:e.kill=ceili(e.kill*growth.loss(e.get("enemy_plan",0)))
+	var win=manual.win
+	e.lost=manual.lost
+	e.kill=manual.kill
 	growth.battle(self,e.left,win)
 	growth.battle(self,e.right,not win)
 	a.men-=e.lost
@@ -926,6 +923,7 @@ func save_game():
 	f.close()
 	return true
 func load_game():
+	encounter.cancel()
 	if not FileAccess.file_exists(save_path):return false
 	var f=FileAccess.open(save_path,FileAccess.READ)
 	if not f:return false

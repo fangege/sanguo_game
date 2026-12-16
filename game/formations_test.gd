@@ -1,10 +1,10 @@
 extends "res://game/controls_test.gd"
-const Arena=preload("res://game/skirmish.gd")
+const Arena=preload("res://game/battle/skirmish.gd")
 func check(g):
 	g.begin("shu")
 	for shape in 3:
 		var m=Arena.new()
-		m.setup(g.sim,true)
+		m.setup(g.sim.encounter.build(g.sim,true))
 		m.formation=shape
 		for u in m.live:
 			if u.side:
@@ -85,5 +85,5 @@ func check(g):
 	for i in 50:b.act(group[0],1./30.)
 	f.refresh()
 	assert(not f.bodies[group[0].id][0].visible)
-	c.close(g)
+	c.close()
 	print("PASS fieldart seven rigs, zoom, hero casting, effects, collapse")

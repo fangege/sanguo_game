@@ -1492,7 +1492,7 @@ func sort_head(mode,col,x,w):
 		draw_line(Vector2(a+4,210-sign*2),Vector2(a,210+sign*3),gold,2)
 		draw_rect(Rect2(r.position.x,225,w,2),gold)
 
-var talent_book=preload("res://game/talents.gd").new()
+var talent_book=preload("res://game/shared/talents.gd").new()
 func career():
 	var n=g.hero
 	var u=s.heroes[n]
@@ -1517,9 +1517,8 @@ func career():
 		var row=[["武力","统率","智力","政治","魅力","体力上限","统军能力"][j],int(p.base[j]),"+%.2f"%p.growth[j] if j<5 else "+%d"%p.growth[j],"+%d"%bonus if bonus else "—",current]
 		for k in 5:center(cols[k],y+8,row[k],17,amber if k==4 else mist if k==2 else white)
 	text(460,553,"天赋 · %s   %s +%d    3 级激活，8 级强化"%[p.skill,sys.SKILL[p.skill],sys.passive(u)],16,amber)
-	var fighter=preload("res://game/skirmish.gd").Fighter.new()
-	fighter.hero=n
-	talent_book.init(s,fighter,false)
+	var fighter={hero=n,labels=[],effects=[],skills=[]}
+	talent_book.init(s.encounter.officer(s,n),fighter)
 	for i in fighter.labels.size():
 		var x=456+128*i
 		var rect=Rect2(x,586,123,62)

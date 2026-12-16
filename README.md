@@ -1,7 +1,8 @@
-# 三国乱世 · 英雄战纪 M4.3.5
+# 三国乱世 · 战斗接口标准化 M4.3.6
 
 Godot 4.7.2 三维战略回合制，Windows x64。选魏、蜀或吴，从两支主将队出发，攻占全部 74 个据点。另两方自主征兵和进攻。跨年代架空剧本，可选实时指挥或自动战斗。主菜单 F5 守城、F6 攻城、F7 援军、F8 野战。
 
+- [M4.3.6 战斗接口标准化](docs/M4.3.6-战斗接口标准化.md)
 - [M4.3.5 英雄战纪](docs/M4.3.5-英雄战纪.md)
 - [M4.3.4 山河四景](docs/M4.3.4-山河四景.md)
 - [M4.2.4 列阵争锋](docs/M4.2.4-列阵争锋.md)
@@ -57,23 +58,23 @@ Godot 4.7.2 三维战略回合制，Windows x64。选魏、蜀或吴，从两支
 首次运行先用 Python 3 安装 numpy、scipy、Pillow、fonttools，并安装 Noto Serif CJK 和 Noto Sans CJK 字体。在项目根目录依次执行 python3 tools/terrain.py 、python3 tools/atlas.py 和 python3 tools/chengdu.py 生成地形、底图和模型，再执行 python3 tools/font.py 和 python3 tools/ui_font.py 生成字体子集。使用构建脚本时会自动完成以上步骤，非默认字体路径可用 CJK_FONT 和 UI_FONT 指定。再使用 Godot 4.7.2 导入项目根目录，按 F5 即可运行。Windows 独立导出需要安装同版本 Windows x86_64 模板。使用编辑器的 Win64 预设或在 Linux 上执行下列命令。构建和测试无需外部素材下载。
 
 ```sh
-bash tools/build435.sh
+bash tools/build436.sh
 ```
 
-输出为 build/SanGuo-M4.3.5.exe 及根目录的 Windows ZIP。脚本在导出前运行回归测试。单独运行测试可执行 godot --headless -- --test，演示可执行 godot -- --demo。Preview 预设只用于渲染验证。发布包为 Windows x64，包含 Godot、字体和第三方许可信息。
+输出为 build/SanGuo-M4.3.6.exe 及根目录的 Windows ZIP。脚本在导出前运行回归测试。单独运行测试可执行 godot --headless -- --test，演示可执行 godot -- --demo。Preview 预设只用于渲染验证。发布包为 Windows x64，包含 Godot、字体和第三方许可信息。
 
 ## 工程结构
 
 - game/city_rules.gd 管理城市规则和连续攻城。data/cities.json 配置各据点，data/city_rules.json 配置等级、兵种和设施。
 
-- game/province.gd 负责势力国库、地方粮仓和运粮，game/regent.gd 负责势力决策和攻守。
-- game/campaign.gd 管理时间、寻路、城市、武将、遭遇及独立存档。
+- game/province.gd 负责势力国库、地方粮仓和运粮，game/strategy/regent.gd 负责势力决策和攻守。
+- game/strategy/campaign.gd 管理时间、寻路、城市、武将、遭遇及独立存档。
 - game/main.gd 与 game/hud.gd 管理输入、镜头、界面与回放。
 - game/valley.gd、life.gd、mount.gd 和着色器负责地形、实例化建筑、环境及骨骼动画。
 - data/world.json 定义 80 × 50 棋盘、道路、河流和航线。data/growth.json 配置基础属性与成长，data/campaign.json 配置忠诚、兵力和开局。data/rules.json 配置经济和 AI。修改后重新构建。
 - tools/chengdu.py 生成三套城市的近远景 GLB，tools/mods.py 导出可替换的城市包。项目构建需要先生成资源，生成物不在此提交内。
 - 在项目根目录执行 `godot --headless --script tools/autoplay.gd` 可模拟三次完整征服。脚本仅固定随机种子并调用玩家命令。具体结果随版本和种子变化。
-- 早期 src/、data/scenario.json 等保留给历史版本。当前构建请使用 tools/build435.sh。
+- 早期 src/、data/scenario.json 等保留给历史版本。当前构建请使用 tools/build436.sh。
 
 ## 素材与许可
 

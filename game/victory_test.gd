@@ -1,9 +1,9 @@
 extends RefCounted
-const Arena=preload("res://game/skirmish.gd")
+const Arena=preload("res://game/battle/skirmish.gd")
 func check(g):
 	var s=g.sim
 	var m=Arena.new()
-	m.setup(s,3)
+	m.setup(s.encounter.build(s,3))
 	var gun=m.own().filter(func(u):return u.branch==6).front()
 	assert(gun.ammo==20)
 	gun.p=Vector2(14,0)
@@ -36,7 +36,7 @@ func check(g):
 	print("PASS ammunition shared limit, cooldown, empty, movement")
 	for side in 2:
 		m=Arena.new()
-		m.setup(s,2)
+		m.setup(s.encounter.build(s,2))
 		for i in 120:m.step(1./30.)
 		assert(m.commanders==[3,3])
 		var generals=m.live.filter(func(u):return u.side==side and u.hero and u.source<0)

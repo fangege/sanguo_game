@@ -45,5 +45,5 @@ func check(g):
 		m.step(1./30.)
 		if not m.gate:break
 	assert(m.gate==0 and m.health(-2)==m.gate_max*2)
-	c.close(g)
+	c.close()
 	print("PASS bombard A click, flight, 2x wall, independent breach, path and queued gate")
