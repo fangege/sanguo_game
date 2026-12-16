@@ -85,11 +85,20 @@ func check_water():
 	foe.objective=start
 	foe.path=[start,end]
 	s.regent.move(s,foe,.125)
+	assert(s.event.kind=="提示" and s.event.protect and not foe.voyage)
+	s.resolve()
+	assert(s.event.kind=="战报" and not s.event.win and s.river.owner(s,end)==foe.side)
+	s.event={}
+	s.regent.move(s,foe,.125)
 	assert(foe.voyage==[water,start])
 	for i in 50:
 		s.regent.move(s,foe,.125)
 		if foe.p==start:break
 	assert(foe.p==start and foe.port<0)
+	assert(s.event.get("protect",false) and s.event.p==start)
+	s.resolve()
+	assert(s.event.kind=="战报" and not s.event.win)
+	s.event={}
 	s.regent.move(s,foe,.125)
 	assert(foe.p==start and foe.port<0 and s.points(foe)==0)
 	assert(s.river.owner(s,start)==foe.side)

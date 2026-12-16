@@ -255,6 +255,10 @@ func _notification(what):
 	if what==NOTIFICATION_WM_MOUSE_EXIT or what==NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 		pointer_ready=false
 		if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+			if rts:
+				rts.paused=true
+				rts.drag=null
+				rts.pan=null
 			drag=null
 			middle=false
 			slider_panel=""
@@ -302,10 +306,19 @@ func handle_slider(e):
 	slide_troops(e.position.x)
 	return true
 
+var rts=null
+func open_field(practice=false):
+	if rts:return
+	if practice:
+		if panel!="选国":return
+	elif sim.event.get("kind")!="提示" or sim.event.own<=0 or sim.event.other<=0:return
+	rts=preload("res://game/command.gd").new()
+	rts.start(self,practice)
 func _input(e):
 	if demo>=0:return
 	if e is InputEventMouse:mouse=e.position
 	if e is InputEventMouseMotion:pointer_ready=true
+	if rts:rts.input(self,e);return
 	if handle_slider(e):return
 	if turns.active and not sim.event:
 		if e is InputEventKey and e.pressed and not e.echo:
@@ -321,6 +334,7 @@ func _input(e):
 			return
 		if panel=="选国":
 			match e.keycode:
+				KEY_F8:open_field(true)
 				KEY_1:begin("wei")
 				KEY_2:begin("shu")
 				KEY_3:begin("wu")
@@ -429,6 +443,7 @@ func _input(e):
 func draft_limit():
 	return sim.capacity(draft)
 func action(key):
+	if key=="演武":open_field(true);return
 	if key.begins_with("排序/"):
 		hud.change_sort(key.get_slice("/",1),key.substr(key.find("/",3)+1))
 		return
@@ -439,6 +454,7 @@ func action(key):
 			"撤退":sim.retreat()
 			"战术":
 				if sim.event.kind=="提示":sim.growth.forecast(sim.event,(sim.event.plan+1)%(sim.event.rank+1))
+			"手动战斗":open_field()
 			"自动战斗":sim.resolve()
 			"返回地图":
 				if sim.event.kind=="战报":
@@ -715,6 +731,7 @@ func action(key):
 			if c:sim.manage(c,key)
 func _process(dt):
 	if tests:return
+	if rts:rts.advance(self,dt);return
 	t+=dt
 	sim.timer=maxf(0,sim.timer-dt)
 	if demo>=0:

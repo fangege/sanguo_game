@@ -600,11 +600,11 @@ func meet():
 	var loc=site.title if site else "野外 %d，%d"%[e.p%s.w,int(e.p/s.w)]
 	if e.p in s.state.fords:loc=s.state.fords[e.p].title
 	if result:
-		window("战报  ·  "+loc+"    "+e.sides[0 if e.win else 1]+"胜",112)
+		window(("手动战报  ·  " if e.has("manual") else "战报  ·  ")+loc+"    "+e.sides[0 if e.win else 1]+"胜",112)
 		text(724,140,"第 %d 回合   ·   %s 对 %s"%[e.day+1,e.sides[0],e.sides[1]],17,amber)
 		if e.has("plan"):text(1000,140,s.growth.PLANS[e.plan]+" 对 "+s.growth.PLANS[e.enemy_plan],16,white)
 	else:
-		window(("两军相遇" if e.f>=0 else "兵临城下")+"    /    "+loc,112)
+		window(("据点遇袭" if e.get("protect",false) else "两军相遇" if e.f>=0 else "兵临城下")+"    /    "+loc,112)
 		if e.has("plan"):
 			text(726,140,"我方 "+s.growth.PLANS[e.plan]+"   ·   敌方 "+s.growth.PLANS[e.enemy_plan],16,amber)
 			button(974,132,279,"战术  "+s.growth.RULE[e.plan]+"  ›","战术",jade,e.rank>0,42)
@@ -644,11 +644,11 @@ func meet():
 			explain(Rect2(178,553,202,36),e.detail.left(64) if e.detail else "空城接管")
 		button(178,634,202,"继续结算" if g.turns.active and not s.state.ends else "返回地图","返回地图",jade,true,46)
 	else:
-		center(279,469,("首轮胜率  %d%%" if e.has("reserve") else "预计胜率  %d%%")%e.chance,20,gold)
-		if e.has("reserve"):center(1095,647,"预备 %d 兵 · 自动续战"%e.reserve,16,amber)
+		center(279,469,("守军迎战" if e.get("protect",false) else ("自动首轮  %d%%" if e.has("reserve") else "自动胜率  %d%%")%e.chance),20,gold)
+		if e.has("reserve"):center(1095,647,"预备 %d 兵 · 手动合战"%e.reserve,16,amber)
 		button(178,510,202,"自动战斗","",red,true,44)
-		button(178,565,202,"手动战斗","",ink,false,40)
-		button(178,640,202,"撤退")
+		button(178,565,202,"手动战斗" if e.other>0 else "空营无需交战","手动战斗",jade,e.own>0 and e.other>0,40)
+		if not e.get("protect",false):button(178,640,202,"撤退")
 func popup():
 	if s.event:meet();return
 	if s.state.ends:
@@ -844,6 +844,10 @@ func _draw():
 	buttons=[]
 	news_rect=Rect2()
 	hint=""
+	if g.rts:
+		g.rts.draw(self)
+		paint_hint()
+		return
 	if g.panel=="选国":
 		opening()
 		paint_hint()
@@ -1149,7 +1153,8 @@ func opening():
 		explain(r,"选择"+s.cfg.factions[side]+"国，首都"+capital.title+"，"+"、".join(fronts)+"  ["+str(i+1)+"]")
 		buttons.append([r,s.cfg.factions[side]])
 	var saved=FileAccess.file_exists(s.save_path)
-	button(552,674,336,"继续上次战局    F9" if saved else "尚无战役存档","读取",ink,saved,48)
+	button(370,674,336,"继续上次战局    F9" if saved else "尚无战役存档","读取",ink,saved,48)
+	button(732,674,336,"演武场  ·  实时战斗    F8","演武",jade,true,48)
 	print_name(Vector2(720,755),"攻占全部城池、关隘和港口，统一天下",18,charcoal,3)
 	if s.timer>0 and s.note=="没有可用存档":center(720,640,s.note,16,gold)
 func standings():

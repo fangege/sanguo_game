@@ -264,7 +264,7 @@ func guide_checks(g):
 	assert(h.sorts.battle==["智力",true] and s.event.left==original)
 	g.mouse=Vector2(225,586)
 	await draw(g)
-	assert("尚未开放" in h.hint)
+	assert("亲自指挥" in h.hint and h.buttons.any(func(b):return b[1]=="手动战斗"))
 	s.event={}
 	g.action("重新出征")
 	print("PASS guidance hover, disabled controls, boundaries, stable cross-page sorts, draft, city and combat")

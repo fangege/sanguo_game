@@ -76,7 +76,19 @@ func resettle(s,side,names,men,grain,p):
 	else:
 		for n in names:s.heroes[n].status="流亡"
 
-func siege(s,a,c):
+func offer(s,a,p):
+	var ferry=p in s.state.fords
+	var c=s.state.fords[p] if ferry else s.cities[p]
+	if c.side!=s.player or (c.men if ferry else c.guard)<=0:return false
+	var d={"names":[],"men":c.men,"power":c.men,"plan":0} if ferry else s.economy.line(s,c)
+	var count=c.men if ferry else c.guard
+	var atk=s.growth.best(s,a.names)
+	var enemy=s.economy.army_force(s,a,null if ferry else c)*s.growth.factor(atk)
+	s.event={kind="提示",protect=true,id=a.id,f=a.id,p=p,left=d.names.duplicate(),right=a.names.duplicate(),title=a.names[0]+"军",own=count,other=a.men,force_left=d.power*count/maxf(1,d.men),force_right=enemy,enemy_plan=atk,rank=0}
+	s.growth.forecast(s.event,d.plan)
+	return true
+
+func siege(s,a,c,manual={}):
 	var atk=s.growth.best(s,a.names)
 	var def=s.economy.line(s,c).plan
 	var source=s.cfg.factions[a.side]+"军"+a.names[0]
@@ -85,7 +97,10 @@ func siege(s,a,c):
 	var garrison=c.pool.duplicate()
 	var fates={}
 	var attackers=a.names.duplicate()
-	var battle=s.economy.assault(s,c,a,atk)
+	var attack={}
+	if manual:
+		attack={win=not manual.win,lost=manual.kill,kill=manual.lost}
+	var battle=s.economy.assault(s,c,a,atk,attack)
 	var won=battle.win
 	var own=battle.other
 	var other=battle.own
@@ -115,28 +130,30 @@ func siege(s,a,c):
 	s.armies.erase(a.id)
 	var bench=garrison.filter(func(n):return n not in defenders)
 	var report={win=not won,own=own,other=other,left=defenders,left_bench=bench,right=attackers,lost=lost,kill=kill,title=source,defense=true,waves=battle.waves,detail=battle.detail,wall_loss=battle.wall_loss,p=c.p,plan=def,enemy_plan=atk,fates=fates}
+	if manual:report.manual=manual.duplicate()
 	s.chronicle(report,old,a.side)
 	if notice:s.event=report
 	s.outcomes()
 
-func secure(s,a,p):
+func secure(s,a,p,manual={}):
 	if s.river.owner(s,p)==a.side:return true
 	if p not in s.state.fords:return false
 	var post=s.state.fords[p]
 	var side=post.side
-	var won=a.men>post.men
+	var won=not manual.win if manual else a.men>post.men
 	var report={win=not won,p=p,title=post.title,left=[],right=a.names.duplicate(),own=post.men,other=a.men,fates={}}
 	if not won:
-		post.men=maxi(1,post.men-ceili(a.men*.25))
+		post.men=maxi(1,post.men-(manual.lost if manual else ceili(a.men*.25)))
 		report.lost=report.own-post.men
 		report.kill=a.men
 		s.casualties(a.names,true,true,a.side,side,p,report.fates)
 		s.armies.erase(a.id)
 	else:
 		report.lost=post.men
-		report.kill=ceili(post.men*.35)
+		report.kill=manual.kill if manual else ceili(post.men*.35)
 		a.men-=report.kill
 		s.river.capture(s,p,a.side)
+	if manual:report.manual=manual.duplicate()
 	s.chronicle(report,side,a.side)
 	if side==s.player:s.event=report
 	return won
@@ -150,6 +167,7 @@ func move(s,a,dt):
 	var landed=false
 	if s.edge(a.p,p) in s.crossings:
 		if a.port<0:
+			if a.p in s.state.fords and offer(s,a,a.p):return
 			if not secure(s,a,a.p):return
 			a.port=a.p
 			a.voyage=[s.crossings[s.edge(a.p,p)],p]
@@ -187,13 +205,13 @@ func move(s,a,dt):
 		s.msg(winner.names[0]+"击退"+loser.names[0]+"部")
 		return
 	if p in s.cities and s.cities[p].side!=a.side:
-		siege(s,a,s.cities[p])
+		if not offer(s,a,p):siege(s,a,s.cities[p])
 		return
 	var q=s.point(p)
 	if not landed:a.dir=(q-a.pos).normalized()
 	a.pos=a.pos.move_toward(q,dt*s.speed(a)/s.cost(a.p,p))
 	if a.pos.distance_to(q)>.01:return
-	if p in s.state.fords and not secure(s,a,p):return
+	if p in s.state.fords and (offer(s,a,p) or not secure(s,a,p)):return
 	a.p=p
 	a.scout_steps=a.get("scout_steps",0)+1
 	a.path.pop_front()

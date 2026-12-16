@@ -536,7 +536,7 @@ func contact(a,p,foe_id=-1):
 	growth.forecast(event,growth.best(self,a.names))
 	stop(a)
 func retreat():
-	if event.get("kind")!="提示":return
+	if event.get("kind")!="提示" or event.get("protect",false):return
 	var a=armies[event.id]
 	if event.get("landing",false):
 		a.erase("local_ferry")
@@ -632,15 +632,24 @@ func chronicle(e,side,other_side):
 	bulletin(e.p,"战报",e.note,e.get("id",-1))
 	state.bulletins[0].report=e.duplicate(true)
 
-func resolve():
+func resolve(manual={}):
 	if event.get("kind")!="提示":return
 	var e=event
 	var a=armies[e.id]
+	if e.get("protect",false):
+		if e.p in state.fords:regent.secure(self,a,e.p,manual)
+		else:regent.siege(self,a,cities[e.p],manual)
+		return
 	var b=armies[e.f] if e.f>=0 else state.fords[e.p] if e.f==-2 else cities[e.p]
 	e.fates={}
 	e.opponent=b.side
+	if manual:
+		e.manual=manual.duplicate()
+		e.manual.lost=clampi(manual.lost,0,e.own-int(manual.win))
+		var defenders=e.other+e.get("reserve",0)
+		e.manual.kill=defenders if manual.win else clampi(manual.kill,0,maxi(0,defenders-1))
 	if e.f==-1:
-		var result=economy.assault(self,b,a,e.plan)
+		var result=economy.assault(self,b,a,e.plan,e.get("manual",{}))
 		e.merge(result,true)
 		e.bench=e.bench.filter(func(n):return n not in result.foes)
 		e.right=result.foes
@@ -659,12 +668,18 @@ func resolve():
 			revision+=1
 		finish_battle(e,a,e.win)
 		return
-	var win=e.other==0 or rng.randi_range(1,100)<=e.chance
-	var bleed=rng.randf_range(.1,.26)+(.05 if e.f<0 else 0.0)
-	e.lost=mini(e.own-1,ceili(e.other*bleed)) if win else mini(e.own,ceili(e.own*rng.randf_range(.4,.78)))
-	e.kill=e.other if win else mini(maxi(0,e.other-1),ceili(e.own*bleed))
-	e.lost=ceili(e.lost*growth.loss(e.get("plan",0)))
-	if not win:e.kill=ceili(e.kill*growth.loss(e.get("enemy_plan",0)))
+	var win=false
+	if manual:
+		win=manual.win
+		e.lost=e.manual.lost
+		e.kill=e.manual.kill
+	else:
+		win=e.other==0 or rng.randi_range(1,100)<=e.chance
+		var bleed=rng.randf_range(.1,.26)+(.05 if e.f<0 else 0.0)
+		e.lost=mini(e.own-1,ceili(e.other*bleed)) if win else mini(e.own,ceili(e.own*rng.randf_range(.4,.78)))
+		e.kill=e.other if win else mini(maxi(0,e.other-1),ceili(e.own*bleed))
+		e.lost=ceili(e.lost*growth.loss(e.get("plan",0)))
+		if not win:e.kill=ceili(e.kill*growth.loss(e.get("enemy_plan",0)))
 	growth.battle(self,e.left,win)
 	growth.battle(self,e.right,not win)
 	a.men-=e.lost

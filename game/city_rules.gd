@@ -248,7 +248,7 @@ func odds(force,defense,attackers,defending):
 	if defending==0:return 100
 	if attackers*10<defending:return 0
 	return clampi(roundi(100.*force/maxf(1.,force+defense)),1,99)
-func assault(s,c,a,plan):
+func assault(s,c,a,plan,manual={}):
 	var before=c.guard
 	var total=a.men
 	var wall=c.wall
@@ -262,13 +262,21 @@ func assault(s,c,a,plan):
 		var d=line(s,c)
 		for n in d.names:
 			if n not in names:names.append(n)
-		var strike=army_force(s,a,c)*s.growth.factor(plan)
-		var chance=odds(strike,d.power*s.growth.factor(d.plan),a.men,d.men)
-		var win=s.rng.randi_range(1,100)<=chance
-		var tiny=chance==0
-		var loss=mini(a.men-1,ceili(d.men*s.rng.randf_range(.15,.31))) if win else ceili(a.men*s.rng.randf_range(.4,.75))
-		var harm=d.men if win else 0 if tiny else mini(d.men-1,ceili(a.men*s.rng.randf_range(.12,.26)*s.growth.loss(d.plan)))
-		a.men-=ceili(loss*s.growth.loss(plan))
+		var win=false
+		var harm=0
+		if manual:
+			win=manual.win
+			harm=manual.kill
+			a.men-=manual.lost
+			d.men=before
+		else:
+			var strike=army_force(s,a,c)*s.growth.factor(plan)
+			var chance=odds(strike,d.power*s.growth.factor(d.plan),a.men,d.men)
+			win=s.rng.randi_range(1,100)<=chance
+			var tiny=chance==0
+			var loss=mini(a.men-1,ceili(d.men*s.rng.randf_range(.15,.31))) if win else ceili(a.men*s.rng.randf_range(.4,.75))
+			harm=d.men if win else 0 if tiny else mini(d.men-1,ceili(a.men*s.rng.randf_range(.12,.26)*s.growth.loss(d.plan)))
+			a.men-=ceili(loss*s.growth.loss(plan))
 		c.guard-=harm
 		if harm>0:
 			c.wall=maxi(0,c.wall-mini(35,ceili(60.*harm/limits(c).guard)))

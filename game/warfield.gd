@@ -1,0 +1,160 @@
+extends Node3D
+const Form=preload("res://game/sculpt.gd")
+var bodies=[]
+var cache={}
+var cam=Camera3D.new()
+var center=Vector2.ZERO
+var distance=49.
+var battle
+func pt(v,h=0.):return Vector3(v.x,h,v.y)
+func screen(v,h=0.):return cam.unproject_position(pt(v,h))
+func ground(pixel):
+	var d=cam.project_ray_normal(pixel)
+	var p=cam.position-d*cam.position.y/d.y
+	return Vector2(p.x,p.z)
+func position_cam():
+	center=center.clamp(Vector2(-26,-20),Vector2(26,20))
+	cam.position=pt(center)+Vector3(0,.84,.54)*distance
+	cam.look_at(pt(center))
+func start(b):
+	battle=b
+	add_child(cam)
+	cam.fov=47
+	cam.current=true
+	position_cam()
+	var sun=DirectionalLight3D.new()
+	add_child(sun)
+	sun.rotation_degrees=Vector3(-52,-42,0)
+	sun.light_energy=1.04
+	sun.light_color=Color("ffebc5")
+	sun.shadow_enabled=true
+	sun.directional_shadow_max_distance=98.
+	var ground_mesh=MeshInstance3D.new()
+	ground_mesh.mesh=PlaneMesh.new()
+	ground_mesh.mesh.size=Vector2(245,165)
+	var mat=ShaderMaterial.new()
+	mat.shader=preload("res://game/meadow.gdshader")
+	ground_mesh.material_override=mat
+	add_child(ground_mesh)
+	var q=Form.new()
+	var rng=RandomNumberGenerator.new()
+	rng.seed=1238
+	var wall_side=-1 if b.defending else 1
+	for i in 310:
+		var v=Vector2(rng.randf_range(-72,72),rng.randf_range(-54,54))
+		if absf(v.x)<34 and absf(v.y)<23:continue
+		if b.siege and absf(v.y)<12 and v.x*wall_side>30:continue
+		q.frame=Transform3D(Basis.IDENTITY,pt(v))
+		var h=rng.randf_range(1.6,5.3)
+		q.bar(Vector3.ZERO,Vector3.UP*h*.62,.155,"563725")
+		for j in 3:
+			var r=h*(.34-.066*j)
+			q.loft([[h*(.21+j*.2),r,r],[h*(.76+j*.16),.07,.08]],["264d37","426138","60804a"][j],9)
+	for dir in [-1,1]:
+		for z in [-17,-9,0,9,17]:
+			if b.siege and dir==wall_side:continue
+			q.frame=Transform3D(Basis(Vector3.UP,.23*dir),Vector3(dir*32.,0,z))
+			q.loft([[0,1.88,1.88],[1.14,1.72,1.72],[2.7,.1,.1]],"dec59a",8)
+			q.loft([[1.,1.83,1.83],[1.24,1.78,1.78]],"9b3930" if dir>0 else "176477",8)
+			q.bar(Vector3.ZERO,Vector3.UP*4,.051,"714627")
+			q.block(Vector3(.51,3.54,0),Vector3(1,.65,.032),"b23b24" if dir>0 else "19748a")
+	q.add(self)
+	if b.siege:
+		var town=MeshInstance3D.new()
+		town.mesh=preload("res://game/citadel.gd").new().make("city",3,0,true)
+		add_child(town)
+		town.position.x=42*wall_side
+		town.rotation.y=-PI/2*wall_side
+		town.scale=Vector3.ONE*1.85
+	for u in b.units:spawn(u)
+	refresh()
+func piece(parent,m):
+	var n=MeshInstance3D.new()
+	n.mesh=m
+	parent.add_child(n)
+	return n
+func kit(role,side):
+	var key=role+10*side
+	if cache.has(key):return cache[key]
+	var cloth="137e9d" if not side else "c3442b"
+	var iron="374350" if not side else "593937"
+	var gold="e3b764"
+	var q=Form.new()
+	q.loft([[.54,.35,.26],[.86,.24,.18],[1.22,.33,.23],[1.33,.16,.15]],cloth,12)
+	for i in 3:q.loft([[.87+i*.106,.29+i*.018,.219],[.967+i*.106,.27+i*.019,.209]],iron,12)
+	q.loft([[.79,.286,.24],[.86,.274,.22]],gold,12)
+	q.loft([[1.31,.119,.13,.06],[1.43,.197,.19,.04],[1.6,.18,.17,.04]],"df9964",12)
+	q.loft([[1.51,.241,.24],[1.66,.196,.181],[1.75,.081,.081]],iron,12)
+	q.loft([[1.51,.25,.25],[1.548,.24,.24]],gold,12)
+	q.bar(Vector3(0,1.71,0),Vector3(0,1.93,-.2),.08,cloth,.04)
+	for d in [-1,1]:
+		q.bar(Vector3(d*.28,1.26,0),Vector3(d*.36,.99,.14),.126,cloth,.093)
+		q.bar(Vector3(d*.36,.99,.14),Vector3(d*.27,1.05,.4),.088,"85462d",.07)
+	if role==0:
+		q.bar(Vector3(.3,1,.37),Vector3(.3,1,.457),.38,iron)
+		q.bar(Vector3(.3,1,.46),Vector3(.3,1,.47),.305,cloth)
+		q.bar(Vector3(.3,1,.47),Vector3(.3,1,.55),.102,gold)
+	elif role==1:
+		for d in [-1,1]:
+			q.bar(Vector3(-.25,1.08,.49),Vector3(-.25,1.08+.57*d,.23),.038,gold)
+		q.bar(Vector3(-.25,.51,.23),Vector3(-.25,1.65,.23),.01,"f4e3bf")
+	if role!=1:
+		q.bar(Vector3(-.27,.41,.13),Vector3(-.27,2.1,.79),.032,"8d6040")
+		q.bar(Vector3(-.27,2.1,.79),Vector3(-.27,2.43,.92),.081,"e0dfd0",.002)
+	var torso=q.mesh()
+	q=Form.new()
+	q.loft([[-.66,.093,.09],[-.37,.102,.107,.04],[0,.128,.12]],iron,8)
+	q.block(Vector3(0,-.644,.049),Vector3(.183,.104,.29),"372728")
+	var leg=q.mesh()
+	q=Form.new()
+	if role==2:
+		q.frame=Transform3D(Basis(Vector3.RIGHT,PI*.5),Vector3.ZERO)
+		q.loft([[-.98,.16,.16],[-.67,.37,.384],[.35,.344,.369],[.85,.226,.28]],"784530")
+		q.frame=Transform3D.IDENTITY
+		q.loft([[0,.263,.36,.48],[.78,.159,.265,.89],[.9,.13,.18,.9]],"75412e")
+		q.bar(Vector3(0,.7,.9),Vector3(0,.41,1.37),.207,"885138",.13,12)
+		for d in [-1,1]:q.bar(Vector3(d*.105,.78,.9),Vector3(d*.14,1.05,.89),.061,iron,.01)
+		q.bar(Vector3(0,.18,-.78),Vector3(0,-.75,-1.25),.112,"35241f",.055)
+		q.block(Vector3(0,.195,0),Vector3(.74,.37,.93),cloth)
+	cache[key]=[torso,leg,q.mesh() if role==2 else null]
+	return cache[key]
+func spawn(u):
+	var root=Node3D.new()
+	add_child(root)
+	if u.hero:
+		var rider=preload("res://game/mount.gd").new()
+		root.add_child(rider)
+		rider.build(u.hero,battle.factions[u.side],true)
+		rider.scale=Vector3.ONE*.78
+		bodies.append([root,rider,[]])
+		return
+	var set_=kit(u.role,u.side)
+	var torso=piece(root,set_[0])
+	var legs=[]
+	if u.role==2:
+		piece(root,set_[2]).position.y=.96
+		for d in [-1,1]:
+			piece(torso,set_[1]).position=Vector3(.4*d,.74,.1)
+	for i in (4 if u.role==2 else 2):
+		var leg=piece(root,set_[1])
+		leg.position=Vector3((1 if i%2 else -1)*(.205 if u.role==2 else .142),.96 if u.role==2 else .698,(.56 if i<2 else -.56) if u.role==2 else 0.)
+		if u.role==2:leg.scale.y=1.37
+		legs.append(leg)
+	bodies.append([root,torso,legs])
+func refresh():
+	for u in battle.units:
+		var set_=bodies[u.id]
+		var root=set_[0]
+		root.visible=u.fallen<1.6
+		if not root.visible:continue
+		root.position=pt(u.p,-maxf(0,u.fallen-1.)*.75)
+		root.rotation=Vector3(0,atan2(u.face.x,u.face.y),minf(1.53,u.fallen*3.6))
+		var strike=sin(maxf(u.swing,0.)*8.)
+		if u.hero:
+			set_[1].animate(battle.elapsed,u.moving)
+			set_[1].rotation.x=strike*.19
+		else:
+			var f=sin(u.stride) if u.moving else 0.
+			set_[1].position.y=(.65 if u.role==2 else 0.)+.064*absf(f)
+			set_[1].rotation.x=.17*strike
+			for i in set_[2].size():set_[2][i].rotation.x=f*(.54 if i in [0,3] else -.54)
