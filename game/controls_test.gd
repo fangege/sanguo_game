@@ -534,6 +534,7 @@ func check_intel(g):
 			elif not g.turns.active:break
 			else:g.turns.advance(g,.2)
 		await draw(g)
+		if g.panel=="处置俘将":key(g,KEY_ESCAPE)
 		var rows=g.turns.latest(s)
 		assert(not g.panel and not g.turns.active and rows.size()>=2)
 		assert(s.state.scout_days.size()==mini(i+1,5))
@@ -594,6 +595,7 @@ func enemy_phases(g):
 					continue
 				if not g.turns.active:break
 				g.turns.advance(g,.2)
+			if g.panel=="处置俘将":key(g,KEY_ESCAPE)
 			assert(not g.turns.active and not s.event and s.state.day==i+1 and s.state.ai_planned==i+1)
 			for rival in s.cfg.starts:
 				if rival==side:continue

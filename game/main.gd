@@ -152,6 +152,7 @@ var roster_city=-1
 var dismiss_id=-1
 var pool_page=0
 var prison=false
+var execution=""
 var team_tab=true
 var slider_panel=""
 var receiver=0
@@ -346,7 +347,8 @@ func _input(e):
 				KEY_F9:action("读取")
 			return
 		if e.keycode==KEY_ESCAPE:
-			if panel=="驻城调配":transfer.leave(self)
+			if panel=="处置俘将" and execution:execution=""
+			elif panel=="驻城调配":transfer.leave(self)
 			elif panel!="":panel=""
 			elif before_map:leave_map()
 			elif hidden:hidden=false
@@ -447,7 +449,31 @@ func _input(e):
 		MOUSE_BUTTON_RIGHT:order(mouse,e.shift_pressed,e.ctrl_pressed)
 func draft_limit():
 	return sim.capacity(draft)
+func decide_prisoner(key):
+	var hosts=sim.prisoners()
+	var n=chosen
+	var confirm=execution
+	execution=""
+	hud.buttons=[]
+	if key=="关闭":panel=""
+	elif key.begins_with("选俘/"):chosen=key.get_slice("/",1)
+	elif key.begins_with("排序/"):
+		hud.change_sort("captives",key.get_slice("/",2))
+		chosen=""
+	elif key in ["下一页","上一页"]:
+		page+=1 if key=="下一页" else -1
+		chosen=""
+	elif n in hosts:
+		if key=="斩首":execution=n
+		elif key in ["释放","劝降"] or (key=="确认斩首" and confirm==n):
+			if sim.manage(hosts[n],"斩首" if key=="确认斩首" else key,n):
+				chosen=""
+				if not sim.prisoners():panel=""
+
 func action(key):
+	if panel=="处置俘将":
+		decide_prisoner(key)
+		return
 	if key in ["集结","分兵","预备兵","将才"]:
 		layout.begin(self,key)
 		return

@@ -141,7 +141,8 @@ func advance(g,dt):
 			var dangers=threats(s)
 			var hungry=s.armies.values().filter(func(a):return a.side==s.player and s.supply_alarm(a))
 			var wages=s.economy.payroll(s,s.player)
-			if s.state.day<until_day and not wages.days and not todo and not hungry and not dangers and not s.state.ends and not reports:
+			var captives=s.prisoners()
+			if not captives and s.state.day<until_day and not wages.days and not todo and not hungry and not dangers and not s.state.ends and not reports:
 				observe(s)
 				remaining=s.cfg.initial.daySeconds
 				finishing=s.marching()
@@ -150,6 +151,12 @@ func advance(g,dt):
 			g.follow=false
 			g.hud.buttons=[]
 			summary="据点 %+d    战报 %d    受威胁 %d"%[s.total(s.player)-start_count,reports.size(),dangers.size()]
+			if not s.state.ends and captives:
+				g.panel="处置俘将"
+				g.chosen=""
+				g.execution=""
+				g.page=0
+				return
 			if not s.state.ends and auto_focus:
 				if dangers:focus_at(g,dangers[0]);s.msg(s.cities[dangers[0]].title+" 周边敌情  ·  K 查看")
 				elif hungry:focus_at(g,hungry[0].p,hungry[0].id);s.msg(hungry[0].names[0]+"部缺粮，请就近补给")

@@ -511,6 +511,17 @@ func pay(c,g,f=0):
 	economy.funds[c.side]-=g
 	c.food-=f
 	return true
+func prisoners():
+	var hosts={}
+	for c in cities.values():
+		if c.side==player:
+			for n in c.captives:hosts[n]=c
+	return hosts
+
+func appeal_chance(c,n):
+	var bonus=heroes[c.gov].charm if heroes.has(c.gov) else 55
+	return clampi(bonus+40-heroes[n].loyal,15,90)
+
 func manage(c,act,prisoner=""):
 	if c.side!=player:return false
 	match act:
@@ -535,21 +546,46 @@ func manage(c,act,prisoner=""):
 		"赈济":
 			if not pay(c,0,400):return false
 			c.order=mini(100,c.order+20)
-		"劝降":
-			if prisoner and prisoner not in c.captives:return false
-			if c.captives.is_empty() or not pay(c,200):return false
+		"劝降","释放","斩首":
+			if not c.captives:return false
 			var n=prisoner if prisoner else c.captives[0]
-			var bonus=heroes[c.gov].charm if heroes.has(c.gov) else 55
-			if rng.randi_range(0,99)<clampi(bonus+40-heroes[n].loyal,15,90):
-				c.captives.erase(n)
+			if n not in c.captives or not heroes.has(n):return false
+			var u=heroes[n]
+			var result=""
+			if act=="劝降":
+				if u.get("appeal_day",-1)==state.day:
+					msg(n+"本回合已拒降")
+					return false
+				if not pay(c,200):return false
+				if rng.randi_range(0,99)>=appeal_chance(c,n):
+					u.appeal_day=state.day
+					u.loyal=maxi(0,u.loyal-8)
+					msg(n+"拒降，忠诚降至%d，下回合可再劝"%u.loyal)
+					bulletin(c.p,"劝降",note)
+					return true
 				c.pool.append(n)
-				heroes[n].status="投降"
-				heroes[n].loyal=60
-				bulletin(c.p,"招降",n+" 在"+c.title+"受劝投降我军")
-				msg(n+"归降我军")
+				u.status="投降"
+				u.loyal=60
+				result=n+"在"+c.title+"归降我军"
+			elif act=="释放":
+				var home=refuge(u.get("captured_from",""),c.p)
+				if home:
+					home.pool.append(n)
+					u.status="在役"
+					result=n+"获释，返回"+home.title
+				else:
+					u.status="在野"
+					if n not in state.ready:state.ready.append(n)
+					result=n+"获释，成为在野武将"
 			else:
-				heroes[n].loyal-=8
-				msg(n+"拒绝归降，忠诚下降")
+				u.status="阵亡"
+				state.fallen.append(n)
+				result=n+"在"+c.title+"被斩首"
+			c.captives.erase(n)
+			u.erase("captured_from")
+			u.erase("appeal_day")
+			bulletin(c.p,act,result)
+			msg(result)
 			return true
 		_:
 			if not economy.build(c,act):msg(economy.build_issue(c,act));return false
@@ -651,7 +687,9 @@ func refuge(side,p):
 func fate(n,roll,defeat,removed,can_die):
 	var rates=economy.rules.fates
 	var rate=rates.renowned if n in economy.rules.renowned else rates.ordinary
-	if can_die and roll<(rate.deathLoss if defeat else rate.deathWin):return "阵亡"
+	var risk=rate.deathLoss if defeat else rate.deathWin
+	if defeat and n in economy.rules.renowned:risk=mini(1,risk)
+	if can_die and roll<risk:return "阵亡"
 	if removed:return "逃脱" if roll>=100-rate.escape else "被俘"
 	return "负伤" if roll<23 else "平安"
 
@@ -673,6 +711,7 @@ func casualties(ns,defeat,removed,side,victor,p,fates):
 					host.pool.append(n)
 				else:
 					hero.status="被俘"
+					hero.captured_from=side
 					host.captives.append(n)
 				fates[n]={status=hero.status,where=host.title}
 			else:

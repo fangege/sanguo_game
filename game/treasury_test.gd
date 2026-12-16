@@ -54,6 +54,6 @@ func check(g):
 			dead+=int(outcome=="阵亡")
 			escaped+=int(outcome=="逃脱")
 			fallen_win+=int(s.fate(n,roll,false,false,true)=="阵亡")
-		assert([dead,escaped,fallen_win]==([2,80,1] if n=="关羽" else [14,32,2]))
+		assert([dead,escaped,fallen_win]==([1,80,1] if n=="关羽" else [14,32,2]))
 	print("PASS renown exact distribution of all 100 rolls for both groups")
 	g.begin("wei")

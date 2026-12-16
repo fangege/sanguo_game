@@ -64,7 +64,7 @@ func button(x,y,w,caption,key="",color=pale,enabled=true,h=38):
 	var light=control(r,k,enabled)
 	var down=enabled and r.has_point(g.mouse) and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 	if down:y+=2
-	var primary=k in ["确认调配","确认解散","结束回合","确认出征","自动战斗","出征","重新出征","本轮停","撤退"]
+	var primary=k in ["确认斩首","确认调配","确认解散","结束回合","确认出征","自动战斗","出征","重新出征","本轮停","撤退"]
 	var secondary=k in ["关闭","城池","收报","上一页","下一页","驻上一页","驻下一页","战上一页","战下一页","旧报","新报","敌情"]
 	var active=color==jade or color==blue
 	var kind="primary" if primary else "select" if active else "normal"
@@ -557,7 +557,7 @@ func city():
 		for j in 8:
 			var key=["任命","招募","征兵","升级","赈济","劝降","建设","出征"][j]
 			var desc=["任命太守","招将 · 600金","募兵与解甲","已满级" if full else "速升 · %d金"%ec.upgrade_cost(c),"赈济 · 400粮","劝降 · 200金","建设设施","编队出征"][j]
-			var enabled=not ((j==0 and g.chosen not in c.pool) or (j==5 and g.chosen not in c.captives) or (j==3 and c.level>=site.maxLevel) or (j==1 and (not s.state.ready or c.pool.size()>=z.staff)))
+			var enabled=not ((j==0 and g.chosen not in c.pool) or (j==5 and (g.chosen not in c.captives or s.heroes[g.chosen].get("appeal_day",-1)==s.state.day)) or (j==3 and c.level>=site.maxLevel) or (j==1 and (not s.state.ready or c.pool.size()>=z.staff)))
 			button(398+j%4*217,528+int(j/4)*46,210,desc,key,red if j==7 else pale,enabled,39)
 	else:center(824,562,"选择我方部队后，右键此城发起进攻。",18)
 	officer_footer(pages,g.pool_page,"驻")
@@ -676,6 +676,7 @@ func popup():
 		"战局":standings()
 		"内政":province()
 		"城池":city()
+		"处置俘将":prisoner_panel()
 		"出征":dispatch()
 		"建设":construction()
 		"资质":accounts()
@@ -777,14 +778,14 @@ func officer_table(rows,places,mode):
 	sort_head(scope,"体力",644,76)
 	for j in 6:sort_head(scope,stats[j],706+47*j,46)
 	sort_head(scope,"状态",1056,56)
-	sort_head(scope,"编队" if drafting else "原属 / 去向" if battle and s.event.has("roster") else "阵营" if battle else "驻地 / 身份" if city_list else "所在城池 / 队伍",1172,168)
+	sort_head(scope,"编队" if drafting else "原属 / 去向" if battle and s.event.has("roster") else "阵营" if battle else "驻地 / 身份" if city_list else "原属 / 关押地" if mode=="captives" else "所在城池 / 队伍",1172,168)
 	for i in rows.size():
 		var n=rows[i]
 		var u=s.event.roster[n] if battle and s.event.has("roster") else s.heroes[n]
 		var y=231+i*48
 		var r=Rect2(398,y,862,46)
 		var slot=g.draft.find(n) if drafting else -1
-		var picked=slot>=0 if drafting else n==g.chosen if city_list else not battle and n==g.hero
+		var picked=slot>=0 if drafting else n==g.chosen if city_list or mode=="captives" else not battle and n==g.hero
 		var returning=mode=="transfer" and n in s.armies[g.transfer.uid].names
 		var enabled=not battle and (not drafting or picked or ((not u.injury or returning) and g.draft.size()<3))
 		if r.has_point(g.mouse):
@@ -794,8 +795,9 @@ func officer_table(rows,places,mode):
 				explain(r,"点击移除"+n if picked else "点击将"+n+"加入编队" if enabled else "正在养伤，暂时不能出征" if u.injury else "已选满三人，请先移除一人")
 			elif city_list:
 				explain(r,"选择"+n+("，然后点击劝降" if g.prison else "，然后点击任命太守") if s.cities[g.city_id].side==s.player else n+"  ·  "+u.status)
+			elif mode=="captives":explain(r,"选择处置"+n)
 			elif not battle:explain(r,"点击查看"+n+"的画像与状态")
-		if enabled:buttons.append([r,("将/" if drafting or city_list else "选像/")+n])
+		if enabled:buttons.append([r,("选俘/" if mode=="captives" else "将/" if drafting or city_list else "选像/")+n])
 		draw_rect(r,jade if picked else pale if enabled and r.has_point(g.mouse) else Color("182c35") if i%2==0 else Color("13242c"))
 		if picked:draw_rect(Rect2(398,y,3,46),gold)
 		portrait(n,403,y+6,34)
@@ -1594,3 +1596,40 @@ func construction():
 		i+=1
 	button(182,633,188,"返回城池","城池")
 	text(437,641,"国库 %d 金    ·    效果按等级累加，升级不占新槽位"%s.economy.funds[c.side],17,muted)
+
+func prisoner_panel():
+	var hosts=s.prisoners()
+	window("回合末  ·  俘将处置    %d 人"%hosts.size(),150)
+	var places={}
+	for n in hosts:
+		var former=s.heroes[n].get("captured_from","")
+		places[n]=s.cfg.factions.get(former,"原属不详")+" · "+hosts[n].title
+	var names=sorted_names(hosts.keys(),"captives",places)
+	var pages=maxi(1,ceili(names.size()/7.0))
+	g.page=clampi(g.page,0,pages-1)
+	var rows=names.slice(g.page*7,g.page*7+7)
+	if not rows:return
+	if g.chosen not in rows:g.chosen=rows[0]
+	var n=g.chosen
+	var c=hosts[n]
+	officer_table(rows,places,"captives")
+	officer_footer(pages)
+	portrait(n,192,208,146)
+	center(265,365,n,24,gold)
+	center(265,405,c.title+"关押",16,muted)
+	var refused=s.heroes[n].get("appeal_day",-1)==s.state.day
+	var funds=s.economy.funds[s.player]
+	center(265,439,"国库 %d 金"%funds,16,amber)
+	if g.execution==n:
+		center(265,485,"确认斩首"+n+"？",19,gold)
+		center(265,520,"永久失去该武将",16,white)
+		button(164,563,202,"取消","取消处置",jade)
+		button(164,630,202,"确认斩首","确认斩首",red)
+	else:
+		button(164,482,202,"本回合已拒降" if refused else "劝降 200金 · %d%%"%s.appeal_chance(c,n),"劝降",jade,not refused and funds>=200)
+		explain(Rect2(164,482,202,38),"下回合可再劝" if refused else "国库不足 200 金" if funds<200 else "成功后留在本城，拒降则忠诚降低 8 点，每回合限一次")
+		button(164,535,202,"释放","释放")
+		explain(Rect2(164,535,202,38),"返回原势力最近据点，原势力没有据点时转为在野")
+		button(164,588,202,"斩首","斩首")
+		explain(Rect2(164,588,202,38),"需要再次确认，确认后该武将永久离场")
+	center(824,579,s.note if s.timer>0 else "选择一名俘将进行处置。关闭后继续关押，下回合末再议。",17,gold)
