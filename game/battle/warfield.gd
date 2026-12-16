@@ -1,4 +1,5 @@
 extends Node3D
+const Insignia=preload("res://game/shared/insignia.gd")
 const Form=preload("res://game/sculpt.gd")
 var bodies=[]
 var cache={}
@@ -69,8 +70,7 @@ func piece(parent,m):
 func kit(role,side,branch):
 	var key=branch+10*side
 	if cache.has(key):return cache[key]
-	var cloth="137e9d" if not side else "c3442b"
-	if side==2:cloth="335bcc"
+	var cloth=Insignia.battle(battle.factions,side).to_html(false)
 	var iron="374350" if not side else "593937"
 	if branch==0:iron="936b39"
 	var gold="e3b764"
@@ -219,7 +219,7 @@ func spawn(u):
 	if u.hero:
 		var rider=preload("res://game/mount.gd").new()
 		root.add_child(rider)
-		rider.build(u.hero,battle.factions[u.side],true)
+		rider.build(u.hero,battle.factions[u.side],true,false,Insignia.battle(battle.factions,2 if u.allied else u.side).to_html(false))
 		rider.scale=Vector3.ONE*.78
 		bodies[u.id]=[root,rider,[]]
 		return

@@ -23,11 +23,69 @@ const ink="231e21"
 const gold="ecc279"
 var hand
 var seat
-func build(hero,side,chief,heroic=false):
+static var finishes={}
+func finish(node,kind):
+	if not finishes.has(kind):
+		var mat=ShaderMaterial.new()
+		mat.shader=preload("res://game/themes/hero_rider.gdshader")
+		mat.set_shader_parameter("metal",1. if kind=="steel" else 0.)
+		mat.set_shader_parameter("fur",1. if kind=="coat" else 0.)
+		finishes[kind]=mat
+	node.material_override=finishes[kind]
+
+func ornaments(cloth,chief):
+	var crest=Form.new()
+	var barding=Form.new()
+	var brow=Form.new()
+	var scale_color="72839b" if chief else "4c586e"
+	for s in [-1,1]:
+		# Overlapping lames on the skirt, following the seated thighs.
+		for i in 5:
+			var u=i*.221
+			var a=Vector3(s*.36*sin(u),.31,.282*cos(u))
+			var b=Vector3(s*.36*sin(u+.21),.31,.282*cos(u+.21))
+			var end=Vector3(s*.069,-.37,.063)
+			crest.quad(a,b,b+end,a+end,scale_color if i%2 else cloth)
+			crest.bar(a+end,b+end,.014,gold)
+		for j in 4:
+			var top=Vector3(s*(.29-j*.024),1.53+.071*j,.02)
+			var tip=top+Vector3(s*.131,.094,-.25)
+			crest.bar(top,tip,.045,gold,.009)
+		# Embossed cheek pieces, stitched noseband and an arched brow guard.
+		var eye=Vector3(s*.175,.8,.708)
+		brow.bar(eye+Vector3(0,.044,-.066),Vector3(s*.113,.91,.838),.035,gold,.022)
+		brow.bar(Vector3(s*.183,.74,.669),Vector3(s*.15,.49,.89),.044,scale_color,.029)
+		brow.bar(Vector3(s*.147,.48,.911),Vector3(0,.48,1.05),.019,gold)
+		for i in 6:
+			var p=Vector3(s*.453,.04,-.78+.21*i)
+			var h=.36-.059*absf(2.5-i)
+			for j in 3:
+				var a=p+Vector3(s*(.038+j*.015),-.113*j,0)
+				var b=a+Vector3(0,0,.196)
+				var drop=Vector3(s*.015,-h*.41,0)
+				barding.quad(a,b,b+drop,a+drop,scale_color if j%2 else cloth)
+				barding.bar(a+drop,b+drop,.012,gold)
+				barding.bar(a+Vector3(0,-.045,.098),a+Vector3(s*.026,-.045,.098),.018,gold)
+		var cord=Vector3(s*.34,.02,.72)
+		barding.bar(cord,Vector3(s*.17,-.21,1.04),.042,gold)
+		barding.bar(cord,Vector3(s*.42,.26,.38),.044,cloth)
+	for i in 9:
+		var t=i/8.
+		var p=Vector3(0,.11+.89*t,-.41+.62*t)
+		brow.bar(p,p+Vector3(.056*sin(i*1.7),.20,-.163),.07,ink,.006)
+	brow.bar(Vector3(0,.876,.82),Vector3(0,.667,.984),.075,gold,.018)
+	brow.bar(Vector3(0,.843,.84),Vector3(0,.846,.901),.049,cloth,.029)
+	for pair in [[crest,seat],[barding,body],[brow,head]]:
+		var piece=pair[0].add(pair[1],"metal")
+		piece.visibility_range_end=57.
+		piece.visibility_range_end_margin=3.
+
+func build(hero,side,chief,heroic=false,dye=""):
 	add_child(skeleton)
 	phase=abs(hero.hash()%570)*.01
 	var cloth={"wei":"245ca2","wu":"107965","shu":"b73226"}.get(side,"97384b")
 	if heroic:cloth={"wei":"327aff","wu":"08b780","shu":"ef3520"}.get(side,cloth)
+	if dye!="":cloth=dye
 	var hide=["834533","583335","373039","ae7450"][hero.hash()%4]
 	if hero=="关羽":hide="aa4426"
 	if hero in ["赵云","马超","公孙瓒"]:hide="ded5c5"
@@ -99,6 +157,11 @@ func build(hero,side,chief,heroic=false):
 				saddle.quad(a,b,c,e,cloth)
 				saddle.bar(c,e,.028,gold)
 		saddle.add(body)
+		ornaments(cloth,chief)
+		for node in skeleton.find_children("*","MeshInstance3D",true,false):
+			var material=node.mesh.surface_get_material(0)
+			var rigid=node.get_parent()
+			finish(node,"steel" if material.metallic>.1 else "cloth" if rigid==seat or (rigid==body and node.get_index()>0) else "coat")
 	cape=joint("Cape",Vector3(0,1.04,-.22),seat.bone_idx)
 	silk(cape,cloth,false)
 	if chief:

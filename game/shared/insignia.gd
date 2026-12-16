@@ -1,0 +1,39 @@
+extends RefCounted
+# Preferences are local to the display and never enter a campaign or battle ticket.
+const FILE="user://insignia.cfg"
+const SWATCH=["2288ff","fa4739","ffc12b","18ca90","bd79ff","ff7caf","34dbea","e0e5eb","ff8724","85939f"]
+const DEFAULT={"own":0,"enemy":1,"aid":2,"none":9,"wei":0,"shu":1,"wu":3}
+static var picks=DEFAULT.duplicate()
+static var independent=false
+static var economy=false
+static var revision=0
+
+static func restore(path=FILE):
+	var cfg=ConfigFile.new()
+	cfg.load(path)
+	var mode=cfg.get_value("display","independent",false)
+	var quality=cfg.get_value("display","economy",false)
+	independent=mode is bool and mode
+	economy=quality is bool and quality
+	for k in DEFAULT:
+		var v=cfg.get_value("display",k,DEFAULT[k])
+		picks[k]=v if v is int and v>=0 and v<SWATCH.size() else DEFAULT[k]
+	revision+=1
+
+static func save(path=FILE):
+	var cfg=ConfigFile.new()
+	for k in picks:cfg.set_value("display",k,picks[k])
+	cfg.set_value("display","independent",independent)
+	cfg.set_value("display","economy",economy)
+	return cfg.save(path)
+
+static func tint(k):
+	return Color(SWATCH[picks.get(k,9)])
+
+static func color(side,player):
+	if side not in ["wei","wu","shu"]:return tint("none")
+	if independent or player=="":return tint(side)
+	return tint("own" if player==side else "enemy")
+
+static func battle(factions,index):
+	return tint("aid") if index==2 else color(factions[index],factions[0])

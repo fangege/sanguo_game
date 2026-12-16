@@ -178,13 +178,13 @@ func portrait(n,x,y,d):
 	var a=sheet.get_width()/float(cols)
 	draw_texture_rect_region(sheet,Rect2(x,y,d,d),Rect2(k%cols*a+4,int(k/cols)*a+4,a-8,a-8))
 func mini_xy(p):return mapbox.position+chart(p)/atlas.size*mapbox.size
-func team(side):return blue if side=="wei" else red if side=="shu" else jade
+func team(side):return Insignia.color(side,s.player)
 func mini_map():
 	draw_texture_rect(scroll,mapbox,false,atlas_tint)
 	for c in s.cities.values():
 		var p=mini_xy(s.point(c.p))
 		box(p.x-4,p.y-4,8,8,team(c.side),white)
-	for a in s.armies.values():draw_circle(mini_xy(g.location(a)),4,Color.CYAN if a.side==s.player else Color.ORANGE_RED)
+	for a in s.armies.values():draw_circle(mini_xy(g.location(a)),4,team(a.side))
 	var dim=Vector2(g.distance*1.35,g.distance*.81)
 	var corners=PackedVector2Array()
 	for v in [Vector2(-1,-1),Vector2(1,-1),Vector2(1,1),Vector2(-1,1),Vector2(-1,-1)]:
@@ -217,7 +217,8 @@ func army_gauges(a,x,y,w,h):
 	var pair=strength(a)
 	gauge(x,y,w,h,a.men,pair[0],HP)
 	gauge(x,y+h+3,w,h,pair[1],100,STAMINA)
-func tag(p,v,color,id):
+func tag(p,v,color,id,side=""):
+	if side!="":v=("我 " if side==s.player else "中 " if side=="none" else "敌 ")+v
 	if p.y<78 or p.y>644 or p.x<0 or p.x>1440:return
 	var w=font.get_string_size(v,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x+26
 	var unit=id in s.armies
@@ -233,12 +234,13 @@ func tag(p,v,color,id):
 	if r.position.y<62:return
 	g.labels[id]=r
 	var hot=id in g.selected or r.has_point(g.mouse)
-	skin("chip",r.position.x,r.position.y,w,h,color.lightened(.12) if hot else color.darkened(.16))
+	skin("chip",r.position.x,r.position.y,w,h,color.darkened(.30 if hot else .45))
 	draw_line(r.position+Vector2(5,1),r.position+Vector2(w-5,1),gold if hot else Color("ffffff55"),2 if hot else 1)
 	if lacquer.pack.mode==4:
 		draw_rect(r,brass if not hot else gold,false,1.5)
 		for x in [r.position.x,r.end.x]:draw_circle(Vector2(x,r.get_center().y),3.2,gold)
-	center(p.x,r.position.y+4,v,16)
+	draw_rect(Rect2(r.position+Vector2(4,4),Vector2(4,h-8)),color)
+	center(p.x+2,r.position.y+4,v,16)
 	if unit:army_gauges(s.armies[id],r.position.x+6,r.position.y+27,w-12,5)
 var dock_hits={}
 func ferries(full):
@@ -253,7 +255,7 @@ func ferries(full):
 		dock_hits[p]=rect
 		var ours=side==s.player
 		draw_circle(spot,d+1,gold if ours else coral)
-		draw_circle(spot,d,team(side))
+		draw_circle(spot,d,team(side).darkened(.3))
 		center(spot.x,spot.y-d,"渡",11 if full else 18,white)
 		var hint=s.river.docks[p]+"  ·  "+s.cfg.factions[side]+"军"
 		if p in s.state.fords:hint+="  守军 "+str(s.state.fords[p].men)
@@ -284,13 +286,13 @@ func tags():
 		if s.stationed(a):continue
 		var xy=g.unit_xy(a)
 		xy.y-=clampf(3200/g.distance,23,260)
-		tag(xy,a.names[0]+"  "+str(a.men),team(a.side),a.id)
+		tag(xy,a.names[0]+"  "+str(a.men),team(a.side),a.id,a.side)
 	var posted={}
 	for a in s.my_units():
 		if s.stationed(a):posted[a.p]=posted.get(a.p,0)+1
 	for c in s.cities.values():
 		var suffix=" · %d队"%posted[c.p] if c.p in posted else ""
-		tag(g.city_xy(c),c.title+suffix,team(c.side),10000+c.p)
+		tag(g.city_xy(c),c.title+suffix,team(c.side),10000+c.p,c.side)
 	if g.distance<95:
 		for i in s.state.buildings:
 			var pos=g.screen(g.world.place(i)+Vector3.UP*2)
@@ -727,7 +729,8 @@ func popup():
 			button(301,572,174,"F5  保存","保存")
 			button(494,572,174,"F9  读取","读取")
 			button(690,572,174,"返回本营","本营")
-			button(892,572,174,"重新开始","重开")
+			button(881,572,124,"重新开始","重开")
+			button(1016,572,134,"配色 F11","配色",jade)
 		"重开":
 			window("重新开始")
 			center(720,322,"未保存的进度将丢失，确定重新出征？",23)
@@ -882,6 +885,9 @@ func compact_list(names,x,top,w,step,mode):
 			text(left+132,mid,"统军 %d"%h.command,13,amber)
 			if w>=295:text(x+w-48,mid-12,h.status,15,muted)
 func _draw():
+	draw_game()
+	if g and g.options:display_options()
+func draw_game():
 	if g==null:return
 	s=g.sim
 	buttons=[]
@@ -983,7 +989,7 @@ func layout():
 		positions[c.p]=loc
 		obstacles.append(Rect2(loc-size*.5,size))
 func pigment(side):
-	return Color("174c83") if side=="wei" else Color("a22b1e") if side=="shu" else Color("00604f")
+	return Insignia.color(side,"" if g.panel=="选国" else s.player).darkened(.32)
 func print_name(p,v,size,col,rim=4):
 	var w=font.get_string_size(v,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x
 	var loc=Vector2(round(p.x-w*.5),round(p.y+size*.35))
@@ -1121,7 +1127,7 @@ func overview():
 		var side=["wei","shu","wu"][i]
 		draw_circle(Vector2(28+i*85,775),8,paper)
 		draw_circle(Vector2(28+i*85,775),6,pigment(side))
-		text(42+i*85,762,s.cfg.factions[side]+" "+str(s.total(side)),17,paper)
+		text(42+i*85,762,s.cfg.factions[side]+("我" if side==s.player else "敌")+" "+str(s.total(side)),17,paper)
 	if not g.selected:text(288,762,"左键定位   ·   右键下令   ·   T 战局",17,paper)
 	button(633,753,205,"待命队伍 %d   空格"%g.turns.pending(s).size(),"待命队",jade,true,44)
 	button(860,753,210,"结束回合   回车","结束回合",red,true,44)
@@ -1206,6 +1212,7 @@ func opening():
 	button(838,674,205,"援军演武    F7","援军演武",jade,true,48)
 	button(1055,674,205,"野战演武    F8","演武",jade,true,48)
 	style_choices(347,737)
+	button(1110,737,150,"配色  F11","配色",jade,true,36)
 	if s.timer>0 and s.note=="没有可用存档":center(720,640,s.note,16,gold)
 func standings():
 	window("天下战局    ·    "+s.cfg.factions[s.player]+"军")
@@ -1662,3 +1669,43 @@ func prisoner_panel():
 		button(164,588,202,"斩首","斩首")
 		explain(Rect2(164,588,202,38),"需要再次确认，确认后该武将永久离场")
 	center(824,579,s.note if s.timer>0 else "选择一名俘将进行处置。关闭后继续关押，下回合末再议。",17,gold)
+
+const Insignia=preload("res://game/shared/insignia.gd")
+func display_options():
+	buttons.clear()
+	hint=""
+	draw_rect(Rect2(0,0,1440,810),Color("06101699"))
+	plate(250,88,940,634)
+	title(301,121,"势力配色",30)
+	button(805,119,150,"按敌我关系","色/关系",jade if not Insignia.independent else pale)
+	button(968,119,155,"按魏蜀吴","色/独立",jade if Insignia.independent else pale)
+	text(302,177,"点击色块预览，完成后更新旗帜和模型。血量与体力颜色保持不变。",18,muted)
+	var keys=["wei","shu","wu","aid","none"] if Insignia.independent else ["own","enemy","aid","none"]
+	var names={"wei":"魏军","shu":"蜀军","wu":"吴军","own":"我方","enemy":"敌方","aid":"友援","none":"中立"}
+	var used=[]
+	var conflict=false
+	for i in keys.size():
+		var k=keys[i]
+		var y=225+i*60
+		var col=Insignia.tint(k)
+		if col in used:conflict=true
+		used.append(col)
+		box(301,y,152,42,col.darkened(.44),col)
+		center(377,y+8,names[k],18)
+		for j in Insignia.SWATCH.size():
+			var r=Rect2(490+j*64,y,46,42)
+			var c=Color(Insignia.SWATCH[j])
+			var hot=control(r,"色/"+k+"/"+str(j))
+			draw_rect(r,c)
+			if hot>0:draw_rect(r.grow(2),white,false,1.)
+			if Insignia.picks[k]==j:
+				draw_rect(r.grow(4),gold,false,2.)
+				draw_polyline(PackedVector2Array([r.position+Vector2(12,21),r.position+Vector2(19,28),r.position+Vector2(34,12)]),ink,4.,true)
+	draw_line(Vector2(301,534),Vector2(1124,534),brass)
+	text(301,558,"英雄战纪画质",19,gold)
+	button(490,549,150,"精细","色/精细",pale if Insignia.economy else jade)
+	button(656,549,150,"流畅","色/流畅",jade if Insignia.economy else pale)
+	text(830,558,"流畅模式减少植被和远处阴影",16,muted)
+	text(301,626,"有重复颜色，建议分开设置" if conflict else "已应用当前配色" if g.preference_ok else "本次生效，无法写入本机",17,coral if conflict or not g.preference_ok else muted)
+	button(758,619,155,"恢复默认","色/默认")
+	button(932,619,190,"完成    Esc","色/完成",jade)

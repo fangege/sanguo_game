@@ -53,14 +53,29 @@ func source(key,w,h):
 	svg+='<defs><linearGradient id="a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="'+c[0]+'"/><stop offset="1" stop-color="'+c[1]+'"/></linearGradient></defs>'
 	svg+='<rect x="0" y="0" width="%d" height="%d" rx="%d" fill="url(#a)"/>'%[w,h,radius]
 	if pack and pack.mode==4 and key not in ["key","chip"] and w>=25 and h>=18:
-		for j in range(5,h-2,7):
-			svg+='<path d="M2 %d q%d -3 %d 0 t%d 0" fill="none" stroke="#f9c882" stroke-width="1.2" stroke-opacity=".092"/>'%[j,w*.24,w*.49,w*.5]
+		# Chiselled stone panels, burnished brass rails and inlaid cabochons.
+		svg+='<defs><linearGradient id="metal" x1="0" x2="1" y1="0" y2=".22"><stop offset="0" stop-color="#80522f"/><stop offset=".24" stop-color="#ffe6aa"/><stop offset=".48" stop-color="#966135"/><stop offset=".79" stop-color="#f8d087"/><stop offset="1" stop-color="#68442b"/></linearGradient></defs>'
+		if key in ["panel","rail","pane","tip"]:
+			for j in range(9,h,19):
+				var x=(j*31)%w
+				svg+='<path d="M%d %d l17 -5 13 3 21 -6 15 2 17 -4" stroke="#f4d8ac" stroke-opacity=".068" fill="none"/>'%[x-42,j]
+				svg+='<path d="M%d %d l17 -5 13 3 21 -6" stroke="#080e13" stroke-opacity=".34" fill="none"/>'%[x-42,j+1]
+			if w>140 and h>54:
+				for x in [9,w-9]:
+					for j in range(28,h-24,24):
+						svg+='<path d="M%d %d l4 5 -4 5 -4 -5 Z" fill="#141b25" stroke="#ba9052" stroke-width=".8" opacity=".58"/>'%[x,j]
+		else:
+			for j in range(4,h-3,4):
+				svg+='<path d="M5 %d h%d" stroke="#ffe8b5" stroke-width=".6" stroke-opacity=".095"/>'%[j,w-10]
+		svg+='<rect x="4" y="4" width="%d" height="%d" rx="1" stroke="url(#metal)" stroke-width="1.3" fill="none"/>'%[w-8,h-8]
+		if w>=140 and h>=36:
+			svg+='<path d="M%d 2 l9 5 9 -5 -9 1 Z" fill="#ffda91"/>'%[w/2-9]
 		svg+='<rect x="1" y="1" width="%d" height="%d" rx="3" stroke="#251811" stroke-width="2" fill="none"/>'%[w-2,h-2]
 		svg+='<path d="M3 %d V3 H%d" fill="none" stroke="#f5c77a" stroke-width="1.6" stroke-opacity=".72"/>'%[h-4,w-4]
 		svg+='<path d="M3 %d H%d V3" fill="none" stroke="#754d2c" stroke-width="2"/>'%[h-3,w-3]
 		for x in [0,w]:
 			for y in [0,h]:
-				svg+='<g transform="translate(%d %d) scale(%d %d)"><path d="M1 1 H13 L9 5 L5 9 L1 13 Z" fill="#ad7940" stroke="#fcd682" stroke-width=".8"/><circle cx="4" cy="4" r="1.65" fill="#503523"/><circle cx="3.6" cy="3.5" r=".8" fill="#ffdc86"/></g>'%[x,y,1 if x==0 else -1,1 if y==0 else -1]
+				svg+='<g transform="translate(%d %d) scale(%d %d)"><path d="M1 1 H13 L9 5 L5 9 L1 13 Z" fill="url(#metal)" stroke="#fcd682" stroke-width=".8"/><circle cx="4" cy="4" r="1.65" fill="#225155"/><circle cx="3.6" cy="3.5" r=".8" fill="#ffdc86"/></g>'%[x,y,1 if x==0 else -1,1 if y==0 else -1]
 		return svg+'</svg>'
 	if key in ["pane","panel","rail"] or accent:
 		var n=6 if accent else 10

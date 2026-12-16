@@ -1,5 +1,21 @@
 extends Node3D
 var sim
+const Insignia=preload("res://game/shared/insignia.gd")
+var observer=""
+var display_revision=-1
+var light_mode=false
+var materials={}
+func dye(side):
+	return Insignia.color(side,sim.player).to_html(false)
+
+func refresh_display():
+	observer=sim.player
+	display_revision=Insignia.revision
+	light_mode=style_pack.mode==4 and Insignia.economy
+	for unit in mounts.values():unit.free()
+	mounts.clear()
+	restyle(style_pack)
+
 var ground_paint
 var ground_node
 var classic_ground
@@ -10,6 +26,12 @@ func restyle(pack):
 		for unit in mounts.values():unit.free()
 		mounts.clear()
 	style_pack=pack
+	light_mode=pack.mode==4 and Insignia.economy
+	materials.clear()
+	sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if light_mode else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	sun.directional_shadow_blend_splits=pack.mode==4 and not light_mode
+	sun.directional_shadow_max_distance=112.
+	river_paint.set_shader_parameter("simple",light_mode)
 	sun.shadow_normal_bias=.23 if pack.mode==4 else .34
 	life.haze.albedo_color=Color(1,.9,.68,.25) if pack.mode==4 else Color(1,.95,.84,.14)
 	env.background_color=Color(pack.sky)
@@ -121,7 +143,10 @@ var crowns={}
 func flush(parent):
 	for k in batches:
 		var mesh
-		if k[1]=="box":mesh=BoxMesh.new()
+		if k[1] in ["grain","reed","flowers"]:
+			if not crowns.has(k[1]):crowns[k[1]]=preload("res://game/themes/field_detail.gd").new().make(k[1])
+			mesh=crowns[k[1]]
+		elif k[1]=="box":mesh=BoxMesh.new()
 		elif k[1] in ["pine","leaf"]:
 			if not crowns.has(k[1]):
 				if style_pack.mode==4:crowns[k[1]]=preload("res://game/themes/hero_crown.gd").new().make(k[1]=="pine")
@@ -141,7 +166,9 @@ func flush(parent):
 			mesh.top_radius=.42
 			mesh.radial_segments=8
 		var mat
-		if k[1] in ["pine","leaf"]:
+		if materials.has(k):mat=materials[k]
+		elif k[1] in ["grain","reed","flowers"]:mat=mesh.surface_get_material(0)
+		elif k[1] in ["pine","leaf"]:
 			mat=ShaderMaterial.new()
 			if style_pack.mode==4:
 				mat.shader=preload("res://game/themes/hero_leaf.gdshader")
@@ -157,6 +184,7 @@ func flush(parent):
 		else:
 			mat=StandardMaterial3D.new()
 			mat.albedo_color=Color(k[0])
+		materials[k]=mat
 		var mm=MultiMesh.new()
 		mm.transform_format=MultiMesh.TRANSFORM_3D
 		mm.mesh=mesh
@@ -165,6 +193,10 @@ func flush(parent):
 		var mi=MultiMeshInstance3D.new()
 		mi.multimesh=mm
 		mi.material_override=mat
+		if style_pack.mode==4:
+			if parent.get_meta("far",false) or k[1] in ["grain","reed","flowers"] or light_mode:
+				mi.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if k[1] in ["reed","flowers"]:mi.visibility_range_end=105. if light_mode else 155.
 		parent.add_child(mi)
 	batches.clear()
 const CHUNK=96
@@ -228,6 +260,7 @@ func mount_city(group,c):
 		far_node=far_model.instantiate()
 		pivot.add_child(far_node)
 	landmarks[c.id]=[pivot,near_node,far_node]
+	standard(group,c,place(c.p)+Vector3.UP*8.6)
 	for i in c.built.size():
 		var q=sim.point(c.p)+Vector2(-6+i*2.4,8.8)
 		facility(at(q),c.built[i])
@@ -282,11 +315,21 @@ func forests(key,group,far_zone):
 		var t=sim.cells[i]
 		if t=="~":continue
 		var a=sim.point(i)
-		if t=="t" and not far_zone:
+		if t=="t" and not far_zone and style_pack.mode==4:
+			var field=a+Vector2(-4.4,4.9)
+			var clear_plot=not staging_area(field) and ground(field)>.1
+			for other in sim.links[i]:
+				if sim.roads.has(sim.edge(i,other)) and Geometry2D.get_closest_point_to_segment(field,a,sim.point(other)).distance_to(field)<3.8:clear_plot=false
+			if clear_plot:
+				part(at(field),Vector3.ONE,"crop","grain",.07*sin(i))
+		elif t=="t" and not far_zone:
 			for j in 11:
 				var loc=a+Vector2(-6+j*.57,4.2)
 				part(at(loc)+Vector3.UP*.13,Vector3(.46,.23,4.6),"c69c41" if j%3 else "9c8a39")
 		var count=41 if t in ["F","f"] else 15 if t=="m" else 6
+		if style_pack.mode==4:
+			if t in ["F","f"]:count=55
+			if light_mode:count=ceili(count*.59)
 		for j in (ceili(count*.25) if far_zone else count):
 			var b=a+Vector2(rng.randf_range(-8,8),rng.randf_range(-7.7,7.7))
 			var p=at(b)
@@ -302,6 +345,15 @@ func forests(key,group,far_zone):
 			if far_zone:
 				part(p+Vector3.UP*1.6*f,Vector3(2.4,3.8,2.4)*f,"305b34","leaf")
 				continue
+			if style_pack.mode==4:
+				if p.y<.56:
+					part(p,Vector3.ONE*f,"rush","reed",j)
+					continue
+				if t=="t" and b.x<a.x and b.y>a.y:continue
+				if p.y<4.2 and j%5==2:
+					part(p,Vector3.ONE*f,"bloom","flowers",j)
+					if j%2==0:part(p+Vector3.UP*.35,Vector3(1.7,.98,1.52)*f,"60843b","leaf",j)
+					continue
 			if p.y>8 or j%13==0:
 				part(p,(Vector3(1.63,.86,1.38) if style_pack.mode==4 and p.y<8 else Vector3(3.8,3.74,3.35) if style_pack.mode==4 else Vector3(2.7,1.33,2.1))*f,["888371","756b59","a39a80"][j%3],"stone",j)
 				continue
@@ -358,6 +410,14 @@ func catalog_capital(id):
 	for side in sim.cfg.starts:
 		if id==sim.cfg.starts[side].capital:return true
 	return false
+func standard(parent,c,p):
+	var banner=MeshInstance3D.new()
+	var flag_key="hero_flag_"+c.side
+	if not architecture.has(flag_key):architecture[flag_key]=preload("res://game/themes/hero_town.gd").new().standard(c.side,dye(c.side))
+	banner.mesh=architecture[flag_key]
+	banner.position=p
+	parent.add_child(banner)
+
 func build_city(c,parent):
 	var style=1 if sim.point(c.p).y>360 else 2 if sim.point(c.p).x<480 else 0
 	var pivot=Node3D.new()
@@ -367,17 +427,13 @@ func build_city(c,parent):
 	var models=[pivot]
 	var hero=style_pack.mode==4
 	var capital=catalog_capital(c.id)
-	if hero:
-		var banner=MeshInstance3D.new()
-		var flag_key="hero_flag_"+c.side
-		if not architecture.has(flag_key):architecture[flag_key]=preload("res://game/themes/hero_town.gd").new().standard(c.side)
-		banner.mesh=architecture[flag_key]
-		banner.position=Vector3(-3.42,5.35,-2.66) if c.type=="port" else Vector3(-5.65,7.12,0.) if c.type=="gate" else Vector3(0,8.6 if capital else 7.12 if c.level>=3 else 5.86,-.32*(3.45+.53*c.level))
-		pivot.add_child(banner)
+	var region=c.id if capital else ["north","water","west"][style]
+	var flag_at=Vector3(-3.42,5.35,-2.66) if c.type=="port" else Vector3(-5.65,7.12,0.) if c.type=="gate" else Vector3(0,8.6 if capital else 7.12 if c.level>=3 else 5.86,-.32*(3.45+.53*c.level))
+	standard(pivot,c,flag_at)
 	for near in [true,false]:
-		var key=[c.type,c.level,c.side,near,capital] if hero else [c.type,c.level,style,near]
+		var key=[c.type,c.level,c.side,near,capital,region] if hero else [c.type,c.level,style,near]
 		if not architecture.has(key):
-			if hero:architecture[key]=preload("res://game/themes/hero_town.gd").new().landmark(c.type,c.level,c.side,near,capital)
+			if hero:architecture[key]=preload("res://game/themes/hero_town.gd").new().landmark(c.type,c.level,c.side,near,capital,region,dye(c.side))
 			else:architecture[key]=preload("res://game/citadel.gd").new().make(c.type,c.level,style,near,int(style_pack.mode))
 		var node=MeshInstance3D.new()
 		node.mesh=architecture[key]
@@ -445,6 +501,7 @@ func sea_point(a):
 			nearest=q
 	return nearest
 func update(t,eye):
+	if observer!=sim.player or display_revision!=Insignia.revision:refresh_display()
 	stream()
 	for id in local_lod.keys():
 		var pair=local_lod[id]
@@ -466,10 +523,17 @@ func update(t,eye):
 	sun.light_color=Color("9caede").lerp(Color("ffefd1"),(light+1)*.5)*Color(style_pack.sun)
 	sun.light_energy=(.82+light*.17) if style_pack.mode==4 else .65+light*.29
 	sun.rotation_degrees.x=-39-light*18
+	if style_pack.mode==4:
+		var daylight=(light+1.)*.5
+		sun.rotation_degrees.y=-38.+light*22.
+		sun.directional_shadow_max_distance=clampf(get_parent().distance*1.65,46.,88. if light_mode else 168.)
+		env.ambient_light_color=Color(style_pack.air)*Color("9fb5f4").lerp(Color("fff3dc"),daylight)
+		env.fog_light_color=Color(style_pack.fog).lerp(Color("dd945a"),.24*(1.-absf(light)))
+	else:sun.rotation_degrees.y=-38.
 	env.ambient_light_energy=(.47+light*.055)*style_pack.ambient
 	env.fog_density=(.004 if sim.state.weather=="雾" else .0011)*style_pack.mist*minf(1,70/maxf(eye.y,1))
 	for uid in mounts.keys():
-		if not sim.armies.has(uid) or mounts[uid].get_meta("group")!=sim.armies[uid].names:
+		if not sim.armies.has(uid) or mounts[uid].get_meta("group")!=sim.armies[uid].names or mounts[uid].get_meta("side")!=sim.armies[uid].side:
 			mounts[uid].free()
 			mounts.erase(uid)
 	for uid in vessels.keys():
@@ -489,11 +553,12 @@ func update(t,eye):
 			var root=Node3D.new()
 			moving.add_child(root)
 			root.set_meta("group",a.names.duplicate())
+			root.set_meta("side",a.side)
 			mounts[a.id]=root
 			for j in a.names.size():
 				var m=preload("res://game/mount.gd").new()
 				root.add_child(m)
-				m.build(a.names[j],a.side,j==0,style_pack.mode==4)
+				m.build(a.names[j],a.side,j==0,style_pack.mode==4,dye(a.side))
 				m.position=Vector3([0,-1.94,1.94][j],0,0 if j==0 else -1.47)
 		var node=mounts[a.id]
 		node.position=at(get_parent().location(a))

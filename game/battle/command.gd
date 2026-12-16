@@ -23,6 +23,9 @@ var hover=null
 var troops=[0,0]
 var counted=-9
 const MINI=Rect2(19,657,196,135)
+const Insignia=preload("res://game/shared/insignia.gd")
+var own_color
+var enemy_color
 const TEAL=Color("69f3cd")
 const FIRE=Color("ff836d")
 const TEXTS={
@@ -39,6 +42,8 @@ signal completed(answer)
 func start(request,mouse):
 	trial=request.practice
 	model.setup(request)
+	own_color=Insignia.battle(model.factions,0)
+	enemy_color=Insignia.battle(model.factions,1)
 	field.start(model)
 	selection=model.own()
 	pointer=mouse
@@ -293,7 +298,7 @@ func map_dot(v):return MINI.position+MINI.size*((v/model.LIMIT).clamp(-Vector2.O
 func draw(h):
 	for u in model.live:
 		if not u.active or u.hp<=0:continue
-		var c=Color("64adff") if u.allied else TEAL if not u.side else FIRE
+		var c=Insignia.battle(model.factions,2 if u.allied else u.side)
 		var sel=u in selection
 		var pos=field.screen(u.p,height(u) if u.hero or field.distance>=41 else height(u)*.55)
 		if not Rect2(-60,-50,1560,935).has_point(pos):continue
@@ -316,7 +321,9 @@ func draw(h):
 		var x=pos.x-width*.5
 		if show_all or u.hero or u==hover or sel or u.hp<u.cap:
 			h.draw_rect(Rect2(x-1,pos.y-2,width+2,7),Color("101c22de"))
-			h.draw_rect(Rect2(x,pos.y-1,width*u.hp/u.cap,4),h.white if u.flash>0 else c)
+			var health=Color("64adff") if u.allied else TEAL if not u.side else FIRE
+			h.draw_rect(Rect2(x,pos.y-1,width*u.hp/u.cap,4),h.white if u.flash>0 else health)
+			h.draw_rect(Rect2(x-7,pos.y-2,5,7),c)
 		if u.branch==6 and (sel or u==hover):
 			h.center(pos.x,pos.y-24,"石弹 %d"%u.ammo if u.ammo else "已耗尽",13,h.gold if u.ammo else FIRE)
 		if u==hover:
@@ -365,7 +372,7 @@ func draw(h):
 			ring(h,model.post,6.,h.gold)
 			h.box(flag.x-85,flag.y-30,170,30,h.ink)
 			h.center(flag.x,flag.y-29,"城内军旗   %.1f / 10秒"%model.control,14,h.gold)
-			h.gauge(flag.x-79,flag.y-7,158,5,model.control,10.,FIRE if model.defending else TEAL)
+			h.gauge(flag.x-79,flag.y-7,158,5,model.control,10.,enemy_color if model.defending else own_color)
 		var aiming=target_wall(pointer)
 		var shown=[0]
 		for u in selection:
@@ -404,16 +411,16 @@ func draw(h):
 		for u in model.units:
 			if u.count and u.hp>0:troops[u.side]+=ceili(u.count*u.hp/u.cap)
 	var split=300.*troops[0]/maxi(1,troops[0]+troops[1])
-	h.draw_rect(Rect2(570,47,300,4),FIRE)
-	h.draw_rect(Rect2(570,47,split,4),TEAL)
+	h.draw_rect(Rect2(570,47,300,4),enemy_color)
+	h.draw_rect(Rect2(570,47,split,4),own_color)
 	h.draw_rect(Rect2(569+split,44,2,9),h.gold)
 	h.explain(Rect2(568,40,304,14),"当前兵力含援军和后备  ·  我方 %d 人  /  敌方 %d 人"%troops)
 	if model.siege:h.center(1086,15,"门 %d%%"%ceili(100.*model.gate/model.gate_max) if model.gate>0 else "已破门",16,h.gold)
 	var direct=model.own().size()
-	h.center(481,13,"直属 %d   友援 %d   后备 %d"%[direct,model.present[0]-direct,model.reserves[0].size()],16,TEAL)
+	h.center(481,13,"直属 %d   友援 %d   后备 %d"%[direct,model.present[0]-direct,model.reserves[0].size()],16,own_color.lightened(.28))
 	var left=maxi(0,model.spec.seconds-int(model.elapsed))
 	h.center(720,10,"剩余  %02d : %02d"%[floori(left/60.),left%60],20,h.gold)
-	h.center(923,13,"敌军 %d   主将 %d"%[model.alive[1],model.commanders[1]],17,FIRE)
+	h.center(923,13,"敌军 %d   主将 %d"%[model.alive[1],model.commanders[1]],17,enemy_color.lightened(.28))
 	h.explain(Rect2(818,8,201,38),"直属主将全部倒下即败，援军不计。无将守军仍须击溃。")
 	h.button(1182,8,105,"巡逻  G","巡逻",h.jade if pending=="巡逻" else h.pale,not selection.is_empty())
 	h.explain(Rect2(1182,8,105,38),"点选终点，在当前位置与终点之间往返，沿途接敌")
@@ -439,7 +446,7 @@ func draw(h):
 		if model.solid(j):h.draw_circle(map_dot(Vector2(model.barrier,j)),1.8,h.gold if model.siege else Color("70acc3"))
 	for u in model.live:
 		if u.active and u.hp>0:
-			h.draw_circle(map_dot(u.p),3.7 if u.hero else 2.,FIRE if u.side else Color("64adff") if u.allied else TEAL)
+			h.draw_circle(map_dot(u.p),3.7 if u.hero else 2.,Insignia.battle(model.factions,2 if u.allied else u.side))
 			if u.hero:h.draw_arc(map_dot(u.p),4.,0,TAU,12,h.gold,1.)
 	h.draw_rect(Rect2(map_dot(field.ground(Vector2(0,54))),Vector2.ZERO).expand(map_dot(field.ground(Vector2(1440,641)))),h.white,false,1.)
 	if model.siege:

@@ -32,6 +32,8 @@ void fragment(){
  float cliff=smoothstep(3.4,7.7,terrain.y+(mid.r-.5)*2.);
  vec3 rock=swatch(vec2(flow.x+.28*flow.y,flow.y-terrain.y*.73)*.107,vec2(0.,.5));
  ALBEDO=mix(land,rock*(.83+.31*cloud.g),cliff*(1.-.79*trail));
+ float bank=1.-smoothstep(.03,.61,terrain.y);
+ ALBEDO=mix(ALBEDO,soil*vec3(.47,.59,.63)+vec3(.026,.05,.049),bank*.83);
  ALBEDO*=.94+.14*mid.r;
  NORMAL=normalize(NORMAL+vec3(mid.r-.5,speck-.5,mid.b-.5)*(.11+cliff*.36));
  ROUGHNESS=.94;

@@ -1,4 +1,5 @@
 shader_type spatial;
+uniform bool simple=false;
 uniform int style_id=0;
 uniform sampler2D bottom : filter_linear;
 uniform sampler2D detail_map : filter_linear_mipmap,repeat_enable;
@@ -26,9 +27,19 @@ void fragment(){
   float crest=sin(42.*bed+3.5*a.x-2.2*TIME);
   foam=smoothstep(.24,.49,bed)*smoothstep(.35,.91,crest);
   glint=smoothstep(.67,.76,wave);
+  if(!simple){
+   vec2 ripple=texture(detail_map,p*.37+vec2(TIME*.059,-TIME*.067)+a*.08).rg-.5;
+   vec3 normal_wave=normalize(NORMAL+vec3(a.x-b.y,b.x-a.y,b.y-a.x)*.20+vec3(ripple,0.)*.16);
+   float fresnel=pow(1.-clamp(dot(normal_wave,VIEW),0.,1.),3.);
+   vec3 sky=mix(vec3(.18,.37,.54),vec3(.8,.87,.96),smoothstep(.26,.8,a.y));
+   deep=mix(deep,sky,.09+.48*fresnel);
+   pale=mix(pale,sky,.07+.32*fresnel);
+   glint+=smoothstep(.74,.92,wave+ripple.x*.24)*.46;
+   NORMAL=normal_wave;
+  }
   EMISSION=vec3(.21,.51,.57)*foam;
  }
  ALBEDO=mix(deep,pale,shallows*.86+wave*.21)+vec3(.44,.55,.49)*(glint*.49+foam*(.27+.54*a.y));
- NORMAL=normalize(NORMAL+vec3(a.x-b.y,b.x-a.y,b.y-a.x)*.24);
+ if(style_id!=4 || simple) NORMAL=normalize(NORMAL+vec3(a.x-b.y,b.x-a.y,b.y-a.x)*.24);
  ROUGHNESS=.33;
 }

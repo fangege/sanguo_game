@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled;
+uniform vec4 roof_tint;
 uniform sampler2D atlas : source_color,filter_linear_mipmap,repeat_disable;
 varying vec3 pos;
 varying vec3 axis;
@@ -12,7 +13,7 @@ void fragment(){
  vec3 brick=textureGrad(atlas,vec2(.506)+.488*fract(q),dFdx(q)*.488,dFdy(q)*.488).rgb;
  float stone=1.-smoothstep(.008,.033,min(min(distance(c,vec3(.569,.525,.443)),distance(c,vec3(.408,.365,.325))),min(distance(c,vec3(.686,.631,.545)),distance(c,vec3(.404,.337,.29)))));
  float light=step(.98,c.r)*step(.62,c.g)*step(c.b,.27);
- float roof=step(.16,axis.y)*(1.-smoothstep(.055,.095,min(distance(c,vec3(.141,.341,.573)),min(distance(c,vec3(.067,.463,.416)),distance(c,vec3(.702,.22,.129))))));
+ float roof=step(.16,axis.y)*(1.-smoothstep(.055,.095,distance(c,roof_tint.rgb)));
  float row=fract(pos.y*6.);
  float ribs=.5+.5*cos(p.x*43.);
  float groove=smoothstep(.05,.22,row)*(1.-smoothstep(.88,1.,row));

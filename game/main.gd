@@ -45,8 +45,13 @@ var page=0
 var hero=""
 var seek_hero=false
 var styles=preload("res://game/themes/map_styles.gd").new()
+const Insignia=preload("res://game/shared/insignia.gd")
+var options=false
+var preference_ok=true
+var preference_dirty=false
 func _ready():
 	tests=OS.is_debug_build() and "--test" in OS.get_cmdline_user_args()
+	if not tests:Insignia.restore()
 	preview=OS.has_feature("web")
 	add_child(world)
 	world.build(sim)
@@ -363,6 +368,14 @@ func _input(e):
 	if e is InputEventMouseMotion:pointer_ready=true
 	if rts:rts.input(e,hud.buttons);return
 	if layout.mode:layout.input(self,e);return
+	if options:
+		if e is InputEventKey and e.pressed and not e.echo and e.keycode in [KEY_ESCAPE,KEY_F11,KEY_ENTER]:action("色/完成")
+		if e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT:
+			for btn in hud.buttons:
+				if btn[1].begins_with("色/") and btn[0].has_point(mouse):
+					action(btn[1])
+					break
+		return
 	if handle_slider(e):return
 	if turns.active and not sim.event:
 		if e is InputEventKey and e.pressed and not e.echo:
@@ -375,6 +388,9 @@ func _input(e):
 	if e is InputEventKey and e.pressed and not e.echo:
 		if sim.event:
 			if e.keycode==KEY_ESCAPE and sim.event.kind=="战报":action("返回地图")
+			return
+		if e.keycode==KEY_F11 and panel in ["选国","","帮助"] and not sim.state.ends:
+			action("配色")
 			return
 		if e.keycode==KEY_F10 and panel in ["选国","","帮助"] and not sim.state.ends:
 			styles.cycle()
@@ -515,6 +531,36 @@ func decide_prisoner(key):
 				if not sim.prisoners():panel=""
 
 func action(key):
+	if key=="配色":
+		options=true
+		middle=false
+		drag=null
+		hud.buttons.clear()
+		hud.queue_redraw()
+		return
+	if key.begins_with("色/"):
+		var op=key.get_slice("/",1)
+		match op:
+			"完成":
+				options=false
+				if preference_dirty:
+					Insignia.revision+=1
+					preference_dirty=false
+				hud.buttons.clear()
+			"默认":
+				Insignia.picks=Insignia.DEFAULT.duplicate()
+				Insignia.independent=false
+				Insignia.economy=false
+			"关系","独立":Insignia.independent=op=="独立"
+			"精细","流畅":Insignia.economy=op=="流畅"
+			_:
+				if not Insignia.picks.has(op):return
+				Insignia.picks[op]=clampi(int(key.get_slice("/",2)),0,Insignia.SWATCH.size()-1)
+		if options:
+			preference_dirty=true
+			preference_ok=tests or Insignia.save()==OK
+		hud.queue_redraw()
+		return
 	if key.begins_with("主题/") and not rts and not sim.event and not turns.active:
 		styles.apply(key.get_slice("/",1))
 		return
@@ -828,7 +874,7 @@ func _process(dt):
 		if preview or demo_clock>=.10:
 			demo_clock=0
 			replay()
-	if panel=="" and not sim.event and not sim.state.ends and not layout.mode:
+	if not options and panel=="" and not sim.event and not sim.state.ends and not layout.mode:
 		if demo<0:turns.advance(self,dt)
 		if not turns.active and not before_map and not middle and demo<0 and drag==null:
 			var v=Input.get_vector("ui_left","ui_right","ui_up","ui_down")
