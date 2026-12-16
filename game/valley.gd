@@ -1,5 +1,21 @@
 extends Node3D
 var sim
+var ground_paint
+var river_paint
+var style_pack
+func restyle(pack):
+	style_pack=pack
+	env.background_color=Color(pack.sky)
+	env.ambient_light_color=Color(pack.air)
+	env.fog_light_color=Color(pack.fog)
+	for mat in [ground_paint,river_paint]:mat.set_shader_parameter("style_id",int(pack.mode))
+	for node in active.values():node.free()
+	active.clear()
+	local_lod.clear()
+	landmarks.clear()
+	architecture.clear()
+	crowns.clear()
+	rev=-1
 var height=FileAccess.get_file_as_bytes("res://data/height30.bin").to_float32_array()
 var sun=DirectionalLight3D.new()
 var env=Environment.new()
@@ -61,6 +77,7 @@ func land():
 	detail.generate_mipmaps()
 	var noise_tex=ImageTexture.create_from_image(detail)
 	mat.set_shader_parameter("detail_map",noise_tex)
+	ground_paint=mat
 	node.material_override=mat
 	add_child(node)
 	var water=MeshInstance3D.new()
@@ -76,6 +93,7 @@ func land():
 	for h in height:depth.append(clampi(roundi(h*63.75+127.5),0,255))
 	m.set_shader_parameter("bottom",ImageTexture.create_from_image(Image.create_from_data(648,352,false,Image.FORMAT_R8,depth)))
 	m.set_shader_parameter("detail_map",noise_tex)
+	river_paint=m
 	water.material_override=m
 	add_child(water)
 func part(p,size,col,kind="box",rot=0.0):
@@ -88,7 +106,7 @@ func flush(parent):
 		var mesh
 		if k[1]=="box":mesh=BoxMesh.new()
 		elif k[1] in ["pine","leaf"]:
-			if not crowns.has(k[1]):crowns[k[1]]=preload("res://game/grove.gd").new().make(k[1]=="pine")
+			if not crowns.has(k[1]):crowns[k[1]]=preload("res://game/grove.gd").new().make(k[1]=="pine",int(style_pack.mode))
 			mesh=crowns[k[1]]
 		elif k[1]=="stone":
 			mesh=SphereMesh.new()
@@ -104,7 +122,7 @@ func flush(parent):
 		if k[1] in ["pine","leaf"]:
 			mat=ShaderMaterial.new()
 			mat.shader=load("res://game/wind.gdshader")
-			mat.set_shader_parameter("tint",Color(k[0]))
+			mat.set_shader_parameter("tint",Color(k[0])*Color(style_pack.leaves))
 		else:
 			mat=StandardMaterial3D.new()
 			mat.albedo_color=Color(k[0])
@@ -312,7 +330,7 @@ func build_city(c,parent):
 	for near in [true,false]:
 		var key=[c.type,c.level,style,near]
 		if not architecture.has(key):
-			architecture[key]=preload("res://game/citadel.gd").new().make(c.type,c.level,style,near)
+			architecture[key]=preload("res://game/citadel.gd").new().make(c.type,c.level,style,near,int(style_pack.mode))
 		var node=MeshInstance3D.new()
 		node.mesh=architecture[key]
 		pivot.add_child(node)
@@ -397,11 +415,11 @@ func update(t,eye):
 			nodes[2].visible=not nodes[1].visible
 	var light=sin((sim.state.day+sim.state.clock/sim.cfg.initial.daySeconds)*.785+1.2)
 	life.step(t)
-	sun.light_color=Color("9caede").lerp(Color("ffefd1"),(light+1)*.5)
+	sun.light_color=Color("9caede").lerp(Color("ffefd1"),(light+1)*.5)*Color(style_pack.sun)
 	sun.light_energy=.65+light*.29
 	sun.rotation_degrees.x=-39-light*18
-	env.ambient_light_energy=.47+light*.055
-	env.fog_density=(.004 if sim.state.weather=="雾" else .0011)*minf(1,70/maxf(eye.y,1))
+	env.ambient_light_energy=(.47+light*.055)*style_pack.ambient
+	env.fog_density=(.004 if sim.state.weather=="雾" else .0011)*style_pack.mist*minf(1,70/maxf(eye.y,1))
 	for uid in mounts.keys():
 		if not sim.armies.has(uid) or mounts[uid].get_meta("group")!=sim.armies[uid].names:
 			mounts[uid].free()

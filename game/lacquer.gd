@@ -28,6 +28,7 @@ const GLYPHS={
 "补给":"M3 7l9-4 9 4v10l-9 4-9-4ZM3 7l9 4 9-4M12 11v10"
 }
 var cache={}
+var pack={}
 func source(key,w,h):
 	var base='<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" '%[w,h]
 	if GLYPHS.has(key):
@@ -39,10 +40,16 @@ func source(key,w,h):
 		"primary":["#c14e35","#85291f"],"quiet":["#223740","#192c34"],"key":["#ffffff","#dceaf2"],
 		"banner":["#9c3a29","#63231a"],"chip":["#ffffff","#f2eada"],"tip":["#263a42","#13242d"]
 	}
+	if pack and pack.mode!=0 and key not in ["key","chip"]:
+		var kind="primary" if key in ["banner","primary"] else "active" if key in ["jade","select"] else "button" if key=="normal" else "panel"
+		shades[key]=["#"+pack[kind][0],"#"+pack[kind][1]]
 	var c=shades[key]
 	var flat=key in ["rail","pane"]
 	var accent=key in ["primary","banner"]
 	var radius=0 if flat else 4 if key in ["key","chip"] else 9 if key in ["panel","tip"] else 6
+	if pack and pack.mode==3:
+		return svg+'<rect width="%d" height="%d" fill="%s"/><path d="M0 2 H%d M2 0 V%d" stroke="%s" stroke-width="3"/><path d="M0 %d H%d V0" fill="none" stroke="#091733" stroke-width="3"/></svg>'%[w,h,c[0],w,h,"#"+pack.edge,h-2,w-2]
+	if pack and pack.mode==2:radius=2
 	svg+='<defs><linearGradient id="a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="'+c[0]+'"/><stop offset="1" stop-color="'+c[1]+'"/></linearGradient></defs>'
 	svg+='<rect x="0" y="0" width="%d" height="%d" rx="%d" fill="url(#a)"/>'%[w,h,radius]
 	if key in ["pane","panel","rail"] or accent:

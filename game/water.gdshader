@@ -1,4 +1,5 @@
 shader_type spatial;
+uniform int style_id=0;
 uniform sampler2D bottom : filter_linear;
 uniform sampler2D detail_map : filter_linear_mipmap,repeat_enable;
 varying vec2 world_xz;
@@ -17,6 +18,9 @@ void fragment(){
  float foam=smoothstep(.445,.51,bed+.033*(wave-.5)+.011*sin(TIME*1.65+p.y*2.+a.x*6.));
  vec3 deep=vec3(.022,.137,.172);
  vec3 pale=vec3(.105,.375,.327);
+ if(style_id==1){deep=vec3(.06,.18,.18);pale=vec3(.39,.55,.46);}
+ if(style_id==2){deep=vec3(.016,.032,.078);pale=vec3(.08,.18,.27);}
+ if(style_id==3){deep=vec3(.03,.18,.54);pale=vec3(.07,.62,.71);wave=floor(wave*4.)*.25;}
  ALBEDO=mix(deep,pale,shallows*.86+wave*.21)+vec3(.44,.55,.49)*(glint*.49+foam*(.27+.54*a.y));
  NORMAL=normalize(NORMAL+vec3(a.x-b.y,b.x-a.y,b.y-a.x)*.24);
  ROUGHNESS=.33;

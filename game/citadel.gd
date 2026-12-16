@@ -5,6 +5,7 @@ const OAK="49291f"
 const CLAY="efe0be"
 const STONE="918671"
 const BASE="685d53"
+var aesthetic=0
 var tile="344352"
 var trim="567080"
 var detail=true
@@ -17,7 +18,11 @@ func eave(p,w,d,h,side,u,t):
 	var b=lerpf(d,.018,t)
 	var x=[a*u,a,-a*u,-a][side]
 	var z=[b,-b*u,-b,b*u][side]
-	return p+Vector3(x,h*(t*(.47+.53*t)+pow(absf(u),3.0)*(.38-.27*t)),z)
+	var rise=h*(t*(.47+.53*t)+pow(absf(u),3.0)*(.38-.27*t))
+	if aesthetic==1:rise+=h*.25*pow(absf(u),4.)*(1.-t)
+	if aesthetic==2:rise*=1.38
+	if aesthetic==3:return p+Vector3(x,snappedf(rise,.18),z)
+	return p+Vector3(x,rise,z)
 func roof(p,w,d,h):
 	var n=10 if detail else 4
 	var tiers=4 if detail else 2
@@ -118,11 +123,15 @@ func wharf():
 	roof(Vector3(.18,1.69,2.24),1.42,.84,.64)
 	for x in [-.87,1.21]:
 		for z in [1.73,2.75]:bar(Vector3(x,.18,z),Vector3(x,1.67,z),.066,RED)
-func make(kind,level,style,nearby):
+func make(kind,level,style,nearby,look=0):
+	aesthetic=look
 	detail=nearby
 	region=style
 	tile=["35485a","374d4d","493e39"][style]
 	trim=["728792","658b83","a17c54"][style]
+	if aesthetic:
+		tile=["","243734","221f29","284385"][aesthetic]
+		trim=["","97a697","bb7143","74c4cd"][aesthetic]
 	random.seed=level*51+style
 	if kind=="port":wharf()
 	elif kind=="gate":

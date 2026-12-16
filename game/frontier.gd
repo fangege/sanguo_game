@@ -70,6 +70,12 @@ func fort(f):
 	wall.hall(Vector3(0,.16,0),5.2,1.74,2,true)
 	wall.add(f,"masonry",preload("res://game/masonry.gdshader"))
 	f.door=gate.add(f)
+	var marker=Form.new()
+	var post=f.pt(f.battle.post)
+	marker.bar(post,post+Vector3.UP*4.8,.084,"4a3323")
+	marker.block(post+Vector3(.98,3.77,0),Vector3(2.,1.43,.11),"e9af45")
+	marker.block(post+Vector3(.98,3.77,0),Vector3(.73,.74,.15),"903622")
+	marker.add(f)
 	var town=MeshInstance3D.new()
 	town.mesh=Town.new().make("city",3,0,true)
 	town.position.x=signf(x)*92.

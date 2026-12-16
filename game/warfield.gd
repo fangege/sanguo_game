@@ -269,12 +269,14 @@ func spawn(u):
 	bodies[u.id]=[root,torso,legs,crowd,arm]
 func refresh():
 	sparks.update_field(self)
-	if door:door.visible=battle.gate>0
+	if door:
+		door.visible=battle.gate>0
+		door.position.y=-.55*(1.-battle.gate/battle.gate_max)
 	for id in segments:segments[id].visible=battle.health(id)>0
-	for u in battle.units:
+	for u in battle.live:
 		if not u.active:continue
 		if not bodies[u.id]:spawn(u)
-		if u.fallen>=1.5:
+		if u.fallen>=1.35:
 			bodies[u.id][0].visible=false
 			continue
 		var set_=bodies[u.id]

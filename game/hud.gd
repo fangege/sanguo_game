@@ -8,9 +8,9 @@ var font=load("res://art/ui.otf")
 var sheets=[preload("res://art/shu.png"),preload("res://art/wu.png"),preload("res://art/wei.png"),preload("res://art/faces.png")]
 var portraits=JSON.parse_string(FileAccess.get_file_as_string("res://data/portraits.json"))
 
-const ink=Color("101f26f5")
-const brass=Color("9e8252")
-const gold=Color("ffda8c")
+var ink=Color("101f26f5")
+var brass=Color("9e8252")
+var gold=Color("ffda8c")
 const white=Color("f8f3df")
 const muted=Color("acbfbd")
 const red=Color("8d3324")
@@ -28,12 +28,33 @@ func center(x,y,v,size=18,c=white):
 	text(x-font.get_string_size(str(v),HORIZONTAL_ALIGNMENT_LEFT,-1,size).x/2,y,v,size,c)
 var lacquer=preload("res://game/lacquer.gd").new()
 var serif=preload("res://art/text.otf")
-const amber=Color("e8c68b")
+var amber=Color("e8c68b")
 const mist=Color("aec4c7")
 const dim=Color("809497")
 const coral=Color("ff9d82")
 const hair=Color("c0dace26")
 var heat={}
+var atlas_tint=Color.WHITE
+func palette(pack):
+	if lacquer.pack==pack:return
+	lacquer.pack=pack
+	lacquer.cache.clear()
+	ink=Color("101f26f5") if pack.mode==0 else Color(pack.panel[1]+"f5")
+	brass=Color(pack.edge)
+	gold=Color(pack.gold)
+	amber=Color("e8c68b") if pack.mode==0 else gold.lerp(brass,.25)
+	atlas_tint=Color(pack.atlas)
+	texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST if pack.mode==3 else CanvasItem.TEXTURE_FILTER_PARENT_NODE
+
+func style_choices(x,y):
+	for id in g.styles.themes:
+		var entry=g.styles.themes[id]
+		var picked=g.styles.current==id
+		button(x,y,143,("◆ " if picked else "")+entry.title,"主题/"+id,jade if picked else pale,true,36)
+		draw_rect(Rect2(x+7,y+8,5,20),Color(entry.edge))
+		explain(Rect2(x,y,143,36),"切换主地图和战略界面，不影响战斗画面或进度  [F10]")
+		x+=151
+
 func skin(k,x,y,w,h,tint=Color.WHITE):
 	draw_texture_rect(lacquer.get_skin(k,int(w),int(h)),Rect2(x,y,w,h),false,tint)
 func symbol(k,x,y,d,c=amber):
@@ -159,7 +180,7 @@ func portrait(n,x,y,d):
 func mini_xy(p):return mapbox.position+chart(p)/atlas.size*mapbox.size
 func team(side):return blue if side=="wei" else red if side=="shu" else jade
 func mini_map():
-	draw_texture_rect(scroll,mapbox,false)
+	draw_texture_rect(scroll,mapbox,false,atlas_tint)
 	for c in s.cities.values():
 		var p=mini_xy(s.point(c.p))
 		box(p.x-4,p.y-4,8,8,team(c.side),white)
@@ -692,6 +713,8 @@ func popup():
 			button(620,517,200,"返回地图","关闭")
 		"帮助":
 			window("军令    ·    主地图操作")
+			style_choices(404,626)
+			text(303,634,"主题 F10",16,gold)
 			var lines=["左键选队，右键立即移动。每队每回合 64 点，耗尽后下回合续行。","右键友军跟随。右键己城入驻，入城后可恢复体力、养伤、调兵。Z 查看队伍。","从己方渡口右键河道下水，水上耗点减半。右键渡口上岸，敌方渡口须先攻占。","登陆清空本回合行动点，余程下轮续行。F 定位起始港，港口直航消耗一艘船。","鼠标移到边缘或中键拖图，滚轮缩放。Shift + 中键旋转，W D 俯仰。","I 敌军，L 军务，V 范围，青色当轮，金色后续。空格待命队，回车结束回合。","左下小地图左键定位、右键下令。Home 本营，N 回正，M 全图，G 天下，R 重开。","Shift + 回车连行至多五轮。行动中空格加速，Esc 本轮停。J 回看战报。"]
 			for i in lines.size():text(301,207+i*43,lines[i],18)
 			button(301,572,174,"F5  保存","保存")
@@ -1008,7 +1031,7 @@ func overview():
 	g.labels={}
 	seals={}
 	layout()
-	draw_texture_rect(realm,atlas,false)
+	draw_texture_rect(realm,atlas,false,atlas_tint)
 	if national:
 		for c in s.cities.values():
 			var color=pigment(c.side)
@@ -1135,7 +1158,7 @@ func province():
 	else:text(300,588,"陆路运输每日推进五格，途经敌军或失陷据点会损失物资。",16,muted)
 func opening():
 	g.labels={}
-	draw_texture_rect(realm,Rect2(0,0,1440,810),false,Color(.86,.83,.74))
+	draw_texture_rect(realm,Rect2(0,0,1440,810),false,Color(.86,.83,.74)*atlas_tint)
 	draw_rect(Rect2(0,0,1440,810),Color("15252b35"))
 	draw_rect(Rect2(19,19,1402,772),Color("f3d69c"),false,1.5)
 	draw_rect(Rect2(25,25,1390,760),Color("866c42"),false,1.)
@@ -1151,7 +1174,7 @@ func opening():
 		var hot=r.has_point(g.mouse)
 		var tint=pigment(side)
 		var paint=tint.lightened(.12) if hot else tint
-		draw_rect(r,Color("101b20f2"))
+		draw_rect(r,ink)
 		draw_rect(Rect2(x,245,328,143),Color(paint,.88))
 		draw_rect(r.grow(-6),gold if hot else brass,false,1.6)
 		for e in [-1,1]:
@@ -1175,7 +1198,7 @@ func opening():
 	button(625,674,201,"攻城演武    F6","攻城演武",jade,true,48)
 	button(838,674,205,"援军演武    F7","援军演武",jade,true,48)
 	button(1055,674,205,"野战演武    F8","演武",jade,true,48)
-	print_name(Vector2(720,755),"攻占全部城池、关隘和港口，统一天下",18,charcoal,3)
+	style_choices(421,737)
 	if s.timer>0 and s.note=="没有可用存档":center(720,640,s.note,16,gold)
 func standings():
 	window("天下战局    ·    "+s.cfg.factions[s.player]+"军")

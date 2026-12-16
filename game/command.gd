@@ -20,6 +20,8 @@ var last_group=-1
 var last_time=0
 var state="deploy"
 var hover=null
+var troops=[0,0]
+var counted=-9
 const MINI=Rect2(19,657,196,135)
 const TEAL=Color("69f3cd")
 const FIRE=Color("ff836d")
@@ -53,6 +55,7 @@ func close(g):
 	g.world.show()
 	field.queue_free()
 	g.rts=null
+	g.styles.battle(g,false)
 	g.hud.buttons=[]
 	g.drag=null
 	g.middle=false
@@ -112,6 +115,10 @@ func give(where,enemy,shift):
 		notice_time=1.5
 		pending=""
 		return
+	if model.siege and model.breached and not enemy and where.distance_to(model.post)<=6. and pending!="巡逻":
+		where=model.post
+		notice="争夺军旗  ·  攻方独占 10 秒即胜"
+		notice_time=1.7
 	var mode="attack" if pending=="进攻" else "patrol" if pending=="巡逻" else "move"
 	if enemy and pending!="移动":mode="focus"
 	if not enemy and model.siege and not model.defending and absf(where.x-model.barrier)<3.5 and absf(where.y)<model.gap+2:
@@ -367,6 +374,12 @@ func draw(h):
 				var point=pulse[0]+Vector2.RIGHT.rotated(j*TAU/12.)*radius
 				h.draw_line(field.screen(point),field.screen(point,2.*pulse[2]),Color(tint,pulse[2]),2.5)
 	if model.siege:
+		if model.breached:
+			var flag=field.screen(model.post,5.)
+			ring(h,model.post,6.,h.gold)
+			h.box(flag.x-85,flag.y-30,170,30,h.ink)
+			h.center(flag.x,flag.y-29,"城内军旗   %.1f / 10秒"%model.control,14,h.gold)
+			h.gauge(flag.x-79,flag.y-7,158,5,model.control,10.,FIRE if model.defending else TEAL)
 		var aiming=target_wall(pointer)
 		var shown=[0]
 		for u in selection:
@@ -388,6 +401,9 @@ func draw(h):
 				var tint=h.gold if slot[0].hero else TEAL if pending!="进攻" else FIRE
 				h.draw_circle(point,5.,Color("071824bb"))
 				h.draw_circle(point,3.2,tint)
+	if model.siege and model.breached and notice_time<=0 and state=="play":
+		h.box(485,62,470,32,h.ink)
+		h.center(720,66,("守住" if model.defending else "占领")+"城内军旗  ·  攻方独占 %.1f / 10 秒"%model.control,16,h.gold)
 	if notice_time>0:h.center(720,569,notice,18,h.gold)
 	if marker:ring(h,marker[0],marker[1]*1.7+.3,TEAL if marker[2]=="move" else FIRE,3.)
 	if drag!=null:
@@ -396,16 +412,19 @@ func draw(h):
 		h.draw_rect(rect,TEAL,false,1.5)
 	h.plate(0,0,1440,54)
 	h.title(26,11,model.arena,21)
-	var troops=[0,0]
-	for u in model.units:
-		if u.count and u.hp>0:troops[u.side]+=ceili(u.count*u.hp/u.cap)
+	if model.tick-counted>=6 or model.result:
+		counted=model.tick
+		troops=[0,0]
+		for u in model.units:
+			if u.count and u.hp>0:troops[u.side]+=ceili(u.count*u.hp/u.cap)
 	var split=300.*troops[0]/maxi(1,troops[0]+troops[1])
 	h.draw_rect(Rect2(570,47,300,4),FIRE)
 	h.draw_rect(Rect2(570,47,split,4),TEAL)
 	h.draw_rect(Rect2(569+split,44,2,9),h.gold)
 	h.explain(Rect2(568,40,304,14),"当前兵力含援军和后备  ·  我方 %d 人  /  敌方 %d 人"%troops)
 	if model.siege:h.center(1086,15,"门 %d%%"%ceili(100.*model.gate/model.gate_max) if model.gate>0 else "已破门",16,h.gold)
-	h.center(481,13,"直属 %d   友援 %d   后备 %d"%[model.own().size(),model.present[0]-model.own().size(),model.reserves[0].size()],16,TEAL)
+	var direct=model.own().size()
+	h.center(481,13,"直属 %d   友援 %d   后备 %d"%[direct,model.present[0]-direct,model.reserves[0].size()],16,TEAL)
 	var left=maxi(0,240-int(model.elapsed))
 	h.center(720,10,"剩余  %02d : %02d"%[floori(left/60.),left%60],20,h.gold)
 	h.center(923,13,"敌军 %d   主将 %d"%[model.alive[1],model.commanders[1]],17,FIRE)
@@ -432,11 +451,14 @@ func draw(h):
 		h.draw_line(a,a+Vector2(0,135),Color("668b8033"))
 	for j in range(-50,51):
 		if model.solid(j):h.draw_circle(map_dot(Vector2(model.barrier,j)),1.8,h.gold if model.siege else Color("70acc3"))
-	for u in model.units:
+	for u in model.live:
 		if u.active and u.hp>0:
 			h.draw_circle(map_dot(u.p),3.7 if u.hero else 2.,FIRE if u.side else Color("64adff") if u.allied else TEAL)
 			if u.hero:h.draw_arc(map_dot(u.p),4.,0,TAU,12,h.gold,1.)
 	h.draw_rect(Rect2(map_dot(field.ground(Vector2(0,54))),Vector2.ZERO).expand(map_dot(field.ground(Vector2(1440,641)))),h.white,false,1.)
+	if model.siege:
+		h.draw_circle(map_dot(model.post),4.,h.gold)
+		h.explain(MINI,"破城后攻方独占金色军旗 10 秒即胜，双方在圈内暂停计时，攻方离开则进度回退")
 	var officer=hero()
 	if officer:
 		h.title(238,650,"%s  ·  Lv.%d"%[officer.hero,officer.level],18)

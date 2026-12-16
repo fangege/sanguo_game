@@ -3,6 +3,9 @@ extends RefCounted
 const LIMIT=Vector2(80,50)
 const LABEL=["甲士","弓手","轻骑","主将"]
 class Fighter:
+	var fallback_until=0.
+	var recovered=false
+	var flank=false
 	var checkpoint=Vector2.INF
 	var yielding=false
 	var passage=INF
@@ -69,6 +72,10 @@ var wall_team=1
 var live=[]
 var units=[]
 var ammo_limit=0
+var control=0.
+var breached=false
+var post=Vector2.ZERO
+var forces_live=[[],[]]
 var commanders=[0,0]
 var alive=[0,0]
 var totals=[0,0]
@@ -113,6 +120,7 @@ func setup(s,trial):
 	if siege:
 		wall_team=0 if defending else 1
 		barrier=-23. if defending else 23.
+		post=Vector2(barrier+signf(barrier)*26.,0.)
 		width=1.45
 		gap=6.5
 		gate_max=550.+(500. if trial else 9.*s.cities[s.event.p].wall)
@@ -186,6 +194,7 @@ func setup(s,trial):
 					u.goal=Vector2(dir*42,u.p.y*.38)
 					if u.role==2:
 						u.mode="move"
+						u.flank=not siege
 						u.goal=Vector2(dir*12,29 if u.p.y>0 else -29)
 						u.orders.append(["attack",Vector2(dir*42,u.p.y*.25),-1])
 				if siege and side==wall_team and (side or u.allied):
@@ -229,10 +238,11 @@ func deploy():
 					u.goal=Vector2(0,u.p.y)
 			u.active=true
 			live.append(u)
+			forces_live[u.side].append(u)
 			brought[side]+=1
 			present[side]+=1
 func own():
-	return units.filter(func(u):return u.side==0 and not u.allied and u.active and u.hp>0)
+	return forces_live[0].filter(func(u):return not u.allied and u.active and u.hp>0)
 func assign(u,order):
 	u.origin=u.p
 	u.passage=INF
@@ -408,15 +418,74 @@ func breach(u):
 		pulses.append([door,u.side,.85,1.5,"破门"])
 	return true
 func acquire(u):
-	var best=INF if u.mode=="hunt" or ((u.side or u.allied) and elapsed>24) else pow(maxf(u.reach,8.5 if u.mode in ["attack","patrol"] else 4.),2)
-	if u.mode=="hold":best=u.reach*u.reach
+	var bot=(u.side!=0 or u.allied) and u.mode!="hold"
+	var reach=pow(maxf(u.reach,8.5 if u.mode in ["attack","patrol"] else 4.),2)
+	if u.mode=="hunt" or (bot and elapsed>24.):reach=INF
+	if u.mode=="hold":reach=u.reach*u.reach
+	var best=INF
 	u.target=-1
-	for v in live:
-		if not v.active or u.side==v.side or v.hp<=0:continue
+	for v in forces_live[1-u.side]:
+		if v.hp<=0:continue
 		var d=u.p.distance_squared_to(v.p)
-		if d<best:
-			best=d
+		if d>reach:continue
+		var score=d
+		if bot:
+			if siege and breached and u.p.distance_to(post)>6. and d>maxf(64.,u.reach*u.reach):continue
+			if u.role==2 and v.role==1:score*=.38
+			if v.hp<v.cap*.3:score*=.65
+			if u.role==2 and v.branch==2:score*=1.7
+			if d<=u.reach*u.reach:score*=.2
+		if score<best:
+			best=score
 			u.target=v.id
+
+func tactics(u):
+	if u.mode in ["hold","bombard"] or u.rooted>0 or (u.branch==6 and not u.ammo):return
+	var dir=1.-2.*u.side
+	if u.fallback_until>elapsed:return
+	if u.fallback_until>0:
+		u.fallback_until=0.
+		assign(u,["attack",post if siege and breached else Vector2(dir*42,u.p.y*.4),-1])
+	if not u.recovered and u.hp<u.cap*.24 and not (siege and breached):
+		u.recovered=true
+		u.fallback_until=elapsed+3.5
+		u.orders.clear()
+		var retreat=u.p-Vector2(dir*11.,0)
+		if divided(u.p,retreat):retreat.x=barrier+signf(u.p.x-barrier)*(width+1.)
+		assign(u,["move",constrain(retreat),-1])
+		return
+	if siege:
+		if breached and u.mode!="focus" and u.goal!=post:
+			u.orders.clear()
+			assign(u,["attack",post,-1])
+		elif not breached and u.side==wall_team and u.p.distance_squared_to(post)<400. and u.mode=="hunt":
+			assign(u,["guard",u.p,-1])
+		return
+	if u.flank and u.p.x*dir>8.:
+		u.flank=false
+		var best=INF
+		var prey=null
+		for v in forces_live[1-u.side]:
+			if v.hp<=0 or v.role!=1:continue
+			var d=u.p.distance_squared_to(v.p)
+			if d<best:
+				best=d
+				prey=v
+		if prey:
+			u.orders.clear()
+			assign(u,["focus",prey.p,prey.id])
+
+func occupation(dt):
+	if not breached:return
+	var claim=[false,false]
+	for u in live:
+		if u.hp>0 and u.p.distance_squared_to(post)<=36.:claim[u.side]=true
+	if claim[1-wall_team] and not claim[wall_team]:control+=dt
+	elif not claim[1-wall_team]:control=maxf(0.,control-2.*dt)
+	if control>=10.:
+		finish(wall_team==1)
+		result.reason="城内军旗失守" if defending else "占领城内军旗"
+
 func hurt(v,dmg):
 	if result or v.hp<=0:return
 	if v.hero and v.effects[2]=="坚毅":dmg*=1.-.07*v.skills[2]
@@ -463,6 +532,7 @@ func act(u,dt):
 			for k in [3,0,1]:
 				if (u.side or u.allied or u.auto[k]) and talents.cast(self,u,k,true):break
 	if result:return
+	if (u.side or u.allied) and (tick+u.id)%12==0:tactics(u)
 	if u.branch==6 and u.ammo==0:
 		# A spent formation can still reposition but must not chase or attack.
 		u.target=-1
@@ -485,6 +555,7 @@ func act(u,dt):
 			u.moving=true
 			u.stride+=move*3.4
 		return
+	if u.fallback_until>elapsed and u.mode!="move":return
 	if u.mode=="focus":
 		if units[u.focus].hp<=0:next(u)
 		else:u.target=u.focus
@@ -541,6 +612,9 @@ func step(dt):
 	elapsed+=dt
 	tick+=1
 	if tick%6==0:deploy()
+	if siege and not breached:breached=gate<=0 or walls.values().has(0.)
+	if tick%30==0:
+		for side in 2:forces_live[side]=forces_live[side].filter(func(u):return u.hp>0)
 	for pulse in pulses:pulse[2]-=dt
 	while pulses and pulses[0][2]<=0:pulses.pop_front()
 	for i in range(missiles.size()-1,-1,-1):
@@ -592,6 +666,7 @@ func step(dt):
 		if not grid.has(cell):grid[cell]=[]
 		grid[cell].append(u)
 	for u in live:u.p=constrain(u.p)
+	if siege:occupation(dt)
 	if tick%30==0:live=live.filter(func(u):return u.hp>0 or u.fallen<2.)
 	if not alive[0] or not alive[1] or elapsed>=240:finish(alive[0]>0 and (alive[1]==0 or (defending and elapsed>=240)))
 func finish(win,retreat=false):

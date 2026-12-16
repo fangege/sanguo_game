@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled;
+uniform int style_id=0;
 uniform sampler2D ground_map : source_color,filter_linear_mipmap_anisotropic;
 uniform sampler2D detail_map : filter_linear_mipmap,repeat_enable;
 varying vec3 terrain;
@@ -18,6 +19,15 @@ void fragment(){
  vec3 stone=c*vec3(.96,.97,1.04)*(.72+.48*m.b+.13*furrow);
  float bank=1.-smoothstep(.02,.62,terrain.y);
  ALBEDO=mix(mix(base,stone,rock),vec3(.45,.35,.21)*(.83+.29*m.g),bank*.59);
+ if(style_id==1){
+  float ridge=smoothstep(.41,.64,grain*.5+m.g*.5);
+  ALBEDO=mix(vec3(.78,.73,.58),vec3(.145,.21,.185),clamp(.06+.53*rock+.19*ridge+bank*.21,0.,1.));
+  ALBEDO*=1.-.24*track;
+ }else if(style_id==2){
+  ALBEDO=mix(ALBEDO*vec3(.86,.59,.64),vec3(.18,.12,.105),.27);
+ }else if(style_id==3){
+  ALBEDO=floor(ALBEDO*14.+.5)/14.;
+ }
  NORMAL=normalize(NORMAL+vec3(m.r-.5,grain-.5,m.g-.5)*(.13+.47*rock));
  ROUGHNESS=.91;
 }

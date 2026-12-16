@@ -44,6 +44,7 @@ var selected_build=-1
 var page=0
 var hero=""
 var seek_hero=false
+var styles=preload("res://game/map_styles.gd").new()
 func _ready():
 	tests=OS.is_debug_build() and "--test" in OS.get_cmdline_user_args()
 	preview=OS.has_feature("web")
@@ -54,6 +55,7 @@ func _ready():
 	cam.near=.15
 	cam.far=950
 	cam.current=true
+	styles.start(self)
 	add_child(hud)
 	hud.g=self
 	focus=sim.point(sim.home())
@@ -315,6 +317,7 @@ func open_field(practice=false):
 		if panel!="选国":return
 	elif sim.event.get("kind")!="提示" or sim.event.own<=0 or sim.event.other<=0:return
 	rts=preload("res://game/command.gd").new()
+	styles.battle(self,true)
 	rts.start(self,practice)
 func _input(e):
 	if demo>=0:return
@@ -334,6 +337,9 @@ func _input(e):
 	if e is InputEventKey and e.pressed and not e.echo:
 		if sim.event:
 			if e.keycode==KEY_ESCAPE and sim.event.kind=="战报":action("返回地图")
+			return
+		if e.keycode==KEY_F10 and panel in ["选国","","帮助"] and not sim.state.ends:
+			styles.cycle(self)
 			return
 		if panel=="选国":
 			match e.keycode:
@@ -471,6 +477,9 @@ func decide_prisoner(key):
 				if not sim.prisoners():panel=""
 
 func action(key):
+	if key.begins_with("主题/") and not rts and not sim.event and not turns.active:
+		styles.apply(self,key.get_slice("/",1))
+		return
 	if panel=="处置俘将":
 		decide_prisoner(key)
 		return
