@@ -102,6 +102,7 @@ func give(where,enemy,shift):
 		if model.bombard(selection,id,shift):
 			marker=[model.structure(id),.65,"bombard"]
 			notice="投石兵 · 轰击"+model.structure_name(id)
+		elif not selection.any(func(u):return u.branch==6 and u.ammo>0):notice="石弹已用尽，本场不能再轰击"
 		else:notice="目标已破或无法轰击"
 		notice_time=1.5
 		pending=""
@@ -263,7 +264,7 @@ func advance(g,dt):
 			if g.pointer_ready and g.get_window().has_focus():axis+=g.edge_direction(pointer,Vector2(1440,810))
 			field.center+=axis.limit_length()*dt*field.distance*.62
 			field.position_cam()
-		if not paused:
+		if not paused or model.result:
 			balance+=minf(dt,.24)*SPEEDS[pace]
 			while balance>=1./30 and not model.result:
 				model.step(1./30)
@@ -300,6 +301,8 @@ func draw(h):
 		var x=pos.x-width*.5
 		h.draw_rect(Rect2(x-1,pos.y-2,width+2,7),Color("101c22de"))
 		h.draw_rect(Rect2(x,pos.y-1,width*u.hp/u.cap,4),h.white if u.flash>0 else c)
+		if u.branch==6 and (sel or u==hover):
+			h.center(pos.x,pos.y-24,"石弹 %d"%u.ammo if u.ammo else "已耗尽",13,h.gold if u.ammo else FIRE)
 		if u==hover:
 			h.center(pos.x,pos.y-48,("援军 · " if u.allied else "")+(u.hero if u.hero else h.s.corps.K[u.branch]+"  %d人"%ceili(u.count*u.hp/u.cap)),16,h.gold)
 		if u.hero:
@@ -366,7 +369,8 @@ func draw(h):
 	h.center(481,13,"直属 %d   友援 %d   后备 %d"%[model.own().size(),model.present[0]-model.own().size(),model.reserves[0].size()],16,TEAL)
 	var left=maxi(0,240-int(model.elapsed))
 	h.center(720,10,"剩余  %02d : %02d"%[floori(left/60.),left%60],20,h.gold)
-	h.center(940,13,"敌军 %d / %d"%[model.alive[1],model.totals[1]],18,FIRE)
+	h.center(923,13,"敌军 %d   主将 %d"%[model.alive[1],model.commanders[1]],17,FIRE)
+	h.explain(Rect2(818,8,201,38),"直属主将全部倒下即败，援军不计。无将守军仍须击溃。")
 	h.button(1182,8,105,"巡逻  G","巡逻",h.jade if pending=="巡逻" else h.pale,not selection.is_empty())
 	h.explain(Rect2(1182,8,105,38),"点选终点，在当前位置与终点之间往返，沿途接敌")
 	h.button(1301,8,120,["0.5 倍","1 倍","2 倍"][pace]+"  T","变速")
@@ -410,6 +414,12 @@ func draw(h):
 			if k!=2 and r.has_point(pointer):ring(h,officer.p,model.talents.reach(officer,k),color)
 	else:
 		h.title(240,653,"已选 %d 个单位"%selection.size(),19)
+		var guns=selection.filter(func(v):return v.branch==6)
+		if guns:
+			var ammo_left=0
+			for v in guns:ammo_left+=v.ammo
+			h.text(416,656,"石弹 %d / %d"%[ammo_left,guns.size()*model.ammo_limit],16,h.gold if ammo_left else FIRE)
+			h.explain(Rect2(410,650,192,34),"每个投石方队每场 %d 发，打部队、城门和城墙共用"%model.ammo_limit)
 		for j in 8:
 			var branch=j if j<7 else -1
 			var n=selection.filter(func(v):return v.branch==branch).size()
@@ -453,6 +463,7 @@ func draw(h):
 		if state=="done":
 			var r=model.result
 			h.center(720,288,"大捷" if r.win else "撤军" if r.withdraw else "战败",32,h.gold)
+			if r.has("reason"):h.center(720,328,r.reason+" · 兵损含溃散",16,h.gold)
 			h.center(720,354,"我方主力损 %d 兵      敌方主力损 %d 兵"%[r.lost,r.kill],19)
 			h.button(570,418,300,"返回主菜单" if trial else "查看战报","收兵",h.jade,true,49)
 		else:

@@ -10,6 +10,9 @@ func check(g):
 	await draw(g)
 	assert(m.walls.size()==6 and c.field.segments.size()==6)
 	for id in m.walls:assert(m.health(id)==2*m.gate_max)
+	# Start with a damaged wall so one load covers both queued targets.
+	m.impact(-1,m.gate_max*1.35)
+	var hp=m.health(-1)
 	var p=m.structure(-1)
 	key(g,KEY_A)
 	click(g,c.field.screen(p,3.))
@@ -21,10 +24,10 @@ func check(g):
 	for u in m.live:
 		if u!=a:u.mode="hold";u.reach=0.
 	m.step(1./30.)
-	assert(not m.missiles.is_empty() and m.health(-1)==2*m.gate_max)
+	assert(not m.missiles.is_empty() and m.health(-1)==hp)
 	await draw(g)
 	for i in 36:m.step(1./30.)
-	assert(m.health(-1)<2*m.gate_max and m.health(1)==2*m.gate_max and m.gate==m.gate_max)
+	assert(m.health(-1)<hp and m.health(1)==2*m.gate_max and m.gate==m.gate_max)
 	key(g,KEY_A)
 	click(g,c.field.screen(m.structure(0),2.),MOUSE_BUTTON_LEFT,true)
 	assert(a.orders.size()==1 and a.orders.front()[2]==0)

@@ -3,6 +3,7 @@ extends RefCounted
 const LIMIT=Vector2(80,50)
 const LABEL=["甲士","弓手","轻骑","主将"]
 class Fighter:
+	var ammo=0
 	var branch=0
 	var source=-1
 	var count=100
@@ -63,6 +64,8 @@ var gate_max=0.
 var wall_team=1
 var live=[]
 var units=[]
+var ammo_limit=0
+var commanders=[0,0]
 var alive=[0,0]
 var totals=[0,0]
 var men=[0,0]
@@ -84,6 +87,7 @@ var present=[0,0]
 var brought=[0,0]
 const MAX_ACTIVE=100
 func setup(s,trial):
+	ammo_limit=maxi(1,int(s.economy.rules.catapultShots))
 	var groups=[]
 	if trial:
 		siege=typeof(trial)==TYPE_INT and trial in [3,4]
@@ -124,6 +128,8 @@ func setup(s,trial):
 				var u=Fighter.new()
 				u.side=side
 				u.branch=branch
+				if branch==6:u.ammo=ammo_limit
+				if branch==-1 and group.index<0:commanders[side]+=1
 				u.source=group.index if group.index>=0 else -1-side
 				u.allied=side==0 and group.index>=0
 				u.id=units.size()
@@ -277,7 +283,7 @@ func bombard(group,id,append=false):
 	if not siege or defending or (id and not walls.has(id)) or health(id)<=0:return false
 	var sent=false
 	for u in group:
-		if u.branch!=6 or u.side or u.allied or not u.active or u.hp<=0:continue
+		if u.branch!=6 or u.ammo<=0 or u.side or u.allied or not u.active or u.hp<=0:continue
 		var order=["bombard",structure(id),id]
 		if append and u.mode in ["move","attack","focus","patrol","bombard"]:
 			if u.orders.size()>=24:continue
@@ -287,7 +293,12 @@ func bombard(group,id,append=false):
 			assign(u,order)
 		sent=true
 	return sent
+func spend_shot(u):
+	if u.ammo<=0:return false
+	u.ammo-=1
+	return true
 func launch(u,id):
+	if not spend_shot(u):return
 	u.reload=2.4
 	u.swing=.39
 	var dest=structure(id)
@@ -357,7 +368,7 @@ func acquire(u):
 			best=d
 			u.target=v.id
 func hurt(v,dmg):
-	if v.hp<=0:return
+	if result or v.hp<=0:return
 	if v.hero and v.effects[2]=="坚毅":dmg*=1.-.07*v.skills[2]
 	v.hp=maxf(0,v.hp-dmg*(.56 if v.ward>0 else 1.)*(1.35 if v.weak>0 else 1.))
 	v.flash=.12
@@ -366,6 +377,11 @@ func hurt(v,dmg):
 			if h.hero and h.hp>0 and h.side!=v.side and h.p.distance_squared_to(v.p)<625:talents.gain(h,15 if v.hero else 3)
 		alive[v.side]-=1
 		present[v.side]-=1
+		if v.hero and v.source<0:
+			commanders[v.side]-=1
+			if commanders[v.side]==0:
+				finish(v.side==1)
+				result.reason="敌方主将全部倒下" if v.side else "我方主将全部倒下"
 func act(u,dt):
 	u.moving=false
 	if u.hp<=0:
@@ -383,7 +399,7 @@ func act(u,dt):
 	if u.burn>0:
 		u.burn-=dt
 		if tick%15==0:hurt(u,5.)
-		if u.hp<=0:return
+		if result or u.hp<=0:return
 	if u.hero:
 		u.advance-=dt
 		for k in 4:u.cool[k]=maxf(0,u.cool[k]-dt)
@@ -392,6 +408,16 @@ func act(u,dt):
 		if (tick+u.id)%17==0:
 			for k in [3,0,1]:
 				if (u.side or u.allied or u.auto[k]) and talents.cast(self,u,k,true):break
+	if result:return
+	if u.branch==6 and u.ammo==0:
+		# A spent formation can still reposition but must not chase or attack.
+		u.target=-1
+		while u.mode in ["bombard","focus","attack","hunt","patrol"]:
+			if not u.orders:
+				assign(u,["guard",u.p,-1])
+				break
+			assign(u,u.orders.pop_front())
+		if u.mode!="move":return
 	if u.mode=="bombard":
 		if health(u.focus)<=0:
 			next(u)
@@ -426,7 +452,9 @@ func act(u,dt):
 				if u.branch==2 and v.role==2:dmg*=1.85
 				if u.branch==3 and v.branch==1:dmg*=.42
 				if u.role==2 and v.role==1:dmg*=1.52
-				if u.branch==6:u.reload=3.36
+				if u.branch==6:
+					if not spend_shot(u):return
+					u.reload=3.36
 				if u.role==1:missiles.append([u.p,v.id,maxf(.06,dist/19.),maxf(.06,dist/19.),dmg,u.branch==6])
 				else:hurt(v,dmg)
 				u.route=0
@@ -467,6 +495,7 @@ func step(dt):
 				continue
 			var victim=units[shot[1]]
 			hurt(victim,shot[4])
+			if result:return
 			if shot[5]:pulses.append([victim.p,victim.side,.85,2.2,"破门"])
 			if shot[5]:
 				for near in live:
@@ -476,6 +505,7 @@ func step(dt):
 	for i in live.size():
 		var actor=live[i if tick%2 else -1-i]
 		if actor.active:act(actor,dt)
+		if result:return
 	var grid={}
 	for u in live:
 		if not u.active or u.hp<=0:continue

@@ -648,7 +648,7 @@ func meet():
 			center(279,y+46,"兵力  %d"%total,17)
 			center(279,y+79,"%d 名武将"%(e.left.size() if i==0 else e.right.size()),16,muted)
 	if result:
-		center(279,530,"兵损含伤亡与溃散",15,muted)
+		center(279,530,e.get("manual",{}).get("reason","兵损含伤亡与溃散"),15,muted)
 		if e.has("waves"):
 			center(279,561,"%d 轮 · 城防 −%d"%[e.waves,e.wall_loss],16,gold)
 			explain(Rect2(178,553,202,36),e.detail.left(64) if e.detail else "空城接管")
