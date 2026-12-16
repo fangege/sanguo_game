@@ -49,9 +49,19 @@ func source(key,w,h):
 	var radius=0 if flat else 4 if key in ["key","chip"] else 9 if key in ["panel","tip"] else 6
 	if pack and pack.mode==3:
 		return svg+'<rect width="%d" height="%d" fill="%s"/><path d="M0 2 H%d M2 0 V%d" stroke="%s" stroke-width="3"/><path d="M0 %d H%d V0" fill="none" stroke="#091733" stroke-width="3"/></svg>'%[w,h,c[0],w,h,"#"+pack.edge,h-2,w-2]
-	if pack and pack.mode==2:radius=2
+	if pack and pack.mode in [2,4]:radius=2
 	svg+='<defs><linearGradient id="a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="'+c[0]+'"/><stop offset="1" stop-color="'+c[1]+'"/></linearGradient></defs>'
 	svg+='<rect x="0" y="0" width="%d" height="%d" rx="%d" fill="url(#a)"/>'%[w,h,radius]
+	if pack and pack.mode==4 and key not in ["key","chip"] and w>=25 and h>=18:
+		for j in range(5,h-2,7):
+			svg+='<path d="M2 %d q%d -3 %d 0 t%d 0" fill="none" stroke="#f9c882" stroke-width="1.2" stroke-opacity=".092"/>'%[j,w*.24,w*.49,w*.5]
+		svg+='<rect x="1" y="1" width="%d" height="%d" rx="3" stroke="#251811" stroke-width="2" fill="none"/>'%[w-2,h-2]
+		svg+='<path d="M3 %d V3 H%d" fill="none" stroke="#f5c77a" stroke-width="1.6" stroke-opacity=".72"/>'%[h-4,w-4]
+		svg+='<path d="M3 %d H%d V3" fill="none" stroke="#754d2c" stroke-width="2"/>'%[h-3,w-3]
+		for x in [0,w]:
+			for y in [0,h]:
+				svg+='<g transform="translate(%d %d) scale(%d %d)"><path d="M1 1 H13 L9 5 L5 9 L1 13 Z" fill="#ad7940" stroke="#fcd682" stroke-width=".8"/><circle cx="4" cy="4" r="1.65" fill="#503523"/><circle cx="3.6" cy="3.5" r=".8" fill="#ffdc86"/></g>'%[x,y,1 if x==0 else -1,1 if y==0 else -1]
+		return svg+'</svg>'
 	if key in ["pane","panel","rail"] or accent:
 		var n=6 if accent else 10
 		var span=minf(w,330)

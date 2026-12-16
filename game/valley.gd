@@ -4,7 +4,12 @@ var ground_paint
 var river_paint
 var style_pack
 func restyle(pack):
+	if style_pack and (style_pack.mode==4)!=(pack.mode==4):
+		for unit in mounts.values():unit.free()
+		mounts.clear()
 	style_pack=pack
+	sun.shadow_normal_bias=.23 if pack.mode==4 else .34
+	life.haze.albedo_color=Color(1,.9,.68,.25) if pack.mode==4 else Color(1,.95,.84,.14)
 	env.background_color=Color(pack.sky)
 	env.ambient_light_color=Color(pack.air)
 	env.fog_light_color=Color(pack.fog)
@@ -108,6 +113,9 @@ func flush(parent):
 		elif k[1] in ["pine","leaf"]:
 			if not crowns.has(k[1]):crowns[k[1]]=preload("res://game/grove.gd").new().make(k[1]=="pine",int(style_pack.mode))
 			mesh=crowns[k[1]]
+		elif k[1]=="stone" and style_pack.mode==4:
+			if not crowns.has("crag"):crowns.crag=preload("res://game/grove.gd").new().crag()
+			mesh=crowns.crag
 		elif k[1]=="stone":
 			mesh=SphereMesh.new()
 			mesh.radial_segments=11
@@ -126,6 +134,9 @@ func flush(parent):
 		else:
 			mat=StandardMaterial3D.new()
 			mat.albedo_color=Color(k[0])
+			if style_pack.mode==4 and k[1]=="stone":
+				mat.vertex_color_use_as_albedo=true
+				mat.albedo_color=Color("a49e92")
 		var mm=MultiMesh.new()
 		mm.transform_format=MultiMesh.TRANSFORM_3D
 		mm.mesh=mesh
@@ -272,10 +283,12 @@ func forests(key,group,far_zone):
 				part(p+Vector3.UP*1.6*f,Vector3(2.4,3.8,2.4)*f,"305b34","leaf")
 				continue
 			if p.y>8 or j%13==0:
-				part(p,Vector3(2.7,1.33,2.1)*f,["888371","756b59","a39a80"][j%3],"stone",j)
+				part(p,(Vector3(3.8,3.74,3.35) if style_pack.mode==4 else Vector3(2.7,1.33,2.1))*f,["888371","756b59","a39a80"][j%3],"stone",j)
 				continue
 			var pine=p.y>4.5 or (a.y<300 and j%4!=0) or j%5==1
 			part(p+Vector3.UP*.68*f,Vector3(.18,1.76,.18)*f,"59422d","trunk")
+			if style_pack.mode==4 and j%4==0:
+				part(p+Vector3(.86,.33,.61),Vector3(1.46,1.18,1.34)*f,"83aa39","leaf",j)
 			if pine:
 				part(p+Vector3.UP*2.03*f,Vector3(2.28,3.55,2.28)*f,["28513c","345e48","38564a"][j%3],"pine",j)
 			else:
@@ -320,6 +333,10 @@ func facing(c):
 			var yaw=atan2(d.x,d.y)
 			if absf(yaw)<best:best=absf(yaw);bearing=yaw
 	return bearing
+func catalog_capital(id):
+	for side in sim.cfg.starts:
+		if id==sim.cfg.starts[side].capital:return true
+	return false
 func build_city(c,parent):
 	var style=1 if sim.point(c.p).y>360 else 2 if sim.point(c.p).x<480 else 0
 	var pivot=Node3D.new()
@@ -327,10 +344,20 @@ func build_city(c,parent):
 	pivot.position=place(c.p)
 	pivot.rotation.y=facing(c)
 	var models=[pivot]
+	var hero=style_pack.mode==4
+	var capital=catalog_capital(c.id)
+	if hero:
+		var banner=MeshInstance3D.new()
+		var flag_key="hero_flag_"+c.side
+		if not architecture.has(flag_key):architecture[flag_key]=preload("res://game/hero_town.gd").new().standard(c.side)
+		banner.mesh=architecture[flag_key]
+		banner.position=Vector3(-3.42,5.35,-2.66) if c.type=="port" else Vector3(-5.65,7.12,0.) if c.type=="gate" else Vector3(0,8.6 if capital else 7.12 if c.level>=3 else 5.86,-.32*(3.45+.53*c.level))
+		pivot.add_child(banner)
 	for near in [true,false]:
-		var key=[c.type,c.level,style,near]
+		var key=[c.type,c.level,c.side,near,capital] if hero else [c.type,c.level,style,near]
 		if not architecture.has(key):
-			architecture[key]=preload("res://game/citadel.gd").new().make(c.type,c.level,style,near,int(style_pack.mode))
+			if hero:architecture[key]=preload("res://game/hero_town.gd").new().landmark(c.type,c.level,c.side,near,capital)
+			else:architecture[key]=preload("res://game/citadel.gd").new().make(c.type,c.level,style,near,int(style_pack.mode))
 		var node=MeshInstance3D.new()
 		node.mesh=architecture[key]
 		pivot.add_child(node)
@@ -416,7 +443,7 @@ func update(t,eye):
 	var light=sin((sim.state.day+sim.state.clock/sim.cfg.initial.daySeconds)*.785+1.2)
 	life.step(t)
 	sun.light_color=Color("9caede").lerp(Color("ffefd1"),(light+1)*.5)*Color(style_pack.sun)
-	sun.light_energy=.65+light*.29
+	sun.light_energy=(.94+light*.23) if style_pack.mode==4 else .65+light*.29
 	sun.rotation_degrees.x=-39-light*18
 	env.ambient_light_energy=(.47+light*.055)*style_pack.ambient
 	env.fog_density=(.004 if sim.state.weather=="雾" else .0011)*style_pack.mist*minf(1,70/maxf(eye.y,1))
@@ -445,11 +472,11 @@ func update(t,eye):
 			for j in a.names.size():
 				var m=preload("res://game/mount.gd").new()
 				root.add_child(m)
-				m.build(a.names[j],a.side,j==0)
+				m.build(a.names[j],a.side,j==0,style_pack.mode==4)
 				m.position=Vector3([0,-1.94,1.94][j],0,0 if j==0 else -1.47)
 		var node=mounts[a.id]
 		node.position=at(get_parent().location(a))
-		node.scale=Vector3.ONE*clampf(get_parent().distance/51,1,2.05)
+		node.scale=(Vector3(1.19,1.09,1.14) if style_pack.mode==4 else Vector3.ONE)*clampf(get_parent().distance/51,1,2.05)
 		node.rotation.y=atan2(a.dir.x,a.dir.y)
 		node.visible=a.port<0 and not sim.stationed(a) and eye.distance_to(node.position)<cam_limit()
 		if node.visible:

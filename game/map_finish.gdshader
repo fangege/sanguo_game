@@ -23,6 +23,11 @@ void fragment(){
 		float edge=dot(uv-.5,uv-.5);
 		vec3 shade=mix(vec3(.07,.105,.17),vec3(.96,.68,.42),smoothstep(.19,.92,l));
 		c=mix(c,shade,.30)*(1.04-.67*edge)+vec3(.045,.015,.0);
+	}else if(style_id==4){
+		vec3 soft=texture(scene_tex,uv+px*vec2(1.3,.8)).rgb+texture(scene_tex,uv-px*vec2(1.3,.8)).rgb;
+		c=mix(vec3(l),c,1.16)+.17*(2.*c-soft);
+		c*=1.08-.29*dot(uv-.5,uv-.5);
+		c+=vec3(.018,.013,.004);
 	}else if(style_id==3){
 		vec2 cell=floor(uv/(px*block_size));
 		c=texture(scene_tex,(cell+.5)*px*block_size).rgb;

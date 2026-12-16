@@ -30,6 +30,7 @@ func map_texture(pack):
 			img.clear_mipmaps()
 			if id==1:img.adjust_bcs(1.04,1.24,.21)
 			elif id==2:img.adjust_bcs(.96,1.5,.65)
+			elif id==4:img.adjust_bcs(1.02,1.31,1.82)
 			else:
 				var size=img.get_size()
 				img.resize(360,203,Image.INTERPOLATE_BILINEAR)
@@ -68,13 +69,13 @@ func apply(g,id,remember=true):
 	current=id
 	var pack=themes[id]
 	var w=g.world
-	w.catalog=classic_catalog.duplicate(true)
+	w.catalog={} if id=="hero" else classic_catalog.duplicate(true)
 	w.model_dir=classic_dir
 	w.templates.clear()
 	if OS.has_feature("windows") and not OS.has_feature("editor"):
 		var dir=folder(id)
 		if FileAccess.file_exists(dir.path_join("models.json")):
-			w.catalog=JSON.parse_string(FileAccess.get_file_as_string("res://data/models.json"))
+			w.catalog={} if id=="hero" else JSON.parse_string(FileAccess.get_file_as_string("res://data/models.json"))
 			w.external_catalog(dir)
 	w.restyle(pack)
 	effect.set_shader_parameter("style_id",int(pack.mode))

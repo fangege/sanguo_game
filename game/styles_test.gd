@@ -14,7 +14,7 @@ func check(g):
 	assert(custom.mode==1 and custom.block==8. and custom.sun=="dd1188" and custom.fog==styles.themes.ink.fog and custom.panel.size()==2)
 	var w=g.world
 	var h=g.hud
-	for id in ["ink","dark","pixel","classic"]:
+	for id in ["ink","dark","pixel","hero","classic"]:
 		key(g,KEY_F10)
 		await draw(g)
 		assert(styles.current==id and styles.surface.visible==(id!="classic"))
@@ -22,6 +22,16 @@ func check(g):
 		assert(w.style_pack.title==styles.themes[id].title and not w.active.is_empty())
 		assert(h.lacquer.pack==w.style_pack and h.gold==Color(w.style_pack.gold))
 		assert(g.selected==choice and g.focus==point and s.state.day==day and s.armies[0].pos==army and funds==s.economy.funds)
+		if id=="hero":
+			assert(w.local_lod.has(s.cfg.starts.wei.capital))
+			var pair=w.local_lod[s.cfg.starts.wei.capital]
+			assert(pair[1].mesh.get_aabb().size.y>6. and pair[1].mesh.surface_get_array_len(0)>pair[2].mesh.surface_get_array_len(0))
+			assert(w.architecture.has("hero_flag_wei") and w.crowns.has("leaf"))
+			for kind in ["gate","port","city"]:
+				var model=preload("res://game/hero_town.gd").new().landmark(kind,2,"shu",true,false)
+				assert(model.get_aabb().size.is_finite() and model.get_aabb().size.y>3.)
+		elif id=="classic":assert(w.landmarks.has(s.cfg.starts.wei.capital))
+	print("PASS heroic capital, towers, port, flags, vegetation and classic restoration")
 	key(g,KEY_F1)
 	await draw(g)
 	click(g,Vector2(604,648))
@@ -29,16 +39,16 @@ func check(g):
 	key(g,KEY_ESCAPE)
 	g.panel="选国"
 	await draw(g)
-	click(g,Vector2(950,751))
-	assert(styles.current=="pixel")
+	click(g,Vector2(1022,751))
+	assert(styles.current=="hero")
 	key(g,KEY_F6)
 	assert(g.rts and not styles.surface.visible and h.lacquer.pack.mode==0)
 	key(g,KEY_F10)
-	assert(styles.current=="pixel")
+	assert(styles.current=="hero")
 	g.rts.close(g)
-	assert(styles.surface.visible and h.lacquer.pack.mode==3)
+	assert(styles.surface.visible and h.lacquer.pack.mode==4)
 	styles.apply(g,"classic",false)
-	print("PASS styles four palettes, streaming, buttons, campaign state and isolated battles")
+	print("PASS styles five palettes, streaming, buttons, campaign state and isolated battles")
 	var m=Arena.new()
 	m.setup(s,true)
 	var rider=m.live.filter(func(u):return u.side==1 and u.role==2).front()

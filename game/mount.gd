@@ -23,10 +23,11 @@ const ink="231e21"
 const gold="ecc279"
 var hand
 var seat
-func build(hero,side,chief):
+func build(hero,side,chief,heroic=false):
 	add_child(skeleton)
 	phase=abs(hero.hash()%570)*.01
 	var cloth={"wei":"245ca2","wu":"107965","shu":"b73226"}.get(side,"97384b")
+	if heroic:cloth={"wei":"327aff","wu":"08b780","shu":"ef3520"}.get(side,cloth)
 	var hide=["834533","583335","373039","ae7450"][hero.hash()%4]
 	if hero=="关羽":hide="aa4426"
 	if hero in ["赵云","马超","公孙瓒"]:hide="ded5c5"
@@ -77,6 +78,27 @@ func build(hero,side,chief):
 	q.add(tail)
 	seat=joint("Seat",Vector3(0,.48,-.1),0)
 	rider(hero,cloth)
+	if heroic:
+		var regalia=Form.new()
+		for d in [-1,1]:
+			for j in 3:
+				var y=.84+.084*j
+				var r=.288-j*.043
+				regalia.loft([[y,r,r,.008,d*.406],[y+.084,r-.032,r-.028,.008,d*.39]],gold if j==0 else cloth,14)
+			regalia.bar(Vector3(.471*d,.905,.24),Vector3(.471*d,.905,.295),.074,gold,.04)
+		regalia.add(seat,"metal")
+		var saddle=Form.new()
+		for d in [-1,1]:
+			for j in 6:
+				var z=-.8+j*.21
+				var y=-.38+.19*absf(j-2.5)
+				var a=Vector3(d*.465,.19,z)
+				var b=Vector3(d*.465,.19,z+.21)
+				var c=Vector3(d*.51,y,z+.21)
+				var e=Vector3(d*.51,y,z)
+				saddle.quad(a,b,c,e,cloth)
+				saddle.bar(c,e,.028,gold)
+		saddle.add(body)
 	cape=joint("Cape",Vector3(0,1.04,-.22),seat.bone_idx)
 	silk(cape,cloth,false)
 	if chief:

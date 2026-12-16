@@ -235,6 +235,9 @@ func tag(p,v,color,id):
 	var hot=id in g.selected or r.has_point(g.mouse)
 	skin("chip",r.position.x,r.position.y,w,h,color.lightened(.12) if hot else color.darkened(.16))
 	draw_line(r.position+Vector2(5,1),r.position+Vector2(w-5,1),gold if hot else Color("ffffff55"),2 if hot else 1)
+	if lacquer.pack.mode==4:
+		draw_rect(r,brass if not hot else gold,false,1.5)
+		for x in [r.position.x,r.end.x]:draw_circle(Vector2(x,r.get_center().y),3.2,gold)
 	center(p.x,r.position.y+4,v,16)
 	if unit:army_gauges(s.armies[id],r.position.x+6,r.position.y+27,w-12,5)
 var dock_hits={}
@@ -272,7 +275,11 @@ func tags():
 			prev=next
 		var ring=PackedVector2Array()
 		for j in 37:ring.append(g.screen(g.world.at(pos+Vector2(3.65,0).rotated(j*TAU/36))+.13*Vector3.UP))
-		if ring[0].x>-100:draw_polyline(ring,gold,2.2,true)
+		if ring[0].x>-100:
+			if lacquer.pack.mode==4:
+				draw_polyline(ring,Color("082418cc"),5.,true)
+				draw_polyline(ring,Color("8eff63"),2.6,true)
+			else:draw_polyline(ring,gold,2.2,true)
 	for a in s.armies.values():
 		if s.stationed(a):continue
 		var xy=g.unit_xy(a)
@@ -1198,7 +1205,7 @@ func opening():
 	button(625,674,201,"攻城演武    F6","攻城演武",jade,true,48)
 	button(838,674,205,"援军演武    F7","援军演武",jade,true,48)
 	button(1055,674,205,"野战演武    F8","演武",jade,true,48)
-	style_choices(421,737)
+	style_choices(347,737)
 	if s.timer>0 and s.note=="没有可用存档":center(720,640,s.note,16,gold)
 func standings():
 	window("天下战局    ·    "+s.cfg.factions[s.player]+"军")

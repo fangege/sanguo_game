@@ -21,6 +21,13 @@ void fragment(){
  if(style_id==1){deep=vec3(.06,.18,.18);pale=vec3(.39,.55,.46);}
  if(style_id==2){deep=vec3(.016,.032,.078);pale=vec3(.08,.18,.27);}
  if(style_id==3){deep=vec3(.03,.18,.54);pale=vec3(.07,.62,.71);wave=floor(wave*4.)*.25;}
+ if(style_id==4){
+  deep=vec3(.009,.141,.32);pale=vec3(.042,.685,.585);
+  float crest=sin(42.*bed+3.5*a.x-2.2*TIME);
+  foam=smoothstep(.24,.49,bed)*smoothstep(.35,.91,crest);
+  glint=smoothstep(.67,.76,wave);
+  EMISSION=vec3(.21,.51,.57)*foam;
+ }
  ALBEDO=mix(deep,pale,shallows*.86+wave*.21)+vec3(.44,.55,.49)*(glint*.49+foam*(.27+.54*a.y));
  NORMAL=normalize(NORMAL+vec3(a.x-b.y,b.x-a.y,b.y-a.x)*.24);
  ROUGHNESS=.33;
