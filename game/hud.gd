@@ -1168,9 +1168,11 @@ func opening():
 		explain(r,"选择"+s.cfg.factions[side]+"国，首都"+capital.title+"，"+"、".join(fronts)+"  ["+str(i+1)+"]")
 		buttons.append([r,s.cfg.factions[side]])
 	var saved=FileAccess.file_exists(s.save_path)
-	button(180,674,336,"继续上次战局    F9" if saved else "尚无战役存档","读取",ink,saved,48)
-	button(552,674,336,"援军演武    F7","援军演武",jade,true,48)
-	button(924,674,336,"基础演武    F8","演武",jade,true,48)
+	button(180,674,220,"继续上次战局    F9" if saved else "尚无战役存档","读取",ink,saved,48)
+	button(412,674,201,"守城演武    F5","守城演武",jade,true,48)
+	button(625,674,201,"攻城演武    F6","攻城演武",jade,true,48)
+	button(838,674,205,"援军演武    F7","援军演武",jade,true,48)
+	button(1055,674,205,"野战演武    F8","演武",jade,true,48)
 	print_name(Vector2(720,755),"攻占全部城池、关隘和港口，统一天下",18,charcoal,3)
 	if s.timer>0 and s.note=="没有可用存档":center(720,640,s.note,16,gold)
 func standings():
@@ -1458,6 +1460,7 @@ func sort_head(mode,col,x,w):
 		draw_line(Vector2(a+4,210-sign*2),Vector2(a,210+sign*3),gold,2)
 		draw_rect(Rect2(r.position.x,225,w,2),gold)
 
+var talent_book=preload("res://game/talents.gd").new()
 func career():
 	var n=g.hero
 	var u=s.heroes[n]
@@ -1481,8 +1484,18 @@ func career():
 		draw_rect(Rect2(453,y,514,42),Color("ffffff09") if j%2==0 else Color("ffffff03"))
 		var row=[["武力","统率","智力","政治","魅力","体力上限","统军能力"][j],int(p.base[j]),"+%.2f"%p.growth[j] if j<5 else "+%d"%p.growth[j],"+%d"%bonus if bonus else "—",current]
 		for k in 5:center(cols[k],y+8,row[k],17,amber if k==4 else mist if k==2 else white)
-	title(460,572,"天赋  ·  "+p.skill,21)
-	text(460,614,"%s +%d     3 级激活 +3，8 级提升至 +6"%[sys.SKILL[p.skill],sys.passive(u)],16,muted)
+	text(460,553,"天赋 · %s   %s +%d    3 级激活，8 级强化"%[p.skill,sys.SKILL[p.skill],sys.passive(u)],16,amber)
+	var fighter=preload("res://game/skirmish.gd").Fighter.new()
+	fighter.hero=n
+	talent_book.init(s,fighter,false)
+	for i in fighter.labels.size():
+		var x=456+128*i
+		var rect=Rect2(x,586,123,62)
+		var rank=fighter.skills[i]
+		skin("select" if rank else "quiet",x,586,123,62)
+		center(x+61,591,"QWER"[i]+" "+fighter.labels[i],15,gold if rank else muted)
+		center(x+61,617,("被动 " if i==2 else "")+"◆".repeat(rank) if rank else "%d 级解锁"%[1,2,3,6][i],14,mist)
+		explain(rect,talent_book.DESC[fighter.effects[i]]+" · 自动加点，名将大招优先")
 	title(1000,208,"随身装备",22)
 	var locked=u.get("kit_day",-1)==s.state.day or u.status in ["阵亡","被俘"]
 	for i in 4:

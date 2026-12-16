@@ -1,6 +1,6 @@
 extends RefCounted
 # Tactical coordinates use X and Z in the ground plane. Fixed 30 Hz steps.
-const LIMIT=Vector2(29,20)
+const LIMIT=Vector2(80,50)
 const LABEL=["甲士","弓手","轻骑","主将"]
 class Fighter:
 	var branch=0
@@ -31,13 +31,37 @@ class Fighter:
 	var moving=false
 	var stride=0.
 	var buff=0.
-	var skill=0.
+	var level=1
+	var xp=0
+	var path_seed=0
+	var earned=0
+	var labels=[]
+	var effects=[]
+	var skills=[]
+	var cool=[0.,0.,0.,0.]
+	var auto=[false,false,false,false]
+	var valor=70
+	var advance=0.
+	var ward=0.
+	var haste=0.
+	var burn=0.
+	var slow=0.
+	var weak=0.
+	var rooted=0.
 	var origin:Vector2
 	var route=0.
 	var mana=100.
 	var wisdom=70
 	var fallen=0.
 	var radius=.49
+var talents=preload("res://game/talents.gd").new()
+var barrier=0.
+var width=3.4
+var gap=6.
+var gate=0.
+var gate_max=0.
+var wall_team=1
+var live=[]
 var units=[]
 var alive=[0,0]
 var totals=[0,0]
@@ -62,6 +86,9 @@ const MAX_ACTIVE=100
 func setup(s,trial):
 	var groups=[]
 	if trial:
+		siege=typeof(trial)==TYPE_INT and trial in [3,4]
+		defending=typeof(trial)==TYPE_INT and trial==4
+		arena=("守城演武" if defending else "攻城演武") if siege else "清溪原 · 野战"
 		names=[["赵云","张飞","诸葛亮"],["曹操","张辽","郭嘉"]]
 		for side in 2:groups.append({side=side,mix=[300,900,600,800,500,300,100],names=names[side],index=-1,angle=0.,power=1.48 if not side else 1.4})
 		if typeof(trial)==TYPE_INT and trial==2:
@@ -70,11 +97,18 @@ func setup(s,trial):
 	else:
 		var e=s.event
 		defending=e.get("protect",false)
-		siege=e.f==-1 or (defending and e.p in s.cities)
+		siege=e.p in s.cities and (e.f==-1 or defending)
 		factions=[s.player,s.muster.primary(s,e)[1].side]
 		arena=e.title+" · "+("守城" if siege and defending else "攻城" if siege else "渡口" if e.p in s.state.fords else "野战")
 		names=[e.left,e.right]
 		groups=s.muster.detachments(s,e)
+	if siege:
+		wall_team=0 if defending else 1
+		barrier=-23. if defending else 23.
+		width=1.45
+		gap=6.5
+		gate_max=550.+(500. if trial else 9.*s.cities[s.event.p].wall)
+		gate=gate_max
 	for group in groups:
 		var side=group.side
 		var dir=1-2*side
@@ -99,6 +133,8 @@ func setup(s,trial):
 					u.count=0
 					u.wisdom=s.heroes.get(u.hero,{"wit":85,"energy":100,"war":76}).wit
 					u.mana=clampf(s.heroes.get(u.hero,{"wit":85,"energy":100,"war":76}).energy,0,100)
+					u.valor=s.heroes.get(u.hero,{"war":76}).war
+					talents.init(s,u,trial)
 					u.p=Vector2(-dir*16,(i-(size-1)*.5)*3.)
 					u.cap=238.
 					u.power=13.+s.heroes.get(u.hero,{"wit":85,"energy":100,"war":76}).war*.12
@@ -121,9 +157,13 @@ func setup(s,trial):
 					row+=1
 				if group.index>=0:
 					var axis=Vector2.RIGHT.rotated(group.angle)
-					u.p=(axis*Vector2(26,17)+Vector2(-axis.y,axis.x)*(wave.size()%11-5)*1.54-axis*floori(wave.size()/11.)*1.66).clamp(-LIMIT,LIMIT)
+					u.p=(axis*Vector2(68,41)+Vector2(-axis.y,axis.x)*(wave.size()%11-5)*1.54-axis*floori(wave.size()/11.)*1.66).clamp(-LIMIT,LIMIT)
 					u.arrival=2.+group.index*.35
-				u.p=u.p.clamp(-LIMIT,LIMIT)
+					if siege:u.p.x=-dir*(56.+float(u.id%11))
+				else:
+					u.p.x-=dir*25.
+					u.p.y*=1.48
+				u.p=constrain(u.p)
 				u.goal=u.p
 				var f=clampf(sqrt(group.power),.72,1.95)
 				u.cap*=f
@@ -132,11 +172,18 @@ func setup(s,trial):
 				u.reload=.04*(i%9)
 				if u.side or u.allied:
 					u.mode="attack"
-					u.goal=Vector2(dir*16,u.p.y*.38)
+					u.goal=Vector2(dir*42,u.p.y*.38)
 					if u.role==2:
 						u.mode="move"
-						u.goal=Vector2(dir*10,12 if u.p.y>0 else -12)
-						u.orders.append(["attack",Vector2(dir*18,u.p.y*.25),-1])
+						u.goal=Vector2(dir*12,29 if u.p.y>0 else -29)
+						u.orders.append(["attack",Vector2(dir*42,u.p.y*.25),-1])
+				if siege and side==wall_team and (side or u.allied):
+					u.orders.clear()
+					u.mode="guard"
+					u.goal=u.p
+					if u.role==1 and group.index<0:
+						u.p.x=barrier-dir*(4.+i%3)
+						u.goal=u.p
 				units.append(u)
 				if u.hero:wave.push_front(u)
 				else:wave.append(u)
@@ -164,12 +211,13 @@ func deploy():
 				j+=1
 				continue
 			reserves[side].remove_at(j)
-			if u.source<0 and (brought[side]>=MAX_ACTIVE or u.p.x*signf(u.face.x)<-28.):
-				u.p=Vector2(27 if side else -27,(u.id%17-8)*1.6)
+			if u.source<0 and (brought[side]>=MAX_ACTIVE or u.p.x*signf(u.face.x)<-77.):
+				u.p=Vector2(74 if side else -74,(u.id%17-8)*1.6)
 				if not side:
 					u.mode="attack"
 					u.goal=Vector2(0,u.p.y)
 			u.active=true
+			live.append(u)
 			brought[side]+=1
 			present[side]+=1
 func own():
@@ -192,10 +240,14 @@ func command(group,mode,dest=Vector2.ZERO,foe=-1,append=false):
 	var cols=ceili(sqrt(squad.size()*1.75))
 	var rows=ceili(float(squad.size())/cols)
 	squad.sort_custom(func(a,b):return a.p.dot(row)<b.p.dot(row))
+	for j in range(0,squad.size(),rows):
+		var file=squad.slice(j,j+rows)
+		file.sort_custom(func(a,b):return (0 if a.role==1 else 1 if a.hero else 2)<(0 if b.role==1 else 1 if b.hero else 2))
+		for n in file.size():squad[j+n]=file[n]
 	for i in squad.size():
 		var u=squad[i]
 		var point=dest+row*(floori(float(i)/rows)-(cols-1)*.5)*1.62+axis*(i%rows-(rows-1)*.5)*1.85
-		var order=[mode,point.clamp(-LIMIT,LIMIT),foe]
+		var order=[mode,constrain(point),foe]
 		if append and u.mode in ["move","attack","focus","patrol"]:
 			if u.orders.size()<24:u.orders.append(order)
 		else:
@@ -204,21 +256,43 @@ func command(group,mode,dest=Vector2.ZERO,foe=-1,append=false):
 func next(u):
 	if u.orders:assign(u,u.orders.pop_front())
 	else:assign(u,["hunt" if (u.side or u.allied) else "guard",u.p,-1])
-func inspire(u):
-	if not u or not u.active or u.role!=3 or u.hp<=0 or u.skill>0 or u.mana<35:return false
-	u.mana-=35
-	u.skill=18.
-	pulses.append([u.p,u.side,.85])
-	for v in units:
-		if v.active and v.side==u.side and v.hp>0 and u.p.distance_squared_to(v.p)<=81:
-			v.buff=6.+u.wisdom*.035
-			v.hp=minf(v.cap,v.hp+v.cap*(.06+u.wisdom*.001))
+func divided(a,b):
+	return (a.x-barrier)*(b.x-barrier)<=0.
+func blocked(a,b):
+	return siege and gate>0 and divided(a,b)
+func lane(p):
+	if siege:return 0.
+	return clampf(roundf(p.y/29.)*29.,-29.,29.)
+func constrain(p):
+	p=p.clamp(-LIMIT,LIMIT)
+	if absf(p.x-barrier)<width and (gate>0 or absf(p.y-lane(p))>gap):
+		p.x=barrier+(-width if p.x<barrier else width)
+	return p
+func route_to(u,to):
+	var a=u.p
+	var dx=a.x-barrier
+	var y=lane(a)
+	if not divided(a,to) and absf(to.x-barrier)>=width:return to
+	if absf(a.y-y)>gap-.7 and absf(dx)>=width:
+		return Vector2(barrier+signf(dx)*(width+1.),y+clampf(a.y-y,-gap+1.,gap-1.))
+	return Vector2(barrier-signf(dx)*(width+1.),y+clampf(to.y-y,-gap+.9,gap-.9))
+func breach(u):
+	var door=Vector2(barrier,clampf(u.p.y,-gap+.5,gap-.5))
+	var delta=u.p.distance_to(door)
+	if u.side==wall_team or u.mode=="hold":return true
+	if delta>maxf(width+.85,u.reach+.7):return false
+	u.face=u.p.direction_to(door)
+	if u.reload<=0:
+		u.swing=.39
+		u.reload=1.5
+		gate=maxf(0.,gate-u.power*(5. if u.branch==6 else .3 if u.branch==3 else 1.))
+		pulses.append([door,u.side,.85,1.5,"破门"])
 	return true
 func acquire(u):
 	var best=INF if u.mode=="hunt" or ((u.side or u.allied) and elapsed>24) else pow(maxf(u.reach,8.5 if u.mode in ["attack","patrol"] else 4.),2)
 	if u.mode=="hold":best=u.reach*u.reach
 	u.target=-1
-	for v in units:
+	for v in live:
 		if not v.active or u.side==v.side or v.hp<=0:continue
 		var d=u.p.distance_squared_to(v.p)
 		if d<best:
@@ -226,9 +300,12 @@ func acquire(u):
 			u.target=v.id
 func hurt(v,dmg):
 	if v.hp<=0:return
-	v.hp=maxf(0,v.hp-dmg)
+	if v.hero and v.effects[2]=="坚毅":dmg*=1.-.07*v.skills[2]
+	v.hp=maxf(0,v.hp-dmg*(.56 if v.ward>0 else 1.)*(1.35 if v.weak>0 else 1.))
 	v.flash=.12
 	if v.hp==0:
+		for h in live:
+			if h.hero and h.hp>0 and h.side!=v.side and h.p.distance_squared_to(v.p)<625:talents.gain(h,15 if v.hero else 3)
 		alive[v.side]-=1
 		present[v.side]-=1
 func act(u,dt):
@@ -240,8 +317,23 @@ func act(u,dt):
 	u.flash-=dt
 	u.swing-=dt
 	u.buff-=dt
-	u.skill-=dt
-	u.mana=minf(100,u.mana+dt*1.1)
+	u.ward-=dt
+	u.slow-=dt
+	u.haste-=dt
+	u.weak-=dt
+	u.rooted-=dt
+	if u.burn>0:
+		u.burn-=dt
+		if tick%15==0:hurt(u,5.)
+		if u.hp<=0:return
+	if u.hero:
+		u.advance-=dt
+		for k in 4:u.cool[k]=maxf(0,u.cool[k]-dt)
+		u.mana=minf(100,u.mana+dt*1.1)
+		if u.effects[2]=="养息":u.hp=minf(u.cap,u.hp+dt*u.skills[2])
+		if (tick+u.id)%17==0:
+			for k in [3,0,1]:
+				if (u.side or u.allied or u.auto[k]) and talents.cast(self,u,k,true):break
 	if u.mode=="focus":
 		if units[u.focus].hp<=0:next(u)
 		else:u.target=u.focus
@@ -251,25 +343,30 @@ func act(u,dt):
 		var v=units[u.target]
 		aim=v.p
 		var dist=u.p.distance_to(aim)
-		if (u.side or u.allied) and u.role==3 and dist<6 and u.hp<u.cap*.88:inspire(u)
+		if blocked(u.p,aim) and (u.role!=1 or u.side!=wall_team):dist=INF
 		if dist<=u.reach:
 			u.face=u.p.direction_to(aim)
 			if u.reload<=0:
 				u.reload=[1.15,1.65,1.25,1.05][u.role]
 				u.swing=.39
 				var dmg=u.power*(1.34 if u.buff>0 else 1.)
+				if u.hero and u.effects[2]=="锐锋":dmg*=1.+.09*u.skills[2]
 				if u.role==2 and u.route>4:dmg*=2.1
 				if u.branch==2 and v.role==2:dmg*=1.85
 				if u.branch==3 and v.branch==1:dmg*=.42
 				if u.role==2 and v.role==1:dmg*=1.52
 				if u.branch==6:u.reload=3.36
-				if u.role==1:missiles.append([u.p,v.id,dist/19.,dist/19.,dmg,u.branch==6])
+				if u.role==1:missiles.append([u.p,v.id,maxf(.06,dist/19.),maxf(.06,dist/19.),dmg,u.branch==6])
 				else:hurt(v,dmg)
 				u.route=0
 			return
 	elif u.mode not in ["move","attack","patrol"]:return
-	if u.mode=="hold":return
-	if u.p.distance_to(aim)<.48:
+	if u.mode=="hold" or u.rooted>0:return
+	if blocked(u.p,aim) and breach(u):return
+	if divided(u.p,aim) and (lane(u.p)!=lane(aim) or absf(u.p.y-lane(u.p))>gap or absf(aim.y-lane(u.p))>gap or gate>0):aim=route_to(u,aim)
+	elif absf(u.p.x-barrier)<width and absf(u.p.y-lane(u.p))<gap and absf(aim.y-lane(u.p))>gap:
+		aim=Vector2(barrier+signf(aim.x-barrier)*(width+.5),lane(u.p))
+	if u.p.distance_to(aim)<.48 and aim==u.goal:
 		if u.mode=="patrol" and not u.orders:
 			var start=u.origin
 			u.origin=u.goal
@@ -277,8 +374,8 @@ func act(u,dt):
 		else:next(u)
 		return
 	u.face=u.p.direction_to(aim)
-	var step=u.speed*dt
-	u.p+=u.face*step
+	var step=u.speed*dt*(1.4 if u.haste>0 else 1.)*(.5 if u.slow>0 else 1.)
+	u.p=constrain(u.p+u.face*step)
 	u.route+=step
 	u.stride+=step*3.4
 	u.moving=true
@@ -295,16 +392,17 @@ func step(dt):
 		if shot[2]<=0:
 			var victim=units[shot[1]]
 			hurt(victim,shot[4])
+			if shot[5]:pulses.append([victim.p,victim.side,.85,2.2,"破门"])
 			if shot[5]:
-				for near in units:
+				for near in live:
 					if near.active and near.side==victim.side and near!=victim and near.p.distance_squared_to(victim.p)<4.85:hurt(near,shot[4]*.44)
 			missiles.remove_at(i)
 	# Alternate priority for simultaneous engagements.
-	for i in units.size():
-		var actor=units[i if tick%2 else -1-i]
+	for i in live.size():
+		var actor=live[i if tick%2 else -1-i]
 		if actor.active:act(actor,dt)
 	var grid={}
-	for u in units:
+	for u in live:
 		if not u.active or u.hp<=0:continue
 		var cell=Vector2i((u.p*.5).floor())
 		for x in range(-1,2):
@@ -320,8 +418,9 @@ func step(dt):
 						v.p-=push
 		if not grid.has(cell):grid[cell]=[]
 		grid[cell].append(u)
-	for u in units:u.p=u.p.clamp(-LIMIT,LIMIT)
-	if not alive[0] or not alive[1] or elapsed>=240:finish(alive[0]>0 and alive[1]==0)
+	for u in live:u.p=constrain(u.p)
+	if tick%30==0:live=live.filter(func(u):return u.hp>0 or u.fallen<2.)
+	if not alive[0] or not alive[1] or elapsed>=240:finish(alive[0]>0 and (alive[1]==0 or (defending and elapsed>=240)))
 func finish(win,retreat=false):
 	if result:return
 	var survivors={}

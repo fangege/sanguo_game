@@ -6,7 +6,7 @@ func send(g,pos,press=true):
 	e.position=pos
 	g._input(e)
 func fight(c):
-	c.model.command(c.model.own(),"attack",Vector2(17,0))
+	c.model.command(c.model.own(),"attack",Vector2(44,0))
 	for i in 7202:
 		c.model.step(1./30.)
 		if c.model.result:break
@@ -56,7 +56,7 @@ func check(g):
 	assert(not subset[0].orders and subset[0].mode=="guard")
 	key(g,KEY_H)
 	assert(subset[0].mode=="hold")
-	key(g,KEY_R)
+	key(g,KEY_G)
 	click(g,c.field.screen(Vector2(5,1)))
 	assert(subset[0].mode=="patrol")
 	key(g,KEY_T)
@@ -70,8 +70,9 @@ func check(g):
 	key(g,KEY_F1)
 	var u=c.hero()
 	assert(u.hero=="赵云")
+	foe.p=u.p+Vector2(5,0)
 	key(g,KEY_Q)
-	assert(u.skill>0 and u.buff>0)
+	assert(u.cool[0]>0)
 	var energy=u.mana
 	key(g,KEY_Q)
 	assert(u.mana==energy)

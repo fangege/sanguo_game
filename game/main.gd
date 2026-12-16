@@ -336,6 +336,8 @@ func _input(e):
 			return
 		if panel=="选国":
 			match e.keycode:
+				KEY_F5:open_field(4)
+				KEY_F6:open_field(3)
 				KEY_F7:open_field(2)
 				KEY_F8:open_field(true)
 				KEY_1:begin("wei")
@@ -449,6 +451,8 @@ func action(key):
 	if key in ["集结","分兵","预备兵","将才"]:
 		layout.begin(self,key)
 		return
+	if key=="攻城演武":open_field(3);return
+	if key=="守城演武":open_field(4);return
 	if key=="援军演武":open_field(2);return
 	if key=="演武":open_field(true);return
 	if key.begins_with("排序/"):

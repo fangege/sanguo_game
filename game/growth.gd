@@ -15,6 +15,7 @@ func passive(u):return 6 if u.level>=8 else 3 if u.level>=3 else 0
 func refresh(n,u):
 	var p=profile(n)
 	var initial=not u.has("max_energy")
+	if not u.has("talent_seed"):u.talent_seed=randi()
 	u.level=clampi(u.get("level",1),1,MAX_LEVEL)
 	u.xp=u.get("xp",0)
 	u.kit=u.get("kit",0)

@@ -8,6 +8,8 @@ var drag=null
 var pan=null
 var pointer=Vector2(720,405)
 var pending=""
+var notice=""
+var notice_time=0.
 var paused=true
 var balance=0.
 var pace=1
@@ -26,7 +28,7 @@ const TEXTS={
 "移动":"左键指定目的地，沿途不接战  [M]",
 "坚守":"原地攻击射程内敌人，不追击  [H]",
 "停止":"清除队列，恢复就近自卫  [S]",
-"鼓舞":"选中主将，消耗35气力，恢复附近友军生命并提高伤害  [Q]",
+"兵种":"切换为普通方队选择",
 "居中":"镜头移到所选部队  [空格]",
 "暂停":"暂停时可以下令，再按 P 继续  [P]",
 "撤出":"确认后离开战场，战役撤军额外损失剩余兵力的10%  [Esc]"}
@@ -43,6 +45,8 @@ func start(g,practice):
 func close(g):
 	if not trial:
 		if not model.result:return
+		for u in model.units:
+			if u.hero and u.earned and u.hero in g.sim.heroes:g.sim.growth.award(g.sim,u.hero,u.earned)
 		g.sim.resolve(model.result)
 	g.cam.current=true
 	g.world.show()
@@ -55,7 +59,7 @@ func close(g):
 func pick(pixel,side=-1):
 	var best=INF
 	var found=null
-	for u in model.units:
+	for u in model.live:
 		if not u.active or (side==0 and u.allied) or u.hp<=0 or (side!=-1 and side!=u.side):continue
 		var d=field.screen(u.p,height(u)*(.48 if u.hero or field.distance>=41 else .23)).distance_to(pixel)
 		if d<best and d<clampf(970./field.distance,16,55)*(1.32 if u.hero else 1.):
@@ -71,13 +75,24 @@ func focus():
 	field.position_cam()
 func hero():
 	for u in selection:
-		if not u.allied and u.hero and u.hp>0 and u.skill<=0 and u.mana>=35:return u
-	for u in selection:
 		if not u.allied and u.hero and u.hp>0:return u
 	return null
+func skill(k):
+	var u=hero()
+	if not u:notice="请先用 F1 至 F3 选择主将"
+	elif u.labels.size()<=k:notice="仅名将拥有大招"
+	elif not u.skills[k]:notice="需要 %d 级"%[1,2,3,6][k]
+	elif u.cool[k]>0:notice="冷却中  %.1f 秒"%u.cool[k]
+	elif u.mana<model.talents.COST[k]:notice="气力不足"
+	elif not model.talents.cast(model,u,k):notice="范围内无敌军"
+	else:notice=u.hero+" · "+u.labels[k]
+	notice_time=1.6
 func give(where,enemy,shift):
 	var mode="attack" if pending=="进攻" else "patrol" if pending=="巡逻" else "move"
 	if enemy and pending!="移动":mode="focus"
+	if not enemy and model.siege and not model.defending and absf(where.x-model.barrier)<3.5 and absf(where.y)<model.gap+2:
+		where=Vector2(model.barrier+17.,0)
+		mode="attack"
 	model.command(selection,mode,where,enemy.id if enemy else -1,shift)
 	marker=[where,.65,mode]
 	pending=""
@@ -108,9 +123,10 @@ func action(g,k):
 		"坚守":model.command(selection,"hold")
 		"停止":model.command(selection,"guard")
 		"居中":focus()
-		"鼓舞":model.inspire(hero())
+		"兵种":selection=model.own().filter(func(v):return not v.hero)
 		_:
-			if k.begins_with("类/"):
+			if k.begins_with("术"):skill(int(k.substr(1)))
+			elif k.begins_with("类/"):
 				var branch=int(k.substr(2))
 				selection=model.own().filter(func(u):return u.branch==branch)
 			elif k.begins_with("组/"):
@@ -152,7 +168,7 @@ func key(g,e):
 		var officers=model.units.filter(func(u):return u.hero!="" and not u.side and not u.allied)
 		if officers.size()>k-KEY_F1 and officers[k-KEY_F1].hp>0:action(g,"将/"+str(officers[k-KEY_F1].id))
 		return
-	var keys={KEY_T:"变速",KEY_R:"巡逻",KEY_A:"进攻",KEY_S:"停止",KEY_H:"坚守",KEY_Q:"鼓舞",KEY_M:"移动",KEY_TAB:"全军",KEY_P:"暂停",KEY_ENTER:"暂停",KEY_SPACE:"居中",KEY_ESCAPE:"撤出"}
+	var keys={KEY_T:"变速",KEY_G:"巡逻",KEY_R:"术3",KEY_W:"术1",KEY_A:"进攻",KEY_S:"停止",KEY_H:"坚守",KEY_Q:"术0",KEY_M:"移动",KEY_TAB:"全军",KEY_P:"暂停",KEY_ENTER:"暂停",KEY_SPACE:"居中",KEY_ESCAPE:"撤出"}
 	if k in keys:action(g,keys[k])
 func input(g,e):
 	if e is InputEventKey and e.pressed and not e.echo:key(g,e);return
@@ -167,6 +183,12 @@ func input(g,e):
 	if not e is InputEventMouseButton:return
 	var left=e.button_index==MOUSE_BUTTON_LEFT
 	var right=e.button_index==MOUSE_BUTTON_RIGHT
+	if right and e.pressed and state in ["play","deploy"] and hero():
+		for btn in g.hud.buttons:
+			if btn[0].has_point(pointer) and btn[1].begins_with("术"):
+				var k=int(btn[1].substr(1))
+				hero().auto[k]=not hero().auto[k]
+				return
 	if left and e.pressed:
 		for btn in g.hud.buttons:
 			if btn[0].has_point(pointer):action(g,btn[1]);return
@@ -188,7 +210,7 @@ func input(g,e):
 		return
 	if e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 		var before=field.ground(pointer)
-		field.distance=clampf(field.distance*(.86 if e.button_index==MOUSE_BUTTON_WHEEL_UP else 1.163),15,68)
+		field.distance=clampf(field.distance*(.86 if e.button_index==MOUSE_BUTTON_WHEEL_UP else 1.163),15,132)
 		field.position_cam()
 		field.center+=before-field.ground(pointer)
 		field.position_cam()
@@ -209,6 +231,7 @@ func input(g,e):
 			selection=model.own().filter(func(v):return v.branch==u.branch and Rect2(0,54,1440,587).has_point(field.screen(v.p)))
 		else:drag=pointer
 func advance(g,dt):
+	notice_time-=dt
 	if marker:
 		marker[1]-=dt
 		if marker[1]<=0:marker=null
@@ -237,11 +260,15 @@ func ring(h,p,r,c,w=2.):
 	h.draw_polyline(pts,c,w,true)
 func map_dot(v):return MINI.position+MINI.size*((v/model.LIMIT).clamp(-Vector2.ONE,Vector2.ONE)+Vector2.ONE)*.5
 func draw(h):
-	for u in model.units:
+	for u in model.live:
 		if not u.active or u.hp<=0:continue
 		var c=Color("64adff") if u.allied else TEAL if not u.side else FIRE
 		var sel=u in selection
 		var pos=field.screen(u.p,height(u) if u.hero or field.distance>=41 else height(u)*.55)
+		if not Rect2(-60,-50,1560,935).has_point(pos):continue
+		if u.advance>0:h.center(pos.x,pos.y-52,"升级 Lv.%d"%u.level,17,h.gold)
+		if u.burn>0:h.draw_circle(pos+Vector2(0,9),4,Color("ff8647"))
+		if u.ward>0 or u.rooted>0:ring(h,u.p,1.3,h.gold if u.ward>0 else Color("aabfff"))
 		if sel or u==hover or u.hero:ring(h,u.p,u.radius+.23,h.gold if hover==u else c,2.2 if sel else 1.)
 		if sel and u.mode in ["move","attack","focus","patrol"] and (paused or selection.size()<6):
 			var dest=model.units[u.focus].p if u.mode=="focus" else u.goal
@@ -257,6 +284,10 @@ func draw(h):
 			h.draw_rect(Rect2(x,pos.y+4,width*u.mana/100.,3),Color("7caaf9"))
 			h.box(x-3,pos.y-24,width+6,21,h.ink,c)
 			h.center(pos.x,pos.y-24,u.hero,14,h.white)
+		if u.role==2 and u.moving and field.distance<70.:
+			for j in 3:
+				var t=fmod(model.elapsed*2.+float(j)/3.,1.)
+				h.draw_circle(field.screen(u.p-u.face*(.5+2.*t),t*.34),2.+5.*t,Color(.81,.67,.45,.32*(1.-t)))
 		if u.buff>0:h.draw_circle(Vector2(x-4,pos.y),3,h.gold)
 		if u.swing>0 and u.role!=1:
 			var a=field.screen(u.p,1.25)
@@ -266,9 +297,32 @@ func draw(h):
 		var k=1.-m[2]/m[3]
 		var dest=model.units[m[1]].p
 		var pos=field.screen(m[0].lerp(dest,k),1.35+6*k*(1.-k))
-		if m[5]:h.draw_circle(pos,5.,h.coral)
-		h.draw_line(pos,pos+(field.screen(m[0])-field.screen(dest)).normalized()*11,h.gold,2,true)
-	for pulse in model.pulses:ring(h,pulse[0],9*(1.-pulse[2]/.85),Color(h.gold,pulse[2]),4.)
+		var t=maxf(0.,k-.15)
+		var prev=field.screen(m[0].lerp(dest,t),1.35+6*t*(1.-t))
+		h.draw_line(prev,pos,Color(h.gold,.55),2. if m[5] else 1.,true)
+		if m[5]:
+			h.draw_circle(pos,6.,Color("f3944044"))
+			h.draw_circle(pos,3.5,Color("54453a"))
+		else:
+			var ray=prev.direction_to(pos)
+			h.draw_line(pos-ray*8,pos,h.gold,1.8,true)
+			h.draw_line(pos,pos-ray.rotated(.45)*4,h.white,1.6,true)
+	for pulse in model.pulses:
+		var tint=TEAL if pulse[4] in model.talents.SELF else FIRE if pulse[4] in ["火海","火计","破门"] else Color("8ddcff")
+		var radius=pulse[3]*(1.-pulse[2]/.85)
+		ring(h,pulse[0],radius,Color(tint,pulse[2]),3.)
+		if pulse.size()>5:
+			var fx=field.screen(pulse[0],3.+radius*.15)
+			h.center(fx.x,fx.y-22,pulse[5],19,h.gold)
+			for j in 12:
+				var point=pulse[0]+Vector2.RIGHT.rotated(j*TAU/12.)*radius
+				h.draw_line(field.screen(point),field.screen(point,2.*pulse[2]),Color(tint,pulse[2]),2.5)
+	if model.siege:
+		var door=field.screen(Vector2(model.barrier,0),6)
+		h.box(door.x-64,door.y-26,128,28,h.ink)
+		h.center(door.x,door.y-25,"城门 %d"%ceili(model.gate) if model.gate>0 else "城门已破",15,h.gold)
+		h.gauge(door.x-57,door.y-5,114,5,model.gate,model.gate_max,FIRE)
+	if notice_time>0:h.center(720,569,notice,18,h.gold)
 	if marker:ring(h,marker[0],marker[1]*1.7+.3,TEAL if marker[2]=="move" else FIRE,3.)
 	if drag!=null:
 		var rect=Rect2(drag,pointer-drag).abs()
@@ -276,14 +330,15 @@ func draw(h):
 		h.draw_rect(rect,TEAL,false,1.5)
 	h.plate(0,0,1440,54)
 	h.title(26,11,model.arena,21)
+	if model.siege:h.center(1086,15,"门 %d%%"%ceili(100.*model.gate/model.gate_max) if model.gate>0 else "已破门",16,h.gold)
 	h.center(481,13,"直属 %d   友援 %d   后备 %d"%[model.own().size(),model.present[0]-model.own().size(),model.reserves[0].size()],16,TEAL)
 	var left=maxi(0,240-int(model.elapsed))
 	h.center(720,10,"剩余  %02d : %02d"%[floori(left/60.),left%60],20,h.gold)
 	h.center(940,13,"敌军 %d / %d"%[model.alive[1],model.totals[1]],18,FIRE)
-	h.button(1182,8,105,"巡逻  R","巡逻",h.jade if pending=="巡逻" else h.pale,not selection.is_empty())
+	h.button(1182,8,105,"巡逻  G","巡逻",h.jade if pending=="巡逻" else h.pale,not selection.is_empty())
 	h.explain(Rect2(1182,8,105,38),"点选终点，在当前位置与终点之间往返，沿途接敌")
 	h.button(1301,8,120,["0.5 倍","1 倍","2 倍"][pace]+"  T","变速")
-	h.explain(Rect2(1301,8,120,38),"切换战斗速度，计时达到 4 分钟仍未歼敌判负  [T]")
+	h.explain(Rect2(1301,8,120,38),"切换战斗速度，限时 4 分钟，守城坚持到时即胜  [T]")
 	for j in 10:
 		if not groups.has(j):continue
 		var live=groups[j].filter(func(u):return u.hp>0)
@@ -292,54 +347,70 @@ func draw(h):
 		h.explain(Rect2(x,597,54,33),"选择第 %d 队，双击定位"%j)
 	h.plate(0,641,1440,169)
 	h.box(19,657,196,135,Color("34443c"))
+	for j in range(-50,51):
+		if absf(j-model.lane(Vector2(0,j)))>model.gap or model.gate>0:h.draw_circle(map_dot(Vector2(model.barrier,j)),1.8,h.gold if model.siege else Color("70acc3"))
 	for u in model.units:
 		if u.active and u.hp>0:h.draw_circle(map_dot(u.p),3.7 if u.hero else 2.,FIRE if u.side else Color("64adff") if u.allied else TEAL)
 	h.draw_rect(Rect2(map_dot(field.ground(Vector2(0,54))),Vector2.ZERO).expand(map_dot(field.ground(Vector2(1440,641)))),h.white,false,1.)
-	h.title(240,653,"已选 %d 人"%selection.size(),19)
-	for j in 8:
-		var branch=j if j<7 else -1
-		var n=selection.filter(func(v):return v.branch==branch).size()
-		var label=h.s.corps.K[j] if j<7 else "主将"
-		var x=240+(j%4)*90
-		var y=689+floori(j/4.)*35
-		h.button(x,y,85,label+" "+str(n),"类/"+str(branch),h.jade if n else h.pale,true,32)
-		h.explain(Rect2(x,y,85,32),"选择直属"+label)
-	if selection.size()==1:
-		var u=selection[0]
-		h.text(377,658,"%s   生命 %d / %d"%[u.hero if u.hero else h.s.corps.K[u.branch],ceili(u.hp),ceili(u.cap)],16,h.gold)
-	elif selection:
-		var total=0.
-		var health=0.
-		for u in selection:
-			total+=u.cap
-			health+=u.hp
-		h.text(388,658,"生命  %d%%"%roundi(100.*health/total),15,h.mist)
-		h.draw_rect(Rect2(482,667,97,5),h.pale)
-		h.draw_rect(Rect2(482,667,97*health/total,5),TEAL)
+	var officer=hero()
+	if officer:
+		h.title(238,650,"%s  ·  Lv.%d"%[officer.hero,officer.level],18)
+		var need=50+officer.level*10
+		h.gauge(423,663,158,5,officer.xp,need,h.gold)
+		h.explain(Rect2(423,648,158,27),"经验 %d / %d · 升级自动分配技能"%[officer.xp,need])
+		for k in officer.labels.size():
+			var x=238+k*95
+			var r=Rect2(x,686,90,78)
+			var rank=officer.skills[k]
+			var cd=officer.cool[k]
+			var color=[TEAL,Color("8cbbff"),Color("b6c1ac"),h.gold][k]
+			var on=rank>0 and cd<=0 and (k==2 or officer.mana>=model.talents.COST[k])
+			h.skin("select" if on else "quiet",x,686,90,78)
+			h.draw_line(Vector2(x+3,688),Vector2(x+87,688),color if on else h.mist,2.)
+			h.text(x+7,691,"QWER"[k],17,color)
+			h.center(x+59,692,"被动" if k==2 else "自动" if officer.auto[k] else "%d 蓝"%model.talents.COST[k],12,h.mist)
+			h.center(x+45,712,officer.labels[k],15,h.white if on else h.mist)
+			h.center(x+45,738,("Lv.%d 解锁"%[1,2,3,6][k] if rank==0 else "%.1fs"%cd if cd>0 else "◆".repeat(rank)),13,color)
+			if k!=2 and rank:h.buttons.append([r,"术"+str(k)])
+			var tip=model.talents.DESC[officer.effects[k]]
+			if k!=2:tip+="  ·  冷却 %d 秒 · 右键切换自动施放"%model.talents.CD[k]
+			h.explain(r,tip)
+			if k!=2 and r.has_point(pointer):ring(h,officer.p,model.talents.reach(officer,k),color)
+	else:
+		h.title(240,653,"已选 %d 个单位"%selection.size(),19)
+		for j in 8:
+			var branch=j if j<7 else -1
+			var n=selection.filter(func(v):return v.branch==branch).size()
+			var label=h.s.corps.K[j] if j<7 else "主将"
+			var x=240+(j%4)*90
+			var y=689+floori(j/4.)*35
+			h.button(x,y,85,label+" "+str(n),"类/"+str(branch),h.jade if n else h.pale,true,32)
+			h.explain(Rect2(x,y,85,32),"选择直属"+label)
 	var slot=0
 	for u in model.units:
 		if not u.hero or u.side or u.allied:continue
 		var x=620+slot*108
 		h.portrait(u.hero,x,660,64)
-		h.center(x+32,728,"F%d  %s"%[slot+1,u.hero],14,h.gold if u in selection else h.mist)
+		h.gauge(x,726,64,3,u.mana,100,Color("77b8f5"))
+		h.center(x+32,732,"F%d  %s"%[slot+1,u.hero],14,h.gold if u in selection else h.mist)
 		h.draw_rect(Rect2(x,721,64*u.hp/u.cap,4),TEAL)
+		h.center(x+32,752,"Lv.%d"%u.level,14,h.gold)
 		if u.hp>0:
 			var r=Rect2(x,660,79,90)
 			h.buttons.append([r,"将/"+str(u.id)])
 			h.explain(r,"选择并定位"+u.hero+"   生命 %d / %d   气力 %d"%[ceili(u.hp),ceili(u.cap),int(u.mana)])
 		else:h.draw_rect(Rect2(x,660,64,64),Color("000000aa"))
 		slot+=1
-	h.text(240,765,"框选   ·   右键移动或集火   ·   Shift 追加   ·   Ctrl + 数字编队   ·   双按数字定位",15,h.mist)
-	var officer=hero()
+	h.text(240,774,"右键技能切换自动施放   ·   技能自动选敌   ·   E 为被动" if officer else "右键移动或集火   ·   Shift 追加   ·   Ctrl + 数字编队",14,h.mist)
 	for j in 9:
-		var k=["移动","进攻","停止","坚守","鼓舞","全军","居中","暂停","撤出"][j]
-		var cap=k+"  "+["M","A","S","H","Q","Tab","空格","P","Esc"][j]
+		var k=["移动","进攻","停止","坚守","兵种","全军","居中","暂停","撤出"][j]
+		var cap=k+"  "+["M","A","S","H","","Tab","空格","P","Esc"][j]
 		if k=="暂停" and paused:cap="开战  P" if state=="deploy" else "继续  P"
-		if k=="鼓舞" and officer and officer.skill>0:cap="鼓舞  %ds"%ceili(officer.skill)
+		
 		if k=="撤出":cap="离开  Esc" if trial else "弃守  Esc" if model.defending else "撤军  Esc"
 		var x=968+(j%3)*151
 		var y=655+floori(j/3.)*48
-		var enabled=(j>=5 or not selection.is_empty()) and (j!=4 or (officer!=null and officer.mana>=35 and officer.skill<=0))
+		var enabled=j>=4 or not selection.is_empty()
 		h.button(x,y,142,cap,k,h.jade if k==pending or j==7 else h.pale,enabled,42)
 		h.explain(Rect2(x,y,142,42),"离开演武场，不影响战役" if trial and j==8 else "弃守将失去据点及全部守军" if j==8 and model.defending else TEXTS[k])
 	if state in ["done","confirm"]:
@@ -359,4 +430,4 @@ func draw(h):
 			h.button(745,422,190,"确认离开","确认")
 	elif pending or paused:
 		h.box(430,66,580,40)
-		h.center(720,74,pending+"  ·  左键选择目标，右键取消" if pending else "布阵中  ·  可先下令，按 P 开战" if state=="deploy" else "暂停中  ·  可继续下令，按 P 恢复",17,h.gold)
+		h.center(720,74,pending+"  ·  左键选择目标，右键取消" if pending else ("守住城门   ·   坚持 4 分钟或歼敌   ·   P 开战" if model.defending else "右键城门攻城   ·   破门后消灭守军   ·   P 开战" if model.siege else "浅滩可过河   ·   按 A 点地面进攻   ·   P 开战") if state=="deploy" else "暂停中  ·  可继续下令，按 P 恢复",17,h.gold)

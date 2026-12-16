@@ -149,6 +149,15 @@ func rider(hero,cloth):
 				var u=j*.1
 				var v=u+.1
 				q.bar(p+plume(s,u,hero),p+plume(s,v,hero),.07-.049*u,cloth,.07-.049*v)
+	if scholar:
+		for j in 9:
+			var angle=(j-4)*.17
+			q.bar(Vector3(.25,.63,.63),Vector3(.25+.59*sin(angle),.63+.68*cos(angle),.75),.018,"e7dfc5",.064,9)
+	elif hero in ["关羽","张飞","赵云","马超","张辽","徐晃"]:
+		a.bar(Vector3(.31,-.19,.52),Vector3(.34,2.32,.71),.041,"75442c")
+		a.bar(Vector3(.34,2.32,.71),Vector3(.35,2.92,.74),.095,gold,.004)
+		for j in 5:q.bar(Vector3(.34,2.28,.71),Vector3(.3-j*.057,2.02,-.04),.038,cloth,.014)
+		if hero=="关羽":a.loft([[2.22,.07,.09,.71,.34],[2.65,.084,.27,.89,.34],[3.04,.01,.01,.78,.34]],"d7e2dc")
 	q.add(seat)
 	a.add(seat,"metal")
 func plume(s,u,hero):
