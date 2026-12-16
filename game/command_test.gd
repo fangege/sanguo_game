@@ -86,6 +86,7 @@ func check(g):
 	g.begin("shu")
 	var uid=enemy_group(s,160)
 	s.contact(s.armies[0],s.armies[uid].p,uid)
+	s.event.aids=[] # Isolate a single detachment for the forced-odds check.
 	s.event.chance=0
 	await draw(g)
 	click(g,Vector2(244,584))
@@ -99,14 +100,14 @@ func check(g):
 	assert(not s.event)
 	g.begin("shu")
 	var city=s.cities[s.by_id[s.cfg.starts.wei.capital]]
-	city.guard=12000
+	city.guard=10000
 	s.contact(s.armies[0],city.p)
 	g.action("手动战斗")
-	assert(g.rts.model.men[1]==12000)
+	assert(g.rts.model.men[1]==10000)
 	key(g,KEY_ESCAPE)
 	key(g,KEY_ENTER)
 	key(g,KEY_ENTER)
-	assert(not s.event.win and s.event.manual.withdraw and city.guard==12000 and city.side=="wei")
+	assert(not s.event.win and s.event.manual.withdraw and city.guard==10000 and city.side=="wei")
 	g.begin("shu")
 	city=s.cities[s.by_id[s.cfg.starts.wei.capital]]
 	city.guard=120

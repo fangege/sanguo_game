@@ -300,7 +300,8 @@ func bars():
 		var a=s.armies[g.selected[0]]
 		compact_list(a.names,244,665,274,46,"team")
 		var pair=strength(a)
-		text(527,663,"%s   %s"%[a.kind,a.mode],17,gold,265)
+		text(527,663,"混编   "+a.mode,17,gold,265)
+		explain(Rect2(527,661,265,28),s.corps.summary(a))
 		text(527,688,"兵力",15,white)
 		gauge(566,695,116,9,a.men,pair[0],HP)
 		text(690,688,"%d/%d"%[a.men,pair[0]],15)
@@ -377,7 +378,8 @@ func squad_book():
 		for j in a.names.size():portrait(a.names[j],192+j*50,y+5,43)
 		center(425,y+14,a.names[0]+"队",17,gold)
 		center(564,y+14,s.unit_place(a),16,mist)
-		center(719,y+14,a.kind,16,white)
+		explain(Rect2(672,y,94,40),s.corps.summary(a))
+		center(719,y+14,"混编",16,white)
 		center(857,y+4,"%d / %d"%[a.men,cap],16,white)
 		gauge(802,y+34,110,7,a.men,cap,HP)
 		center(1019,y+4,"%d / %d"%[points,s.allowance()],16,amber if points else dim)
@@ -442,7 +444,8 @@ func city_squads(units,own):
 			hint.append(n+" "+str(u.command))
 		explain(row,"统军  "+" + ".join(hint)+("    点击选中并定位" if own else ""))
 		center(613,y+11,a.names[0]+"队",16,gold)
-		center(725,y+11,a.kind,15,white)
+		explain(Rect2(678,y,94,40),s.corps.summary(a))
+		center(725,y+11,"混编",15,white)
 		var cap=s.capacity(a.names)
 		center(858,y+3,"%d / %d"%[a.men,cap],15,white)
 		gauge(799,y+29,118,6,a.men,cap,HP)
@@ -476,6 +479,7 @@ func city():
 	var ec=s.economy
 	var z=ec.limits(c)
 	var site=ec.sites[c.id]
+	button(1054,133,100,"预备兵","预备兵",jade)
 	button(438,133,124,"资质与收支","资质",jade)
 	var posted=s.armies.values().filter(func(a):return a.p==c.p and s.stationed(a))
 	button(570,133,106,"队伍 %d"%posted.size(),"驻队",jade if g.team_tab else pale)
@@ -488,7 +492,7 @@ func city():
 	if g.chosen not in rows:g.chosen=""
 	button(684,133,123,"武将 %d/%d"%[c.pool.size(),z.staff],"驻将",jade if not g.prison and not g.team_tab else pale)
 	button(813,133,100,"俘虏 %d"%c.captives.size(),"俘虏",jade if g.prison else pale,not c.captives.is_empty())
-	if own:button(924,133,199,"内政与运输","内政",jade)
+	if own:button(922,133,125,"内政与运输","内政",jade)
 	var places={}
 	var guards=ec.defenders(s,c)
 	for n in rows:
@@ -575,14 +579,14 @@ func dispatch():
 	var cap=g.draft_limit()
 	var limit=mini(cap,c.guard)
 	var food=ceili(g.troops*.25)
-	var fee=s.economy.fee(c,g.kinds[g.unit_type],g.troops)
+	var fee=0
 	var issue=""
 	if not g.draft:issue="请先选择武将"
 	elif c.guard<100:issue="驻军不足 100 人"
 	elif g.troops<100 or g.troops>limit:issue="请调整兵力"
 	elif s.economy.funds[c.side]<fee:issue="国库金钱不足"
 	elif c.food<food:issue="本城粮食不足"
-	button(178,403,202,g.kinds[g.unit_type]+"    >","兵种")
+	button(178,403,202,"分兵调配","分兵",jade,not g.draft.is_empty())
 	text(180,442,"统军合计   %d"%cap,16,muted)
 	troop_bar(189,476,180,g.troops,cap,100,limit)
 	button(178,488,51,"−","减兵",pale,g.troops>100)
@@ -590,7 +594,7 @@ func dispatch():
 	button(329,488,51,"+","加兵",pale,g.troops<limit)
 	button(178,535,202,"全部   %d 兵"%limit,"全军",pale,limit>=100)
 	text(180,580,"携粮 %d    金 %d"%[food,fee],16,muted)
-	text(180,603,["标准行军与战力","战力 +12% · 行军稍慢","行军更快 · 耗粮较高","水上耗点减半 · 攻港 +20%"][g.unit_type],14,amber)
+	text(180,603,"自选配兵" if g.layout.saved and s.corps.total(g.layout.saved)==g.troops else "按实际兵源自动配兵",14,amber)
 	if issue:center(1098,649,issue,16,gold)
 	else:button(1023,640,237,"确认出征","确认出征",red)
 func meet():
@@ -608,6 +612,10 @@ func meet():
 		if e.has("plan"):
 			text(726,140,"我方 "+s.growth.PLANS[e.plan]+"   ·   敌方 "+s.growth.PLANS[e.enemy_plan],16,amber)
 			button(974,132,279,"战术  "+s.growth.RULE[e.plan]+"  ›","战术",jade,e.rank>0,42)
+	if not result:s.muster.scan(s,e)
+	if e.get("aids",[]):
+		var ready=e.aids.filter(func(a):return a.on)
+		button(178,593 if result else 610,202,("援军战报" if result else "选择援军")+" %d / %d"%[ready.size(),e.aids.size()],"集结",jade,true,32)
 	var participants=e.left+e.get("left_bench",[])+e.right+e.get("bench",[])
 	var pages=maxi(1,ceili(participants.size()/8.0))
 	var page=clampi(e.get("list_page",0),0,pages-1)
@@ -644,11 +652,11 @@ func meet():
 			explain(Rect2(178,553,202,36),e.detail.left(64) if e.detail else "空城接管")
 		button(178,634,202,"继续结算" if g.turns.active and not s.state.ends else "返回地图","返回地图",jade,true,46)
 	else:
-		center(279,469,("守军迎战" if e.get("protect",false) else ("自动首轮  %d%%" if e.has("reserve") else "自动胜率  %d%%")%e.chance),20,gold)
+		center(279,469,("守军迎战" if e.get("protect",false) else ("自动首轮  %d%%" if e.has("reserve") else "自动胜率  %d%%")%(s.muster.odds(s,e) if e.aids.any(func(a):return a.on) else e.chance)),20,gold)
 		if e.has("reserve"):center(1095,647,"预备 %d 兵 · 手动合战"%e.reserve,16,amber)
 		button(178,510,202,"自动战斗","",red,true,44)
 		button(178,565,202,"手动战斗" if e.other>0 else "空营无需交战","手动战斗",jade,e.own>0 and e.other>0,40)
-		if not e.get("protect",false):button(178,640,202,"撤退")
+		if not e.get("protect",false):button(178,648,202,"撤退")
 func popup():
 	if s.event:meet();return
 	if s.state.ends:
@@ -749,7 +757,8 @@ func officer_book():
 		var limit=100 if j==0 else h.max_energy
 		text(276,y,"%d / %d"%[value,limit],15,muted)
 		gauge(195,y+26,168,9,value,limit,HP if j==0 else STAMINA)
-	if not enemy:button(189,560,180,"成长与装备","成长",jade)
+	if not enemy:button(182,560,100,"成长装备","成长",jade)
+	button(286,560,90,"兵种","将才",jade)
 	officer_table(rows,places,"book")
 	officer_footer(pages)
 func officer_table(rows,places,mode):
@@ -846,6 +855,10 @@ func _draw():
 	hint=""
 	if g.rts:
 		g.rts.draw(self)
+		paint_hint()
+		return
+	if g.layout.mode:
+		g.layout.draw(self)
 		paint_hint()
 		return
 	if g.panel=="选国":
@@ -1153,8 +1166,9 @@ func opening():
 		explain(r,"选择"+s.cfg.factions[side]+"国，首都"+capital.title+"，"+"、".join(fronts)+"  ["+str(i+1)+"]")
 		buttons.append([r,s.cfg.factions[side]])
 	var saved=FileAccess.file_exists(s.save_path)
-	button(370,674,336,"继续上次战局    F9" if saved else "尚无战役存档","读取",ink,saved,48)
-	button(732,674,336,"演武场  ·  实时战斗    F8","演武",jade,true,48)
+	button(180,674,336,"继续上次战局    F9" if saved else "尚无战役存档","读取",ink,saved,48)
+	button(552,674,336,"援军演武    F7","援军演武",jade,true,48)
+	button(924,674,336,"基础演武    F8","演武",jade,true,48)
 	print_name(Vector2(720,755),"攻占全部城池、关隘和港口，统一天下",18,charcoal,3)
 	if s.timer>0 and s.note=="没有可用存档":center(720,640,s.note,16,gold)
 func standings():
@@ -1523,9 +1537,9 @@ func training():
 	text(625,142,"%s  ·  %d 回合后入列"%[c.drill.kind,c.drill.left] if c.drill else "每批 500 人    ·    治安 −4",18,gold)
 	skin("quiet",180,208,371,390)
 	button(201,229,328,k+"    ›","训练兵种",jade)
-	var rows=["训练费用     %d 金    300 粮"%ec.cost(c,k),"训练时间     %d 回合"%ec.duration(c,k),"储备装备     %d 套"%c.gear.get(k,0),"出征千人     军饷 %d    粮耗 %d"%[ec.scale.units[k].pay,ec.scale.units[k].food]]
+	var rows=["训练费用     %d 金    300 粮"%ec.cost(c,k),"训练时间     %d 回合"%ec.duration(c,k),"本城 %d  /  本地限额 %d"%[s.corps.sync(c)[g.recruit_type],s.corps.limits(c)[g.recruit_type]],"出征千人     军饷 %d    粮耗 %d"%[ec.scale.units[k].pay,ec.scale.units[k].food]]
 	for j in rows.size():text(209,295+j*45,rows[j],17,white)
-	text(209,489,"普通步兵不另收换装费" if k=="普通步兵" else "专训费用含 500 套对应装备",16,amber)
+	text(209,489,"铁矿 %d    战马 %d   ·   点击兵种切换"%[s.corps.db.cities[c.id].iron,s.corps.db.cities[c.id].horses],16,amber)
 	text(209,526,"国库 %d 金   ·   本城 %d 粮"%[ec.funds[c.side],c.food],16,gold)
 	text(209,557,"入列后归入驻军，出征优先使用库存",15,muted)
 	skin("quiet",570,208,683,390)

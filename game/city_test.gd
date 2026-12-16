@@ -72,14 +72,15 @@ func check(g):
 	assert(ec.funds[base.side]-old_gold==expected.gold and trial_balance.food-base.food==expected.food)
 	ec.funds[base.side]=initial
 	click(g,Vector2(1100,651))
-	assert(base.drill.left==3 and base.pop==old_pop-500 and base.guard==old_guard and ec.funds[base.side]==old_gold-645)
+	assert(base.drill.kind=="枪兵" and base.drill.left==2 and base.pop==old_pop-500 and base.guard==old_guard and ec.funds[base.side]==old_gold-ec.cost(base,"枪兵"))
 	assert(not ec.train(base,"骑兵"))
 	assert(s.save_game() and s.load_game())
 	base=s.cities[s.home()]
-	for i in 3:ec.advance_training(base)
-	assert(base.guard==old_guard+500 and ec.fee(base,"骑兵",500)==0)
-	var id=s.dispatch(base,["刘备"],500,"骑兵")
-	assert(id>=0 and base.gear["骑兵"]==0 and ec.ration(s.armies[id])==20)
+	for i in 2:ec.advance_training(base)
+	assert(base.guard==old_guard+500 and base.mix[2]>=500)
+	assert(s.dispatch(base,["刘备"],500,"枪兵",[0,0,500,0,0,0,0])<0)
+	var id=s.dispatch(base,["马谡"],500,"枪兵",[0,0,500,0,0,0,0])
+	assert(id>=0 and s.armies[id].mix[2]==500 and ec.ration(s.armies[id])==12)
 	assert(ec.discharge(base) and base.pop==old_pop-100)
 	g.open_city(base.p)
 	g.action("建设")
@@ -104,7 +105,7 @@ func check(g):
 	assert(ec.siege(s,foe)==0)
 	var result=ec.assault(s,foe,a,0)
 	assert(not result.win and foe.guard==guard and foe.wall==wall)
-	a.men=8000
+	a.men=maxi(1000,maxi(ceili(ec.limits(foe).guard*.25),ceili(foe.guard*.6)))
 	assert(ec.siege(s,foe)==1)
 	a.men=15500
 	assert(ec.siege(s,foe)==2)

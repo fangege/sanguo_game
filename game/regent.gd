@@ -41,14 +41,18 @@ func launch(s,side,r):
 		var path=s.path(c.p,d.p,side)
 		if not path:continue
 		var n=option[4]
+		var mix=s.corps.plan(s,c,null,[n],option[3])
+		if s.corps.total(mix)<500:continue
+		c.mix=s.corps.add(c.mix,mix,-1)
 		c.pool.erase(n)
 		c.leaders.erase(n)
 		if c.gov==n:c.gov=c.pool.front() if c.pool else ""
-		var men=option[3]
+		var men=s.corps.total(mix)
 		c.guard-=men
 		c.food-=600
 		var uid=s.spawn(c.p,[n],men,side,"普通步兵",600)
 		var a=s.armies[uid]
+		a.mix=mix
 		a.departure=s.state.day
 		a.origin=c.p
 		a.objective=d.p
@@ -61,7 +65,7 @@ func launch(s,side,r):
 		return "已出征"
 	return "无可达目标" if ready else "休整中，暂无可调兵将或粮草"
 
-func resettle(s,side,names,men,grain,p):
+func resettle(s,side,names,men,grain,p,mix=[]):
 	var best=null
 	var dist=INF
 	for c in s.cities.values():
@@ -69,7 +73,19 @@ func resettle(s,side,names,men,grain,p):
 		var d=s.point(c.p).distance_to(s.point(p))
 		if d<dist:dist=d;best=c
 	if best!=null:
-		best.guard+=men
+		var take=mini(men,s.economy.free_beds(best))
+		if mix:best.mix=s.corps.add(s.corps.sync(best),s.corps.portion(mix,take))
+		best.guard+=take
+		s.corps.sync(best)
+		var excess=men-take
+		for c in s.cities.values():
+			if not excess:break
+			if c.side!=side or c==best:continue
+			var number=mini(excess,s.economy.free_beds(c))
+			if mix:c.mix=s.corps.add(s.corps.sync(c),s.corps.portion(mix,number))
+			c.guard+=number
+			excess-=number
+		if excess:best.pop=mini(s.economy.limits(best).pop,best.pop+excess)
 		s.economy.deposit(best,0,grain)
 		best.pool.append_array(names)
 		if not best.gov and best.pool:best.gov=best.pool.front()
@@ -100,6 +116,8 @@ func siege(s,a,c,manual={}):
 	var attack={}
 	if manual:
 		attack={win=not manual.win,lost=manual.kill,kill=manual.lost}
+	if not notice and not manual:
+		attack=s.muster.bots(s,a,c,c.p)
 	var battle=s.economy.assault(s,c,a,atk,attack)
 	var won=battle.win
 	var own=battle.other
@@ -114,7 +132,8 @@ func siege(s,a,c,manual={}):
 		c.gov=c.pool[0]
 		c.leaders=[]
 		s.casualties(garrison.duplicate(),true,true,old,a.side,c.p,fates)
-		c.guard=a.men
+		c.guard=mini(s.economy.limits(c).guard,a.men)
+		c.mix=s.corps.portion(s.corps.sync(a),c.guard)
 		c.order=46
 		c.tax=1
 		c.policy=1
@@ -123,14 +142,20 @@ func siege(s,a,c,manual={}):
 		s.state.ai_captures+=1
 		s.msg(source+"攻克"+c.title)
 	else:
-		if a.men>0:resettle(s,a.side,a.names,a.men,a.grain,a.p)
+		if a.men>0:resettle(s,a.side,a.names,a.men,a.grain,a.p,s.corps.sync(a))
 		else:s.casualties(a.names,true,true,a.side,old,c.p,fates)
 		s.msg(c.title+"守军击退"+source)
 	s.scouting[a.id]={action="攻克" if won else "攻城败退",p=c.p,men=a.men,place=c.title,own=notice}
 	s.armies.erase(a.id)
 	var bench=garrison.filter(func(n):return n not in defenders)
 	var report={win=not won,own=own,other=other,left=defenders,left_bench=bench,right=attackers,lost=lost,kill=kill,title=source,defense=true,waves=battle.waves,detail=battle.detail,wall_loss=battle.wall_loss,p=c.p,plan=def,enemy_plan=atk,fates=fates}
-	if manual:report.manual=manual.duplicate()
+	if attack.has("aids"):
+		report.aids=attack.aids
+		for r in report.aids:r.side=1-r.side
+	if manual:
+		report.manual=manual.duplicate()
+		if not won and manual.has("survivors"):c.mix=manual.survivors[-1].duplicate()
+	s.corps.sync(c)
 	s.chronicle(report,old,a.side)
 	if notice:s.event=report
 	s.outcomes()
@@ -165,6 +190,13 @@ func move(s,a,dt):
 		return
 	var p=a.path.front()
 	var landed=false
+	if s.occupied(a,p):
+		if a.path.size()<2 or s.occupied(a,a.path[1]) or s.edge(a.p,p) in s.crossings or s.edge(p,a.path[1]) in s.crossings:
+			a.pos=s.point(a.p)
+			return
+		if a.pos.distance_to(s.point(p))<.01:
+			a.path.pop_front()
+			p=a.path.front()
 	if s.edge(a.p,p) in s.crossings:
 		if a.port<0:
 			if a.p in s.state.fords and offer(s,a,a.p):return
@@ -190,15 +222,22 @@ func move(s,a,dt):
 			s.contact(b,a.p,a.id)
 			return
 		if b.p!=p:continue
-		var winner=a if s.economy.army_force(s,a)*s.growth.factor(s.growth.best(s,a.names))>=s.economy.army_force(s,b)*s.growth.factor(s.growth.best(s,b.names)) else b
+		var auto=s.muster.bots(s,a,b,p)
+		var wins=auto.win if auto else s.economy.army_force(s,a)*s.growth.factor(s.growth.best(s,a.names))>=s.economy.army_force(s,b)*s.growth.factor(s.growth.best(s,b.names))
+		var winner=a if wins else b
 		var loser=b if winner.id==a.id else a
 		s.growth.battle(s,winner.names,true)
 		s.growth.battle(s,loser.names,false)
 		var before=winner.men
 		winner.men=maxi(1,winner.men-ceili(loser.men*.25*s.growth.loss(s.growth.best(s,winner.names))))
 		var report={p=p,win=true,title="野战",left=winner.names.duplicate(),right=loser.names.duplicate(),own=before,other=loser.men,lost=before-winner.men,kill=loser.men-int(loser.men*.35)}
+		if auto:
+			report.aids=auto.aids
+			if not wins:
+				for r in report.aids:r.side=1-r.side
+		s.corps.sync(winner)
 		s.chronicle(report,winner.side,loser.side)
-		resettle(s,loser.side,loser.names,int(loser.men*.35),loser.grain,loser.p)
+		resettle(s,loser.side,loser.names,int(loser.men*.35),loser.grain,loser.p,s.corps.sync(loser))
 		s.scouting[loser.id]={action="交战败退",p=p,men=int(loser.men*.35),place="败于"+winner.names[0]+"部"}
 		s.scouting[winner.id]={action="击退"+loser.names[0],p=p,men=winner.men}
 		s.armies.erase(loser.id)
@@ -211,6 +250,7 @@ func move(s,a,dt):
 	if not landed:a.dir=(q-a.pos).normalized()
 	a.pos=a.pos.move_toward(q,dt*s.speed(a)/s.cost(a.p,p))
 	if a.pos.distance_to(q)>.01:return
+	if s.occupied(a,p):return
 	if p in s.state.fords and (offer(s,a,p) or not secure(s,a,p)):return
 	a.p=p
 	a.scout_steps=a.get("scout_steps",0)+1

@@ -15,6 +15,8 @@ func init(s):
 			c.food=int(s.cfg.initial.food)
 		funds[c.side]=funds.get(c.side,0)+opening
 		setup(c)
+		c.guard=mini(c.guard,limits(c).guard)
+		corps.sync(c)
 		c.pop=mini(c.pop,limits(c).pop)
 		c.tax=1
 		c.policy=0 if c.side==s.player else 1
@@ -67,7 +69,7 @@ func settle(s,c,book=null):
 	if funds[c.side]<550:return
 	var limit=int(rules.ai.recruitLimit if c.side!=s.player else 4000)
 	if (c.policy==3 or (threat and c.policy==1) or (c.side!=s.player and s.state.day%3==0)) and c.guard<limit and c.food>850 and c.pop>=2200 and c.order>=55:
-		train(c,"普通步兵")
+		train_local(c)
 	elif threat and c.policy!=2 and c.wall<96:develop(s,c,"修城")
 	elif s.state.day%2==0:develop(s,c,"农业" if c.policy==2 or c.food<2000 or c.trade>c.farm else "商业")
 func send(s,c,dest,cargo):
@@ -141,7 +143,7 @@ func govern(s,c):
 		c.work="留金"
 		return
 	if c.policy!=2 and c.guard<goal and c.food>=1100 and c.pop>=2500 and (risk or c.policy==3 or c.guard<goal*.75 or s.state.day%2==0):
-		if train(c,"普通步兵"):return
+		if train_local(c):return
 	if c.policy!=2 and (risk or c.policy==3) and c.wall<100 and develop(s,c,"修城"):return
 	var farm=c.food<2000 or c.policy==2 or c.trade>=c.farm
 	if not develop(s,c,"农业" if farm else "商业"):

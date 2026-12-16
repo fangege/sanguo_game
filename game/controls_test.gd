@@ -22,6 +22,7 @@ func draw(g):
 	await g.get_tree().process_frame
 # Large-garrison fixtures exercise disbanding and multi-page lists after the army returns.
 func gather(s):
+	s.cities[s.home()].guard=2000
 	for a in s.my_units():
 		a.p=s.home()
 		a.pos=s.point(a.p)
@@ -66,6 +67,7 @@ func draft_checks(g):
 	var s=g.sim
 	var c=s.cities[s.home()]
 	gather(s)
+	for a in s.my_units():a.men=3500
 	for id in [0,1]:
 		var a=s.armies[id]
 		a.mode="入城"
@@ -101,7 +103,7 @@ func draft_checks(g):
 	assert(g.troops==mini(c.guard,g.draft_limit()))
 	click(g,Vector2(344,251))
 	await draw(g)
-	assert(g.draft==[second,third] and g.troops==g.draft_limit())
+	assert(g.draft==[second,third] and g.troops==mini(c.guard,g.draft_limit()))
 	click(g,Vector2(558,658))
 	await draw(g)
 	assert(g.page==0 and g.draft==[second,third])
@@ -109,13 +111,18 @@ func draft_checks(g):
 	await draw(g)
 	click(g,Vector2(220,420))
 	await draw(g)
+	assert(g.layout.mode=="分兵")
+	g.layout.action(g,"推荐")
+	g.layout.action(g,"应用")
+	assert(not g.layout.mode and g.layout.saved)
+	await draw(g)
 	var before=c.guard
 	var food=c.food
 	click(g,Vector2(1110,657))
 	await draw(g)
 	assert(not g.panel and g.selected.size()==1)
 	var unit=s.armies[g.selected[0]]
-	assert(unit.names==[second,third,lead] and unit.kind==g.kinds[1])
+	assert(unit.names==[second,third,lead] and unit.mix==g.layout.saved)
 	assert(before==c.guard+unit.men and food==c.food+unit.grain)
 	assert(injured in c.pool and third not in c.pool)
 	print("PASS draft wounded, multi-page selection, cap, leader change and dispatch")
@@ -549,7 +556,7 @@ func check_intel(g):
 			assert(not g.turns.folded)
 			assert(rows[0].name=="庞德" and rows[0].category=="告急" and rows[0].distance==5)
 		if i==2:
-			assert(rows[0].category=="告急" and rows[0].name=="庞德" and rows[0].distance==4)
+			assert(rows[0].category=="告急" and rows[0].name=="庞德" and rows[0].distance==3)
 			assert(rows.any(func(r):return r.name=="祖茂" and r.action=="攻克"))
 			assert(rows.any(func(r):return r.category=="邻近" and r.city>=0 and r.distance<=5))
 			key(g,KEY_K)

@@ -1,5 +1,6 @@
 extends RefCounted
 
+var mix=[]
 var uid=-1
 var city=-1
 var soldiers=0
@@ -15,6 +16,7 @@ func begin(g,id):
 	if not allowed(g.sim,id):return
 	var a=g.sim.armies[id]
 	uid=id
+	mix=[]
 	city=a.p
 	soldiers=a.men
 	food=a.grain
@@ -31,7 +33,7 @@ func leave(g):
 	uid=-1
 
 func fee(s,a,c):
-	return s.economy.fee(c,a.kind,maxi(0,soldiers-a.men))
+	return 0
 
 func issue(s,names):
 	if not allowed(s,uid) or s.armies[uid].p!=city:return "队伍已离开驻地"
@@ -55,7 +57,11 @@ func issue(s,names):
 	extra=a.grain-food-maxi(0,z.store-c.food)
 	if extra>0:return "粮仓容量不足，还差 %d 粮"%extra
 	if fee(s,a,c)>s.economy.funds[c.side]:return "换装还差 %d 金"%(fee(s,a,c)-s.economy.funds[c.side])
-	if names==a.names and soldiers==a.men and food==a.grain:return "点击武将行换将，或用下方按钮调兵、调粮"
+	var picked=desired(s,a,c,names)
+	if s.corps.total(picked)!=soldiers:return "请打开分兵调配，检查各将额度"
+	var conflict=s.corps.issue(s,names,picked,s.corps.stock(s,c,a))
+	if conflict:return conflict
+	if names==a.names and soldiers==a.men and food==a.grain and picked==a.mix:return "点击武将行换将，或用下方按钮调兵、调粮"
 	return ""
 
 func commit(s,names):
@@ -64,6 +70,9 @@ func commit(s,names):
 	var c=s.cities[city]
 	var remaining=mini(s.points(a),s.points({names=names}))
 	var delta=soldiers-a.men
+	var chosen=desired(s,a,c,names)
+	c.mix=s.corps.add(s.corps.stock(s,c,a),chosen,-1)
+	a.mix=chosen.duplicate()
 	s.economy.funds[c.side]-=fee(s,a,c)
 	if delta>0:s.economy.take(c,a.kind,delta)
 	else:
@@ -92,13 +101,7 @@ func bounds(s,names,troop):
 	var z=s.economy.limits(c)
 	if not troop:return [maxi(0,a.grain-maxi(0,z.store-c.food)),a.grain+c.food]
 	var low=maxi(1,a.men-s.economy.free_beds(c))
-	var high=mini(c.guard,maxi(0,s.capacity(names)-a.men))
-	var left=0
-	while left<high:
-		var mid=ceili((left+high)*.5)
-		if s.economy.fee(c,a.kind,mid)<=s.economy.funds[c.side]:left=mid
-		else:high=mid-1
-	return [low,mini(a.men+left,s.capacity(names))]
+	return [low,mini(a.men+c.guard,s.capacity(names))]
 
 func action(g,k):
 	var s=g.sim
@@ -139,7 +142,7 @@ func draw(h):
 	g.page=clampi(g.page,0,pages-1)
 	h.window(c.title+"  ·  驻城调配",112)
 	h.text(529,142,"高亮为队中武将，点行调入或调回，首位领军",16,h.mist)
-	h.text(960,142,"换装 %d / 国库 %d 金"%[fee(s,a,c),s.economy.funds[c.side]],16,h.gold)
+	h.button(1020,133,208,"分兵调配","分兵",h.jade,true,38)
 	h.officer_table(pool.slice(g.page*5,g.page*5+5),{},"transfer")
 	h.skin("quiet",178,198,202,414)
 	h.center(279,211,"调配后 · "+c.title,18,h.gold)
@@ -148,7 +151,7 @@ func draw(h):
 		var item=stats[i]
 		h.center(279,250+i*34,"%s  %d / %d"%item,15,h.coral if item[1]>item[2] else h.white)
 	h.draw_line(Vector2(193,359),Vector2(365,359),h.brass)
-	h.center(279,371,(g.draft.front()+"队" if g.draft else "未选领军")+" · "+a.kind,16,h.gold)
+	h.center(279,371,(g.draft.front()+"队" if g.draft else "未选领军")+" · 混编",16,h.gold)
 	h.center(279,404,"统军 %d  ·  行动力 %d"%[s.capacity(g.draft),mini(s.points(a),s.points({names=g.draft}))],14,h.mist)
 	for i in g.draft.size():
 		var n=g.draft[i]
@@ -189,3 +192,8 @@ func draw(h):
 	h.officer_footer(pages)
 	h.button(180,640,174,"取消","取消调配")
 	h.button(1054,638,200,"确认调配","确认调配",h.red,not reason,42)
+
+func desired(s,a,c,names):
+	if mix and s.corps.total(mix)==soldiers:return mix
+	if soldiers==a.men and names==a.names:return s.corps.sync(a)
+	return s.corps.plan(s,c,a,names,soldiers)

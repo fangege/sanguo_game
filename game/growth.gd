@@ -23,6 +23,7 @@ func refresh(n,u):
 		if INDEX[p.skill]==j:v+=passive(u)
 		if j==[-1,2,0,3][u.kit]:v+=5
 		u[data.fields[j]]=v
+	u.command=mini(10000,u.command)
 	u.energy=clampi(u.energy+(u.max_energy-100 if initial else 0),0,u.max_energy)
 func equip(s,n,k):
 	if not s.heroes.has(n) or k<0 or k>=KIT.size():return false
@@ -57,14 +58,26 @@ func capacity(s,names):
 	for n in names:sum+=s.heroes[n].command
 	return sum
 func reconcile(s,a):
-	var extra=a.men-capacity(s,a.names)
+	var stock=s.corps.sync(a)
+	var keep=s.corps.allocate(s,a.names,stock,a.men)
+	var extra=a.men-s.corps.total(keep)
 	if extra<=0:return
-	var home=null
-	for c in s.cities.values():
-		if c.side==a.side and (home==null or s.point(c.p).distance_squared_to(a.pos)<s.point(home.p).distance_squared_to(a.pos)):home=c
+	var rest=s.corps.add(stock,keep,-1)
+	a.mix=keep
 	a.men-=extra
-	if home:home.guard+=extra
-	s.msg("%s队超编 %d 兵，%s"%[a.names[0],extra,"转驻"+home.title if home else "无城可归，散去"])
+	var homes=s.cities.values().filter(func(c):return c.side==a.side)
+	homes.sort_custom(func(x,y):return s.point(x.p).distance_squared_to(a.pos)<s.point(y.p).distance_squared_to(a.pos))
+	for c in homes:
+		var n=mini(s.corps.total(rest),s.economy.free_beds(c))
+		if n<=0:continue
+		var sent=s.corps.portion(rest,n)
+		c.mix=s.corps.add(s.corps.sync(c),sent)
+		c.guard+=n
+		rest=s.corps.add(rest,sent,-1)
+		if not s.corps.total(rest):break
+	var dismissed=s.corps.total(rest)
+	if homes and dismissed:homes[0].pop=mini(s.economy.limits(homes[0]).pop,homes[0].pop+dismissed)
+	s.msg("%s队超编 %d 兵，转驻 %d，解甲 %d"%[a.names[0],extra,extra-dismissed,dismissed])
 func civic(s,c):
 	if c.gov not in c.pool or s.heroes[c.gov].injury:return 0
 	return clampi(floori((s.heroes[c.gov].wit-60)/10.),0,5)

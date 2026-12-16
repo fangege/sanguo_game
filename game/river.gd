@@ -70,6 +70,7 @@ func launch(s,a,dest):
 	elif dest not in docks and not water.has_point(dest):
 		s.msg("只能从渡口上岸，请右键岸边的渡口")
 		return false
+	if s.occupied(a,dest,true):s.msg("水路终点已有友军");return false
 	var course=route(a.p,dest)
 	if not course:
 		s.msg("没有连通的河道")

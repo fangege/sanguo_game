@@ -3,6 +3,7 @@ var sites=JSON.parse_string(FileAccess.get_file_as_string("res://data/cities.jso
 var scale=JSON.parse_string(FileAccess.get_file_as_string("res://data/city_rules.json"))
 var rules=JSON.parse_string(FileAccess.get_file_as_string("res://data/rules.json"))
 var funds={}
+var corps=preload("res://game/corps.gd").new()
 func setup(c):
 	c.progress=clampi(int(c.get("progress",0)),0,threshold(c)-1) if c.level<sites[c.id].maxLevel else 0
 	if not c.has("works"):
@@ -32,7 +33,7 @@ func limits(c):
 		z.guard=(5000 if port else 8000)+2000*(c.level-1)
 		z.staff=3+c.level
 		z.slots=2+c.level
-	z.guard=roundi(z.guard*(1.+.2*lv(c,"兵营")))
+	z.guard=mini(10000,roundi(z.guard*(1.+.2*lv(c,"兵营"))))
 	z.coin=roundi(z.coin*p.trade*.01*(1.+.1*lv(c,"市集")))
 	z.crop=roundi(z.crop*p.farm*.01*(1.+.1*lv(c,"农田")))
 	z.store=roundi(z.store*(1.+.25*lv(c,"粮仓")+.01*perk(c,"粮仓")))
@@ -57,7 +58,7 @@ func build(c,b):
 func ship(c):return roundi(450*(1.-.01*perk(c,"造船折扣")-.15*lv(c,"船坞")))
 func devcost(c,k):return roundi(250*(1.-.01*perk(c,{"农业":"垦田折扣","商业":"通商折扣"}.get(k,"无"))))
 func extra(c,k,n):
-	var factor=sites[c.id].horse*.01*(1.-.15*lv(c,"马场")) if k=="骑兵" else 1.
+	var factor=sites[c.id].horse*.01*(1.-.15*lv(c,"马场")) if k in ["骑兵","轻骑兵","重骑兵"] else 1.
 	if k=="水军":factor=sites[c.id].navy*.01
 	return roundi(n*scale.units[k].extra*.001*factor)
 func fee(c,k,n):return extra(c,k,maxi(0,n-c.gear.get(k,0)))
@@ -65,11 +66,13 @@ func take(c,k,n):
 	c.guard-=n
 	if k in c.gear:c.gear[k]=maxi(0,c.gear[k]-n)
 	# The city retains spare equipment when trained soldiers transfer to another branch.
-func ration(a):return ceili(a.men*scale.units[a.kind].food*.001)
+func ration(a):return ceili(a.men*(corps.weight(a,self,"food") if a.has("mix") else scale.units[a.kind].food)*.001)
 func cost(c,k):return roundi(300*(1.-.01*perk(c,"征兵折扣")))+extra(c,k,500)
 func duration(c,k):return maxi(1,int(scale.units[k].drill)-lv(c,"兵营"))
 func block(c,k):
 	if c.drill:return "已有新兵在训"
+	var idx=corps.K.find(k)
+	if idx>=0 and corps.sync(c)[idx]+500>corps.limits(c)[idx]:return "本地"+k+"招募额度不足"
 	if c.guard+500>limits(c).guard:return "驻军余量不足 500"
 	if c.pop<2000 or c.order<25:return "人口不足 2000 或治安低于 25"
 	if funds[c.side]<cost(c,k):return "国库还差 %d 金"%(cost(c,k)-funds[c.side])
@@ -88,14 +91,17 @@ func advance_training(c):
 	if not c.drill:return
 	c.drill.left-=1
 	if c.drill.left<=0:
-		c.guard+=500
 		var k=c.drill.kind
+		var idx=corps.K.find(k)
+		corps.sync(c)[maxi(0,idx)]+=500
+		c.guard+=500
 		if k in c.gear:c.gear[k]+=500
 		c.drill={}
 func discharge(c):
 	var n=mini(500,c.guard)
 	if n<=0:return false
 	c.guard-=n
+	corps.sync(c)
 	c.pop+=mini(maxi(0,limits(c).pop-c.pop),int(n*.8))
 	return true
 func home_for(s,a):
@@ -136,7 +142,7 @@ func ledger(s,c):
 		if a.side!=c.side:continue
 		var base=home_for(s,a)
 		if base and base.p==c.p:
-			field+=ceili(a.men*scale.units[a.kind].pay*.001)
+			field+=ceili(a.men*(corps.weight(a,self,"pay") if a.has("mix") else scale.units[a.kind].pay)*.001)
 			salary+=a.names.size()*int(scale.salary)
 			teams.append(a)
 	return {z=z,stage=stage,coin=coin,crop=crop,mouths=mouths,army=army,pay=pay,salary=salary,field=field,teams=teams,excess=excess,gold=coin-pay-salary-field,food=crop-mouths-army,pol=pol}
@@ -219,12 +225,14 @@ func collect(s,c,book=null):
 	else:
 		c.pop=clampi(c.pop+forecast.growth-forecast.men,0,maxi(l.z.pop,c.pop))
 		c.guard+=forecast.men
+		corps.sync(c)
 	c.progress+=forecast.points
 	if c.progress>=threshold(c) and c.level<sites[c.id].maxLevel:
 		promote(s,c)
 		if c.side==s.player:s.bulletin(c.p,"内政","%s 自然升至 %d 级"%[c.title,c.level])
 	c.guard=maxi(0,c.guard-ceili(c.guard*[0.,0.,.01,.03,.05][l.excess]))
 	if c.side==s.player and (unpaid or shortfall):s.bulletin(c.p,"民生",c.title+(" 缺粮，人口流失" if shortfall else " 欠饷，士气下降"))
+	corps.sync(c)
 	advance_training(c)
 
 func defenders(s,c):
@@ -238,10 +246,10 @@ func line(s,c):
 	var ns=defenders(s,c)
 	var men=mini(c.guard,s.capacity(ns) if ns else 500)
 	var k=s.growth.best(s,ns)
-	var force=s.power(ns,men,c.spirit)*(1.+c.wall*.004)*(1.+perk(c,"城防")*.01)
+	var force=s.power(ns,men,c.spirit)*corps.weight(c,self,"power")*(1.+c.wall*.004)*(1.+perk(c,"城防")*.01)
 	return {names=ns,men=men,plan=k,power=force}
 func army_force(s,a,c=null):
-	var factor=scale.units[a.kind].power
+	var factor=corps.weight(a,self,"power") if a.has("mix") else scale.units[a.kind].power
 	if c and c.type=="port" and a.kind=="水军":factor=1.2
 	return s.power(a.names,a.men,a.morale)*factor
 func odds(force,defense,attackers,defending):
@@ -304,3 +312,8 @@ func assault(s,c,a,plan,manual={}):
 		c.drill={}
 		c.spirit=70
 	return {win=won,own=total,other=before,lost=total-a.men,kill=before-c.guard,foes=names,waves=rounds,wall_loss=wall-c.wall,detail="  /  ".join(notes),reserve=before-first.men}
+
+func train_local(c):
+	for i in ([4,5,2,3,1,6,0] if corps.db.cities[c.id].horses>=2 else [2,3,1,6,0]):
+		if train(c,corps.K[i]):return true
+	return false

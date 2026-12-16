@@ -24,7 +24,8 @@ var transfer=preload("res://game/transfer.gd").new()
 var troops=1000
 var unit_type=0
 var recruit_type=0
-var kinds=["普通步兵","重步兵","骑兵","水军"]
+var kinds=["民兵","盾兵","枪兵","弓箭兵","轻骑兵","重骑兵","投石兵"]
+var layout=preload("res://game/formation_ui.gd").new()
 var mouse=Vector2.ZERO
 var drag=null
 var middle=false
@@ -319,6 +320,7 @@ func _input(e):
 	if e is InputEventMouse:mouse=e.position
 	if e is InputEventMouseMotion:pointer_ready=true
 	if rts:rts.input(self,e);return
+	if layout.mode:layout.input(self,e);return
 	if handle_slider(e):return
 	if turns.active and not sim.event:
 		if e is InputEventKey and e.pressed and not e.echo:
@@ -334,6 +336,7 @@ func _input(e):
 			return
 		if panel=="选国":
 			match e.keycode:
+				KEY_F7:open_field(2)
 				KEY_F8:open_field(true)
 				KEY_1:begin("wei")
 				KEY_2:begin("shu")
@@ -443,6 +446,10 @@ func _input(e):
 func draft_limit():
 	return sim.capacity(draft)
 func action(key):
+	if key in ["集结","分兵","预备兵","将才"]:
+		layout.begin(self,key)
+		return
+	if key=="援军演武":open_field(2);return
 	if key=="演武":open_field(true);return
 	if key.begins_with("排序/"):
 		hud.change_sort(key.get_slice("/",1),key.substr(key.find("/",3)+1))
@@ -492,7 +499,7 @@ func action(key):
 		return
 	if key.begins_with("分类/"):turns.open_agenda(self,int(key.get_slice("/",1)));return
 	if key.begins_with("定位/"):turns.jump(self,int(key.get_slice("/",1)));return
-	if key=="出征":page=0;panel="出征";return
+	if key=="出征":layout.saved=[];page=0;panel="出征";return
 	if key in ["部队列表","本城部队"]:
 		roster_city=city_id if key=="本城部队" else -1
 		page=0
@@ -553,6 +560,7 @@ func action(key):
 		panel="军情"
 		return
 	if key.begins_with("将/"):
+		layout.saved=[]
 		var n=key.substr(2)
 		chosen=n
 		if panel=="出征":
@@ -701,7 +709,8 @@ func action(key):
 		"全军":troops=mini(draft_limit(),c.guard)
 		"兵种":unit_type=(unit_type+1)%kinds.size()
 		"确认出征":
-			var uid=sim.dispatch(c,draft,troops,kinds[unit_type])
+			var pick_mix=layout.saved if layout.saved and sim.corps.total(layout.saved)==troops else []
+			var uid=sim.dispatch(c,draft,troops,kinds[unit_type],pick_mix)
 			if uid>=0:
 				leave_map()
 				selected=[uid]
@@ -739,7 +748,7 @@ func _process(dt):
 		if preview or demo_clock>=.10:
 			demo_clock=0
 			replay()
-	if panel=="" and not sim.event and not sim.state.ends:
+	if panel=="" and not sim.event and not sim.state.ends and not layout.mode:
 		if demo<0:turns.advance(self,dt)
 		if not turns.active and not before_map and not middle and demo<0 and drag==null:
 			var v=Input.get_vector("ui_left","ui_right","ui_up","ui_down")

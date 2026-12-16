@@ -1,5 +1,9 @@
 {
-  "development": {"pointsPerLevel": 18, "volunteersPerLevel": 10, "goldPerLevel": 650},
+  "development": {
+    "pointsPerLevel": 18,
+    "volunteersPerLevel": 10,
+    "goldPerLevel": 650
+  },
   "levels": [
     {
       "pop": 15000,
@@ -84,6 +88,55 @@
       "pay": 17,
       "drill": 2,
       "power": 1.0
+    },
+    "民兵": {
+      "extra": 0,
+      "food": 18,
+      "pay": 8,
+      "drill": 1,
+      "power": 0.72
+    },
+    "盾兵": {
+      "extra": 250,
+      "food": 26,
+      "pay": 15,
+      "drill": 2,
+      "power": 1.12
+    },
+    "枪兵": {
+      "extra": 170,
+      "food": 23,
+      "pay": 14,
+      "drill": 2,
+      "power": 1
+    },
+    "弓箭兵": {
+      "extra": 220,
+      "food": 22,
+      "pay": 15,
+      "drill": 2,
+      "power": 1.04
+    },
+    "轻骑兵": {
+      "extra": 600,
+      "food": 36,
+      "pay": 22,
+      "drill": 3,
+      "power": 1.13
+    },
+    "重骑兵": {
+      "extra": 950,
+      "food": 45,
+      "pay": 29,
+      "drill": 4,
+      "power": 1.37
+    },
+    "投石兵": {
+      "extra": 1100,
+      "food": 42,
+      "pay": 28,
+      "drill": 4,
+      "power": 1.2
     }
   },
   "buildings": {

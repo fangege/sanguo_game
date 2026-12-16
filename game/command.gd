@@ -56,8 +56,8 @@ func pick(pixel,side=-1):
 	var best=INF
 	var found=null
 	for u in model.units:
-		if u.hp<=0 or (side!=-1 and side!=u.side):continue
-		var d=field.screen(u.p,height(u)*.48).distance_to(pixel)
+		if not u.active or (side==0 and u.allied) or u.hp<=0 or (side!=-1 and side!=u.side):continue
+		var d=field.screen(u.p,height(u)*(.48 if u.hero or field.distance>=41 else .23)).distance_to(pixel)
 		if d<best and d<clampf(970./field.distance,16,55)*(1.32 if u.hero else 1.):
 			best=d
 			found=u
@@ -71,9 +71,9 @@ func focus():
 	field.position_cam()
 func hero():
 	for u in selection:
-		if u.hero and u.hp>0 and u.skill<=0 and u.mana>=35:return u
+		if not u.allied and u.hero and u.hp>0 and u.skill<=0 and u.mana>=35:return u
 	for u in selection:
-		if u.hero and u.hp>0:return u
+		if not u.allied and u.hero and u.hp>0:return u
 	return null
 func give(where,enemy,shift):
 	var mode="attack" if pending=="进攻" else "patrol" if pending=="巡逻" else "move"
@@ -110,10 +110,15 @@ func action(g,k):
 		"居中":focus()
 		"鼓舞":model.inspire(hero())
 		_:
-			if k.begins_with("组/"):
+			if k.begins_with("类/"):
+				var branch=int(k.substr(2))
+				selection=model.own().filter(func(u):return u.branch==branch)
+			elif k.begins_with("组/"):
 				recall(int(k.substr(2)))
 			elif k.begins_with("将/"):
-				selection=[model.units[int(k.substr(2))]]
+				var picked=model.units[int(k.substr(2))]
+				if picked.allied or picked.side or not picked.active or picked.hp<=0:return
+				selection=[picked]
 				focus()
 			elif k.begins_with("兵/"):
 				var role=int(k.substr(2))
@@ -144,7 +149,7 @@ func key(g,e):
 		else:recall(j)
 		return
 	if k>=KEY_F1 and k<=KEY_F3:
-		var officers=model.units.filter(func(u):return u.hero!="" and not u.side)
+		var officers=model.units.filter(func(u):return u.hero!="" and not u.side and not u.allied)
 		if officers.size()>k-KEY_F1 and officers[k-KEY_F1].hp>0:action(g,"将/"+str(officers[k-KEY_F1].id))
 		return
 	var keys={KEY_T:"变速",KEY_R:"巡逻",KEY_A:"进攻",KEY_S:"停止",KEY_H:"坚守",KEY_Q:"鼓舞",KEY_M:"移动",KEY_TAB:"全军",KEY_P:"暂停",KEY_ENTER:"暂停",KEY_SPACE:"居中",KEY_ESCAPE:"撤出"}
@@ -201,7 +206,7 @@ func input(g,e):
 	elif left:
 		var u=pick(pointer,0)
 		if u and (e.double_click or e.ctrl_pressed):
-			selection=model.own().filter(func(v):return v.role==u.role and Rect2(0,54,1440,587).has_point(field.screen(v.p)))
+			selection=model.own().filter(func(v):return v.branch==u.branch and Rect2(0,54,1440,587).has_point(field.screen(v.p)))
 		else:drag=pointer
 func advance(g,dt):
 	if marker:
@@ -233,10 +238,10 @@ func ring(h,p,r,c,w=2.):
 func map_dot(v):return MINI.position+MINI.size*((v/model.LIMIT).clamp(-Vector2.ONE,Vector2.ONE)+Vector2.ONE)*.5
 func draw(h):
 	for u in model.units:
-		if u.hp<=0:continue
-		var c=TEAL if not u.side else FIRE
+		if not u.active or u.hp<=0:continue
+		var c=Color("64adff") if u.allied else TEAL if not u.side else FIRE
 		var sel=u in selection
-		var pos=field.screen(u.p,height(u))
+		var pos=field.screen(u.p,height(u) if u.hero or field.distance>=41 else height(u)*.55)
 		if sel or u==hover or u.hero:ring(h,u.p,u.radius+.23,h.gold if hover==u else c,2.2 if sel else 1.)
 		if sel and u.mode in ["move","attack","focus","patrol"] and (paused or selection.size()<6):
 			var dest=model.units[u.focus].p if u.mode=="focus" else u.goal
@@ -246,6 +251,8 @@ func draw(h):
 		var x=pos.x-width*.5
 		h.draw_rect(Rect2(x-1,pos.y-2,width+2,7),Color("101c22de"))
 		h.draw_rect(Rect2(x,pos.y-1,width*u.hp/u.cap,4),h.white if u.flash>0 else c)
+		if u==hover:
+			h.center(pos.x,pos.y-48,("援军 · " if u.allied else "")+(u.hero if u.hero else h.s.corps.K[u.branch]+"  %d人"%ceili(u.count*u.hp/u.cap)),16,h.gold)
 		if u.hero:
 			h.draw_rect(Rect2(x,pos.y+4,width*u.mana/100.,3),Color("7caaf9"))
 			h.box(x-3,pos.y-24,width+6,21,h.ink,c)
@@ -259,6 +266,7 @@ func draw(h):
 		var k=1.-m[2]/m[3]
 		var dest=model.units[m[1]].p
 		var pos=field.screen(m[0].lerp(dest,k),1.35+6*k*(1.-k))
+		if m[5]:h.draw_circle(pos,5.,h.coral)
 		h.draw_line(pos,pos+(field.screen(m[0])-field.screen(dest)).normalized()*11,h.gold,2,true)
 	for pulse in model.pulses:ring(h,pulse[0],9*(1.-pulse[2]/.85),Color(h.gold,pulse[2]),4.)
 	if marker:ring(h,marker[0],marker[1]*1.7+.3,TEAL if marker[2]=="move" else FIRE,3.)
@@ -268,7 +276,7 @@ func draw(h):
 		h.draw_rect(rect,TEAL,false,1.5)
 	h.plate(0,0,1440,54)
 	h.title(26,11,model.arena,21)
-	h.center(490,13,"我军 %d / %d"%[model.alive[0],model.totals[0]],18,TEAL)
+	h.center(481,13,"直属 %d   友援 %d   后备 %d"%[model.own().size(),model.present[0]-model.own().size(),model.reserves[0].size()],16,TEAL)
 	var left=maxi(0,240-int(model.elapsed))
 	h.center(720,10,"剩余  %02d : %02d"%[floori(left/60.),left%60],20,h.gold)
 	h.center(940,13,"敌军 %d / %d"%[model.alive[1],model.totals[1]],18,FIRE)
@@ -285,16 +293,20 @@ func draw(h):
 	h.plate(0,641,1440,169)
 	h.box(19,657,196,135,Color("34443c"))
 	for u in model.units:
-		if u.hp>0:h.draw_circle(map_dot(u.p),3.7 if u.hero else 2.,FIRE if u.side else TEAL)
+		if u.active and u.hp>0:h.draw_circle(map_dot(u.p),3.7 if u.hero else 2.,FIRE if u.side else Color("64adff") if u.allied else TEAL)
 	h.draw_rect(Rect2(map_dot(field.ground(Vector2(0,54))),Vector2.ZERO).expand(map_dot(field.ground(Vector2(1440,641)))),h.white,false,1.)
 	h.title(240,653,"已选 %d 人"%selection.size(),19)
-	for j in 4:
-		var n=selection.filter(func(v):return v.role==j).size()
-		h.button(240+j*90,697,83,model.LABEL[j]+" "+str(n),"兵/"+str(j),h.jade if n else h.pale)
-		h.explain(Rect2(240+j*90,697,83,38),"选择全部"+model.LABEL[j])
+	for j in 8:
+		var branch=j if j<7 else -1
+		var n=selection.filter(func(v):return v.branch==branch).size()
+		var label=h.s.corps.K[j] if j<7 else "主将"
+		var x=240+(j%4)*90
+		var y=689+floori(j/4.)*35
+		h.button(x,y,85,label+" "+str(n),"类/"+str(branch),h.jade if n else h.pale,true,32)
+		h.explain(Rect2(x,y,85,32),"选择直属"+label)
 	if selection.size()==1:
 		var u=selection[0]
-		h.text(377,658,"%s   生命 %d / %d"%[u.hero if u.hero else model.LABEL[u.role],ceili(u.hp),ceili(u.cap)],16,h.gold)
+		h.text(377,658,"%s   生命 %d / %d"%[u.hero if u.hero else h.s.corps.K[u.branch],ceili(u.hp),ceili(u.cap)],16,h.gold)
 	elif selection:
 		var total=0.
 		var health=0.
@@ -306,7 +318,7 @@ func draw(h):
 		h.draw_rect(Rect2(482,667,97*health/total,5),TEAL)
 	var slot=0
 	for u in model.units:
-		if not u.hero or u.side:continue
+		if not u.hero or u.side or u.allied:continue
 		var x=620+slot*108
 		h.portrait(u.hero,x,660,64)
 		h.center(x+32,728,"F%d  %s"%[slot+1,u.hero],14,h.gold if u in selection else h.mist)
@@ -338,7 +350,7 @@ func draw(h):
 		if state=="done":
 			var r=model.result
 			h.center(720,288,"大捷" if r.win else "撤军" if r.withdraw else "战败",32,h.gold)
-			h.center(720,354,"我军损失 %d 兵      敌军损失 %d 兵"%[r.lost,r.kill],19)
+			h.center(720,354,"我方主力损 %d 兵      敌方主力损 %d 兵"%[r.lost,r.kill],19)
 			h.button(570,418,300,"返回主菜单" if trial else "查看战报","收兵",h.jade,true,49)
 		else:
 			h.center(720,298,"结束演武？" if trial else "确认撤军？",28,h.gold)

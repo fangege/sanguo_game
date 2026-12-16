@@ -44,7 +44,7 @@ func verify(g):
 	key(g,KEY_ESCAPE)
 	key(g,KEY_ENTER)
 	for i in 20:g.turns.advance(g,.2)
-	assert(c.guard==1000+recruits and c.drill.left==1 and c.pop<prev and c.work=="征兵" and s.economy.funds[c.side]>=250 and c.food>=800)
+	assert(c.guard==1000+recruits and c.drill.left==s.economy.duration(c,c.drill.kind) and c.pop<prev and c.work=="征兵" and s.economy.funds[c.side]>=250 and c.food>=800)
 	var original=c.guard
 	s.economy.funds[c.side]=549
 	s.economy.govern(s,c)

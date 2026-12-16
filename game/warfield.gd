@@ -66,18 +66,20 @@ func start(b):
 		town.position.x=42*wall_side
 		town.rotation.y=-PI/2*wall_side
 		town.scale=Vector3.ONE*1.85
-	for u in b.units:spawn(u)
+	bodies.resize(b.units.size())
 	refresh()
 func piece(parent,m):
 	var n=MeshInstance3D.new()
 	n.mesh=m
 	parent.add_child(n)
 	return n
-func kit(role,side):
-	var key=role+10*side
+func kit(role,side,branch):
+	var key=branch+10*side
 	if cache.has(key):return cache[key]
 	var cloth="137e9d" if not side else "c3442b"
+	if side==2:cloth="335bcc"
 	var iron="374350" if not side else "593937"
+	if branch==0:iron="936b39"
 	var gold="e3b764"
 	var q=Form.new()
 	q.loft([[.54,.35,.26],[.86,.24,.18],[1.22,.33,.23],[1.33,.16,.15]],cloth,12)
@@ -90,15 +92,20 @@ func kit(role,side):
 	for d in [-1,1]:
 		q.bar(Vector3(d*.28,1.26,0),Vector3(d*.36,.99,.14),.126,cloth,.093)
 		q.bar(Vector3(d*.36,.99,.14),Vector3(d*.27,1.05,.4),.088,"85462d",.07)
-	if role==0:
+	if branch==1:
 		q.bar(Vector3(.3,1,.37),Vector3(.3,1,.457),.38,iron)
 		q.bar(Vector3(.3,1,.46),Vector3(.3,1,.47),.305,cloth)
 		q.bar(Vector3(.3,1,.47),Vector3(.3,1,.55),.102,gold)
+	elif branch==6:
+		q.block(Vector3(0,.54,.62),Vector3(1.25,.36,.84),"64442a")
+		for sign_x in [-1,1]:
+			q.bar(Vector3(sign_x*.54,.41,.63),Vector3(sign_x*.71,.41,.63),.38,"322626")
+		q.loft([[.73,.28,.28,.64],[.94,.33,.33,.64],[1.18,.16,.16,.64]],"817668",9)
 	elif role==1:
 		for d in [-1,1]:
 			q.bar(Vector3(-.25,1.08,.49),Vector3(-.25,1.08+.57*d,.23),.038,gold)
 		q.bar(Vector3(-.25,.51,.23),Vector3(-.25,1.65,.23),.01,"f4e3bf")
-	if role!=1:
+	if role!=1 and branch!=0:
 		q.bar(Vector3(-.27,.41,.13),Vector3(-.27,2.1,.79),.032,"8d6040")
 		q.bar(Vector3(-.27,2.1,.79),Vector3(-.27,2.43,.92),.081,"e0dfd0",.002)
 	var torso=q.mesh()
@@ -116,6 +123,9 @@ func kit(role,side):
 		for d in [-1,1]:q.bar(Vector3(d*.105,.78,.9),Vector3(d*.14,1.05,.89),.061,iron,.01)
 		q.bar(Vector3(0,.18,-.78),Vector3(0,-.75,-1.25),.112,"35241f",.055)
 		q.block(Vector3(0,.195,0),Vector3(.74,.37,.93),cloth)
+		if branch==5:
+			q.loft([[-.2,.43,.86],[.19,.416,.87],[.32,.37,.64]],iron)
+			q.loft([[.52,.25,.32,.91],[.83,.212,.29,.92]],gold)
 	cache[key]=[torso,leg,q.mesh() if role==2 else null]
 	return cache[key]
 func spawn(u):
@@ -126,9 +136,9 @@ func spawn(u):
 		root.add_child(rider)
 		rider.build(u.hero,battle.factions[u.side],true)
 		rider.scale=Vector3.ONE*.78
-		bodies.append([root,rider,[]])
+		bodies[u.id]=[root,rider,[]]
 		return
-	var set_=kit(u.role,u.side)
+	var set_=kit(u.role,2 if u.allied else u.side,u.branch)
 	var torso=piece(root,set_[0])
 	var legs=[]
 	if u.role==2:
@@ -140,12 +150,39 @@ func spawn(u):
 		leg.position=Vector3((1 if i%2 else -1)*(.205 if u.role==2 else .142),.96 if u.role==2 else .698,(.56 if i<2 else -.56) if u.role==2 else 0.)
 		if u.role==2:leg.scale.y=1.37
 		legs.append(leg)
-	bodies.append([root,torso,legs])
+	var crowd=MultiMeshInstance3D.new()
+	var key="crowd%d-%d"%[u.branch,2 if u.allied else u.side]
+	if not cache.has(key):
+		var model=Form.new()
+		for n in root.find_children("*","MeshInstance3D",true,false):
+			var t=root.global_transform.affine_inverse()*n.global_transform
+			if n==torso and u.role==2:t.origin.y=.65
+			elif n.get_parent()==torso and u.role==2:t.origin.y+=.65
+			var a=n.mesh.surface_get_arrays(0)
+			var start=model.vertices.size()
+			for j in a[0].size():
+				model.vertices.append(t*a[0][j])
+				model.normals.append((t.basis*a[1][j]).normalized())
+				model.colors.append(a[3][j])
+			for ix in a[Mesh.ARRAY_INDEX]:model.indices.append(start+ix)
+		cache[key]=model.mesh()
+	var mm=MultiMesh.new()
+	mm.transform_format=MultiMesh.TRANSFORM_3D
+	mm.mesh=cache[key]
+	mm.instance_count=8
+	for i in 8:
+		var j=i if i<4 else i+1
+		mm.set_instance_transform(i,Transform3D(Basis.IDENTITY,Vector3((j%3-1)*1.1,0,(floori(j/3.)-1)*(2.68 if u.role==2 else 1.24))))
+	crowd.multimesh=mm
+	root.add_child(crowd)
+	bodies[u.id]=[root,torso,legs,crowd]
 func refresh():
 	for u in battle.units:
+		if not u.active:continue
+		if not bodies[u.id]:spawn(u)
 		var set_=bodies[u.id]
 		var root=set_[0]
-		root.visible=u.fallen<1.6
+		root.visible=u.active and u.fallen<1.6
 		if not root.visible:continue
 		root.position=pt(u.p,-maxf(0,u.fallen-1.)*.75)
 		root.rotation=Vector3(0,atan2(u.face.x,u.face.y),minf(1.53,u.fallen*3.6))
@@ -155,6 +192,10 @@ func refresh():
 			set_[1].rotation.x=strike*.19
 		else:
 			var f=sin(u.stride) if u.moving else 0.
+			var level=8 if distance<27. else 4 if distance<41. else 0
+			set_[3].multimesh.visible_instance_count=mini(level,ceili(u.count*u.hp/u.cap*.09)-1) if u.hp>0 else 0
+			set_[3].position.y=.045*absf(f)
+			root.scale=Vector3.ONE*(.32 if level and u.role==2 else .41 if level else .86)
 			set_[1].position.y=(.65 if u.role==2 else 0.)+.064*absf(f)
 			set_[1].rotation.x=.17*strike
 			for i in set_[2].size():set_[2][i].rotation.x=f*(.54 if i in [0,3] else -.54)
