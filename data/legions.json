@@ -12,1038 +12,520 @@
   "cd": {
    "name": "成都",
    "iron": 2,
-   "horses": 0,
-   "limits": [
-    10000,
-    4000,
-    4500,
-    5500,
-    0,
-    0,
-    1500
-   ]
+   "horses": 1,
+   "wood": 4,
+   "population": 350000
   },
   "zt": {
    "name": "梓潼",
    "iron": 1,
    "horses": 0,
-   "limits": [
-    10000,
-    4000,
-    4500,
-    5500,
-    0,
-    0,
-    1500
-   ]
+   "wood": 3,
+   "population": 100000
   },
   "hz": {
    "name": "汉中",
-   "iron": 1,
-   "horses": 1,
-   "limits": [
-    10000,
-    5000,
-    5000,
-    5000,
-    1500,
-    500,
-    1000
-   ]
+   "iron": 4,
+   "horses": 2,
+   "wood": 3,
+   "population": 160000
   },
   "jm": {
    "name": "剑门关",
-   "iron": 1,
+   "iron": 0,
    "horses": 0,
-   "limits": [
-    10000,
-    4000,
-    4500,
-    5500,
-    0,
-    0,
-    1500
-   ]
+   "wood": 0,
+   "population": 90000
   },
   "jz": {
    "name": "江州",
    "iron": 1,
    "horses": 0,
-   "limits": [
-    10000,
-    4000,
-    4500,
-    5500,
-    0,
-    0,
-    1500
-   ]
+   "wood": 5,
+   "population": 160000
   },
   "yf": {
    "name": "鱼复",
    "iron": 1,
    "horses": 0,
-   "limits": [
-    10000,
-    4000,
-    4500,
-    5500,
-    0,
-    0,
-    1500
-   ]
+   "wood": 3,
+   "population": 100000
   },
   "yp": {
    "name": "鱼复港",
-   "iron": 1,
+   "iron": 0,
    "horses": 0,
-   "limits": [
-    10000,
-    4000,
-    4500,
-    5500,
-    0,
-    0,
-    1500
-   ]
+   "wood": 0,
+   "population": 90000
   },
   "jl": {
    "name": "江陵",
-   "iron": 1,
-   "horses": 0,
-   "limits": [
-    10000,
-    4000,
-    4500,
-    5500,
-    0,
-    0,
-    1500
-   ]
+   "iron": 2,
+   "horses": 1,
+   "wood": 4,
+   "population": 300000
   },
   "jp": {
    "name": "江陵港",
-   "iron": 1,
+   "iron": 0,
    "horses": 0,
-   "limits": [
-    10000,
-    4000,
-    4500,
-    5500,
-    0,
-    0,
-    1500
-   ]
+   "wood": 0,
+   "population": 90000
   },
   "nz": {
    "name": "南中",
    "iron": 0,
    "horses": 0,
-   "limits": [
-    10000,
-    0,
-    0,
-    6000,
-    0,
-    0,
-    0
-   ]
+   "wood": 4,
+   "population": 100000
   },
   "ja": {
    "name": "犍为",
    "iron": 1,
    "horses": 0,
-   "limits": [
-    10000,
-    4000,
-    4500,
-    5500,
-    0,
-    0,
-    1500
-   ]
+   "wood": 3,
+   "population": 100000
   },
   "xy": {
    "name": "襄阳",
    "iron": 2,
    "horses": 1,
-   "limits": [
-    10000,
-    5000,
-    5000,
-    5000,
-    1500,
-    500,
-    3000
-   ]
+   "wood": 3,
+   "population": 240000
   },
   "wc": {
    "name": "宛城",
-   "iron": 2,
+   "iron": 4,
    "horses": 1,
-   "limits": [
-    10000,
-    5000,
-    5000,
-    5000,
-    1500,
-    500,
-    3000
-   ]
+   "wood": 2,
+   "population": 160000
   },
   "xn": {
    "name": "夏口",
    "iron": 1,
    "horses": 0,
-   "limits": [
-    10000,
-    4000,
-    4500,
-    5500,
-    0,
-    0,
-    1500
-   ]
+   "wood": 3,
+   "population": 160000
   },
   "xk": {
    "name": "夏口港",
-   "iron": 1,
+   "iron": 0,
    "horses": 0,
-   "limits": [
-    10000,
-    4000,
-    4500,
-    5500,
-    0,
-    0,
-    1500
-   ]
+   "wood": 0,
+   "population": 90000
   },
   "hf": {
    "name": "合肥",
    "iron": 1,
    "horses": 1,
-   "limits": [
-    10000,
-    5000,
-    5000,
-    5000,
-    1500,
-    500,
-    1000
-   ]
+   "wood": 3,
+   "population": 160000
   },
   "lj": {
    "name": "庐江",
    "iron": 1,
    "horses": 1,
-   "limits": [
-    10000,
-    5000,
-    5000,
-    5000,
-    1500,
-    500,
-    1000
-   ]
+   "wood": 3,
+   "population": 160000
   },
   "ljp": {
    "name": "庐江港",
-   "iron": 1,
-   "horses": 1,
-   "limits": [
-    10000,
-    5000,
-    5000,
-    5000,
-    1500,
-    500,
-    1000
-   ]
+   "iron": 0,
+   "horses": 0,
+   "wood": 0,
+   "population": 90000
   },
   "sc": {
    "name": "寿春",
    "iron": 1,
    "horses": 1,
-   "limits": [
-    10000,
-    5000,
-    5000,
-    5000,
-    1500,
-    500,
-    1000
-   ]
+   "wood": 2,
+   "population": 240000
   },
   "gl": {
    "name": "广陵",
    "iron": 1,
    "horses": 1,
-   "limits": [
-    10000,
-    5000,
-    5000,
-    5000,
-    1500,
-    500,
-    1000
-   ]
+   "wood": 3,
+   "population": 160000
   },
   "cs": {
    "name": "长沙",
    "iron": 1,
    "horses": 0,
-   "limits": [
-    10000,
-    4000,
-    4500,
-    5500,
-    0,
-    0,
-    1500
-   ]
+   "wood": 3,
+   "population": 160000
   },
   "wl": {
    "name": "武陵",
    "iron": 1,
    "horses": 0,
-   "limits": [
-    10000,
-    4000,
-    4500,
-    5500,
-    0,
-    0,
-    1500
-   ]
+   "wood": 5,
+   "population": 160000
   },
   "ly": {
    "name": "零陵",
    "iron": 0,
    "horses": 0,
-   "limits": [
-    10000,
-    0,
-    0,
-    6000,
-    0,
-    0,
-    0
-   ]
+   "wood": 4,
+   "population": 100000
   },
   "gy": {
    "name": "桂阳",
    "iron": 1,
    "horses": 0,
-   "limits": [
-    10000,
-    4000,
-    4500,
-    5500,
-    0,
-    0,
-    1500
-   ]
+   "wood": 4,
+   "population": 100000
   },
   "cc": {
    "name": "柴桑",
    "iron": 1,
    "horses": 0,
-   "limits": [
-    10000,
-    4000,
-    4500,
-    5500,
-    0,
-    0,
-    1500
-   ]
+   "wood": 3,
+   "population": 160000
   },
   "ccp": {
    "name": "柴桑港",
-   "iron": 1,
+   "iron": 0,
    "horses": 0,
-   "limits": [
-    10000,
-    4000,
-    4500,
-    5500,
-    0,
-    0,
-    1500
-   ]
+   "wood": 0,
+   "population": 90000
   },
   "yz": {
    "name": "豫章",
    "iron": 1,
    "horses": 0,
-   "limits": [
-    10000,
-    4000,
-    4500,
-    5500,
-    0,
-    0,
-    1500
-   ]
+   "wood": 4,
+   "population": 160000
   },
   "jy": {
    "name": "建业",
    "iron": 2,
    "horses": 0,
-   "limits": [
-    10000,
-    4000,
-    4500,
-    5500,
-    0,
-    0,
-    1500
-   ]
+   "wood": 4,
+   "population": 350000
   },
   "jyp": {
    "name": "建业港",
-   "iron": 1,
+   "iron": 0,
    "horses": 0,
-   "limits": [
-    10000,
-    4000,
-    4500,
-    5500,
-    0,
-    0,
-    1500
-   ]
+   "wood": 0,
+   "population": 90000
   },
   "wj": {
    "name": "吴郡",
    "iron": 1,
    "horses": 0,
-   "limits": [
-    10000,
-    4000,
-    4500,
-    5500,
-    0,
-    0,
-    1500
-   ]
+   "wood": 3,
+   "population": 240000
   },
   "wjp": {
    "name": "吴港",
-   "iron": 1,
+   "iron": 0,
    "horses": 0,
-   "limits": [
-    10000,
-    4000,
-    4500,
-    5500,
-    0,
-    0,
-    1500
-   ]
+   "wood": 0,
+   "population": 90000
   },
   "kj": {
    "name": "会稽",
    "iron": 0,
    "horses": 0,
-   "limits": [
-    10000,
-    0,
-    0,
-    6000,
-    0,
-    0,
-    0
-   ]
+   "wood": 3,
+   "population": 160000
   },
   "dy": {
    "name": "丹阳",
    "iron": 1,
    "horses": 0,
-   "limits": [
-    10000,
-    4000,
-    4500,
-    5500,
-    0,
-    0,
-    1500
-   ]
+   "wood": 3,
+   "population": 160000
   },
   "n0": {
    "name": "武威",
    "iron": 2,
-   "horses": 3,
-   "limits": [
-    10000,
-    2000,
-    2500,
-    2500,
-    7500,
-    4000,
-    500
-   ]
+   "horses": 5,
+   "wood": 0,
+   "population": 100000
   },
   "n1": {
    "name": "张掖",
    "iron": 1,
-   "horses": 3,
-   "limits": [
-    10000,
-    2000,
-    2500,
-    2500,
-    7500,
-    4000,
-    500
-   ]
+   "horses": 5,
+   "wood": 0,
+   "population": 80000
   },
   "n2": {
    "name": "酒泉",
    "iron": 1,
-   "horses": 3,
-   "limits": [
-    10000,
-    2000,
-    2500,
-    2500,
-    7500,
-    4000,
-    500
-   ]
+   "horses": 5,
+   "wood": 1,
+   "population": 100000
   },
   "n3": {
    "name": "金城",
    "iron": 1,
-   "horses": 3,
-   "limits": [
-    10000,
-    2000,
-    2500,
-    2500,
-    7500,
-    4000,
-    500
-   ]
+   "horses": 5,
+   "wood": 1,
+   "population": 160000
   },
   "n4": {
    "name": "天水",
    "iron": 1,
-   "horses": 3,
-   "limits": [
-    10000,
-    2000,
-    2500,
-    2500,
-    7500,
-    4000,
-    500
-   ]
+   "horses": 5,
+   "wood": 1,
+   "population": 160000
   },
   "n5": {
    "name": "长安",
-   "iron": 2,
+   "iron": 3,
    "horses": 2,
-   "limits": [
-    10000,
-    4500,
-    4000,
-    3500,
-    4000,
-    2500,
-    2000
-   ]
+   "wood": 2,
+   "population": 400000
   },
   "n6": {
    "name": "安定",
    "iron": 1,
-   "horses": 3,
-   "limits": [
-    10000,
-    2000,
-    2500,
-    2500,
-    7500,
-    4000,
-    500
-   ]
+   "horses": 5,
+   "wood": 1,
+   "population": 160000
   },
   "n7": {
    "name": "洛阳",
-   "iron": 2,
+   "iron": 3,
    "horses": 1,
-   "limits": [
-    10000,
-    5000,
-    5000,
-    5000,
-    1500,
-    500,
-    3000
-   ]
+   "wood": 2,
+   "population": 500000
   },
   "n8": {
    "name": "许昌",
    "iron": 2,
    "horses": 1,
-   "limits": [
-    10000,
-    5000,
-    5000,
-    5000,
-    1500,
-    500,
-    3000
-   ]
+   "wood": 2,
+   "population": 300000
   },
   "n9": {
    "name": "汝南",
    "iron": 2,
    "horses": 1,
-   "limits": [
-    10000,
-    5000,
-    5000,
-    5000,
-    1500,
-    500,
-    3000
-   ]
+   "wood": 3,
+   "population": 160000
   },
   "n10": {
    "name": "陈留",
    "iron": 2,
    "horses": 1,
-   "limits": [
-    10000,
-    5000,
-    5000,
-    5000,
-    1500,
-    500,
-    3000
-   ]
+   "wood": 2,
+   "population": 160000
   },
   "n11": {
    "name": "濮阳",
    "iron": 2,
    "horses": 1,
-   "limits": [
-    10000,
-    5000,
-    5000,
-    5000,
-    1500,
-    500,
-    3000
-   ]
+   "wood": 2,
+   "population": 160000
   },
   "n12": {
    "name": "下邳",
    "iron": 2,
    "horses": 1,
-   "limits": [
-    10000,
-    5000,
-    5000,
-    5000,
-    1500,
-    500,
-    3000
-   ]
+   "wood": 2,
+   "population": 160000
   },
   "n13": {
    "name": "北海",
    "iron": 2,
    "horses": 1,
-   "limits": [
-    10000,
-    5000,
-    5000,
-    5000,
-    1500,
-    500,
-    3000
-   ]
+   "wood": 2,
+   "population": 160000
   },
   "n14": {
    "name": "邺",
    "iron": 2,
    "horses": 2,
-   "limits": [
-    10000,
-    4500,
-    4000,
-    3500,
-    4000,
-    2500,
-    2000
-   ]
+   "wood": 2,
+   "population": 350000
   },
   "n15": {
    "name": "晋阳",
-   "iron": 2,
-   "horses": 2,
-   "limits": [
-    10000,
-    4500,
-    4000,
-    3500,
-    4000,
-    2500,
-    2000
-   ]
+   "iron": 5,
+   "horses": 4,
+   "wood": 1,
+   "population": 160000
   },
   "n16": {
    "name": "上党",
-   "iron": 2,
+   "iron": 5,
    "horses": 2,
-   "limits": [
-    10000,
-    4500,
-    4000,
-    3500,
-    4000,
-    2500,
-    2000
-   ]
+   "wood": 1,
+   "population": 160000
   },
   "n17": {
    "name": "北平",
    "iron": 1,
-   "horses": 3,
-   "limits": [
-    10000,
-    2000,
-    2500,
-    2500,
-    7500,
-    4000,
-    500
-   ]
+   "horses": 5,
+   "wood": 1,
+   "population": 160000
   },
   "n18": {
    "name": "蓟",
    "iron": 1,
-   "horses": 3,
-   "limits": [
-    10000,
-    2000,
-    2500,
-    2500,
-    7500,
-    4000,
-    500
-   ]
+   "horses": 5,
+   "wood": 1,
+   "population": 240000
   },
   "n19": {
    "name": "南皮",
    "iron": 2,
    "horses": 2,
-   "limits": [
-    10000,
-    4500,
-    4000,
-    3500,
-    4000,
-    2500,
-    2000
-   ]
+   "wood": 2,
+   "population": 160000
   },
   "n20": {
    "name": "襄平",
    "iron": 1,
-   "horses": 3,
-   "limits": [
-    10000,
-    2000,
-    2500,
-    2500,
-    7500,
-    4000,
-    500
-   ]
+   "horses": 5,
+   "wood": 2,
+   "population": 120000
   },
   "n21": {
    "name": "辽西",
    "iron": 1,
-   "horses": 3,
-   "limits": [
-    10000,
-    2000,
-    2500,
-    2500,
-    7500,
-    4000,
-    500
-   ]
+   "horses": 5,
+   "wood": 2,
+   "population": 90000
   },
   "n22": {
    "name": "代郡",
    "iron": 1,
-   "horses": 3,
-   "limits": [
-    10000,
-    2000,
-    2500,
-    2500,
-    7500,
-    4000,
-    500
-   ]
+   "horses": 5,
+   "wood": 1,
+   "population": 160000
   },
   "n23": {
    "name": "云南",
    "iron": 0,
    "horses": 0,
-   "limits": [
-    10000,
-    0,
-    0,
-    6000,
-    0,
-    0,
-    0
-   ]
+   "wood": 4,
+   "population": 160000
   },
   "n24": {
    "name": "永昌",
-   "iron": 0,
+   "iron": 3,
    "horses": 0,
-   "limits": [
-    10000,
-    0,
-    0,
-    6000,
-    0,
-    0,
-    0
-   ]
+   "wood": 5,
+   "population": 160000
   },
   "n25": {
    "name": "建宁",
    "iron": 0,
    "horses": 0,
-   "limits": [
-    10000,
-    0,
-    0,
-    6000,
-    0,
-    0,
-    0
-   ]
+   "wood": 4,
+   "population": 100000
   },
   "n26": {
    "name": "交趾",
    "iron": 1,
    "horses": 0,
-   "limits": [
-    10000,
-    4000,
-    4500,
-    5500,
-    0,
-    0,
-    1500
-   ]
+   "wood": 5,
+   "population": 160000
   },
   "n27": {
    "name": "苍梧",
    "iron": 0,
    "horses": 0,
-   "limits": [
-    10000,
-    0,
-    0,
-    6000,
-    0,
-    0,
-    0
-   ]
+   "wood": 4,
+   "population": 160000
   },
   "n28": {
    "name": "南海",
    "iron": 0,
    "horses": 0,
-   "limits": [
-    10000,
-    0,
-    0,
-    6000,
-    0,
-    0,
-    0
-   ]
+   "wood": 4,
+   "population": 240000
   },
   "n29": {
    "name": "建安",
-   "iron": 0,
+   "iron": 1,
    "horses": 0,
-   "limits": [
-    10000,
-    0,
-    0,
-    6000,
-    0,
-    0,
-    0
-   ]
+   "wood": 5,
+   "population": 160000
   },
   "n30": {
    "name": "临海",
    "iron": 0,
    "horses": 0,
-   "limits": [
-    10000,
-    0,
-    0,
-    6000,
-    0,
-    0,
-    0
-   ]
+   "wood": 3,
+   "population": 100000
   },
   "n31": {
    "name": "桂林",
    "iron": 0,
    "horses": 0,
-   "limits": [
-    10000,
-    0,
-    0,
-    6000,
-    0,
-    0,
-    0
-   ]
+   "wood": 4,
+   "population": 160000
   },
   "n32": {
    "name": "陇西",
    "iron": 1,
-   "horses": 3,
-   "limits": [
-    10000,
-    2000,
-    2500,
-    2500,
-    7500,
-    4000,
-    500
-   ]
+   "horses": 5,
+   "wood": 1,
+   "population": 160000
   },
   "tg": {
    "name": "潼关",
-   "iron": 2,
-   "horses": 2,
-   "limits": [
-    10000,
-    4500,
-    4000,
-    3500,
-    4000,
-    2500,
-    2000
-   ]
+   "iron": 0,
+   "horses": 0,
+   "wood": 0,
+   "population": 90000
   },
   "hl": {
    "name": "虎牢关",
-   "iron": 2,
-   "horses": 1,
-   "limits": [
-    10000,
-    5000,
-    5000,
-    5000,
-    1500,
-    500,
-    3000
-   ]
+   "iron": 0,
+   "horses": 0,
+   "wood": 0,
+   "population": 90000
   },
   "yg": {
    "name": "阳平关",
-   "iron": 1,
+   "iron": 0,
    "horses": 0,
-   "limits": [
-    10000,
-    4000,
-    4500,
-    5500,
-    0,
-    0,
-    1500
-   ]
+   "wood": 0,
+   "population": 90000
   },
   "sg": {
    "name": "临渝关",
-   "iron": 1,
-   "horses": 3,
-   "limits": [
-    10000,
-    2000,
-    2500,
-    2500,
-    7500,
-    4000,
-    500
-   ]
+   "iron": 0,
+   "horses": 0,
+   "wood": 0,
+   "population": 90000
   },
   "ng": {
    "name": "南岭关",
    "iron": 0,
    "horses": 0,
-   "limits": [
-    10000,
-    0,
-    0,
-    6000,
-    0,
-    0,
-    0
-   ]
+   "wood": 0,
+   "population": 90000
   },
   "mp": {
    "name": "孟津港",
-   "iron": 2,
-   "horses": 1,
-   "limits": [
-    10000,
-    5000,
-    5000,
-    5000,
-    1500,
-    500,
-    3000
-   ]
+   "iron": 0,
+   "horses": 0,
+   "wood": 0,
+   "population": 90000
   },
   "bp": {
    "name": "白马港",
-   "iron": 2,
-   "horses": 1,
-   "limits": [
-    10000,
-    5000,
-    5000,
-    5000,
-    1500,
-    500,
-    3000
-   ]
+   "iron": 0,
+   "horses": 0,
+   "wood": 0,
+   "population": 90000
   },
   "dp": {
    "name": "东郡港",
-   "iron": 2,
-   "horses": 1,
-   "limits": [
-    10000,
-    5000,
-    5000,
-    5000,
-    1500,
-    500,
-    3000
-   ]
+   "iron": 0,
+   "horses": 0,
+   "wood": 0,
+   "population": 90000
   }
  },
  "officers": {

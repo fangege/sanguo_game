@@ -16,6 +16,11 @@ func officer(s,n,practice=false):
 		talent_seed=randi() if practice else h.get("talent_seed",n.hash()),
 		skill=s.growth.profile(n).skill,elite=n in s.economy.rules.renowned}
 
+const WIN_THRESHOLD=Protocol.WIN_THRESHOLD
+func estimate(s,e):
+	s.muster.scan(s,e)
+	return s.muster.odds(s,e) if e.aids.any(func(r):return r.on) else e.get("chance",50)
+
 func build(s,trial=false):
 	var e=s.event
 	var siege=false
@@ -45,7 +50,7 @@ func build(s,trial=false):
 		names=[e.left,e.right]
 		groups=s.muster.detachments(s,e)
 		if siege:wall=s.cities[e.p].wall
-		odds={chance=s.muster.odds(s,e) if groups.size()>2 else e.get("chance",50),
+		odds={chance=estimate(s,e),
 			own=e.own,other=e.other+e.get("reserve",0),ford=e.p in s.state.fords,
 			left_loss=s.growth.loss(e.plan),right_loss=s.growth.loss(e.enemy_plan)}
 		if siege and groups.size()==2:odds.lines=waves(s,core[int(not defending)],core[int(defending)],e.enemy_plan if defending else e.plan)
@@ -74,14 +79,13 @@ func waves(s,city,army,plan):
 	var a=army.duplicate(true)
 	var lines=[]
 	var removed=[]
-	for i in 12:
-		if c.guard<=0:break
+	while c.guard>0:
 		var d=s.economy.line(s,c)
 		var attack=s.economy.army_force(s,a,c)*s.growth.factor(plan)/maxi(1,a.men)
 		lines.append({men=d.men,names=d.names,attack=attack,defense=d.power*s.growth.factor(d.plan),
 			loss=s.growth.loss(plan),resist=s.growth.loss(d.plan)})
 		c.guard-=d.men
-		c.wall=maxi(0,c.wall-mini(35,ceili(60.*d.men/s.economy.limits(c).guard)))
+		c.wall=maxi(0,c.wall-mini(35,ceili(60.*d.men/maxi(1,s.economy.limits(c).guard))))
 		for n in d.names:
 			if n in c.pool:c.pool.erase(n);removed.append(n)
 		if s.economy.defenders(s,c).is_empty():

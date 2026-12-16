@@ -94,9 +94,10 @@ func draw(h):
 	var d=lib.db.cities[c.id]
 	var z=lib.limits(c)
 	h.window(c.title+"  ·  "+mode,112)
-	h.text(558,140,"铁矿 %d   战马 %d     预备兵 %d / %d"%[d.iron,d.horses,c.guard,s.economy.limits(c).guard],17,h.gold)
+	h.text(558,140,"铁矿 %d   战马 %d   木材 %d     预备兵 %d / %d"%[d.iron,d.horses,d.wood,c.guard,s.economy.limits(c).guard],17,h.gold)
 	var edit=mode=="分兵"
-	for col in [[242,"兵种"],[378,"可用" if edit else "城内"],[520,"将领额度" if edit else "招募上限"],[800,"点按或拖动调配" if edit else "本地兵源"],[1090,"队内" if edit else "每批费用"]]:h.center(col[0],203,col[1],16,h.mist)
+	var forecast=s.economy.forecast(s,c) if not edit else {}
+	for col in [[242,"兵种"],[378,"可用" if edit else "城内"],[520,"将领额度" if edit else "自然上限"],[800,"点按或拖动调配" if edit else "本地兵源"],[1090,"队内" if edit else "下轮补充"]]:h.center(col[0],203,col[1],16,h.mist)
 	for i in 7:
 		var y=244+i*49
 		h.skin("quiet",186,y,1066,41)
@@ -109,15 +110,15 @@ func draw(h):
 			h.center(1090,y+8,str(mix[i]),17,h.gold)
 			for j in [-1,1]:h.button(1062+j*86,y+2,56,"−" if j<0 else "+","分/%d/%d"%[i,j*100],h.jade,mix[i]>0 if j<0 else mix[i]<n,36)
 		else:
-			h.center(800,y+8,"可训练" if z[i] else "仅可外调",16,h.white if z[i] else h.dim)
-			h.center(1090,y+8,"%d 金"%s.economy.cost(c,lib.K[i]) if z[i] else "—",16)
+			h.center(800,y+8,["人口","铁矿","人口","人口","战马","战马与铁矿","木材"][i] if z[i] else "无本地兵源",16,h.white if z[i] else h.dim)
+			h.center(1090,y+8,"—" if not z[i] else "已满" if stock[i]>=z[i] else forecast.reason if forecast.reason else "+%d"%forecast.additions[i],16)
 	if edit:
 		var reason=issue(g)
 		h.text(186,596,"已配 %d / %d   "%[lib.total(mix),s.capacity(g.draft)]+(reason if reason else "应用后仍需确认出征或调配"),16,h.coral if reason else h.gold)
 		h.button(189,638,135,"清空")
 		h.button(349,638,178,"一键推荐","推荐",h.jade)
 		h.button(1027,638,205,"应用","应用",h.jade,not reason)
-	else:h.text(191,604,"铁矿和战马决定本地招募种类。外地调入只占预备兵总容量。",17,h.mist)
+	else:h.text(191,604,"人口与特产决定上限。各兵种同速补充，达到上限后停补，外地调入的兵员保留。",17,h.mist)
 func aids(h):
 	var s=h.s
 	var e=s.event

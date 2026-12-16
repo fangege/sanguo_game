@@ -186,8 +186,7 @@ func owned():
 	return result
 func administration(k):
 	open_city(k)
-	receiver=0
-	panel="内政"
+
 func open_city(k):
 	city_id=k
 	team_tab=true
@@ -595,21 +594,13 @@ func action(key):
 	if transfer.action(self,key):return
 	if hud.ranks.action(self,key):return
 	var c=sim.cities.get(city_id)
-	if key=="资质":panel="资质";return
 	if c and c.side==sim.player:
 		match key:
-			"征兵":panel="训练";return
-			"训练兵种":recruit_type=(recruit_type+1)%kinds.size();return
-			"开始训练":sim.manage(c,"征兵",kinds[recruit_type]);return
 			"守将":
 				if chosen in c.leaders:c.leaders.erase(chosen)
 				elif chosen in c.pool and not sim.heroes[chosen].injury and c.leaders.size()<3:c.leaders.append(chosen)
 				return
 			"自动守城":c.leaders=[];return
-			"解甲":sim.manage(c,"解甲");return
-		if key.begins_with("营造/"):
-			sim.manage(c,key.get_slice("/",1))
-			return
 	if key=="敌情":turns.open_scout(self);return
 	if key=="收报":turns.folded=not turns.folded;return
 	if key in ["旧报","新报"]:
@@ -722,32 +713,17 @@ func action(key):
 			sim.msg("没有可达目标，请先处理周围敌军")
 		"成都":chengdu()
 		"郡府":
-			var target=sim.economy.nearest(sim,sim.nearest(focus))
-			if target:administration(target.p)
-		"内政":administration(city_id)
-		"前城","后城":
-			var list=sim.cities.keys().filter(func(k):return sim.cities[k].side==sim.player)
-			administration(list[posmod(list.find(city_id)+(1 if key=="后城" else -1),list.size())])
-		"税率":c.tax=(c.tax+1)%3
+			hud.ranks.action(self,"全国城池")
+			hud.ranks.faction=sim.player
+		"定位本城":
+			panel=""
+			turns.focus_at(self,c.p)
+		"全境择优":
+			for town in sim.cities.values():
+				if town.side==sim.player:town.gov=sim.economy.best_officer(sim,town)
+			sim.msg("已为各城选择政治最高的健康驻将")
 		"军务":turns.open_agenda(self)
 		"自动定位":turns.auto_focus=not turns.auto_focus
-		"目标兵力":
-			var choices=[2000,4000,6000,8000]
-			c.quota=choices[(choices.find(c.get("quota",4000))+1)%choices.size()]
-		"择优":
-			var n=sim.economy.best_officer(sim,c)
-			if n:c.gov=n;sim.msg(n+" 出任太守")
-			else:sim.msg("暂无健康驻将")
-		"委任":sim.economy.delegate(sim,c,(c.policy+1)%4)
-		"全委任","全手动","全备战":
-			var mode={"全委任":1,"全手动":0,"全备战":3}[key]
-			for town in sim.cities.values():sim.economy.delegate(sim,town,mode)
-			sim.msg("己方据点已统一调整，缺太守时自动委任暂缓")
-		"农业","商业","修城":
-			sim.msg("本城"+key+"提升" if sim.economy.develop(sim,c,key) else "国库不足或已达上限")
-		"收货城":receiver=(receiver+1)%owned().size()
-		"货物":cargo=(cargo+1)%sim.economy.rules.transport.amounts.size()
-		"派车":sim.economy.send(sim,c,owned()[receiver],cargo)
 		"结束回合":turns.start(self)
 		"连行":turns.start(self,true)
 		"快进":turns.fast=not turns.fast
@@ -758,7 +734,7 @@ func action(key):
 			var targets=turns.threats(sim)
 			if targets:turns.focus_at(self,targets[(targets.find(sim.nearest(focus))+1)%targets.size()])
 		"关闭":panel=""
-		"重开","帮助","军报","武将","设施","建设","城池","编制":panel=key
+		"重开","帮助","军报","武将","设施","城池","编制":panel=key
 		"重新出征":
 			before_map={}
 			sim.reset()
@@ -825,7 +801,7 @@ func action(key):
 				follow=true
 		"换港":berth=(berth+1)%sim.destinations(c.p).size()
 		"任命":
-			if chosen in c.pool:c.gov=chosen;sim.msg(chosen+"出任太守")
+			if c.side==sim.player and chosen in c.pool and not sim.heroes[chosen].injury:c.gov=chosen;sim.msg(chosen+"出任太守")
 			else:sim.msg("请先点击一名城内武将")
 		"减兵":troops=maxi(100,troops-100)
 		"加兵":troops=mini(draft_limit(),mini(c.guard,troops+100))

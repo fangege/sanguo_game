@@ -1,7 +1,7 @@
 extends RefCounted
 
 const PEOPLE=[["武将","name",304],["势力","side",395],["等级","level",458],["武力","war",518],["统率","lead",578],["智力","wit",638],["政治","politics",698],["魅力","charm",758],["忠诚","loyal",818],["统军","command",889],["健康","hp",968],["体力","energy",1046],["驻地 / 队伍","place",1172]]
-const CITIES=[["城池","name",283],["势力","side",365],["等级","level",429],["等级上限","limit",513],["人口","pop",606],["农业潜力","agri",701],["商业潜力","biz",799],["驻军","guard",891],["城防","wall",965],["治安","order",1030],["净金","net",1110],["存粮","food",1208]]
+const CITIES=[["城池","name",277],["势力","side",357],["太守","governor",436],["人口","pop",536],["净金","net",639],["净粮","harvest",728],["战马","horses",813],["铁矿","iron",891],["木材","wood",969],["预备兵","guard",1072],["城防","wall",1193]]
 const SIDES=["","wei","shu","wu","other"]
 var faction=""
 var field="level"
@@ -11,7 +11,7 @@ func action(g,k):
 		if g.panel not in ["全国武将","全国城池"] or faction=="other":faction=""
 		g.panel=k
 		desc=true
-		field="level"
+		field="level" if k=="全国武将" else "pop"
 	elif k.begins_with("细作/"):faction=k.get_slice("/",1)
 	elif k.begins_with("榜序/"):
 		var col=k.get_slice("/",1)
@@ -35,7 +35,9 @@ func rows(h,people):
 		elif not faction or c.side==faction:
 			var site=s.economy.sites[c.id]
 			var row=c.duplicate()
-			row.merge({net=s.economy.ledger(s,c).gold,name=c.title,limit=int(site.maxLevel),agri=int(site.farm),biz=int(site.trade)})
+			var book=s.economy.ledger(s,c)
+			var profile=s.corps.db.cities[c.id]
+			row.merge({net=book.gold,name=c.title,governor=c.gov if c.gov else "—",harvest=book.food,horses=profile.horses,iron=profile.iron,wood=profile.wood})
 			result.append(row)
 	if people:
 		for a in s.armies.values():
@@ -57,7 +59,8 @@ func draw(h):
 	var people=g.panel=="全国武将"
 	var data=rows(h,people)
 	var cols=PEOPLE if people else CITIES
-	h.window("细作情报",112)
+	h.window("细作情报" if people else "城池总览",112)
+	if not people:h.button(602,133,103,"全境择优","全境择优",h.jade)
 	h.button(330,133,126,"武将榜","全国武将",h.jade if people else h.pale)
 	h.button(465,133,126,"城池榜","全国城池",h.pale if people else h.jade)
 	for j in (5 if people else 4):
@@ -89,7 +92,7 @@ func draw(h):
 		else:
 			h.buttons.append([rect,"查城/"+str(row.p)])
 			var site=h.s.economy.sites[row.id]
-			h.explain(rect,site.region+" · "+row.name+"  "+site.trait+"    点击查看城池与收支")
+			h.explain(rect,site.region+" · "+row.name+"  "+site.trait+"    点击查看城池与兵源")
 		for col in cols:
 			var key=col[1]
 			var v=str(row[key])
@@ -101,4 +104,4 @@ func draw(h):
 			if bar:h.gauge(x-29,y+31,58,6,row[key],100 if key=="hp" else row.max_energy,h.HP if key=="hp" else h.STAMINA)
 	h.officer_footer(pages)
 	h.text(185,648,"共 %d %s   ·   点击表头排序"%[data.size(),"人" if people else "处"],16,h.muted)
-	h.text(955,648,"其他含在野、被俘及阵亡将领" if people else "潜力以 100% 为基准 · 点行查城",15,h.muted)
+	h.text(955,648,"其他含在野、被俘及阵亡将领" if people else "特产 0 至 5 星 · 点行查城",15,h.muted)

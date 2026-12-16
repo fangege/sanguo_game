@@ -5,24 +5,17 @@ func check(g):
 	var s=g.sim
 	var c=s.cities[s.by_id.zt]
 	var ec=s.economy
-	c.level=1
-	c.progress=17
-	c.pop=10000
-	c.guard=500
-	c.farm=130
-	c.trade=130
 	var governor=c.gov
-	c.gov=""
-	ec.settle(s,c)
-	assert(c.pop==10000 and c.progress==17 and c.guard==500)
-	c.gov=governor
+	assert(governor)
 	c.pool.erase(governor)
-	ec.settle(s,c)
-	assert(c.pop==10000 and c.progress==17 and c.guard==500)
+	ec.appoint(s,c)
+	assert(c.gov!=governor)
 	c.pool.append(governor)
-	ec.settle(s,c)
-	assert(c.level==2 and c.pop>10000 and c.guard==510)
-	print("PASS governor vacant, absent, restored, preserved progress")
+	c.gov=""
+	var natural=ec.forecast(s,c)
+	ec.appoint(s,c)
+	assert(c.gov and natural.growth>0 and ec.forecast(s,c).growth>=natural.growth)
+	print("PASS governor fallback and natural growth")
 
 	var enemy=s.cities[s.by_id[s.cfg.starts.wei.capital]]
 	var group=enemy.pool.slice(0,3)

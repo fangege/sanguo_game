@@ -7,32 +7,23 @@ func check(g):
 	var city=s.cities[s.home()]
 	var front=s.cities[s.by_id.hz]
 	var rival=ec.funds.wei
-	var kind="普通步兵"
-	var fee=ec.cost(front,kind)
-	var food=city.food
-	var pop=front.pop
-	ec.funds.shu=ec.cost(city,kind)+fee-1
-	assert(s.manage(city,"征兵",kind) and ec.treasury(s)[0]==fee-1)
-	assert(not s.manage(front,"征兵",kind) and "国库" in ec.block(front,kind))
-	assert(front.pop==pop and ec.funds.wei==rival)
-	ec.deposit(city,1,0)
-	front.food=299
-	assert(not s.manage(front,"征兵",kind) and "本城" in ec.block(front,kind))
-	assert(ec.funds.shu==fee and front.pop==pop)
-	front.food=300
-	g.open_city(front.p)
-	g.action("征兵")
-	await draw(g)
-	click(g,Vector2(1100,651))
-	assert(ec.funds.shu==0 and front.pop==pop-500 and front.food==0 and city.food==food-300)
+	var food=ec.grain.shu
+	ec.deposit(city,0,20)
+	assert(s.pay(front,0,food+20) and not s.pay(city,0,1))
+	assert(ec.grain.shu==0 and ec.funds.wei==rival)
+	s.state.erase("grain")
+	city.food=300
+	front.food=200
+	s.state.convoys=[{food=50}]
+	front.drill={kind="枪兵",left=1}
+	var stock=front.mix[2]
 	assert(s.save_game() and s.load_game())
-	ec.deposit(s.cities[s.home()],1000,0)
-	assert(s.state.funds.shu==1000 and ec.funds.wei==rival)
-	print("PASS treasury shared recruitment, local food, exact shortfall, isolation and save")
+	assert(ec.grain.shu==550 and s.cities[s.by_id.hz].mix[2]==stock+500)
+	assert(s.save_game() and s.load_game() and ec.grain.shu==550 and s.cities[s.by_id.hz].mix[2]==stock+500)
+	print("PASS treasury shared grain, isolation, migration and save")
 	g.begin("wei")
 	var expected=ec.funds.duplicate()
 	for c in s.cities.values():
-		c.policy=0
 		expected[c.side]+=ec.ledger(s,c).gold
 	s.daily()
 	assert(ec.funds==expected)
@@ -40,7 +31,8 @@ func check(g):
 	city=s.cities[s.home()]
 	city.side="wu"
 	assert(ec.funds==before)
-	assert(ec.build(city,"农田") and ec.funds.wei==before.wei and ec.funds.wu<before.wu)
+	ec.deposit(city,-1,0)
+	assert(ec.funds.wei==before.wei and ec.funds.wu<before.wu)
 	print("PASS payroll all faction balances and city ownership")
 	var famous=ec.rules.renowned
 	assert(famous.size()==34)

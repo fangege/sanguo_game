@@ -17,14 +17,15 @@ func portion(v,n):
 		left-=out[j]
 		base-=v[j]
 	return out
+# Per-thousand shares. Resources set ceilings only, never the refill rate.
+const SHARE=[0,1,3,6,12,25]
 func limits(c):
 	var d=db.cities[c.id]
-	var z=d.limits.duplicate()
-	for i in 7:z[i]=int(z[i])
-	if not d.iron:
-		for j in [1,2,4,5,6]:z[j]=0
-	if not d.horses:z[4]=0;z[5]=0
-	return z
+	var ordinary=int(c.pop/50)
+	var iron=int(c.pop*SHARE[int(d.iron)]/1000)
+	var horse=int(c.pop*SHARE[int(d.horses)]/1000)
+	var wood=int(c.pop*SHARE[int(d.wood)]/1000)
+	return [ordinary,iron,ordinary,ordinary,horse,mini(horse,iron),wood]
 func rating(s,n):
 	var z=db.officers.get(n,[100,50,50,35,0,0,0]).duplicate()
 	for j in 7:z[j]=floori(s.heroes[n].command*z[j]*.01)
@@ -89,8 +90,7 @@ func sync(o):
 		if town:
 			var z=limits(o)
 			var target=portion(z,n)
-			for i in range(1,7):o.mix[i]=mini(z[i],int(target[i]/100)*100)
-			o.mix[0]=n-total(o.mix)
+			o.mix=target
 		else:o.mix[0]=n
 	var delta=n-total(o.mix)
 	if delta<0:o.mix=portion(o.mix,n)

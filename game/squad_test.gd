@@ -67,7 +67,7 @@ func check(g):
 	var uid=s.dispatch(c,names,men,kind)
 	assert(uid>=0 and s.points(s.armies[uid])==remaining and c.guard==guard)
 	for i in 6:
-		var city=s.cities.values().filter(func(t):return t.side==s.player and t.pool and t.guard>=100 and t.food>=25).back()
+		var city=s.cities.values().filter(func(t):return t.side==s.player and t.pool and t.guard>=100 and s.economy.grain[t.side]>=25).back()
 		assert(s.dispatch(city,[city.pool.back()],100,"普通步兵")>=0)
 	await draw(g)
 	click(g,Vector2(862,653))

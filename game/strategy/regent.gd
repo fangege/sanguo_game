@@ -19,7 +19,7 @@ func launch(s,side,r):
 	var choices=[]
 	var ready=0
 	for c in s.cities.values():
-		if c.side!=side or not c.pool or c.food<700 or c.guard<r.reserve+950:continue
+		if c.side!=side or not c.pool or s.economy.grain[c.side]<700 or c.guard<r.reserve+950:continue
 		var men=mini(int(r.forceLimit),mini(c.guard-int(r.reserve),int(c.guard*.7)))
 		var threatened=s.armies.values().any(func(a):return a.side!=side and (a.get("objective",-1)==c.p or a.p in s.links[c.p]))
 		if threatened:continue
@@ -46,10 +46,10 @@ func launch(s,side,r):
 		c.mix=s.corps.add(c.mix,mix,-1)
 		c.pool.erase(n)
 		c.leaders.erase(n)
-		if c.gov==n:c.gov=c.pool.front() if c.pool else ""
+		s.economy.appoint(s,c)
 		var men=s.corps.total(mix)
 		c.guard-=men
-		c.food-=600
+		s.economy.grain[c.side]-=600
 		var uid=s.spawn(c.p,[n],men,side,"普通步兵",600)
 		var a=s.armies[uid]
 		a.mix=mix
@@ -88,7 +88,7 @@ func resettle(s,side,names,men,grain,p,mix=[]):
 		if excess:best.pop=mini(s.economy.limits(best).pop,best.pop+excess)
 		s.economy.deposit(best,0,grain)
 		best.pool.append_array(names)
-		if not best.gov and best.pool:best.gov=best.pool.front()
+		s.economy.appoint(s,best)
 	else:
 		for n in names:s.heroes[n].status="流亡"
 
@@ -135,9 +135,7 @@ func siege(s,a,c,manual={}):
 		s.casualties(garrison.duplicate(),true,true,old,a.side,c.p,fates)
 		c.guard=mini(s.economy.limits(c).guard,a.men)
 		c.mix=s.corps.portion(s.corps.sync(a),c.guard)
-		c.order=46
-		c.tax=1
-		c.policy=1
+		s.economy.appoint(s,c)
 		s.economy.deposit(c,0,a.grain)
 		s.revision+=1
 		s.state.ai_captures+=1

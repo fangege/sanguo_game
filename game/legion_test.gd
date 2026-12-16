@@ -14,10 +14,10 @@ func check(g):
 	var lib=s.corps
 	for c in s.cities.values():
 		assert(c.guard==lib.total(c.mix) and c.guard<=10000)
-		if s.economy.sites[c.id].region in ["江东","交州","南中"]:
-			assert(not c.mix[4] and not c.mix[5] and s.economy.block(c,"轻骑兵"))
+		if not lib.db.cities[c.id].horses:
+			assert(not c.mix[4] and not c.mix[5])
 		if not lib.db.cities[c.id].iron:
-			assert(c.mix[0]+c.mix[3]==c.guard and s.economy.block(c,"盾兵"))
+			assert(not c.mix[1] and not c.mix[5])
 	var h=s.heroes["赵云"]
 	var old=lib.rating(s,"赵云")
 	s.growth.award(s,"赵云",99999)

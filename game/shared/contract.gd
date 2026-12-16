@@ -1,5 +1,6 @@
 extends RefCounted
 const VERSION=1
+const WIN_THRESHOLD=80
 static func total(v):
 	return int(v.reduce(func(a,b):return a+b,0))
 

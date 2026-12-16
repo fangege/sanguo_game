@@ -28,36 +28,13 @@ func verify(g):
 	var c=s.cities[s.home()]
 	var uid=s.armies[1].id
 	key(g,KEY_B)
-	g.action("全备战")
-	assert(s.cities.values().all(func(t):return t.policy==(3 if t.side==s.player else 1)))
-	g.action("目标兵力")
-	assert(c.quota==6000)
 	c.gov=""
-	g.action("择优")
+	g.action("全境择优")
 	assert(c.gov==s.economy.best_officer(s,c) and c.gov!="")
-	c.guard=1000
-	s.economy.funds[c.side]=25000
-	c.food=2400
-	var prev=c.pop
-	var recruits=s.economy.outlook(s,c,s.economy.ledger(s,c)).men
 	await draw(g)
 	key(g,KEY_ESCAPE)
-	key(g,KEY_ENTER)
-	for i in 20:g.turns.advance(g,.2)
-	assert(c.guard==1000+recruits and c.drill.left==s.economy.duration(c,c.drill.kind) and c.pop<prev and c.work=="征兵" and s.economy.funds[c.side]>=250 and c.food>=800)
-	var original=c.guard
-	s.economy.funds[c.side]=549
-	s.economy.govern(s,c)
-	assert(c.guard==original and c.work=="留金")
-	s.economy.funds[c.side]=2000
-	c.policy=2
-	var farm=c.farm
-	s.economy.govern(s,c)
-	assert(c.farm>farm and c.guard==original)
-	g.action("全手动")
-	assert(c.policy==0)
-	g.action("全委任")
-	print("PASS governance quota, resource floors, farming, appointments and delegation")
+	for j in 8:s.bulletin(c.p,"内政","测试记录")
+	print("PASS governance automatic appointments")
 	s.armies[uid].grain=0
 	key(g,KEY_L)
 	await draw(g)
@@ -76,7 +53,7 @@ func verify(g):
 	key(g,KEY_F5)
 	g.begin("shu")
 	key(g,KEY_F9)
-	assert(s.player=="wei" and s.cities[s.home()].quota==6000 and not g.turns.auto_focus)
+	assert(s.player=="wei" and s.cities[s.home()].gov!="" and not g.turns.auto_focus)
 	key(g,KEY_L)
 	g.action("分类/2")
 	assert(g.turns.agenda.size()>6)

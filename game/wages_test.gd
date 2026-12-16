@@ -11,9 +11,8 @@ func check(g):
 	var id=s.spawn(rival.p,[rival.pool.pop_back()],1000,"wei","普通步兵",1000)
 	var ai=s.armies[id]
 	for t in s.cities.values():
-		t.policy=0
-		t.trade=0
-		t.food=50000
+		ec.sites[t.id].trade=0
+		ec.grain[t.side]=50000
 		t.guard=1000
 		ec.corps.sync(t)
 	for unit in [a,b,ai]:
@@ -22,7 +21,7 @@ func check(g):
 		unit.grain=1000
 		ec.corps.sync(unit)
 	c.spirit=90
-	c.trade=100
+	ec.sites[c.id].trade=100
 	c.pop=10000
 	assert(ec.ledger(s,c).gold>0)
 	var neutral=s.cities.values().filter(func(t):return t.side=="shu").front()
@@ -36,7 +35,7 @@ func check(g):
 		var count=[980,931,837,753][i]
 		assert(w.days==i+1 and w.rate==[2,5,10,10][i] and w.field==w.posted)
 		assert(w.reserve==w.field*s.total("wu") and w.gap>0)
-		assert(c.guard==count and neutral.guard==1000 and rival.guard==count)
+		assert(c.guard==count and neutral.guard>=1000 and rival.guard==count)
 		assert(c.spirit==[80,65,45,25][i])
 		for unit in [a,b,ai]:
 			assert(unit.men==count and unit.morale==c.spirit and ec.corps.total(unit.mix)==count)
@@ -54,6 +53,7 @@ func check(g):
 		assert(w.days==gap and w.gap==gap and ec.funds.wu==0)
 		if gap==0:assert(a.men==753 and b.men==753)
 		else:assert(a.men==737 and b.men==718 and b.empty_days==1 and w.field==16)
+	ec.sites=JSON.parse_string(FileAccess.get_file_as_string("res://data/cities.json"))
 	ec.rules.ai.active=true
 	g.begin("wei")
 	assert(ec.payroll(s,"wei").days==0)

@@ -1,68 +1,68 @@
 extends "res://game/controls_test.gd"
-
+const Auto=preload("res://game/battle/automatic.gd")
 func check(g):
 	g.begin("shu")
 	var s=g.sim
 	var ec=s.economy
-	var c=s.cities[s.by_id.zt]
-	c.level=1
-	c.guard=500
-	c.pop=10000
-	s.economy.funds[c.side]=1000
-	c.food=2500
-	c.order=90
-	c.farm=130
-	c.trade=130
-	c.erase("progress")
-	ec.setup(c)
-	assert(c.policy==0 and c.progress==0 and ec.upgrade_cost(c)==650)
-	for i in 6:
-		var l=ec.ledger(s,c)
-		var forecast=ec.outlook(s,c,l)
-		var pop=c.pop
-		var guard=c.guard
-		var money=s.economy.funds[c.side]
-		var grain=c.food
-		assert(forecast.points==3 and forecast.men==10)
-		ec.settle(s,c)
-		assert(c.pop>pop and c.guard==guard+10 and c.pop+c.guard==pop+guard+forecast.growth)
-		assert(s.economy.funds[c.side]==money+l.gold and c.food==grain+l.food)
-		if i==2:
-			assert(c.progress==9 and ec.upgrade_cost(c)==325)
-			assert(s.save_game() and s.load_game())
-			c=s.cities[s.by_id.zt]
-			assert(c.progress==9)
-	assert(c.level==2 and c.progress==0 and s.state.bulletins.front().p==c.p)
-	c.progress=18
-	s.economy.funds[c.side]=649
-	assert(not s.manage(c,"升级") and c.progress==18)
-	s.economy.funds[c.side]=650
-	var food=c.food
-	g.open_city(c.p)
-	await draw(g)
-	click(g,Vector2(1140,546))
-	assert(c.level==3 and s.economy.funds[c.side]==0 and c.food==food and c.progress==0)
-	assert(not s.manage(c,"升级"))
-	print("PASS development free growth, resource accounting, paid completion, save and cap")
-	s.economy.funds[c.side]=2500
-	c.guard=ec.limits(c).guard-503
-	c.pop=ec.limits(c).pop
-	assert(ec.train(c,"普通步兵"))
-	assert(ec.free_beds(c)==3)
-	ec.settle(s,c)
-	assert(c.guard==ec.limits(c).guard and not c.drill and c.progress==0)
-	ec.settle(s,c)
-	assert(c.guard==ec.limits(c).guard)
-	c.level=2
-	c.guard=100
-	c.pop=10000
+	var c=s.cities[s.home()]
+	c.guard=0
+	c.pop=100000
+	c.gov=""
+	var d=s.corps.db.cities[c.id]
+	var original=d.duplicate()
+	d.horses=5
+	d.iron=4
+	d.wood=3
+	var first=ec.forecast(s,c)
+	assert(first.additions==[50,50,50,50,50,50,50] and first.growth>0)
+	assert(s.corps.limits(c)==[2000,1200,2000,2000,2500,1200,600])
+	d.horses=1
+	assert(ec.forecast(s,c).additions==first.additions and s.corps.limits(c)[5]==100)
+	ec.appoint(s,c)
+	assert(ec.forecast(s,c).rate>first.rate)
+	var expected=ec.forecast(s,c)
+	var books=ec.close_books(s)
+	ec.collect(s,c,books[c.p])
+	assert(c.mix==expected.additions and c.pop==100000+expected.growth)
+	print("PASS development natural growth, governor and resource-independent replenishment")
+	c.mix[4]=99
+	c.guard=s.corps.total(c.mix)
+	assert(ec.forecast(s,c).additions[4]==1)
 	var l=ec.ledger(s,c)
 	l.stage=1
-	var blocked=ec.outlook(s,c,l)
-	assert(blocked.points==0 and blocked.men==0)
-	c.food=0
-	c.farm=0
-	ec.settle(s,c)
-	assert(c.pop<10000 and c.guard<=100 and c.progress==0)
-	print("PASS reserves training slots, siege, shortage and full garrison")
-	g.begin("wei")
+	assert(not ec.outlook(s,c,l).men)
+	l.stage=0
+	l.shortage=true
+	assert(not ec.outlook(s,c,l).men)
+	s.corps.db.cities[c.id]=original
+	print("PASS reserves population, special caps, siege and shortage")
+	var rng=RandomNumberGenerator.new()
+	rng.seed=1234
+	var spec={ticket=1,seconds=240,practice=false,siege=false,defending=false,groups=[],odds={chance=79,own=1000,other=1000,ford=false,left_loss=1.,right_loss=1.,lines=[]}}
+	for i in 2:
+		spec.groups.append({side=i,slot=-1-i,mix=[1000,0,0,0,0,0,0]})
+		spec.odds.lines.append({men=500,attack=1.,defense=9000.,loss=1.,resist=1.})
+	var wins=0
+	for i in 200:wins+=int(Auto.simulate(spec,rng).win)
+	assert(wins>0 and wins<200)
+	for mode in 5:
+		spec.odds.ford=mode==1
+		spec.siege=mode in [2,3]
+		spec.defending=mode==3
+		if mode==4:spec.groups.append({side=0,slot=0,mix=[100,0,0,0,0,0,0]})
+		for chance in [80,81,99,100]:
+			spec.odds.chance=chance
+			for i in 100:
+				var result=Auto.simulate(spec,rng)
+				assert(result.win and Auto.Protocol.valid(spec,result))
+	g.begin("shu")
+	var foe=s.cities[s.by_id[s.cfg.starts.wei.capital]]
+	foe.pool=[]
+	foe.guard=7000
+	s.corps.sync(foe)
+	s.contact(s.armies[0],foe.p)
+	s.event.chance=80
+	s.event.aids=[]
+	s.resolve()
+	assert(s.event.win and foe.side==s.player)
+	print("PASS guarantee 79 random, 80-100, field, ford, siege, defense, support and 14 waves")

@@ -9,31 +9,28 @@ func check(g):
 	for i in s.armies.keys():
 		if i!=uid:s.armies.erase(i)
 	var use=s.economy.ration(a)
-	var donor=s.cities.values().filter(func(t):return t.side==c.side and t!=c).front()
-	for t in s.cities.values():
-		if t.side==c.side:t.food=0
-	c.food=2000
-	donor.food=500
+	s.economy.grain[c.side]=2000
 	var before=s.economy.ledger(s,c)
 	assert(s.command(a,c.p,false,"入城"))
 	a.grain=0
 	var book=s.economy.ledger(s,c)
 	assert(book.posted_food==use and book.food==before.food-use)
-	s.economy.collect(s,c,book)
+	s.economy.deposit(c,book.gold,book.food)
 	s.feed_armies()
-	assert(c.food==2000+book.food and a.grain==0 and a.empty_days==0 and donor.food==500)
-	c.food=0
+	assert(s.economy.grain[c.side]==2000+book.food and a.grain==0 and a.empty_days==0)
+	s.economy.grain[c.side]=0
 	a.grain=250
 	s.feed_armies()
-	assert(a.empty_days==1 and donor.food==500 and a.grain==250)
+	assert(a.empty_days==1 and a.grain==250)
 	a.men=1000
 	s.corps.sync(a)
 	a.erase("station")
 	a.camp=true
-	c.food=500
+	use=s.economy.ration(a)
+	s.economy.grain[c.side]=500
 	a.grain=50+use
 	s.feed_armies()
-	assert(a.empty_days==0 and a.men==1000 and a.grain==50 and c.food==500)
+	assert(a.empty_days==0 and a.men==1000 and a.grain==50 and s.economy.grain[c.side]==500)
 	a.grain=49+use
 	s.feed_armies()
 	assert(a.men==975 and a.grain==49 and s.corps.total(a.mix)==975)
@@ -54,8 +51,8 @@ func check(g):
 	s.feed_armies()
 	assert(a.empty_days==2 and s.armies.has(uid))
 	assert(s.command(a,c.p,false,"入城"))
-	c.food=0
+	s.economy.grain[c.side]=0
 	s.feed_armies()
-	assert(donor.food==500 and not s.armies.has(uid) and c.pool.count(n)==1 and guard==c.guard)
-	print("PASS supply local only, three rounds, camp, 20 percent, reset, return and disband")
+	assert(not s.armies.has(uid) and c.pool.count(n)==1 and guard==c.guard)
+	print("PASS supply national and field, three rounds, camp, 20 percent, reset, return and disband")
 	g.begin("wei")

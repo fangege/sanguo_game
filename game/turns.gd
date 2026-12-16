@@ -189,12 +189,8 @@ func tasks(s):
 			rows.append({category="缺粮",body=a.names[0]+"部 "+s.supply_hint(a),p=a.p,id=a.id})
 	for a in pending(s):
 		rows.append({category="待命",body=a.names[0]+"部   "+str(a.men)+" 兵，等待军令",p=a.p,id=a.id})
-	for c in s.cities.values():
-		if c.side!=s.player:continue
-		if c.food<800 or c.order<45:
-			rows.append({category="民生",body=c.title+"   粮 "+str(c.food)+"   治安 "+str(c.order),p=c.p,id=-1})
-		if not s.economy.governed(s,c):
-			rows.append({category="空缺",body=c.title+"   缺太守，"+("可择优任命" if s.economy.best_officer(s,c) else "需派将入城"),p=c.p,id=-1})
+	if s.economy.grain[s.player]==0:
+		rows.append({category="民生",body="全国缺粮，驻军停止补充",p=s.home(),id=-1})
 	return rows
 func open_agenda(g,section=0):
 	g.hidden=false

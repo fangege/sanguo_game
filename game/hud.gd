@@ -150,8 +150,8 @@ func top_rail():
 		var x=582+i*130
 		symbol("金" if i==0 else "粮",x,20,22,amber)
 		text(x+30,18,str(treasury[i]),18,coral if i==0 and wages.days else white)
-		explain(Rect2(x,10,122,42),pay_tip if i==0 else "全境粮草合计。驻城只吃本城粮，野外只吃携粮，低于两成逃兵，连续三回合零粮解散")
-	rail_action(859,125,"内政","郡府","B")
+		explain(Rect2(x,10,122,42),pay_tip if i==0 else "全国共用粮草。驻城消耗国粮，野外只吃携粮，低于两成逃兵，连续三回合零粮解散")
+	rail_action(859,125,"城池","郡府","B")
 func sidebar(turn,waiting,danger):
 	plate(16,80,226,315)
 	title(35,92,"第 %d 回合"%(s.state.day+1),21)
@@ -341,7 +341,7 @@ func bars():
 		gauge(566,718,116,9,pair[1],100,STAMINA)
 		text(690,711,"%d%%"%pair[1],15)
 		text(527,737,"移动力 %d   士气 %d"%[s.points(a),a.morale],15)
-		text(527,762,("城粮 %d"%s.cities[a.p].food if s.stationed(a) else "携粮 %d"%a.grain),15,coral if s.supply_alarm(a) else muted)
+		text(527,762,("国粮 %d"%s.economy.grain[a.side] if s.stationed(a) else "携粮 %d"%a.grain),15,coral if s.supply_alarm(a) else muted)
 		explain(Rect2(527,755,128,30),s.supply_hint(a))
 		if a.path and g.selected.size()==1:
 			var goal=s.cities.get(a.path.back())
@@ -431,7 +431,7 @@ func confirm_dismiss():
 	if not a or not s.stationed(a):return
 	var c=s.cities[a.p]
 	var limit=s.economy.limits(c)
-	var stored=mini(a.grain,maxi(0,limit.store-c.food))
+	var stored=a.grain
 	center(720,214,a.names[0]+"队    ·    "+c.title,24,gold)
 	for j in a.names.size():
 		var x=720+(j-(a.names.size()-1)*.5)*143
@@ -440,7 +440,6 @@ func confirm_dismiss():
 	center(720,412,"%d 名武将转为驻将，%d 兵转为驻军，%d 粮入库。"%[a.names.size(),a.men,stored],19,white)
 	center(720,454,"解散后需重新编队出征，武将剩余行动力不变。",17,mist)
 	var warnings=[]
-	if stored<a.grain:warnings.append("粮仓还差 %d"% (a.grain-stored))
 	if c.guard+a.men>limit.guard:warnings.append("驻军超编")
 	if c.pool.size()+a.names.size()>limit.staff:warnings.append("驻将超额")
 	center(720,493,"    ·    ".join(warnings),16,coral)
@@ -513,7 +512,7 @@ func city():
 	var z=ec.limits(c)
 	var site=ec.sites[c.id]
 	button(1054,133,100,"预备兵","预备兵",jade)
-	button(438,133,124,"资质与收支","资质",jade)
+	button(438,133,124,"定位本城","定位本城",jade)
 	var posted=s.armies.values().filter(func(a):return a.p==c.p and s.stationed(a))
 	button(570,133,106,"队伍 %d"%posted.size(),"驻队",jade if g.team_tab else pale)
 
@@ -525,7 +524,7 @@ func city():
 	if g.chosen not in rows:g.chosen=""
 	button(684,133,123,"武将 %d/%d"%[c.pool.size(),z.staff],"驻将",jade if not g.prison and not g.team_tab else pale)
 	button(813,133,100,"俘虏 %d"%c.captives.size(),"俘虏",jade if g.prison else pale,not c.captives.is_empty())
-	if own:button(922,133,125,"内政与运输","内政",jade)
+	if own:button(922,133,125,"城池总览","郡府",jade)
 	var places={}
 	var guards=ec.defenders(s,c)
 	for n in rows:
@@ -537,26 +536,15 @@ func city():
 		officer_table(rows,places,"city")
 		if not rows:center(820,354,"本城暂无驻将",21,muted)
 	skin("quiet",178,202,202,409)
-	center(279,212,"太守   "+(c.gov if c.gov else "空缺"),19,gold)
 	var l=ec.ledger(s,c)
-	var earn=[l.gold,l.food]
-	var projected=ec.funds[c.side]+l.gold
-	for other in s.cities.values():
-		if other.p!=c.p and other.side==c.side:projected+=ec.ledger(s,other).gold
-	l.unpaid=projected<0
-	var forecast=ec.outlook(s,c,l)
-	var full=c.level>=site.maxLevel
-	var lines=["驻军 %d/%d"%[c.guard,z.guard],"人口 %d/%d"%[c.pop,z.pop],"城防 %d     治安 %d"%[c.wall,c.order],"农业 %d     商业 %d"%[c.farm,c.trade],"国库 %d  粮 %d"%[s.economy.funds[c.side],c.food],"净收 %+d金 %+d粮"%earn]
-	for i in lines.size():center(279,240+i*22,lines[i],15,white if i<4 else gold)
-	ledger_hint(c,Rect2(178,328,202,44))
-	center(279,374,"缺太守 · 暂停发展" if not ec.governed(s,c) else "城级 %d · 已满级"%c.level if full else "发展 %d/%d   +%d"%[c.progress,ec.threshold(c),forecast.points],15,amber)
-	if not full:gauge(196,395,166,4,c.progress,ec.threshold(c),STAMINA)
-	center(279,401,"请在武将页任命太守" if own and not ec.governed(s,c) else "预备兵  +%d / 回合"%forecast.men,15,white if forecast.men else muted)
-	explain(Rect2(178,373,202,27),"已达本城等级上限" if full else "人口增长或已满、净金为正、净粮为正各 +1，满后免费升级"+(" · "+forecast.reason if not forecast.points else ""))
-	explain(Rect2(178,400,202,25),forecast.reason if forecast.reason else "从新增人口中取至多一半，每级最多 10 人，编入驻军，不扣金粮")
+	var forecast=ec.forecast(s,c)
+	var d=s.corps.db.cities[c.id]
+	var lines=["太守 %s  +%.1f%%"%[c.gov,l.pol*.2] if c.gov else "无太守 · 自然发展","人口 %d  +%d"%[c.pop,forecast.growth],"净金 %+d   净粮 %+d"%[l.gold,l.food],"城防 %d   驻军 %d"%[c.wall,c.guard],"特产等级（最高五星）","战马 %d   铁矿 %d   木材 %d"%[d.horses,d.iron,d.wood],forecast.reason if forecast.reason else "各兵种每轮 +%d"%forecast.rate]
+	for i in lines.size():center(279,208+i*30,lines[i],15,gold if i in [0,5,6] else white)
+	explain(Rect2(178,202,202,90),"政治每点增加 0.2%% 产出、人口增长与补兵。产金 %d 支出 %d，产粮 %d 消耗 %d"%[l.coin,l.coin-l.gold,l.crop,l.crop-l.food])
+	explain(Rect2(178,326,202,94),"特产只影响上限。战马对应轻骑，铁矿对应盾兵，重骑取两者较低值，木材对应投石兵")
 	var front=ec.line(s,c)
 	var status="首阵 %d   预备 %d"%[front.men,c.guard-front.men]
-	if c.drill:status+="   ·   "+c.drill.kind+" 训练余%d轮"%c.drill.left
 	if ec.siege(s,c):status+="   ·   遭围城"
 	if own and posted:
 		button(180,636,145,"驻城队伍 %d"%posted.size(),"本城部队",jade)
@@ -578,18 +566,24 @@ func city():
 		button(190,508,178,"造船 · %d金"%ec.ship(c),"造船")
 		button(190,556,178,"选中部队启航","启航",jade,not dest.is_empty())
 	else:
-		center(279,438,site.region+"  ·  "+(site.trait if site.trait else "普通城邑"),16,amber)
-		center(279,473,"农 %d%%    商 %d%%"%[site.farm,site.trade],17)
-		center(279,506,"城级 %d / %d    设施 %d / %d"%[c.level,site.maxLevel,c.works.size(),z.slots],15,muted)
-		center(279,548,"超编 · 额外耗粮" if c.guard>z.guard else "驻将超额 · 治安下降" if c.pool.size()>z.staff else "守军士气  %d"%c.spirit,16,coral if c.guard>z.guard else white)
+		center(279,438,site.region,17,amber)
+		center(279,473,"人口上限  %d"%z.pop,16)
+		center(279,506,"驻军容量  %d"%z.guard,16)
+		center(279,548,"守军士气  %d"%c.spirit,16)
 		center(279,579,"驻城休整 · 体力 +12" if g.team_tab else g.chosen if g.chosen else "点选武将任命或设防",15,gold)
+	var stock=s.corps.sync(c)
+	var caps=s.corps.limits(c)
+	for i in 7:
+		var x=456+123*i
+		center(x,521,s.corps.K[i],14,gold)
+		center(x,540,"%d / %d"%[stock[i],caps[i]],14)
+		center(x,559,"+%d"%forecast.additions[i] if forecast.additions[i] else "已满" if caps[i] and stock[i]>=caps[i] else "—",13,jade)
 	if own:
-		for j in 8:
-			var key=["任命","招募","征兵","升级","赈济","劝降","建设","出征"][j]
-			var desc=["任命太守","招将 · 600金","募兵与解甲","已满级" if full else "速升 · %d金"%ec.upgrade_cost(c),"赈济 · 400粮","劝降 · 200金","建设设施","编队出征"][j]
-			var enabled=not ((j==0 and g.chosen not in c.pool) or (j==5 and (g.chosen not in c.captives or s.heroes[g.chosen].get("appeal_day",-1)==s.state.day)) or (j==3 and c.level>=site.maxLevel) or (j==1 and (not s.state.ready or c.pool.size()>=z.staff)))
-			button(398+j%4*217,528+int(j/4)*46,210,desc,key,red if j==7 else pale,enabled,39)
-	else:center(824,562,"选择我方部队后，右键此城发起进攻。",18)
+		button(398,582,210,"任命太守","任命",pale,g.chosen in c.pool and not s.heroes[g.chosen].injury,39)
+		button(615,582,210,"招将 · 600金","招募",pale,not s.state.ready.is_empty() and c.pool.size()<z.staff,39)
+		button(832,582,210,"劝降 · 200金","劝降",pale,g.chosen in c.captives and s.heroes[g.chosen].get("appeal_day",-1)!=s.state.day,39)
+		button(1049,582,210,"编队出征","出征",red,true,39)
+	else:center(824,589,"选择我方部队后，右键此城发起进攻。",18)
 	officer_footer(pages,g.pool_page,"驻")
 	if s.timer>0 and s.note:box(380,706,680,40);center(720,714,s.note,16,gold)
 func dispatch():
@@ -617,7 +611,7 @@ func dispatch():
 	elif c.guard<100:issue="驻军不足 100 人"
 	elif g.troops<100 or g.troops>limit:issue="请调整兵力"
 	elif s.economy.funds[c.side]<fee:issue="国库金钱不足"
-	elif c.food<food:issue="本城粮食不足"
+	elif s.economy.grain[c.side]<food:issue="全国粮食不足"
 	button(178,403,202,"分兵调配","分兵",jade,not g.draft.is_empty())
 	text(180,442,"统军合计   %d"%cap,16,muted)
 	troop_bar(189,476,180,g.troops,cap,100,limit)
@@ -684,9 +678,12 @@ func meet():
 			explain(Rect2(178,553,202,36),e.detail.left(64) if e.detail else "空城接管")
 		button(178,634,202,"继续结算" if g.turns.active and not s.state.ends else "返回地图","返回地图",jade,true,46)
 	else:
-		center(279,469,("守军迎战" if e.get("protect",false) else ("自动首轮  %d%%" if e.has("reserve") else "自动胜率  %d%%")%(s.muster.odds(s,e) if e.aids.any(func(a):return a.on) else e.chance)),20,gold)
+		var estimate=s.encounter.estimate(s,e)
+		var sure=estimate>=s.encounter.WIN_THRESHOLD
+		center(279,469,"预估胜率  %d%%"%estimate,20,gold)
 		if e.has("reserve"):center(1095,647,"预备 %d 兵 · 手动合战"%e.reserve,16,amber)
-		button(178,510,202,"自动战斗","",red,true,44)
+		button(178,510,202,"自动战斗 · 100%胜" if sure else "自动战斗","自动战斗",jade if sure else red,true,44)
+		explain(Rect2(178,510,202,44),"预估达到 80% 时整场自动战斗必胜，仍有战损。手动战斗按实际战况结算。")
 		button(178,565,202,"手动战斗" if e.other>0 else "空营无需交战","手动战斗",jade,e.own>0 and e.other>0,40)
 		if not e.get("protect",false):button(178,648,202,"撤退")
 func popup():
@@ -704,13 +701,9 @@ func popup():
 		"军务":agenda_panel()
 		"全国武将","全国城池":ranks.draw(self)
 		"战局":standings()
-		"内政":province()
 		"城池":city()
 		"处置俘将":prisoner_panel()
 		"出征":dispatch()
-		"建设":construction()
-		"资质":accounts()
-		"训练":training()
 		"渡口":
 			var p=g.selected_build
 			var side=s.river.owner(s,p)
@@ -724,8 +717,8 @@ func popup():
 			window("军令    ·    主地图操作")
 			style_choices(404,626)
 			text(303,634,"主题 F10",16,gold)
-			var lines=["左键选队，右键立即移动。每队每回合 64 点，耗尽后下回合续行。","右键友军跟随。右键己城入驻，入城后可恢复体力、养伤、调兵。Z 查看队伍。","从己方渡口右键河道下水，水上耗点减半。右键渡口上岸，敌方渡口须先攻占。","登陆清空本回合行动点，余程下轮续行。F 定位起始港，港口直航消耗一艘船。","鼠标移到边缘或中键拖图，滚轮缩放。Shift + 中键旋转，W D 俯仰。","I 敌军，L 军务，V 范围，青色当轮，金色后续。空格待命队，回车结束回合。","左下小地图左键定位、右键下令。Home 本营，N 回正，M 全图，G 天下，R 重开。","Shift + 回车连行至多五轮。行动中空格加速，Esc 本轮停。J 回看战报。"]
-			for i in lines.size():text(301,207+i*43,lines[i],18)
+			var lines=["左键选队，右键立即移动。每队每回合 64 点，耗尽后下回合续行。","右键友军跟随。右键己城入驻，入城后可恢复体力、养伤、调兵。Z 查看队伍。","从己方渡口右键河道下水，水上耗点减半。右键渡口上岸，敌方渡口须先攻占。","登陆清空本回合行动点，余程下轮续行。F 定位起始港，港口直航消耗一艘船。","鼠标移到边缘或中键拖图，滚轮缩放。Shift + 中键旋转，W D 俯仰。","I 敌军，L 军务，V 范围，青色当轮，金色后续。空格待命队，回车结束回合。","左下小地图左键定位、右键下令。Home 本营，N 回正，M 全图，G 天下，R 重开。","Shift + 回车连行至多五轮。行动中空格加速，Esc 本轮停。J 回看战报。","B 查看己方城池，U 查看天下。城市自动发展，预估胜率达 80% 时自动战斗必胜。"]
+			for i in lines.size():text(301,201+i*40,lines[i],18)
 			button(301,572,174,"F5  保存","保存")
 			button(494,572,174,"F9  读取","读取")
 			button(690,572,174,"返回本营","本营")
@@ -1133,42 +1126,6 @@ func overview():
 	button(860,753,210,"结束回合   回车","结束回合",red,true,44)
 	button(1096,753,154,"军略  G" if national else "天下  G","切图",pale,true,44)
 	button(1268,753,150,"返回  M","全图",jade,true,44)
-func province():
-	var c=s.cities[g.city_id]
-	var earns=s.daily_income(c)
-	var list=g.owned()
-	window(c.title+"    ·    郡府内政")
-	button(742,133,127,"上一城","前城")
-	button(882,133,127,"下一城","后城")
-	for i in 3:
-		var x=299+286*i
-		box(x,207,270,96,Color("19313b"))
-		text(x+17,217,["国库","粮仓","人口"][i],16,muted)
-		text(x+17,244,str([s.economy.funds[c.side],c.food,c.pop][i]),26,gold)
-		text(x+130,256,["本城 %+d"%earns[0],"每日 %+d"%earns[1],"治安 %d"%c.order][i],15,white)
-	ledger_hint(c,Rect2(299,207,558,96))
-	text(301,317,"太守    "+(c.gov if c.gov else "空缺")+"        农业 %d     商业 %d     城防 %d     驻军 %d"%[c.farm,c.trade,c.wall,c.guard],18)
-	button(300,361,191,"税赋 · "+["轻","常","重"][c.tax],"税率",pale)
-	button(506,361,213,"委任 · "+["手动","均衡","屯田","备战"][c.policy],"委任",jade)
-	text(743,368,"今日处置    "+(c.work if c.work else "暂无"),16,gold)
-	for j in 3:button(300+190*j,415,174,["垦田","通商","修城"][j]+" +%d   %d金"%[8+s.growth.civic(s,c),s.economy.devcost(c,["农业","商业","修城"][j])],["农业","商业","修城"][j])
-	button(872,415,267,"各城委任 · 均衡","全委任",jade)
-	button(300,467,216,"驻军目标   %d"%c.get("quota",4000),"目标兵力",jade)
-	button(529,467,224,"择优任命太守","择优",pale,not c.pool.is_empty())
-	button(766,467,150,"全境手动","全手动")
-	button(929,467,210,"全境备战","全备战",red)
-	text(300,624,["太守在城才自然发展，可另设委任","均衡发展，按需征兵","优先农业，不额外募兵","优先征兵，其次修城"][c.policy]+"    ·    委任募兵后至少保留 250 金、800 粮",15,muted)
-	if list.size()>1:
-		var dest=list[g.receiver%list.size()]
-		var cargo=s.economy.rules.transport.amounts[g.cargo]
-		button(300,521,215,"送往 · "+s.cities[dest].title,"收货城")
-		button(530,521,240,"运粮  %d"%cargo,"货物")
-		button(786,521,139,"派车","派车",jade)
-	button(942,521,197,"返回城池","城池")
-	if s.state.convoys:
-		var v=s.state.convoys[0]
-		text(300,588,"%d 队在途    首队  %s → %s    %d 粮    还需 %d 天"%[s.state.convoys.size(),s.cities[v.src].title,s.cities[v.dest].title,v.food,ceili(float(v.route.size())/roundi(s.economy.rules.transport.stepsPerDay*(1.+.01*v.get("boost",0))))],17,gold)
-	else:text(300,588,"陆路运输每日推进五格，途经敌军或失陷据点会损失物资。",16,muted)
 func opening():
 	g.labels={}
 	draw_texture_rect(realm,Rect2(0,0,1440,810),false,Color(.86,.83,.74)*atlas_tint)
@@ -1544,94 +1501,7 @@ func career():
 		if i==u.kit:draw_rect(Rect2(999,y+5,3,36),amber)
 	text(1000,550,"本回合不可更换" if locked else "每回合可换一次，仅选一件",16,muted)
 	text(1000,591,"、".join(sys.PLANS.slice(0,1+sys.rank(s,[n]))),15,amber)
-	text(1000,621,"太守建设  +%d 点"%clampi(floori((u.wit-60)/10.),0,5),16,amber)
-
-func ledger_hint(c,r):
-	if not r.has_point(g.mouse):return
-	var l=s.economy.ledger(s,c)
-	explain(r,"产金 %d − 驻军 %d − 在外 %d − 俸禄 %d　·　收粮 %d − 百姓 %d − 预备兵 %d − 驻城队伍 %d"%[l.coin,l.pay,l.field,l.salary,l.crop,l.mouths,l.army-l.posted_food,l.posted_food])
-func accounts():
-	var c=s.cities[g.city_id]
-	var ec=s.economy
-	var site=ec.sites[c.id]
-	var l=ec.ledger(s,c)
-	var z=l.z
-	window(c.title+"    ·    资质与收支",112)
-	text(568,142,"%s    城级 %d / %d     %s"%[site.region,c.level,site.maxLevel,["未受围困","部分围城","全面围城"][l.stage]],18,coral if l.stage else amber)
-	for i in 3:
-		var x=180+i*365
-		skin("quiet",x,210,346,398)
-		var potential=[site.farm,site.trade,site.horse][i]
-		symbol(["粮","金","待命队"][i],x+21,231,26)
-		title(x+58,227,["农业潜力","商业潜力","骑兵换装价"][i],21)
-		center(x+265,220,"%d%%"%potential,30,amber)
-		gauge(x+24,275,296,5,potential,180,STAMINA if i==2 else amber)
-		var labels=[["本轮产粮 / 上限","平民口粮","预备兵及驻队耗粮","粮仓 / 容量","本轮净粮"],["本轮产金 / 上限","驻军及外军军饷","武将俸禄","势力国库","本轮净金"],["人口 / 上限","驻军 / 容量","驻将 / 容量","守军士气","建筑 / 槽位"]][i]
-		var values=[["%d / %d"%[l.crop,z.crop],"−%d"%l.mouths,"−%d"%l.army,"%d / %d"%[c.food,z.store],"%+d"%l.food],["%d / %d"%[l.coin,z.coin],"−%d"%[l.pay+l.field],"−%d"%l.salary,str(s.economy.funds[c.side]),"%+d"%l.gold],["%d / %d"%[c.pop,z.pop],"%d / %d"%[c.guard,z.guard],"%d / %d"%[c.pool.size(),z.staff],str(c.spirit),"%d / %d"%[c.works.size(),z.slots]]][i]
-		for j in 5:
-			var y=303+j*48
-			text(x+22,y,labels[j],16,muted)
-			center(x+242,y-1,values[j],17,coral if values[j].begins_with("-") else amber if j==4 else white)
-			draw_line(Vector2(x+20,y+35),Vector2(x+324,y+35),hair)
-		var tips=["农业 %d  ·  治安 %d  ·  太守政治 %d"%[c.farm,c.order,l.pol],"商业 %d  ·  税率 %d%%  ·  在外军饷 %d"%[c.trade,roundi(ec.rules.tax[c.tax]*100),l.field],"城防 %d / %d    "%[c.wall,z.wall]+("超编加耗" if l.excess else "编制正常")]
-		center(x+173,557,tips[i],15,mist)
-	ledger_hint(c,Rect2(180,290,712,254))
-	var feature=site.trait+"   ·   "+site.effect+" %d%%"%site.bonus if site.trait else "普通据点"
-	text(182,643,feature+"   ·   水军换装价 %d%%"%site.navy+"     |     净收未计建设、运输和仓满溢出",16,amber)
-	button(1045,636,208,"返回城池","城池")
-func training():
-	var c=s.cities[g.city_id]
-	var ec=s.economy
-	var k=g.kinds[g.recruit_type]
-	var before=ec.ledger(s,c)
-	var copy=c.duplicate(true)
-	copy.pop=maxi(0,c.pop-500)
-	copy.guard+=500
-	copy.order=maxi(0,c.order-4)
-	var after=ec.ledger(s,copy)
-	var problem=ec.block(c,k)
-	window(c.title+"   ·   募兵与解甲",112)
-	text(625,142,"%s  ·  %d 回合后入列"%[c.drill.kind,c.drill.left] if c.drill else "每批 500 人    ·    治安 −4",18,gold)
-	skin("quiet",180,208,371,390)
-	button(201,229,328,k+"    ›","训练兵种",jade)
-	var rows=["训练费用     %d 金    300 粮"%ec.cost(c,k),"训练时间     %d 回合"%ec.duration(c,k),"本城 %d  /  本地限额 %d"%[s.corps.sync(c)[g.recruit_type],s.corps.limits(c)[g.recruit_type]],"出征千人     军饷 %d    粮耗 %d"%[ec.scale.units[k].pay,ec.scale.units[k].food]]
-	for j in rows.size():text(209,295+j*45,rows[j],17,white)
-	text(209,489,"铁矿 %d    战马 %d   ·   点击兵种切换"%[s.corps.db.cities[c.id].iron,s.corps.db.cities[c.id].horses],16,amber)
-	text(209,526,"国库 %d 金   ·   本城 %d 粮"%[ec.funds[c.side],c.food],16,gold)
-	text(209,557,"入列后归入驻军，出征优先使用库存",15,muted)
-	skin("quiet",570,208,683,390)
-	title(604,228,"入列前后    ·    按当前税率估算",21)
-	var items=[["平民人口",c.pop,copy.pop],["驻军",c.guard,copy.guard],["治安",c.order,copy.order],["每回合净金",before.gold,after.gold],["每回合净粮",before.food,after.food]]
-	for j in 5:
-		var y=287+j*51
-		var a=items[j]
-		text(606,y,a[0],17,mist)
-		center(839,y,a[1],18)
-		center(941,y,"→",18,muted)
-		center(1050,y,a[2],18,amber)
-		center(1175,y,"%+d"%(a[2]-a[1]),16,coral if a[2]<a[1] else mist)
-		draw_line(Vector2(603,y+35),Vector2(1221,y+35),hair)
-	text(606,550,problem if problem else "暂不计训练期间人口增长与其他调动",16,coral if problem else muted)
-	button(180,635,175,"返回城池","城池")
-	button(590,635,230,"解甲  %d 人"%mini(500,c.guard),"解甲",pale,c.guard>0)
-	button(984,632,270,"训练 500 人","开始训练",red,not problem,44)
-func construction():
-	var c=s.cities[g.city_id]
-	var ec=s.economy
-	window(c.title+"   ·   城建设施",112)
-	text(604,142,"槽位 %d / %d     ·     单项最高 %d 级"%[c.works.size(),ec.limits(c).slots,mini(3,c.level)],17,amber)
-	var i=0
-	for b in ec.scale.buildings:
-		var x=181+i%5*219
-		var y=213+int(i/5)*198
-		skin("quiet",x,y,201,180)
-		center(x+100,y+15,"%s  ·  %d 级"%[b,ec.lv(c,b)],19,gold)
-		center(x+100,y+59,ec.scale.buildings[b].effect,14,mist)
-		var reason=ec.build_issue(c,b)
-		button(x+12,y+109,177,reason if reason and reason!="国库不足" else ("升级" if ec.lv(c,b) else "建造")+"  %d 金"%ec.price(c,b),"营造/"+b,jade,not reason,43)
-		i+=1
-	button(182,633,188,"返回城池","城池")
-	text(437,641,"国库 %d 金    ·    效果按等级累加，升级不占新槽位"%s.economy.funds[c.side],17,muted)
+	text(1000,621,"太守加成  +%.1f%%"%(minf(u.politics,100)*.2),16,amber)
 
 func prisoner_panel():
 	var hosts=s.prisoners()

@@ -117,13 +117,13 @@ func draft_checks(g):
 	assert(not g.layout.mode and g.layout.saved)
 	await draw(g)
 	var before=c.guard
-	var food=c.food
+	var food=s.economy.grain[c.side]
 	click(g,Vector2(1110,657))
 	await draw(g)
 	assert(not g.panel and g.selected.size()==1)
 	var unit=s.armies[g.selected[0]]
 	assert(unit.names==[second,third,lead] and unit.mix==g.layout.saved)
-	assert(before==c.guard+unit.men and food==c.food+unit.grain)
+	assert(before==c.guard+unit.men and food==s.economy.grain[c.side]+unit.grain)
 	assert(injured in c.pool and third not in c.pool)
 	print("PASS draft wounded, multi-page selection, cap, leader change and dispatch")
 	g.action("重新出征")
@@ -150,7 +150,7 @@ func roster_checks(g):
 	click(g,Vector2(566,252))
 	await draw(g)
 	assert(g.chosen==c.pool[6])
-	click(g,Vector2(496,547))
+	click(g,Vector2(496,598))
 	assert(c.gov==c.pool[6])
 	for i in 2:
 		var n=enemy.pool.pop_back()
@@ -167,7 +167,7 @@ func roster_checks(g):
 	assert(g.chosen==target)
 	var other=c.captives[0]
 	var loyalty=s.heroes[target].loyal
-	click(g,Vector2(715,593))
+	click(g,Vector2(930,593))
 	await draw(g)
 	assert(other in c.captives and s.economy.funds[c.side]==gold-200)
 	assert(target in c.pool or s.heroes[target].loyal==loyalty-8)
@@ -211,7 +211,7 @@ func guide_checks(g):
 	assert("快捷键" in h.hint and h.hint_box.end.x<=1440)
 	g.open_city(c.p)
 	g.action("驻将")
-	g.mouse=Vector2(470,547)
+	g.mouse=Vector2(470,598)
 	await draw(g)
 	assert("先在驻将" in h.hint)
 	var gov=c.gov
@@ -327,7 +327,7 @@ func run(g):
 			var nodes=g.world.landmarks[s.cfg.starts[side].capital]
 			assert(nodes[1].visible==(z==25) and nodes[2].visible==(z==90))
 		key(g,KEY_B)
-		assert(g.panel=="内政")
+		assert(g.panel=="全国城池")
 		key(g,KEY_ESCAPE)
 		key(g,KEY_M)
 		await draw(g)
@@ -555,11 +555,10 @@ func check_intel(g):
 			assert(g.turns.folded)
 		if i==1:
 			assert(not g.turns.folded)
-			assert(rows[0].name=="庞德" and rows[0].category=="告急" and rows[0].distance==5)
+			assert(rows[0].category=="邻近" and rows[0].distance<=5 and rows[0].city==s.by_id.xy)
 		if i==2:
-			assert(rows[0].category=="告急" and rows[0].name=="庞德" and rows[0].distance==3)
-			assert(rows.any(func(r):return r.name=="祖茂" and r.action=="攻克"))
-			assert(rows.any(func(r):return r.category=="邻近" and r.city>=0 and r.distance<=5))
+			assert(rows.all(func(r):return r.category!="邻近" or (r.city>=0 and r.distance<=5)))
+			assert(rows.any(func(r):return r.action!=""))
 			key(g,KEY_K)
 			await draw(g)
 			click(g,Vector2(890,150))
@@ -624,12 +623,12 @@ func enemy_phases(g):
 		print("PASS deployments ",side," 20 turns, orders=",s.state.ai_orders," sieges=",s.state.ai_battles)
 	g.begin("wei")
 	for c in s.cities.values():
-		if c.side!="wei":c.food=0
+		if c.side!="wei":s.economy.grain[c.side]=0
 	s.state.day=1
 	s.regent.plan(s)
 	assert(not s.state.ai_orders)
 	for c in s.cities.values():
-		if c.side!="wei":c.food=2500
+		if c.side!="wei":s.economy.grain[c.side]=2500
 	s.state.day+=1
 	s.regent.plan(s)
 	assert(s.state.ai_orders==2)
@@ -666,12 +665,11 @@ func growth_checks(g):
 	var c=s.cities[s.home()]
 	c.gov="庞统"
 	s.economy.funds[c.side]=5000
-	var farm=c.farm
-	assert(s.economy.develop(s,c,"农业") and c.farm==farm+11 and s.heroes["庞统"].xp==10)
+	assert(s.economy.politics(s,c)>0)
 	var names=["庞统","刘备","法正"]
 	var limit=s.capacity(names)
 	c.guard=limit+1000
-	c.food=20000
+	s.economy.grain[c.side]=20000
 	assert(s.dispatch(c,names,limit+1,"普通步兵")==-1)
 	var uid=s.dispatch(c,names,limit,"普通步兵")
 	assert(uid>=0 and s.armies[uid].men==limit)
@@ -690,7 +688,7 @@ func growth_checks(g):
 	g.action("战术")
 	assert(s.event.plan==2 and sys.loss(2)==.8)
 	s.resolve()
-	assert(s.event.kind=="战报" and s.heroes["庞统"].xp>=32)
+	assert(s.event.kind=="战报" and s.heroes["庞统"].xp==(46 if s.event.win else 22))
 	g.begin("wu")
 	for u in s.heroes.values():
 		for k in ["level","xp","max_energy","command","kit"]:u.erase(k)

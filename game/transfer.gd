@@ -53,9 +53,7 @@ func issue(s,names):
 	if soldiers>s.capacity(names):return "统军不足，请退回 %d 兵或增派武将"%(soldiers-s.capacity(names))
 	extra=a.men-soldiers-s.economy.free_beds(c)
 	if extra>0:return "驻军容量不足，还差 %d 人"%extra
-	if food<0 or food>a.grain+c.food:return "粮草数量不足"
-	extra=a.grain-food-maxi(0,z.store-c.food)
-	if extra>0:return "粮仓容量不足，还差 %d 粮"%extra
+	if food<0 or food>a.grain+s.economy.grain[c.side]:return "粮草数量不足"
 	if fee(s,a,c)>s.economy.funds[c.side]:return "换装还差 %d 金"%(fee(s,a,c)-s.economy.funds[c.side])
 	var picked=desired(s,a,c,names)
 	if s.corps.total(picked)!=soldiers:return "请打开分兵调配，检查各将额度"
@@ -78,7 +76,7 @@ func commit(s,names):
 	else:
 		c.guard-=delta
 		if a.kind in c.gear:c.gear[a.kind]-=delta
-	c.food+=a.grain-food
+	s.economy.grain[c.side]+=a.grain-food
 	for n in a.names:
 		if n not in names:c.pool.append(n)
 	for n in names:
@@ -86,7 +84,7 @@ func commit(s,names):
 		c.leaders.erase(n)
 		s.heroes[n].march_day=s.state.day
 		s.heroes[n].mp=remaining
-	if c.gov not in c.pool:c.gov=c.pool.front() if c.pool else ""
+	s.economy.appoint(s,c)
 	a.names=names.duplicate()
 	a.men=soldiers
 	a.grain=food
@@ -99,7 +97,7 @@ func bounds(s,names,troop):
 	var a=s.armies[uid]
 	var c=s.cities[city]
 	var z=s.economy.limits(c)
-	if not troop:return [maxi(0,a.grain-maxi(0,z.store-c.food)),a.grain+c.food]
+	if not troop:return [0,a.grain+s.economy.grain[c.side]]
 	var low=maxi(1,a.men-s.economy.free_beds(c))
 	return [low,mini(a.men+c.guard,s.capacity(names))]
 
@@ -146,9 +144,12 @@ func draw(h):
 	h.officer_table(pool.slice(g.page*5,g.page*5+5),{},"transfer")
 	h.skin("quiet",178,198,202,414)
 	h.center(279,211,"调配后 · "+c.title,18,h.gold)
-	var stats=[["驻军",c.guard+a.men-soldiers,z.guard],["驻将",c.pool.size()+a.names.size()-g.draft.size(),z.staff],["粮仓",c.food+a.grain-food,z.store]]
+	var stats=[["驻军",c.guard+a.men-soldiers,z.guard],["驻将",c.pool.size()+a.names.size()-g.draft.size(),z.staff],["全国粮",s.economy.grain[c.side]+a.grain-food,0]]
 	for i in 3:
 		var item=stats[i]
+		if i==2:
+			h.center(279,318,"全国粮  %d"%item[1],15,h.white)
+			continue
 		h.center(279,250+i*34,"%s  %d / %d"%item,15,h.coral if item[1]>item[2] else h.white)
 	h.draw_line(Vector2(193,359),Vector2(365,359),h.brass)
 	h.center(279,371,(g.draft.front()+"队" if g.draft else "未选领军")+" · 混编",16,h.gold)
@@ -185,7 +186,7 @@ func draw(h):
 		h.center(826,y,"队内 %d %s"%[amount,label],16,h.gold)
 		h.center(826,y+20,"变动 %+d"%(amount-original),12,h.mist)
 	var reason=issue(s,g.draft)
-	var tip="确认后生效 · 城内余 %d 兵、%d 粮"%[stats[0][1],stats[2][1]]
+	var tip="确认后生效 · 城内余 %d 兵、全国余 %d 粮"%[stats[0][1],stats[2][1]]
 	if c.gov and c.gov in g.draft:tip+=" · 将更换太守"
 	if c.leaders.any(func(n):return n in g.draft):tip+=" · 将撤下守将"
 	h.center(830,584,reason if reason else tip,16,h.amber if reason else h.white)
