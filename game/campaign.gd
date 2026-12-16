@@ -452,20 +452,52 @@ func daily():
 			recover_in_city(c,heroes[hero])
 	economy.transit(self)
 	regent.plan(self)
+	feed_armies()
+
+func grain_base(a):
+	return maxi(1,ceili(a.men*.25))
+func supply_alarm(a):
+	if a.get("empty_days",0)>0:return true
+	if stationed(a):
+		var c=cities[a.p]
+		return c.food+economy.ledger(self,c).food<=0
+	return a.grain<=economy.ration(a)*2 or (a.grain-economy.ration(a))*5<grain_base(a)
+func supply_hint(a):
+	var base=grain_base(a)
+	var cost=economy.ration(a)
+	var days=a.get("empty_days",0)
+	var alert=" · 断粮 %d/3"%days if days else ""
+	if days==2:alert+="，本轮仍为零将解散"
+	if stationed(a):
+		var c=cities[a.p]
+		return "%s存粮 %d，每轮领 %d，携粮 %d 不动"%[c.title,c.food,cost,a.grain]+alert
+	var remark="，本轮将有逃兵" if (a.grain-cost)*5<base and days<2 else ""
+	return "携粮 %d / 标准 %d，每轮耗 %d"%[a.grain,base,cost]+alert+remark
+func feed_armies():
+	# Stationed rations have already been deducted by the local city ledger.
 	for a in armies.values():
-		var used=economy.ration(a)
 		var inside=stationed(a)
-		if inside or (a.camp and a.side==player):
-			var c=cities[a.p] if inside else economy.nearest(self,a.p)
-			if c!=null and (a.p==c.p or c.p in links[a.p]):
-				var refill=mini(c.food,used if inside else used*3)
-				a.grain+=refill
-				c.food-=refill
-		var hungry=a.grain<used
-		a.grain=maxi(0,a.grain-used)
+		if not inside:a.grain=maxi(0,a.grain-economy.ration(a))
+		var empty=(cities[a.p].food if inside else a.grain)==0
+		a.empty_days=a.get("empty_days",0)+1 if empty else 0
+		var hungry=empty if inside else a.grain*5<grain_base(a)
+		if a.empty_days>=3:
+			var note="%s队连续三回合断粮，余兵 %d 人溃散，武将撤回"%[a.names.front(),a.men]
+			regent.resettle(self,a.side,a.names,0,0,a.p)
+			armies.erase(a.id)
+			revision+=1
+			if a.side==player:
+				msg(note)
+				bulletin(a.p,"解散",note)
+			continue
 		if hungry:
-			a.men=maxi(1,a.men-ceili(a.men*.025))
+			var loss=mini(a.men-1,ceili(a.men*.025))
+			a.men-=loss
 			corps.sync(a)
+			if a.side==player:
+				var why=("城粮耗尽" if inside else "随军粮耗尽")+" %d/3"%a.empty_days if empty else "携粮低于两成"
+				if a.empty_days==2:why+="，下回合仍为零将解散"
+				bulletin(a.p,"缺粮","%s队%s，逃兵 %d 人"%[a.names.front(),why,loss],a.id)
 		a.morale=clampi(a.morale+(-9 if hungry else 4 if a.camp else 0),10,100)
 		for n in a.names:
 			var u=heroes[n]

@@ -127,7 +127,7 @@ func top_rail():
 		var x=582+i*130
 		symbol("金" if i==0 else "粮",x,20,22,amber)
 		text(x+30,18,str(treasury[i]),18,white)
-		explain(Rect2(x,10,122,42),"本势力国库，所有城池共用，募兵和建设均从这里扣款" if i==0 else "全境粮草总额，出征消耗出发地粮草")
+		explain(Rect2(x,10,122,42),"本势力国库，所有城池共用，募兵和建设均从这里扣款" if i==0 else "全境粮草合计。驻城只吃本城粮，野外只吃携粮，低于两成逃兵，连续三回合零粮解散")
 	rail_action(859,125,"内政","郡府","B")
 func sidebar(turn,waiting,danger):
 	plate(16,80,226,315)
@@ -309,7 +309,8 @@ func bars():
 		gauge(566,718,116,9,pair[1],100,STAMINA)
 		text(690,711,"%d%%"%pair[1],15)
 		text(527,737,"移动力 %d   士气 %d"%[s.points(a),a.morale],15)
-		text(527,762,"粮草 %d"%a.grain,15,muted)
+		text(527,762,("城粮 %d"%s.cities[a.p].food if s.stationed(a) else "携粮 %d"%a.grain),15,coral if s.supply_alarm(a) else muted)
+		explain(Rect2(527,755,128,30),s.supply_hint(a))
 		if a.path and g.selected.size()==1:
 			var goal=s.cities.get(a.path.back())
 			center(734,769,(goal.title if goal else "行军")+" 余%d格"%a.path.size(),14,gold)
@@ -373,11 +374,11 @@ func squad_book():
 		var points=s.points(a)
 		var cap=s.capacity(a.names)
 		buttons.append([row,"队/"+str(a.id)])
-		explain(row,"、".join(a.names)+"    ·    携粮 %d    士气 %d    ·    点击选中并定位"%[a.grain,a.morale])
+		explain(row,"、".join(a.names)+" · "+s.supply_hint(a)+" · 士气 %d"%a.morale)
 		draw_rect(row,jade if a.id in g.selected else pale if row.has_point(g.mouse) else Color("192f39") if i%2==0 else Color("132630"))
 		for j in a.names.size():portrait(a.names[j],192+j*50,y+5,43)
 		center(425,y+14,a.names[0]+"队",17,gold)
-		center(564,y+14,s.unit_place(a),16,mist)
+		center(564,y+14,"断粮 %d/3"%a.empty_days if a.get("empty_days",0) and s.stationed(a) else s.unit_place(a),16,coral if a.get("empty_days",0) else mist)
 		explain(Rect2(672,y,94,40),s.corps.summary(a))
 		center(719,y+14,"混编",16,white)
 		center(857,y+4,"%d / %d"%[a.men,cap],16,white)
@@ -387,7 +388,7 @@ func squad_book():
 		if s.stationed(a):
 			button(1098,y+7,77,"调配","调配/"+str(a.id),jade,not s.hostile(a.p))
 			button(1182,y+7,77,"解散","解编/"+str(a.id),pale,not s.hostile(a.p))
-		else:center(1179,y+15,"需先入城",15,dim)
+		else:center(1179,y+15,"断粮 %d/3"%a.empty_days if a.get("empty_days",0) else "携粮 %d"%a.grain,15,coral if s.supply_alarm(a) else dim)
 	officer_footer(pages)
 	text(185,647,"驻城保留编队与兵力",16,mist)
 	if s.timer>0:box(340,707,760,40);center(720,715,s.note,16,gold)
@@ -1492,7 +1493,7 @@ func career():
 func ledger_hint(c,r):
 	if not r.has_point(g.mouse):return
 	var l=s.economy.ledger(s,c)
-	explain(r,"产金 %d − 驻军 %d − 在外 %d − 俸禄 %d　·　收粮 %d − 百姓 %d − 驻军 %d"%[l.coin,l.pay,l.field,l.salary,l.crop,l.mouths,l.army])
+	explain(r,"产金 %d − 驻军 %d − 在外 %d − 俸禄 %d　·　收粮 %d − 百姓 %d − 预备兵 %d − 驻城队伍 %d"%[l.coin,l.pay,l.field,l.salary,l.crop,l.mouths,l.army-l.posted_food,l.posted_food])
 func accounts():
 	var c=s.cities[g.city_id]
 	var ec=s.economy
@@ -1509,7 +1510,7 @@ func accounts():
 		title(x+58,227,["农业潜力","商业潜力","骑兵换装价"][i],21)
 		center(x+265,220,"%d%%"%potential,30,amber)
 		gauge(x+24,275,296,5,potential,180,STAMINA if i==2 else amber)
-		var labels=[["本轮产粮 / 上限","平民口粮","驻军耗粮","粮仓 / 容量","本轮净粮"],["本轮产金 / 上限","驻军及外军军饷","武将俸禄","势力国库","本轮净金"],["人口 / 上限","驻军 / 容量","驻将 / 容量","守军士气","建筑 / 槽位"]][i]
+		var labels=[["本轮产粮 / 上限","平民口粮","预备兵及驻队耗粮","粮仓 / 容量","本轮净粮"],["本轮产金 / 上限","驻军及外军军饷","武将俸禄","势力国库","本轮净金"],["人口 / 上限","驻军 / 容量","驻将 / 容量","守军士气","建筑 / 槽位"]][i]
 		var values=[["%d / %d"%[l.crop,z.crop],"−%d"%l.mouths,"−%d"%l.army,"%d / %d"%[c.food,z.store],"%+d"%l.food],["%d / %d"%[l.coin,z.coin],"−%d"%[l.pay+l.field],"−%d"%l.salary,str(s.economy.funds[c.side]),"%+d"%l.gold],["%d / %d"%[c.pop,z.pop],"%d / %d"%[c.guard,z.guard],"%d / %d"%[c.pool.size(),z.staff],str(c.spirit),"%d / %d"%[c.works.size(),z.slots]]][i]
 		for j in 5:
 			var y=303+j*48

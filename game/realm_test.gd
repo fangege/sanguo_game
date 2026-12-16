@@ -1,5 +1,6 @@
 extends RefCounted
 func run(g):
+	preload("res://game/supply_test.gd").new().check(g)
 	await preload("res://game/legion_test.gd").new().check(g)
 	await preload("res://game/command_test.gd").new().check(g)
 	preload("res://game/art_test.gd").new().check(g)

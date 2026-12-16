@@ -139,7 +139,7 @@ func advance(g,dt):
 			if not s.state.ends:publish(g)
 			var todo=pending(s)
 			var dangers=threats(s)
-			var hungry=s.armies.values().filter(func(a):return a.side==s.player and a.grain<=s.economy.ration(a)*2)
+			var hungry=s.armies.values().filter(func(a):return a.side==s.player and s.supply_alarm(a))
 			if s.state.day<until_day and not todo and not hungry and not dangers and not s.state.ends and not reports:
 				observe(s)
 				remaining=s.cfg.initial.daySeconds
@@ -174,8 +174,8 @@ func tasks(s):
 		var direct=s.armies.values().any(func(a):return a.side!=s.player and a.get("objective",-1)==p)
 		rows.append({category="告急" if direct else "邻近",body=s.cities[p].title+(" 正遭敌军进攻" if direct else " 周边出现敌军"),p=p,id=-1})
 	for a in s.armies.values():
-		if a.side==s.player and a.grain<=s.economy.ration(a)*2:
-			rows.append({category="缺粮",body=a.names[0]+"部余粮 "+str(a.grain)+"，请就近补给",p=a.p,id=a.id})
+		if a.side==s.player and s.supply_alarm(a):
+			rows.append({category="缺粮",body=a.names[0]+"部 "+s.supply_hint(a),p=a.p,id=a.id})
 	for a in pending(s):
 		rows.append({category="待命",body=a.names[0]+"部   "+str(a.men)+" 兵，等待军令",p=a.p,id=a.id})
 	for c in s.cities.values():

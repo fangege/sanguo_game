@@ -137,15 +137,17 @@ func ledger(s,c):
 	var pay=ceili(c.guard*scale.guardPay*.001)
 	var salary=c.pool.size()*int(scale.salary)
 	var field=0
+	var posted_food=0
 	var teams=[]
 	for a in s.armies.values():
 		if a.side!=c.side:continue
+		if a.p==c.p and s.stationed(a):posted_food+=ration(a)
 		var base=home_for(s,a)
 		if base and base.p==c.p:
 			field+=ceili(a.men*(corps.weight(a,self,"pay") if a.has("mix") else scale.units[a.kind].pay)*.001)
 			salary+=a.names.size()*int(scale.salary)
 			teams.append(a)
-	return {z=z,stage=stage,coin=coin,crop=crop,mouths=mouths,army=army,pay=pay,salary=salary,field=field,teams=teams,excess=excess,gold=coin-pay-salary-field,food=crop-mouths-army,pol=pol}
+	return {z=z,stage=stage,coin=coin,crop=crop,mouths=mouths,army=army+posted_food,posted_food=posted_food,pay=pay,salary=salary,field=field,teams=teams,excess=excess,gold=coin-pay-salary-field,food=crop-mouths-army-posted_food,pol=pol}
 func income(s,c):
 	var l=ledger(s,c)
 	return [l.gold,l.food]
