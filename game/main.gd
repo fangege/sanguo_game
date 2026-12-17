@@ -420,6 +420,13 @@ func _input(e):
 	if demo>=0:return
 	if e is InputEventMouse:mouse=e.position
 	if e is InputEventMouseMotion:pointer_ready=true
+	if sim.event.get("kind")=="宣战":
+		if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_ESCAPE:
+			action("知悉" if sim.event.incoming else "取消进攻")
+		if e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT:
+			for btn in hud.buttons:
+				if btn[0].has_point(mouse):action(btn[1]);break
+		return
 	if rts:rts.input(e,hud.buttons);return
 	if layout.mode:layout.input(self,e);return
 	if options:
@@ -595,6 +602,12 @@ func decide_prisoner(key):
 				if not sim.prisoners():panel=""
 
 func action(key):
+	if sim.event.get("kind")=="宣战":
+		if key in (["知悉"] if sim.event.incoming else ["确认宣战","取消进攻"]):
+			hud.buttons=[]
+			sim.answer_conflict(key=="确认宣战")
+			hud.queue_redraw()
+		return
 	if hud.menu.action(self,key):return
 	if hud.hiring.handle(self,key):return
 	if key in ["确认出征","待命队","本营","结束回合","连行","前线","告急","重新出征"] or key.begins_with("队/"):hud.menu.city=-1

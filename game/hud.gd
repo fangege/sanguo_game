@@ -615,6 +615,19 @@ func meet():
 	var site=s.cities.get(e.p)
 	var loc=site.title if site else "野外 %d，%d"%[e.p%s.w,int(e.p/s.w)]
 	if e.p in s.state.fords:loc=s.state.fords[e.p].title
+	if e.kind=="宣战":
+		var side=s.side_name(e.side)
+		draw_rect(Rect2(0,0,1440,810),Color(0,0,0,.52))
+		box(398,262,644,286,ink,gold)
+		box(405,269,630,272,ink,brass)
+		center(720,293,"敌方宣战" if e.incoming else "确认开战",28,gold)
+		center(720,350,side+" 已向我方宣战" if e.incoming else "确定向 "+side+" 宣战吗？",24,white)
+		center(720,399,"交战地点  ·  "+loc if e.incoming else "进攻 "+(e.goal if e.goal else loc)+" 将使双方进入交战状态",18,amber)
+		if e.incoming:button(614,464,212,"知道了","知悉",jade,true,48)
+		else:
+			button(478,464,222,"取消进攻  Esc","取消进攻",pale,true,48)
+			button(740,464,222,"确认宣战","确认宣战",red,true,48)
+		return
 	if result:
 		window(("手动战报  ·  " if e.has("manual") else "战报  ·  ")+loc+"    "+e.sides[0 if e.win else 1]+"胜",112)
 		text(724,140,"第 %d 回合   ·   %s 对 %s"%[e.day+1,e.sides[0],e.sides[1]],17,amber)

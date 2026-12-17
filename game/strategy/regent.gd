@@ -168,13 +168,17 @@ func resettle(s,side,names,men,grain,p,mix=[]):
 func offer(s,a,p):
 	var ferry=p in s.state.fords
 	var c=s.state.fords[p] if ferry else s.cities[p]
-	if s.at_peace(a.side,c.side) or c.side!=s.player or (c.men if ferry else c.guard)<=0:return false
+	if s.at_peace(a.side,c.side) or c.side!=s.player:return false
+	if (c.men if ferry else c.guard)<=0:
+		s.notify_attack(a.side,p,a.id,true)
+		return not s.event.is_empty()
 	var d={"names":[],"men":c.men,"power":c.men,"plan":0} if ferry else s.economy.line(s,c)
 	var count=c.men if ferry else c.guard
 	var atk=s.growth.best(s,a.names)
 	var enemy=s.economy.army_force(s,a,null if ferry else c)*s.growth.factor(atk)
 	s.event={kind="提示",protect=true,id=a.id,f=a.id,p=p,left=d.names.duplicate(),right=a.names.duplicate(),title=a.names[0]+"军",own=count,other=a.men,force_left=d.power*count/maxf(1,d.men),force_right=enemy,enemy_plan=atk,rank=0}
 	s.growth.forecast(s.event,d.plan)
+	s.notify_attack(a.side,p,a.id)
 	return true
 
 func siege(s,a,c,manual={}):

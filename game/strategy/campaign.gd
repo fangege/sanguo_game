@@ -386,6 +386,55 @@ func moving(a):
 	return a.mode!="跟随" or (a.p!=target.p and target.p not in links[a.p])
 func marching():
 	return armies.values().any(moving)
+# Only the live turn controller can wait for a human answer.
+var interactive_step=false
+func play_step(dt,phase):
+	interactive_step=true
+	run(dt,phase)
+	interactive_step=false
+
+func new_conflict(side):
+	return side in cfg.starts and side!=player and not at_peace(player,side) and not peace.fighting(self,player,side)
+
+func declare(side,p,incoming):
+	if not state.has("fronts"):state.fronts={}
+	state.fronts[peace.key(player,side)]={day=state.day,victory=-peace.RECENT,loss=0}
+	revision+=1
+	bulletin(p,"外交",side_name(side)+"向我方宣战" if incoming else "我方向"+side_name(side)+"宣战")
+
+func notify_attack(side,p,id=-1,empty=false):
+	if not interactive_step or not new_conflict(side):return
+	declare(side,p,true)
+	event={kind="宣战",incoming=true,side=side,p=p,id=id,resume=event,empty=empty}
+
+func answer_conflict(accept):
+	if event.get("kind")!="宣战":return
+	var e=event
+	if e.incoming:
+		event=e.resume
+		if e.empty and e.id in armies:
+			if e.p in cities:regent.siege(self,armies[e.id],cities[e.p])
+			else:regent.secure(self,armies[e.id],e.p)
+		return
+	event={}
+	if e.id not in armies:return
+	var a=armies[e.id]
+	if not accept or not new_conflict(e.side):
+		if e.get("landing",false):
+			a.erase("local_ferry")
+			a.voyage=a.outbound.duplicate()
+			a.voyage.reverse()
+			a.voyage.pop_front()
+			a.voyage.append(a.port)
+			stop(a)
+			a.mode="返航"
+		else:stop(a)
+		msg("已取消进攻")
+		return
+	declare(e.side,e.p,false)
+	contact(a,e.p)
+	if e.get("landing",false) and event:event.landing=true
+
 func run(dt,phase="all"):
 	if not event.is_empty() or state.ends!="":return
 	war.process_ready(self)
@@ -725,6 +774,16 @@ func power(names,men,morale):
 func contact(a,p,foe_id=-1,prepared=false):
 	var f=enemy(p) if foe_id<0 else foe_id
 	if protected_at(a.side,p) or (f in armies and at_peace(a.side,armies[f].side)):return
+	if interactive_step and foe_id<0 and not prepared:
+		var side=armies[f].side if f>=0 else river.owner(self,p)
+		if new_conflict(side):
+			if f<0 and p in cities and economy.modern and cities[p].guard>0:
+				var c=cities[p]
+				if war.current(self,c) or a.men<war.minimum(c) or a.grain<=0:
+					war.start(self,a,c,a.port>=0)
+					return
+			event={kind="宣战",incoming=false,side=side,p=p,id=a.id,goal=armies[f].names[0]+"部" if f>=0 else ""}
+			return
 	if f<0 and p in state.fords:
 		river.contest(self,a,p)
 		return
@@ -746,6 +805,7 @@ func contact(a,p,foe_id=-1,prepared=false):
 	growth.forecast(event,growth.best(self,a.names))
 	if f>=0 and a.has("block"):event.hold_block=true
 	else:stop(a)
+	if foe_id>=0:notify_attack(foe.side,p,a.id)
 func retreat():
 	encounter.cancel()
 	if event.get("kind")!="提示" or event.get("protect",false):return

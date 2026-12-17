@@ -116,7 +116,7 @@ func advance(g,dt):
 		player_time+=minf(dt,.2)*3.
 		while player_time>=STEP and s.marching():
 			player_time-=STEP
-			s.run(STEP,"player")
+			s.play_step(STEP,"player")
 			if s.event:
 				player_time=0.
 				interrupt(g)
@@ -128,7 +128,7 @@ func advance(g,dt):
 			if s.marching():
 				if budget<STEP:return
 				budget-=STEP
-				s.run(STEP,"player")
+				s.play_step(STEP,"player")
 				if s.event:
 					budget=0.
 					interrupt(g)
@@ -172,7 +172,7 @@ func advance(g,dt):
 		if budget<delta:return
 		budget-=delta
 		remaining-=delta
-		s.run(delta,"ai")
+		s.play_step(delta,"ai")
 		if s.event:
 			budget=0.
 			interrupt(g)

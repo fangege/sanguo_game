@@ -67,6 +67,7 @@ func start(s,a,c,landing=false):
 	s.stop(a)
 	a.erase("station")
 	a.camp=false
+	if c.side==s.player:s.notify_attack(a.side,c.p,a.id)
 	a.block=c.p
 	a.elapsed=0
 	a.need=days(c,s.corps.sync(a),a.men)

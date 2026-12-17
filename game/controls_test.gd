@@ -496,6 +496,9 @@ func rounds(g):
 	a.pos=s.point(a.p)
 	assert(s.command(a,city.p))
 	turn.advance(g,.2)
+	assert(s.event.kind=="宣战" and not s.event.incoming)
+	await draw(g)
+	g.action("确认宣战")
 	assert(s.event.kind=="提示" and g.focus==s.point(city.p))
 	await draw(g)
 	var hold=s.state.clock
@@ -557,7 +560,7 @@ func check_intel(g):
 	for i in 6:
 		key(g,KEY_ENTER)
 		for j in 150:
-			if s.event:g.action("自动战斗" if s.event.kind=="提示" else "返回地图")
+			if s.event:g.action("知悉" if s.event.kind=="宣战" else "自动战斗" if s.event.kind=="提示" else "返回地图")
 			elif not g.turns.active:break
 			else:g.turns.advance(g,.2)
 		await draw(g)
@@ -617,7 +620,8 @@ func enemy_phases(g):
 			key(g,KEY_ENTER)
 			for j in 80:
 				if s.event:
-					if s.event.kind=="提示":g.action("自动战斗")
+					if s.event.kind=="宣战":g.action("知悉" if s.event.incoming else "确认宣战")
+					elif s.event.kind=="提示":g.action("自动战斗")
 					else:g.action("返回地图")
 					continue
 				if not g.turns.active:break
