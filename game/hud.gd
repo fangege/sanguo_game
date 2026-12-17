@@ -250,6 +250,27 @@ func ferries(full):
 		var hint=s.river.docks[p]+"  ·  "+s.side_name(side)+"军"
 		if p in s.state.fords:hint+="  守军 "+str(s.state.fords[p].men)
 		explain(rect,hint+("  ·  右键抵达，随后右键河道下水" if ours else "  ·  右键攻占后方可通行"))
+# Sample in campaign space so each dash follows the same ground as the riders.
+func trail(start,end,color,preview):
+	var steps=clampi(ceili(start.distance_to(end)/3.),1,32)
+	var lift=Vector3.UP*(.4 if preview else .17)
+	var prior=g.screen(g.world.at(start)+lift)
+	var offset=0.
+	for j in range(1,steps+1):
+		var pt=g.screen(g.world.at(start.lerp(end,float(j)/steps))+lift)
+		if prior.x!=-1000 and pt.x!=-1000:
+			var length=prior.distance_to(pt)
+			if preview:draw_line(prior,pt,Color("173538"),4,true)
+			var dash=7. if preview else 8.
+			var x=-offset
+			while x<length and length<3000.:
+				if x+dash>0.:
+					draw_line(prior.lerp(pt,maxf(0.,x)/length),prior.lerp(pt,minf(length,x+dash)/length),color,2.7 if preview else 2.,true)
+				x+=2.*dash
+			offset=fposmod(offset+length,2.*dash)
+		prior=pt
+	return prior
+
 func tags():
 	g.labels={}
 	movement()
@@ -261,13 +282,12 @@ func tags():
 		if not k in s.armies:continue
 		var a=s.armies[k]
 		var pos=g.location(a)
-		var prev=g.screen(g.world.at(pos)+Vector3.UP*.17)
+		var start=pos
 		for n in a.voyage+a.path if a.side==s.player else a.path:
-			var next=g.screen(g.world.place(n)+Vector3.UP*.15)
-			if prev.x>0 and next.x>0:
-				draw_dashed_line(prev,next,gold,2,8)
-				draw_circle(next,4,gold)
-			prev=next
+			var target=s.point(n)
+			var tip=trail(start,target,gold,false)
+			if tip.x>0:draw_circle(tip,4,gold)
+			start=target
 		var ring=PackedVector2Array()
 		for j in 37:ring.append(g.screen(g.world.at(pos+Vector2(3.65,0).rotated(j*TAU/36))+.13*Vector3.UP))
 		if ring[0].x>-100:
@@ -1215,14 +1235,15 @@ func march_info(full=false):
 		elif ship:caption="河道行军 · 耗点减半 · 预计消耗 %d 点"%cost
 		elif goal in s.river.docks and s.hostile(goal):caption="攻占"+s.river.docks[goal]+"  ·  约 %d 回合"%plan.days
 		if direct and not s.cities[a.p].ships:caption="港口缺船，需先造船"
-		var prev=chart(a.pos) if full else g.screen(g.world.at(g.location(a))+Vector3.UP*.4)
+		var origin=a.pos if full else g.location(a)
 		for j in plan.costs.size():
-			var point=chart(s.point(route[j])) if full else g.screen(g.world.place(route[j])+Vector3.UP*.4)
+			var target=s.point(route[j])
 			var color=Color("45ccb1") if plan.costs[j]<=march.points(s,a) else Color("f4b557")
-			if prev.x>-500 and point.x>-500:
-				draw_line(prev,point,Color("173538"),4,true)
-				draw_dashed_line(prev,point,color,2.7,7)
-			prev=point
+			if full:
+				draw_line(chart(origin),chart(target),Color("173538"),4,true)
+				draw_dashed_line(chart(origin),chart(target),color,2.7,7)
+			else:trail(origin,target,color,true)
+			origin=target
 	elif probe:caption="陆路受阻，请检查沿途敌军或港口航线"
 	if s.points(a)==0:caption="移动力 0  ·  下回合自动续行" if a.path or a.voyage else "移动力 0  ·  回车结束回合"
 	elif s.moving(a):caption="行军中    ·    剩余移动力 %d    ·    S 停止"%s.points(a)

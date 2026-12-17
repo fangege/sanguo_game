@@ -8,7 +8,7 @@ varying float grove;
 varying float frost;
 void vertex(){
  vec2 center=MODEL_MATRIX[3].xz;
- frost=smoothstep(1000.,1140.,center.x)*(1.-smoothstep(74.,166.,center.y));
+ frost=smoothstep(1000.,1140.,center.x)*(1.-smoothstep(87.,196.,center.y));
  float phase=dot(center,vec2(.79,.41));
  VERTEX.x+=sin(TIME*1.42+phase)*(.012+.031*(1.-UV.y))*(VERTEX.y+.65);
  crown=smoothstep(-.23,.56,VERTEX.y);

@@ -20,7 +20,7 @@ func check(g):
 				assert(absf(group.position.y-w.ground(start))<.5)
 				for m in group.get_children():
 					var foot=m.global_position
-					assert(absf(foot.y-w.ground(Vector2(foot.x,foot.z)))<.001)
+					assert(absf(foot.y-w.ground(w.logical_map(Vector2(foot.x,foot.z))))<.001)
 					assert(absf(foot.y-group.position.y)<.81)
 					if m.get_index():assert(group.position.distance_to(foot)>1.5)
 	assert(a.pos==start and a.path.is_empty())

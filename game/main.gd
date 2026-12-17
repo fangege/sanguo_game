@@ -162,9 +162,9 @@ func hit(pos):
 	var origin=cam.project_ray_origin(pos)
 	var p=origin-ray*(origin.y/ray.y)
 	for j in 3:
-		var alt=world.ground(Vector2(p.x,p.z))
+		var alt=world.ground(world.logical_map(Vector2(p.x,p.z)))
 		p=origin+ray*((alt-origin.y)/ray.y)
-	var v=Vector2(p.x,p.z)
+	var v=world.logical_map(Vector2(p.x,p.z))
 	var n=sim.nearest(v)
 	return n if sim.point(n).distance_to(v)<12 else -1
 func pick(pos,hover_only=false):
@@ -306,7 +306,7 @@ func zoom_in(factor):
 	zoom=clampf(zoom*factor,MIN_ZOOM,MAX_ZOOM)
 func slide(v):
 	follow=false
-	focus+=v.rotated(-yaw)
+	focus=world.logical_map(world.project_map(focus)+v.rotated(-yaw))
 func _notification(what):
 	if what==NOTIFICATION_WM_MOUSE_EXIT or what==NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 		pointer_ready=false

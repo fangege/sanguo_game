@@ -1,4 +1,5 @@
 shader_type spatial;
+render_mode cull_disabled;
 uniform bool simple=false;
 uniform float hero_day=1.0;
 uniform int style_id=0;
@@ -7,11 +8,12 @@ uniform sampler2D detail_map : filter_linear_mipmap,repeat_enable;
 varying vec2 world_xz;
 void vertex(){
  world_xz=(MODEL_MATRIX*vec4(VERTEX,1.)).xz;
- VERTEX.y+=.038*sin(world_xz.x*.87+world_xz.y*1.5-TIME*1.48)+.018*cos(world_xz.y*2.8-TIME);
+ NORMAL=vec3(0.,1.,0.);
+ VERTEX.y=-.05+.038*sin(world_xz.x*.87+world_xz.y*1.5-TIME*1.48)+.018*cos(world_xz.y*2.8-TIME);
 }
 void fragment(){
  vec2 p=world_xz;
- float bed=texture(bottom,((p+vec2(13.5))/2.25+.5)/vec2(648.,352.)).r;
+ float bed=texture(bottom,UV+vec2(.5)/vec2(648.,352.)).r;
  float shallows=smoothstep(.15,.55,bed);
  vec2 a=texture(detail_map,p*vec2(.055,.19)-vec2(TIME*.032,.0)).rg;
  vec2 b=texture(detail_map,p.yx*vec2(.27,.064)+vec2(TIME*.022,-TIME*.05)).gb;

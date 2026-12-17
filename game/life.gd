@@ -95,7 +95,7 @@ func step(t):
 		var index=clampi(int(river.size()*(1+j)/10.),0,river.size()-2)
 		var start=world.sim.point(world.sim.idx(river[index]))
 		var end=world.sim.point(world.sim.idx(river[index+1]))
-		var q=start.lerp(end,.5+.44*sin(t*.33+j))
+		var q=world.project_map(start.lerp(end,.5+.44*sin(t*.33+j)))
 		ships[j].position=Vector3(q.x,.17+.08*sin(t*3+j),q.y)
 		ships[j].rotation.y=atan2(end.x-start.x,end.y-start.y)+(PI if cos(t*.33+j)<0 else 0)
 	for j in birds.size():

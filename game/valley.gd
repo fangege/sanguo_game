@@ -85,7 +85,7 @@ func ground(p):
 func clear_passes():
 	var anchors={}
 	var lanes=[]
-	for i in sim.graph.weights:anchors[i]=place(i)
+	for i in sim.graph.weights:anchors[i]=logical_at(sim.point(i))
 	for i in anchors:
 		var a=anchors[i]
 		if i in sim.cities:
@@ -103,7 +103,7 @@ func clear_passes():
 	for lane in lanes:clear_strip(lane[0],lane[1],lane[2])
 	lanes.clear()
 	# City aprons can lower the endpoint of a neighbouring road.
-	for i in anchors:anchors[i]=place(i)
+	for i in anchors:anchors[i]=logical_at(sim.point(i))
 	for i in anchors:
 		var a=anchors[i]
 		for j in sim.links[i]:
@@ -152,13 +152,57 @@ func seat_mount(node,mount):
 	var span=offset.length()
 	var dir=offset/span
 	var length=span
-	var foot=at(Vector2(origin.x+offset.x,origin.z+offset.z))
+	var foot=at(logical_map(Vector2(origin.x+offset.x,origin.z+offset.z)))
 	while absf(foot.y-origin.y)>.8 and length>.25:
 		length=maxf(0.,length-.25)
-		foot=at(Vector2(origin.x+dir.x*length,origin.z+dir.z*length))
+		foot=at(logical_map(Vector2(origin.x+dir.x*length,origin.z+dir.z*length)))
 	mount.global_position=foot
 
+# Logical hexes remain stable for saves, movement costs, and the atlas.
+# Bend the texture, terrain and every object together, without stretching models.
+const NORTH=247.5
+const SOUTH=405.
+const BASE=1.18
+const EXTRA=.38
+var bends=PackedVector2Array()
+func shape_map():
+	bends.resize(648*352)
+	for j in 352:
+		var z=(j-6)*2.25
+		for i in 648:
+			var x=(i-6)*2.25
+			var sway=2.25*sin(z*.086+x*.019)+.74*sin(z*.197-x*.041)+3.2*sin(z*.036-x*.012)
+			var drift=2.48*sin(x*.081-z*.024)+.83*sin(x*.191+z*.032)+3.4*sin(x*.033+z*.013)
+			bends[j*648+i]=Vector2(sway,drift)
+
+func bend(p):
+	var q=(p/2.25+Vector2(6,6)).clamp(Vector2.ZERO,Vector2(647,351))
+	var x=mini(int(q.x),646)
+	var z=mini(int(q.y),350)
+	var k=x+648*z
+	var u=q.x-x
+	var v=q.y-z
+	if u+v<=1.:return bends[k]*(1.-u-v)+bends[k+1]*u+bends[k+648]*v
+	return bends[k+649]*(u+v-1.)+bends[k+1]*(1.-v)+bends[k+648]*(1.-u)
+
+func stretched(z):
+	return z*BASE+clampf(z-NORTH,0.,SOUTH-NORTH)*EXTRA
+func project_map(p):
+	return Vector2(p.x,stretched(p.y))+bend(p)
+func logical_map(q):
+	var p=q
+	# Invert the same two ground triangles used by the renderer.
+	for n in 12:
+		var v=q-bend(p)
+		var z=v.y/BASE-clampf(v.y-NORTH*BASE,0.,(SOUTH-NORTH)*(BASE+EXTRA))*EXTRA/((BASE+EXTRA)*BASE)
+		var next=Vector2(v.x,z)
+		if p.distance_squared_to(next)<.0000001:return next
+		p=next
+	return p
 func at(p):
+	var q=project_map(p)
+	return Vector3(q.x,ground(p),q.y)
+func logical_at(p):
 	return Vector3(p.x,ground(p),p.y)
 func place(i):return at(sim.point(i))
 func land():
@@ -172,10 +216,16 @@ func land():
 		for i in 648:
 			var k=j*648+i
 			var p=(Vector2(i,j)*6-Vector2(36,36))*.375
-			vertices.push_back(Vector3(p.x,height[k],p.y))
+			var warped=Vector2(p.x,stretched(p.y))+bends[k]
+			vertices.push_back(Vector3(warped.x,height[k],warped.y))
 			uvs.push_back(Vector2(i/648.,j/352.))
-			normals.push_back(Vector3(height[maxi(k-1,0)]-height[mini(k+1,height.size()-1)],4.5,height[maxi(k-648,0)]-height[mini(k+648,height.size()-1)]).normalized())
 			if i<647 and j<351:indices.append_array([k,k+1,k+648,k+1,k+649,k+648])
+	for j in 352:
+		for i in 648:
+			var k=j*648+i
+			var east=vertices[k+int(i<647)]-vertices[k-int(i>0)]
+			var south=vertices[k+648*int(j<351)]-vertices[k-648*int(j>0)]
+			normals.push_back(south.cross(east).normalized())
 	arrays[Mesh.ARRAY_VERTEX]=vertices
 	arrays[Mesh.ARRAY_NORMAL]=normals
 	arrays[Mesh.ARRAY_TEX_UV]=uvs
@@ -204,12 +254,9 @@ func land():
 	node.material_override=mat
 	add_child(node)
 	var water=MeshInstance3D.new()
-	var plane=PlaneMesh.new()
-	plane.size=Vector2(1457,791)
-	plane.subdivide_depth=147
-	plane.subdivide_width=280
-	water.mesh=plane
-	water.position=Vector3(715,-.05,382)
+	# Share the shoreline triangulation and UVs. The water vertex shader flattens it.
+	water.mesh=mesh
+	water.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var m=ShaderMaterial.new()
 	m.shader=load("res://game/water.gdshader")
 	var depth=PackedByteArray()
@@ -224,6 +271,7 @@ func part(p,size,col,kind="box",rot=0.0):
 	if not batches.has(key):batches[key]=[]
 	batches[key].append(Transform3D(Basis(Vector3.UP,rot).scaled_local(size),p))
 var crowns={}
+var canopy=preload("res://game/themes/canopy.gd").new()
 func flush(parent):
 	for k in batches:
 		var mesh
@@ -405,6 +453,7 @@ func forests(key,group,far_zone):
 			var k=chunk(p)
 			if not muster.has(k):muster[k]=[]
 			muster[k].append(p)
+	if style_pack.mode==4:canopy.attach(self,key,group,not far_zone and not light_mode)
 	rng.seed=319+key.x+key.y*100
 	for i in zones[key]:
 		var t=sim.cells[i]
@@ -423,7 +472,7 @@ func forests(key,group,far_zone):
 				part(at(loc)+Vector3.UP*.13,Vector3(.46,.23,4.6),"c69c41" if j%3 else "9c8a39")
 		var count=41 if t in ["F","f"] else 15 if t=="m" else 6
 		if style_pack.mode==4:
-			if t in ["F","f"]:count=55
+			if t in ["F","f"]:count=19
 			if light_mode:count=ceili(count*.59)
 		for j in (ceili(count*.25) if far_zone else count):
 			var b=a+Vector2(rng.randf_range(-8,8),rng.randf_range(-7.7,7.7))
@@ -521,7 +570,7 @@ func facing(c):
 	else:
 		for i in sim.links[c.p]:
 			if not sim.roads.has(sim.edge(i,c.p)):continue
-			var d=sim.point(i)-origin
+			var d=project_map(origin.lerp(sim.point(i),.32))-project_map(origin)
 			var yaw=atan2(d.x,d.y)
 			if absf(yaw)<best:best=absf(yaw);bearing=yaw
 	return bearing
@@ -581,6 +630,7 @@ func build(s):
 		external_catalog(OS.get_executable_path().get_base_dir().path_join("cities"))
 	add_child(towns)
 	add_child(moving)
+	shape_map()
 	clear_passes()
 	land()
 	for i in sim.cells.size():
@@ -669,7 +719,8 @@ func update(t,eye):
 				moving.add_child(ship)
 				vessels[a.id]=ship
 				ship.scale=Vector3.ONE*1.42
-			vessels[a.id].position=Vector3(sea_point(a).x,.32,sea_point(a).y)
+			var boat=project_map(sea_point(a))
+			vessels[a.id].position=Vector3(boat.x,.32,boat.y)
 			vessels[a.id].rotation.y=atan2(a.dir.x,a.dir.y)
 		if not mounts.has(a.id):
 			var root=Node3D.new()
@@ -684,7 +735,8 @@ func update(t,eye):
 		var node=mounts[a.id]
 		node.position=at(get_parent().location(a))
 		node.scale=(Vector3(1.19,1.09,1.14) if style_pack.mode==4 else Vector3.ONE)*clampf(get_parent().distance/51,1,2.05)
-		node.rotation.y=atan2(a.dir.x,a.dir.y)
+		var heading=project_map(a.pos+a.dir)-project_map(a.pos-a.dir)
+		node.rotation.y=atan2(heading.x,heading.y)
 		node.visible=a.port<0 and not sim.stationed(a) and eye.distance_to(node.position)<cam_limit()
 		if node.visible:
 			for mount in node.get_children():

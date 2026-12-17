@@ -40,7 +40,7 @@ void fragment(){
  float slope=steepness;
  // World coordinates follow the 18 x 15.588 campaign spacing. Scatter
  // the boundaries on two scales so no grid edges show through the ground.
- vec2 zone=p+(cloud.rg-.5)*57.+(mid.bg-.5)*12.;
+ vec2 zone=UV*vec2(1458.,792.)-13.5+(cloud.rg-.5)*57.+(mid.bg-.5)*12.;
  float snow=smoothstep(1000.,1140.,zone.x)*(1.-smoothstep(74.,166.,zone.y));
  float west=(1.-smoothstep(388.,617.,zone.x))*(1.-smoothstep(208.,342.,zone.y));
  float steppe=(1.-smoothstep(72.,175.,zone.y))*smoothstep(288.,540.,zone.x)*(1.-smoothstep(878.,1020.,zone.x));
