@@ -68,7 +68,7 @@ func fort(f):
 	wall.frame=Transform3D(Basis(Vector3.UP,PI*.5),Vector3(x,4.7,0))
 	wall.block(Vector3.ZERO,Vector3(14,.32,3.8),"613829")
 	wall.hall(Vector3(0,.16,0),5.2,1.74,2,true)
-	wall.add(f,"masonry",preload("res://game/masonry.gdshader"))
+	wall.add(f,"masonry",preload("res://game/masonry.gdshader")).name="RampartRoof"
 	f.door=gate.add(f)
 	var marker=Form.new()
 	var post=f.pt(f.battle.post)

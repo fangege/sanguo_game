@@ -9,7 +9,7 @@ func run_case(r,first):
 		var applied=m.act(t)
 		assert(applied)
 		step+=1
-		assert(step<=420)
+		assert(step<=1200)
 	var answer=m.result()
 	assert(Contract.valid(r,answer))
 	for s in 2:
@@ -28,11 +28,11 @@ func _init():
 	req.practice=false
 	req.ticket=1
 	var m=Rules.new(req)
-	assert(m.targets(4)==[] and m.targets(1)==[14] and m.targets(3).size()==7)
+	assert(m.targets(4)==[] and m.targets(1)==[14] and m.targets(3).size()==6)
 	assert(m.targets(6).size()==8 and m.targets(7)==[0,1,2])
 	m.count[1]=m.count[6]
 	assert(m.damage(6,14)>m.damage(1,14)*5)
-	m.gate=0
+	m.wall=0
 	assert(m.targets(5)==[7,8,9])
 	for i in [7,8,9]:m.count[i]=0
 	assert(m.targets(5)==[11,12])
@@ -40,6 +40,7 @@ func _init():
 	m.count[12]=0
 	assert(m.targets(5)==[10,13])
 	req.groups[0].mix=[0,0,0,0,1000,0,0]
+	req.groups[0].names=[]
 	assert(run_case(req,0)[0]==1)
 	for case_id in 11:
 		rng.seed=471

@@ -30,7 +30,7 @@ func check(g):
 		if not m.targets(m.queue[0]):
 			ui.advance(1.,Vector2.ZERO)
 		for j in 15:
-			if j==14 and not m.gate:continue
+			if j==14 and not m.wall:continue
 			var pt=ui.point(j)
 			assert(pt.x>=118 and pt.x<=1322 and pt.y>=196 and pt.y<=590)
 			ui.pointer=pt
