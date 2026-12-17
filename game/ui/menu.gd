@@ -1,7 +1,7 @@
 extends RefCounted
 const LIST={
 "军务":[["待命部队","待命队",22],["全部部队","部队列表",16],["敌军动向","分类/3",18],["军务清单","军务",9],["战斗记录","分类/1",3],["战役目标","战局",23],["告急据点","告急",29],["敌情快报","敌情",30],["回看战报","回看",31],["前线定位","前线",10],["军报","军报",30]],
-"内政":[["己方城池","郡府",4],["全国城池","全国城池",14],["全国武将","全国武将",8],["内政收支","分类/2",24],["本营详情","本营详情",21]],
+"内政":[["征召武将","招募",8],["己方城池","郡府",4],["全国城池","全国城池",14],["全国武将","全国武将",8],["内政收支","分类/2",24],["本营详情","本营详情",21]],
 "外交":[["议和与结盟","外交",19],["势力地图","势力地图",20],["细作情报","全国武将",18],["势力配色","配色",5]],
 "系统":[["战役档案","档案",31],["快速保存","保存",32],["快速读取","读取",9],["界面主题","菜单设置",33],["势力配色","配色",5],["操作帮助","帮助",31],["返回主菜单","重开",7]]}
 var art=preload("res://game/ui/menu_skin.gd").new()
@@ -27,6 +27,8 @@ func reset():
 
 func flow(s):
 	var key=[s.revision,s.state.day,s.player,s.economy.funds[s.player],s.economy.grain[s.player]]
+	for c in s.cities.values():
+		if c.side==s.player:key.append([c.p,c.pool.size(),c.gov,c.guard,c.pop,s.economy.politics(s,c)])
 	for a in s.armies.values():key.append([a.id,a.p,a.men,a.camp,a.port,a.retreat])
 	if key==stamp:return
 	stamp=key
@@ -56,11 +58,13 @@ func top(h):
 		var x=569+j*132
 		art.icon(h,24+j,x,16,29)
 		h.text(x+34,7,treasury[j],17,h.white,97)
-		h.text(x+34,31,"%+d"%net[j],14,h.coral if net[j]<0 else Color("94dba5"))
+		var urgent=j==0 and net[j]<0 and treasury[j]<=-net[j]*3
+		h.text(x+34,31,("%+d"%net[j])+(" 告急" if urgent else ""),14,h.coral if net[j]<0 else Color("94dba5"))
 		var help="我方各城预计净粮，野外部队另耗携粮" if j else "各城预计净金，含军饷和俸禄"
-		if j==0:
+		if j==0 and Rect2(x,4,131,54).has_point(h.g.mouse):
+			help=s.recruits.describe(s)
 			var wages=s.economy.payroll(s,s.player)
-			if wages.days:help=s.economy.payroll_summary(wages)
+			if wages.days:help=s.economy.payroll_summary(wages)+"   ·   净金 %+d"%net[0]
 		h.explain(Rect2(x,4,131,54),help)
 	art.icon(h,4,831,15,31)
 	h.text(866,19,"%d/%d"%[s.total(s.player),s.cities.size()],16)
@@ -94,6 +98,7 @@ func drop(h):
 			"告急":text=str(g.turns.threats(s).size())
 			"回看":text="J" if g.turns.reports else "0"
 			"前线":text="X"
+			"招募":text="%d人"%s.recruits.available(s,s.player).size()
 			"保存":text="F5"
 			"读取":text="F9"
 			"配色":text="F11"

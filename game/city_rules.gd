@@ -27,15 +27,18 @@ func limits(c):
 	var p=sites[c.id]
 	var z={pop=int(corps.db.cities[c.id].population),guard=corps.total(corps.limits(c)),staff=int(q.staff),wall=150}
 	if c.type!="city":z.staff=3+c.level
-	z.coin=roundi(q.coin*p.trade*.01)
-	z.crop=roundi(q.crop*p.farm*.01)
+	var rates=p.get("income",[100,200] if c.type=="gate" else [200,400] if c.type=="port" else [q.coin,q.crop])
+	z.coin=roundi(rates[0]*p.trade*.01)
+	z.crop=roundi(rates[1]*p.farm*.01)
 	return z
 func ship(c):return roundi(450*(1.-.01*perk(c,"造船折扣")))
 func take(c,k,n):
 	c.guard-=n
 	if k in c.gear:c.gear[k]=maxi(0,c.gear[k]-n)
 	# The city retains spare equipment when trained soldiers transfer to another branch.
-func ration(a):return ceili(a.men*(corps.weight(a,self,"food") if a.has("mix") else scale.units[a.kind].food)*.001)
+func ration(a):return ceili(a.men*scale.fieldFood/1000.)
+func provisions(men):return ceili(men*scale.fieldFood/1000.)*8
+func wage(men):return ceili(men*scale.fieldPay/1000.)
 func home_for(s,a):
 	var best=null
 	var dist=INF
@@ -56,7 +59,8 @@ func ledger(s,c):
 	var z=limits(c)
 	var stage=siege(s,c)
 	var pol=politics(s,c)
-	var factor=(.5+.5*minf(1.,float(c.pop)/z.pop))*(1.+pol*.002)
+	var ratio=clampf(float(c.pop)/z.pop,0.,1.)
+	var factor=(lerpf(.7,1.,ratio/.68) if ratio<.68 else lerpf(1.,1.1,(ratio-.68)/.32))*(1.+pol*.001)
 	var gross=roundi(z.coin*factor)
 	var harvest=roundi(z.crop*factor)
 	var coin=roundi(gross*[1.,.7,.2][stage])
@@ -72,7 +76,7 @@ func ledger(s,c):
 		if a.p==c.p and s.stationed(a):posted_food+=ration(a)
 		var base=home_for(s,a)
 		if base and base.p==c.p:
-			field+=ceili(a.men*(corps.weight(a,self,"pay") if a.has("mix") else scale.units[a.kind].pay)*.001)
+			field+=wage(a.men)
 			salary+=a.names.size()*int(scale.salary)
 	return {z=z,stage=stage,coin=coin,crop=crop,mouths=mouths,army=army+posted_food,posted_food=posted_food,pay=pay,salary=salary,field=field,gold=coin-pay-salary-field,food=crop-mouths-army-posted_food,pol=pol}
 func income(s,c):

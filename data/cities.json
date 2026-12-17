@@ -2,20 +2,24 @@
   "cd": {
     "name": "成都",
     "region": "益州",
-    "farm": 160,
-    "trade": 130,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 5,
     "horse": 115,
     "trait": "天府之国",
     "effect": "人口增长",
     "bonus": 25,
-    "navy": 100
+    "navy": 100,
+    "income": [
+      1500,
+      4500
+    ]
   },
   "zt": {
     "name": "梓潼",
     "region": "益州",
-    "farm": 113,
-    "trade": 96,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 3,
     "horse": 115,
     "trait": "",
@@ -26,8 +30,8 @@
   "hz": {
     "name": "汉中",
     "region": "益州",
-    "farm": 120,
-    "trade": 90,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 4,
     "horse": 115,
     "trait": "山地要塞",
@@ -38,8 +42,8 @@
   "jm": {
     "name": "剑门关",
     "region": "益州",
-    "farm": 53,
-    "trade": 55,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 3,
     "horse": 115,
     "trait": "蜀道天险",
@@ -50,8 +54,8 @@
   "jz": {
     "name": "江州",
     "region": "益州",
-    "farm": 116,
-    "trade": 113,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 4,
     "horse": 115,
     "trait": "",
@@ -62,8 +66,8 @@
   "yf": {
     "name": "鱼复",
     "region": "益州",
-    "farm": 108,
-    "trade": 93,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 3,
     "horse": 115,
     "trait": "",
@@ -74,8 +78,8 @@
   "yp": {
     "name": "鱼复港",
     "region": "益州",
-    "farm": 82,
-    "trade": 112,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 3,
     "horse": 115,
     "trait": "",
@@ -86,20 +90,24 @@
   "jl": {
     "name": "江陵",
     "region": "荆州",
-    "farm": 165,
-    "trade": 115,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 5,
     "horse": 115,
     "trait": "荆州粮仓",
     "effect": "粮仓",
     "bonus": 50,
-    "navy": 80
+    "navy": 80,
+    "income": [
+      1200,
+      3000
+    ]
   },
   "jp": {
     "name": "江陵港",
     "region": "荆州",
-    "farm": 86,
-    "trade": 118,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 3,
     "horse": 115,
     "trait": "",
@@ -110,8 +118,8 @@
   "nz": {
     "name": "南中",
     "region": "南中",
-    "farm": 85,
-    "trade": 70,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 3,
     "horse": 130,
     "trait": "山林险固",
@@ -122,8 +130,8 @@
   "ja": {
     "name": "犍为",
     "region": "益州",
-    "farm": 128,
-    "trade": 94,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 3,
     "horse": 115,
     "trait": "",
@@ -134,20 +142,24 @@
   "xy": {
     "name": "襄阳",
     "region": "荆州",
-    "farm": 135,
-    "trade": 130,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 5,
     "horse": 115,
     "trait": "南北通衢",
     "effect": "运输",
     "bonus": 25,
-    "navy": 80
+    "navy": 80,
+    "income": [
+      1200,
+      2400
+    ]
   },
   "wc": {
     "name": "宛城",
     "region": "中原",
-    "farm": 126,
-    "trade": 113,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 4,
     "horse": 100,
     "trait": "",
@@ -158,8 +170,8 @@
   "xn": {
     "name": "夏口",
     "region": "荆州",
-    "farm": 118,
-    "trade": 128,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 4,
     "horse": 115,
     "trait": "",
@@ -170,8 +182,8 @@
   "xk": {
     "name": "夏口港",
     "region": "荆州",
-    "farm": 83,
-    "trade": 130,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 3,
     "horse": 115,
     "trait": "",
@@ -182,8 +194,8 @@
   "hf": {
     "name": "合肥",
     "region": "淮南",
-    "farm": 118,
-    "trade": 112,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 4,
     "horse": 105,
     "trait": "江淮屏障",
@@ -194,8 +206,8 @@
   "lj": {
     "name": "庐江",
     "region": "淮南",
-    "farm": 128,
-    "trade": 103,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 4,
     "horse": 105,
     "trait": "",
@@ -206,8 +218,8 @@
   "ljp": {
     "name": "庐江港",
     "region": "淮南",
-    "farm": 84,
-    "trade": 113,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 3,
     "horse": 105,
     "trait": "",
@@ -218,8 +230,8 @@
   "sc": {
     "name": "寿春",
     "region": "淮南",
-    "farm": 145,
-    "trade": 110,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 5,
     "horse": 105,
     "trait": "淮南粮仓",
@@ -230,8 +242,8 @@
   "gl": {
     "name": "广陵",
     "region": "淮南",
-    "farm": 123,
-    "trade": 124,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 4,
     "horse": 105,
     "trait": "",
@@ -242,8 +254,8 @@
   "cs": {
     "name": "长沙",
     "region": "荆州",
-    "farm": 140,
-    "trade": 105,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 4,
     "horse": 115,
     "trait": "鱼米之乡",
@@ -254,8 +266,8 @@
   "wl": {
     "name": "武陵",
     "region": "荆州",
-    "farm": 120,
-    "trade": 98,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 4,
     "horse": 115,
     "trait": "",
@@ -266,8 +278,8 @@
   "ly": {
     "name": "零陵",
     "region": "荆州",
-    "farm": 110,
-    "trade": 95,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 3,
     "horse": 115,
     "trait": "",
@@ -278,8 +290,8 @@
   "gy": {
     "name": "桂阳",
     "region": "荆州",
-    "farm": 107,
-    "trade": 101,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 3,
     "horse": 115,
     "trait": "",
@@ -290,8 +302,8 @@
   "cc": {
     "name": "柴桑",
     "region": "江东",
-    "farm": 124,
-    "trade": 126,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 4,
     "horse": 125,
     "trait": "",
@@ -302,8 +314,8 @@
   "ccp": {
     "name": "柴桑港",
     "region": "江东",
-    "farm": 86,
-    "trade": 124,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 3,
     "horse": 125,
     "trait": "",
@@ -314,8 +326,8 @@
   "yz": {
     "name": "豫章",
     "region": "江东",
-    "farm": 131,
-    "trade": 110,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 4,
     "horse": 125,
     "trait": "",
@@ -326,20 +338,24 @@
   "jy": {
     "name": "建业",
     "region": "江东",
-    "farm": 125,
-    "trade": 155,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 5,
     "horse": 125,
     "trait": "江东水都",
     "effect": "造船折扣",
     "bonus": 30,
-    "navy": 65
+    "navy": 65,
+    "income": [
+      1500,
+      3000
+    ]
   },
   "jyp": {
     "name": "建业港",
     "region": "江东",
-    "farm": 87,
-    "trade": 146,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 3,
     "horse": 125,
     "trait": "水师重港",
@@ -350,8 +366,8 @@
   "wj": {
     "name": "吴郡",
     "region": "江东",
-    "farm": 130,
-    "trade": 150,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 5,
     "horse": 125,
     "trait": "富庶之地",
@@ -362,8 +378,8 @@
   "wjp": {
     "name": "吴港",
     "region": "江东",
-    "farm": 85,
-    "trade": 143,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 3,
     "horse": 125,
     "trait": "",
@@ -374,8 +390,8 @@
   "kj": {
     "name": "会稽",
     "region": "江东",
-    "farm": 126,
-    "trade": 132,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 4,
     "horse": 125,
     "trait": "",
@@ -386,8 +402,8 @@
   "dy": {
     "name": "丹阳",
     "region": "江东",
-    "farm": 118,
-    "trade": 107,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 4,
     "horse": 125,
     "trait": "",
@@ -398,20 +414,24 @@
   "n0": {
     "name": "武威",
     "region": "西凉",
-    "farm": 65,
-    "trade": 85,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 4,
     "horse": 50,
     "trait": "凉州牧场",
     "effect": "骑兵折扣",
     "bonus": 50,
-    "navy": 140
+    "navy": 140,
+    "income": [
+      400,
+      600
+    ]
   },
   "n1": {
     "name": "张掖",
     "region": "西凉",
-    "farm": 72,
-    "trade": 88,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 4,
     "horse": 65,
     "trait": "",
@@ -422,8 +442,8 @@
   "n2": {
     "name": "酒泉",
     "region": "西凉",
-    "farm": 62,
-    "trade": 80,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 3,
     "horse": 65,
     "trait": "",
@@ -434,8 +454,8 @@
   "n3": {
     "name": "金城",
     "region": "西凉",
-    "farm": 81,
-    "trade": 92,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 4,
     "horse": 65,
     "trait": "",
@@ -446,8 +466,8 @@
   "n4": {
     "name": "天水",
     "region": "西凉",
-    "farm": 90,
-    "trade": 90,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 4,
     "horse": 75,
     "trait": "西北军镇",
@@ -458,20 +478,24 @@
   "n5": {
     "name": "长安",
     "region": "关中",
-    "farm": 115,
-    "trade": 145,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 5,
     "horse": 85,
     "trait": "西北商道",
     "effect": "运输",
     "bonus": 25,
-    "navy": 100
+    "navy": 100,
+    "income": [
+      1800,
+      3200
+    ]
   },
   "n6": {
     "name": "安定",
     "region": "西凉",
-    "farm": 83,
-    "trade": 86,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 4,
     "horse": 65,
     "trait": "",
@@ -482,32 +506,40 @@
   "n7": {
     "name": "洛阳",
     "region": "中原",
-    "farm": 120,
-    "trade": 160,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 5,
     "horse": 100,
     "trait": "帝都",
     "effect": "人口容量",
     "bonus": 30,
-    "navy": 100
+    "navy": 100,
+    "income": [
+      2000,
+      3500
+    ]
   },
   "n8": {
     "name": "许昌",
     "region": "中原",
-    "farm": 135,
-    "trade": 125,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 5,
     "horse": 100,
     "trait": "中原腹地",
     "effect": "征兵折扣",
     "bonus": 15,
-    "navy": 100
+    "navy": 100,
+    "income": [
+      1500,
+      3000
+    ]
   },
   "n9": {
     "name": "汝南",
     "region": "中原",
-    "farm": 138,
-    "trade": 104,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 4,
     "horse": 100,
     "trait": "",
@@ -518,8 +550,8 @@
   "n10": {
     "name": "陈留",
     "region": "中原",
-    "farm": 145,
-    "trade": 105,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 4,
     "horse": 100,
     "trait": "沃野",
@@ -530,8 +562,8 @@
   "n11": {
     "name": "濮阳",
     "region": "中原",
-    "farm": 133,
-    "trade": 116,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 4,
     "horse": 100,
     "trait": "",
@@ -542,8 +574,8 @@
   "n12": {
     "name": "下邳",
     "region": "中原",
-    "farm": 129,
-    "trade": 114,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 4,
     "horse": 100,
     "trait": "",
@@ -554,8 +586,8 @@
   "n13": {
     "name": "北海",
     "region": "中原",
-    "farm": 124,
-    "trade": 120,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 4,
     "horse": 100,
     "trait": "",
@@ -566,20 +598,24 @@
   "n14": {
     "name": "邺",
     "region": "河北",
-    "farm": 140,
-    "trade": 120,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 5,
     "horse": 85,
     "trait": "河北重镇",
     "effect": "人口增长",
     "bonus": 25,
-    "navy": 100
+    "navy": 100,
+    "income": [
+      1500,
+      3200
+    ]
   },
   "n15": {
     "name": "晋阳",
     "region": "河北",
-    "farm": 108,
-    "trade": 117,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 4,
     "horse": 85,
     "trait": "",
@@ -590,8 +626,8 @@
   "n16": {
     "name": "上党",
     "region": "河北",
-    "farm": 105,
-    "trade": 95,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 4,
     "horse": 85,
     "trait": "",
@@ -602,8 +638,8 @@
   "n17": {
     "name": "北平",
     "region": "幽州",
-    "farm": 85,
-    "trade": 95,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 4,
     "horse": 60,
     "trait": "幽州铁骑",
@@ -614,8 +650,8 @@
   "n18": {
     "name": "蓟",
     "region": "幽州",
-    "farm": 96,
-    "trade": 117,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 5,
     "horse": 65,
     "trait": "",
@@ -626,8 +662,8 @@
   "n19": {
     "name": "南皮",
     "region": "河北",
-    "farm": 122,
-    "trade": 105,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 4,
     "horse": 85,
     "trait": "",
@@ -638,20 +674,24 @@
   "n20": {
     "name": "襄平",
     "region": "辽东",
-    "farm": 90,
-    "trade": 102,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 4,
     "horse": 70,
     "trait": "",
     "effect": "",
     "bonus": 0,
-    "navy": 120
+    "navy": 120,
+    "income": [
+      500,
+      800
+    ]
   },
   "n21": {
     "name": "辽西",
     "region": "辽东",
-    "farm": 82,
-    "trade": 91,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 3,
     "horse": 70,
     "trait": "",
@@ -662,8 +702,8 @@
   "n22": {
     "name": "代郡",
     "region": "幽州",
-    "farm": 84,
-    "trade": 92,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 4,
     "horse": 65,
     "trait": "",
@@ -674,8 +714,8 @@
   "n23": {
     "name": "云南",
     "region": "南中",
-    "farm": 93,
-    "trade": 87,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 4,
     "horse": 130,
     "trait": "",
@@ -686,8 +726,8 @@
   "n24": {
     "name": "永昌",
     "region": "南中",
-    "farm": 96,
-    "trade": 89,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 4,
     "horse": 130,
     "trait": "",
@@ -698,8 +738,8 @@
   "n25": {
     "name": "建宁",
     "region": "南中",
-    "farm": 91,
-    "trade": 84,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 3,
     "horse": 130,
     "trait": "",
@@ -710,8 +750,8 @@
   "n26": {
     "name": "交趾",
     "region": "交州",
-    "farm": 117,
-    "trade": 124,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 4,
     "horse": 130,
     "trait": "",
@@ -722,8 +762,8 @@
   "n27": {
     "name": "苍梧",
     "region": "交州",
-    "farm": 104,
-    "trade": 111,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 4,
     "horse": 130,
     "trait": "",
@@ -734,8 +774,8 @@
   "n28": {
     "name": "南海",
     "region": "交州",
-    "farm": 113,
-    "trade": 139,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 5,
     "horse": 130,
     "trait": "南洋商埠",
@@ -746,8 +786,8 @@
   "n29": {
     "name": "建安",
     "region": "江东",
-    "farm": 115,
-    "trade": 111,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 4,
     "horse": 125,
     "trait": "",
@@ -758,8 +798,8 @@
   "n30": {
     "name": "临海",
     "region": "江东",
-    "farm": 108,
-    "trade": 125,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 3,
     "horse": 125,
     "trait": "",
@@ -770,8 +810,8 @@
   "n31": {
     "name": "桂林",
     "region": "交州",
-    "farm": 109,
-    "trade": 105,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 4,
     "horse": 130,
     "trait": "",
@@ -782,8 +822,8 @@
   "n32": {
     "name": "陇西",
     "region": "西凉",
-    "farm": 79,
-    "trade": 83,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 4,
     "horse": 65,
     "trait": "",
@@ -794,8 +834,8 @@
   "tg": {
     "name": "潼关",
     "region": "关中",
-    "farm": 56,
-    "trade": 68,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 3,
     "horse": 85,
     "trait": "关中门户",
@@ -806,8 +846,8 @@
   "hl": {
     "name": "虎牢关",
     "region": "中原",
-    "farm": 54,
-    "trade": 66,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 3,
     "horse": 100,
     "trait": "洛阳屏障",
@@ -818,8 +858,8 @@
   "yg": {
     "name": "阳平关",
     "region": "益州",
-    "farm": 55,
-    "trade": 61,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 3,
     "horse": 115,
     "trait": "汉中锁钥",
@@ -830,8 +870,8 @@
   "sg": {
     "name": "临渝关",
     "region": "幽州",
-    "farm": 48,
-    "trade": 58,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 3,
     "horse": 65,
     "trait": "",
@@ -842,8 +882,8 @@
   "ng": {
     "name": "南岭关",
     "region": "南中",
-    "farm": 61,
-    "trade": 58,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 3,
     "horse": 130,
     "trait": "",
@@ -854,8 +894,8 @@
   "mp": {
     "name": "孟津港",
     "region": "中原",
-    "farm": 84,
-    "trade": 125,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 3,
     "horse": 100,
     "trait": "",
@@ -866,8 +906,8 @@
   "bp": {
     "name": "白马港",
     "region": "中原",
-    "farm": 78,
-    "trade": 116,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 3,
     "horse": 100,
     "trait": "",
@@ -878,8 +918,8 @@
   "dp": {
     "name": "东郡港",
     "region": "中原",
-    "farm": 81,
-    "trade": 119,
+    "farm": 100,
+    "trade": 100,
     "maxLevel": 3,
     "horse": 100,
     "trait": "",

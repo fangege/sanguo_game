@@ -28,12 +28,13 @@ func check(g):
 	a.camp=true
 	use=s.economy.ration(a)
 	s.economy.grain[c.side]=500
-	a.grain=50+use
+	assert(use==100 and s.grain_base(a)==800)
+	a.grain=160+use
 	s.feed_armies()
-	assert(a.empty_days==0 and a.men==1000 and a.grain==50 and s.economy.grain[c.side]==500)
-	a.grain=49+use
+	assert(a.empty_days==0 and a.men==1000 and a.grain==160 and s.economy.grain[c.side]==500)
+	a.grain=159+use
 	s.feed_armies()
-	assert(a.men==975 and a.grain==49 and s.corps.total(a.mix)==975)
+	assert(a.men==975 and a.grain==159 and s.corps.total(a.mix)==975)
 	a.grain=0
 	s.feed_armies()
 	assert(a.empty_days==1 and s.armies.has(uid))

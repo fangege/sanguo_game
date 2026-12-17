@@ -35,6 +35,7 @@ var note=""
 var timer=0.0
 var rng=RandomNumberGenerator.new()
 var revision=0
+var recruits=preload("res://game/strategy/recruitment.gd").new()
 var regent=preload("res://game/strategy/regent.gd").new()
 var economy=preload("res://game/province.gd").new()
 var encounter=preload("res://game/strategy/encounter.gd").new()
@@ -71,7 +72,8 @@ func _init():
 		for k in range(1,path.size()):roads[edge(idx(path[k-1]),idx(path[k]))]=true
 	for site in map.sites:by_id[site.id]=idx(site.at)
 	eras.setup(cfg,map.strategy.owners,map.sites)
-	growth.extra_profiles=eras.data.profiles
+	growth.extra_profiles=eras.data.profiles.duplicate()
+	growth.extra_profiles.merge(recruits.visitors)
 	river.setup(self)
 	reset()
 	for i in cells.size():
@@ -120,7 +122,7 @@ func reset(side="wei",year="legacy"):
 			var front=cities[by_id[group.get("base",start.capital)]]
 			for name in group.names:officer(name)
 			if faction==player:
-				spawn(front.p,group.names.duplicate(),int(group.men),player,group.kind,1250)
+				spawn(front.p,group.names.duplicate(),int(group.men),player,group.kind,economy.provisions(group.men))
 			else:
 				front.pool.append_array(group.names)
 				front.guard+=int(group.men*.24)
@@ -130,6 +132,7 @@ func reset(side="wei",year="legacy"):
 	save_types.clear()
 	for k in state:
 		if k not in ["grain","fords","era"]:save_types[k]=typeof(state[k])
+	recruits.init(self)
 	for a in armies.values():
 		a.mix=corps.plan(self,cities[a.p],null,a.names,mini(a.men,cities[a.p].guard))
 		a.mix=corps.allocate(self,a.names,corps.add(a.mix,[a.men,0,0,0,0,0,0]),a.men)
@@ -156,7 +159,10 @@ func outcomes():
 		state.defeated.append(faction)
 		alliance.eliminate(self,faction)
 		for uid in armies.keys():
-			if armies[uid].side==faction:armies.erase(uid)
+			if armies[uid].side==faction:
+				for n in armies[uid].names:recruits.release(self,n)
+				armies.erase(uid)
+		recruits.available(self,faction).clear()
 		msg(side_name(faction)+"势力已失去全部据点")
 	if player in state.defeated:state.ends="山河易主 · 败北"
 	elif total(player)==cities.size():state.ends=side_name(player)+" · 天下一统"
@@ -503,12 +509,13 @@ func daily():
 		for hero in c.pool:recover_in_city(c,heroes[hero])
 		economy.appoint(self,c)
 	bulletin(home(),"内政","全国净收 %+d 金 %+d 粮 · 预备兵补充 %d 人"%[net_gold,net_food,added])
+	recruits.refresh(self)
 	alliance.daily(self)
 	regent.plan(self)
 	feed_armies()
 
 func grain_base(a):
-	return maxi(1,ceili(a.men*.25))
+	return maxi(1,economy.provisions(a.men))
 func supply_alarm(a):
 	if a.get("empty_days",0)>0:return true
 	if stationed(a):
@@ -579,13 +586,7 @@ func manage(c,act,prisoner=""):
 	if c.side!=player:return false
 	match act:
 		"招募":
-			if c.pool.size()>=economy.limits(c).staff:msg("驻将已满");return false
-			if not state.ready.size() or not pay(c,600):return false
-			var n=state.ready.pop_front()
-			c.pool.append(n)
-			economy.appoint(self,c)
-			msg(n+"已加入"+c.title)
-			return true
+			return recruits.hire(self,c,prisoner)
 		"劝降","释放","斩首":
 			if not c.captives:return false
 			var n=prisoner if prisoner else c.captives[0]
@@ -645,7 +646,7 @@ func dispatch(c,group,count,kind,chosen=[]):
 	if count>cap:
 		msg("统军能力不足，最多可带 %d 兵"%cap)
 		return -1
-	var grain=ceili(count*.25)
+	var grain=economy.provisions(count)
 	var mix=chosen if chosen else corps.plan(self,c,null,group,count)
 	if mix.size()!=7 or corps.total(mix)!=count or corps.issue(self,group,mix,corps.sync(c)):
 		msg("兵种额度不足，请打开分兵调配")
@@ -986,8 +987,9 @@ func read_campaign(path):
 	for pair in s.get("truces",{}):
 		if not pair is String or typeof(s.truces[pair])!=TYPE_INT:return {}
 		var sides=pair.split("|")
-		if sides.size()!=2 or s.player not in sides or sides[0] not in starts or sides[1] not in starts or sides[0]>=sides[1]:return {}
+		if sides.size()!=2 or sides[0] not in starts or sides[1] not in starts or sides[0]>=sides[1]:return {}
 		if s.truces[pair]<=s.day or s.truces[pair]>s.day+peace.LENGTH:return {}
+	if not recruits.valid(s,starts):return {}
 	if not alliance.valid(s,starts) or not peace.valid_fronts(s,starts):return {}
 	if not s.has("seed_state") or s.cities.size()!=cities.size():return {}
 	for a in s.armies.values():
@@ -1029,6 +1031,7 @@ func load_game(path=save_path):
 	for n in heroes:growth.refresh(n,heroes[n])
 	for a in armies.values():growth.reconcile(self,a)
 	rng.state=s.seed_state
+	recruits.init(self)
 	revision+=1
 	event={}
 	return true
@@ -1039,7 +1042,7 @@ func reinforce(a):
 	if not c or a.pos.distance_to(point(c.p))>STEP+.1:
 		msg("靠近己方据点可补粮，补兵须先入城")
 		return false
-	var food=mini(maxi(0,ceili(a.men*.25)-a.grain),economy.grain[c.side])
+	var food=mini(maxi(0,economy.provisions(a.men)-a.grain),economy.grain[c.side])
 	if food==0:
 		msg("携粮已足或城内余粮不足，补兵须入城调配")
 		return false

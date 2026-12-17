@@ -9,49 +9,79 @@ func plan(s):
 	s.state.ai_status={}
 	for side in s.cfg.starts:
 		if side==s.player or side in s.state.defeated:continue
-		s.state.ai_status[side]=launch(s,side,r)
+		var budget=s.recruits.plan(s,side) if s.eras.year_of(s.state)!="legacy" else 99999
+		s.state.ai_status[side]=launch(s,side,r,budget)
+		if s.eras.year_of(s.state)!="legacy" and s.total(side)>=10 and s.state.ai_status[side]=="已出征":
+			var b=s.recruits.balance(s,side)
+			if b.net>b.gross*.35:launch(s,side,r,int(b.net-b.gross*.15))
 
-func launch(s,side,r):
+func launch(s,side,r,budget=99999):
+	if budget<30:return "保留军费，暂停扩军"
 	var targets=[]
 	for a in s.armies.values():
 		if a.side==side and a.has("objective"):targets.append(a.objective)
-	if targets.size()>=int(r.maxArmies):return "在外部队已达上限"
+	var limit=int(r.maxArmies) if s.eras.year_of(s.state)=="legacy" else maxi(2,ceili(s.total(side)*.65))
+	if targets.size()>=limit:return "在外部队已达上限"
+	var small=s.total(side)<=4
+	var capital=s.by_id[s.cfg.starts[side].capital]
 	var choices=[]
 	var ready=0
 	for c in s.cities.values():
 		if c.side!=side or not c.pool or s.economy.grain[c.side]<700 or c.guard<r.reserve+950:continue
-		var men=mini(int(r.forceLimit),mini(c.guard-int(r.reserve),int(c.guard*.7)))
+		var modern=s.eras.year_of(s.state)!="legacy"
+		var men=mini(10000 if modern else int(r.forceLimit),mini(c.guard-int(r.reserve),int(c.guard*(.52 if small else .7))))
+		if small and c.p==capital:
+			# Keep a home guard rather than committing the last defenders.
+			men=mini(men,c.guard-2800)
+			if men<950:continue
 		var threatened=s.armies.values().any(func(a):return a.side!=side and not s.at_peace(side,a.side) and (a.get("objective",-1)==c.p or a.p in s.links[c.p]))
 		if threatened:continue
 		var officers=c.pool.filter(func(n):return s.heroes[n].injury<=0)
 		if not officers:continue
-		men=mini(men,s.heroes[officers.back()].command)
+		if modern:
+			officers.sort_custom(func(x,y):return s.heroes[x].command-(1600 if x==c.gov else 0)>s.heroes[y].command-(1600 if y==c.gov else 0))
+			if officers.size()==1 and (c.guard<3000 or small):continue
+		var group=[officers.front() if modern else officers.back()]
+		var allowed=budget
+		if modern and c.gov in group:allowed=maxi(0,budget-ceili(s.economy.limits(c).coin*s.heroes[c.gov].politics*.0011))
+		men=mini(men,mini(int(allowed*1000/s.economy.scale.fieldPay),int(s.economy.grain[side]/8)*10))
+		if modern:
+			for n in officers:
+				if n in group or n==c.gov or group.size()==3:continue
+				if men-s.capacity(group)>=800:group.append(n)
+		men=mini(men,s.capacity(group))
+		if men<500:continue
 		ready+=1
 		for d in s.cities.values():
 			if d.side==side or s.at_peace(side,d.side) or d.p in targets:continue
 			var steps=s.point(c.p).distance_to(s.point(d.p))/18.
 
 			var ratio=men/float(maxi(d.guard,350))
+			if small and ratio<1.05:continue
+			if modern and not small and ratio<.65 and not s.peace.fighting(s,side,d.side):continue
 			var merit=minf(ratio,3.)*2.0-steps*.65+(.35 if d.side==s.player else 0)
+			if modern and s.peace.fighting(s,side,d.side):merit+=2.5
 			if s.alliance.partner(s,side) and s.peace.fighting(s,side,d.side):merit+=1.5
-			choices.append([merit,c,d,men,officers.back()])
+			choices.append([merit,c,d,men,group])
 	choices.sort_custom(func(x,y):return x[0]>y[0])
 	for option in choices:
 		var c=option[1]
 		var d=option[2]
 		var path=s.path(c.p,d.p,side)
 		if not path:continue
-		var n=option[4]
-		var mix=s.corps.plan(s,c,null,[n],option[3])
+		var group=option[4]
+		var mix=s.corps.plan(s,c,null,group,option[3])
 		if s.corps.total(mix)<500:continue
 		c.mix=s.corps.add(c.mix,mix,-1)
-		c.pool.erase(n)
-		c.leaders.erase(n)
+		for n in group:
+			c.pool.erase(n)
+			c.leaders.erase(n)
 		s.economy.appoint(s,c)
 		var men=s.corps.total(mix)
 		c.guard-=men
-		s.economy.grain[c.side]-=600
-		var uid=s.spawn(c.p,[n],men,side,"普通步兵",600)
+		var supplies=mini(s.economy.grain[side],s.economy.provisions(men))
+		s.economy.grain[side]-=supplies
+		var uid=s.spawn(c.p,group,men,side,"普通步兵",supplies)
 		var a=s.armies[uid]
 		a.mix=mix
 		a.departure=s.state.day
@@ -60,7 +90,7 @@ func launch(s,side,r):
 		a.mode="进攻"+d.title
 		a.path=path
 		s.state.ai_orders+=1
-		var message="%s军 %s 率 %d 人自%s出征，目标%s"%[s.side_name(side),n,men,c.title,d.title]
+		var message="%s军 %s 率 %d 人自%s出征，目标%s"%[s.side_name(side),group[0],men,c.title,d.title]
 		s.msg(message)
 		s.bulletin(c.p,"出征",message,uid)
 		return "已出征"
@@ -91,7 +121,7 @@ func resettle(s,side,names,men,grain,p,mix=[]):
 		best.pool.append_array(names)
 		s.economy.appoint(s,best)
 	else:
-		for n in names:s.heroes[n].status="流亡"
+		for n in names:s.recruits.release(s,n)
 
 func offer(s,a,p):
 	var ferry=p in s.state.fords

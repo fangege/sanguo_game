@@ -36,7 +36,7 @@ func check(g):
 		assert(w.days==i+1 and w.rate==[2,5,10,10][i] and w.field==w.posted)
 		assert(w.reserve==w.field*s.total("wu") and w.gap>0)
 		assert(c.guard==count and neutral.guard>=1000 and rival.guard==count)
-		assert(c.spirit==[80,65,45,25][i])
+		assert(c.spirit==[85,75,60,45][i])
 		for unit in [a,b,ai]:
 			assert(unit.men==count and unit.morale==c.spirit and ec.corps.total(unit.mix)==count)
 		assert(s.corps.total(c.mix)==count and g.turns.tasks(s)[0].category=="欠饷")

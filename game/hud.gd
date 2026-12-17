@@ -2,6 +2,7 @@ extends Control
 var g
 var buttons=[]
 var ranks=preload("res://game/rankings.gd").new()
+var hiring=preload("res://game/ui/recruitment.gd").new()
 var menu=preload("res://game/ui/menu.gd").new()
 var mapbox=Rect2(12,661,215,109)
 var font=load("res://art/ui.otf")
@@ -442,17 +443,18 @@ func city():
 	var l=ec.ledger(s,c)
 	var forecast=ec.forecast(s,c)
 	var d=s.corps.db.cities[c.id]
-	var lines=["太守 %s  +%.1f%%"%[c.gov,l.pol*.2] if c.gov else "无太守 · 自然发展","人口 %d  +%d"%[c.pop,forecast.growth],"净金 %+d   净粮 %+d"%[l.gold,l.food],"城防 %d   驻军 %d"%[c.wall,c.guard],"特产等级（最高五星）","战马 %d   铁矿 %d   木材 %d"%[d.horses,d.iron,d.wood],forecast.reason if forecast.reason else "各兵种每轮 +%d"%forecast.rate]
+	var lines=["太守 %s  +%.1f%%"%[c.gov,l.pol*.1] if c.gov else "无太守 · 自然发展","人口 %d  +%d"%[c.pop,forecast.growth],"净金 %+d   净粮 %+d"%[l.gold,l.food],"城防 %d   驻军 %d"%[c.wall,c.guard],"特产等级（最高五星）","战马 %d   铁矿 %d   木材 %d"%[d.horses,d.iron,d.wood],forecast.reason if forecast.reason else "各兵种每轮 +%d"%forecast.rate]
 	for i in lines.size():center(279,208+i*30,lines[i],15,gold if i in [0,5,6] else white)
-	explain(Rect2(178,202,202,90),"政治每点增加 0.2%% 产出、人口增长与补兵。产金 %d 支出 %d，产粮 %d 消耗 %d"%[l.coin,l.coin-l.gold,l.crop,l.crop-l.food])
+	explain(Rect2(178,202,202,90),"政治每点增加 0.1%% 产出、0.2%% 人口增长与补兵。产金 %d 支出 %d，产粮 %d 消耗 %d"%[l.coin,l.coin-l.gold,l.crop,l.crop-l.food])
 	explain(Rect2(178,326,202,94),"特产只影响上限。战马对应轻骑，铁矿对应盾兵，重骑取两者较低值，木材对应投石兵")
 	var front=ec.line(s,c)
 	var status="首阵 %d   预备 %d"%[front.men,c.guard-front.men]
 	if ec.siege(s,c):status+="   ·   遭围城"
-	text(181,637,status,14,gold,328)
+	text(181,637,status,14,gold,198 if own and g.chosen in c.pool else 328)
 	explain(Rect2(181,637,328,32),status)
 	if own:
 		var valid=g.chosen in c.pool and not g.prison and not g.team_tab
+		if valid:button(387,639,110,"遣散","遣散",pale,g.chosen!=s.recruits.lord(s,s.player))
 		var appointed=valid and g.chosen in c.leaders
 		button(949,640,148,"撤下守将" if appointed else "指定守将","守将",jade,valid and (appointed or (not s.heroes[g.chosen].injury and c.leaders.size()<3)))
 		button(1107,640,146,"自动守城","自动守城",pale,not c.leaders.is_empty())
@@ -480,7 +482,7 @@ func city():
 		center(x,559,"+%d"%forecast.additions[i] if forecast.additions[i] else "已满" if caps[i] and stock[i]>=caps[i] else "—",13,jade)
 	if own:
 		button(398,582,210,"任命太守","任命",pale,g.chosen in c.pool and not s.heroes[g.chosen].injury,39)
-		button(615,582,210,"招将 · 600金","招募",pale,not s.state.ready.is_empty() and c.pool.size()<z.staff,39)
+		button(615,582,210,"征召武将 %d"%s.recruits.available(s,s.player).size(),"招募",jade,true,39)
 		button(832,582,210,"劝降 · 200金","劝降",pale,g.chosen in c.captives and s.heroes[g.chosen].get("appeal_day",-1)!=s.state.day,39)
 		button(1049,582,210,"编队出征","出征",red,true,39)
 	else:center(824,589,"选择我方部队后，右键此城发起进攻。",18)
@@ -504,7 +506,7 @@ func dispatch():
 		center(279,245+i*54,"待选领军" if i==0 else "待选同行",16,muted)
 	var cap=g.draft_limit()
 	var limit=mini(cap,c.guard)
-	var food=ceili(g.troops*.25)
+	var food=s.economy.provisions(g.troops)
 	var fee=0
 	var issue=""
 	if not g.draft:issue="请先选择武将"
@@ -519,7 +521,8 @@ func dispatch():
 	center(279,495,"%d 兵"%g.troops,17,gold)
 	button(329,488,51,"+","加兵",pale,g.troops<limit)
 	button(178,535,202,"全部   %d 兵"%limit,"全军",pale,limit>=100)
-	text(180,580,"携粮 %d    金 %d"%[food,fee],16,muted)
+	var projected=s.recruits.preview(s,c,g.draft,[],g.troops)
+	text(180,580,"粮 %d   净金 %+d"%[food,projected],15,coral if projected<0 else muted)
 	text(180,603,"自选配兵" if g.layout.saved and s.corps.total(g.layout.saved)==g.troops else "按实际兵源自动配兵",14,amber)
 	if issue:center(1098,649,issue,16,gold)
 	else:button(1023,640,237,"确认出征","确认出征",red)
@@ -594,6 +597,7 @@ func popup():
 		button(612,537,216,"重新出征","",red)
 		return
 	match g.panel:
+		"征召武将","遣散确认":hiring.draw(self)
 		"菜单设置":menu.settings(self)
 		"敌情":news_panel()
 		"驻城调配":g.transfer.draw(self)

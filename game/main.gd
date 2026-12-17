@@ -428,7 +428,8 @@ func _input(e):
 				KEY_F9:action("读取")
 			return
 		if e.keycode==KEY_ESCAPE:
-			if panel=="处置俘将" and execution:execution=""
+			if panel in ["征召武将","遣散确认"]:action("关闭")
+			elif panel=="处置俘将" and execution:execution=""
 			elif panel=="解散确认":action("取消解散")
 			elif panel=="驻城调配":transfer.leave(self)
 			elif panel!="":panel=""
@@ -557,6 +558,7 @@ func decide_prisoner(key):
 
 func action(key):
 	if hud.menu.action(self,key):return
+	if hud.hiring.handle(self,key):return
 	if key in ["确认出征","待命队","本营","结束回合","连行","前线","告急","重新出征"] or key.begins_with("队/"):hud.menu.city=-1
 	if panel=="外交":diplomacy.action(self,key);return
 	if key=="外交":

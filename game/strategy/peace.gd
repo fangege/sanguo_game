@@ -100,6 +100,7 @@ func expire(s):
 		s.state.truces.erase(pair)
 		s.revision+=1
 		var sides=pair.split("|")
+		if s.player not in sides:continue
 		var other=sides[1] if sides[0]==s.player else sides[0]
 		var line="与%s的和约到期，恢复未交战"%s.side_name(other)
 		s.msg(line)
@@ -181,3 +182,20 @@ func cancel(s,a):
 	if a.port==a.p:a.port=-1
 	a.erase("local_ferry")
 	a.erase("objective")
+
+# Only AI pairs with a real reachable front and a mutual economic incentive.
+func seek_relief(s,x):
+	if x==s.player:return
+	for y in s.cfg.starts:
+		var pair=key(x,y)
+		if y==x or y==s.player or y in s.state.defeated or pair not in s.state.get("fronts",{}) or s.at_peace(x,y):continue
+		if not reach(s,x,y,false):continue
+		var b=s.recruits.balance(s,y)
+		if b.net>=0 or s.economy.funds[y]>-b.net*8:continue
+		if not s.state.has("truces"):s.state.truces={}
+		s.state.truces[pair]=s.state.day+LENGTH
+		s.state.fronts.erase(pair)
+		for a in s.armies.values():
+			if a.side in [x,y] and conflicts(s,a):cancel(s,a)
+		s.revision+=1
+		return

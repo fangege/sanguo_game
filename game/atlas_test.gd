@@ -62,6 +62,7 @@ func check(g):
 	assert(g.panel=="战役档案" and g.archives.slots[0].valid and not g.archives.slots[1].valid)
 	for i in range(1,6):
 		s.state.day=i*10
+		s.recruits.refresh(s)
 		click(g,Vector2(991,226+70*i))
 		await draw(g)
 		assert(g.archives.slots[i].valid)
