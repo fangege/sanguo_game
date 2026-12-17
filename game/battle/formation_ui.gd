@@ -2,7 +2,7 @@ extends RefCounted
 const Battle=preload("res://game/battle/formation.gd")
 const Field=preload("res://game/battle/formation_field.gd")
 const Colors=preload("res://game/shared/insignia.gd")
-const TRAITS=["人多价廉，能够破墙","抵御六成弓箭伤害","对骑兵伤害提高80%","可射击未受保护的敌军","首轮伤害提高50%","对民兵和盾兵伤害提高40%","可轰击全场，擅长破墙"]
+const TRAITS=["对轻骑造成40%，对重骑50%，能破墙","抵御六成箭伤，对轻骑50%、重骑60%","对轻骑伤害 +80%，对重骑正常","可射击未受保护的敌军","首轮 +50%，擅长绕后，怕枪兵","破盾、克制轻骑，不受枪兵克制","擅长破墙，对轻骑60%、重骑70%"]
 const TRIALS=["野战","援军","攻城","守城"]
 signal completed(answer)
 var field=Field.new()
@@ -45,7 +45,8 @@ func launch(target):
 	elif a.skill:message+="  ·  "+a.skill+"  ·  "+summary(a.hits)
 	elif target==14:message+="  ·  破坏城墙 %d"%a.hit+("  ·  城墙已破" if not model.wall else "")
 	else:message+="  →  %s  击退 %d 人"%[model.label(target),a.hit]
-	duration=2. if a.collapse else .19 if target<0 else 1.25 if a.skill else .63
+	if a.flank:message+="  ·  绕后  拦截 %.1f%%"%(100.*a.blocked)
+	duration=1.35 if a.flank else 2. if a.collapse else .19 if target<0 else 1.25 if a.skill else .63
 	timer=1.
 	if a.id>=15:reveal(a.id)
 	if target>=15:reveal(target)
@@ -166,6 +167,11 @@ func describe(t):
 		var id=model.queue[0]
 		if t in model.targets(id) and inspect!=t:
 			if id>=15:return model.order+"   ·   右键确认   ·   "+summary(model.preview(id,model.order,t))
+			if id%7 in [4,5]:
+				var tag="绕后" if model.flank(id,t) else "骑战" if t%7 in [4,5] else "正面"
+				var note="  ·  拦截 %.1f%%"%(100.*model.interception(id,t)) if model.flank(id,t) else ""
+				if model.charge_strength(id,t)<model.count[id]:note+="  ·  阵面受限"
+				return "%s %s  ·  兵种 %d%%%s  ·  预计杀伤 %d"%[tag,model.label(t),Battle.MATCH[id%7][t%7],note,model.damage(id,t)]
 			return "右键攻击 %s   ·   预计%s %d"%[model.label(t),"破坏" if t==14 else "杀伤",model.damage(id,t)]
 		if model.protected_gun(t) and id%7!=6:return "前军掩护中，仅投石兵可攻击"
 		if id>=15 and t in [6,13] and model.order=="射箭":return "武将射箭不能攻击投石兵"
@@ -176,6 +182,9 @@ func describe(t):
 	if inspect>=0:return "%s %d  ·  速度 %d  ·  "%[model.label(inspect),model.count[inspect],Battle.SPEED[inspect%7]]+TRAITS[inspect%7]
 	if ready() and model.queue[0]>=15:
 		return HELP.get(model.order,"左键选择招式，右键确认金框目标")
+	if ready() and model.queue[0] in [4,5]:
+		if t>=15:return "骑兵不能直接攻击将领"
+		return "绕后可打弓兵  ·  敌骑越多，拦截越强  ·  集中冲锋受阵面限制"
 	if ready() and t>=0 and model.side(t)==1:
 		if t==14:return "只有步兵和投石兵可以破墙"
 		if model.wall and not model.attacker:return "城墙未破  ·  步兵请先攻击城墙"
@@ -188,6 +197,9 @@ func draw_move(h):
 	var t=1.-timer
 	var src=point(a.id)
 	var dst=point(a.target)
+	if a.flank:
+		var marker=field.screen(field.flank_path(a,.66))
+		if t<.85:h.print_name(marker-Vector2(0,32),"骑兵拦截 %.1f%%"%(100.*a.blocked) if a.blocked>0 else "绕后突袭",18,h.gold,2)
 	if a.id<14 and a.id%7 in [3,6] and t<.58:
 		var flight=t/.58
 		var center=src.lerp(dst,flight)-Vector2(0,110*sin(flight*PI))

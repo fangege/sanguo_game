@@ -159,10 +159,39 @@ func refresh():
 			rider.hand.get_child(0).visible=true
 			bows[id].visible=false
 			continue
+		root.rotation.y=PI*.5 if model.side(id)==model.attacker else -PI*.5
 		root.visible=model.count[id]>0
 		var mm=bodies[id][3].multimesh
 		mm.visible_instance_count=ceili(mm.instance_count*float(model.count[id])/model.initial[id])
 		bodies[id][4].rotation.x=0.
+
+# Pass outside the front rank, then turn in toward the enemy archers.
+func flank_path(move,u):
+	var a=spots[move.id]
+	var b=spots[move.target]
+	var z=18.5 if b.y>0 else -18.5
+	var dir=signf(b.x)
+	var lane=Vector2(a.x,z)
+	var turn=Vector2(b.x-dir*4.,z)
+	if u<.2:return a.lerp(lane,u/.2)
+	if u<.8:return lane.lerp(turn,(u-.2)/.6)
+	return turn.lerp(b-Vector2(dir*4.,0),clampf((u-.8)/.2,0.,1.))
+
+func ride_around(move,t):
+	var u=1.-absf(2.*t-1.)
+	var root=bodies[move.id][0]
+	var p=flank_path(move,u)
+	root.position=pt(p,.19*absf(sin(t*PI*12)))
+	var tangent=flank_path(move,minf(u+.06,1.))-flank_path(move,maxf(u-.06,0.))
+	if t>.5:tangent=-tangent
+	root.rotation.y=atan2(tangent.x,tangent.y)
+	if move.blocked<=0.:return
+	var i=model.side(move.target)*7+4
+	if model.count[i+1]>model.count[i]:i+=1
+	var f=sin(PI*clampf((u-.34)/.66,0.,1.))
+	var intercept=flank_path(move,.7)
+	intercept.y*=.75
+	bodies[i][0].position=pt(spots[i].lerp(intercept,f))
 
 func play(move,t):
 	var id=move.id
@@ -189,7 +218,8 @@ func play(move,t):
 		else:rider.rotate_joint(rider.hand.bone_idx,-wave*.64)
 	else:
 		bodies[id][4].rotation.x=wave*.78
-		if k not in [3,6]:
+		if move.flank:ride_around(move,t)
+		elif k not in [3,6]:
 			var toward=spots[id].direction_to(spots[target])
 			var reach=3. if model.wall>0 and model.side(id)!=model.attacker else minf(8.,spots[id].distance_to(spots[target])*.48)
 			root.position=pt(spots[id]+toward*reach*wave,.16*absf(sin(PI*6*t)))

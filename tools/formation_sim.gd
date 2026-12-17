@@ -33,9 +33,9 @@ func _init():
 	m.count[1]=m.count[6]
 	assert(m.damage(6,14)>m.damage(1,14)*5)
 	m.wall=0
-	assert(m.targets(5)==[7,8,9])
+	assert(m.targets(5)==[7,8,9,10,11,12])
 	for i in [7,8,9]:m.count[i]=0
-	assert(m.targets(5)==[11,12])
+	assert(m.targets(5)==[10,11,12])
 	m.count[11]=0
 	m.count[12]=0
 	assert(m.targets(5)==[10,13])

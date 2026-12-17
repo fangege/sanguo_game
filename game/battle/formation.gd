@@ -4,8 +4,17 @@ const Protocol=preload("res://game/shared/contract.gd")
 const WALL=14
 const ROW=[0,0,0,2,1,1,2]
 const SPEED=[45,50,60,75,100,85,30]
-const RATE=[.145,.145,.206,.175,.225,.26,.205]
+const RATE=[.145,.145,.206,.175,.195,.21,.205]
 const ARMOR=[1.18,.72,1.,1.14,1.,.82,1.12]
+# Rows attack, columns defend. Armor and temporary modifiers apply separately.
+const MATCH=[
+	[100,100,100,100,40,50,100],
+	[100,100,100,100,50,60,100],
+	[100,100,100,100,180,100,100],
+	[100,40,100,100,100,100,100],
+	[130,100,70,130,100,100,100],
+	[140,140,100,130,120,100,100],
+	[100,100,100,100,60,70,100]]
 const BREAK=[.22,.22,.34,0.,0.,0.,1.65]
 const PASSIVE={"赵云":"龙胆 · 骑兵减伤3%","张飞":"燕人 · 步兵攻击4%","诸葛亮":"八阵 · 全军减伤2%","关羽":"武圣 · 攻前排加3%","曹操":"魏武 · 全军攻击2%","黄忠":"神射 · 弓兵攻击4%","马超":"铁骑 · 骑兵攻击4%","周瑜":"火攻 · 投石攻击5%","吕布":"无双 · 近战攻击3%","孙权":"据守 · 守城减伤3%","刘备":"仁德 · 全军减伤2%","于禁":"治军 · 盾兵减伤4%"}
 var spec
@@ -117,6 +126,17 @@ func options(id,skill):
 			if officers[t].hp>0:v.append(t)
 	return v
 
+func cavalry(s):
+	return count[s*7+4]+count[s*7+5]
+
+func flank(id,t):
+	return wall==0 and id>=0 and id<14 and id%7 in [4,5] and t in [3,10] and side(t)!=side(id) and front(side(t))<2
+
+func interception(id,t):
+	if not flank(id,t):return 0.
+	var defending=cavalry(side(t))
+	return float(defending)/maxi(1,defending+cavalry(side(id)))
+
 func targets(id):
 	if id>=15:return options(id,order)
 	var s=side(id)
@@ -131,7 +151,7 @@ func targets(id):
 	for i in 7:
 		var t=(1-s)*7+i
 		if k!=6 and protected_gun(t):continue
-		if count[t]>0 and (k in [3,6] or ROW[i]==row):out.append(t)
+		if count[t]>0 and (k in [3,6] or ROW[i]==row or (k in [4,5] and i in [3,4,5])):out.append(t)
 	return out
 
 # Officers share the same formation. More leaders divide its striking strength.
@@ -203,12 +223,20 @@ func strike(id,t,move):
 				weakened[x]=maxf(weakened.get(x,0.),share(h.side)*(.2 if order=="离间" else .1))
 		move.hit+=n
 
+# A narrow target limits how many horses can make contact in one pass.
+# The reserve still contributes to screening and replaces casualties.
+func charge_strength(id,t):
+	var riders=count[id]
+	var frontage=maxf(capacity[side(id)]*.15,count[t]*.70)
+	return minf(riders,frontage)+.1*maxf(0.,riders-frontage)
+
 func damage(id,t):
 	if id>=15:return preview(id,order,t).get(t,0) if t in options(id,order) else 0
 	var s=side(id)
 	var k=id%7
 	var j=t%7
-	var strength=count[id]*clampf(sqrt(power[s]/power[1-s]),.55,1.85)
+	var men=charge_strength(id,t) if k in [4,5] and t<WALL else count[id]
+	var strength=men*clampf(sqrt(power[s]/power[1-s]),.55,1.85)
 	if weakened.has(id):strength*=1.-weakened[id]
 	if t==WALL:return mini(wall,maxi(1,roundi(strength*BREAK[k])))
 	var bonus=0.
@@ -230,9 +258,8 @@ func damage(id,t):
 	bonus*=share(s)
 	resist*=share(1-s)
 	var hit=1.45*strength*RATE[k]*ARMOR[j]*(1.+minf(.4,bonus))*(1.-minf(.35,resist))
-	if k==3 and j==1:hit*=.4
-	if k==2 and j in [4,5]:hit*=1.8
-	if k==5 and j in [0,1]:hit*=1.4
+	hit*=MATCH[k][j]*.01
+	hit*=1.-interception(id,t)
 	if k==4 and round_no==1:hit*=1.5
 	if guard.has(t):hit*=.6
 	if wall>0:
@@ -285,6 +312,8 @@ func choose():
 		else:
 			score=loss*[.8,1.,1.15,1.4,1.25,1.45,1.22][t%7]
 			if count[t]==loss:score*=1.45
+			if id%7 in [4,5] and t%7 in [4,5] and count[7*side(t)+3]>0:
+				score*=1.+.35*interception(id,7*side(t)+3)
 			if wall>0 and t%7==6 and side(id)!=attacker:score*=3.
 			if wall>0 and t%7==6 and side(id)==attacker:score*=1.15
 		if score>high:
@@ -358,7 +387,7 @@ func next_actor():
 func act(t):
 	if winner>=0 or (t!=-1 and t not in targets(queue[0])):return false
 	var id=queue.pop_front()
-	last={id=id,target=t,hit=0,skill="",hits={},collapse=false,tick=0}
+	last={id=id,target=t,flank=flank(id,t),blocked=interception(id,t),hit=0,skill="",hits={},collapse=false,tick=0}
 	if t==-1:guard[id]=true
 	elif id>=15:strike(id,t,last)
 	else:
