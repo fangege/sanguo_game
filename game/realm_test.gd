@@ -3,6 +3,7 @@ func run(g):
 	preload("res://game/contract_test.gd").new().check(g)
 	await preload("res://game/styles_test.gd").new().check(g)
 	await preload("res://game/finish_test.gd").new().check(g)
+	await preload("res://game/finish_test.gd").new().minimap_modes(g)
 	await preload("res://game/formations_test.gd").new().check(g)
 	await preload("res://game/prisoners_test.gd").new().check(g)
 	preload("res://game/victory_test.gd").new().check(g)

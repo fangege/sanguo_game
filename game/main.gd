@@ -549,6 +549,12 @@ func action(key):
 		choose_opening(int(key.get_slice("/",1)))
 		return
 	if key=="重选时代":era_pick="";return
+	if key in ["敌方全红","势力分色"]:
+		Insignia.preset(key=="势力分色")
+		preference_ok=tests or Insignia.save()==OK
+		if not preference_ok:sim.msg("已切换配色，本机保存失败")
+		hud.queue_redraw()
+		return
 	if key=="配色":
 		options=true
 		middle=false
@@ -568,11 +574,15 @@ func action(key):
 			"默认":
 				Insignia.picks=Insignia.DEFAULT.duplicate()
 				Insignia.independent=false
+				Insignia.fixed_red=false
 				Insignia.economy=false
-			"关系","独立":Insignia.independent=op=="独立"
+			"关系","独立":
+				Insignia.independent=op=="独立"
+				Insignia.fixed_red=false
 			"精细","流畅":Insignia.economy=op=="流畅"
 			_:
 				if not Insignia.picks.has(op):return
+				if op in ["own","enemy"]:Insignia.fixed_red=false
 				Insignia.picks[op]=clampi(int(key.get_slice("/",2)),0,Insignia.SWATCH.size()-1)
 		if options:
 			preference_dirty=true

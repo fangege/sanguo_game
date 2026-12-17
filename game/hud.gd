@@ -3,7 +3,7 @@ var g
 var buttons=[]
 var ranks=preload("res://game/rankings.gd").new()
 const orders=Rect2(16,80,226,325)
-var mapbox=Rect2(12,663,215,139)
+var mapbox=Rect2(12,661,215,109)
 var font=load("res://art/ui.otf")
 var sheets=[preload("res://art/shu.png"),preload("res://art/wu.png"),preload("res://art/wei.png"),preload("res://art/faces.png")]
 var portraits=JSON.parse_string(FileAccess.get_file_as_string("res://data/portraits.json"))
@@ -194,8 +194,15 @@ func mini_map():
 	draw_texture_rect(scroll,mapbox,false,atlas_tint)
 	for c in s.cities.values():
 		var p=mini_xy(s.point(c.p))
-		box(p.x-4,p.y-4,8,8,team(c.side),white)
-	for a in s.armies.values():draw_circle(mini_xy(g.location(a)),4,team(a.side))
+		var own=c.side==s.player
+		if own:draw_rect(Rect2(p-Vector2(5,5),Vector2(10,10)),Color.WHITE)
+		draw_rect(Rect2(p-Vector2(4,4),Vector2(8,8)),ink)
+		draw_rect(Rect2(p-Vector2(3,3),Vector2(6,6)),team(c.side))
+	for a in s.armies.values():
+		var p=mini_xy(g.location(a))
+		draw_circle(p,5,ink)
+		draw_circle(p,4,team(a.side))
+		if a.side==s.player:draw_circle(p,1.8,Color.WHITE)
 	var dim=Vector2(g.distance*1.35,g.distance*.81)
 	var corners=PackedVector2Array()
 	for v in [Vector2(-1,-1),Vector2(1,-1),Vector2(1,1),Vector2(-1,1),Vector2(-1,-1)]:
@@ -203,6 +210,19 @@ func mini_map():
 		corners.append(q.clamp(mapbox.position,mapbox.end))
 	draw_polyline(corners,gold,1.8)
 	draw_rect(mapbox,brass,false,2)
+	var classic=Insignia.fixed_red or (Insignia.picks.own==0 and Insignia.picks.enemy==1)
+	for i in 2:
+		var key=["敌方全红","势力分色"][i]
+		var rect=Rect2(12+109*i,774,106,30)
+		var active=Insignia.independent if i else not Insignia.independent and classic
+		var hot=control(rect,key)
+		draw_rect(rect,(jade if active else ink).lightened(.15*hot))
+		draw_rect(rect,gold if active else brass,false,1.5 if active else 1.)
+		var x=rect.position.x
+		for j in 3:
+			var col=Color(Insignia.BANNERS[[1,2,4][j]]) if i else Color(Insignia.SWATCH[1])
+			draw_rect(Rect2(x+9+6*j,783,5,12),col)
+		text(x+33,778,key,15,gold if active else white)
 const HP=Color("ed6654")
 const STAMINA=Color("54b9fa")
 func gauge(x,y,w,h,value,limit,color):
@@ -247,12 +267,17 @@ func tag(p,v,color,id,side=""):
 	if r.position.y<62:return
 	g.labels[id]=r
 	var hot=id in g.selected or r.has_point(g.mouse)
-	skin("chip",r.position.x,r.position.y,w,h,color.darkened(.30 if hot else .45))
+	var shade=.30 if hot else .45
+	if Insignia.independent:shade=maxf(shade,.62 if color.get_luminance()>.42 else .45)
+	skin("chip",r.position.x,r.position.y,w,h,color.darkened(shade))
 	draw_line(r.position+Vector2(5,1),r.position+Vector2(w-5,1),gold if hot else Color("ffffff55"),2 if hot else 1)
 	if lacquer.pack.mode==4:
 		draw_rect(r,brass if not hot else gold,false,1.5)
 		for x in [r.position.x,r.end.x]:draw_circle(Vector2(x,r.get_center().y),3.2,gold)
-	draw_rect(Rect2(r.position+Vector2(4,4),Vector2(4,h-8)),color)
+	if Insignia.independent:
+		draw_rect(r,color,false,2.)
+		if side==s.player:draw_rect(r.grow(2),white,false,1.)
+	draw_rect(Rect2(r.position+Vector2(4,4),Vector2(5,h-8)),color)
 	center(p.x+2,r.position.y+4,v,16)
 	if unit:army_gauges(s.armies[id],r.position.x+6,r.position.y+27,w-12,5)
 var dock_hits={}
@@ -1596,13 +1621,28 @@ func display_options():
 	button(968,119,155,"按势力","色/独立",jade if Insignia.independent else pale)
 	text(302,177,"点击色块预览，完成后更新旗帜和模型。血量与体力颜色保持不变。",18,muted)
 	var keys=["wei","shu","wu","aid","none"] if Insignia.independent else ["own","enemy","aid","none"]
+	if Insignia.independent and s.cfg.starts.size()>5:
+		keys=[]
+		var sides=s.cfg.starts.keys()
+		for i in sides.size():
+			var side=sides[i]
+			var x=303+(i%4)*207
+			var y=226+int(i/4)*83
+			box(x,y,190,67,ink,brass)
+			draw_rect(Rect2(x+12,y+14,38,38),Insignia.tint(side))
+			text(x+62,y+20,s.side_name(side)+(" · 我" if side==s.player else ""),17,white)
+		text(304,486,"本剧本使用十二种固定势力色。选择按敌我关系可自定义我方与敌方颜色。",16,mist)
+	elif Insignia.fixed_red:
+		text(300,487,"小地图已启用蓝红配色。点按敌我关系可恢复自定义颜色。",15,mist)
 	var names={"wei":"魏军","shu":"蜀军","wu":"吴军","own":"我方","enemy":"敌方","aid":"友援","none":"中立"}
 	var used=[]
 	var conflict=false
 	for i in keys.size():
 		var k=keys[i]
 		var y=225+i*60
-		var col=Insignia.tint(k)
+		var preset=Insignia.fixed_red and k in ["own","enemy"]
+		var choice=Insignia.DEFAULT[k] if preset else Insignia.picks[k]
+		var col=Color(Insignia.SWATCH[choice])
 		if col in used:conflict=true
 		used.append(col)
 		box(301,y,152,42,col.darkened(.44),col)
@@ -1613,7 +1653,7 @@ func display_options():
 			var hot=control(r,"色/"+k+"/"+str(j))
 			draw_rect(r,c)
 			if hot>0:draw_rect(r.grow(2),white,false,1.)
-			if Insignia.picks[k]==j:
+			if choice==j:
 				draw_rect(r.grow(4),gold,false,2.)
 				draw_polyline(PackedVector2Array([r.position+Vector2(12,21),r.position+Vector2(19,28),r.position+Vector2(34,12)]),ink,4.,true)
 	draw_line(Vector2(301,534),Vector2(1124,534),brass)
@@ -1621,6 +1661,6 @@ func display_options():
 	button(490,549,150,"精细","色/精细",pale if Insignia.economy else jade)
 	button(656,549,150,"流畅","色/流畅",jade if Insignia.economy else pale)
 	text(830,558,"流畅模式减少植被和远处阴影",16,muted)
-	text(301,626,"有重复颜色，建议分开设置" if conflict else "已应用当前配色" if g.preference_ok else "本次生效，无法写入本机",17,coral if conflict or not g.preference_ok else muted)
+	text(301,626,"颜色重复，势力分色会自动避开同色" if conflict else "已应用当前配色" if g.preference_ok else "本次生效，无法写入本机",17,coral if conflict or not g.preference_ok else muted)
 	button(758,619,155,"恢复默认","色/默认")
 	button(932,619,190,"完成    Esc","色/完成",jade)
