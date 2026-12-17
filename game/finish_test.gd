@@ -27,6 +27,7 @@ func check(g):
 	assert(not g.options and h.team("wei")==Color("34dbea"))
 	g.styles.apply("hero",false)
 	await draw(g)
+	assert(not w.crowns.has("tuft") and not w.crowns.has("scree"))
 	assert(w.light_mode and w.river_paint.get_shader_parameter("simple"))
 	assert(w.sun.directional_shadow_max_distance<=88.)
 	assert(w.mounts[0].get_child(0).body.get_child(0).material_override is ShaderMaterial)

@@ -17,6 +17,11 @@ void fragment(){
  vec3 w=pow(abs(axis),vec3(3.));
  w/=max(.001,dot(w,vec3(1.)));
  vec3 rock=slate(coord.zy)*w.x+slate(coord.xz)*w.y+slate(coord.xy)*w.z;
- ALBEDO=rock*(.69+.41*smoothstep(-.38,.38,foot))*mix(vec3(1.),vec3(.72,.94,.62),w.y*.73);
+ float ledge=sin(dot(coord,vec3(.73,3.5,-.51))+rock.g*5.);
+ float base=1.-smoothstep(-.38,.27,foot);
+ float moss=smoothstep(.23,.82,w.y+.35*base+.19*ledge);
+ vec3 stone=rock*vec3(.78,.83,.89)*(.94+.08*ledge);
+ stone*=mix(vec3(1.),vec3(.64,.85,.49),moss);
+ ALBEDO=stone*(1.-.36*base)+vec3(.018,.019,.022)*w.y;
  ROUGHNESS=.9;
 }

@@ -1,7 +1,20 @@
 extends "res://game/sculpt.gd"
 # One small mesh per species, instanced together across the whole terrain chunk.
 func make(kind):
-	if kind=="grain":
+	if kind=="tuft":
+		for j in 23:
+			var dir=Vector3.RIGHT.rotated(Vector3.UP,j*2.4)
+			var pos=dir*sqrt(j+.2)*.26
+			var blade=dir.cross(Vector3.UP)*(.052+.018*cos(j*2.))
+			var tip=pos+Vector3.UP*(.27+.14*sin(j*1.6))+dir*.18
+			quad(pos-blade-Vector3.UP*.075,pos+blade-Vector3.UP*.075,tip+blade*.12,tip-blade*.12,["849142","9d9c52","637936","66793a"][j%4])
+	elif kind=="scree":
+		for j in 6:
+			var v=Vector3.RIGHT.rotated(Vector3.UP,j*2.4)*(.26+.16*j)
+			var r=.14+.06*cos(j*1.3)
+			frame.origin=v
+			loft([[-.14,r,r*.8],[r*.55,r*1.24,r],[r,r*.5,r*.44]],["767472","a79f89","6d7366"][j%3],5)
+	elif kind=="grain":
 		for row in 9:
 			var x=(row-4)*.55
 			block(Vector3(x,.015,0),Vector3(.53,.04,3.8),"805b30")

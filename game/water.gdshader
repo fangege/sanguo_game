@@ -1,5 +1,6 @@
 shader_type spatial;
 uniform bool simple=false;
+uniform float hero_day=1.0;
 uniform int style_id=0;
 uniform sampler2D bottom : filter_linear;
 uniform sampler2D detail_map : filter_linear_mipmap,repeat_enable;
@@ -23,9 +24,9 @@ void fragment(){
  if(style_id==2){deep=vec3(.016,.032,.078);pale=vec3(.08,.18,.27);}
  if(style_id==3){deep=vec3(.03,.18,.54);pale=vec3(.07,.62,.71);wave=floor(wave*4.)*.25;}
  if(style_id==4){
-  deep=vec3(.009,.141,.32);pale=vec3(.042,.685,.585);
+  deep=vec3(.012,.067,.143);pale=vec3(.065,.335,.305);
   float crest=sin(42.*bed+3.5*a.x-2.2*TIME);
-  foam=smoothstep(.24,.49,bed)*smoothstep(.35,.91,crest);
+  foam=smoothstep(.34,.495,bed)*smoothstep(.21,.96,crest)*(.41+.39*b.x);
   glint=smoothstep(.67,.76,wave);
   if(!simple){
    vec2 ripple=texture(detail_map,p*.37+vec2(TIME*.059,-TIME*.067)+a*.08).rg-.5;
@@ -34,12 +35,17 @@ void fragment(){
    vec3 sky=mix(vec3(.18,.37,.54),vec3(.8,.87,.96),smoothstep(.26,.8,a.y));
    deep=mix(deep,sky,.09+.48*fresnel);
    pale=mix(pale,sky,.07+.32*fresnel);
-   glint+=smoothstep(.74,.92,wave+ripple.x*.24)*.46;
+   // A broken ribbon of sky light following the view and small waves.
+   vec3 reflection=reflect(-VIEW,normal_wave);
+   float band=smoothstep(.44,.96,dot(reflection,normalize(vec3(.31,.72,-.56))));
+   float sparkle=smoothstep(.59,.77,wave+ripple.x*.28);
+   glint=.12*glint+sparkle*(.32+band*1.85)*hero_day;
+   deep+=vec3(.022,.048,.058)*band;
    NORMAL=normal_wave;
   }
-  EMISSION=vec3(.21,.51,.57)*foam;
+  EMISSION=vec3(.19,.31,.32)*foam+vec3(.41,.41,.36)*glint*hero_day;
  }
  ALBEDO=mix(deep,pale,shallows*.86+wave*.21)+vec3(.44,.55,.49)*(glint*.49+foam*(.27+.54*a.y));
  if(style_id!=4 || simple) NORMAL=normalize(NORMAL+vec3(a.x-b.y,b.x-a.y,b.y-a.x)*.24);
- ROUGHNESS=.33;
+ ROUGHNESS=style_id==4 ? .24+.27*foam : .33;
 }

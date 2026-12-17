@@ -227,7 +227,7 @@ var crowns={}
 func flush(parent):
 	for k in batches:
 		var mesh
-		if k[1] in ["grain","reed","flowers"]:
+		if k[1] in ["grain","reed","flowers","tuft","scree"]:
 			if not crowns.has(k[1]):crowns[k[1]]=preload("res://game/themes/field_detail.gd").new().make(k[1])
 			mesh=crowns[k[1]]
 		elif k[1]=="box":mesh=BoxMesh.new()
@@ -251,7 +251,7 @@ func flush(parent):
 			mesh.radial_segments=8
 		var mat
 		if materials.has(k):mat=materials[k]
-		elif k[1] in ["grain","reed","flowers"]:mat=mesh.surface_get_material(0)
+		elif k[1] in ["grain","reed","flowers","tuft","scree"]:mat=mesh.surface_get_material(0)
 		elif k[1] in ["pine","leaf"]:
 			mat=ShaderMaterial.new()
 			if style_pack.mode==4:
@@ -278,8 +278,9 @@ func flush(parent):
 		mi.multimesh=mm
 		mi.material_override=mat
 		if style_pack.mode==4:
-			if parent.get_meta("far",false) or k[1] in ["grain","reed","flowers"] or light_mode:
+			if parent.get_meta("far",false) or k[1] in ["grain","reed","flowers","tuft","scree"] or light_mode:
 				mi.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if k[1] in ["tuft","scree"]:mi.visibility_range_end=112.
 			if k[1] in ["reed","flowers"]:mi.visibility_range_end=105. if light_mode else 155.
 		parent.add_child(mi)
 	batches.clear()
@@ -430,6 +431,13 @@ func forests(key,group,far_zone):
 				part(p+Vector3.UP*1.6*f,Vector3(2.4,3.8,2.4)*f,"305b34","leaf")
 				continue
 			if style_pack.mode==4:
+				# Cosmetic undergrowth uses the existing road, city and deployment exclusions.
+				# No RNG calls here: the established tree placements must remain stable.
+				if not light_mode:
+					if p.y<.56 or p.y>4.2:
+						if j%3==0:part(p,Vector3.ONE*f,"grit","scree",j*.76)
+					elif not (t=="t" and b.x<a.x and b.y>a.y):
+						if j%2==0:part(p,Vector3.ONE*f,"grass","tuft",j*1.71)
 				if p.y<.56:
 					part(p,Vector3.ONE*f,"rush","reed",j)
 					continue
@@ -606,13 +614,15 @@ func update(t,eye):
 	var light=sin((sim.state.day+sim.state.clock/sim.cfg.initial.daySeconds)*.785+1.2)
 	life.step(t)
 	sun.light_color=Color("9caede").lerp(Color("ffefd1"),(light+1)*.5)*Color(style_pack.sun)
-	sun.light_energy=(.82+light*.17) if style_pack.mode==4 else .65+light*.29
+	sun.light_energy=(.94+light*.24) if style_pack.mode==4 else .65+light*.29
 	sun.rotation_degrees.x=-39-light*18
 	if style_pack.mode==4:
 		var daylight=(light+1.)*.5
-		sun.rotation_degrees.y=-38.+light*22.
+		sun.rotation_degrees.x=-36.-light*10.
+		sun.rotation_degrees.y=-46.+light*13.
+		river_paint.set_shader_parameter("hero_day",daylight)
 		sun.directional_shadow_max_distance=clampf(get_parent().distance*1.65,46.,88. if light_mode else 168.)
-		env.ambient_light_color=Color(style_pack.air)*Color("9fb5f4").lerp(Color("fff3dc"),daylight)
+		env.ambient_light_color=Color(style_pack.air)*Color("8faae2").lerp(Color("d6e5fa"),daylight)
 		env.fog_light_color=Color(style_pack.fog).lerp(Color("dd945a"),.24*(1.-absf(light)))
 	else:sun.rotation_degrees.y=-38.
 	env.ambient_light_energy=(.47+light*.055)*style_pack.ambient

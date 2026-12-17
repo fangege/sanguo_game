@@ -30,7 +30,7 @@ func map_texture(pack):
 			img.clear_mipmaps()
 			if id==1:img.adjust_bcs(1.04,1.24,.21)
 			elif id==2:img.adjust_bcs(.96,1.5,.65)
-			elif id==4:img.adjust_bcs(1.02,1.31,1.82)
+			elif id==4:img.adjust_bcs(1.01,1.18,1.32)
 			else:
 				var size=img.get_size()
 				img.resize(360,203,Image.INTERPOLATE_BILINEAR)

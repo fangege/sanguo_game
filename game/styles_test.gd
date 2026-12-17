@@ -28,6 +28,11 @@ func check(g):
 			assert(w.ground_paint.get_shader_parameter("paths").get_width()==3888)
 			assert(w.crowns.leaf.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV].size()>60)
 			assert(w.crowns.pine.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV].size()>60)
+			assert(w.crowns.has("tuft") and w.crowns.has("scree"))
+			for kind in ["tuft","scree"]:
+				var patch=w.crowns[kind]
+				assert(patch.get_aabb().size.is_finite() and patch.get_aabb().size.y>.1)
+			assert(w.river_paint.get_shader_parameter("hero_day")!=null)
 			assert(w.local_lod.has(s.cfg.starts.wei.capital))
 			var pair=w.local_lod[s.cfg.starts.wei.capital]
 			assert(pair[1].mesh.get_aabb().size.y>6. and pair[1].mesh.surface_get_array_len(0)>pair[2].mesh.surface_get_array_len(0))
@@ -37,6 +42,8 @@ func check(g):
 				assert(model.surface_get_material(0).get_shader_parameter("atlas")!=null)
 				assert(model.get_aabb().size.is_finite() and model.get_aabb().size.y>3.)
 		elif id=="classic":
+			assert(not w.crowns.has("tuft") and not w.crowns.has("scree"))
+			print("PASS hero481 grass, scree, sunlit water and theme isolation")
 			assert(w.landmarks.has(s.cfg.starts.wei.capital) and w.ground_node.material_override==w.classic_ground)
 	print("PASS painted road mask, material atlas, layered leaves, pines and ground reset")
 	print("PASS heroic capital, towers, port, flags, vegetation and classic restoration")
