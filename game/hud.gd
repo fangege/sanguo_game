@@ -198,7 +198,7 @@ func tag(p,v,color,id,side=""):
 		if s.alliance.linked(s,s.player,side):enemy="盟 "+s.side_name(side)+" · "
 		elif s.at_peace(s.player,side):enemy="和 "+s.side_name(side)+" · "
 		v=("我 " if side==s.player else "中 " if side=="none" else enemy)+v
-	if id==g.hover and id<20000:
+	if id==g.hover and (id<20000 or id>=30000):
 		p.y=clampf(p.y,102.,625.)
 	elif p.y<78 or p.y>644 or p.x<0 or p.x>1440:return
 	var w=font.get_string_size(v,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x+26
@@ -237,12 +237,13 @@ func ferries(full):
 	dock_hits.clear()
 	for p in s.river.docks:
 		var side=s.river.owner(s,p)
-		var spot=chart(s.point(p)) if full else g.screen(g.world.dock_point(p))+Vector2.UP*15
+		var spot=chart(s.point(p)) if full else g.screen(g.world.dock_point(p))
 		if spot.x<0 or spot.x>1440 or spot.y<0 or spot.y>810:continue
 		if full and p in s.cities:spot+=Vector2(11,-9)
-		var d=7 if full else 13
+		var d=7 if full else clampf(980./g.distance,6.,36.)
 		var rect=Rect2(spot-Vector2(d,d),Vector2(d,d)*2)
 		dock_hits[p]=rect
+		if not full:continue
 		var ours=side==s.player
 		draw_circle(spot,d+1,gold if ours else coral)
 		draw_circle(spot,d,team(side).darkened(.3))
@@ -295,6 +296,12 @@ func tags():
 				draw_polyline(ring,Color("082418cc"),5.,true)
 				draw_polyline(ring,Color("8eff63"),2.6,true)
 			else:draw_polyline(ring,gold,2.2,true)
+	if g.hover>=30000:
+		var bank=g.hover-30000
+		var side=s.river.owner(s,bank)
+		var title=s.river.docks[bank]
+		if bank in s.state.fords:title+="  ·  守军 "+str(s.state.fords[bank].men)
+		tag(g.screen(g.world.dock_point(bank))+Vector2.UP*23,title,team(side),g.hover,side)
 	if g.hover in s.armies:
 		var a=s.armies[g.hover]
 		var xy=g.unit_xy(a)

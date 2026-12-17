@@ -54,28 +54,34 @@ func run():
 
 				if checks[city]=="snow":assert(stats.pine>stats.get("leaf",0))
 				if zoom==54.:print(city," ",stands," stands ",simple," ",stats)
-	var border={}
-	var joined=0
-	var checked=0
-	for mesh in w.canopy.cache.values():
-		if not mesh:continue
-		var data=mesh.surface_get_arrays(0)
-		for j in data[Mesh.ARRAY_VERTEX].size():
-			var v=data[Mesh.ARRAY_VERTEX][j]
-			if data[Mesh.ARRAY_COLOR][j].r<.1:continue
-			var p=w.logical_map(Vector2(v.x,v.z))
-			assert(p.distance_to(p.snapped(Vector2.ONE*1.5))<.002)
-			p=p.snapped(Vector2.ONE*1.5)
+	var owned={}
+	var sprays=0
+	var wood=0
+	var cold=0
+	var broad=0
+	for key in w.canopy.roots:
+		var data=w.canopy.cache[key].surface_get_arrays(0)
+		var sites=w.canopy.roots[key]
+		for p in sites:
+			assert(w.chunk(p)==key and not owned.has(p))
+			owned[p]=true
 			assert(w.canopy.clearance(w,p)>.06)
-			checked+=1
-			var key=Vector2i((p/1.5).round())
-			if key.x%64!=0 and key.y%64!=0:continue
-			if border.has(key):
-				assert(border[key].distance_to(v)<.001)
-				joined+=1
-			border[key]=v
-	print("forest surface vertices ",checked," matched seam vertices ",joined)
-	assert(checked>1000 and joined>0)
+		var uv=data[Mesh.ARRAY_TEX_UV]
+		var shades=data[Mesh.ARRAY_COLOR]
+		var vertices=data[Mesh.ARRAY_VERTEX]
+		assert(vertices.size()==uv.size() and data[Mesh.ARRAY_INDEX].size()*2==vertices.size()*3)
+		for k in range(0,vertices.size(),4):
+			assert(uv[k].y>.98 and uv[k+1].y<.02)
+			assert(vertices[k].distance_to(vertices[k+1])<6.)
+			if shades[k].a<.1:
+				wood+=1
+				continue
+			if shades[k].b>.9:cold+=1
+			if uv[k].x>.5:broad+=1
+			sprays+=1
+	assert(owned.size()>1000 and wood==owned.size()*2)
+	assert(sprays>=19*owned.size() and cold>0 and broad>0)
+	print("root sites ",owned.size()," foliage sprays ",sprays," snow ",cold," broadleaf ",broad)
 	assert(w.palms>0 and w.misplaced==0)
 	Colors.economy=false
 	g.styles.apply("classic",false)

@@ -183,14 +183,25 @@ func pick(pos,hover_only=false):
 			best=d
 	if id>=0:return id
 	if not hidden:
+		# Hit the pavilion, planks or boat, without a permanent marker.
+		best=INF
 		for p in hud.dock_hits:
-			if hud.dock_hits[p].has_point(pos):return 30000+p
-		for p in hud.dock_hits:
+			var dock=world.landings[p]
 			var head=world.dock_point(p)
 			var top=screen(head)
 			var base=screen(head-Vector3.UP*2.55)
 			if top.x<0 or base.x<0:continue
-			if Geometry2D.get_closest_point_to_segment(pos,top,base).distance_to(pos)<clampf(1150./distance,7.,54.):return 30000+p
+			var along=Vector3(dock.axis.x,0,dock.axis.y)
+			var foot=head-Vector3.UP*2.55
+			var start=screen(foot-along*(dock.span-(5. if p in sim.cities else 1.5))+Vector3.UP*world.place(p).y)
+			var boat=screen(foot+along*1.7)
+			var d=Geometry2D.get_closest_point_to_segment(pos,top,base).distance_to(pos)
+			if boat.x>=0:d=minf(d,pos.distance_to(boat))
+			if start.x>=0:d=minf(d,Geometry2D.get_closest_point_to_segment(pos,start,base).distance_to(pos)*1.65)
+			if d<best and d<clampf(1180./distance,6.,54.):
+				best=d
+				id=30000+p
+		if id>=0:return id
 	# Roofs can project outside the ground tile at shallow camera angles.
 	var radius=clampf(2200./distance,9.,112.)
 	for c in sim.cities.values():

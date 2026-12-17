@@ -5,30 +5,25 @@ uniform sampler2D sprays : source_color,filter_linear_mipmap,repeat_disable;
 varying vec3 forest;
 void vertex(){
  forest=VERTEX;
- VERTEX.x+=COLOR.r*.074*sin(TIME*1.26+forest.z*.65+forest.x*.22);
+ float wind=sin(TIME*1.35+VERTEX.z*.57+VERTEX.x*.35);
+ VERTEX.x+=COLOR.a*.067*wind*(1.-UV.y);
 }
 void fragment(){
- vec2 p=forest.xz;
- vec3 patchwork=texture(noise_map,p*.037).rgb;
- vec3 bough=texture(noise_map,p*.183).rgb;
- vec3 leaf=texture(noise_map,p*.79).rgb;
- float mass=COLOR.r;
- float crest=COLOR.g;
- float cold=COLOR.b;
- float fleck=.55*leaf.r+.45*bough.g;
- float shade=smoothstep(.02,.78,mass)*(.58+.56*crest);
- vec3 low=mix(vec3(.022,.073,.027),vec3(.016,.058,.052),cold);
- vec3 high=mix(vec3(.225,.345,.05),vec3(.049,.19,.133),cold);
- vec3 tone=mix(low,high,smoothstep(.24,.81,patchwork.g*.38+crest*.31+fleck*.31));
- vec3 sun=mix(vec3(.32,.35,.068),vec3(.12,.23,.17),cold);
- tone=mix(tone,sun,smoothstep(.48,.86,patchwork.r*.46+fleck*.54)*.72);
- vec2 layer=p*.34+(bough.rb-.5)*.28;
- vec2 fold=1.-abs(fract(layer*.5)*2.-1.);
- vec2 scale=vec2(.49,.98);
- vec4 spray=textureGrad(sprays,vec2(.505-.5*step(.5,cold),.01)+fold*scale,dFdx(layer)*scale,dFdy(layer)*scale);
- tone*=.63+.84*fleck;
- tone*=mix(vec3(1.),vec3(.56)+spray.rgb*1.37,spray.a*.67);
- ALBEDO=mix(tone,vec3(.62,.78,.86),cold*smoothstep(.42,.83,crest*.7+fleck*.47))*(.33+.77*shade);
- NORMAL=normalize(NORMAL+vec3(bough.r-.5,leaf.g-.5,bough.b-.5)*.46);
- ROUGHNESS=.96;
+ vec4 frond=texture(sprays,UV);
+ float light=texture(noise_map,forest.xz*.027).g;
+ if(COLOR.a<.1){
+  ALBEDO=vec3(.089,.047,.024)*(.55+light);
+ }else{
+  if(frond.a<.38){discard;}
+  float tip=1.-UV.y;
+  float pine=1.-step(.5,UV.x);
+  float warmth=smoothstep(.19,.92,COLOR.g*.6+light*.4);
+  vec3 hue=mix(vec3(.24,.61,1.19),vec3(.79,.73,.71),warmth);
+  hue=mix(hue,vec3(.31,.61,.92),pine*.74);
+  vec3 leaf=mix(frond.rgb,frond.ggg,vec3(.06,0.,.17))*hue*(.58+.6*tip)*COLOR.r;
+  float frost=smoothstep(.47,.93,tip*.46+frond.g*.53+COLOR.r*.22);
+  ALBEDO=mix(leaf,vec3(.69,.83,.93),frost*COLOR.b*.89);
+  EMISSION=leaf*.052;
+ }
+ ROUGHNESS=.92;
 }
