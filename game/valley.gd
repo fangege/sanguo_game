@@ -73,7 +73,91 @@ func ground(p):
 	var x=clampi(int(v.x),0,646)
 	var y=clampi(int(v.y),0,350)
 	var a=x+y*648
-	return lerpf(lerpf(height[a],height[a+1],v.x-x),lerpf(height[a+648],height[a+649],v.x-x),v.y-y)
+	# Match the two triangles in land(), including the diagonal on cliffs.
+	var u=v.x-x
+	var z=v.y-y
+	if u+z<=1.:
+		return height[a]*(1.-u-z)+height[a+1]*u+height[a+648]*z
+	return height[a+649]*(u+z-1.)+height[a+1]*(1.-z)+height[a+648]*(1.-u)
+
+# Trim only peaks intruding into the staging areas and legal land corridors.
+# Read the unmodified endpoint heights first so the result is order-independent.
+func clear_passes():
+	var anchors={}
+	var lanes=[]
+	for i in sim.graph.weights:anchors[i]=place(i)
+	for i in anchors:
+		var a=anchors[i]
+		if i in sim.cities:
+			for sign_x in [-1,1]:
+				var base=a+Vector3(sign_x*9,0,0)
+				var exit=base+Vector3.BACK*5
+				lanes.append([exit,base+Vector3.FORWARD*5,4.2])
+				lanes.append([a,exit,4.2])
+				# location() eases the city offset out over the first 13 units.
+				for j in sim.links[i]:
+					if j not in anchors:continue
+					var end=a.lerp(anchors[j],13./18.)
+					if exit.distance_squared_to(end)>.001:
+						lanes.append([exit,end,3.2])
+	for lane in lanes:clear_strip(lane[0],lane[1],lane[2])
+	lanes.clear()
+	# City aprons can lower the endpoint of a neighbouring road.
+	for i in anchors:anchors[i]=place(i)
+	for i in anchors:
+		var a=anchors[i]
+		for j in sim.links[i]:
+			if j<=i or j not in anchors:continue
+			var b=anchors[j]
+			var path=Vector2(b.x-a.x,b.z-a.z)
+			var side=path.orthogonal().normalized()*2.8
+			# Leave rolling ground alone unless a steep shoulder enters the lane.
+			for n in range(19):
+				var f=n/18.
+				var q=Vector2(a.x,a.z)+path*f
+				var limit=lerpf(a.y,b.y,f)+2.0
+				if ground(q)>maxf(a.y,b.y)+.5 or (n%3==0 and (ground(q+side)>limit or ground(q-side)>limit)):
+					lanes.append([a,b,3.2])
+					break
+	for lane in lanes:clear_strip(lane[0],lane[1],lane[2])
+
+func clear_strip(a,b,radius):
+	var start=Vector2(a.x,a.z)
+	var end=Vector2(b.x,b.z)
+	var axis=end-start
+	var inv=1./axis.length_squared()
+	var margin=Vector2.ONE*(radius+4.)
+	var lo=((start.min(end)-margin)/2.25).floor()+Vector2(6,6)
+	var hi=((start.max(end)+margin)/2.25).ceil()+Vector2(6,6)
+	for y in range(maxi(0,int(lo.y)),mini(352,int(hi.y)+1)):
+		for x in range(maxi(0,int(lo.x)),mini(648,int(hi.x)+1)):
+			var k=y*648+x
+			if height[k]<=minf(a.y,b.y)+.24:continue
+			var delta=Vector2(x-6,y-6)*2.25-start
+			var f=clampf(delta.dot(axis)*inv,0.,1.)
+			var d=(delta-axis*f).length()
+			var ceiling=lerpf(a.y,b.y,f)+.24
+			if height[k]>ceiling and d<radius+4.:
+				height[k]=lerpf(ceiling,height[k],smoothstep(radius,radius+4.,d))
+
+# Keep the formation close together on a steep shoulder. A local Y offset
+# would be multiplied again by the camera-dependent scale of the parent.
+func seat_mount(node,mount):
+	var j=mount.get_index()
+	if j==0:
+		mount.position=Vector3.ZERO
+		return
+	var offset=node.global_basis*Vector3(-1.94 if j==1 else 1.94,0,-1.47)
+	var origin=node.global_position
+	var span=offset.length()
+	var dir=offset/span
+	var length=span
+	var foot=at(Vector2(origin.x+offset.x,origin.z+offset.z))
+	while absf(foot.y-origin.y)>.8 and length>.25:
+		length=maxf(0.,length-.25)
+		foot=at(Vector2(origin.x+dir.x*length,origin.z+dir.z*length))
+	mount.global_position=foot
+
 func at(p):
 	return Vector3(p.x,ground(p),p.y)
 func place(i):return at(sim.point(i))
@@ -462,6 +546,7 @@ func build(s):
 		external_catalog(OS.get_executable_path().get_base_dir().path_join("cities"))
 	add_child(towns)
 	add_child(moving)
+	clear_passes()
 	land()
 	for i in sim.cells.size():
 		var key=chunk(sim.point(i))
@@ -559,7 +644,6 @@ func update(t,eye):
 				var m=preload("res://game/mount.gd").new()
 				root.add_child(m)
 				m.build(a.names[j],a.side,j==0,style_pack.mode==4,dye(a.side))
-				m.position=Vector3([0,-1.94,1.94][j],0,0 if j==0 else -1.47)
 		var node=mounts[a.id]
 		node.position=at(get_parent().location(a))
 		node.scale=(Vector3(1.19,1.09,1.14) if style_pack.mode==4 else Vector3.ONE)*clampf(get_parent().distance/51,1,2.05)
@@ -567,8 +651,7 @@ func update(t,eye):
 		node.visible=a.port<0 and not sim.stationed(a) and eye.distance_to(node.position)<cam_limit()
 		if node.visible:
 			for mount in node.get_children():
-				var p=mount.global_position
-				mount.position.y=ground(Vector2(p.x,p.z))-node.position.y
+				seat_mount(node,mount)
 				var turn=get_parent().turns
 				var running=(not turn.active or turn.finishing) and sim.moving(a) if a.side==sim.player else turn.active and not turn.finishing and not a.path.is_empty()
 				mount.animate(t,running and not sim.event and not get_parent().panel)
