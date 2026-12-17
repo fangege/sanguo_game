@@ -572,6 +572,10 @@ func house(p,s,stories,side):
 var architecture={}
 var local_lod={}
 func facing(c):
+	if c.type=="gate":
+		if c.id in ["tg","hl","sg"]:return PI*.5
+		if c.id=="yg":return -atan2(18.,stretched(sim.point(c.p).y+sim.DZ)-stretched(sim.point(c.p).y-sim.DZ))
+		return 0.
 	var origin=sim.point(c.p)
 	var best=INF
 	var bearing=0.
@@ -597,6 +601,42 @@ func standard(parent,c,p):
 	banner.position=p
 	parent.add_child(banner)
 
+# Axis of travel is local +Z. Tie the parapets into the actual projected slope.
+func pass_wings(c,pivot):
+	for flank in [-1,1]:
+		var radius=7.1
+		var top=pivot.position.y+2.25
+		while radius<18.:
+			var p=pivot.position+pivot.basis.x*(flank*radius)
+			var y=ground(logical_map(Vector2(p.x,p.z)))
+			if y<-.48 or y>top+.55:break
+			top=clampf(y+2.05,top-.24,top+.38)
+			var low=minf(y-1.6,pivot.position.y-1.)
+			p.y=(low+top)*.5
+			part(p,Vector3(1.34,top-low,1.43),"827a69","box",pivot.rotation.y)
+			p.y=top
+			part(p,Vector3(1.3,.19,1.62),"b4aa91","box",pivot.rotation.y)
+			for edge in [-.56,.56]:
+				part(p+pivot.basis.z*edge+Vector3.UP*.29,Vector3(.68,.48,.42),"a49b88","box",pivot.rotation.y)
+			radius+=1.18
+
+const SHOWCASES=["n7","n8","cd"]
+func showcase(id):
+	var key="blender_"+id
+	if architecture.has(key):return architecture[key]
+	var path="res://data/city_"+id+".bin"
+	if not FileAccess.file_exists(path):return null
+	var doc=GLTFDocument.new()
+	var state=GLTFState.new()
+	if doc.append_from_buffer(FileAccess.get_file_as_bytes(path),"",state)!=OK:return null
+	var scene=doc.generate_scene(state)
+	if scene==null:return null
+	var node=scene if scene is MeshInstance3D else scene.find_child("*",true,false)
+	var mesh=node.mesh if node is MeshInstance3D else null
+	scene.free()
+	if mesh!=null:architecture[key]=mesh
+	return mesh
+
 func build_city(c,parent):
 	var style=1 if sim.point(c.p).y>360 else 2 if sim.point(c.p).x<480 else 0
 	var pivot=Node3D.new()
@@ -608,9 +648,14 @@ func build_city(c,parent):
 	var capital=catalog_capital(c.id)
 	var region=c.id if capital else ["north","water","west"][style]
 	var flag_at=Vector3(-3.42,5.35,-2.66) if c.type=="port" else Vector3(-5.65,7.12,0.) if c.type=="gate" else Vector3(0,8.6 if capital else 7.12 if c.level>=3 else 5.86,-.32*(3.45+.53*c.level))
+	if c.type=="gate":pass_wings(c,pivot)
+	var sample=showcase(c.id) if hero and c.id in SHOWCASES else null
+	if sample!=null:
+		flag_at=Vector3(0,sample.get_aabb().end.y-.12,-1.47)
 	standard(pivot,c,flag_at)
 	for near in [true,false]:
 		var key=[c.type,c.level,c.side,near,capital,region] if hero else [c.type,c.level,style,near]
+		if near and sample!=null:key="blender_"+c.id
 		if not architecture.has(key):
 			if hero:architecture[key]=preload("res://game/themes/hero_town.gd").new().landmark(c.type,c.level,c.side,near,capital,region,dye(c.side))
 			else:architecture[key]=preload("res://game/citadel.gd").new().make(c.type,c.level,style,near,int(style_pack.mode))
