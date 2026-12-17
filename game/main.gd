@@ -18,6 +18,7 @@ var t=0.0
 var selected=[0]
 var archives=preload("res://game/archives.gd").new()
 var panel="选国"
+var era_pick=""
 var berth=0
 var city_id=-1
 var draft=[]
@@ -98,12 +99,22 @@ func location(a):
 		var offset=Vector2(-9 if index%2==0 else 9,5-int(index/2)*5)
 		q+=offset*clampf(1.-q.distance_to(sim.point(a.p))/13,0,1)
 	return q
-func begin(side):
+func choose_opening(index):
+	if not era_pick:
+		if index<sim.eras.YEARS.size():era_pick=sim.eras.YEARS[index]
+	else:
+		var sides=sim.eras.campaigns[era_pick].starts.keys()
+		if index<sides.size():begin(sides[index],era_pick)
+	hud.buttons.clear()
+
+func begin(side,year="legacy"):
+	era_pick=""
+	hud.ranks.faction=""
 	hud.sorts.clear()
 	before_map={}
 	hero=""
 	seek_hero=false
-	sim.reset(side)
+	sim.reset(side,year)
 	squad_page=0
 	selected=[0]
 	panel=""
@@ -404,9 +415,8 @@ func _input(e):
 				KEY_F6:open_field(3)
 				KEY_F7:open_field(2)
 				KEY_F8:open_field(true)
-				KEY_1:begin("wei")
-				KEY_2:begin("shu")
-				KEY_3:begin("wu")
+				KEY_ESCAPE:era_pick=""
+				KEY_1,KEY_2,KEY_3,KEY_4,KEY_5,KEY_6,KEY_7,KEY_8,KEY_9:choose_opening(e.keycode-KEY_1)
 				KEY_F9:action("读取")
 			return
 		if e.keycode==KEY_ESCAPE:
@@ -535,6 +545,10 @@ func decide_prisoner(key):
 
 func action(key):
 	if panel=="战役档案":archives.action(self,key);return
+	if panel=="选国" and key.begins_with("起兵/"):
+		choose_opening(int(key.get_slice("/",1)))
+		return
+	if key=="重选时代":era_pick="";return
 	if key=="配色":
 		options=true
 		middle=false
@@ -698,7 +712,6 @@ func action(key):
 		follow=true
 		return
 	match key:
-		"魏","蜀","吴":begin({"魏":"wei","蜀":"shu","吴":"wu"}[key])
 		"战局":panel="战局"
 		"前线":
 			var a=sim.armies.get(selected.front()) if selected else null
@@ -742,6 +755,7 @@ func action(key):
 		"重开","帮助","军报","武将","设施","城池","编制":panel=key
 		"重新出征":
 			before_map={}
+			era_pick=""
 			sim.reset()
 			selected=[0]
 			panel="选国"
@@ -884,6 +898,8 @@ func save_campaign(path):
 
 func restore_campaign(path):
 	if not sim.load_game(path):return false
+	era_pick=""
+	hud.ranks.faction=""
 	turns=Turns.new()
 	turns.report_day=sim.state.get("report_day",-1)
 	turns.auto_focus=sim.state.get("auto_focus",true)

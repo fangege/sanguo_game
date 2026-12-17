@@ -8,7 +8,9 @@ const INDEX={"骁勇":0,"统御":1,"筹谋":2,"治政":3}
 const PLANS=["正攻","奇袭","坚守","奇正"]
 const RULE=["战力不变","战力 +8%","战力 +2% · 减损 20%","战力 +12% · 减损 10%"]
 var data=JSON.parse_string(FileAccess.get_file_as_string("res://data/growth.json"))
+var extra_profiles={}
 func profile(n):
+	if n in extra_profiles:return extra_profiles[n]
 	return data.profiles.get(n,{"skill":"统御","base":[65,65,65,65,65,100,2500],"growth":[.5,.5,.5,.5,.5,2,80]})
 func need(u):return 60+10*(u.level-1)
 func passive(u):return 6 if u.level>=8 else 3 if u.level>=3 else 0

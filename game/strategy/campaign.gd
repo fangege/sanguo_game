@@ -15,6 +15,9 @@ var crossings={}
 var piers={}
 var river=preload("res://game/river.gd").new()
 var player="wei"
+var eras=preload("res://game/strategy/eras.gd").new()
+func side_name(side):return eras.label(eras.year_of(state),side)
+
 var by_id={}
 var state={}
 var save_types={}
@@ -67,6 +70,8 @@ func _init():
 	for path in map.roads:
 		for k in range(1,path.size()):roads[edge(idx(path[k-1]),idx(path[k]))]=true
 	for site in map.sites:by_id[site.id]=idx(site.at)
+	eras.setup(cfg,map.strategy.owners,map.sites)
+	growth.extra_profiles=eras.data.profiles
 	river.setup(self)
 	reset()
 	for i in cells.size():
@@ -86,18 +91,19 @@ func _init():
 		graph.connect_points(x,y)
 		graph.weights[x][y]=4.0
 		graph.weights[y][x]=4.0
-func reset(side="wei"):
+func reset(side="wei",year="legacy"):
+	cfg=eras.campaigns[year]
 	encounter.cancel()
 	player=side
 	rng.randomize()
 	cities={}
 	armies={}
 	heroes={}
-	state={day=0,clock=0.0,next=0,cities=cities,armies=armies,heroes=heroes,log=[],ends="",serial=30,player=player,conquests=0,defeated=[],buildings={},ready=cfg.initial.unrecruited.duplicate(),weather="晴",fallen=[]}
+	state={era=year,day=0,clock=0.0,next=0,cities=cities,armies=armies,heroes=heroes,log=[],ends="",serial=30,player=player,conquests=0,defeated=[],buildings={},ready=cfg.initial.unrecruited.duplicate(),weather="晴",fallen=[]}
 	for site in map.sites:
 		var i=idx(site.at)
 		var lv=int(cfg.levels.get(site.id,1))
-		var owner=map.strategy.owners.get(site.id,"shu")
+		var owner=eras.owners[year][site.id]
 		var gov=cfg.captains[site.id]
 		cities[i]={id=site.id,p=i,title=site.name,type=site.type,side=owner,level=lv,guard=int(cfg.garrison[site.id]),pop=8000*lv,wall=30+lv*10,gov=gov,pool=[gov],captives=[],built=[],ships=int(cfg.get("ships",{}).get(site.id,0))}
 		officer(gov)
@@ -123,7 +129,7 @@ func reset(side="wei"):
 	# Optional records (payroll, reports, etc.) appear as the campaign progresses.
 	save_types.clear()
 	for k in state:
-		if k not in ["grain","fords"]:save_types[k]=typeof(state[k])
+		if k not in ["grain","fords","era"]:save_types[k]=typeof(state[k])
 	for a in armies.values():
 		a.mix=corps.plan(self,cities[a.p],null,a.names,mini(a.men,cities[a.p].guard))
 		a.mix=corps.allocate(self,a.names,corps.add(a.mix,[a.men,0,0,0,0,0,0]),a.men)
@@ -150,9 +156,9 @@ func outcomes():
 		state.defeated.append(faction)
 		for uid in armies.keys():
 			if armies[uid].side==faction:armies.erase(uid)
-		msg(cfg.factions[faction]+"国已失去全部据点")
+		msg(side_name(faction)+"势力已失去全部据点")
 	if player in state.defeated:state.ends="山河易主 · 败北"
-	elif total(player)==cities.size():state.ends=cfg.factions[player]+"国 · 天下一统"
+	elif total(player)==cities.size():state.ends=side_name(player)+" · 天下一统"
 	elif not armies.values().any(func(x):return x.side==player) and not cities.values().any(func(c):return c.side==player and (c.pool or c.captives or state.ready)):state.ends="军势已尽"
 func officer(n):
 	if heroes.has(n):return
@@ -727,7 +733,7 @@ func casualties(ns,defeat,removed,side,victor,p,fates):
 
 # Archive the final roster before another day, transfer or persuasion changes it.
 func chronicle(e,side,other_side):
-	e.sides=[cfg.factions.get(side,"中立")+"军",cfg.factions.get(other_side,"中立")+"军"]
+	e.sides=[side_name(side)+"军",side_name(other_side)+"军"]
 	e.day=state.day
 	e.roster={}
 	e.totals=[]
@@ -936,16 +942,20 @@ func read_campaign(path):
 		if not s.has(key) or typeof(s[key])!=save_types[key]:return {}
 	if s.has("grain") and not s.grain is Dictionary:return {}
 	if s.has("fords") and not s.fords is Dictionary:return {}
-	if s.get("player","") not in cfg.starts:return {}
+	var year=eras.year_of(s)
+	if year not in eras.campaigns:return {}
+	var starts=eras.campaigns[year].starts
+	if s.get("player","") not in starts:return {}
 	if not s.has("seed_state") or s.cities.size()!=cities.size():return {}
 	for a in s.armies.values():
 		if not a is Dictionary or not a.has_all(["p","id","names","pos","path","queue","mode","men"]):return {}
+		if a.get("side") not in starts:return {}
 		if a.names.size()<1 or a.names.size()>3 or a.p<0 or a.p>=cells.size():return {}
 		for n in a.names:
 			if not s.heroes.has(n):return {}
 	for p in cities:
 		var c=s.cities.get(p)
-		if not c is Dictionary or c.get("side") not in cfg.starts or c.get("id")!=cities[p].id:return {}
+		if not c is Dictionary or c.get("side") not in starts or c.get("id")!=cities[p].id:return {}
 	return s
 
 func load_game(path=save_path):
@@ -953,6 +963,7 @@ func load_game(path=save_path):
 	if not s:return false
 	encounter.cancel()
 	state=s
+	cfg=eras.campaigns[eras.year_of(s)]
 	economy.funds=state.funds
 	player=s.player
 	cities=s.cities

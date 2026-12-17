@@ -63,7 +63,9 @@ const LOCKED={
 "择优":"本城没有驻将","旧报":"已经是最早的可查报告","新报":"已经是最新报告"
 }
 static func describe(g,k,enabled):
-	if k=="势力地图":return "查看魏蜀吴版图及各势力的城市、人口、将领和兵力"
+	if k=="重选时代":return "返回三个时代的选择界面  [Esc]"
+	if k.begins_with("筛国/"):return "切换势力筛选，也可以从势力地图点击对应势力"
+	if k=="势力地图":return "查看当前时代的势力版图及各势力的城市、人口、将领和兵力"
 	if k=="档案":return "查看快速档和五个手动档位"
 	if k.begins_with("读档/"):return "加载该档位的战役" if enabled else "此档位没有可加载的战役"
 	if k.begins_with("写档/"):return "保存当前进度，覆盖已有存档前会再次确认"

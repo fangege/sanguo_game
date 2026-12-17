@@ -286,7 +286,10 @@ func run(g):
 	for side in ["wei","shu","wu"]:
 		await draw(g)
 		assert(g.panel=="选国")
-		click(g,Vector2(330+381*index,574))
+		click(g,Vector2(1100,574))
+		await draw(g)
+		assert(g.era_pick=="228")
+		click(g,Vector2(330+356*index,304))
 		index+=1
 		assert(s.player==side and g.panel=="" and s.armies[0].side==side)
 		await draw(g)
@@ -296,6 +299,7 @@ func run(g):
 		assert(g.labels.has(10000+s.home()))
 		var slots=[]
 		for n in s.heroes:
+			if not g.hud.portraits.has(n):continue
 			var slot=g.hud.portraits[n]
 			assert(slot not in slots and int(slot[1])<(4 if slot[0]==3 else 36))
 			slots.append(slot)

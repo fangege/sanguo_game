@@ -27,7 +27,8 @@ func limits(c):
 	var wood=int(c.pop*SHARE[int(d.wood)]/1000)
 	return [ordinary,iron,ordinary,ordinary,horse,mini(horse,iron),wood]
 func rating(s,n):
-	var z=db.officers.get(n,[100,50,50,35,0,0,0]).duplicate()
+	var generic={"统御":[100,60,65,50,45,25,15],"骁勇":[100,50,60,35,75,55,0],"筹谋":[100,40,55,75,25,10,40],"治政":[100,45,50,60,20,10,25]}
+	var z=db.officers.get(n,generic[s.growth.profile(n).skill]).duplicate()
 	for j in 7:z[j]=floori(s.heroes[n].command*z[j]*.01)
 	return z
 func cap(s,names):

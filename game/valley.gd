@@ -368,7 +368,7 @@ func forests(key,group,far_zone):
 				part(p+Vector3.UP*1.92*f,Vector3(2.9,2.62,2.88)*f,["557c36","8d9638","60843b","456e40","356644","bb7432" if i%7==0 else "809442"][(i+j)%6],"leaf",j)
 	flush(group)
 func house(p,s,stories,side):
-	var tint=sim.map.strategy.factions.get(side,"#897352")
+	var tint=sim.map.strategy.factions.get(side,dye(side))
 	for i in stories:
 		var a=p+Vector3.UP*i*1.72*s
 		part(a+Vector3.UP*.77*s,Vector3(3,1.55,2.05)*s,"b2482c")

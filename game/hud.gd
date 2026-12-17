@@ -141,7 +141,7 @@ func top_rail():
 	rail_action(188,132,"%d / %d"%[s.total(s.player),s.cities.size()],"战局")
 	var day=s.state.day
 	for x in [321,560,848,992,1306]:draw_line(Vector2(x,16),Vector2(x,45),hair)
-	text(343,19,"%d年 %d月%d日"%[228+int(day/360),day/30%12+1,day%30+1],17)
+	text(343,19,"%d年 %d月%d日"%[s.eras.year_number(s.state)+int(day/360),day/30%12+1,day%30+1],17)
 	text(483,20,["春","夏","秋","冬"][int(day/90)%4]+s.state.weather,16,Color("a5d5cf"))
 	var treasury=s.economy.treasury(s)
 	var wages=s.economy.payroll(s,s.player)
@@ -169,7 +169,18 @@ func sidebar(turn,waiting,danger):
 func portrait(n,x,y,d):
 	skin("chip",x-2,y-2,d+4,d+4,Color("75684e"))
 	if not portraits.has(n):
-		center(x+d/2,y+d*.23,n.left(1),int(d*.42),gold)
+		# Newly introduced officers use a name seal until a painted portrait is supplied.
+		var seal=Rect2(x+1,y+1,d-2,d-2)
+		draw_rect(seal,cinnabar)
+		draw_rect(seal.grow(-2),paper,false,1.)
+		var letters=n if d>=44 else n.right(1)
+		var fs=int(d*.58) if letters.length()==1 else int(d*.36)
+		for j in letters.length():
+			var column=j%2 if letters.length()>2 else 0
+			var row=int(j/2) if letters.length()>2 else j
+			var dx=(.71-.42*column) if letters.length()>2 else .5
+			var dy=(.29+.42*row) if letters.length()>1 else .5
+			center(x+d*dx,y+d*dy-(fs+5)*.5,letters[j],fs,paper)
 		return
 	var entry=portraits[n]
 	var sheet=sheets[int(entry[0])]
@@ -218,7 +229,9 @@ func army_gauges(a,x,y,w,h):
 	gauge(x,y,w,h,a.men,pair[0],HP)
 	gauge(x,y+h+3,w,h,pair[1],100,STAMINA)
 func tag(p,v,color,id,side=""):
-	if side!="":v=("我 " if side==s.player else "中 " if side=="none" else "敌 ")+v
+	if side!="":
+		var enemy="敌 "+s.cfg.factions.get(side,"")+" · " if s.cfg.starts.size()>3 else "敌 "
+		v=("我 " if side==s.player else "中 " if side=="none" else enemy)+v
 	if p.y<78 or p.y>644 or p.x<0 or p.x>1440:return
 	var w=font.get_string_size(v,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x+26
 	var unit=id in s.armies
@@ -257,7 +270,7 @@ func ferries(full):
 		draw_circle(spot,d+1,gold if ours else coral)
 		draw_circle(spot,d,team(side).darkened(.3))
 		center(spot.x,spot.y-d,"渡",11 if full else 18,white)
-		var hint=s.river.docks[p]+"  ·  "+s.cfg.factions[side]+"军"
+		var hint=s.river.docks[p]+"  ·  "+s.side_name(side)+"军"
 		if p in s.state.fords:hint+="  守军 "+str(s.state.fords[p].men)
 		explain(rect,hint+("  ·  右键抵达，随后右键河道下水" if ours else "  ·  右键攻占后方可通行"))
 func tags():
@@ -508,7 +521,7 @@ func city():
 	var c=s.cities[g.city_id]
 	var own=c.side==s.player
 	var type_name="港口" if c.type=="port" else "关隘" if c.type=="gate" else ["","村落","县城","郡城","大城","都城"][c.level]
-	window(c.title+" · "+s.cfg.factions[c.side]+"军 "+type_name,112)
+	window(c.title+" · "+s.side_name(c.side)+"军 "+type_name,112)
 	var ec=s.economy
 	var z=ec.limits(c)
 	var site=ec.sites[c.id]
@@ -708,7 +721,7 @@ func popup():
 		"渡口":
 			var p=g.selected_build
 			var side=s.river.owner(s,p)
-			window(s.river.docks[p]+"    ·    "+s.cfg.factions[side]+"军")
+			window(s.river.docks[p]+"    ·    "+s.side_name(side)+"军")
 			center(720,231,"守军 %d 人"%s.state.fords[p].men if p in s.state.fords else "归属"+s.cities[p].title,22,gold)
 			center(720,304,"己方渡口可登船，选中队伍后右键河道。" if side==s.player else "选中队伍，右键攻占该渡口。",20,white)
 			center(720,359,"沿河行军消耗减半，右键另一处渡口登陆。",19,mist)
@@ -1113,7 +1126,7 @@ func overview():
 	if hot in seals:
 		var c=s.cities[hot]
 		draw_arc(seals[hot],13,0,TAU,40,cinnabar,2,true)
-		var info=s.cfg.factions[c.side]+" · "+c.title+"    驻军 "+str(c.guard)
+		var info=s.side_name(c.side)+" · "+c.title+"    驻军 "+str(c.guard)
 		if c.type=="port":info+="    船 "+str(c.ships)
 		box(548,683,344,39)
 		center(720,691,info,17,gold)
@@ -1121,12 +1134,14 @@ func overview():
 		box(425,683,590,39)
 		center(720,691,s.note,16,gold)
 	box(0,740,1440,70)
-	for i in 3:
-		var side=["wei","shu","wu"][i]
-		draw_circle(Vector2(28+i*85,775),8,paper)
-		draw_circle(Vector2(28+i*85,775),6,pigment(side))
-		text(42+i*85,762,s.cfg.factions[side]+("我" if side==s.player else "敌")+" "+str(s.total(side)),17,paper)
-	if not g.selected:text(288,762,"左键定位   ·   右键下令   ·   T 战局",17,paper)
+	var sides=s.cfg.starts.keys()
+	for i in sides.size():
+		var side=sides[i]
+		var x=22+101*(i%6)
+		var y=759+int(i/6)*28 if sides.size()>6 else 775
+		draw_circle(Vector2(x,y),7,paper)
+		draw_circle(Vector2(x,y),6,pigment(side))
+		text(x+11,y-11,s.side_name(side)+" "+str(s.total(side)),14,gold if side==s.player else paper)
 	button(633,753,205,"待命队伍 %d   空格"%g.turns.pending(s).size(),"待命队",jade,true,44)
 	button(860,753,210,"结束回合   回车","结束回合",red,true,44)
 	button(1096,753,154,"军略  G" if national else "天下  G","切图",pale,true,44)
@@ -1140,33 +1155,61 @@ func opening():
 	print_name(Vector2(720,102),"三 国 乱 世",68,Color("192b2d"),7)
 	box(881,60,40,84,cinnabar,paper)
 	for j in 2:center(901,66+36*j,"九州"[j],25,paper)
-	print_name(Vector2(720,184),"三 分 归 一    ·    选 择 起 兵 势 力",22,charcoal,3)
-	for i in 3:
-		var side=["wei","shu","wu"][i]
-		var capital=s.cities[s.by_id[s.cfg.starts[side].capital]]
-		var x=175+i*381
-		var r=Rect2(x,245,328,390)
-		var hot=r.has_point(g.mouse)
-		var tint=pigment(side)
-		var paint=tint.lightened(.12) if hot else tint
-		draw_rect(r,ink)
-		draw_rect(Rect2(x,245,328,143),Color(paint,.88))
-		draw_rect(r.grow(-6),gold if hot else brass,false,1.6)
-		for e in [-1,1]:
-			for k in 4:
-				draw_line(Vector2(x+164+e*80,306+k*6),Vector2(x+164+e*(127-k*8),306+k*6),Color(gold,.46),1.)
-		draw_arc(Vector2(x+164,317),53,0,TAU,64,Color(gold,.86),1.6,true)
-		center(x+164,267,s.cfg.factions[side],69,paper)
-		center(x+164,392,capital.title+"    /    "+str(s.total(side))+" 据点",23,gold)
-		var fronts=[]
-		for group in s.cfg.starts[side].troops:
-			fronts.append(s.cities[s.by_id[group.get("base",capital.id)]].title+" · "+group.names.front()+"队")
-		center(x+164,422,"    /    ".join(fronts),15,white)
-		compact_list(s.cfg.starts[side].troops[0].names,x+12,447,304,34,"start")
-		box(x+33,550,262,54,paint,gold if hot else brass)
-		center(x+164,563,"起兵    "+str(i+1),20,paper)
-		explain(r,"选择"+s.cfg.factions[side]+"国，首都"+capital.title+"，"+"、".join(fronts)+"  ["+str(i+1)+"]")
-		buttons.append([r,s.cfg.factions[side]])
+	var year=g.era_pick
+	if not year:
+		print_name(Vector2(720,181),"第一步    ·    选择时代",24,charcoal,3)
+		for i in 3:
+			var id=s.eras.YEARS[i]
+			var era=s.eras.data.eras[id]
+			var x=175+i*381
+			var rect=Rect2(x,238,328,391)
+			var hot=rect.has_point(g.mouse)
+			var color=[Color("803930"),Color("405b78"),Color("25605b")][i]
+			draw_rect(rect,ink)
+			draw_rect(Rect2(x,238,328,157),color.lightened(.1) if hot else color)
+			draw_rect(rect.grow(-6),gold if hot else brass,false,1.6)
+			center(x+164,264,"公元 "+id+" 年",20,paper)
+			center(x+164,308,era.title,37,paper)
+			center(x+164,413,era.tag,18,gold)
+			center(x+164,455,["董卓 · 袁绍 · 孙坚 · 曹操","吕布 · 刘备 · 孙策 · 袁术","魏 · 蜀 · 吴 · 公孙渊 · 孟获"][i],16,white)
+			center(x+164,493,"%d 个可选势力"%s.eras.campaigns[id].starts.size(),17,mist)
+			box(x+33,545,262,54,color,gold if hot else brass)
+			center(x+164,558,"选择时代    "+str(i+1),19,paper)
+			buttons.append([rect,"起兵/"+str(i)])
+	else:
+		var cfg=s.eras.campaigns[year]
+		print_name(Vector2(720,181),year+" 年  ·  "+s.eras.title(year)+"    /    选择势力",24,charcoal,3)
+		button(1090,157,175,"返回选时代","重选时代")
+		var compact=cfg.starts.size()>6
+		var cols=4 if compact else 3
+		var width=270 if compact else 356
+		var height=126 if compact else 191
+		var sides=cfg.starts.keys()
+		for i in sides.size():
+			var side=sides[i]
+			var start=cfg.starts[side]
+			var n=s.eras.owners[year].values().count(side)
+			var x=720-cols*width*.5+width*(i%cols)
+			var y=226+int(i/cols)*(height+12)
+			var r=Rect2(x,y,width-14,height)
+			var hot=r.has_point(g.mouse)
+			var col=Insignia.tint(side)
+			draw_rect(r,ink.lightened(.08) if hot else ink)
+			draw_rect(r.grow(-3),gold if hot else brass,false,1.5)
+			draw_rect(Rect2(x+12,y+15,53,55),col.darkened(.24))
+			center(x+38,y+22,cfg.factions[side],28,paper)
+			text(x+77,y+12,s.eras.label(year,side),22,gold)
+			text(x+77,y+46,"%s   ·   %d 据点"%[s.cities[s.by_id[start.capital]].title,n],16,white)
+			if not compact:
+				var roster=start.troops[0].names+start.troops[1].names
+				for j in roster.size():
+					portrait(roster[j],x+21+57*j,y+85,46)
+			var names=[]
+			for group in start.troops:names.append(group.names.front())
+			text(x+17,y+height-42,"、".join(names),15,mist)
+			text(x+width-94,y+height-44,"起兵 "+(str(i+1) if i<9 else "›"),17,gold)
+			explain(r,"首队 "+"、".join(start.troops[0].names)+"    次队 "+"、".join(start.troops[1].names))
+			buttons.append([r,"起兵/"+str(i)])
 	button(180,674,220,"加载档案","档案",jade,true,48)
 	button(412,674,201,"守城演武    F5","守城演武",jade,true,48)
 	button(625,674,201,"攻城演武    F6","攻城演武",jade,true,48)
@@ -1176,25 +1219,23 @@ func opening():
 	button(1110,737,150,"配色  F11","配色",jade,true,36)
 	if s.timer>0 and s.note=="没有可用存档":center(720,640,s.note,16,gold)
 func standings():
-	window("天下战局    ·    "+s.cfg.factions[s.player]+"军")
+	window(s.eras.title(s.eras.year_of(s.state))+" · 战局")
 	button(556,133,123,"势力地图","势力地图",jade)
 	button(690,133,145,"全国武将榜","全国武将",jade)
 	button(845,133,145,"全国城池榜","全国城池",jade)
 	text(300,206,"统一进度    %d / %d     ·     第 %d 日      ·      已攻占 %d 次"%[s.total(s.player),s.cities.size(),s.state.day+1,s.state.conquests],21,gold)
 	var stats=ranks.totals(s)
-	for j in 3:
-		var side=["wei","shu","wu"][j]
-		var y=264+86*j
-		var n=s.total(side)
-		var soldiers=stats[side].troops
-		var field=0
-		for a in s.armies.values():
-			if a.side==side:field+=1
-		box(301,y,56,56,team(side))
-		center(329,y+9,s.cfg.factions[side],25,gold)
-		text(384,y,("据点 %d    总兵力 %d    部队 %d 队"%[n,soldiers,field]) if n else "势力已灭",18)
-		draw_rect(Rect2(385,y+38,724,11),Color("31404a"))
-		draw_rect(Rect2(385,y+38,724.*n/s.cities.size(),11),pigment(side).lightened(.24))
+	var sides=s.cfg.starts.keys()
+	for j in sides.size():
+		var side=sides[j]
+		var x=301+426*(j%2)
+		var y=253+44*int(j/2)
+		var r=stats[side]
+		draw_rect(Rect2(x,y+5,9,21),Insignia.tint(side))
+		text(x+20,y+3,s.side_name(side),17,gold if side==s.player else white)
+		text(x+111,y+4,"%d 据点    %d 将    %d 兵"%[r.sites,r.officers.size(),r.troops] if r.sites else "势力已灭",16,mist)
+		draw_rect(Rect2(x+20,y+32,364,3),hair)
+		draw_rect(Rect2(x+20,y+32,364.*r.sites/s.cities.size(),3),Insignia.tint(side))
 	text(301,530,"占领全部据点获胜，失去最后一处据点则败北。定位前线后可右键敌城下令。",17,muted)
 	button(300,588,215,"前往本营","本营")
 	button(540,588,235,"定位可达敌城","前线",jade)
@@ -1331,7 +1372,7 @@ func news_strip():
 		portrait(r.name,30,y+6,42)
 		gauge(32,y+39,38,3,r.hp,100,HP)
 		gauge(32,y+44,38,3,r.energy,100,STAMINA)
-		text(82,y+3,"%s军  %s   %d兵"%[s.cfg.factions[r.side],r.name,r.men],16,white)
+		text(82,y+3,"%s军  %s   %d兵"%[s.side_name(r.side),r.name,r.men],16,white)
 		skin("chip",292,y+4,65,22,news_color(r))
 		center(324,y+5,r.category,14,white)
 		text(82,y+28,r.action+"  ·  "+(r.alert if r.alert else r.desc),15,gold if r.rank<=1 else muted,277)
@@ -1362,7 +1403,7 @@ func news_panel():
 		gauge(275,y+47,46,4,r.hp,100,HP)
 		gauge(275,y+53,46,4,r.energy,100,STAMINA)
 		text(336,y+8,r.name,18,gold)
-		text(336,y+34,s.cfg.factions[r.side]+"军",15,muted)
+		text(336,y+34,s.side_name(r.side)+"军",15,muted)
 		center(499,y+21,str(r.men),18)
 		center(650,y+21,r.action,17)
 		if r.rank==1:
@@ -1513,7 +1554,7 @@ func prisoner_panel():
 	var places={}
 	for n in hosts:
 		var former=s.heroes[n].get("captured_from","")
-		places[n]=s.cfg.factions.get(former,"原属不详")+" · "+hosts[n].title
+		places[n]=(s.side_name(former) if former in s.cfg.starts else "原属不详")+" · "+hosts[n].title
 	var names=sorted_names(hosts.keys(),"captives",places)
 	var pages=maxi(1,ceili(names.size()/7.0))
 	g.page=clampi(g.page,0,pages-1)
@@ -1552,7 +1593,7 @@ func display_options():
 	plate(250,88,940,634)
 	title(301,121,"势力配色",30)
 	button(805,119,150,"按敌我关系","色/关系",jade if not Insignia.independent else pale)
-	button(968,119,155,"按魏蜀吴","色/独立",jade if Insignia.independent else pale)
+	button(968,119,155,"按势力","色/独立",jade if Insignia.independent else pale)
 	text(302,177,"点击色块预览，完成后更新旗帜和模型。血量与体力颜色保持不变。",18,muted)
 	var keys=["wei","shu","wu","aid","none"] if Insignia.independent else ["own","enemy","aid","none"]
 	var names={"wei":"魏军","shu":"蜀军","wu":"吴军","own":"我方","enemy":"敌方","aid":"友援","none":"中立"}

@@ -27,11 +27,13 @@ static func save(path=FILE):
 	cfg.set_value("display","economy",economy)
 	return cfg.save(path)
 
+const EXTRA={"liao":"9756d8","nan":"e59b20","dong":"b83748","cao":"2669ce","shao":"db9436","shu_y":"884bc1","jian":"10916e","ce":"10916e","bei":"d85b24","biao":"28a9be","yan":"af518d","zhang":"af518d","zan":"747f95","ma":"827027","wang":"638732","li":"923849","tao":"6957b3","bu":"6957b3","lu":"638732"}
 static func tint(k):
+	if k in EXTRA:return Color(EXTRA[k])
 	return Color(SWATCH[picks.get(k,9)])
 
 static func color(side,player):
-	if side not in ["wei","wu","shu"]:return tint("none")
+	if side not in EXTRA and side not in ["wei","wu","shu"]:return tint("none")
 	if independent or player=="":return tint(side)
 	return tint("own" if player==side else "enemy")
 

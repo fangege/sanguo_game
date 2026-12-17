@@ -24,7 +24,8 @@ func refresh(s):
 			var count=0
 			for c in info.cities.values():
 				if c.side==info.player:count+=1
-			description="%s军    第 %d 回合    %d 座据点"%[s.cfg.factions[info.player],info.day+1,count]
+			var year=s.eras.year_of(info)
+			description="%s · %s    第 %d 回合    %d 据点"%[s.eras.title(year),s.eras.label(year,info.player),info.day+1,count]
 			var offset=Time.get_time_zone_from_system().bias*60
 			stamp=Time.get_datetime_string_from_unix_time(FileAccess.get_modified_time(path)+offset,true).left(16)
 		slots.append({present=present,valid=not info.is_empty(),description=description,stamp=stamp})
@@ -84,7 +85,7 @@ func draw(h):
 		var y=202+i*70
 		h.skin("quiet",180,y,1078,61)
 		h.text(205,y+18,label(i),18,h.gold)
-		h.text(350,y+18,row.description,17,h.white if row.valid else h.dim)
+		h.text(314,y+18,row.description,16,h.white if row.valid else h.dim)
 		h.text(706,y+18,row.stamp,16,h.muted)
 		if not menu:h.button(931,y+11,137,"覆盖存档" if row.present else "保存至此","写档/"+str(i),h.pale)
 		h.button(1084,y+11,148,"加载档案","读档/"+str(i),h.jade,row.valid)

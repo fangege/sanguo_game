@@ -59,7 +59,7 @@ func launch(s,side,r):
 		a.mode="进攻"+d.title
 		a.path=path
 		s.state.ai_orders+=1
-		var message="%s军 %s 率 %d 人自%s出征，目标%s"%[s.cfg.factions[side],n,men,c.title,d.title]
+		var message="%s军 %s 率 %d 人自%s出征，目标%s"%[s.side_name(side),n,men,c.title,d.title]
 		s.msg(message)
 		s.bulletin(c.p,"出征",message,uid)
 		return "已出征"
@@ -107,7 +107,7 @@ func offer(s,a,p):
 func siege(s,a,c,manual={}):
 	var atk=s.growth.best(s,a.names)
 	var def=s.economy.line(s,c).plan
-	var source=s.cfg.factions[a.side]+"军"+a.names[0]
+	var source=s.side_name(a.side)+"军"+a.names[0]
 	var notice=c.side==s.player
 	var old=c.side
 	var garrison=c.pool.duplicate()

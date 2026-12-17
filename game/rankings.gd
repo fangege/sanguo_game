@@ -2,7 +2,7 @@ extends RefCounted
 
 const PEOPLE=[["武将","name",304],["势力","side",395],["等级","level",458],["武力","war",518],["统率","lead",578],["智力","wit",638],["政治","politics",698],["魅力","charm",758],["忠诚","loyal",818],["统军","command",889],["健康","hp",968],["体力","energy",1046],["驻地 / 队伍","place",1172]]
 const CITIES=[["城池","name",277],["势力","side",357],["太守","governor",436],["人口","pop",536],["净金","net",639],["净粮","harvest",728],["战马","horses",813],["铁矿","iron",891],["木材","wood",969],["预备兵","guard",1072],["城防","wall",1193]]
-const SIDES=["","wei","shu","wu","other"]
+
 var faction=""
 var field="level"
 var desc=true
@@ -20,6 +20,10 @@ func action(g,k):
 		g.panel=k
 		desc=true
 		field="level" if k=="全国武将" else "pop"
+	elif k.begins_with("筛国/"):
+		var options=[""]+g.sim.cfg.starts.keys()
+		if g.panel=="全国武将":options.append("other")
+		faction=options[posmod(options.find(faction)+int(k.get_slice("/",1)),options.size())]
 	elif k.begins_with("细作/"):faction=k.get_slice("/",1)
 	elif k.begins_with("榜序/"):
 		var col=k.get_slice("/",1)
@@ -76,8 +80,15 @@ func draw(h):
 	var data=rows(h,people)
 	var cols=PEOPLE if people else CITIES
 	if not people:h.button(1049,133,103,"全境择优","全境择优",h.jade)
-	for j in (5 if people else 4):
-		h.button(714+84*j,133,78,["全部","魏","蜀","吴","其他"][j],"细作/"+SIDES[j],h.jade if SIDES[j]==faction else h.pale)
+	if h.s.cfg.starts.size()==3:
+		var sides=["","wei","shu","wu","other"]
+		for j in (5 if people else 4):
+			h.button(714+84*j,133,78,["全部","魏","蜀","吴","其他"][j],"细作/"+sides[j],h.jade if sides[j]==faction else h.pale)
+	else:
+		h.button(714,133,64,"全部","细作/",h.jade if not faction else h.pale)
+		h.button(784,133,46,"‹","筛国/-1")
+		h.button(836,133,145,"全部势力" if not faction else "其他" if faction=="other" else h.s.side_name(faction),"筛国/1",h.jade)
+		h.button(987,133,46,"›","筛国/1")
 	h.center(202,198,"排名",15,h.muted)
 	for j in cols.size():
 		var col=cols[j]
@@ -109,7 +120,7 @@ func draw(h):
 		for col in cols:
 			var key=col[1]
 			var v=str(row[key])
-			if key=="side":v=h.s.cfg.factions.get(row.side,"—")
+			if key=="side":v=h.s.side_name(row.side) if row.side!="other" else "—"
 			if key in ["biz","agri"]:v+="%"
 			var x=col[2]+(10 if people and key=="name" else 0)
 			var bar=key in ["hp","energy"]
@@ -145,31 +156,33 @@ func territory(h):
 	h.layout()
 	h.draw_texture_rect(h.realm,area,false,h.atlas_tint)
 	var colors={}
-	for side in ["wei","shu","wu"]:
+	var sides=s.cfg.starts.keys()
+	for side in sides:
 		var ink=h.Insignia.tint(side)
 		for swatch in h.Insignia.SWATCH:
 			if ink not in colors.values():break
 			ink=Color(swatch)
 		colors[side]=ink
 	var hover=""
-	for j in 3:
-		var side=SIDES[j+1]
+	var step=mini(74,int(391./sides.size()))
+	for col in [[970,"势力"],[1031,"据点"],[1092,"人口"],[1158,"将领"],[1215,"兵力"]]:h.center(col[0],195,col[1],14,h.gold)
+	for j in sides.size():
+		var side=sides[j]
 		var r=stats[side]
-		var y=204+j*140
-		var card=Rect2(921,y,334,128)
+		var y=222+j*step
+		var card=Rect2(921,y,334,step-2)
 		var active=card.has_point(h.g.mouse)
 		if active:hover=side
 		h.buttons.append([card,"辖区/"+side])
-		h.skin("quiet",921,y,334,128)
-		h.draw_rect(Rect2(921,y,6,128),colors[side])
-		if active:h.draw_rect(card,h.gold,false,1.5)
-		h.text(945,y+8,s.cfg.factions[side]+"军"+("  ·  我方" if s.player==side else ""),20,h.gold)
-		h.text(1107,y+13,"%d 城  %d 港关"%[r.cities,r.sites-r.cities],15,h.mist)
-		h.text(945,y+49,"总城市   %d"%r.sites,16)
-		h.text(1080,y+49,"总人口  %d"%r.pop,16)
-		h.text(945,y+86,"总将领   %d"%r.officers.size(),16)
-		h.text(1080,y+86,"总兵力  %d"%r.troops,16)
-		h.explain(card,"点击查看"+s.cfg.factions[side]+"军全部据点")
+		h.draw_rect(card,Color(colors[side],.38 if active else .14))
+		h.draw_rect(Rect2(921,y,6,step-2),colors[side])
+		var line=y+(step-24)*.5
+		h.center(970,line,s.side_name(side),15,h.gold if s.player==side else h.white)
+		h.center(1031,line,str(r.sites),15)
+		h.center(1092,line,str(r.pop),14)
+		h.center(1158,line,str(r.officers.size()),14)
+		h.center(1215,line,str(r.troops),14)
+		h.explain(card,"%s · %d 城 %d 港关 · 点击查看辖区"%[s.side_name(side),r.cities,r.sites-r.cities])
 	for c in s.cities.values():
 		var color=colors[c.side]
 		for outline in h.domains[c.p]:
@@ -193,6 +206,6 @@ func territory(h):
 	if closest:
 		var rect=Rect2(area.position+h.chart(s.point(closest.p))*.5-Vector2(11,11),Vector2(22,22))
 		h.buttons.append([rect,"查城/"+str(closest.p)])
-		h.explain(rect,"%s · %s军    人口 %d    驻军 %d    点击查城"%[closest.title,s.cfg.factions[closest.side],closest.pop,closest.guard])
+		h.explain(rect,"%s · %s军    人口 %d    驻军 %d    点击查城"%[closest.title,s.side_name(closest.side),closest.pop,closest.guard])
 	h.center(540,603,"点击城点查看详情    ·    悬停势力高亮版图，点击查看辖区",16,h.gold)
-	h.text(183,649,"总城市含港口和关隘。将领按驻将与部队武将去重，不含俘虏。兵力含城内预备兵、部队和渡口守军。",16,h.mist)
+	h.text(183,649,"据点含城市、港口和关隘。将领按驻将与部队武将去重，不含俘虏。兵力含城内预备兵、部队和渡口守军。",16,h.mist)
