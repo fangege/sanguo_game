@@ -11,9 +11,6 @@ mat.use_nodes=True
 nodes=mat.node_tree.nodes
 bs=nodes.get('Principled BSDF')
 bs.inputs['Roughness'].default_value=.78
-vc=nodes.new("ShaderNodeVertexColor")
-vc.layer_name='Color'
-mat.node_tree.links.new(vc.outputs[0],bs.inputs['Base Color'])
 def face(points,c):
     i=len(verts)
     verts.extend(points)
@@ -147,9 +144,25 @@ def city(key):
     if shu:hall(-1.68,3.88,.21,2.22,1.76,3,.94)
     mesh=bpy.data.meshes.new(key)
     mesh.from_pydata(verts,[],polys)
-    mesh.materials.append(mat)
-    layer=mesh.color_attributes.new(name='Color',type='BYTE_COLOR',domain='POINT')
-    layer.data.foreach_set('color',[v for c in colors for v in c])
+    # Store base colour in an embedded PNG. Never rely on COLOR_0 in GL drivers.
+    paint=mat.copy()
+    mesh.materials.append(paint)
+    palette=bpy.data.images.new(key+'_paint',32,32,alpha=False)
+    slots={}
+    for c in colors:
+        if c in slots:continue
+        i=len(slots)
+        assert i<1024
+        palette.pixels[4*i:4*i+4]=[v**(1/2.2) for v in c]
+        slots[c]=((i%32+.5)/32,(i//32+.5)/32)
+    palette.update()
+    palette.pack()
+    uv=mesh.uv_layers.new(name='Paint')
+    uv.data.foreach_set('uv',[v for loop in mesh.loops for v in slots[colors[loop.vertex_index]]])
+    texture=paint.node_tree.nodes.new('ShaderNodeTexImage')
+    texture.image=palette
+    texture.interpolation='Closest'
+    paint.node_tree.links.new(texture.outputs['Color'],paint.node_tree.nodes.get('Principled BSDF').inputs['Base Color'])
     mesh.update()
     obj=bpy.data.objects.new(key,mesh)
     scene.collection.objects.link(obj)
@@ -157,7 +170,7 @@ def city(key):
     obj.select_set(True)
     bpy.context.view_layer.objects.active=obj
     path=Path('data/city_'+key+'.glb').resolve()
-    bpy.ops.export_scene.gltf(filepath=str(path),use_selection=True,export_yup=True,export_vertex_color='ACTIVE',export_materials='EXPORT')
+    bpy.ops.export_scene.gltf(filepath=str(path),use_selection=True,export_yup=True,export_vertex_color='NONE',export_materials='EXPORT')
     path.replace(path.with_suffix('.bin'))
     return obj
 random.seed(4915)

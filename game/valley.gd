@@ -634,7 +634,14 @@ func showcase(id):
 	var node=scene if scene is MeshInstance3D else scene.find_child("*",true,false)
 	var mesh=node.mesh if node is MeshInstance3D else null
 	scene.free()
-	if mesh!=null:architecture[key]=mesh
+	# A missing or unreadable palette must fall back to the themed city.
+	if mesh==null or mesh.get_surface_count()!=1:return null
+	var mat=mesh.surface_get_material(0)
+	if not mat is StandardMaterial3D or mat.albedo_texture==null:return null
+	if not (mesh.surface_get_format(0)&Mesh.ARRAY_FORMAT_TEX_UV):return null
+	mat.texture_filter=BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	mat.vertex_color_use_as_albedo=false
+	architecture[key]=mesh
 	return mesh
 
 func build_city(c,parent):
