@@ -2,7 +2,7 @@ extends RefCounted
 func run(g):
 	var s=g.sim
 	s.reset("wu")
-	assert(s.cities.size()==74 and s.total("wu")==24 and s.total("shu")==17 and s.total("wei")==33)
+	assert(s.cities.size()==77 and s.total("wu")==24 and s.total("shu")==17 and s.total("wei")==36)
 	for i in s.cells.size():
 		assert(s.nearest(g.hud.unchart(g.hud.chart(s.point(i))))==i)
 	for c in s.cities.values():assert(s.graph.get_id_path(s.home(),c.p).size(),c.title)

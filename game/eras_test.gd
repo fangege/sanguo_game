@@ -66,8 +66,8 @@ func check(g):
 	s.state.erase("era")
 	assert(s.save_game())
 	g.begin("bu","196")
-	assert(s.load_game() and s.cfg.starts.size()==3 and s.total("wei")==33)
+	assert(s.load_game() and s.cfg.starts.size()==3 and s.total("wei")==36)
 	DirAccess.remove_absolute(s.save_path)
 	s.save_path=before
 	g.begin("wei")
-	print("PASS scenarios 29 openings, 74 sites, unique rosters, AI, menu, filters and cross-era saves")
+	print("PASS scenarios 29 openings, 77 sites, unique rosters, AI, menu, filters and cross-era saves")

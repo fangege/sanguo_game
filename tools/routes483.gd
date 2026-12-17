@@ -21,7 +21,7 @@ func run():
 		g.camera(1.)
 		if g.hit(g.screen(w.place(c.p)))==c.p:clicked+=1
 	print("centers ",clicked)
-	assert(clicked==74)
+	assert(clicked==77)
 	for names in [["寿春","合肥"],["合肥","建业港"],["寿春","建业"],["下邳","建业港"]]:
 		var a=sites[names[0]]
 		var b=sites[names[1]]

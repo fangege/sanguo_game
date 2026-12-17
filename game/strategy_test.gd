@@ -22,7 +22,7 @@ func run(g):
 		assert(s.travel([0],last.p))
 		s.run(.1)
 		s.resolve()
-		assert("天下一统" in s.state.ends and s.total(side)==74)
+		assert("天下一统" in s.state.ends and s.total(side)==77)
 		s.reset(side)
 		for c in s.cities.values():c.side="shu" if side=="wei" else "wei"
 		s.outcomes()

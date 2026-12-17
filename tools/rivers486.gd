@@ -20,7 +20,7 @@ func run():
 		for p in course.line:
 			assert(course.title in r.name_at(p))
 			checked+=1
-	var points=[[39,26],[36,7],[38,21],[43,36],[57,18],[47,25]]
+	var points=[[39,26],[34,7],[38,21],[43,36],[57,18],[47,25]]
 	var titles=["长江","黄河","汉水","珠江","淮河",r.JUNCTION]
 	for title in titles:
 		for c in title:assert(h.font.has_char(c.unicode_at(0)))

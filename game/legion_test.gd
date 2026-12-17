@@ -26,7 +26,7 @@ func check(g):
 	var stock=[0,0,0,0,8000,6000,0]
 	var n=lib.allocate(s,["赵云","刘备"],stock,14000)
 	assert(lib.total(n)==h.command and lib.issue(s,["赵云","刘备"],stock,stock))
-	print("PASS cadres 74 caps, iron, horses, specialty growth and no double counting")
+	print("PASS cadres 77 caps, iron, horses, specialty growth and no double counting")
 	g.begin("shu")
 	var base=s.cities[s.home()]
 	g.open_city(base.p)

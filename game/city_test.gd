@@ -3,7 +3,7 @@ func check(g):
 	g.begin("shu")
 	var s=g.sim
 	var ec=s.economy
-	assert(ec.sites.size()==74)
+	assert(ec.sites.size()==77)
 	for c in s.cities.values():
 		var p=ec.sites[c.id]
 		var z=ec.limits(c)
@@ -20,7 +20,7 @@ func check(g):
 		assert(s.corps.limits(site)[6]==int(site.pop*(25 if id=="n20" else 12)/1000))
 	print("PASS timber northeast artillery reserves")
 	var base=s.cities[s.home()]
-	print("PASS economy 74 profiles, ledger and caps")
+	print("PASS economy 77 profiles, ledger and caps")
 	g.open_city(base.p)
 	await draw(g)
 	click(g,Vector2(973,150))

@@ -926,5 +926,41 @@
     "effect": "",
     "bonus": 0,
     "navy": 100
+  },
+  "sf": {
+    "name": "朔方",
+    "region": "并州",
+    "farm": 100,
+    "trade": 100,
+    "maxLevel": 3,
+    "horse": 100,
+    "trait": "",
+    "effect": "",
+    "bonus": 0,
+    "navy": 100
+  },
+  "mj": {
+    "name": "美稷",
+    "region": "并州",
+    "farm": 100,
+    "trade": 100,
+    "maxLevel": 3,
+    "horse": 100,
+    "trait": "",
+    "effect": "",
+    "bonus": 0,
+    "navy": 100
+  },
+  "ls": {
+    "name": "离石",
+    "region": "并州",
+    "farm": 100,
+    "trade": 100,
+    "maxLevel": 3,
+    "horse": 100,
+    "trait": "",
+    "effect": "",
+    "bonus": 0,
+    "navy": 100
   }
 }

@@ -14,7 +14,7 @@ func check(g):
 	await draw(g)
 	click(g,Vector2(645,150))
 	await draw(g)
-	assert(g.panel=="势力地图" and h.domains.size()==74)
+	assert(g.panel=="势力地图" and h.domains.size()==77)
 	var stats=h.ranks.totals(s)
 	var count=0
 	var total=0
@@ -36,7 +36,7 @@ func check(g):
 		pop-=row.pop
 		officers-=row.officers.size()
 		assert(row.sites==s.total(side))
-	assert(count==74 and total==expected and pop==0 and officers==0)
+	assert(count==77 and total==expected and pop==0 and officers==0)
 	var capital=s.cities[s.home()]
 	var old=stats.shu
 	capital.side="wu"
@@ -52,7 +52,7 @@ func check(g):
 	click(g,g.mouse)
 	assert(g.panel=="城池" and g.city_id==capital.p)
 	key(g,KEY_ESCAPE)
-	print("PASS atlas 74 domains, totals, conquest, filters and drilldown")
+	print("PASS atlas 77 domains, totals, conquest, filters and drilldown")
 	key(g,KEY_F5)
 	s.daily()
 	assert(s.read_campaign(s.save_path).day==0)

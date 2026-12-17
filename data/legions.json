@@ -526,6 +526,27 @@
    "horses": 0,
    "wood": 0,
    "population": 90000
+  },
+  "sf": {
+   "name": "朔方",
+   "iron": 1,
+   "horses": 5,
+   "wood": 1,
+   "population": 65000
+  },
+  "mj": {
+   "name": "美稷",
+   "iron": 2,
+   "horses": 5,
+   "wood": 2,
+   "population": 72000
+  },
+  "ls": {
+   "name": "离石",
+   "iron": 4,
+   "horses": 3,
+   "wood": 2,
+   "population": 82000
   }
  },
  "officers": {

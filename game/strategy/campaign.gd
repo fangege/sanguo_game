@@ -1001,6 +1001,7 @@ func port_action(c,key,selection,dest=-1):
 func save_game(path=save_path):
 	if event:return false
 	state.seed_state=rng.state
+	state.map_sites=cities.size()
 	var temp=path+".tmp"
 	var f=FileAccess.open(temp,FileAccess.WRITE)
 	if not f:return false
@@ -1010,6 +1011,31 @@ func save_game(path=save_path):
 	f.close()
 	if not ok or read_campaign(temp).is_empty():return false
 	return DirAccess.rename_absolute(temp,path)==OK
+
+# Older archives have 74 sites. Inherit the current nearby owner, not the
+# opening faction, and never remove an officer from an existing army or pool.
+const HETAO={"sf":"n0","mj":"n5","ls":"n15"}
+func extend_hetao(saved,year):
+	var towns=saved.cities
+	if towns.size()==cities.size():return true
+	if saved.has("map_sites") or towns.size()!=cities.size()-HETAO.size():return false
+	for id in HETAO:
+		if by_id[id] in towns:return false
+		var old=towns.get(by_id[HETAO[id]])
+		if not old is Dictionary or old.get("id")!=HETAO[id] or not old.has("side"):return false
+	for id in HETAO:
+		var p=by_id[id]
+		var side=towns[by_id[HETAO[id]]].side
+		var c={id=id,p=p,title=economy.sites[id].name,type="city",side=side,level=2,
+			guard=int(eras.campaigns[year].garrison[id]),pop=roundi(corps.db.cities[id].population*.68),
+			wall=60,gov="",pool=[],captives=[],built=[],ships=0}
+		if year!="legacy":
+			c.native_level=2
+			war.update(c,true)
+		economy.setup(c)
+		corps.sync(c)
+		towns[p]=c
+	return true
 
 func read_campaign(path):
 	if not FileAccess.file_exists(path):return {}
@@ -1036,7 +1062,7 @@ func read_campaign(path):
 		if s.truces[pair]<=s.day or s.truces[pair]>s.day+peace.LENGTH:return {}
 	if not recruits.valid(s,starts):return {}
 	if not alliance.valid(s,starts) or not peace.valid_fronts(s,starts):return {}
-	if not s.has("seed_state") or s.cities.size()!=cities.size():return {}
+	if not s.has("seed_state") or not extend_hetao(s,year):return {}
 	for a in s.armies.values():
 		if a is Dictionary and a.has("block"):
 			if not a.has_all(["need","elapsed","landing_siege"]) or a.block not in s.cities or not s.cities[a.block] is Dictionary or s.cities[a.block].get("besieger")!=a.get("id"):return {}

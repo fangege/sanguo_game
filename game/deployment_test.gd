@@ -40,7 +40,7 @@ func check(g):
 				if path and path.size()<=6:
 					fronts.append(c.p)
 					break
-		assert(posts.size()==104 and posts.size()+s.state.ready.size()==s.heroes.size())
+		assert(posts.size()==107 and posts.size()+s.state.ready.size()==s.heroes.size())
 		for n in s.state.ready:assert(not posts.has(n))
 		var martial=0
 		var civil=0

@@ -358,7 +358,7 @@ func run(g):
 			if view:
 				key(g,KEY_G)
 				await draw(g)
-				assert(g.hud.national and g.hud.domains.size()==74)
+				assert(g.hud.national and g.hud.domains.size()==77)
 			for c in s.cities.values():
 				assert(g.hud.map_pick(g.labels[10000+c.p].get_center())==c.p,c.title)
 		click(g,g.labels[10000+s.home()].get_center())
@@ -392,7 +392,7 @@ func run(g):
 		key(g,KEY_F9)
 		assert(s.player==side and g.selected==[0] and g.panel=="")
 		g.action("重新出征")
-	print("PASS controls three starts, LOD, hover details and 74 atlas labels, exit, save/load")
+	print("PASS controls three starts, LOD, hover details and 77 atlas labels, exit, save/load")
 	if FileAccess.file_exists("res://build/cities/models.json"):
 		g.world.external_catalog(ProjectSettings.globalize_path("res://build/cities"))
 		for side in s.cfg.starts:
