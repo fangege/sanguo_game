@@ -59,6 +59,7 @@ func route(src,dest):
 	return best
 
 func launch(s,a,dest):
+	if s.protected_at(a.side,dest):return false
 	if a.side!=s.player or s.event or a.voyage or a.retreat:return false
 	if a.port<0:
 		if a.p not in docks or owner(s,a.p)!=a.side or a.pos.distance_to(s.point(a.p))>.1:
@@ -99,6 +100,7 @@ func land(s,a):
 	if a.side==s.player:s.msg("已上岸，本回合行动点归零")
 
 func contest(s,a,p):
+	if s.protected_at(a.side,p):return false
 	var post=s.state.fords[p]
 	var guard=post.men
 	s.event={kind="提示",id=a.id,p=p,f=-2,left=a.names.duplicate(),right=[],title=post.title,own=a.men,other=guard,force_left=s.economy.army_force(s,a),force_right=guard,enemy_plan=0,rank=s.growth.rank(s,a.names)}
@@ -107,6 +109,7 @@ func contest(s,a,p):
 	s.stop(a)
 
 func capture(s,p,side):
+	if s.protected_at(side,p):return false
 	var post=s.state.fords[p]
 	post.side=side
 	post.men=300

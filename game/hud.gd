@@ -251,6 +251,7 @@ func army_gauges(a,x,y,w,h):
 func tag(p,v,color,id,side=""):
 	if side!="":
 		var enemy="敌 "+s.cfg.factions.get(side,"")+" · " if s.cfg.starts.size()>3 else "敌 "
+		if s.at_peace(s.player,side):enemy="和 "+s.side_name(side)+" · "
 		v=("我 " if side==s.player else "中 " if side=="none" else enemy)+v
 	if p.y<78 or p.y>644 or p.x<0 or p.x>1440:return
 	var w=font.get_string_size(v,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x+26
@@ -357,7 +358,8 @@ func bars():
 		draw_rect(Rect2(490,739,460,6),brass)
 		draw_rect(Rect2(490,739,460*clampf(1.-turn.remaining/s.cfg.initial.daySeconds,0.,1.),6),gold)
 		return
-	rail_action(995,129,"连行 5 轮","连行")
+	button(994,11,62,"外交","外交",jade)
+	button(1060,11,65,"连行","连行")
 	button(1132,8,163,"结束回合","结束回合",red,true,46)
 	button(1304,11,62,"存读档","档案",jade)
 	button(1370,11,65,"帮助","帮助")
@@ -931,6 +933,10 @@ func draw_game():
 		return
 	if g.layout.mode:
 		g.layout.draw(self)
+		paint_hint()
+		return
+	if g.panel=="外交":
+		g.diplomacy.draw(self)
 		paint_hint()
 		return
 	if g.panel=="战役档案":

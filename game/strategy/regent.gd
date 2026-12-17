@@ -21,14 +21,14 @@ func launch(s,side,r):
 	for c in s.cities.values():
 		if c.side!=side or not c.pool or s.economy.grain[c.side]<700 or c.guard<r.reserve+950:continue
 		var men=mini(int(r.forceLimit),mini(c.guard-int(r.reserve),int(c.guard*.7)))
-		var threatened=s.armies.values().any(func(a):return a.side!=side and (a.get("objective",-1)==c.p or a.p in s.links[c.p]))
+		var threatened=s.armies.values().any(func(a):return a.side!=side and not s.at_peace(side,a.side) and (a.get("objective",-1)==c.p or a.p in s.links[c.p]))
 		if threatened:continue
 		var officers=c.pool.filter(func(n):return s.heroes[n].injury<=0)
 		if not officers:continue
 		men=mini(men,s.heroes[officers.back()].command)
 		ready+=1
 		for d in s.cities.values():
-			if d.side==side or d.p in targets:continue
+			if d.side==side or s.at_peace(side,d.side) or d.p in targets:continue
 			var steps=s.point(c.p).distance_to(s.point(d.p))/18.
 
 			var ratio=men/float(maxi(d.guard,350))
@@ -95,7 +95,7 @@ func resettle(s,side,names,men,grain,p,mix=[]):
 func offer(s,a,p):
 	var ferry=p in s.state.fords
 	var c=s.state.fords[p] if ferry else s.cities[p]
-	if c.side!=s.player or (c.men if ferry else c.guard)<=0:return false
+	if s.at_peace(a.side,c.side) or c.side!=s.player or (c.men if ferry else c.guard)<=0:return false
 	var d={"names":[],"men":c.men,"power":c.men,"plan":0} if ferry else s.economy.line(s,c)
 	var count=c.men if ferry else c.guard
 	var atk=s.growth.best(s,a.names)
@@ -105,6 +105,7 @@ func offer(s,a,p):
 	return true
 
 func siege(s,a,c,manual={}):
+	if s.at_peace(a.side,c.side):return
 	var atk=s.growth.best(s,a.names)
 	var def=s.economy.line(s,c).plan
 	var source=s.side_name(a.side)+"军"+a.names[0]
@@ -160,6 +161,7 @@ func siege(s,a,c,manual={}):
 	s.outcomes()
 
 func secure(s,a,p,manual={}):
+	if s.protected_at(a.side,p):return false
 	if s.river.owner(s,p)==a.side:return true
 	if p not in s.state.fords:return false
 	var post=s.state.fords[p]
@@ -188,6 +190,7 @@ func move(s,a,dt):
 		if a.has("rest"):a.rest-=dt
 		return
 	var p=a.path.front()
+	if s.protected_at(a.side,p):s.peace.cancel(s,a);return
 	var landed=false
 	if s.occupied(a,p):
 		if a.path.size()<2 or s.occupied(a,a.path[1]) or s.edge(a.p,p) in s.crossings or s.edge(p,a.path[1]) in s.crossings:
@@ -196,6 +199,7 @@ func move(s,a,dt):
 		if a.pos.distance_to(s.point(p))<.01:
 			a.path.pop_front()
 			p=a.path.front()
+			if s.protected_at(a.side,p):s.peace.cancel(s,a);return
 	if s.edge(a.p,p) in s.crossings:
 		if a.port<0:
 			if a.p in s.state.fords and offer(s,a,a.p):return
@@ -213,7 +217,7 @@ func move(s,a,dt):
 		a.p=p
 		landed=true
 	for b in s.armies.values():
-		if b.side==a.side or b.port>=0:continue
+		if b.side==a.side or s.at_peace(a.side,b.side) or b.port>=0:continue
 		if b.p!=p and b.p!=a.p and b.p not in s.links[a.p]:continue
 		if b.side==s.player:
 			if b.retreat or (a.p==b.p and not landed):continue

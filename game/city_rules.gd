@@ -47,7 +47,7 @@ func home_for(s,a):
 func siege(s,c):
 	var force=0
 	for a in s.armies.values():
-		if a.side==c.side or a.retreat or a.voyage or a.grain<=0:continue
+		if a.side==c.side or s.at_peace(a.side,c.side) or a.retreat or a.voyage or a.grain<=0:continue
 		if a.p in s.links[c.p] or a.p==c.p:force+=a.men
 	var minimum=maxi(1000,maxi(ceili(limits(c).guard*.25),ceili(c.guard*.6)))
 	return 2 if force>=minimum*2 else 1 if force>=minimum else 0

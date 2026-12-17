@@ -176,11 +176,19 @@ func msg(t):
 	timer=3.0
 	state.log.push_front("第%d日  "%(state.day+1)+t)
 	if state.log.size()>30:state.log.pop_back()
+var peace=preload("res://game/strategy/peace.gd").new()
+func at_peace(x,y):return peace.remaining(self,x,y)>0
+func protected_at(side,p):
+	if p<0 or not state.get("truces",{}):return false
+	if at_peace(side,river.owner(self,p)):return true
+	for b in armies.values():
+		if b.p==p and b.port<0 and at_peace(side,b.side):return true
+	return false
 func enemy(p):
 	for a in armies.values():
-		if a.side!=player and a.p==p and a.port<0:return a.id
+		if a.side!=player and a.p==p and a.port<0 and not at_peace(player,a.side):return a.id
 	return -1
-func hostile(p):return enemy(p)>=0 or (p in cities or p in state.fords) and river.owner(self,p)!=player
+func hostile(p):return enemy(p)>=0 or (p in cities or p in state.fords) and river.owner(self,p)!=player and not at_peace(player,river.owner(self,p))
 func legal(p):return p>=0 and p<cells.size() and (cities.has(p) or cells[p] not in ["m","F","~"])
 func cost(a,b):
 	if roads.has(edge(a,b)):return 0.68
@@ -188,7 +196,10 @@ func cost(a,b):
 func path(src,dest,side=""):
 	if not side:side=player
 	if not graph.has_point(src) or not graph.has_point(dest) or src==dest:return []
+	if protected_at(side,dest):return []
 	var blocked={}
+	for p in state.fords:
+		if at_peace(side,state.fords[p].side):blocked[p]=true
 	for c in cities.values():
 		if c.side!=side:blocked[c.p]=true
 	for a in armies.values():
@@ -245,6 +256,9 @@ func stop(a):
 	a.mode="驻城" if a.camp else "待命"
 func command(a,p,append=false,mode="行军",target=-1):
 	if not event.is_empty() or a.side!=player or a.retreat or a.voyage:return false
+	if protected_at(a.side,p) or (target in armies and at_peace(a.side,armies[target].side)):
+		msg("和约有效，不能进攻或借道")
+		return false
 	if a.port>=0 or (p>=0 and river.water.has_point(p)):return river.launch(self,a,p)
 	if target==a.id:return false
 	if mode=="合并":
@@ -278,7 +292,7 @@ func command(a,p,append=false,mode="行军",target=-1):
 func arrive(a):
 	if not a.queue and a.mode not in ["跟随","合并"] and a.side==player:
 		bulletin(a.p,"抵达",a.names[0]+"部抵达"+(cities[a.p].title if a.p in cities else "指定位置"),a.id)
-	if a.mode=="入城" and not a.queue and cities.has(a.p) and not hostile(a.p):
+	if a.mode=="入城" and not a.queue and cities.has(a.p) and cities[a.p].side==a.side and not hostile(a.p):
 		a.station=a.p
 		stop(a)
 		msg(a.names[0]+"队已入驻"+cities[a.p].title+"，编队保留")
@@ -325,22 +339,28 @@ func marching():
 func run(dt,phase="all"):
 	if not event.is_empty() or state.ends!="":return
 	var initial_day=state.day
+	var expiring=[]
 	if phase!="player":
 		state.clock+=dt
 		while state.clock>=cfg.initial.daySeconds:
+			# The final movement tick still belongs to the turn that just ended.
+			if state.get("truces",{}):
+				for side in cfg.starts:
+					if peace.remaining(self,player,side)==1:expiring.append(side)
 			state.clock-=cfg.initial.daySeconds
 			daily()
 	for a in armies.values():
 		if not event.is_empty() or state.ends:break
 		if not armies.has(a.id):continue
 		if a.side!=player:
-			if phase!="player" and a.get("landed",-1)!=initial_day and a.get("departure",-1)<=initial_day:regent.move(self,a,dt)
+			if a.side not in expiring and phase!="player" and a.get("landed",-1)!=initial_day and a.get("departure",-1)<=initial_day:regent.move(self,a,dt)
 			continue
 		if phase=="ai":continue
 		if phase=="player" and points(a)<=0:continue
 		if a.voyage:
 			if phase=="player":spend(a)
 			var pier=a.voyage.front()
+			if protected_at(a.side,pier):peace.cancel(self,a);continue
 			var v=point(pier)
 			a.dir=(v-a.pos).normalized()
 			a.pos=a.pos.move_toward(v,dt*sailing(a))
@@ -392,6 +412,7 @@ func run(dt,phase="all"):
 			continue
 		if phase=="player":spend(a)
 		var n=a.path.front()
+		if protected_at(a.side,n):peace.cancel(self,a);continue
 		if edge(a.p,n) in crossings:
 			if river.owner(self,a.p)!=a.side or hostile(a.p):
 				contact(a,a.p)
@@ -418,6 +439,7 @@ func run(dt,phase="all"):
 			if a.pos.distance_to(point(n))<.01:
 				a.path.pop_front()
 				n=a.path.front()
+				if protected_at(a.side,n):peace.cancel(self,a);continue
 		var diff=point(n)-a.pos
 		a.dir=diff.normalized()
 		a.pos=a.pos.move_toward(point(n),dt*speed(a)/cost(a.p,n)*(1.75 if a.retreat else 1.0))
@@ -451,6 +473,7 @@ func recover_in_city(c,u):
 
 func daily():
 	state.day+=1
+	peace.expire(self)
 	var season=int(state.day/90)%4
 	state.weather=["晴","晴","雪" if season==3 else "雨","晴","雾","阴"][state.day%6]
 	for c in cities.values():
@@ -636,6 +659,7 @@ func power(names,men,morale):
 	return men*(1+bonus)*(.55+morale*.005)
 func contact(a,p,foe_id=-1):
 	var f=enemy(p) if foe_id<0 else foe_id
+	if protected_at(a.side,p) or (f in armies and at_peace(a.side,armies[f].side)):return
 	if f<0 and p in state.fords:
 		river.contest(self,a,p)
 		return
@@ -896,6 +920,7 @@ func port_action(c,key,selection,dest=-1):
 		msg("渡船已备妥")
 		return true
 	var route=ferry(c.p,dest)
+	if route and protected_at(c.side,route.back()):return false
 	if not route or not c.ships:
 		msg("请先在港口造船")
 		return false
@@ -946,6 +971,12 @@ func read_campaign(path):
 	if year not in eras.campaigns:return {}
 	var starts=eras.campaigns[year].starts
 	if s.get("player","") not in starts:return {}
+	if not s.get("truces",{}) is Dictionary:return {}
+	for pair in s.get("truces",{}):
+		if not pair is String or typeof(s.truces[pair])!=TYPE_INT:return {}
+		var sides=pair.split("|")
+		if sides.size()!=2 or s.player not in sides or sides[0] not in starts or sides[1] not in starts or sides[0]>=sides[1]:return {}
+		if s.truces[pair]<=s.day or s.truces[pair]>s.day+peace.LENGTH:return {}
 	if not s.has("seed_state") or s.cities.size()!=cities.size():return {}
 	for a in s.armies.values():
 		if not a is Dictionary or not a.has_all(["p","id","names","pos","path","queue","mode","men"]):return {}

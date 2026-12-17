@@ -267,7 +267,7 @@ func contacts(s):
 	nearby_cache={}
 	var rows=[]
 	for a in s.armies.values():
-		if a.side==s.player:continue
+		if a.side==s.player or s.at_peace(s.player,a.side):continue
 		var goal=a.get("objective",-1)
 		var target=s.cities.get(goal)
 		var hostile=target!=null and target.side==s.player

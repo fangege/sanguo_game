@@ -16,6 +16,7 @@ const Turns=preload("res://game/turns.gd")
 var turns=Turns.new()
 var t=0.0
 var selected=[0]
+var diplomacy=preload("res://game/diplomacy.gd").new()
 var archives=preload("res://game/archives.gd").new()
 var panel="选国"
 var era_pick=""
@@ -453,6 +454,7 @@ func _input(e):
 			KEY_P:action("全国武将")
 			KEY_U:action("全国城池")
 			KEY_T:panel="战局"
+			KEY_Y:action("外交")
 			KEY_B:action("郡府")
 			KEY_HOME:leave_map();yaw=0.0;focus=sim.point(sim.home());zoom=52;follow=false
 			KEY_M:action("全图")
@@ -544,6 +546,10 @@ func decide_prisoner(key):
 				if not sim.prisoners():panel=""
 
 func action(key):
+	if panel=="外交":diplomacy.action(self,key);return
+	if key=="外交":
+		if not panel and not sim.event and not turns.active and not sim.state.ends:diplomacy.open(self)
+		return
 	if panel=="战役档案":archives.action(self,key);return
 	if panel=="选国" and key.begins_with("起兵/"):
 		choose_opening(int(key.get_slice("/",1)))
