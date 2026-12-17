@@ -272,6 +272,41 @@ func trail(start,end,color,preview):
 		prior=pt
 	return prior
 
+# This hint never registers a clickable label or overrides a movement target.
+func river_hint(full):
+	if hint!="" or g.drag!=null or g.panel or g.options or menu.opened or s.event:return
+	var pos
+	var hit
+	var ray
+	if full:
+		if not atlas.has_point(g.mouse):return
+		for rect in g.labels.values():
+			if rect.has_point(g.mouse):return
+		for a in s.armies.values():
+			if not s.stationed(a) and chart(g.location(a)).distance_to(g.mouse)<7.:return
+		pos=unchart(g.mouse)
+	else:
+		if g.hover!=-1 or menu.side_rect.has_point(g.mouse) or g.mouse.y<=64 or g.mouse.y>=647:return
+		if Vector2(1387,123).distance_to(g.mouse)<47.:return
+		ray=g.cam.project_ray_normal(g.mouse)
+		if ray.y>=-.01:return
+		var origin=g.cam.project_ray_origin(g.mouse)
+		var depth=(-.05-origin.y)/ray.y
+		if depth<=0. or depth>g.cam.far:return
+		hit=origin+ray*depth
+		pos=g.world.logical_map(Vector2(hit.x,hit.z))
+		if g.world.ground(pos)>=-.05:return
+	var label=s.river.name_at(pos,4.5 if full else 10.)
+	if not label:return
+	if not full:
+		# At low camera angles a foreground bank may hide the water.
+		var slope=-ray.y/maxf(.001,Vector2(ray.x,ray.z).length())
+		var direction=-Vector2(ray.x,ray.z).normalized()
+		for n in range(1,mini(36,ceili(17./slope))):
+			if g.world.ground(g.world.logical_map(Vector2(hit.x,hit.z)+direction*n))>n*slope+.12:return
+	hint=label
+	hint_target=Rect2(g.mouse+Vector2.DOWN*6,Vector2.ZERO)
+
 func tags():
 	g.labels={}
 	movement()
@@ -875,6 +910,7 @@ func draw_game():
 			tags()
 			march_info()
 			menu.draw(self)
+			river_hint(false)
 			compass(Vector2(1387,123),g.yaw)
 	else:g.labels={}
 	if g.panel or s.event or s.state.ends:
@@ -1079,6 +1115,7 @@ func overview():
 	elif s.timer>0:
 		box(425,683,590,39)
 		center(720,691,s.note,16,gold)
+	if hot not in seals:river_hint(true)
 	box(0,740,1440,70)
 	var sides=s.cfg.starts.keys()
 	for i in sides.size():

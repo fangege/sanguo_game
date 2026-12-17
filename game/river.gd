@@ -4,14 +4,45 @@ var water=AStar2D.new()
 var docks={}
 var berths={}
 
+# Same order as world.json rivers. Keep display strings outside the AStar graph.
+const NAMES=["长江","黄河","汉水","珠江","淮河"]
+const JUNCTION="夏口 · 长江与汉水合流"
+var courses=[]
+var junctions=[]
+
+func name_at(pos,radius=10.):
+	var closest=radius*radius
+	var label=""
+	for course in courses:
+		if not course.bounds.has_point(pos):continue
+		for j in range(1,course.line.size()):
+			var point=Geometry2D.get_closest_point_to_segment(pos,course.line[j-1],course.line[j])
+			var d=pos.distance_squared_to(point)
+			if d<closest:
+				closest=d
+				label=course.title
+	if label!="" and junctions.size()==2:
+		var meet=Geometry2D.get_closest_point_to_segment(pos,junctions[0],junctions[1])
+		if pos.distance_squared_to(meet)<=minf(closest+3.,radius*radius) and pos.distance_squared_to(meet)<50.:
+			return JUNCTION
+	return label
+
 func setup(s):
+	courses.clear()
+	junctions.clear()
 	for river in s.map.rivers:
+		var line=PackedVector2Array()
 		var last=-1
 		for xy in river:
 			var p=s.idx(xy)
+			line.append(s.point(p))
+			if courses.size()==2 and courses[0].line.has(s.point(p)):junctions.append(s.point(p))
 			if not water.has_point(p):water.add_point(p,s.point(p))
 			if last>=0:water.connect_points(last,p)
 			last=p
+		var bounds=Rect2(line[0],Vector2.ZERO)
+		for point in line:bounds=bounds.expand(point)
+		courses.append({title=NAMES[courses.size()],line=line,bounds=bounds.grow(11.)})
 	for f in s.map.walk.crossings:
 		var w=s.idx(f.water)
 		for xy in f.banks:
