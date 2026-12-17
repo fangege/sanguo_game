@@ -184,7 +184,7 @@ func cancel(s,a):
 	s.stop(a)
 	a.voyage=[]
 	a.pos=s.point(a.p)
-	if a.port==a.p:a.port=-1
+	if a.port==a.p:s.river.land(s,a)
 	a.erase("local_ferry")
 	a.erase("objective")
 

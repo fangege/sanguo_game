@@ -11,7 +11,7 @@ func run():
 	var w=g.world
 	var s=g.sim
 	var controls=load("res://game/controls_test.gd").new()
-	assert(w.landings.size()==40 and w.landings.size()==s.river.docks.size())
+	assert(w.landings.size()==43 and w.landings.size()==s.river.docks.size())
 	var highest=-INF
 	var largest=0.
 	var water_samples=0

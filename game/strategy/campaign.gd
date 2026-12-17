@@ -94,6 +94,21 @@ func _init():
 		graph.connect_points(x,y)
 		graph.weights[x][y]=4.0
 		graph.weights[y][x]=4.0
+	for x in river.seaports:
+		for y in river.seaports:
+			if x>=y:continue
+			var course=river.route(x,y)
+			assert(course.size()>=2)
+			crossings[edge(x,y)]=course[0]
+			graph.connect_points(x,y)
+			var weight=2.+course.size()*.55
+			graph.weights[x][y]=weight
+			graph.weights[y][x]=weight
+
+func passage(x,y):
+	if x in river.seaports and y in river.seaports:return river.route(x,y)
+	return [crossings[edge(x,y)],y]
+
 func reset(side="wei",year="legacy",observe=false):
 	cfg=eras.campaigns[year]
 	economy.modern=year!="legacy"
@@ -341,6 +356,7 @@ func speed(a):
 func allowance():
 	return ceili((cfg.initial.daySeconds-state.clock)/.125)
 func points(a):
+	if a.get("landed",-1)==state.day:return 0
 	var left=allowance()
 	for n in a.names:
 		var hero=heroes[n]
@@ -423,6 +439,7 @@ func run(dt,phase="all"):
 							if not a.path:arrive(a)
 						else:stop(a)
 			continue
+		if a.get("landed",-1)==state.day:continue
 		if a.target>=0 and (not armies.has(a.target) or armies[a.target].port>=0):stop(a)
 		if a.target>=0 and a.mode=="合并" and a.p==armies[a.target].p:
 			arrive(a)
@@ -446,7 +463,7 @@ func run(dt,phase="all"):
 				break
 			a.port=a.p
 			a.trail=[]
-			a.outbound=[crossings[edge(a.p,n)],n]
+			a.outbound=passage(a.p,n)
 			a.voyage=a.outbound.duplicate()
 			a.path.pop_front()
 			a.local_ferry=true
@@ -1038,6 +1055,29 @@ func extend_hetao(saved,year):
 		towns[p]=c
 	return true
 
+# M4.9.12 stored sites by tile. Only move formations attached to the old gate.
+func migrate_pass(saved):
+	var old=idx([44,15])
+	var gate=by_id.hl
+	if old not in saved.cities or not saved.cities[old] is Dictionary or saved.cities[old].get("id")!="hl" or gate in saved.cities:return
+	var city=saved.cities[old]
+	saved.cities.erase(old)
+	city.p=gate
+	saved.cities[gate]=city
+	for a in saved.armies.values():
+		if not a is Dictionary:continue
+		var moved=a.get("p")==old or a.get("block")==old
+		if moved:
+			a.p=gate if a.get("p")==old else idx([43,17])
+			a.pos=point(a.p)
+		for k in ["station","block","origin","objective","bank"]:
+			if a.get(k)==old:a[k]=gate
+		for order in a.get("queue",[]):
+			if order[0]==old:order[0]=gate
+		if a.get("path",[]) and (moved or old in a.path or gate in a.path):
+			if a.path.back()==old:a.path[-1]=gate
+			a.repath_pass=true
+
 func read_campaign(path):
 	if not FileAccess.file_exists(path):return {}
 	var f=FileAccess.open(path,FileAccess.READ)
@@ -1063,6 +1103,7 @@ func read_campaign(path):
 		if s.truces[pair]<=s.day or s.truces[pair]>s.day+peace.LENGTH:return {}
 	if not recruits.valid(s,starts):return {}
 	if not alliance.valid(s,starts) or not peace.valid_fronts(s,starts):return {}
+	migrate_pass(s)
 	if not s.has("seed_state") or not extend_hetao(s,year):return {}
 	for a in s.armies.values():
 		if a is Dictionary and a.has("block"):
@@ -1093,9 +1134,19 @@ func load_game(path=save_path):
 	for i in state.buildings.keys():
 		if state.buildings[i]=="桥梁":state.buildings.erase(i)
 	for a in armies.values():
-		if a.port>=0:continue
-		if not legal(a.p) or a.path.any(func(i):return not legal(i)):
-			a.p=graph.get_closest_point(a.pos)
+		if a.port>=0:
+			var former=[idx([30,20]),idx([31,20])]
+			if a.p in former or a.voyage.any(func(p):return p in former):
+				if a.p in former:a.p=idx([32,20])
+				a.pos=point(a.p)
+				var end=a.voyage.back() if a.voyage else a.p
+				a.voyage=river.route(a.p,idx([32,20]) if end in former else end)
+			for k in ["trail","outbound"]:
+				if a.has(k):a[k]=a[k].filter(func(p):return p not in former)
+			a.erase("repath_pass")
+			continue
+		if a.erase("repath_pass") or not legal(a.p) or a.path.any(func(i):return not legal(i)):
+			if not legal(a.p):a.p=graph.get_closest_point(a.pos)
 			a.pos=point(a.p)
 			var dest=a.path.back() if a.path else a.p
 			a.path=path(a.p,dest,a.side)

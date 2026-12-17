@@ -34,7 +34,8 @@ func check(g):
 			var pt=ui.point(j)
 			assert(pt.x>=118 and pt.x<=1322 and pt.y>=196 and pt.y<=590)
 			ui.pointer=pt
-			assert(ui.pick()==j)
+			# AI initiative can eliminate the militia before player input.
+			assert(ui.pick()==(j if j==14 or m.count[j]>0 else -1))
 		if i==0:
 			var id=m.queue[0]
 			var t=m.targets(id)[0]

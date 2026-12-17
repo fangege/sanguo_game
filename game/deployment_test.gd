@@ -1,5 +1,21 @@
 extends RefCounted
 
+# Frontline distance is measured in hops. A cheaper road may use more tiles.
+func within_six(s,src,dst,side):
+	var seen={src:true}
+	var front=[src]
+	for step in 6:
+		var next=[]
+		for p in front:
+			for q in s.graph.get_point_connections(p):
+				if q in seen:continue
+				if q==dst:return true
+				seen[q]=true
+				if q in s.cities and s.cities[q].side!=side:continue
+				next.append(q)
+		front=next
+	return false
+
 func check(g):
 	var s=g.sim
 	for side in s.cfg.starts:
@@ -36,8 +52,7 @@ func check(g):
 				posts[n]=c.p
 			for enemy in s.cities.values():
 				if c.side==enemy.side or s.point(c.p).distance_to(s.point(enemy.p))>128:continue
-				var path=s.path(c.p,enemy.p,c.side)
-				if path and path.size()<=6:
+				if within_six(s,c.p,enemy.p,c.side):
 					fronts.append(c.p)
 					break
 		assert(posts.size()==107 and posts.size()+s.state.ready.size()==s.heroes.size())

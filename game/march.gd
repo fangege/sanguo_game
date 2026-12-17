@@ -19,9 +19,11 @@ func forecast(s,a,route,ship=false):
 	var costs=[]
 	for n in route:
 		if not water and s.edge(p,n) in s.crossings:
-			var mid=s.point(s.crossings[s.edge(p,n)])
 			var step=2.*pace*(.65+energy*.0035)*DT
-			ticks+=1+ceili((pos.distance_to(mid)-.01)/step)+ceili((mid.distance_to(s.point(n))-.01)/step)
+			ticks+=1
+			for waypoint in s.passage(p,n):
+				ticks+=maxi(1,ceili((pos.distance_to(s.point(waypoint))-.01)/step))
+				pos=s.point(waypoint)
 			costs.append(ticks)
 			if s.hostile(n):break
 			if n!=route.back():

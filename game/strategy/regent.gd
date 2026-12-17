@@ -289,7 +289,7 @@ func move(s,a,dt):
 			if not secure(s,a,a.p):return
 			a.bank=a.p
 			a.port=a.p
-			a.voyage=[s.crossings[s.edge(a.p,p)],p]
+			a.voyage=s.passage(a.p,p)
 			return
 		var waypoint=s.point(a.voyage.front())
 		a.dir=(waypoint-a.pos).normalized()

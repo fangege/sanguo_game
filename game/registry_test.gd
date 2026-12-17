@@ -41,7 +41,7 @@ func check(g):
 
 func check_water():
 	var s=preload("res://game/strategy/campaign.gd").new()
-	assert(s.crossings.size()==18 and "桥梁" not in s.state.buildings.values())
+	assert(s.piers.size()==18 and s.crossings.size()==21 and "桥梁" not in s.state.buildings.values())
 	for river in s.map.rivers:
 		for pt in river:assert(not s.graph.has_point(s.idx(pt)))
 	for p in s.graph.weights:

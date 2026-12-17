@@ -3,6 +3,7 @@ extends RefCounted
 var water=AStar2D.new()
 var docks={}
 var berths={}
+var seaports={}
 
 # Same order as world.json rivers. Keep display strings outside the AStar graph.
 const NAMES=["长江","黄河","汉水","珠江","淮河"]
@@ -43,6 +44,18 @@ func setup(s):
 		var bounds=Rect2(line[0],Vector2.ZERO)
 		for point in line:bounds=bounds.expand(point)
 		courses.append({title=NAMES[courses.size()],line=line,bounds=bounds.grow(11.)})
+	for lane in s.map.walk.sea_lanes:
+		var line=PackedVector2Array()
+		var last=-1
+		for xy in lane:
+			var p=s.idx(xy)
+			line.append(s.point(p))
+			if not water.has_point(p):water.add_point(p,s.point(p))
+			if last>=0:water.connect_points(last,p)
+			last=p
+		var bounds=Rect2(line[0],Vector2.ZERO)
+		for point in line:bounds=bounds.expand(point)
+		courses.append({title="渤海",line=line,bounds=bounds.grow(11.)})
 	for f in s.map.walk.crossings:
 		var w=s.idx(f.water)
 		for xy in f.banks:
@@ -60,6 +73,12 @@ func setup(s):
 		for xy in site.berths:
 			if s.idx(xy) not in berths[p]:berths[p].append(s.idx(xy))
 
+	for site in s.map.walk.seaports:
+		var p=s.idx(site.at)
+		seaports[p]=s.by_id[site.home]
+		docks[p]=site.name
+		berths[p]=[s.idx(site.berth)]
+
 func init_owners(s):
 	if not s.state.has("fords"):s.state.fords={}
 	for p in docks:
@@ -67,6 +86,7 @@ func init_owners(s):
 		var closest=null
 		for c in s.cities.values():
 			if closest==null or s.point(c.p).distance_to(s.point(p))<s.point(closest.p).distance_to(s.point(p)):closest=c
+		if p in seaports:closest=s.cities[seaports[p]]
 		s.state.fords[p]={side=closest.side,men=300,title=docks[p]}
 	for a in s.armies.values():
 		if a.port<0 and a.p in s.state.fords:s.state.fords[a.p].side=a.side

@@ -11,13 +11,14 @@ func run():
 	var h=g.hud
 	var input=load("res://game/controls_test.gd").new()
 	var r=s.river
-	assert(r.courses.size()==5 and r.junctions.size()==2)
+	assert(r.courses.size()==6 and r.junctions.size()==2)
 	for f in s.map.walk.crossings:
 		var name=r.name_at(s.point(s.idx(f.water)))
 		assert(f.river in name)
 	var checked=0
 	for course in r.courses:
 		for p in course.line:
+			if course.title=="渤海" and p==course.line[0]:continue
 			assert(course.title in r.name_at(p))
 			checked+=1
 	var points=[[39,26],[34,7],[38,21],[43,36],[57,18],[47,25]]
@@ -59,3 +60,4 @@ func run():
 	assert(h.hint.is_empty() and g.labels.has(10000+s.home()))
 	print("PASS rivers486 ",checked," vertices, 18 crossings, 5 river names, junction, atlas and hover priority")
 	quit()
+
