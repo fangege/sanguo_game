@@ -220,6 +220,7 @@ func move(s,a,dt):
 		if b.side==a.side or s.at_peace(a.side,b.side) or b.port>=0:continue
 		if b.p!=p and b.p!=a.p and b.p not in s.links[a.p]:continue
 		if b.side==s.player:
+			if b.p!=p and not s.peace.fighting(s,a.side,b.side) and s.river.owner(s,a.objective)!=b.side:continue
 			if b.retreat or (a.p==b.p and not landed):continue
 			a.rest=4.
 			s.contact(b,a.p,a.id)

@@ -251,6 +251,7 @@ func army_gauges(a,x,y,w,h):
 func tag(p,v,color,id,side=""):
 	if side!="":
 		var enemy="敌 "+s.cfg.factions.get(side,"")+" · " if s.cfg.starts.size()>3 else "敌 "
+		if not s.peace.fighting(s,s.player,side):enemy="中 "+s.side_name(side)+" · "
 		if s.at_peace(s.player,side):enemy="和 "+s.side_name(side)+" · "
 		v=("我 " if side==s.player else "中 " if side=="none" else enemy)+v
 	if p.y<78 or p.y>644 or p.x<0 or p.x>1440:return

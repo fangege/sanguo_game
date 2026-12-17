@@ -39,6 +39,8 @@ func check(g):
 	var result=ec.assault(s,foe,a,0)
 	assert(not result.win and foe.guard==guard and foe.wall==wall)
 	a.men=maxi(1000,maxi(ceili(ec.limits(foe).guard*.25),ceili(foe.guard*.6)))
+	assert(ec.siege(s,foe)==0)
+	s.peace.record(s,a.side,foe.side,{win=false,lost=100,kill=0})
 	assert(ec.siege(s,foe)==1)
 	a.men*=2
 	assert(ec.siege(s,foe)==2)

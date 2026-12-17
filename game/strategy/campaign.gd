@@ -459,6 +459,9 @@ func run(dt,phase="all"):
 		if not a.path.is_empty() and a.path.front() in links[n] and hostile(a.path.front()):candidates.push_front(a.path.front())
 		for q in candidates:
 			if q in state.fords and enemy(q)<0 and (not a.path or q!=a.path.front()):continue
+			var other_id=enemy(q)
+			var opponent=armies[other_id].side if other_id>=0 else river.owner(self,q)
+			if (not a.path or q!=a.path.front()) and not peace.fighting(self,a.side,opponent):continue
 			if hostile(q) and (q not in links[old] or a.path.is_empty() or q==a.path.front()):
 				contact(a,q)
 				break
@@ -757,6 +760,7 @@ func casualties(ns,defeat,removed,side,victor,p,fates):
 
 # Archive the final roster before another day, transfer or persuasion changes it.
 func chronicle(e,side,other_side):
+	peace.record(self,side,other_side,e)
 	e.sides=[side_name(side)+"军",side_name(other_side)+"军"]
 	e.day=state.day
 	e.roster={}
@@ -977,6 +981,7 @@ func read_campaign(path):
 		var sides=pair.split("|")
 		if sides.size()!=2 or s.player not in sides or sides[0] not in starts or sides[1] not in starts or sides[0]>=sides[1]:return {}
 		if s.truces[pair]<=s.day or s.truces[pair]>s.day+peace.LENGTH:return {}
+	if not peace.valid_fronts(s,starts):return {}
 	if not s.has("seed_state") or s.cities.size()!=cities.size():return {}
 	for a in s.armies.values():
 		if not a is Dictionary or not a.has_all(["p","id","names","pos","path","queue","mode","men"]):return {}

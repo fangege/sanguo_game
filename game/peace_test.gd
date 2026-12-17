@@ -2,12 +2,33 @@ extends "res://game/controls_test.gd"
 
 func check(g):
 	var s=g.sim
+	for year in s.eras.YEARS:
+		for nation in s.eras.campaigns[year].starts:
+			g.begin(nation,year)
+			var before=s.economy.funds.duplicate()
+			for other in g.diplomacy.rivals(s):
+				assert(not s.peace.fighting(s,nation,other))
+				for gold in [-100,0,5000]:s.peace.propose(s,other,gold)
+				assert(not s.at_peace(nation,other) and before==s.economy.funds)
 	g.begin("wei","228")
 	await draw(g)
 	click(g,Vector2(1020,28))
 	assert(g.panel=="外交")
 	await draw(g)
 	g.action("议和/shu")
+	g.action("索要")
+	assert(g.diplomacy.mode==0)
+	var pos=s.by_id[s.cfg.starts.shu.capital]
+	var lead=s.armies[0]
+	lead.p=s.links[pos].filter(func(i):return s.legal(i) and i not in s.cities)[0]
+	lead.pos=s.point(lead.p)
+	s.command(lead,pos)
+	assert(not s.peace.fighting(s,"wei","shu"))
+	s.stop(lead)
+	s.peace.record(s,"wei","shu",{win=true,kill=0,lost=0})
+	assert(not s.peace.fighting(s,"wei","shu"))
+	s.peace.record(s,"shu","wei",{win=true,kill=200,lost=0})
+	assert(s.peace.fighting(s,"wei","shu") and s.peace.restriction(s,"shu",-100))
 	var money=s.economy.funds
 	money.wei=10000
 	money.shu=10000
@@ -37,10 +58,30 @@ func check(g):
 	var gold=s.economy.funds.wei
 	for site in s.cities.values():
 		if site.side=="shu":site.guard=100
+	a.p=s.links[p].filter(func(i):return s.legal(i) and i not in s.cities)[0]
+	a.pos=s.point(a.p)
+	s.peace.record(s,"shu","wei",{win=false,lost=800,kill=100})
+	assert(s.peace.restriction(s,"shu",-900))
+	var origin=a.p
+	for u in s.my_units():
+		u.p=s.home()
+		u.pos=s.point(u.p)
+	assert(s.peace.restriction(s,"shu",-100))
+	s.peace.propose(s,"shu",-100)
+	assert(s.economy.funds.wei==gold and not s.at_peace("wei","shu"))
+	a.p=origin
+	a.pos=s.point(origin)
+	for unit in s.my_units():s.armies[unit.id].retreat=true
+	assert(s.peace.restriction(s,"shu",-100))
+	for unit in s.my_units():s.armies[unit.id].retreat=false
+	var tmp="user://front18.test"
+	assert(s.save_game(tmp) and s.read_campaign(tmp).fronts==s.state.fronts)
+	DirAccess.remove_absolute(tmp)
 	assert(s.peace.assess(s,"shu",0).accept)
 	s.peace.propose(s,"shu",-2100)
 	assert(not s.at_peace("wei","shu"))
 	s.peace.propose(s,"shu",-500)
+	assert(not s.peace.fighting(s,"wei","shu"))
 	assert(s.economy.funds.shu==9500 and s.economy.funds.wei==gold+500)
 	assert(not a.path and b.id not in s.armies)
 	assert(not s.command(a,p) and not s.hostile(p) and not s.path(p,s.home(),"shu"))
@@ -78,11 +119,17 @@ func check(g):
 			unit.objective=dest
 			s.state.clock=s.cfg.initial.daySeconds-.001
 			s.run(.002,"ai")
-			assert(not s.event)
+			assert(not s.event and s.peace.restriction(s,"shu",-100))
 			s.run(.002,"ai")
 			assert(s.event)
 			s.event={}
 	ai.active=active
 	assert(s.hostile(p) and not s.at_peace("shu","wei"))
 	g.begin("wei")
+	s.peace.record(s,"wei","shu",{win=true,kill=300,lost=100})
+	s.state.day+=5
+	s.peace.expire(s)
+	assert(not s.peace.fighting(s,"wei","shu"))
+	g.begin("wei")
+	print("PASS fronts 29 neutral starts, no remote payments, verified victory, reach, save and reset")
 	print("PASS peace UI, AI, treasury, orders, save, third parties and expiry")
