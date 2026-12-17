@@ -290,15 +290,14 @@ func tags():
 		draw_rect(rect,Color(.3,.76,.85,.14))
 		draw_rect(rect,gold,false,1.5)
 func squad_book():
-	var units=s.my_units(g.roster_city)
+	var units=s.my_units()
 	var pages=maxi(1,ceili(units.size()/7.))
 	g.page=clampi(g.page,0,pages-1)
-	window(("我军队伍" if g.roster_city<0 else s.cities[g.roster_city].title+"驻队")+"  ·  %d 队"%units.size(),112)
+	window("我军队伍"+"  ·  %d 队"%units.size(),112)
 	text(515,143,"点击队伍定位，右键目的地即可出发",16,mist)
-	if g.roster_city>=0:button(943,133,156,"全部队伍","部队列表",jade)
 	for item in [[263,"编队武将"],[425,"队伍"],[564,"位置 / 状态"],[719,"兵种"],[857,"兵力 / 上限"],[1019,"剩余行动力"],[1193,"管理"]]:
 		center(item[0],198,item[1],16,amber)
-	if not units:center(720,394,"暂无驻城队伍" if g.roster_city>=0 else "暂无队伍，请在己方城池编队出征",20,mist)
+	if not units:center(720,394,"暂无队伍，请在己方城池编队出征",20,mist)
 	for i in mini(7,units.size()-g.page*7):
 		var a=units[g.page*7+i]
 		var y=229+i*56
@@ -318,12 +317,16 @@ func squad_book():
 		center(1019,y+4,"%d / %d"%[points,s.allowance()],16,amber if points else dim)
 		gauge(964,y+34,110,7,points,s.allowance(),STAMINA)
 		if s.stationed(a):
-			button(1098,y+7,77,"调配","调配/"+str(a.id),jade,not s.hostile(a.p))
-			button(1182,y+7,77,"解散","解编/"+str(a.id),pale,not s.hostile(a.p))
+			squad_actions(a,y+7,38)
 		else:center(1179,y+15,"断粮 %d/3"%a.empty_days if a.get("empty_days",0) else "携粮 %d"%a.grain,15,coral if s.supply_alarm(a) else dim)
 	officer_footer(pages)
 	text(185,647,"驻城保留编队与兵力",16,mist)
 	if s.timer>0:box(340,707,760,40);center(720,715,s.note,16,gold)
+
+func squad_actions(a,y,h):
+	var enabled=not s.hostile(a.p)
+	button(1098,y,77,"调配","调配/"+str(a.id),jade,enabled,h)
+	button(1182,y,77,"解散","解编/"+str(a.id),pale,enabled,h)
 
 func confirm_dismiss():
 	var a=s.armies.get(g.dismiss_id)
@@ -354,7 +357,7 @@ func window(heading,extra=0):
 	if not s.event and not s.state.ends:button(1048+extra,133,96,"关闭")
 	if not extra and s.timer>0 and not s.event:center(720,654,s.note,16,gold)
 func city_squads(units,own):
-	for col in [[475,"队中武将"],[613,"队伍"],[725,"兵种"],[858,"兵力 / 统军"],[985,"携粮"],[1070,"行动力"],[1185,"调配"]]:
+	for col in [[475,"队中武将"],[613,"队伍"],[725,"兵种"],[858,"兵力 / 统军"],[985,"携粮"],[1070,"行动力"],[1185,"管理" if own else ""]]:
 		center(col[0],198,col[1],15,amber)
 	if not units:
 		center(826,335,"本城暂无驻城队伍",21,mist)
@@ -362,7 +365,7 @@ func city_squads(units,own):
 	for i in units.size():
 		var a=units[i]
 		var y=229+i*48
-		var row=Rect2(398,y,718,46)
+		var row=Rect2(398,y,696,46)
 		if own:buttons.append([row,"队/"+str(a.id)])
 		draw_rect(row,jade if a.id in g.selected else pale if row.has_point(g.mouse) else Color("192f39") if i%2==0 else Color("132630"))
 		var hint=PackedStringArray()
@@ -383,7 +386,7 @@ func city_squads(units,own):
 		gauge(799,y+29,118,6,a.men,cap,HP)
 		center(985,y+11,a.grain,15,mist)
 		center(1070,y+11,s.points(a),16,amber)
-		if own:button(1130,y+5,118,"调配","调配/"+str(a.id),jade,not s.hostile(a.p),36)
+		if own:squad_actions(a,y+5,36)
 
 func troop_bar(x,y,w,value,cap,low,high):
 	var scale=float(maxi(cap,1))
@@ -414,7 +417,7 @@ func city():
 	button(1054,133,100,"预备兵","预备兵",jade)
 	button(438,133,124,"定位本城","定位本城",jade)
 	var posted=s.armies.values().filter(func(a):return a.p==c.p and s.stationed(a))
-	button(570,133,106,"队伍 %d"%posted.size(),"驻队",jade if g.team_tab else pale)
+	button(570,133,106,"驻城队伍 %d"%posted.size(),"驻队",jade if g.team_tab else pale)
 
 	if not c.captives:g.prison=false
 	var names=sorted_names(c.captives if g.prison else c.pool,"prison" if g.prison else "city")
@@ -446,11 +449,8 @@ func city():
 	var front=ec.line(s,c)
 	var status="首阵 %d   预备 %d"%[front.men,c.guard-front.men]
 	if ec.siege(s,c):status+="   ·   遭围城"
-	if own and posted:
-		button(180,636,145,"驻城队伍 %d"%posted.size(),"本城部队",jade)
-		text(333,643,status,13,gold,175)
-		explain(Rect2(333,637,175,40),status)
-	else:text(181,637,status,14,gold,328)
+	text(181,637,status,14,gold,328)
+	explain(Rect2(181,637,328,32),status)
 	if own:
 		var valid=g.chosen in c.pool and not g.prison and not g.team_tab
 		var appointed=valid and g.chosen in c.leaders

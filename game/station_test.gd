@@ -30,7 +30,7 @@ func check(g):
 	assert(not g.team_tab and not g.prison)
 	click(g,Vector2(601,150))
 	await draw(g)
-	click(g,Vector2(1190,250))
+	hit_button(g,"调配/"+str(uid))
 	await draw(g)
 	assert(g.panel=="驻城调配")
 	var limits=g.transfer.bounds(s,g.draft,true)

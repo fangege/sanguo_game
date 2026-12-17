@@ -187,7 +187,7 @@ func pick(pos):
 	if cell in sim.state.buildings:return 20000+cell
 	return -1
 var squad_page=0
-var roster_city=-1
+var dismiss_from=""
 var dismiss_id=-1
 var pool_page=0
 var prison=false
@@ -429,12 +429,14 @@ func _input(e):
 			return
 		if e.keycode==KEY_ESCAPE:
 			if panel=="处置俘将" and execution:execution=""
+			elif panel=="解散确认":action("取消解散")
 			elif panel=="驻城调配":transfer.leave(self)
 			elif panel!="":panel=""
 			elif before_map:leave_map()
 			elif hidden:hidden=false
 			else:selected=[]
 			return
+		if panel=="城池" and e.keycode==KEY_Z:action("部队列表");return
 		if panel=="敌情" and e.keycode==KEY_I:turns.open_agenda(self,3);return
 		if panel=="军务" and e.keycode==KEY_K:turns.open_scout(self);return
 		if panel!="" or sim.event:return
@@ -659,25 +661,28 @@ func action(key):
 	if key.begins_with("分类/"):turns.open_agenda(self,int(key.get_slice("/",1)));return
 	if key.begins_with("定位/"):turns.jump(self,int(key.get_slice("/",1)));return
 	if key=="出征":layout.saved=[];page=0;panel="出征";return
-	if key in ["部队列表","本城部队"]:
-		roster_city=city_id if key=="本城部队" else -1
+	if key=="部队列表":
 		page=0
 		panel="部队列表"
 		return
 	if key=="队上一页":squad_page=maxi(0,squad_page-1);return
 	if key=="队下一页":squad_page+=1;return
-	if key.begins_with("解编/") and panel=="部队列表":
+	if key.begins_with("解编/") and panel in ["部队列表","城池"]:
 		var uid=int(key.get_slice("/",1))
 		if uid in sim.armies and sim.armies[uid].side==sim.player and sim.stationed(sim.armies[uid]):
+			if panel=="城池" and (not team_tab or sim.armies[uid].p!=city_id):return
+			if sim.hostile(sim.armies[uid].p):return
+			dismiss_from=panel
 			dismiss_id=uid
 			panel="解散确认"
 		return
-	if panel=="解散确认" and key in ["确认解散","取消解散"]:
+	if panel=="解散确认" and key in ["确认解散","取消解散","关闭"]:
 		if key=="确认解散" and sim.disband(dismiss_id):
 			selected.erase(dismiss_id)
 			if not selected:follow=false
 		dismiss_id=-1
-		panel="部队列表"
+		panel=dismiss_from
+		dismiss_from=""
 		return
 	if key in ["驻队","驻将","俘虏","驻上一页","驻下一页"]:
 		chosen=""
