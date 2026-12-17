@@ -99,6 +99,8 @@ func forecast(e,k):
 	e.plan=k
 	var force=e.force_left*factor(k)
 	if e.has("reserve"):
-		e.chance=100 if e.other==0 else 0 if e.own*10<e.other else clampi(roundi(100*force/maxf(1.,force+e.force_right)),1,99)
+		var total=e.other+(e.reserve if e.get("full_defense",false) else 0)
+		var defense=e.force_right*total/maxi(1,e.other)
+		e.chance=100 if total==0 else 0 if e.own*10<total else clampi(roundi(100*force/maxf(1.,force+defense)),1,99)
 		return
 	e.chance=clampi(roundi(100*force/maxf(1.,force+e.force_right)),6,96)

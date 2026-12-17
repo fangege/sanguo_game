@@ -32,8 +32,9 @@ func leave(g):
 	g.draft=[]
 	uid=-1
 
-func fee(s,a,c):
-	return 0
+func fee(s,a,c,names=[]):
+	if not s.economy.modern or not names:return 0
+	return s.war.equipment(desired(s,a,c,names),a.mix)
 
 func issue(s,names):
 	if not allowed(s,uid) or s.armies[uid].p!=city:return "队伍已离开驻地"
@@ -54,7 +55,7 @@ func issue(s,names):
 	extra=a.men-soldiers-s.economy.free_beds(c)
 	if extra>0:return "驻军容量不足，还差 %d 人"%extra
 	if food<0 or food>a.grain+s.economy.grain[c.side]:return "粮草数量不足"
-	if fee(s,a,c)>s.economy.funds[c.side]:return "换装还差 %d 金"%(fee(s,a,c)-s.economy.funds[c.side])
+	if fee(s,a,c,names)>s.economy.funds[c.side]:return "换装还差 %d 金"%(fee(s,a,c,names)-s.economy.funds[c.side])
 	var picked=desired(s,a,c,names)
 	if s.corps.total(picked)!=soldiers:return "请打开分兵调配，检查各将额度"
 	var conflict=s.corps.issue(s,names,picked,s.corps.stock(s,c,a))
@@ -70,8 +71,8 @@ func commit(s,names):
 	var delta=soldiers-a.men
 	var chosen=desired(s,a,c,names)
 	c.mix=s.corps.add(s.corps.stock(s,c,a),chosen,-1)
+	s.economy.funds[c.side]-=fee(s,a,c,names)
 	a.mix=chosen.duplicate()
-	s.economy.funds[c.side]-=fee(s,a,c)
 	if delta>0:s.economy.take(c,a.kind,delta)
 	else:
 		c.guard-=delta
@@ -191,7 +192,7 @@ func draw(h):
 	if c.leaders.any(func(n):return n in g.draft):tip+=" · 将撤下守将"
 	h.center(830,584,reason if reason else tip,16,h.amber if reason else h.white)
 	var net=s.recruits.preview(s,c,g.draft,a.names,soldiers,a.men)
-	h.center(830,607,"调配后每回合净金 %+d"%net,15,h.coral if net<0 else h.gold)
+	h.center(830,607,"装备 %d 金  调配后每回合净金 %+d"%[fee(s,a,c,g.draft),net],15,h.coral if net<0 else h.gold)
 	h.officer_footer(pages)
 	h.button(180,640,174,"取消","取消调配")
 	h.button(1054,638,200,"确认调配","确认调配",h.red,not reason,42)

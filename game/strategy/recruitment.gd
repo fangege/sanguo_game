@@ -97,6 +97,7 @@ func price(s,n):
 
 func reason(s,c,n):
 	if not c or c.side in s.state.defeated:return "没有可入驻城池"
+	if s.war.current(s,c):return "围城期间无法入驻"
 	if available(s,c.side).get(n,0)<=s.state.day or n not in s.state.ready or n in s.state.fallen:return "该武将已离开"
 	if c.pool.size()>=s.economy.limits(c).staff:return "驻将已满，请换城"
 	if s.economy.funds[c.side]<price(s,n):return "国库金钱不足"
@@ -184,6 +185,9 @@ func plan(s,side):
 		var mix=s.corps.plan(s,c,a,a.names,a.men+add)
 		var delta=s.corps.total(mix)-a.men
 		if delta<=0:continue
+		var fee=s.war.equipment(mix,a.mix)
+		if fee>e.funds[side]:continue
+		e.funds[side]-=fee
 		c.mix=s.corps.add(s.corps.add(s.corps.sync(c),s.corps.sync(a)),mix,-1)
 		c.guard-=delta
 		a.mix=mix
@@ -191,12 +195,12 @@ func plan(s,side):
 		room-=e.wage(delta)
 	if room<e.scale.salary or b.net<e.scale.salary:return maxi(0,room)
 	# Avoid collecting every visitor when posts are already staffed.
-	if not towns.any(func(t):return not t.gov) and (b.count>=towns.size()*2+2 or (b.count>=towns.size()+2 and s.state.day%3!=0)):return room
+	if not towns.any(func(t):return not t.gov) and (b.count>=towns.size()*(3 if cash>20*(b.salary+b.field) else 2)+2 or (b.count>=towns.size()+2 and s.state.day%3!=0)):return room
 	var host=null
 	var pick=""
 	var score=-1.
 	for c in towns:
-		if c.pool.size()>=e.limits(c).staff or c.pool.size()>=3:continue
+		if c.pool.size()>=e.limits(c).staff or c.pool.size()>=4:continue
 		for n in available(s,side):
 			var fee=price(s,n)
 			if cash-fee<maxi(400,b.salary+b.field) or reason(s,c,n):continue
@@ -214,7 +218,8 @@ func preview(s,c,remove,add,men=0,previous=0):
 		if n not in after.pool:after.pool.append(n)
 	e.appoint(s,after)
 	var change=e.ledger(s,after).coin-e.ledger(s,c).coin
-	return balance(s,c.side).net+change-e.wage(men)+e.wage(previous)
+	var cost=ceili(men*.09) if e.modern and not previous else e.wage(men)
+	return balance(s,c.side).net+change-cost+e.wage(previous)
 
 func describe(s):
 	var b=balance(s,s.player)

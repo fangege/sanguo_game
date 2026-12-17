@@ -11,7 +11,15 @@ func draw(h,city):
 		art.icon(h,4,295,671,118)
 		h.title(427,667,c.title,25)
 		h.text(548,675,s.side_name(c.side)+"军    太守 "+(c.gov if c.gov else "空缺"),16,h.amber,231)
-		h.text(427,709,"人口 %d    驻军 %d    城防 %d"%[c.pop,c.guard,c.wall],16)
+		h.text(427,709,"%s  人口 %d  驻军 %d  城防 %d/%d"%[s.war.LABEL[s.war.tier(c)],c.pop,c.guard,c.wall,l.z.wall],15)
+		var attacker=s.war.current(s,c)
+		if attacker:
+			h.text(427,740,"遭围攻   %s  %d 兵   剩 %d 回合"%[attacker.names[0],attacker.men,s.war.remaining(attacker)],16,h.coral)
+			h.gauge(427,777,312,7,attacker.elapsed,attacker.need,h.coral)
+			h.text(780,694,"守城加成 +%d%%"%roundi(s.war.bonus(c)*100),17,h.gold)
+			h.text(780,732,"产出与补兵暂停",16,h.muted)
+			h.text(780,764,"出击自动结算，坚守结束回合",15)
+			return
 		h.text(427,740,"净金 %+d    净粮 %+d"%[l.gold,l.food],16,h.gold)
 		h.text(427,772,"驻将 %d    俘虏 %d    驻队 %d"%[c.pool.size(),c.captives.size(),s.my_units(city).size() if c.side==s.player else s.armies.values().filter(func(a):return a.p==city and s.stationed(a)).size()],15,h.muted)
 		for i in 3:
@@ -52,6 +60,17 @@ func draw(h,city):
 		var y=678+56*(j-1)
 		h.portrait(a.names[j],669,y,46)
 		h.control(Rect2(667,y-2,50,50),"画像/"+a.names[j])
+	if a.has("block"):
+		var c=s.cities[a.block]
+		var grain=s.economy.ration(a,s)
+		var left=s.war.remaining(a)
+		var danger=s.armies.values().any(func(b):return b.side==c.side and (b.get("objective",-1)==a.p or s.point(c.p).distance_to(b.pos)<50))
+		h.text(732,667,"%s  %s  城防 %d/%d   围城 %d/%d"%[c.title,s.war.LABEL[s.war.tier(c)],c.wall,s.economy.limits(c).wall,a.elapsed,a.need],16,h.gold)
+		h.gauge(732,696,325,6,a.elapsed,a.need,h.amber)
+		h.text(732,710,"强攻约 %d%%   准备完成约 %d%%（不计援军）"%[s.war.estimate(s,a,c,true),s.war.estimate(s,a,c,false)],15)
+		h.text(732,739,"每轮 %d 金  %d 粮   可维持 %d 轮"%[ceili(a.men*.18),grain,a.grain/maxi(1,grain)],15,h.coral if a.grain<=grain*left else h.white)
+		h.text(732,769,("附近有敌军   " if danger else "")+"剩 %d 轮   强攻战力 −%d%%"%[left,left*10],15,h.coral if danger else h.amber)
+		return
 	var mix=s.corps.sync(a.duplicate(true))
 	var kinds=[]
 	for i in 7:

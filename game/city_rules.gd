@@ -2,6 +2,8 @@ extends RefCounted
 var sites=JSON.parse_string(FileAccess.get_file_as_string("res://data/cities.json"))
 var scale=JSON.parse_string(FileAccess.get_file_as_string("res://data/city_rules.json"))
 var rules=JSON.parse_string(FileAccess.get_file_as_string("res://data/rules.json"))
+var modern=false
+var war=preload("res://game/strategy/blockade.gd").new()
 var funds={}
 var corps=preload("res://game/corps.gd").new()
 var grain={}
@@ -25,9 +27,12 @@ func perk(c,k):
 func limits(c):
 	var q=scale.levels[c.level-1]
 	var p=sites[c.id]
-	var z={pop=int(corps.db.cities[c.id].population),guard=corps.total(corps.limits(c)),staff=int(q.staff),wall=150}
+	var z={pop=int(corps.db.cities[c.id].population),guard=corps.total(corps.limits(c)),staff=int(q.staff),wall=war.WALL[war.tier(c)] if modern else 150}
 	if c.type!="city":z.staff=3+c.level
 	var rates=p.get("income",[100,200] if c.type=="gate" else [200,400] if c.type=="port" else [q.coin,q.crop])
+	if modern and c.type=="city" and p.has("income"):
+		var standard=scale.levels[c.get("native_level",c.level)-1]
+		rates=[q.coin*rates[0]/float(standard.coin),q.crop*rates[1]/float(standard.crop)]
 	z.coin=roundi(rates[0]*p.trade*.01)
 	z.crop=roundi(rates[1]*p.farm*.01)
 	return z
@@ -36,8 +41,16 @@ func take(c,k,n):
 	c.guard-=n
 	if k in c.gear:c.gear[k]=maxi(0,c.gear[k]-n)
 	# The city retains spare equipment when trained soldiers transfer to another branch.
-func ration(a):return ceili(a.men*scale.fieldFood/1000.)
-func provisions(men):return ceili(men*scale.fieldFood/1000.)*8
+func rate(s,a):
+	if not modern or s.stationed(a):return 60
+	if a.has("block"):return 180
+	var near=home_for(s,a)
+	var dist=s.point(near.p).distance_squared_to(a.pos) if near else INF
+	for c in s.cities.values():
+		if c.side!=a.side and s.point(c.p).distance_squared_to(a.pos)<dist:return 120
+	return 90
+func ration(a,s=null):return ceili(a.men*(rate(s,a) if s else 60)/600.)
+func provisions(men):return ceili(men*scale.fieldFood/1000.)*(28 if modern else 8)
 func wage(men):return ceili(men*scale.fieldPay/1000.)
 func home_for(s,a):
 	var best=null
@@ -48,6 +61,7 @@ func home_for(s,a):
 		if d<dist:best=c;dist=d
 	return best
 func siege(s,c):
+	if modern:return int(war.current(s,c)!=null)
 	var force=0
 	for a in s.armies.values():
 		if a.side==c.side or s.at_peace(a.side,c.side) or a.retreat or a.voyage or a.grain<=0:continue
@@ -65,6 +79,9 @@ func ledger(s,c):
 	var harvest=roundi(z.crop*factor)
 	var coin=roundi(gross*[1.,.7,.2][stage])
 	var crop=roundi(harvest*[1.,.6,.2][stage])
+	if modern and stage:
+		coin=0
+		crop=0
 	var mouths=ceili(c.pop*.002)
 	var army=ceili(c.guard*scale.guardFood*.001*[1.,1.3,1.5][stage])
 	var pay=ceili(c.guard*scale.guardPay*.001)
@@ -76,7 +93,7 @@ func ledger(s,c):
 		if a.p==c.p and s.stationed(a):posted_food+=ration(a)
 		var base=home_for(s,a)
 		if base and base.p==c.p:
-			field+=wage(a.men)
+			field+=ceili(a.men*rate(s,a)*.001)
 			salary+=a.names.size()*int(scale.salary)
 	return {z=z,stage=stage,coin=coin,crop=crop,mouths=mouths,army=army+posted_food,posted_food=posted_food,pay=pay,salary=salary,field=field,gold=coin-pay-salary-field,food=crop-mouths-army-posted_food,pol=pol}
 func income(s,c):
@@ -98,6 +115,10 @@ func politics(s,c):
 func outlook(s,c,l):
 	var rate=1.+l.pol*.002
 	var growth=mini(maxi(0,l.z.pop-c.pop),ceili(l.z.pop*.001*rate))
+	if modern:
+		var fraction=float(c.pop)/l.z.pop
+		var boost=3. if fraction<.3 else 2. if fraction<.5 else 1.5 if fraction<.7 else 1. if fraction<.9 else .5
+		growth=mini(maxi(0,l.z.pop-c.pop),ceili(growth*boost))
 	var refill=roundi(c.pop*.0005*rate)
 	var additions=corps.ZERO.duplicate()
 	var caps=corps.limits(c)
@@ -154,6 +175,7 @@ func settle_payroll(s,balance):
 		corps.sync(a)
 		if s.stationed(a):w.posted+=loss
 		else:w.field+=loss
+	if not s.player:return
 	var own=results[s.player]
 	if own.days:s.bulletin(s.home(),"欠饷",payroll_summary(own))
 
@@ -180,7 +202,13 @@ func collect(s,c,l):
 	c.pop+=forecast.growth
 	c.mix=corps.add(c.mix,forecast.additions)
 	c.guard+=forecast.men
-	if not l.stage:c.wall=mini(l.z.wall,c.wall+4+int(l.pol/25))
+	if modern:
+		war.update(c)
+		if not l.stage:
+			var repair=mini(5,mini(limits(c).wall-c.wall,int(funds[c.side]/10)))
+			c.wall+=repair
+			funds[c.side]-=repair*10
+	elif not l.stage:c.wall=mini(l.z.wall,c.wall+4+int(l.pol/25))
 	if l.shortage:
 		c.spirit=maxi(20,c.spirit-10)
 		c.guard-=ceili(c.guard*.025)
@@ -198,12 +226,12 @@ func line(s,c):
 	var ns=defenders(s,c)
 	var men=mini(c.guard,s.capacity(ns) if ns else 500)
 	var k=s.growth.best(s,ns)
-	var force=s.power(ns,men,c.spirit)*corps.weight(c,self,"power")*(1.+c.wall*.004)*(1.+perk(c,"城防")*.01)
+	var force=s.power(ns,men,c.spirit)*corps.weight(c,self,"power")*((1.+war.bonus(c)) if modern else (1.+c.wall*.004)*(1.+perk(c,"城防")*.01))
 	return {names=ns,men=men,plan=k,power=force}
 func army_force(s,a,c=null):
 	var factor=corps.weight(a,self,"power") if a.has("mix") else scale.units[a.kind].power
 	if c and c.type=="port" and a.kind=="水军":factor=1.2
-	return s.power(a.names,a.men,a.morale)*factor
+	return s.power(a.names,a.men,a.morale)*factor*(1.-.1*a.get("rush",0) if c else 1.)
 func odds(force,defense,attackers,defending):
 	if defending==0:return 100
 	if attackers*10<defending:return 0
@@ -237,14 +265,14 @@ func assault(s,c,a,plan,manual={}):
 		else:
 			var strike=army_force(s,a,c)*s.growth.factor(plan)
 			var chance=odds(strike,d.power*s.growth.factor(d.plan),a.men,d.men)
-			win=s.rng.randi_range(1,100)<=chance
+			win=chance>=80 or s.rng.randi_range(1,100)<=chance
 			var tiny=chance==0
 			var loss=mini(a.men-1,ceili(d.men*s.rng.randf_range(.15,.31))) if win else ceili(a.men*s.rng.randf_range(.4,.75))
 			harm=d.men if win else 0 if tiny else mini(d.men-1,ceili(a.men*s.rng.randf_range(.12,.26)*s.growth.loss(d.plan)))
-			a.men-=ceili(loss*s.growth.loss(plan))
+			a.men-=mini(a.men-int(win),ceili(loss*s.growth.loss(plan)))
 		c.guard-=harm
 		if harm>0:
-			c.wall=maxi(0,c.wall-mini(35,ceili(60.*harm/maxi(1,limits(c).guard))))
+			if not modern:c.wall=maxi(0,c.wall-mini(35,ceili(60.*harm/maxi(1,limits(c).guard))))
 			for n in d.names:s.heroes[n].energy=maxi(mini(10,s.heroes[n].energy),s.heroes[n].energy-12)
 		rounds+=1
 		notes.append("%d轮  守军 %d  损 %d"%[rounds,d.men,harm])
@@ -266,4 +294,10 @@ func assault(s,c,a,plan,manual={}):
 	if won:
 		c.leaders=[]
 		c.spirit=70
-	return {win=won,own=total,other=before,lost=total-a.men,kill=before-c.guard,foes=names,waves=rounds,wall_loss=wall-c.wall,detail="  /  ".join(notes),reserve=before-first.men}
+	var impact=""
+	if modern and before:
+		var deaths=total-a.men+before-c.guard
+		for row in manual.get("aids",[]):deaths+=row.get("loss",0)
+		impact=war.damage(s,c,a,won,deaths)
+	a.erase("rush")
+	return {impact=impact,win=won,own=total,other=before,lost=total-a.men,kill=before-c.guard,foes=names,waves=rounds,wall_loss=wall-c.wall,detail="  /  ".join(notes),reserve=before-first.men}

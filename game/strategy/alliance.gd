@@ -35,6 +35,8 @@ func valid(state,starts):
 # Derived wars never manufacture battle reports, losses or a right to demand gold.
 func war(s,x,y):
 	if not x or not y or x==y or s.at_peace(x,y):return false
+	for a in s.armies.values():
+		if a.has("block") and a.side in [x,y] and s.cities[a.block].side in [x,y]:return true
 	var records=s.state.get("fronts",{})
 	if not records:return false
 	if s.peace.key(x,y) in records:return true

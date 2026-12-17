@@ -29,7 +29,7 @@ func flow(s):
 	var key=[s.revision,s.state.day,s.player,s.economy.funds[s.player],s.economy.grain[s.player]]
 	for c in s.cities.values():
 		if c.side==s.player:key.append([c.p,c.pool.size(),c.gov,c.guard,c.pop,s.economy.politics(s,c)])
-	for a in s.armies.values():key.append([a.id,a.p,a.men,a.camp,a.port,a.retreat])
+	for a in s.armies.values():key.append([a.id,a.p,a.men,a.camp,a.port,a.retreat,a.get("block",-1),s.stationed(a)])
 	if key==stamp:return
 	stamp=key
 	net=[0,0]
@@ -218,6 +218,16 @@ func action(g,k):
 		g.panel=k
 		return true
 	if g.panel or s.event or s.state.ends or g.turns.active:return false
+	if k in ["强攻","解围撤军","继续围城"]:
+		var unit=s.armies.get(g.selected[0]) if g.selected else null
+		if unit and unit.side==s.player and unit.has("block"):
+			if k=="强攻":s.war.launch(s,unit)
+			elif k=="解围撤军":s.war.cancel(s,unit)
+			else:g.turns.start(g)
+		return true
+	if k=="出城迎敌" and city in s.cities and s.cities[city].side==s.player:
+		s.war.sortie(s,s.cities[city])
+		return true
 	if k.begins_with("栏目/"):
 		var name=k.get_slice("/",1)
 		opened="" if name==opened else name

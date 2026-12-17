@@ -85,7 +85,7 @@ func waves(s,city,army,plan):
 		lines.append({men=d.men,names=d.names,attack=attack,defense=d.power*s.growth.factor(d.plan),
 			loss=s.growth.loss(plan),resist=s.growth.loss(d.plan)})
 		c.guard-=d.men
-		c.wall=maxi(0,c.wall-mini(35,ceili(60.*d.men/maxi(1,s.economy.limits(c).guard))))
+		if not s.economy.modern:c.wall=maxi(0,c.wall-mini(35,ceili(60.*d.men/maxi(1,s.economy.limits(c).guard))))
 		for n in d.names:
 			if n in c.pool:c.pool.erase(n);removed.append(n)
 		if s.economy.defenders(s,c).is_empty():

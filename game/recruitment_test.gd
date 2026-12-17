@@ -75,7 +75,9 @@ func check(g):
 		if t.side==s.player:t.side="wei"
 	army.men=10000
 	army.names=[lord,"卑衍","杨祚"]
-	army.pos=s.point(ordinary[0].p)
+	army.p=ordinary[0].p
+	army.station=army.p
+	army.pos=s.point(army.p)
 	var names=s.state.ready.slice(0,7)
 	for i in 2:
 		var town=ordinary[i]

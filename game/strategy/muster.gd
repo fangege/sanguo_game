@@ -77,7 +77,7 @@ func prepare(s,e,manual):
 		if r.town:o.guard-=r.loss
 		else:
 			o.men-=r.loss
-			if o.side==s.player:s.stop(o)
+			if o.side==s.player and not o.has("block"):s.stop(o)
 			else:o.rest=2.
 			o.pos=s.point(o.p)
 			o.morale=clampi(o.morale+(4 if won else -17),10,100)
@@ -95,7 +95,7 @@ func bots(s,a,b,p):
 	var d=s.economy.line(s,b) if town else {}
 	var ns=d.names if town else b.names
 	var plan=s.growth.best(s,ns)
-	var e={bots=true,kind="提示",p=p,id=a.id,f=-1 if town else b.id,own=a.men,other=d.men if town else b.men,plan=s.growth.best(s,a.names),force_left=s.economy.army_force(s,a),force_right=(d.power if town else s.economy.army_force(s,b))*s.growth.factor(plan)}
+	var e={bots=true,kind="提示",p=p,id=a.id,f=-1 if town else b.id,own=a.men,other=d.men if town else b.men,plan=s.growth.best(s,a.names),force_left=s.economy.army_force(s,a,b if town else null),force_right=(d.power if town else s.economy.army_force(s,b))*s.growth.factor(plan)}
 	if town:e.reserve=b.guard-d.men
 	scan(s,e)
 	if not e.aids.any(func(r):return r.on):return prepare(s,e,{})

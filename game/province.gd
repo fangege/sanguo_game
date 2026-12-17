@@ -20,6 +20,10 @@ func init(s):
 		setup(c)
 		var cap=limits(c).pop
 		c.pop=mini(cap,maxi(ceili(c.guard/.06),roundi(cap*.68)))
+		if modern:
+			c.native_level=c.level
+			war.update(c,true)
+			c.wall=limits(c).wall
 		c.guard=mini(c.guard,limits(c).guard)
 		corps.sync(c)
 		appoint(s,c)
@@ -36,6 +40,11 @@ func nearest(s,p):
 			d=r
 	return best
 func restore(s):
+	modern=s.eras.year_of(s.state)!="legacy"
+	for c in s.cities.values():
+		if modern and not c.has("native_level"):
+			c.native_level=c.level
+			war.update(c,true)
 	funds=s.state.funds
 	if not s.state.has("grain"):
 		s.state.grain={}

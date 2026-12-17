@@ -41,6 +41,7 @@ var economy=preload("res://game/province.gd").new()
 var encounter=preload("res://game/strategy/encounter.gd").new()
 var muster=preload("res://game/strategy/muster.gd").new()
 var corps=economy.corps
+var war=economy.war
 func idx(a): return int(a[1])*w+int(a[0])
 func point(i): return Vector2((i%w+0.5*(int(i/w)%2))*STEP,int(i/w)*DZ)
 func nearest(p):
@@ -93,8 +94,9 @@ func _init():
 		graph.connect_points(x,y)
 		graph.weights[x][y]=4.0
 		graph.weights[y][x]=4.0
-func reset(side="wei",year="legacy"):
+func reset(side="wei",year="legacy",observe=false):
 	cfg=eras.campaigns[year]
+	economy.modern=year!="legacy"
 	encounter.cancel()
 	player=side
 	rng.randomize()
@@ -121,13 +123,14 @@ func reset(side="wei",year="legacy"):
 		for group in start.troops:
 			var front=cities[by_id[group.get("base",start.capital)]]
 			for name in group.names:officer(name)
-			if faction==player:
+			if faction==player and not observe:
 				spawn(front.p,group.names.duplicate(),int(group.men),player,group.kind,economy.provisions(group.men))
 			else:
 				front.pool.append_array(group.names)
 				front.guard+=int(group.men*.24)
 	for name in state.ready:officer(name)
 	economy.init(self)
+
 	# Optional records (payroll, reports, etc.) appear as the campaign progresses.
 	save_types.clear()
 	for k in state:
@@ -143,6 +146,7 @@ func reset(side="wei",year="legacy"):
 	revision+=1
 	msg("空格切换待命队伍    ·    右键立即行军    ·    回车结束回合")
 func home():
+	if player=="":return cities.keys()[0]
 	var p=by_id[cfg.starts[player].capital]
 	if cities[p].side==player:return p
 	for c in cities.values():
@@ -164,6 +168,9 @@ func outcomes():
 				armies.erase(uid)
 		recruits.available(self,faction).clear()
 		msg(side_name(faction)+"势力已失去全部据点")
+	if player=="":
+		if state.defeated.size()==cfg.starts.size()-1:state.ends="统一"
+		return
 	if player in state.defeated:state.ends="山河易主 · 败北"
 	elif total(player)==cities.size():state.ends=side_name(player)+" · 天下一统"
 	elif not armies.values().any(func(x):return x.side==player) and not cities.values().any(func(c):return c.side==player and (c.pool or c.captives or state.ready)):state.ends="军势已尽"
@@ -260,6 +267,7 @@ func disband(uid):
 	return true
 
 func stop(a):
+	war.clear(self,a)
 	a.path=[]
 	a.queue=[]
 	a.target=-1
@@ -268,6 +276,7 @@ func stop(a):
 	a.mode="驻城" if a.camp else "待命"
 func command(a,p,append=false,mode="行军",target=-1):
 	if not event.is_empty() or a.side!=player or a.retreat or a.voyage:return false
+	if a.has("block") and (a.port>=0 or p==a.block):return p==a.block
 	if (protected_at(a.side,p) and not (p in state.fords and borrowed(a.side,p))) or (target in armies and at_peace(a.side,armies[target].side)):
 		msg("盟城仅可借道，不能驻扎" if borrowed(a.side,p) else "和约有效，不能进攻或借道")
 		return false
@@ -302,6 +311,7 @@ func command(a,p,append=false,mode="行军",target=-1):
 	elif points(a)==0:msg("移动力已用完，已安排下回合续行")
 	return true
 func arrive(a):
+	if a.has("block"):return
 	if not a.queue and a.mode not in ["跟随","合并"] and a.side==player:
 		bulletin(a.p,"抵达",a.names[0]+"部抵达"+(cities[a.p].title if a.p in cities else "指定位置"),a.id)
 	if a.mode=="入城" and not a.queue and cities.has(a.p) and cities[a.p].side==a.side and not hostile(a.p):
@@ -342,6 +352,7 @@ func spend(a):
 		heroes[n].mp=left
 func moving(a):
 	if a.side!=player or points(a)<=0:return false
+	if a.has("block"):return false
 	if a.path or a.voyage:return true
 	if not armies.has(a.target):return false
 	var target=armies[a.target]
@@ -350,6 +361,8 @@ func marching():
 	return armies.values().any(moving)
 func run(dt,phase="all"):
 	if not event.is_empty() or state.ends!="":return
+	war.process_ready(self)
+	if event:return
 	var initial_day=state.day
 	var expiring=[]
 	if phase!="player":
@@ -369,6 +382,7 @@ func run(dt,phase="all"):
 			continue
 		if phase=="ai":continue
 		if phase=="player" and points(a)<=0:continue
+		if a.has("block"):continue
 		if a.voyage:
 			if phase=="player":spend(a)
 			var pier=a.voyage.front()
@@ -397,7 +411,7 @@ func run(dt,phase="all"):
 						stop(a)
 					elif hostile(pier):
 						contact(a,pier)
-						event.landing=true
+						if event:event.landing=true
 					else:
 						a.p=pier
 						var onward=a.get("local_ferry",false)
@@ -470,6 +484,7 @@ func run(dt,phase="all"):
 		var candidates=links[n].duplicate()
 		if not a.path.is_empty() and a.path.front() in links[n] and hostile(a.path.front()):candidates.push_front(a.path.front())
 		for q in candidates:
+			if economy.modern and q in cities and enemy(q)<0 and (not a.path or q!=a.path.front()):continue
 			if q in state.fords and enemy(q)<0 and (not a.path or q!=a.path.front()):continue
 			var other_id=enemy(q)
 			var opponent=armies[other_id].side if other_id>=0 else river.owner(self,q)
@@ -477,7 +492,7 @@ func run(dt,phase="all"):
 			if hostile(q) and (q not in links[old] or a.path.is_empty() or q==a.path.front()):
 				contact(a,q)
 				break
-		if event.is_empty() and a.path.is_empty():arrive(a)
+		if event.is_empty() and a.path.is_empty() and not a.has("block"):arrive(a)
 func daily_income(c):
 	return economy.income(self,c)
 func recover_in_city(c,u):
@@ -511,8 +526,13 @@ func daily():
 	bulletin(home(),"内政","全国净收 %+d 金 %+d 粮 · 预备兵补充 %d 人"%[net_gold,net_food,added])
 	recruits.refresh(self)
 	alliance.daily(self)
-	regent.plan(self)
-	feed_armies()
+	if economy.modern:
+		feed_armies()
+		war.tick(self)
+		regent.plan(self)
+	else:
+		regent.plan(self)
+		feed_armies()
 
 func grain_base(a):
 	return maxi(1,economy.provisions(a.men))
@@ -521,10 +541,10 @@ func supply_alarm(a):
 	if stationed(a):
 		var c=cities[a.p]
 		return economy.grain[c.side]<=0
-	return a.grain<=economy.ration(a)*2 or (a.grain-economy.ration(a))*5<grain_base(a)
+	return a.grain<=economy.ration(a,self)*2 or (a.grain-economy.ration(a,self))*5<grain_base(a)
 func supply_hint(a):
 	var base=grain_base(a)
-	var cost=economy.ration(a)
+	var cost=economy.ration(a,self)
 	var days=a.get("empty_days",0)
 	var alert=" · 断粮 %d/3"%days if days else ""
 	if days==2:alert+="，本轮仍为零将解散"
@@ -537,7 +557,10 @@ func feed_armies():
 	# Stationed rations have already been deducted by the local city ledger.
 	for a in armies.values():
 		var inside=stationed(a)
-		if not inside:a.grain=maxi(0,a.grain-economy.ration(a))
+		if not inside:
+			var carried=a.grain
+			a.grain=maxi(0,a.grain-economy.ration(a,self))
+			if carried and not a.grain:state.dry=state.get("dry",0)+1
 		var empty=(economy.grain[a.side] if inside else a.grain)==0
 		a.empty_days=a.get("empty_days",0)+1 if empty else 0
 		var hungry=empty if inside else a.grain*5<grain_base(a)
@@ -632,6 +655,9 @@ func manage(c,act,prisoner=""):
 		_:
 			return false
 func dispatch(c,group,count,kind,chosen=[]):
+	if war.current(self,c):
+		msg("围城中请使用出城迎战")
+		return -1
 	if c.side!=player or group.is_empty() or group.size()>3 or count<100 or count>c.guard:
 		msg("请选一至三将，确认兵力不超过驻军")
 		return -1
@@ -651,7 +677,7 @@ func dispatch(c,group,count,kind,chosen=[]):
 	if mix.size()!=7 or corps.total(mix)!=count or corps.issue(self,group,mix,corps.sync(c)):
 		msg("兵种额度不足，请打开分兵调配")
 		return -1
-	if not kind in economy.scale.units or not pay(c,0,grain):return -1
+	if not kind in economy.scale.units or not pay(c,war.equipment(mix) if economy.modern else 0,grain):return -1
 	c.mix=corps.add(c.mix,mix,-1)
 	economy.take(c,kind,count)
 	for n in group:
@@ -668,13 +694,16 @@ func power(names,men,morale):
 		var u=heroes[n]
 		bonus+=(u.war+u.lead+u.wit)*.00085*(.55+u.energy*.0045)*(.5 if u.injury else 1.0)
 	return men*(1+bonus)*(.55+morale*.005)
-func contact(a,p,foe_id=-1):
+func contact(a,p,foe_id=-1,prepared=false):
 	var f=enemy(p) if foe_id<0 else foe_id
 	if protected_at(a.side,p) or (f in armies and at_peace(a.side,armies[f].side)):return
 	if f<0 and p in state.fords:
 		river.contest(self,a,p)
 		return
 	var foe=armies[f] if f>=0 else cities[p]
+	if economy.modern and f<0 and foe.guard>0 and not prepared:
+		war.start(self,a,foe,a.port>=0)
+		return
 	var line=economy.line(self,foe) if f<0 else {}
 	var ns=foe.names if f>=0 else line.names
 	var men=foe.men if f>=0 else line.men
@@ -684,13 +713,17 @@ func contact(a,p,foe_id=-1):
 	event={kind="提示",id=a.id,p=p,f=f,left=a.names.duplicate(),right=ns.duplicate(),title=ns[0]+"军" if f>=0 else foe.title,own=a.men,other=men,force_left=own,force_right=other*growth.factor(defense),enemy_plan=defense,rank=growth.rank(self,a.names)}
 	if f<0:
 		event.reserve=foe.guard-men
+		event.full_defense=economy.modern
 		event.bench=foe.pool.filter(func(n):return n not in ns)
 	growth.forecast(event,growth.best(self,a.names))
-	stop(a)
+	if f>=0 and a.has("block"):event.hold_block=true
+	else:stop(a)
 func retreat():
 	encounter.cancel()
 	if event.get("kind")!="提示" or event.get("protect",false):return
 	var a=armies[event.id]
+	a.erase("rush")
+	war.clear(self,a)
 	if event.get("landing",false):
 		a.erase("local_ferry")
 		var course=a.outbound.duplicate()
@@ -789,6 +822,7 @@ func chronicle(e,side,other_side):
 		e.totals.append(counts)
 	var loc=cities[e.p].title if e.p in cities else state.fords[e.p].title if e.p in state.fords else "野战"
 	e.note="%s · %s胜   %s损%d  %s损%d"%[loc,e.sides[0 if e.win else 1],e.sides[0],e.lost,e.sides[1],e.kill]
+	if e.get("impact",""):e.note+="  "+e.impact
 	bulletin(e.p,"战报",e.note,e.get("id",-1))
 	state.bulletins[0].report=e.duplicate(true)
 
@@ -853,7 +887,8 @@ func settle_battle(manual):
 	else:growth.reconcile(self,b)
 	finish_battle(e,a,win)
 func finish_battle(e,a,win):
-	if win and stationed(a) and e.f>=0:
+	if e.get("hold_block",false) and (not win or (a.has("block") and a.men<war.minimum(cities[a.block]))):war.clear(self,a)
+	if win and (stationed(a) or e.get("hold_block",false)) and e.f>=0:
 		# A defending formation holds its city instead of pursuing a defeated attacker.
 		a.pos=point(a.p)
 	elif win and not occupied(a,e.p):
@@ -882,7 +917,10 @@ func finish_battle(e,a,win):
 			armies.erase(a.id)
 	e.win=win
 	if armies.has(a.id):corps.sync(a)
-	if e.f>=0 and armies.has(e.f):corps.sync(armies[e.f])
+	if e.f>=0 and armies.has(e.f):
+		var enemy_army=armies[e.f]
+		corps.sync(enemy_army)
+		if enemy_army.has("block") and enemy_army.men<war.minimum(cities[enemy_army.block]):war.cancel(self,enemy_army)
 	if e.f==-1:corps.sync(cities[e.p])
 	chronicle(e,player,e.opponent)
 	msg(("攻克" if win else "失利于")+e.title)
@@ -913,6 +951,12 @@ func travel(selection,p,append=false,mode="行军",target=-1):
 	if not selection:
 		msg("请先左键选择我军")
 		return false
+	if p in cities and target<0 and (cities[p].side==player or alliance.linked(self,player,cities[p].side)):
+		var foe=war.current(self,cities[p])
+		if foe and (cities[p].side==player or peace.fighting(self,player,foe.side)):
+			target=foe.id
+			p=foe.p
+			mode="解围"
 	if p in cities and cities[p].side==player and mode=="行军" and target<0:mode="入城"
 	if not append and target<0 and p in cities and cities[p].type=="port":
 		for uid in selection.duplicate():
@@ -926,6 +970,7 @@ func travel(selection,p,append=false,mode="行军",target=-1):
 	return issued
 func port_action(c,key,selection,dest=-1):
 	if c.type!="port" or c.side!=player:return false
+	if war.current(self,c):msg("港口被围，须先解围");return false
 	if key=="造船":
 		if not pay(c,economy.ship(c)):return false
 		c.ships+=1
@@ -993,6 +1038,9 @@ func read_campaign(path):
 	if not alliance.valid(s,starts) or not peace.valid_fronts(s,starts):return {}
 	if not s.has("seed_state") or s.cities.size()!=cities.size():return {}
 	for a in s.armies.values():
+		if a is Dictionary and a.has("block"):
+			if not a.has_all(["need","elapsed","landing_siege"]) or a.block not in s.cities or not s.cities[a.block] is Dictionary or s.cities[a.block].get("besieger")!=a.get("id"):return {}
+			if typeof(a.need)!=TYPE_INT or typeof(a.elapsed)!=TYPE_INT or a.need<1 or a.need>5 or a.elapsed<0 or a.elapsed>a.need:return {}
 		if not a is Dictionary or not a.has_all(["p","id","names","pos","path","queue","mode","men"]):return {}
 		if a.get("side") not in starts:return {}
 		if a.names.size()<1 or a.names.size()>3 or a.p<0 or a.p>=cells.size():return {}

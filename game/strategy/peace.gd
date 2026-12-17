@@ -39,6 +39,9 @@ func valid_fronts(state,starts):
 
 # Check the actual route, including blocked terrain, occupied cells and ferries.
 func reach(s,x,y,demand):
+	if not demand:
+		for unit in s.armies.values():
+			if unit.has("block") and unit.side==x and s.cities[unit.block].side==y:return true
 	var targets=[]
 	for site in s.cities.values():
 		if site.side==y:targets.append(site.p)
@@ -163,6 +166,7 @@ func propose(s,side,gold):
 	return line
 
 func conflicts(s,a):
+	if a.has("block") and s.at_peace(a.side,s.cities[a.block].side):return true
 	if a.target in s.armies and s.at_peace(a.side,s.armies[a.target].side):return true
 	if s.protected_at(a.side,a.get("objective",-1)):return true
 	for p in a.path+a.voyage:
@@ -172,6 +176,7 @@ func conflicts(s,a):
 	return false
 
 func cancel(s,a):
+	s.war.clear(s,a)
 	if a.side!=s.player and s.total(a.side):
 		s.regent.resettle(s,a.side,a.names,a.men,a.grain,a.p,s.corps.sync(a))
 		s.armies.erase(a.id)

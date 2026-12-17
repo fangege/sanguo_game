@@ -14,7 +14,7 @@ var cursor=-1
 var summary=""
 var start_count=0
 func pending(s):
-	return s.armies.values().filter(func(a):return a.side==s.player and s.points(a)>0 and not a.path and not a.voyage and not a.camp and not a.retreat and a.target<0)
+	return s.armies.values().filter(func(a):return a.side==s.player and s.points(a)>0 and not a.path and not a.voyage and not a.camp and not a.has("block") and not a.retreat and a.target<0)
 var threat_key=[]
 var threat_cities=[]
 func threats(s):

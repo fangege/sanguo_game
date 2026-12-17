@@ -114,14 +114,20 @@ func check(g):
 		if i<9:s.daily()
 		else:
 			var dest=s.home()
-			var unit=s.armies[s.spawn(s.links[dest][0],[s.cities[p].gov],2000,"shu","普通步兵",200)]
+			for troop in s.my_units():
+				troop.p=origin
+				troop.pos=s.point(origin)
+			s.cities[dest].guard=3000
+			var unit=s.armies[s.spawn(s.links[dest][0],[s.cities[p].gov],10000,"shu","普通步兵",40000)]
 			unit.path=[dest]
 			unit.objective=dest
 			s.state.clock=s.cfg.initial.daySeconds-.001
 			s.run(.002,"ai")
 			assert(not s.event and s.peace.restriction(s,"shu",-100))
 			s.run(.002,"ai")
-			assert(s.event)
+			assert(unit.get("block",-1)==dest and not s.event)
+			s.war.launch(s,unit)
+			assert(s.event.get("protect",false))
 			s.event={}
 	ai.active=active
 	assert(s.hostile(p) and not s.at_peace("shu","wei"))

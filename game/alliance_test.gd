@@ -52,7 +52,11 @@ func check(g):
 	a.p=s.links[enemy].filter(func(i):return s.legal(i) and i not in s.cities)[0]
 	a.pos=s.point(a.p)
 	var uid=s.spawn(a.p,[c.pool.pop_back()],700,"wu","普通步兵",200)
+	s.cities[enemy].guard=2000
 	s.contact(a,enemy)
+	assert(a.has("block") and not s.event)
+	s.war.launch(s,a)
+	assert(s.event.kind=="提示")
 	s.muster.scan(s,s.event)
 	assert(s.event.aids.any(func(r):return r.allied and r.on and r.key==uid))
 	s.event={}

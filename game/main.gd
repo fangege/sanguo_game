@@ -638,6 +638,7 @@ func action(key):
 				if sim.event.kind=="战报":
 					if not sim.event.get("replay",false):turns.remember(sim)
 					sim.event={}
+					sim.war.process_ready(sim)
 					if sim.state.ends:turns.active=false
 		return
 	if transfer.action(self,key):return
@@ -645,6 +646,9 @@ func action(key):
 	var c=sim.cities.get(city_id)
 	if c and c.side==sim.player:
 		match key:
+			"守军出击":
+				sim.war.sortie(sim,c)
+				return
 			"守将":
 				if chosen in c.leaders:c.leaders.erase(chosen)
 				elif chosen in c.pool and not sim.heroes[chosen].injury and c.leaders.size()<3:c.leaders.append(chosen)

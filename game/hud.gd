@@ -276,7 +276,13 @@ func tags():
 		if s.stationed(a):posted[a.p]=posted.get(a.p,0)+1
 	for c in s.cities.values():
 		var suffix=" · %d队"%posted[c.p] if c.p in posted else ""
-		tag(g.city_xy(c),c.title+suffix,team(c.side),10000+c.p,c.side)
+		var siege=s.war.current(s,c)
+		if siege:suffix=" 围 %d/%d"%[siege.elapsed,siege.need]
+		var id=10000+c.p
+		tag(g.city_xy(c),c.title+suffix,team(c.side),id,c.side)
+		if siege and id in g.labels:
+			var rect=g.labels[id]
+			gauge(rect.position.x+6,rect.end.y-4,rect.size.x-12,4,siege.elapsed,siege.need,coral)
 	if g.distance<95:
 		for i in s.state.buildings:
 			var pos=g.screen(g.world.place(i)+Vector3.UP*2)
@@ -410,7 +416,7 @@ func troop_bar(x,y,w,value,cap,low,high):
 func city():
 	var c=s.cities[g.city_id]
 	var own=c.side==s.player
-	var type_name="港口" if c.type=="port" else "关隘" if c.type=="gate" else ["","村落","县城","郡城","大城","都城"][c.level]
+	var type_name="港口" if c.type=="port" else "关隘" if c.type=="gate" else ["","小城","县城","郡城","大城","都城"][c.level]
 	window(c.title+" · "+s.side_name(c.side)+"军 "+type_name,112)
 	var ec=s.economy
 	var z=ec.limits(c)
@@ -443,13 +449,14 @@ func city():
 	var l=ec.ledger(s,c)
 	var forecast=ec.forecast(s,c)
 	var d=s.corps.db.cities[c.id]
-	var lines=["太守 %s  +%.1f%%"%[c.gov,l.pol*.1] if c.gov else "无太守 · 自然发展","人口 %d  +%d"%[c.pop,forecast.growth],"净金 %+d   净粮 %+d"%[l.gold,l.food],"城防 %d   驻军 %d"%[c.wall,c.guard],"特产等级（最高五星）","战马 %d   铁矿 %d   木材 %d"%[d.horses,d.iron,d.wood],forecast.reason if forecast.reason else "各兵种每轮 +%d"%forecast.rate]
+	var lines=["太守 %s  +%.1f%%"%[c.gov,l.pol*.1] if c.gov else "无太守 · 自然发展","人口 %d  +%d"%[c.pop,forecast.growth],"净金 %+d   净粮 %+d"%[l.gold,l.food],"城防 %d/%d  驻军 %d"%[c.wall,l.z.wall,c.guard],"特产等级（最高五星）","战马 %d   铁矿 %d   木材 %d"%[d.horses,d.iron,d.wood],forecast.reason if forecast.reason else "各兵种每轮 +%d"%forecast.rate]
 	for i in lines.size():center(279,208+i*30,lines[i],15,gold if i in [0,5,6] else white)
 	explain(Rect2(178,202,202,90),"政治每点增加 0.1%% 产出、0.2%% 人口增长与补兵。产金 %d 支出 %d，产粮 %d 消耗 %d"%[l.coin,l.coin-l.gold,l.crop,l.crop-l.food])
 	explain(Rect2(178,326,202,94),"特产只影响上限。战马对应轻骑，铁矿对应盾兵，重骑取两者较低值，木材对应投石兵")
 	var front=ec.line(s,c)
-	var status="首阵 %d   预备 %d"%[front.men,c.guard-front.men]
-	if ec.siege(s,c):status+="   ·   遭围城"
+	var status="Lv.%d %s  首阵 %d  预备 %d"%[c.level,s.war.LABEL[s.war.tier(c)],front.men,c.guard-front.men]
+	if s.war.current(s,c):status="遭围城 · 还需 %d 回合"%s.war.remaining(s.war.current(s,c))
+	elif ec.siege(s,c):status+="   ·   遭围城"
 	text(181,637,status,14,gold,198 if own and g.chosen in c.pool else 328)
 	explain(Rect2(181,637,328,32),status)
 	if own:
@@ -482,9 +489,10 @@ func city():
 		center(x,559,"+%d"%forecast.additions[i] if forecast.additions[i] else "已满" if caps[i] and stock[i]>=caps[i] else "—",13,jade)
 	if own:
 		button(398,582,210,"任命太守","任命",pale,g.chosen in c.pool and not s.heroes[g.chosen].injury,39)
-		button(615,582,210,"征召武将 %d"%s.recruits.available(s,s.player).size(),"招募",jade,true,39)
+		button(615,582,210,"征召武将 %d"%s.recruits.available(s,s.player).size(),"招募",jade,not s.war.current(s,c),39)
 		button(832,582,210,"劝降 · 200金","劝降",pale,g.chosen in c.captives and s.heroes[g.chosen].get("appeal_day",-1)!=s.state.day,39)
-		button(1049,582,210,"编队出征","出征",red,true,39)
+		if s.war.current(s,c):button(1049,582,210,"出城迎战 · 自动","守军出击",red,c.get("sortie_day",-1)!=s.state.day,39)
+		else:button(1049,582,210,"编队出征","出征",red,true,39)
 	else:center(824,589,"选择我方部队后，右键此城发起进攻。",18)
 	officer_footer(pages,g.pool_page,"驻")
 	if s.timer>0 and s.note:box(380,706,680,40);center(720,714,s.note,16,gold)
@@ -507,7 +515,8 @@ func dispatch():
 	var cap=g.draft_limit()
 	var limit=mini(cap,c.guard)
 	var food=s.economy.provisions(g.troops)
-	var fee=0
+	var manual=g.layout.saved and s.corps.total(g.layout.saved)==g.troops
+	var fee=s.war.equipment(g.layout.saved if manual else s.corps.plan(s,c,null,g.draft,g.troops)) if g.draft and s.economy.modern else 0
 	var issue=""
 	if not g.draft:issue="请先选择武将"
 	elif c.guard<100:issue="驻军不足 100 人"
@@ -523,7 +532,8 @@ func dispatch():
 	button(178,535,202,"全部   %d 兵"%limit,"全军",pale,limit>=100)
 	var projected=s.recruits.preview(s,c,g.draft,[],g.troops)
 	text(180,580,"粮 %d   净金 %+d"%[food,projected],15,coral if projected<0 else muted)
-	text(180,603,"自选配兵" if g.layout.saved and s.corps.total(g.layout.saved)==g.troops else "按实际兵源自动配兵",14,amber)
+	text(180,603,"装备 %d 金 · "%fee+("自选配兵" if manual else "自动配兵"),14,amber)
+	explain(Rect2(178,575,205,54),"每千人装备费 · 民兵100 盾250 枪200 弓300 轻骑400 重骑600 投石800。投石占5%、10%、20%分别少等1、2、3轮")
 	if issue:center(1098,649,issue,16,gold)
 	else:button(1023,640,237,"确认出征","确认出征",red)
 func meet():
@@ -575,6 +585,9 @@ func meet():
 			center(279,y+46,"兵力  %d"%total,17)
 			center(279,y+79,"%d 名武将"%(e.left.size() if i==0 else e.right.size()),16,muted)
 	if result:
+		if e.get("impact",""):
+			box(390,700,660,42)
+			center(720,710,e.impact,16,gold)
 		center(279,530,e.get("manual",{}).get("reason","兵损含伤亡与溃散"),15,muted)
 		if e.has("waves"):
 			center(279,561,"%d 轮 · 城防 −%d"%[e.waves,e.wall_loss],16,gold)
