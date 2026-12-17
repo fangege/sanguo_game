@@ -12,7 +12,7 @@ func check(g):
 				assert(not s.at_peace(nation,other) and before==s.economy.funds)
 	g.begin("wei","228")
 	await draw(g)
-	click(g,Vector2(1020,28))
+	hit_button(g,"栏目/外交");await draw(g);hit_button(g,"执行/外交")
 	assert(g.panel=="外交")
 	await draw(g)
 	g.action("议和/shu")

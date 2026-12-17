@@ -304,7 +304,7 @@ func run(g):
 			assert(slot not in slots and int(slot[1])<(4 if slot[0]==3 else 36))
 			slots.append(slot)
 		assert(slots.size()==110)
-		click(g,Vector2(368,730))
+		hit_button(g,"画像/"+s.armies[0].names[1])
 		await draw(g)
 		assert(g.panel=="武将" and g.hero==s.armies[0].names[1])
 		click(g,Vector2(610,252))
@@ -705,3 +705,8 @@ func growth_checks(g):
 	assert(s.armies[0].men==12300 and s.cities[front].guard==before+2700)
 	assert(s.heroes["孙策"].level==1 and s.heroes["孙策"].max_energy==100)
 	print("PASS growth 110 profiles, additive capacity, level cap, loadout, defense, tactics, veteran save and legacy transfer")
+
+func hit_button(g,action,button=MOUSE_BUTTON_LEFT):
+	var found=g.hud.buttons.filter(func(b):return b[1]==action)
+	assert(found.size()==1,action)
+	if found:click(g,found[0][0].get_center(),button)

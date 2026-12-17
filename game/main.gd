@@ -71,6 +71,8 @@ func _ready():
 	styles.surface.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(hud)
 	hud.g=self
+	hud.menu.art.start(self)
+	hud.palette(styles.themes[styles.current])
 	focus=sim.point(sim.home())
 	smooth=focus
 	camera(1)
@@ -109,6 +111,7 @@ func choose_opening(index):
 	hud.buttons.clear()
 
 func begin(side,year="legacy"):
+	hud.menu.reset()
 	era_pick=""
 	hud.ranks.faction=""
 	hud.sorts.clear()
@@ -201,6 +204,7 @@ func administration(k):
 	open_city(k)
 
 func open_city(k):
+	hud.menu.city=k
 	city_id=k
 	team_tab=true
 	pool_page=0
@@ -213,6 +217,7 @@ func open_city(k):
 	recruit_type=0
 	chosen=""
 func choose(pos,shift=false,twice=false):
+	hud.menu.city=-1
 	var id=pick(pos)
 	if id>=30000:
 		selected_build=id-30000
@@ -388,6 +393,7 @@ func _input(e):
 					action(btn[1])
 					break
 		return
+	if hud.menu.input(self,e):return
 	if handle_slider(e):return
 	if turns.active and not sim.event:
 		if e is InputEventKey and e.pressed and not e.echo:
@@ -404,7 +410,7 @@ func _input(e):
 		if e.keycode==KEY_F11 and panel in ["选国","","帮助"] and not sim.state.ends:
 			action("配色")
 			return
-		if e.keycode==KEY_F10 and panel in ["选国","","帮助"] and not sim.state.ends:
+		if e.keycode==KEY_F10 and panel in ["选国","","帮助","菜单设置"] and not sim.state.ends:
 			styles.cycle()
 			return
 		if panel=="外交" and sim.alliance.pending(sim):return
@@ -473,6 +479,7 @@ func _input(e):
 		if e.button_index==MOUSE_BUTTON_LEFT and drag!=null:
 			if panel=="" and not sim.event and not sim.state.ends:
 				if drag.distance_to(mouse)>8:
+					hud.menu.city=-1
 					var r=Rect2(drag,mouse-drag).abs()
 					if not e.shift_pressed:selected=[]
 					for a in sim.armies.values():
@@ -489,7 +496,7 @@ func _input(e):
 	if e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 		zoom_in(.83 if e.button_index==MOUSE_BUTTON_WHEEL_UP else 1.21)
 		return
-	if not hidden and not before_map and (hud.orders.has_point(mouse) or hud.news_rect.has_point(mouse)):return
+	if not hidden and not before_map and (hud.menu.side_rect.has_point(mouse) or hud.news_rect.has_point(mouse)):return
 	if not hidden and not before_map and e.button_index==MOUSE_BUTTON_LEFT and mouse.distance_to(Vector2(1387,123))<30:
 		yaw=0.0
 		return
@@ -547,6 +554,8 @@ func decide_prisoner(key):
 				if not sim.prisoners():panel=""
 
 func action(key):
+	if hud.menu.action(self,key):return
+	if key in ["确认出征","待命队","本营","结束回合","连行","前线","告急","重新出征"] or key.begins_with("队/"):hud.menu.city=-1
 	if panel=="外交":diplomacy.action(self,key);return
 	if key=="外交":
 		if not panel and not sim.event and not turns.active and not sim.state.ends:diplomacy.open(self)
@@ -867,7 +876,7 @@ func _process(dt):
 	if not panel and not turns.active and not sim.event and not sim.state.ends and sim.alliance.pending(sim):diplomacy.open(self)
 	if not options and panel=="" and not sim.event and not sim.state.ends and not layout.mode:
 		if demo<0:turns.advance(self,dt)
-		if not turns.active and not before_map and not middle and demo<0 and drag==null:
+		if not hud.menu.opened and not turns.active and not before_map and not middle and demo<0 and drag==null:
 			var v=Input.get_vector("ui_left","ui_right","ui_up","ui_down")
 			var edge=Vector2.ZERO
 			if pointer_ready and get_window().has_focus():
@@ -875,7 +884,7 @@ func _process(dt):
 			pan_camera(dt,v,edge)
 			yaw+=(int(Input.is_key_pressed(KEY_E))-int(Input.is_key_pressed(KEY_Q)))*dt*1.72
 			pitch=clampf(pitch+(int(Input.is_key_pressed(KEY_W))-int(Input.is_key_pressed(KEY_D)))*dt,.34,1.5)
-	hover=pick(mouse) if not panel and not sim.event and mouse.y>64 and mouse.y<651 else -1
+	hover=pick(mouse) if not panel and not hud.menu.opened and not hud.menu.side_rect.has_point(mouse) and not sim.event and mouse.y>64 and mouse.y<651 else -1
 	camera(.1 if demo>=0 else dt)
 	world.update(t,cam.position)
 	hud.queue_redraw()
@@ -915,6 +924,7 @@ func save_campaign(path):
 	return sim.save_game(path)
 
 func restore_campaign(path):
+	hud.menu.reset()
 	if not sim.load_game(path):return false
 	era_pick=""
 	hud.ranks.faction=""

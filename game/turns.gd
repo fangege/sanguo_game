@@ -31,6 +31,7 @@ func threats(s):
 			if item[0] not in threat_cities:threat_cities.append(item[0])
 	return threat_cities
 func focus_at(g,p,id=-1):
+	g.hud.menu.city=-1
 	g.leave_map()
 	g.hidden=false
 	g.follow=false

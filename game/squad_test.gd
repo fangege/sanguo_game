@@ -46,7 +46,7 @@ func check(g):
 	assert(s.stationed(a) and s.my_units(c.p).size()==2)
 	var remaining=s.points(a)
 	await draw(g)
-	click(g,Vector2(966,745))
+	hit_button(g,"部队列表");await draw(g);hit_button(g,"队/1")
 	assert(g.selected==[1])
 	key(g,KEY_Z)
 	await draw(g)

@@ -2,7 +2,7 @@ extends Control
 var g
 var buttons=[]
 var ranks=preload("res://game/rankings.gd").new()
-const orders=Rect2(16,80,226,325)
+var menu=preload("res://game/ui/menu.gd").new()
 var mapbox=Rect2(12,661,215,109)
 var font=load("res://art/ui.otf")
 var sheets=[preload("res://art/shu.png"),preload("res://art/wu.png"),preload("res://art/wei.png"),preload("res://art/faces.png")]
@@ -36,6 +36,8 @@ const hair=Color("c0dace26")
 var heat={}
 var atlas_tint=Color.WHITE
 func palette(pack):
+	atlas_tint=Color(pack.atlas)
+	pack=menu.art.apply(self,pack)
 	if lacquer.pack==pack:return
 	lacquer.pack=pack
 	lacquer.cache.clear()
@@ -43,7 +45,6 @@ func palette(pack):
 	brass=Color(pack.edge)
 	gold=Color(pack.gold)
 	amber=Color("e8c68b") if pack.mode==0 else gold.lerp(brass,.25)
-	atlas_tint=Color(pack.atlas)
 	texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST if pack.mode==3 else CanvasItem.TEXTURE_FILTER_PARENT_NODE
 
 func style_choices(x,y):
@@ -52,7 +53,7 @@ func style_choices(x,y):
 		var picked=g.styles.current==id
 		button(x,y,143,("◆ " if picked else "")+entry.title,"主题/"+id,jade if picked else pale,true,36)
 		draw_rect(Rect2(x+7,y+8,5,20),Color(entry.edge))
-		explain(Rect2(x,y,143,36),"切换主地图和战略界面，不影响战斗画面或进度  [F10]")
+		explain(Rect2(x,y,143,36),"切换地图主题，独立菜单皮肤不受影响  [F10]")
 		x+=151
 
 func skin(k,x,y,w,h,tint=Color.WHITE):
@@ -63,7 +64,7 @@ func title(x,y,v,size=22,c=gold):
 	draw_string(serif,Vector2(x,y+size),v,HORIZONTAL_ALIGNMENT_LEFT,-1,size,c)
 func plate(x,y,w,h):
 	skin("panel",x+1,y+5,w,h,Color(0,0,0,.24))
-	skin("panel",x,y,w,h,Color(1,1,1,.97))
+	menu.art.panel(self,Rect2(x,y,w,h))
 	draw_line(Vector2(x+13,y+1),Vector2(x+58,y+1),amber,2)
 func cap(x,y,v,active=true):
 	var width=maxi(23,ceili(font.get_string_size(v,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x)+11)
@@ -98,7 +99,8 @@ func button(x,y,w,caption,key="",color=pale,enabled=true,h=38):
 		draw_line(Vector2(x+9,y+h-1),Vector2(x+w-9,y+h-1),Color(amber,.8*light),1.6)
 	var col=dim if not enabled else Color("fff2d6") if primary else amber if secondary else white
 	var icon=k if k in ["关闭","出征","保存","补给","结束回合","切图"] else "上一页" if k.ends_with("上一页") or k=="旧报" else "下一页" if k.ends_with("下一页") or k=="新报" else ""
-	if icon=="切图":icon="全图"
+	if not caption:icon=""
+	elif icon=="切图":icon="全图"
 	if k=="收报":icon=caption
 	var fs=16 if h>=35 else 15
 	var tw=font.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,fs).x
@@ -106,66 +108,6 @@ func button(x,y,w,caption,key="",color=pale,enabled=true,h=38):
 	if tw>w-10:fs=14
 	if icon:symbol(icon,x+(w-tw-25)*.5,y+(h-18)*.5,18,col)
 	center(x+w*.5+(12 if icon else 0),y+(h-fs-5)*.5,caption,fs,col.lerp(gold,light*.4))
-func rail_action(x,w,label,key,shortcut=""):
-	var lum=control(Rect2(x,8,w,46),key)
-	if lum>0:skin("chip",x,9,w,44,Color(1,.9,.68,.12*lum))
-	symbol(key,x+9,20,22,amber)
-	text(x+39,19,label,16,white.lerp(gold,lum))
-	if shortcut:cap(x+w-36,20,shortcut)
-func command_row(x,y,w,label,key,count=-1,shortcut="",enabled=true,warning=false):
-	var lum=control(Rect2(x,y,w,40),key,enabled)
-	if lum>0 or warning:
-		skin("chip",x,y,w,40,Color(1,.38,.24,.13+lum*.09) if warning else Color(.59,.89,.82,lum*.16))
-	var tint=dim if not enabled else coral if warning else amber
-	symbol(key,x+8,y+10,20,tint)
-	text(x+36,y+9,label,16,dim if not enabled else coral if warning else white.lerp(gold,lum))
-	if count>=0:
-		center(x+w-(61 if shortcut else 20),y+8,str(count),16,tint)
-	if shortcut:cap(x+w-(43 if shortcut=="空格" else 32),y+10,shortcut,enabled)
-func dock_command(i,k,enabled):
-	var x=1107+105*(i%3)
-	var y=663+int(i/3)*69
-	var r=Rect2(x,y,98,65)
-	var lum=control(r,k,enabled)
-	var down=enabled and r.has_point(g.mouse) and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
-	if lum>0:skin("chip",x,y,98,65,Color(.64,.9,.83,.13*lum))
-	var tint=dim if not enabled else amber if i<3 else Color("a5d5cf")
-	symbol(k,x+36,y+7+int(down)*2-roundi(lum*2),26,tint.lerp(white,lum*.6))
-	center(x+49,y+36,k,15,white if enabled else dim)
-func top_rail():
-	skin("rail",0,0,1440,62)
-	draw_line(Vector2(0,61),Vector2(1440,61),Color("b5a57c90"))
-	skin("banner",18,4,44,54)
-	title(27,11,s.cfg.factions[s.player],26,Color("ffe1a3"))
-	button(70,11,112,"细作情报","全国武将",jade)
-	rail_action(188,132,"%d / %d"%[s.total(s.player),s.cities.size()],"战局")
-	var day=s.state.day
-	for x in [321,560,848,992,1306]:draw_line(Vector2(x,16),Vector2(x,45),hair)
-	text(343,19,"%d年 %d月%d日"%[s.eras.year_number(s.state)+int(day/360),day/30%12+1,day%30+1],17)
-	text(483,20,["春","夏","秋","冬"][int(day/90)%4]+s.state.weather,16,Color("a5d5cf"))
-	var treasury=s.economy.treasury(s)
-	var wages=s.economy.payroll(s,s.player)
-	var pay_tip=s.economy.payroll_summary(wages) if wages.days else "全国共用国库。连续欠饷会逃兵 2%、5%、10%，足额发饷后清零"
-	for i in 2:
-		var x=582+i*130
-		symbol("金" if i==0 else "粮",x,20,22,amber)
-		text(x+30,18,str(treasury[i]),18,coral if i==0 and wages.days else white)
-		explain(Rect2(x,10,122,42),pay_tip if i==0 else "全国共用粮草。驻城消耗国粮，野外只吃携粮，低于两成逃兵，连续三回合零粮解散")
-	rail_action(859,125,"城池","郡府","B")
-func sidebar(turn,waiting,danger):
-	plate(16,80,226,315)
-	title(35,92,"第 %d 回合"%(s.state.day+1),21)
-	text(180,97,"我方",15,Color("9ed9c7"))
-	draw_line(Vector2(32,128),Vector2(226,128),hair)
-	command_row(24,133,210,"待命部队","待命队",waiting,"空格",waiting>0)
-	command_row(24,177,100,"警戒","告急",danger,"",danger>0,danger>0)
-	command_row(128,177,106,"战报","回看",turn.reports.size(),"",not turn.reports.is_empty())
-	command_row(24,221,210,"定位可达敌城","前线",-1,"X",not g.selected.is_empty())
-	command_row(24,265,210,"军务清单","军务",turn.tasks(s).size(),"L")
-	var deployed=s.armies.values().filter(func(a):return a.side!=s.player and a.has("objective")).size()
-	command_row(24,309,210,"敌军动向","分类/3",deployed,"I",true,danger>0)
-	draw_line(Vector2(32,355),Vector2(226,355),hair)
-	center(129,365,turn.summary if turn.summary else "右键即走，回车结束",13,mist)
 func portrait(n,x,y,d):
 	skin("chip",x-2,y-2,d+4,d+4,Color("75684e"))
 	if not portraits.has(n):
@@ -260,7 +202,7 @@ func tag(p,v,color,id,side=""):
 	var unit=id in s.armies
 	var h=43 if unit else 30
 	var r=Rect2(p.x-w/2,p.y+15-h,w,h)
-	if r.intersects(orders):return
+	if not menu.fold and menu.side_rect.intersects(r):return
 	for j in 4:
 		var overlap=false
 		for b in g.labels.values():
@@ -347,91 +289,6 @@ func tags():
 		var rect=Rect2(g.drag,g.mouse-g.drag).abs()
 		draw_rect(rect,Color(.3,.76,.85,.14))
 		draw_rect(rect,gold,false,1.5)
-func bars():
-	top_rail()
-	var turn=g.turns
-	if turn.active:
-		buttons=[]
-		hint=""
-		button(1010,11,135,"常速" if turn.fast else "快进  空格","快进",jade)
-		button(1156,11,134,"本轮停  Esc","本轮停",red)
-		box(462,669,516,106)
-		center(720,681,"第 %d 回合    ·    %s"%[s.state.day+1,"我军完成行军" if turn.finishing else "敌方行动中"],23,gold)
-		draw_rect(Rect2(490,739,460,6),brass)
-		draw_rect(Rect2(490,739,460*clampf(1.-turn.remaining/s.cfg.initial.daySeconds,0.,1.),6),gold)
-		return
-	button(994,11,62,"外交","外交",jade)
-	button(1060,11,65,"连行","连行")
-	button(1132,8,163,"结束回合","结束回合",red,true,46)
-	button(1304,11,62,"存读档","档案",jade)
-	button(1370,11,65,"帮助","帮助")
-	sidebar(turn,turn.pending(s).size(),turn.threats(s).size())
-	skin("rail",0,655,1440,155)
-	draw_line(Vector2(0,655),Vector2(1440,655),Color("d9c18c9b"))
-	for x in [804,1096]:draw_line(Vector2(x,672),Vector2(x,794),hair)
-	draw_line(Vector2(1118,730),Vector2(1405,730),hair)
-	mini_map()
-	if g.selected and g.selected[0] in s.armies:
-		var a=s.armies[g.selected[0]]
-		compact_list(a.names,244,665,274,46,"team")
-		var pair=strength(a)
-		text(527,663,"混编   "+a.mode,17,gold,265)
-		explain(Rect2(527,661,265,28),s.corps.summary(a))
-		text(527,688,"兵力",15,white)
-		gauge(566,695,116,9,a.men,pair[0],HP)
-		text(690,688,"%d/%d"%[a.men,pair[0]],15)
-		text(527,711,"体力",15,white)
-		gauge(566,718,116,9,pair[1],100,STAMINA)
-		text(690,711,"%d%%"%pair[1],15)
-		text(527,737,"移动力 %d   士气 %d"%[s.points(a),a.morale],15)
-		text(527,762,("国粮 %d"%s.economy.grain[a.side] if s.stationed(a) else "携粮 %d"%a.grain),15,coral if s.supply_alarm(a) else muted)
-		explain(Rect2(527,755,128,30),s.supply_hint(a))
-		if a.path and g.selected.size()==1:
-			var goal=s.cities.get(a.path.back())
-			center(734,769,(goal.title if goal else "行军")+" 余%d格"%a.path.size(),14,gold)
-		if g.selected.size()>1:center(734,769,"已选 %d 队"%g.selected.size(),15,gold)
-	else:
-		title(258,683,"三分归一",26,amber)
-		text(255,727,"占领全部据点。按 T 查看战局，Home 回本营。",17)
-	squad_strip()
-	if g.selected.size()==1 and g.transfer.allowed(s,g.selected[0]):
-		button(680,735,109,"调配","调配/"+str(g.selected[0]),jade,true,31)
-	elif g.selected:button(680,735,109,"补粮","补给",jade,true,31)
-	for i in 6:
-		var name=["停止","驻扎","入城","武将","军报","全图"][i]
-		dock_command(i,name,i>=3 or not g.selected.is_empty())
-	if s.timer>0 and not g.panel and not s.event:
-		skin("tip",430,598,580,42)
-		center(720,607,s.note,17,gold)
-func squad_strip():
-	var units=s.my_units()
-	var pages=maxi(1,ceili(units.size()/3.))
-	g.squad_page=clampi(g.squad_page,0,pages-1)
-	button(814,661,146,"全部队伍 %d   Z"%units.size(),"部队列表",jade,true,30)
-	if pages>1:
-		button(967,661,54,"上页","队上一页",pale,g.squad_page>0,30)
-		button(1028,661,54,"下页","队下一页",pale,g.squad_page+1<pages,30)
-	else:
-		center(992,668,"兵力",13,mist)
-		center(1054,668,"行动力",13,mist)
-	if not units:center(950,731,"暂无队伍 · 可从城池出征",15,muted)
-	for i in mini(3,units.size()-g.squad_page*3):
-		var a=units[g.squad_page*3+i]
-		var y=694+i*37
-		var rect=Rect2(814,y,273,35)
-		var picked=a.id in g.selected
-		var points=s.points(a)
-		buttons.append([rect,"队/"+str(a.id)])
-		explain(rect,"%s队 · %s · %d 兵 · 剩余行动力 %d    点击选中并定位"%[a.names[0],s.unit_place(a),a.men,points])
-		skin("chip",814,y,273,35,jade if picked else pale if rect.has_point(g.mouse) else Color("1b333d"))
-		if picked:draw_rect(Rect2(814,y,3,35),gold)
-		portrait(a.names[0],820,y+2,31)
-		text(858,y+1,a.names[0]+"队",14,gold if picked else white)
-		text(858,y+18,s.unit_place(a),11,mist,98)
-		center(992,y+7,a.men,15,white)
-		center(1054,y+2,points,14,amber if points else dim)
-		gauge(1031,y+24,46,5,points,s.allowance(),STAMINA)
-
 func squad_book():
 	var units=s.my_units(g.roster_city)
 	var pages=maxi(1,ceili(units.size()/7.))
@@ -737,6 +594,7 @@ func popup():
 		button(612,537,216,"重新出征","",red)
 		return
 	match g.panel:
+		"菜单设置":menu.settings(self)
 		"敌情":news_panel()
 		"驻城调配":g.transfer.draw(self)
 		"部队列表":squad_book()
@@ -761,7 +619,8 @@ func popup():
 			style_choices(404,626)
 			text(303,634,"主题 F10",16,gold)
 			var lines=["左键选队，右键立即移动。每队每回合 64 点，耗尽后下回合续行。","右键友军跟随。右键己城入驻，入城后可恢复体力、养伤、调兵。Z 查看队伍。","从己方渡口右键河道下水，水上耗点减半。右键渡口上岸，敌方渡口须先攻占。","登陆清空本回合行动点，余程下轮续行。F 定位起始港，港口直航消耗一艘船。","鼠标移到边缘或中键拖图，滚轮缩放。Shift + 中键旋转，W D 俯仰。","I 敌军，L 军务，V 范围，青色当轮，金色后续。空格待命队，回车结束回合。","左下小地图左键定位、右键下令。Home 本营，N 回正，M 全图，G 天下，R 重开。","Shift + 回车连行至多五轮。行动中空格加速，Esc 本轮停。J 回看战报。","B 查看己方城池，U 查看天下。城市自动发展，预估胜率达 80% 时自动战斗必胜。"]
-			for i in lines.size():text(301,201+i*40,lines[i],18)
+			lines.append("系统可单独换菜单皮肤。势力栏左键定位、右键外交。点城关窗后可用城令。")
+			for i in lines.size():text(301,196+i*37,lines[i],18)
 			button(301,572,174,"保存 / 加载","档案")
 			button(494,572,174,"势力地图","势力地图",jade)
 			button(690,572,174,"返回本营","本营")
@@ -960,8 +819,7 @@ func draw_game():
 		else:
 			tags()
 			march_info()
-			bars()
-			news_strip()
+			menu.draw(self)
 			compass(Vector2(1387,123),g.yaw)
 	else:g.labels={}
 	if g.panel or s.event or s.state.ends:
@@ -1303,7 +1161,7 @@ func march_info(full=false):
 	if not a:return
 	var route=a.voyage if a.voyage else a.path
 	var probe=false
-	if not s.moving(a) and not a.voyage and not a.retreat and g.mouse.y>66 and g.mouse.y<(730 if full else 648) and (full or not orders.has_point(g.mouse)):
+	if not s.moving(a) and not a.voyage and not a.retreat and g.mouse.y>66 and g.mouse.y<(730 if full else 648) and (full or not menu.side_rect.has_point(g.mouse)):
 		var p=map_pick(g.mouse) if full else g.hit(g.mouse)
 		if not full:
 			var id=g.pick(g.mouse)

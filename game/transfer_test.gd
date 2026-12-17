@@ -20,7 +20,7 @@ func check(g):
 	g.action("入城")
 	s.spend(a)
 	await draw(g)
-	click(g,Vector2(736,747))
+	hit_button(g,"调配/0")
 	await draw(g)
 	assert(g.panel=="驻城调配" and g.draft==names)
 	click(g,Vector2(431,505))

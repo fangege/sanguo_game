@@ -1,8 +1,8 @@
-# 三国乱世 · 英雄战纪·锦绣山河 M4.3.19
+# 三国乱世 · 英雄战纪·锦绣山河 M4.4.10
 
 Godot 4.7.2 三维战略回合制，Windows x64。先选时代，再选势力，从两支主将队出发，攻占全部 74 个据点。其余势力自动补兵和进攻。跨年代架空剧本，可选实时指挥或自动战斗。主菜单 F5 守城、F6 攻城、F7 援军、F8 野战。
 
-- [游戏设计](docs/游戏设计.md) · [开发规划](docs/开发规划.md) · M4.3.19 十回合同盟。按 Y 选择势力结盟或议和。AI 可互相结盟，也可主动邀请玩家。
+- [游戏设计](docs/游戏设计.md) · [开发规划](docs/开发规划.md) · M4.4.10 主地图菜单重构。系统 → 界面主题可切换独立皮肤。按 Y 选择势力结盟或议和。AI 可互相结盟，也可主动邀请玩家。
 - [M4.3.15 群雄起兵](docs/M4.3.15-群雄起兵.md) · 190、196、228 年三个剧本，共 29 种开局
 - [M4.3.14 势力地图与战役档案](docs/M4.3.14-势力地图与战役档案.md) · 细作情报查看版图，右上角存读档
 - [M4.3.13 轻简内政与自动战斗](docs/M4.3.13-轻简内政.md) · B 查看城池，预估胜率达到 80% 时自动战斗必胜
@@ -47,6 +47,12 @@ Godot 4.7.2 三维战略回合制，Windows x64。先选时代，再选势力，
 - [M3.0 试玩、规则、模型与后续计划](docs/M3.0-三分归一.md)
 - [快捷操作](试玩说明.txt)
 
+主地图顶栏分为军务、内政、外交、系统。点菜单外或按 Esc 收起。系统 → 界面主题可单独切换菜单皮肤，默认跟随地图，F10 切换地图主题。
+
+右侧势力栏可收起。左键定位，右键其他势力打开外交，悬停查看据点、人口、武将和兵力。左侧敌情快报短暂显示，按 K 随时回看。
+
+点城仍打开详情。关窗后底栏保留城市信息，右下角显示城令。选中部队后显示主副将、兵种、补给和行动力，可点换队。右键照常下令，也可点移动、攻击或跟随，再左键选目标。
+
 右键立即行军，每队独立扣除移动力，回车后敌方行动。空格切换待命部队，X 定位敌城，右键下令，回车结束回合，J 回看战报。T 查看战局并定位可达敌城，M 军略，G 天下势力，Home 返回本营，N 回正北向。F5 保存、F9 读取。存档与 M2 分开。
 
 ## 历史版本
@@ -64,10 +70,10 @@ Godot 4.7.2 三维战略回合制，Windows x64。先选时代，再选势力，
 首次运行先用 Python 3 安装 numpy、scipy、Pillow、fonttools，并安装 Noto Serif CJK 和 Noto Sans CJK 字体。在项目根目录依次执行 python3 tools/terrain.py 、python3 tools/atlas.py 和 python3 tools/chengdu.py 生成地形、底图和模型，再执行 python3 tools/font.py 和 python3 tools/ui_font.py 生成字体子集。使用构建脚本时会自动完成以上步骤，非默认字体路径可用 CJK_FONT 和 UI_FONT 指定。再使用 Godot 4.7.2 导入项目根目录，按 F5 即可运行。Windows 独立导出需要安装同版本 Windows x86_64 模板。使用编辑器的 Win64 预设或在 Linux 上执行下列命令。构建和测试无需外部素材下载。
 
 ```sh
-bash tools/build4319.sh
+bash tools/build4410.sh
 ```
 
-输出为 build/SanGuo-M4.3.19.exe 及根目录的 Windows ZIP。脚本在导出前运行回归测试。单独运行测试可执行 godot --headless -- --test，演示可执行 godot -- --demo。Preview 预设只用于渲染验证。发布包为 Windows x64，包含 Godot、字体和第三方许可信息。
+输出为 build/SanGuo-M4.4.10.exe 及根目录的 Windows ZIP。脚本在导出前运行回归测试。单独运行测试可执行 godot --headless -- --test，演示可执行 godot -- --demo。Preview 预设只用于渲染验证。发布包为 Windows x64，包含 Godot、字体和第三方许可信息。
 
 ## 工程结构
 
@@ -80,7 +86,7 @@ bash tools/build4319.sh
 - data/world.json 定义 80 × 50 棋盘、道路、河流和航线。data/growth.json 配置基础属性与成长，data/campaign.json 配置忠诚、兵力和开局。data/rules.json 配置经济和 AI。修改后重新构建。
 - tools/chengdu.py 生成三套城市的近远景 GLB，tools/mods.py 导出可替换的城市包。项目构建需要先生成资源，生成物不在此提交内。
 - 在项目根目录执行 `godot --headless --script tools/autoplay.gd` 可模拟三次完整征服。脚本仅固定随机种子并调用玩家命令。具体结果随版本和种子变化。
-- 早期 src/、data/scenario.json 等保留给历史版本。当前构建请使用 tools/build4319.sh。
+- 早期 src/、data/scenario.json 等保留给历史版本。当前构建请使用 tools/build4410.sh。
 
 ## 素材与许可
 
