@@ -407,6 +407,7 @@ func _input(e):
 		if e.keycode==KEY_F10 and panel in ["选国","","帮助"] and not sim.state.ends:
 			styles.cycle()
 			return
+		if panel=="外交" and sim.alliance.pending(sim):return
 		if panel=="战役档案":
 			if e.keycode==KEY_ESCAPE:archives.cancel(self)
 			return
@@ -732,7 +733,7 @@ func action(key):
 		"前线":
 			var a=sim.armies.get(selected.front()) if selected else null
 			var origin=a.p if a else sim.home()
-			var targets=sim.cities.keys().filter(func(k):return sim.cities[k].side!=sim.player)
+			var targets=sim.cities.keys().filter(func(k):return sim.cities[k].side!=sim.player and not sim.at_peace(sim.player,sim.cities[k].side))
 			targets.sort_custom(func(i,j):return sim.point(origin).distance_to(sim.point(i))<sim.point(origin).distance_to(sim.point(j)))
 			for k in targets:
 				if sim.path(origin,k):
@@ -863,6 +864,7 @@ func _process(dt):
 		if preview or demo_clock>=.10:
 			demo_clock=0
 			replay()
+	if not panel and not turns.active and not sim.event and not sim.state.ends and sim.alliance.pending(sim):diplomacy.open(self)
 	if not options and panel=="" and not sim.event and not sim.state.ends and not layout.mode:
 		if demo<0:turns.advance(self,dt)
 		if not turns.active and not before_map and not middle and demo<0 and drag==null:

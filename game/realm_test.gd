@@ -24,6 +24,7 @@ func run(g):
 	await preload("res://game/camera_test.gd").new().check(g)
 	await preload("res://game/registry_test.gd").new().check(g)
 	await preload("res://game/atlas_test.gd").new().check(g)
+	await preload("res://game/alliance_test.gd").new().check(g)
 	await preload("res://game/peace_test.gd").new().check(g)
 	await preload("res://game/eras_test.gd").new().check(g)
 	await preload("res://game/city_test.gd").new().check(g)

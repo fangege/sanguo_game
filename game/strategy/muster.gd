@@ -20,7 +20,9 @@ func scan(s,e):
 		area.append(center)
 		for o in s.armies.values()+s.cities.values():
 			var town=o.has("guard")
-			if o.side!=main.side or o.p not in area or o.get("aided",-1)==s.state.day:continue
+			var allied=o.side!=main.side
+			if allied and (not s.alliance.linked(s,o.side,main.side) or not s.peace.fighting(s,o.side,core[1-side].side) or not s.peace.fighting(s,main.side,core[1-side].side)):continue
+			if o.p not in area or o.get("aided",-1)==s.state.day:continue
 			if o.p!=center and (not s.legal(o.p) or s.edge(o.p,center) in s.crossings):continue
 			if is_same(o,core[0]) or is_same(o,core[1]):continue
 			if not town and (o.port>=0 or o.retreat or not o.names):continue
@@ -29,10 +31,10 @@ func scan(s,e):
 			if size<100:continue
 			var names=s.economy.defenders(s,o) if town else o.names
 			var amount=maxi(100,int(size*.005)*100) if town else size
-			var ai=side==1 or e.get("bots",false)
+			var ai=allied or side==1 or e.get("bots",false)
 			if ai and town and size<500:continue
 			var angle=(s.point(o.p)-s.point(center)).angle()
-			e.aids.append({side=side,town=town,key=o.p if town else o.id,p=o.p,title=o.title if town else names[0]+"队",names=names.duplicate(),max=size,n=amount,on=ai,angle=angle})
+			e.aids.append({allied=allied,side=side,town=town,key=o.p if town else o.id,p=o.p,title=o.title if town else names[0]+"队",names=names.duplicate(),max=size,n=amount,on=ai,angle=angle})
 func source(s,r):return s.cities[r.key] if r.town else s.armies[r.key]
 func strength(s,r):
 	var o=source(s,r)

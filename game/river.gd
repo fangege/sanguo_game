@@ -59,10 +59,10 @@ func route(src,dest):
 	return best
 
 func launch(s,a,dest):
-	if s.protected_at(a.side,dest):return false
+	if s.protected_at(a.side,dest) and not s.borrowed(a.side,dest):return false
 	if a.side!=s.player or s.event or a.voyage or a.retreat:return false
 	if a.port<0:
-		if a.p not in docks or owner(s,a.p)!=a.side or a.pos.distance_to(s.point(a.p))>.1:
+		if a.p not in docks or (owner(s,a.p)!=a.side and not s.borrowed(a.side,a.p)) or a.pos.distance_to(s.point(a.p))>.1:
 			s.msg("请先率军抵达己方渡口，再右键河道下水")
 			return false
 		if s.hostile(a.p):

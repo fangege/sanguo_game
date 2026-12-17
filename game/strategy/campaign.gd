@@ -154,6 +154,7 @@ func outcomes():
 	for faction in cfg.starts:
 		if faction in state.defeated or total(faction)>0:continue
 		state.defeated.append(faction)
+		alliance.eliminate(self,faction)
 		for uid in armies.keys():
 			if armies[uid].side==faction:armies.erase(uid)
 		msg(side_name(faction)+"势力已失去全部据点")
@@ -176,10 +177,15 @@ func msg(t):
 	timer=3.0
 	state.log.push_front("第%d日  "%(state.day+1)+t)
 	if state.log.size()>30:state.log.pop_back()
+var alliance=preload("res://game/strategy/alliance.gd").new()
 var peace=preload("res://game/strategy/peace.gd").new()
-func at_peace(x,y):return peace.remaining(self,x,y)>0
+func at_peace(x,y):return alliance.linked(self,x,y) or peace.remaining(self,x,y)>0
+func borrowed(side,p):return alliance.linked(self,side,river.owner(self,p))
+func barred(a,p):
+	if not protected_at(a.side,p):return false
+	return not borrowed(a.side,p) or (a.path and a.path.back()==p and p not in state.fords)
 func protected_at(side,p):
-	if p<0 or not state.get("truces",{}):return false
+	if p<0 or (not state.get("truces",{}) and not state.get("allies",{})):return false
 	if at_peace(side,river.owner(self,p)):return true
 	for b in armies.values():
 		if b.p==p and b.port<0 and at_peace(side,b.side):return true
@@ -196,14 +202,14 @@ func cost(a,b):
 func path(src,dest,side=""):
 	if not side:side=player
 	if not graph.has_point(src) or not graph.has_point(dest) or src==dest:return []
-	if protected_at(side,dest):return []
+	if protected_at(side,dest) and not (dest in state.fords and borrowed(side,dest)):return []
 	var blocked={}
 	for p in state.fords:
-		if at_peace(side,state.fords[p].side):blocked[p]=true
+		if peace.remaining(self,side,state.fords[p].side)>0:blocked[p]=true
 	for c in cities.values():
-		if c.side!=side:blocked[c.p]=true
+		if c.side!=side and not alliance.linked(self,c.side,side):blocked[c.p]=true
 	for a in armies.values():
-		if a.side!=side and a.port<0:blocked[a.p]=true
+		if a.side!=side and a.port<0 and not borrowed(side,a.p):blocked[a.p]=true
 	blocked.erase(src)
 	blocked.erase(dest)
 	for i in blocked:graph.set_point_disabled(i,true)
@@ -256,8 +262,8 @@ func stop(a):
 	a.mode="驻城" if a.camp else "待命"
 func command(a,p,append=false,mode="行军",target=-1):
 	if not event.is_empty() or a.side!=player or a.retreat or a.voyage:return false
-	if protected_at(a.side,p) or (target in armies and at_peace(a.side,armies[target].side)):
-		msg("和约有效，不能进攻或借道")
+	if (protected_at(a.side,p) and not (p in state.fords and borrowed(a.side,p))) or (target in armies and at_peace(a.side,armies[target].side)):
+		msg("盟城仅可借道，不能驻扎" if borrowed(a.side,p) else "和约有效，不能进攻或借道")
 		return false
 	if a.port>=0 or (p>=0 and river.water.has_point(p)):return river.launch(self,a,p)
 	if target==a.id:return false
@@ -360,7 +366,7 @@ func run(dt,phase="all"):
 		if a.voyage:
 			if phase=="player":spend(a)
 			var pier=a.voyage.front()
-			if protected_at(a.side,pier):peace.cancel(self,a);continue
+			if protected_at(a.side,pier) and not borrowed(a.side,pier):peace.cancel(self,a);continue
 			var v=point(pier)
 			a.dir=(v-a.pos).normalized()
 			a.pos=a.pos.move_toward(v,dt*sailing(a))
@@ -412,9 +418,9 @@ func run(dt,phase="all"):
 			continue
 		if phase=="player":spend(a)
 		var n=a.path.front()
-		if protected_at(a.side,n):peace.cancel(self,a);continue
+		if barred(a,n):peace.cancel(self,a);continue
 		if edge(a.p,n) in crossings:
-			if river.owner(self,a.p)!=a.side or hostile(a.p):
+			if (river.owner(self,a.p)!=a.side and not borrowed(a.side,a.p)) or hostile(a.p):
 				contact(a,a.p)
 				break
 			a.port=a.p
@@ -439,7 +445,7 @@ func run(dt,phase="all"):
 			if a.pos.distance_to(point(n))<.01:
 				a.path.pop_front()
 				n=a.path.front()
-				if protected_at(a.side,n):peace.cancel(self,a);continue
+				if barred(a,n):peace.cancel(self,a);continue
 		var diff=point(n)-a.pos
 		a.dir=diff.normalized()
 		a.pos=a.pos.move_toward(point(n),dt*speed(a)/cost(a.p,n)*(1.75 if a.retreat else 1.0))
@@ -497,6 +503,7 @@ func daily():
 		for hero in c.pool:recover_in_city(c,heroes[hero])
 		economy.appoint(self,c)
 	bulletin(home(),"内政","全国净收 %+d 金 %+d 粮 · 预备兵补充 %d 人"%[net_gold,net_food,added])
+	alliance.daily(self)
 	regent.plan(self)
 	feed_armies()
 
@@ -981,7 +988,7 @@ func read_campaign(path):
 		var sides=pair.split("|")
 		if sides.size()!=2 or s.player not in sides or sides[0] not in starts or sides[1] not in starts or sides[0]>=sides[1]:return {}
 		if s.truces[pair]<=s.day or s.truces[pair]>s.day+peace.LENGTH:return {}
-	if not peace.valid_fronts(s,starts):return {}
+	if not alliance.valid(s,starts) or not peace.valid_fronts(s,starts):return {}
 	if not s.has("seed_state") or s.cities.size()!=cities.size():return {}
 	for a in s.armies.values():
 		if not a is Dictionary or not a.has_all(["p","id","names","pos","path","queue","mode","men"]):return {}

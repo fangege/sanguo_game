@@ -56,7 +56,7 @@ func action(g,k):
 			if k.begins_with("分/"):mix[i]=clampi(mix[i]+int(k.get_slice("/",2)),0,mini(caps[i],stock[i]))
 			if k.begins_with("援/"):
 				var r=s.event.aids[i]
-				if r.side or s.event.kind!="提示":return
+				if r.side or r.get("allied",false) or s.event.kind!="提示":return
 				var delta=int(k.get_slice("/",2))
 				if delta==0:r.on=not r.on
 				elif r.town:r.n=clampi(r.n+delta,100,r.max);r.on=true
@@ -145,6 +145,7 @@ func aids(h):
 			var detail=[]
 			for n in r.get("fates",{}):detail.append(n+" · "+r.fates[n].status)
 			if detail:h.explain(Rect2(186,y,1066,48),"   ".join(detail))
+		elif r.get("allied",false):h.center(1110,y+11,"敌盟参战" if r.side else "盟军自动参战",16,h.coral if r.side else h.gold)
 		elif r.side:h.center(1110,y+11,"敌军自动参战",16,h.coral)
 		else:
 			if r.town:

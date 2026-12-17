@@ -33,6 +33,7 @@ func launch(s,side,r):
 
 			var ratio=men/float(maxi(d.guard,350))
 			var merit=minf(ratio,3.)*2.0-steps*.65+(.35 if d.side==s.player else 0)
+			if s.alliance.partner(s,side) and s.peace.fighting(s,side,d.side):merit+=1.5
 			choices.append([merit,c,d,men,officers.back()])
 	choices.sort_custom(func(x,y):return x[0]>y[0])
 	for option in choices:
@@ -161,6 +162,7 @@ func siege(s,a,c,manual={}):
 	s.outcomes()
 
 func secure(s,a,p,manual={}):
+	if s.borrowed(a.side,p):return true
 	if s.protected_at(a.side,p):return false
 	if s.river.owner(s,p)==a.side:return true
 	if p not in s.state.fords:return false
@@ -190,7 +192,7 @@ func move(s,a,dt):
 		if a.has("rest"):a.rest-=dt
 		return
 	var p=a.path.front()
-	if s.protected_at(a.side,p):s.peace.cancel(s,a);return
+	if s.barred(a,p):s.peace.cancel(s,a);return
 	var landed=false
 	if s.occupied(a,p):
 		if a.path.size()<2 or s.occupied(a,a.path[1]) or s.edge(a.p,p) in s.crossings or s.edge(p,a.path[1]) in s.crossings:
@@ -199,7 +201,7 @@ func move(s,a,dt):
 		if a.pos.distance_to(s.point(p))<.01:
 			a.path.pop_front()
 			p=a.path.front()
-			if s.protected_at(a.side,p):s.peace.cancel(s,a);return
+			if s.barred(a,p):s.peace.cancel(s,a);return
 	if s.edge(a.p,p) in s.crossings:
 		if a.port<0:
 			if a.p in s.state.fords and offer(s,a,a.p):return
@@ -247,7 +249,7 @@ func move(s,a,dt):
 		s.armies.erase(loser.id)
 		s.msg(winner.names[0]+"击退"+loser.names[0]+"部")
 		return
-	if p in s.cities and s.cities[p].side!=a.side:
+	if p in s.cities and s.cities[p].side!=a.side and not s.borrowed(a.side,p):
 		if not offer(s,a,p):siege(s,a,s.cities[p])
 		return
 	var q=s.point(p)

@@ -22,7 +22,7 @@ func record(s,x,y,e):
 	s.revision+=1
 
 func fighting(s,x,y):
-	return key(x,y) in s.state.get("fronts",{})
+	return s.alliance.war(s,x,y)
 
 func valid_fronts(state,starts):
 	if not state.get("fronts",{}) is Dictionary:return false
@@ -73,8 +73,9 @@ func reach(s,x,y,demand):
 func restriction(s,side,gold):
 	var me=s.player
 	if not fighting(s,me,side):return "未交战，不能议和"
-	var f=s.state.fronts[key(me,side)]
+	var f=s.state.get("fronts",{}).get(key(me,side),{})
 	if gold<0:
+		if not f:return "盟友战果不能用于索款"
 		if s.state.day-f.victory>=RECENT or not f.loss:return "索款需要近期打赢对方并造成损失"
 		if not reach(s,me,side,true):return "索款需要我军能在一回合内打到对方"
 		if -gold>f.loss:return "本次战果最多支持索要 %d 金"%f.loss
@@ -147,7 +148,7 @@ func propose(s,side,gold):
 	var result=assess(s,side,gold)
 	if not result.accept:return "拒绝议和 · "+result.reason
 	if not s.state.has("truces"):s.state.truces={}
-	s.state.fronts.erase(key(me,side))
+	s.state.get("fronts",{}).erase(key(me,side))
 	s.state.truces[key(me,side)]=s.state.day+LENGTH
 	s.economy.funds[me]-=gold
 	s.economy.funds[side]+=gold
@@ -164,7 +165,7 @@ func conflicts(s,a):
 	if a.target in s.armies and s.at_peace(a.side,s.armies[a.target].side):return true
 	if s.protected_at(a.side,a.get("objective",-1)):return true
 	for p in a.path+a.voyage:
-		if s.protected_at(a.side,p):return true
+		if s.barred(a,p):return true
 	for order in a.queue:
 		if s.protected_at(a.side,order[0]) or (order[2] in s.armies and s.at_peace(a.side,s.armies[order[2]].side)):return true
 	return false
