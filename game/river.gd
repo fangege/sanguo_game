@@ -4,6 +4,7 @@ var water=AStar2D.new()
 var docks={}
 var berths={}
 var seaports={}
+var coasts={}
 
 # Same order as world.json rivers. Keep display strings outside the AStar graph.
 const NAMES=["长江","黄河","汉水","珠江","淮河"]
@@ -44,7 +45,8 @@ func setup(s):
 		var bounds=Rect2(line[0],Vector2.ZERO)
 		for point in line:bounds=bounds.expand(point)
 		courses.append({title=NAMES[courses.size()],line=line,bounds=bounds.grow(11.)})
-	for lane in s.map.walk.sea_lanes:
+	for index in s.map.walk.sea_lanes.size():
+		var lane=s.map.walk.sea_lanes[index]
 		var line=PackedVector2Array()
 		var last=-1
 		for xy in lane:
@@ -55,7 +57,7 @@ func setup(s):
 			last=p
 		var bounds=Rect2(line[0],Vector2.ZERO)
 		for point in line:bounds=bounds.expand(point)
-		courses.append({title="渤海",line=line,bounds=bounds.grow(11.)})
+		courses.append({title=s.map.walk.sea_names[index],line=line,bounds=bounds.grow(11.)})
 	for f in s.map.walk.crossings:
 		var w=s.idx(f.water)
 		for xy in f.banks:
@@ -76,6 +78,7 @@ func setup(s):
 	for site in s.map.walk.seaports:
 		var p=s.idx(site.at)
 		seaports[p]=s.by_id[site.home]
+		coasts[p]=site.coast
 		docks[p]=site.name
 		berths[p]=[s.idx(site.berth)]
 
@@ -120,12 +123,12 @@ func launch(s,a,dest):
 			s.msg("须先击退渡口敌军")
 			return false
 	elif dest not in docks and not water.has_point(dest):
-		s.msg("只能从渡口上岸，请右键岸边的渡口")
+		s.msg("请右键港口或渡口上岸")
 		return false
 	if s.occupied(a,dest,true):s.msg("水路终点已有友军");return false
 	var course=route(a.p,dest)
 	if not course:
-		s.msg("没有连通的河道")
+		s.msg("没有连通的航道")
 		return false
 	if not s.points(a):
 		s.msg("本回合行动点已用尽")

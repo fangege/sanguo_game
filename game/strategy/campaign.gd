@@ -94,16 +94,24 @@ func _init():
 		graph.connect_points(x,y)
 		graph.weights[x][y]=4.0
 		graph.weights[y][x]=4.0
-	for x in river.seaports:
-		for y in river.seaports:
-			if x>=y:continue
-			var course=river.route(x,y)
-			assert(course.size()>=2)
-			crossings[edge(x,y)]=course[0]
-			graph.connect_points(x,y)
-			var weight=2.+course.size()*.55
-			graph.weights[x][y]=weight
-			graph.weights[y][x]=weight
+	# Only regional links belong in automatic routing. Explicit voyages may go farther.
+	for pair in map.walk.sea_links:
+		var x=idx(pair[0])
+		var y=idx(pair[1])
+		var course=river.route(x,y)
+		assert(course.size()>=2)
+		crossings[edge(x,y)]=course[0]
+		graph.connect_points(x,y)
+		var weight=2.+course.size()*.55
+		graph.weights[x][y]=weight
+		graph.weights[y][x]=weight
+
+func route_steps(origin,route):
+	var steps=0
+	for p in route:
+		steps+=passage(origin,p).size() if origin in river.seaports and p in river.seaports else 1
+		origin=p
+	return steps
 
 func passage(x,y):
 	if x in river.seaports and y in river.seaports:return river.route(x,y)
@@ -297,6 +305,8 @@ func command(a,p,append=false,mode="行军",target=-1):
 		msg("盟城仅可借道，不能驻扎" if borrowed(a.side,p) else "和约有效，不能进攻或借道")
 		return false
 	if a.port>=0 or (p>=0 and river.water.has_point(p)):return river.launch(self,a,p)
+	if not append and a.p!=p and a.p in river.seaports and p in river.seaports and target<0:
+		return river.launch(self,a,p)
 	if target==a.id:return false
 	if mode=="合并":
 		msg("请先入城，再从队伍列表调配兵将")

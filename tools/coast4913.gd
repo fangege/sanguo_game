@@ -41,7 +41,9 @@ func _initialize():
 		for t in 60:s.run(.125,"player")
 		assert(a.p==south and a.port<0 and not a.voyage)
 		for p in s.river.seaports:
+			if s.river.coasts[p]!="渤海":continue
 			for q in s.river.seaports:
+				if s.river.coasts[q]!="渤海":continue
 				if p==q:continue
 				s.state.day+=1
 				a.p=p
@@ -50,7 +52,7 @@ func _initialize():
 				for waypoint in s.passage(p,q):
 					assert(waypoint in s.links[prev])
 					prev=waypoint
-				assert(s.command(a,q) and a.path==[q])
+				assert(s.command(a,q) and a.voyage==s.passage(p,q))
 				for t in 240:
 					s.run(.125,"player")
 					if a.p==q and a.port<0:break

@@ -702,7 +702,7 @@ func popup():
 			window(s.river.docks[p]+"    ·    "+s.side_name(side)+"军")
 			center(720,231,"守军 %d 人"%s.state.fords[p].men if p in s.state.fords else "归属"+s.cities[p].title,22,gold)
 			if p in s.river.seaports:
-				center(720,304,"渤海航线   碣石港 · 东沓港 · 蓬莱港",20,white)
+				center(720,304,s.river.coasts[p]+" · "+s.cities[s.river.seaports[p]].title+"方向",20,white)
 				center(720,359,"抵达己方海港后，右键另一座海港直航。敌港需先攻占。",19,mist)
 			else:
 				center(720,304,"己方渡口可登船，选中队伍后右键河道。" if side==s.player else "选中队伍，右键攻占该渡口。",20,white)
@@ -1265,7 +1265,7 @@ func march_info(full=false):
 			var id=g.pick(g.mouse)
 			if id in s.armies:p=s.armies[id].p
 			elif id>=10000:p=id%10000
-		if p>=0 and (a.port>=0 or s.river.water.has_point(p)):
+		if p>=0 and (a.port>=0 or s.river.water.has_point(p) or (a.p in s.river.seaports and p in s.river.seaports)):
 			route=s.river.route(a.p,p)
 			probe=true
 		elif a.port<0 and p!=a.p and s.legal(p):
@@ -1281,7 +1281,7 @@ func march_info(full=false):
 		var cost=plan.ticks
 		caption=("预览" if probe else "军令")+"    "+label+"    ·    消耗 %d / %d    ·    约 %d 回合%s"%[cost,march.points(s,a),plan.days,"接战" if s.hostile(goal) else "到达"]
 		if ship and goal in s.river.docks:caption="登陆"+s.river.docks[goal]+(" · 先攻占" if s.hostile(goal) else "")+" · 上岸行动点归零"
-		elif ship:caption="河道行军 · 耗点减半 · 预计消耗 %d 点"%cost
+		elif ship:caption="水路行军 · 耗点减半 · 预计消耗 %d 点"%cost
 		elif goal in s.river.seaports and a.p in s.river.seaports:caption="渡海至"+s.river.docks[goal]+" · 登陆后本轮行动点归零"
 		elif goal in s.river.docks and s.hostile(goal):caption="攻占"+s.river.docks[goal]+"  ·  约 %d 回合"%plan.days
 		if direct and not s.cities[a.p].ships:caption="港口缺船，需先造船"
@@ -1298,7 +1298,7 @@ func march_info(full=false):
 	if s.points(a)==0:caption="移动力 0  ·  下回合自动续行" if a.path or a.voyage else "移动力 0  ·  回车结束回合"
 	elif s.moving(a):caption="行军中    ·    剩余移动力 %d    ·    S 停止"%s.points(a)
 	if a.get("landed",-1)==s.state.day:caption="已登陆 · 行动点归零 · 下回合可行动"
-	elif a.port>=0 and not a.voyage and not route:caption="水上耗点减半 · 右键河道行船，右键渡口上岸"
+	elif a.port>=0 and not a.voyage and not route:caption="水上耗点减半 · 右键水道行船，右键港口或渡口上岸"
 	elif a.port>=0 and a.voyage:caption="航行中 · 水上耗点减半 · 上岸后行动点归零"
 	elif not route and a.p in s.river.docks and not s.moving(a):caption="已抵达海港 · 右键另一座海港直航" if a.p in s.river.seaports else "已抵达渡口 · 右键河道下水，或右键对岸渡口"
 	var y=751 if full else 72

@@ -59,7 +59,7 @@ func reach(s,x,y,demand):
 			var route=s.river.route(a.p,p) if boat else s.path(a.p,p,x)
 			if not route:continue
 			if not demand:
-				if route.size()<=8:return true
+				if (route.size() if boat else s.route_steps(a.p,route))<=8:return true
 				continue
 			# Use a full turn even if the troops just spent their movement in battle.
 			var forecast=march.forecast(s,a.duplicate(true),route,boat)
@@ -70,7 +70,7 @@ func reach(s,x,y,demand):
 		for p in targets:
 			if s.point(c.p).distance_to(s.point(p))>s.STEP*16:continue
 			var route=s.path(c.p,p,x)
-			if route and route.size()<=8:return true
+			if route and s.route_steps(c.p,route)<=8:return true
 	return false
 
 func restriction(s,side,gold):

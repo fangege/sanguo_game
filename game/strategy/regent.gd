@@ -102,7 +102,7 @@ func launch(s,side,r,budget=99999):
 			var cost=s.war.equipment(mix)
 			var rounds=0 if relief else s.war.days(d,mix,need)
 			if not relief and s.armies.values().any(func(b):return b.side==d.side and s.point(b.p).distance_to(s.point(d.p))<40 and b.men>need and not b.has("block")):continue
-			var travel=ceili(path.size()/10.)
+			var travel=ceili(s.route_steps(c.p,path)/10.)
 			var e=s.economy
 			var allowed=budget
 			if c.gov in group:allowed-=ceili(e.limits(c).coin*s.heroes[c.gov].politics*.0011)
