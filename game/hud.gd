@@ -237,7 +237,7 @@ func ferries(full):
 	dock_hits.clear()
 	for p in s.river.docks:
 		var side=s.river.owner(s,p)
-		var spot=chart(s.point(p)) if full else g.screen(g.world.place(p)+Vector3.UP*1.1)
+		var spot=chart(s.point(p)) if full else g.screen(g.world.dock_point(p))+Vector2.UP*15
 		if spot.x<0 or spot.x>1440 or spot.y<0 or spot.y>810:continue
 		if full and p in s.cities:spot+=Vector2(11,-9)
 		var d=7 if full else 13

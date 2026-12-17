@@ -19,6 +19,12 @@ func refresh_display():
 var ground_paint
 var ground_node
 var classic_ground
+const Landing=preload("res://game/landing.gd")
+var landings={}
+var approaches={}
+func dock_point(i):
+	var tip=landings[i].tip
+	return Vector3(tip.x,2.9,tip.y)
 var river_paint
 var style_pack
 func restyle(pack):
@@ -424,11 +430,23 @@ func stream():
 		towns.add_child(group)
 		for i in zones[key]:
 			if i in sim.cities and not mount_city(group,sim.cities[i]):build_city(sim.cities[i],group)
+			if i in landings:
+				var landing=landings[i]
+				var pier=MeshInstance3D.new()
+				pier.mesh=landing.mesh
+				pier.name="Landing_"+str(i)
+				pier.position=Vector3(landing.base.x,0,landing.base.y)
+				pier.rotation.y=atan2(landing.axis.x,landing.axis.y)
+				group.add_child(pier)
 			if i in sim.state.buildings:facility(place(i),sim.state.buildings[i])
 		forests(key,group,span>2)
 func staging_area(b):
 	# A formation deployed at a city stands nine units to either side.
 	var tile=chunk(b)
+	if tile in approaches:
+		var loc=project_map(b)
+		for site in approaches[tile]:
+			if Geometry2D.get_closest_point_to_segment(loc,site.base,site.tip).distance_squared_to(loc)<12.25:return true
 	for x in range(tile.x-1,tile.x+2):
 		for z in range(tile.y-1,tile.y+2):
 			for p in muster.get(Vector2i(x,z),[]):
@@ -558,15 +576,8 @@ func facing(c):
 	var best=INF
 	var bearing=0.
 	if c.type=="port":
-		for j in 48:
-			var yaw=j*TAU/48
-			var dir=Vector2(sin(yaw),cos(yaw))
-			var score=0.
-			for k in [6,8,10,12,14]:
-				score+=clampf(ground(origin+dir*k),-2,2)
-			if score<best:
-				best=score
-				bearing=yaw
+		var axis=landings[c.p].axis
+		bearing=atan2(axis.x,axis.y)
 	else:
 		for i in sim.links[c.p]:
 			if not sim.roads.has(sim.edge(i,c.p)):continue
@@ -632,6 +643,17 @@ func build(s):
 	add_child(moving)
 	shape_map()
 	clear_passes()
+	for i in sim.river.docks:
+		landings[i]=Landing.locate(self,i)
+		Landing.grade(self,i,landings[i])
+		var key=chunk(sim.point(i))
+		for x in range(key.x-1,key.x+2):
+			for y in range(key.y-1,key.y+2):
+				var tile=Vector2i(x,y)
+				if not approaches.has(tile):approaches[tile]=[]
+				approaches[tile].append(landings[i])
+	for i in landings:
+		landings[i].mesh=Landing.new().build(self,i,landings[i])
 	land()
 	for i in sim.cells.size():
 		var key=chunk(sim.point(i))

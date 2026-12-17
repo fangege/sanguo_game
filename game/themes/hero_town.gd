@@ -29,10 +29,6 @@ func landmark(kind,level,side,nearby,capital,province="north",dye=""):
 	if kind=="port":
 		wharf()
 		watch(Vector3(-3.42,0,-2.66),.88,1.86)
-		for k in 3:
-			var o=Vector3(1.64,.16,3.1+1.19*k)
-			loft([[o.y,.46,.55,o.z,o.x],[.56,.65,.72,o.z,o.x]],"8e4721",10)
-			if k==1:bar(o,o+Vector3.UP*2.7,.055,OAK)
 	elif kind=="gate":
 		wall(7.35,2.31,true)
 		for d in [-1,1]:

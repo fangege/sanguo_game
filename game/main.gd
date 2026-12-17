@@ -185,6 +185,12 @@ func pick(pos,hover_only=false):
 	if not hidden:
 		for p in hud.dock_hits:
 			if hud.dock_hits[p].has_point(pos):return 30000+p
+		for p in hud.dock_hits:
+			var head=world.dock_point(p)
+			var top=screen(head)
+			var base=screen(head-Vector3.UP*2.55)
+			if top.x<0 or base.x<0:continue
+			if Geometry2D.get_closest_point_to_segment(pos,top,base).distance_to(pos)<clampf(1150./distance,7.,54.):return 30000+p
 	# Roofs can project outside the ground tile at shallow camera angles.
 	var radius=clampf(2200./distance,9.,112.)
 	for c in sim.cities.values():

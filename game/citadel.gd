@@ -114,15 +114,8 @@ func wharf():
 	block(Vector3(0,-.55,-1),Vector3(8.35,1.36,5.6),STONE,.94)
 	hall(Vector3(-1.36,.13,-1.25),1.38,.96,2,true)
 	hall(Vector3(2.02,.13,-1.25),1.07,.77,1)
-	for x in [-2.6,.18,2.95]:
-		for i in (20 if detail else 1):
-			block(Vector3(x,.15,1.88+i*.32 if detail else 4.92),Vector3(1.48,.21,.304 if detail else 6.4),"9d6943" if i%3 else "835338")
-		for i in 5:
-			for s in [-1,1]:bar(Vector3(x+s*.68,-2.8,2.+i*1.46),Vector3(x+s*.68,.55,2.+i*1.46),.103,OAK)
-	block(Vector3(0,.15,2.25),Vector3(8,.19,1.),"885d3c")
-	roof(Vector3(.18,1.69,2.24),1.42,.84,.64)
-	for x in [-.87,1.21]:
-		for z in [1.73,2.75]:bar(Vector3(x,.18,z),Vector3(x,1.67,z),.066,RED)
+	# The shoreline-dependent gangway and skiff are built by Landing.
+	block(Vector3(0,.15,1.73),Vector3(8,.2,.54),"885d3c")
 func make(kind,level,style,nearby,look=0):
 	aesthetic=look
 	detail=nearby
