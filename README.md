@@ -1,6 +1,6 @@
-# 三国乱世 · 英雄战纪·锦绣山河 M4.6.10
+# 三国乱世 · 英雄战纪·锦绣山河 M4.7.1
 
-Godot 4.7.2 三维战略回合制，Windows x64。先选时代，再选势力，从两支主将队出发，攻占全部 74 个据点。其余势力自动补兵和进攻。跨年代架空剧本，可选实时指挥或自动战斗。主菜单 F5 守城、F6 攻城、F7 援军、F8 野战。
+Godot 4.7.2 三维战略回合制，Windows x64。先选时代，再选势力，从两支主将队出发，攻占全部 74 个据点。其余势力自动补兵和进攻。跨年代架空剧本，可选军阵回合、实时指挥或自动战斗。F4 回合演武，左键查看，右键攻击，空格防御。见 [试玩测试](docs/M4.7.1-军阵试玩测试.md)。主菜单 F5 守城、F6 攻城、F7 援军、F8 野战。
 
 - [游戏设计](docs/游戏设计.md) · [开发规划](docs/开发规划.md) · M4.6.10 部队抵达后自动围城，选择继续、强攻或撤围。右键受围己城可以派援军。[围城与经济测试](docs/M4.6.10-围城与经济测试.md)。系统 → 界面主题可切换独立皮肤。按 Y 选择势力结盟或议和。AI 可互相结盟，也可主动邀请玩家。
 - [M4.3.15 群雄起兵](docs/M4.3.15-群雄起兵.md) · 190、196、228 年三个剧本，共 29 种开局
@@ -70,10 +70,10 @@ Godot 4.7.2 三维战略回合制，Windows x64。先选时代，再选势力，
 首次运行先用 Python 3 安装 numpy、scipy、Pillow、fonttools，并安装 Noto Serif CJK 和 Noto Sans CJK 字体。在项目根目录依次执行 python3 tools/terrain.py 、python3 tools/atlas.py 和 python3 tools/chengdu.py 生成地形、底图和模型，再执行 python3 tools/font.py 和 python3 tools/ui_font.py 生成字体子集。使用构建脚本时会自动完成以上步骤，非默认字体路径可用 CJK_FONT 和 UI_FONT 指定。再使用 Godot 4.7.2 导入项目根目录，按 F5 即可运行。Windows 独立导出需要安装同版本 Windows x86_64 模板。使用编辑器的 Win64 预设或在 Linux 上执行下列命令。构建和测试无需外部素材下载。
 
 ```sh
-bash tools/build4610.sh
+bash tools/build471.sh
 ```
 
-输出为 build/SanGuo-M4.6.10.exe 及根目录的 Windows ZIP。脚本在导出前运行回归测试。单独运行测试可执行 godot --headless -- --test，演示可执行 godot -- --demo。Preview 预设只用于渲染验证。发布包为 Windows x64，包含 Godot、字体和第三方许可信息。
+输出为 build/SanGuo-M4.7.1.exe 及根目录的 Windows ZIP。脚本在导出前运行回归测试。单独运行测试可执行 godot --headless -- --test，演示可执行 godot -- --demo。Preview 预设只用于渲染验证。发布包为 Windows x64，包含 Godot、字体和第三方许可信息。
 
 ## 工程结构
 

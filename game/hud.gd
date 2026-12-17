@@ -600,7 +600,8 @@ func meet():
 		if e.has("reserve"):center(1095,647,"预备 %d 兵 · 手动合战"%e.reserve,16,amber)
 		button(178,510,202,"自动战斗 · 100%胜" if sure else "自动战斗","自动战斗",jade if sure else red,true,44)
 		explain(Rect2(178,510,202,44),"预估达到 80% 时整场自动战斗必胜，仍有战损。手动战斗按实际战况结算。")
-		button(178,565,202,"手动战斗" if e.other>0 else "空营无需交战","手动战斗",jade,e.own>0 and e.other>0,40)
+		button(178,561,98,"即时战斗" if e.other>0 else "空营","手动战斗",jade,e.own>0 and e.other>0,40)
+		button(282,561,98,"军阵回合","军阵回合",jade,e.own>0 and e.other>0,40)
 		if not e.get("protect",false):button(178,648,202,"撤退")
 func popup():
 	if s.event:meet();return
@@ -1118,6 +1119,7 @@ func opening():
 			text(x+width-94,y+height-44,"起兵 "+(str(i+1) if i<9 else "›"),17,gold)
 			explain(r,"首队 "+"、".join(start.troops[0].names)+"    次队 "+"、".join(start.troops[1].names))
 			buttons.append([r,"起兵/"+str(i)])
+	button(180,737,155,"回合演武 F4","回合演武",red,true,36)
 	button(180,674,220,"加载档案","档案",jade,true,48)
 	button(412,674,201,"守城演武    F5","守城演武",jade,true,48)
 	button(625,674,201,"攻城演武    F6","攻城演武",jade,true,48)

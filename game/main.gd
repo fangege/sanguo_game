@@ -349,13 +349,19 @@ func handle_slider(e):
 	return true
 
 var rts=null
-func open_field(practice=false):
+func open_field(practice=false,formation=false):
 	if rts:return
 	if practice:
 		if panel!="选国":return
 	elif sim.event.get("kind")!="提示" or sim.event.own<=0 or sim.event.other<=0:return
-	rts=preload("res://game/battle/command.gd").new()
+	rts=preload("res://game/battle/formation_ui.gd").new() if formation else preload("res://game/battle/command.gd").new()
 	var request=sim.encounter.build(sim,practice)
+	if formation and practice:
+		for i in [1,2,3,4]:
+			var sample=sim.encounter.build(sim,i)
+			if sample.siege:
+				sample.groups[int(sample.defending)].mix=[450,950,850,900,600,350,300]
+			rts.samples.append(sample)
 	styles.suspend(true)
 	world.hide()
 	add_child(rts.field)
@@ -419,6 +425,7 @@ func _input(e):
 			return
 		if panel=="选国":
 			match e.keycode:
+				KEY_F4:open_field(1,true)
 				KEY_F5:open_field(4)
 				KEY_F6:open_field(3)
 				KEY_F7:open_field(2)
@@ -618,6 +625,7 @@ func action(key):
 	if key in ["集结","分兵","预备兵","将才"]:
 		layout.begin(self,key)
 		return
+	if key=="回合演武":open_field(1,true);return
 	if key=="攻城演武":open_field(3);return
 	if key=="守城演武":open_field(4);return
 	if key=="援军演武":open_field(2);return
@@ -633,6 +641,7 @@ func action(key):
 			"战术":
 				if sim.event.kind=="提示":sim.growth.forecast(sim.event,(sim.event.plan+1)%(sim.event.rank+1))
 			"手动战斗":open_field()
+			"军阵回合":open_field(false,true)
 			"自动战斗":sim.resolve()
 			"返回地图":
 				if sim.event.kind=="战报":
