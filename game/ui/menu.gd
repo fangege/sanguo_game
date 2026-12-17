@@ -60,7 +60,7 @@ func top(h):
 		h.text(x+34,7,treasury[j],17,h.white,97)
 		var urgent=j==0 and net[j]<0 and treasury[j]<=-net[j]*3
 		h.text(x+34,31,("%+d"%net[j])+(" 告急" if urgent else ""),14,h.coral if net[j]<0 else Color("94dba5"))
-		var help="我方各城预计净粮，野外部队另耗携粮" if j else "各城预计净金，含军饷和俸禄"
+		var help="各城净粮不含野外携粮。供养建议已扣野外消耗，增兵按现有兵种比例驻城估算，每千兵配一将" if j else "各城预计净金，含军饷和俸禄"
 		if j==0 and Rect2(x,4,131,54).has_point(h.g.mouse):
 			help=s.recruits.describe(s)
 			var wages=s.economy.payroll(s,s.player)

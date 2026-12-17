@@ -68,7 +68,7 @@ func draw(h,city):
 		h.text(732,667,"%s  %s  城防 %d/%d   围城 %d/%d"%[c.title,s.war.LABEL[s.war.tier(c)],c.wall,s.economy.limits(c).wall,a.elapsed,a.need],16,h.gold)
 		h.gauge(732,696,325,6,a.elapsed,a.need,h.amber)
 		h.text(732,710,"强攻约 %d%%   准备完成约 %d%%（不计援军）"%[s.war.estimate(s,a,c,true),s.war.estimate(s,a,c,false)],15)
-		h.text(732,739,"每轮 %d 金  %d 粮   可维持 %d 轮"%[ceili(a.men*.18),grain,a.grain/maxi(1,grain)],15,h.coral if a.grain<=grain*left else h.white)
+		h.text(732,739,"每轮 %d 金  %d 粮   可维持 %d 轮"%[s.economy.wage(a.men,a.mix,180),grain,a.grain/maxi(1,grain)],15,h.coral if a.grain<=grain*left else h.white)
 		h.text(732,769,("附近有敌军   " if danger else "")+"剩 %d 轮   强攻战力 −%d%%"%[left,left*10],15,h.coral if danger else h.amber)
 		return
 	var mix=s.corps.sync(a.duplicate(true))
@@ -89,4 +89,7 @@ func draw(h,city):
 		h.draw_rect(Rect2(x,671,w,121),h.brass,false,1)
 		h.center(x+w*.5,741,["民兵","盾兵","枪兵","弓兵","轻骑","重骑","投石"][i],14,h.gold)
 		h.center(x+w*.5,764,mix[i],13 if w<50 else 16)
-		h.explain(Rect2(x,671,w,121),s.corps.K[i]+"  "+str(mix[i])+" 人")
+		var e=s.economy
+		var tip=s.corps.K[i]+"  "+str(mix[i])+" 人"
+		if e.modern:tip+=" · 驻城每千人 %d金 %d粮 · 全队本轮 %d金 %d粮"%[e.PAY[i],e.FOOD[i],e.wage(a.men,mix,e.rate(s,a)),e.ration(a,s)]
+		h.explain(Rect2(x,671,w,121),tip)

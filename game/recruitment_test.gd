@@ -6,6 +6,25 @@ func check(g):
 	var e=s.economy
 	var path="user://recruit-market.test"
 	g.begin("liao","228")
+	for i in 7:
+		var mix=s.corps.ZERO.duplicate()
+		mix[i]=1000
+		var wage=[40,60,60,70,100,150,120][i]
+		var food=[80,100,100,100,150,200,120][i]
+		for rate in [60,90,120,180]:
+			assert(e.wage(1000,mix,rate)==wage*rate/60)
+			assert(e.upkeep(1000,mix,e.FOOD,rate)==food*rate/60)
+		assert(e.provisions(1000,mix)==food*28)
+	assert(e.wage(7,[1,1,1,1,1,1,1])==1)
+	assert(e.wage(1000,[500,0,0,0,0,500,0])==95)
+	var check_budget={gross=1000,net=1000,crop=2000,food=2000,men=0,mix=[]}
+	assert(r.support(e,check_budget)==8)
+	check_budget.men=1000
+	check_budget.mix=[0,0,0,0,0,1000,0]
+	assert(r.support(e,check_budget)==4)
+	check_budget.food=599
+	assert(r.support(e,check_budget)==0)
+	assert("可再养" not in r.describe(s))
 	var c=s.cities[s.home()]
 	var other=r.available(s,"wei").keys()[0]
 	var offers=s.state.offers.duplicate(true)
@@ -74,6 +93,7 @@ func check(g):
 	for t in s.cities.values():
 		if t.side==s.player:t.side="wei"
 	army.men=10000
+	army.mix=[0,0,10000,0,0,0,0]
 	army.names=[lord,"卑衍","杨祚"]
 	army.p=ordinary[0].p
 	army.station=army.p

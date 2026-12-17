@@ -49,9 +49,22 @@ func rate(s,a):
 	for c in s.cities.values():
 		if c.side!=a.side and s.point(c.p).distance_squared_to(a.pos)<dist:return 120
 	return 90
-func ration(a,s=null):return ceili(a.men*(rate(s,a) if s else 60)/600.)
-func provisions(men):return ceili(men*scale.fieldFood/1000.)*(28 if modern else 8)
-func wage(men):return ceili(men*scale.fieldPay/1000.)
+# Per thousand, in corps.K order. Round once per formation after the location multiplier.
+const PAY=[40,60,60,70,100,150,120]
+const FOOD=[80,100,100,100,150,200,120]
+func upkeep(men,mix,prices,location=60):
+	var base=men*int(scale.fieldPay if prices==PAY else scale.fieldFood)
+	if modern and mix.size()==7:
+		var weighted=0
+		var count=0
+		for i in 7:
+			weighted+=int(mix[i])*prices[i]
+			count+=int(mix[i])
+		if count==men:base=weighted
+	return int((base*location+59999)/60000)
+func ration(a,s=null):return upkeep(a.men,a.get("mix",[]),FOOD,rate(s,a) if s else 60)
+func provisions(men,mix=[]):return upkeep(men,mix,FOOD)*(28 if modern else 8)
+func wage(men,mix=[],location=60):return upkeep(men,mix,PAY,location)
 func home_for(s,a):
 	var best=null
 	var dist=INF
@@ -93,7 +106,7 @@ func ledger(s,c):
 		if a.p==c.p and s.stationed(a):posted_food+=ration(a)
 		var base=home_for(s,a)
 		if base and base.p==c.p:
-			field+=ceili(a.men*rate(s,a)*.001)
+			field+=wage(a.men,a.get("mix",[]),rate(s,a))
 			salary+=a.names.size()*int(scale.salary)
 	return {z=z,stage=stage,coin=coin,crop=crop,mouths=mouths,army=army+posted_food,posted_food=posted_food,pay=pay,salary=salary,field=field,gold=coin-pay-salary-field,food=crop-mouths-army-posted_food,pol=pol}
 func income(s,c):

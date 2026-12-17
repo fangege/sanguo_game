@@ -134,7 +134,7 @@ func dismiss(s,c,n):
 	return true
 
 func balance(s,side):
-	var b={gross=0,salary=0,field=0,men=0,net=0,count=0}
+	var b={gross=0,salary=0,field=0,food=0,crop=0,men=0,mix=s.corps.ZERO.duplicate(),net=0,count=0}
 	for c in s.cities.values():
 		if c.side!=side:continue
 		var l=s.economy.ledger(s,c)
@@ -142,8 +142,13 @@ func balance(s,side):
 		b.salary+=l.salary
 		b.field+=l.field
 		b.net+=l.gold
+		b.crop+=l.crop
+		b.food+=l.food
 	for a in s.armies.values():
-		if a.side==side:b.men+=a.men
+		if a.side!=side:continue
+		b.men+=a.men
+		b.mix=s.corps.add(b.mix,a.get("mix",s.corps.ZERO))
+		if not s.stationed(a):b.food-=s.economy.ration(a,s)
 	b.count=int(b.salary/s.economy.scale.salary)
 	return b
 
@@ -180,11 +185,15 @@ func plan(s,side):
 		if a.side!=side or a.p not in s.cities or a.port>=0 or a.retreat:continue
 		var c=s.cities[a.p]
 		if c.side!=side or c.guard<=e.rules.ai.reserve:continue
-		var add=mini(s.capacity(a.names)-a.men,mini(c.guard-int(e.rules.ai.reserve),int(room*1000/e.scale.fieldPay)))
+		var add=mini(s.capacity(a.names)-a.men,mini(c.guard-int(e.rules.ai.reserve),int(room*1000/e.PAY.min())))
 		if add<100:continue
 		var mix=s.corps.plan(s,c,a,a.names,a.men+add)
 		var delta=s.corps.total(mix)-a.men
 		if delta<=0:continue
+		var location=e.rate(s,a)
+		var extra=e.wage(a.men+delta,mix,location)-e.wage(a.men,a.mix,location)
+		var grain=e.upkeep(a.men+delta,mix,e.FOOD,location)-e.ration(a,s)
+		if extra>room or grain>b.food+int(e.grain[side]/10):continue
 		var fee=s.war.equipment(mix,a.mix)
 		if fee>e.funds[side]:continue
 		e.funds[side]-=fee
@@ -192,7 +201,8 @@ func plan(s,side):
 		c.guard-=delta
 		a.mix=mix
 		a.men+=delta
-		room-=e.wage(delta)
+		room-=extra
+		b.food-=grain
 	if room<e.scale.salary or b.net<e.scale.salary:return maxi(0,room)
 	# Avoid collecting every visitor when posts are already staffed.
 	if not towns.any(func(t):return not t.gov) and (b.count>=towns.size()*(3 if cash>20*(b.salary+b.field) else 2)+2 or (b.count>=towns.size()+2 and s.state.day%3!=0)):return room
@@ -210,7 +220,7 @@ func plan(s,side):
 	if host and hire(s,host,pick):room-=int(e.scale.salary)
 	return maxi(0,room)
 
-func preview(s,c,remove,add,men=0,previous=0):
+func preview(s,c,remove,add,men=0,previous=null,mix=[]):
 	var e=s.economy
 	var after=c.duplicate(true)
 	for n in remove:after.pool.erase(n)
@@ -218,13 +228,34 @@ func preview(s,c,remove,add,men=0,previous=0):
 		if n not in after.pool:after.pool.append(n)
 	e.appoint(s,after)
 	var change=e.ledger(s,after).coin-e.ledger(s,c).coin
-	var cost=ceili(men*.09) if e.modern and not previous else e.wage(men)
-	return balance(s,c.side).net+change-cost+e.wage(previous)
+	var location=e.rate(s,previous) if previous else (90 if e.modern else 60)
+	var old=e.wage(previous.men,previous.mix,location) if previous else 0
+	return balance(s,c.side).net+change-e.wage(men,mix,location)+old
+
+func support(e,b):
+	# A simultaneous expansion in 1-officer / 1000-soldier groups at home.
+	var pay=e.scale.fieldPay
+	var food=e.scale.fieldFood
+	if e.modern and b.men>0 and e.corps.total(b.mix)==b.men:
+		pay=0.
+		food=0.
+		for i in 7:
+			pay+=b.mix[i]*e.PAY[i]
+			food+=b.mix[i]*e.FOOD[i]
+		pay=ceili(pay/b.men)
+		food=ceili(food/b.men)
+	var gold_room=b.net-ceili(b.gross*.2)
+	var food_room=b.food-ceili(b.crop*.2)
+	var by_gold=floori(gold_room/float(e.scale.salary+pay))
+	var by_food=floori(food_room/float(food))
+	return maxi(0,mini(by_gold,by_food))
 
 func describe(s):
 	var b=balance(s,s.player)
-	var cash=s.economy.funds[s.player]
-	var tail="收支平衡"
-	if b.net>0:tail="可再养 %d 将或 %d 兵"%[int(b.net/s.economy.scale.salary),int(b.net*1000/s.economy.scale.fieldPay)]
-	elif b.net<0:tail="国库还能支付 %d 回合"%int(cash/-b.net)
-	return "收入 %d   %d 将俸禄 −%d   %d 兵军饷 −%d   净金 %+d   ·   %s"%[b.gross,b.count,b.salary,b.men,b.field,b.net,tail]
+	var e=s.economy
+	var n=support(e,b)
+	var tail="金粮留20%% · 驻城可增%d将和%d兵 · 建议共%d将%d兵"%[n,n*1000,b.count+n,b.men+n*1000] if n else "金粮留20%后不足增编1将和千兵"
+	if b.net<0:tail="赤字 · 库金可撑%d轮"%int(e.funds[s.player]/-b.net)
+	if b.food<0 and b.net<0:tail+=" · 每轮缺粮%d"%-b.food
+	if b.food<0 and b.net>=0:tail="每轮缺粮%d · 暂缓扩军"%-b.food
+	return "收入%d  %d将俸禄−%d  %d兵军饷−%d  净金%+d  |  %s"%[b.gross,b.count,b.salary,b.men,b.field,b.net,tail]

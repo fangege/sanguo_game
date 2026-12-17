@@ -52,7 +52,8 @@ func launch(s,side,r,budget=99999):
 		var group=[officers.front() if modern else officers.back()]
 		var allowed=budget
 		if modern and c.gov in group:allowed=maxi(0,budget-ceili(s.economy.limits(c).coin*s.heroes[c.gov].politics*.0011))
-		men=mini(men,mini(int(allowed*1000/s.economy.scale.fieldPay),int(s.economy.grain[side]/8)*10))
+		if modern:men=mini(men,int(allowed*1000/s.economy.PAY.min()))
+		else:men=mini(men,mini(int(allowed*1000/s.economy.scale.fieldPay),int(s.economy.grain[side]/8)*10))
 		if modern:
 			for n in officers:
 				if n in group or n==c.gov or group.size()==3:continue
@@ -80,7 +81,7 @@ func launch(s,side,r,budget=99999):
 			if modern:
 				var risk=s.war.bonus(d)
 				var turns=s.war.DAYS[s.war.tier(d)]
-				var cost=men*(steps*.012+turns*.18)
+				var cost=men*(steps*.012+turns*.18)*s.economy.PAY.min()/60.
 				if cost>s.economy.funds[side] or (small and ratio<1.+risk*.5):continue
 				merit+=s.economy.limits(d).coin*.001-risk-turns*.18
 				if small and s.state.get("fronts",{}) and not s.peace.fighting(s,side,d.side):merit-=1.5
@@ -102,8 +103,13 @@ func launch(s,side,r,budget=99999):
 			var rounds=0 if relief else s.war.days(d,mix,need)
 			if not relief and s.armies.values().any(func(b):return b.side==d.side and s.point(b.p).distance_to(s.point(d.p))<40 and b.men>need and not b.has("block")):continue
 			var travel=ceili(path.size()/10.)
-			if s.economy.funds[side]<cost+need*(rounds*.18+travel*.12):continue
-			if s.economy.grain[side]<need*(rounds*.3+travel*.2):continue
+			var e=s.economy
+			var allowed=budget
+			if c.gov in group:allowed-=ceili(e.limits(c).coin*s.heroes[c.gov].politics*.0011)
+			if e.wage(need,mix)>allowed:continue
+			if e.funds[side]<cost+rounds*e.wage(need,mix,180)+travel*e.wage(need,mix,120):continue
+			var supply=rounds*e.upkeep(need,mix,e.FOOD,180)+travel*e.upkeep(need,mix,e.FOOD,120)
+			if mini(e.grain[side],e.provisions(need,mix))<supply:continue
 			s.economy.funds[side]-=cost
 		c.mix=s.corps.add(c.mix,mix,-1)
 		for n in group:
@@ -112,7 +118,7 @@ func launch(s,side,r,budget=99999):
 		s.economy.appoint(s,c)
 		var men=s.corps.total(mix)
 		c.guard-=men
-		var supplies=mini(s.economy.grain[side],s.economy.provisions(men))
+		var supplies=mini(s.economy.grain[side],s.economy.provisions(men,mix))
 		s.economy.grain[side]-=supplies
 		var uid=s.spawn(c.p,group,men,side,"普通步兵",supplies)
 		var a=s.armies[uid]

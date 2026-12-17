@@ -140,6 +140,7 @@ func reset(side="wei",year="legacy",observe=false):
 		a.mix=corps.plan(self,cities[a.p],null,a.names,mini(a.men,cities[a.p].guard))
 		a.mix=corps.allocate(self,a.names,corps.add(a.mix,[a.men,0,0,0,0,0,0]),a.men)
 		a.men=corps.total(a.mix)
+		a.grain=economy.provisions(a.men,a.mix)
 	river.init_owners(self)
 	for item in cfg.facilities:state.buildings[idx([item[1],item[2]])]=item[0]
 	event={}
@@ -535,7 +536,7 @@ func daily():
 		feed_armies()
 
 func grain_base(a):
-	return maxi(1,economy.provisions(a.men))
+	return maxi(1,economy.provisions(a.men,a.get("mix",[])))
 func supply_alarm(a):
 	if a.get("empty_days",0)>0:return true
 	if stationed(a):
@@ -672,8 +673,8 @@ func dispatch(c,group,count,kind,chosen=[]):
 	if count>cap:
 		msg("统军能力不足，最多可带 %d 兵"%cap)
 		return -1
-	var grain=economy.provisions(count)
 	var mix=chosen if chosen else corps.plan(self,c,null,group,count)
+	var grain=economy.provisions(count,mix)
 	if mix.size()!=7 or corps.total(mix)!=count or corps.issue(self,group,mix,corps.sync(c)):
 		msg("兵种额度不足，请打开分兵调配")
 		return -1
@@ -1116,7 +1117,7 @@ func reinforce(a):
 	if not c or a.pos.distance_to(point(c.p))>STEP+.1:
 		msg("靠近己方据点可补粮，补兵须先入城")
 		return false
-	var food=mini(maxi(0,economy.provisions(a.men)-a.grain),economy.grain[c.side])
+	var food=mini(maxi(0,economy.provisions(a.men,a.get("mix",[]))-a.grain),economy.grain[c.side])
 	if food==0:
 		msg("携粮已足或城内余粮不足，补兵须入城调配")
 		return false

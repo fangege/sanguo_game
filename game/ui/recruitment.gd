@@ -90,5 +90,5 @@ func draw(h):
 		h.text(297,573,"%s   等级 %d   体力 %d   忠诚 %d   %s"%[selected,u.level,u.energy,u.loyal,s.growth.profile(selected).skill],18,h.gold)
 		var net=r.preview(s,c,[],[selected])-pay
 		h.text(297,614,"每回合净金 %+d → %+d    俸禄 +%d"%[r.balance(s,s.player).net,net,pay],17,h.coral if net<0 else h.white)
-	else:h.text(181,590,r.describe(s),16,h.muted)
+	else:h.text(181,590,r.describe(s),14,h.muted)
 	h.button(1031,599,217,"确认征召","确认征召",h.jade,not reason,46)

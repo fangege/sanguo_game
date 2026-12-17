@@ -1,4 +1,6 @@
-# 三国乱世 · 英雄战纪·锦绣山河 M4.9.11
+# 三国乱世 · 英雄战纪·锦绣山河 M4.9.12
+
+悬停国库查看金粮预留两成后的将兵扩编建议。选择非围城部队，悬停兵种卡可查驻城单价与全队本轮消耗。见 [军费与供养测试](docs/M4.9.12-军费与供养测试.md)。
 
 军阵回合新增骑兵绕后和自动拦截。先看弓兵头顶的目标框，悬停查看拦截率，再右键确认。见 [骑兵平衡测试](docs/M4.9.11-骑兵平衡测试.md)。
 
@@ -78,10 +80,10 @@ Godot 4.7.2 三维战略回合制，Windows x64。先选时代，再选势力，
 首次运行先用 Python 3 安装 numpy、scipy、Pillow、fonttools，并安装 Noto Serif CJK 和 Noto Sans CJK 字体。在项目根目录依次执行 python3 tools/terrain.py 、python3 tools/atlas.py 和 python3 tools/chengdu.py 生成地形、底图和模型，再执行 python3 tools/font.py 和 python3 tools/ui_font.py 生成字体子集。使用构建脚本时会自动完成以上步骤，非默认字体路径可用 CJK_FONT 和 UI_FONT 指定。再使用 Godot 4.7.2 导入项目根目录，按 F5 即可运行。Windows 独立导出需要安装同版本 Windows x86_64 模板。使用编辑器的 Win64 预设或在 Linux 上执行下列命令。构建和测试无需外部素材下载。
 
 ```sh
-bash tools/build4911.sh
+bash tools/build4912.sh
 ```
 
-输出为 build/SanGuo-M4.9.11.exe 及根目录的 Windows ZIP。脚本在导出前运行回归测试。单独运行测试可执行 godot --headless -- --test，演示可执行 godot -- --demo。Preview 预设只用于渲染验证。发布包为 Windows x64，包含 Godot、字体和第三方许可信息。
+输出为 build/SanGuo-M4.9.12.exe 及根目录的 Windows ZIP。脚本在导出前运行回归测试。单独运行测试可执行 godot --headless -- --test，演示可执行 godot -- --demo。Preview 预设只用于渲染验证。发布包为 Windows x64，包含 Godot、字体和第三方许可信息。
 
 ## 工程结构
 

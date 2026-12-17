@@ -586,9 +586,10 @@ func dispatch():
 		center(279,245+i*54,"待选领军" if i==0 else "待选同行",16,muted)
 	var cap=g.draft_limit()
 	var limit=mini(cap,c.guard)
-	var food=s.economy.provisions(g.troops)
 	var manual=g.layout.saved and s.corps.total(g.layout.saved)==g.troops
-	var fee=s.war.equipment(g.layout.saved if manual else s.corps.plan(s,c,null,g.draft,g.troops)) if g.draft and s.economy.modern else 0
+	var mix=g.layout.saved if manual else (s.corps.plan(s,c,null,g.draft,g.troops) if g.draft else [])
+	var food=s.economy.provisions(g.troops,mix)
+	var fee=s.war.equipment(mix) if g.draft and s.economy.modern else 0
 	var issue=""
 	if not g.draft:issue="请先选择武将"
 	elif c.guard<100:issue="驻军不足 100 人"
@@ -602,7 +603,7 @@ func dispatch():
 	center(279,495,"%d 兵"%g.troops,17,gold)
 	button(329,488,51,"+","加兵",pale,g.troops<limit)
 	button(178,535,202,"全部   %d 兵"%limit,"全军",pale,limit>=100)
-	var projected=s.recruits.preview(s,c,g.draft,[],g.troops)
+	var projected=s.recruits.preview(s,c,g.draft,[],g.troops,null,mix)
 	text(180,580,"粮 %d   净金 %+d"%[food,projected],15,coral if projected<0 else muted)
 	text(180,603,"装备 %d 金 · "%fee+("自选配兵" if manual else "自动配兵"),14,amber)
 	explain(Rect2(178,575,205,54),"每千人装备费 · 民兵100 盾250 枪200 弓300 轻骑400 重骑600 投石800。投石占5%、10%、20%分别少等1、2、3轮")

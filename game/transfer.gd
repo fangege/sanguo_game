@@ -191,7 +191,7 @@ func draw(h):
 	if c.gov and c.gov in g.draft:tip+=" · 将更换太守"
 	if c.leaders.any(func(n):return n in g.draft):tip+=" · 将撤下守将"
 	h.center(830,584,reason if reason else tip,16,h.amber if reason else h.white)
-	var net=s.recruits.preview(s,c,g.draft,a.names,soldiers,a.men)
+	var net=s.recruits.preview(s,c,g.draft,a.names,soldiers,a,desired(s,a,c,g.draft))
 	h.center(830,607,"装备 %d 金  调配后每回合净金 %+d"%[fee(s,a,c,g.draft),net],15,h.coral if net<0 else h.gold)
 	h.officer_footer(pages)
 	h.button(180,640,174,"取消","取消调配")
