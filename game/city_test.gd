@@ -13,6 +13,12 @@ func check(g):
 		var d=s.corps.db.cities[c.id]
 		for v in [d.iron,d.wood,d.horses]:assert(v>=0 and v<=5)
 		assert(c.guard==s.corps.total(c.mix) and c.guard<=z.guard)
+	for id in ["n20","n21"]:
+		var site=s.cities[s.by_id[id]]
+		var stock=s.corps.db.cities[id]
+		assert(stock.horses==5 and stock.wood==(5 if id=="n20" else 4))
+		assert(s.corps.limits(site)[6]==int(site.pop*(25 if id=="n20" else 12)/1000))
+	print("PASS timber northeast artillery reserves")
 	var base=s.cities[s.home()]
 	print("PASS economy 74 profiles, ledger and caps")
 	g.open_city(base.p)

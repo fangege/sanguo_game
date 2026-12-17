@@ -198,11 +198,17 @@ func tag(p,v,color,id,side=""):
 		if s.alliance.linked(s,s.player,side):enemy="盟 "+s.side_name(side)+" · "
 		elif s.at_peace(s.player,side):enemy="和 "+s.side_name(side)+" · "
 		v=("我 " if side==s.player else "中 " if side=="none" else enemy)+v
-	if p.y<78 or p.y>644 or p.x<0 or p.x>1440:return
+	if id==g.hover and id<20000:
+		p.y=clampf(p.y,102.,625.)
+	elif p.y<78 or p.y>644 or p.x<0 or p.x>1440:return
 	var w=font.get_string_size(v,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x+26
 	var unit=id in s.armies
 	var h=43 if unit else 30
+	p.x=clampf(p.x,w*.5+6,1434-w*.5)
 	var r=Rect2(p.x-w/2,p.y+15-h,w,h)
+	if id==g.hover and not menu.fold and menu.side_rect.intersects(r):
+		r.position.x=menu.side_rect.position.x-w-6 if menu.side_rect.get_center().x>720 else menu.side_rect.end.x+6
+		p.x=r.get_center().x
 	if not menu.fold and menu.side_rect.intersects(r):return
 	for j in 4:
 		var overlap=false
@@ -248,6 +254,9 @@ func tags():
 	g.labels={}
 	movement()
 	ferries(false)
+	g.hover=-1
+	if not g.panel and not g.options and not menu.opened and not menu.side_rect.has_point(g.mouse) and not s.event and g.mouse.y>64 and g.mouse.y<651 and g.drag==null:
+		g.hover=g.pick(g.mouse,true)
 	for k in g.selected:
 		if not k in s.armies:continue
 		var a=s.armies[k]
@@ -266,8 +275,8 @@ func tags():
 				draw_polyline(ring,Color("082418cc"),5.,true)
 				draw_polyline(ring,Color("8eff63"),2.6,true)
 			else:draw_polyline(ring,gold,2.2,true)
-	for a in s.armies.values():
-		if s.stationed(a):continue
+	if g.hover in s.armies:
+		var a=s.armies[g.hover]
 		var xy=g.unit_xy(a)
 		xy.y-=clampf(3200/g.distance,23,260)
 		tag(xy,a.names[0]+"  "+str(a.men),team(a.side),a.id,a.side)
@@ -275,6 +284,7 @@ func tags():
 	for a in s.my_units():
 		if s.stationed(a):posted[a.p]=posted.get(a.p,0)+1
 	for c in s.cities.values():
+		if g.hover!=10000+c.p:continue
 		var suffix=" · %d队"%posted[c.p] if c.p in posted else ""
 		var siege=s.war.current(s,c)
 		if siege:suffix=" 围 %d/%d"%[siege.elapsed,siege.need]
@@ -286,7 +296,7 @@ func tags():
 	if g.distance<95:
 		for i in s.state.buildings:
 			var pos=g.screen(g.world.place(i)+Vector3.UP*2)
-			if pos.distance_to(g.mouse)<110:tag(pos,s.state.buildings[i],Color("384432"),20000+i)
+			if g.hover==20000+i:tag(pos,s.state.buildings[i],Color("384432"),20000+i)
 	if g.hover>=0 and g.hover in s.armies and not g.selected:
 		var info=s.armies[g.hover]
 		box(549,73,342,36)

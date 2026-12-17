@@ -227,7 +227,7 @@ var crowns={}
 func flush(parent):
 	for k in batches:
 		var mesh
-		if k[1] in ["grain","reed","flowers","tuft","scree"]:
+		if k[1] in ["grain","reed","flowers","tuft","scree","palm"]:
 			if not crowns.has(k[1]):crowns[k[1]]=preload("res://game/themes/field_detail.gd").new().make(k[1])
 			mesh=crowns[k[1]]
 		elif k[1]=="box":mesh=BoxMesh.new()
@@ -251,7 +251,7 @@ func flush(parent):
 			mesh.radial_segments=8
 		var mat
 		if materials.has(k):mat=materials[k]
-		elif k[1] in ["grain","reed","flowers","tuft","scree"]:mat=mesh.surface_get_material(0)
+		elif k[1] in ["grain","reed","flowers","tuft","scree","palm"]:mat=mesh.surface_get_material(0)
 		elif k[1] in ["pine","leaf"]:
 			mat=ShaderMaterial.new()
 			if style_pack.mode==4:
@@ -388,6 +388,16 @@ func staging_area(b):
 				if d.x<13.8 and d.y<9.5:return true
 	return false
 var muster={}
+func climate_at(b):
+	var x=b.x+sin(b.y*.037)*15.
+	var z=b.y+sin(b.x*.031)*14.
+	if x>1060. and z<133.:return "snow"
+	if x<508. and z<257. and (x<350. or z>116.):return "gobi"
+	if x<970. and z<123.:return "steppe"
+	if x>560. and z>530.:return "palm"
+	if x>700. and z<320.:return "plain"
+	return "green"
+
 func forests(key,group,far_zone):
 	if muster.is_empty():
 		for i in sim.cities:
@@ -427,13 +437,26 @@ func forests(key,group,far_zone):
 				if sim.roads.has(sim.edge(i,other)) and Geometry2D.get_closest_point_to_segment(b,a,sim.point(other)).distance_to(b)<2.4:road=true
 			if road or staging_area(b):continue
 			var f=rng.randf_range(.65,1.35)
+			var climate=climate_at(b) if style_pack.mode==4 else ""
+			if climate=="gobi" and p.y>.56 and p.y<6.:
+				if not far_zone and j%3==0:part(p,Vector3(1.7,.82,1.28)*f,"947342","stone",j)
+				if j%11!=1:continue
+			if climate in ["steppe","plain"] and p.y<3. and t not in ["F","f"] and j%3!=1:
+				if not far_zone and not light_mode:part(p,Vector3.ONE*f,"grass","tuft",j)
+				continue
+			if climate=="palm" and p.y<4.5 and j%3!=0:
+				part(p,Vector3.ONE*f,"coconut","palm",j*2.4)
+				continue
+			if far_zone and climate=="snow":
+				part(p+Vector3.UP*1.94*f,Vector3(2.3,3.6,2.3)*f,"28513c","pine",j)
+				continue
 			if far_zone:
 				part(p+Vector3.UP*1.6*f,Vector3(2.4,3.8,2.4)*f,"305b34","leaf")
 				continue
 			if style_pack.mode==4:
 				# Cosmetic undergrowth uses the existing road, city and deployment exclusions.
 				# No RNG calls here: the established tree placements must remain stable.
-				if not light_mode:
+				if not light_mode and climate not in ["snow","gobi"]:
 					if p.y<.56 or p.y>4.2:
 						if j%3==0:part(p,Vector3.ONE*f,"grit","scree",j*.76)
 					elif not (t=="t" and b.x<a.x and b.y>a.y):
@@ -442,16 +465,20 @@ func forests(key,group,far_zone):
 					part(p,Vector3.ONE*f,"rush","reed",j)
 					continue
 				if t=="t" and b.x<a.x and b.y>a.y:continue
-				if p.y<4.2 and j%5==2:
+				if p.y<4.2 and j%5==2 and climate not in ["snow","gobi"]:
 					part(p,Vector3.ONE*f,"bloom","flowers",j)
 					if j%2==0:part(p+Vector3.UP*.35,Vector3(1.7,.98,1.52)*f,"60843b","leaf",j)
 					continue
-			if p.y>8 or j%13==0:
+			var wooded=climate in ["green","palm","plain"] and p.y>4. and j%4!=0
+			if (p.y>8 and not wooded) or j%13==0:
 				part(p,(Vector3(1.63,.86,1.38) if style_pack.mode==4 and p.y<8 else Vector3(3.8,3.74,3.35) if style_pack.mode==4 else Vector3(2.7,1.33,2.1))*f,["888371","756b59","a39a80"][j%3],"stone",j)
 				continue
 			var pine=p.y>4.5 or (a.y<300 and j%4!=0) or j%5==1
+			if climate=="snow":pine=true
+			elif wooded:pine=j%3==1
+			elif climate=="palm":pine=false
 			part(p+Vector3.UP*.68*f,Vector3(.18,1.76,.18)*f,"59422d","trunk")
-			if style_pack.mode==4 and j%4==0:
+			if style_pack.mode==4 and j%4==0 and climate not in ["snow","gobi"]:
 				part(p+Vector3(.86,.33,.61),Vector3(1.46,1.18,1.34)*f,"83aa39","leaf",j)
 			if style_pack.mode==4:f*=1.18
 			if pine:

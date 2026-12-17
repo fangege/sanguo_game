@@ -5,8 +5,10 @@ uniform vec4 tint : source_color;
 varying float shade;
 varying float crown;
 varying float grove;
+varying float frost;
 void vertex(){
  vec2 center=MODEL_MATRIX[3].xz;
+ frost=smoothstep(1000.,1140.,center.x)*(1.-smoothstep(74.,166.,center.y));
  float phase=dot(center,vec2(.79,.41));
  VERTEX.x+=sin(TIME*1.42+phase)*(.012+.031*(1.-UV.y))*(VERTEX.y+.65);
  crown=smoothstep(-.23,.56,VERTEX.y);
@@ -22,6 +24,7 @@ void fragment(){
  vec3 autumn=mix(vec3(.69,.90,1.02),vec3(1.24,1.02,.69),grove);
  leaf*=mix(vec3(.67,.81,.92),autumn,crown*.65+.35);
  ALBEDO=leaf*shade+vec3(.064,.048,.008)*crown*crown*grove;
+ ALBEDO=mix(ALBEDO,vec3(.65,.79,.87),frost*smoothstep(.47,.96,crown+frond.g*.31)*.88);
  EMISSION=leaf*(.024+.044*crown);
  ROUGHNESS=.93;
 }

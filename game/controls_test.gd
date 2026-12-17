@@ -293,10 +293,27 @@ func run(g):
 		index+=1
 		assert(s.player==side and g.panel=="" and s.armies[0].side==side)
 		await draw(g)
-		assert(g.focus==s.armies[0].pos and g.labels.has(10000+s.armies[0].p))
+		assert(g.focus==s.armies[0].pos)
+		g.mouse=Vector2(720,10)
+		await draw(g)
+		assert(g.labels.is_empty())
 		key(g,KEY_HOME)
 		await draw(g)
-		assert(g.labels.has(10000+s.home()))
+		g.mouse=g.city_xy(s.cities[s.home()])
+		await draw(g)
+		assert(g.labels.has(10000+s.home()) and g.labels.size()==1)
+		click(g,g.mouse)
+		assert(g.panel=="城池" and g.city_id==s.home())
+		key(g,KEY_ESCAPE)
+		await draw(g)
+		g.focus=g.location(s.armies[0])
+		await draw(g)
+		g.mouse=g.unit_xy(s.armies[0])
+		await draw(g)
+		assert(g.labels.has(0) and g.labels.size()==1)
+		click(g,g.mouse)
+		await draw(g)
+		assert(g.selected==[0] and g.hud.menu.city<0 and not g.panel)
 		var slots=[]
 		for n in s.heroes:
 			if not g.hud.portraits.has(n):continue
@@ -324,6 +341,7 @@ func run(g):
 		key(g,KEY_ESCAPE)
 		await draw(g)
 		print("PASS portraits ",side," 110 unique slots, roster, team and footer clicks")
+		key(g,KEY_HOME)
 		for z in [25,90]:
 			g.distance=z
 			g.zoom=z
@@ -356,6 +374,8 @@ func run(g):
 		await draw(g)
 		var dest=s.nearest(g.focus)
 		assert(g.panel=="" and s.hostile(dest))
+		g.mouse=g.city_xy(s.cities[dest])
+		await draw(g)
 		click(g,g.labels[10000+dest].get_center(),MOUSE_BUTTON_RIGHT)
 		assert(s.armies[0].path.back()==dest and g.follow)
 		key(g,KEY_M)
@@ -372,7 +392,7 @@ func run(g):
 		key(g,KEY_F9)
 		assert(s.player==side and g.selected==[0] and g.panel=="")
 		g.action("重新出征")
-	print("PASS controls three starts, LOD, 74 labels both maps, exit, save/load")
+	print("PASS controls three starts, LOD, hover details and 74 atlas labels, exit, save/load")
 	if FileAccess.file_exists("res://build/cities/models.json"):
 		g.world.external_catalog(ProjectSettings.globalize_path("res://build/cities"))
 		for side in s.cfg.starts:
@@ -401,7 +421,10 @@ func rounds(g):
 	g.turns.focus_at(g,a.p)
 	g.selected=[]
 	await draw(g)
-	click(g,g.labels[0].get_center())
+	g.mouse=g.unit_xy(a)
+	await draw(g)
+	assert(g.labels.size()==1 and g.labels.has(0))
+	click(g,g.mouse)
 	assert(g.selected==[0])
 	var initial=a.pos
 	var other=s.armies[1]

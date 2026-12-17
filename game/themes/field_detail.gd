@@ -1,7 +1,30 @@
 extends "res://game/sculpt.gd"
 # One small mesh per species, instanced together across the whole terrain chunk.
 func make(kind):
-	if kind=="tuft":
+	if kind=="palm":
+		# Leaning ringed trunk, two levels of hanging fronds and fruit.
+		for j in 8:
+			var a=Vector3(.34*sin(j*.23),j*.41-.09,0)
+			var b=Vector3(.34*sin((j+1)*.23),(j+1)*.41-.09,0)
+			bar(a,b,.158-.008*j,"916339" if j%2 else "755135",.125-.008*j,6)
+		var top=Vector3(.328,3.19,0)
+		for j in 11:
+			var ray=Vector3.RIGHT.rotated(Vector3.UP,j*2.4)
+			var edge=ray.cross(Vector3.UP)
+			var lift=.8 if j%2 else .3
+			var prev=top
+			for n in 5:
+				var t=(n+1)*.2
+				var tip=top+ray*(1.73*t)+Vector3.UP*(lift*t+1.85*t-2.74*t*t)
+				var width=.28*sin(t*2.95)
+				for sign_ in [-1,1]:
+					var wing=(edge*sign_-Vector3.UP*.42)*width
+					quad(prev,prev+wing,tip+wing*.65+ray*.16,tip,"679432" if j%2 else "347042")
+				prev=tip
+		for j in 3:
+			var pos=top+Vector3(.16*cos(j*2.),-.16,.16*sin(j*2.))
+			bar(pos,pos+Vector3.DOWN*.26,.124,"aa832c",.062,5)
+	elif kind=="tuft":
 		for j in 23:
 			var dir=Vector3.RIGHT.rotated(Vector3.UP,j*2.4)
 			var pos=dir*sqrt(j+.2)*.26

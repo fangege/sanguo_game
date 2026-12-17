@@ -22,6 +22,12 @@ void fragment(){
  float moss=smoothstep(.23,.82,w.y+.35*base+.19*ledge);
  vec3 stone=rock*vec3(.78,.83,.89)*(.94+.08*ledge);
  stone*=mix(vec3(1.),vec3(.64,.85,.49),moss);
- ALBEDO=stone*(1.-.36*base)+vec3(.018,.019,.022)*w.y;
+ float frost=smoothstep(1000.,1140.,coord.x)*(1.-smoothstep(74.,166.,coord.z));
+ float west=(1.-smoothstep(388.,617.,coord.x))*(1.-smoothstep(208.,342.,coord.z));
+ float humid=smoothstep(211.,436.,coord.z)*(1.-west);
+ float green=clamp(.56*w.y+.33*base+.23*humid+.13*ledge,0.,.9)*(1.-west)*(1.-frost);
+ stone=mix(stone,vec3(.107,.241,.071)*(.68+rock.g),green);
+ stone*=mix(vec3(1.),vec3(1.24,.91,.66),west);
+ ALBEDO=mix(stone*(1.-.36*base),vec3(.76,.85,.90),frost*smoothstep(.19,.78,w.y));
  ROUGHNESS=.9;
 }

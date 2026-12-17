@@ -384,14 +384,14 @@
    "name": "襄平",
    "iron": 1,
    "horses": 5,
-   "wood": 2,
+   "wood": 5,
    "population": 120000
   },
   "n21": {
    "name": "辽西",
    "iron": 1,
    "horses": 5,
-   "wood": 2,
+   "wood": 4,
    "population": 90000
   },
   "n22": {

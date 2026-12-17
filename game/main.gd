@@ -167,14 +167,17 @@ func hit(pos):
 	var v=Vector2(p.x,p.z)
 	var n=sim.nearest(v)
 	return n if sim.point(n).distance_to(v)<12 else -1
-func pick(pos):
+func pick(pos,hover_only=false):
 	for idx in labels.keys():
 		if labels[idx].has_point(pos):return idx
 	var best=clampf(1000/distance,15,62)
 	var id=-1
 	for a in sim.armies.values():
 		if sim.stationed(a):continue
-		var d=unit_xy(a).distance_to(pos)
+		var feet=screen(world.at(location(a)))
+		var top=unit_xy(a)
+		if top.x<0 or feet.x<0:continue
+		var d=Geometry2D.get_closest_point_to_segment(pos,feet,top).distance_to(pos)
 		if d<best:
 			id=a.id
 			best=d
@@ -182,8 +185,19 @@ func pick(pos):
 	if not hidden:
 		for p in hud.dock_hits:
 			if hud.dock_hits[p].has_point(pos):return 30000+p
+	# Roofs can project outside the ground tile at shallow camera angles.
+	var radius=clampf(2200./distance,9.,112.)
+	for c in sim.cities.values():
+		var top=city_xy(c)
+		var foot=screen(world.place(c.p))
+		if foot.x<0 or top.x<0:continue
+		var d=Geometry2D.get_closest_point_to_segment(pos,foot,top).distance_to(pos)
+		if d<radius:
+			id=10000+c.p
+			radius=d
+	if id>=0:return id
 	var cell=hit(pos)
-	if cell in sim.cities:return 10000+cell
+	if not hover_only and cell in sim.cities:return 10000+cell
 	if cell in sim.state.buildings:return 20000+cell
 	return -1
 var squad_page=0
@@ -904,7 +918,6 @@ func _process(dt):
 			pan_camera(dt,v,edge)
 			yaw+=(int(Input.is_key_pressed(KEY_E))-int(Input.is_key_pressed(KEY_Q)))*dt*1.72
 			pitch=clampf(pitch+(int(Input.is_key_pressed(KEY_W))-int(Input.is_key_pressed(KEY_D)))*dt,.34,1.5)
-	hover=pick(mouse) if not panel and not hud.menu.opened and not hud.menu.side_rect.has_point(mouse) and not sim.event and mouse.y>64 and mouse.y<651 else -1
 	camera(.1 if demo>=0 else dt)
 	world.update(t,cam.position)
 	hud.queue_redraw()
