@@ -20,7 +20,8 @@ func meet(h):
 	if not result:h.s.muster.scan(h.s,e)
 	if e.get("aids",[]):
 		var ready=e.aids.filter(func(a):return a.on)
-		h.button(178,593 if result else 610,202,("援军战报" if result else "选择援军")+" %d / %d"%[ready.size(),e.aids.size()],"集结",h.jade,true,32)
+		var separate=not result and not Profile.lite
+		h.button(1054 if separate else 178,640 if separate else (593 if result else 610),202,("援军战报" if result else "选择援军")+" %d / %d"%[ready.size(),e.aids.size()],"集结",h.jade,true,32)
 	var participants=e.left+e.get("left_bench",[])+e.right+e.get("bench",[])
 	var pages=maxi(1,ceili(participants.size()/8.0))
 	var page=clampi(e.get("list_page",0),0,pages-1)
@@ -63,7 +64,7 @@ func meet(h):
 		var estimate=h.s.encounter.estimate(h.s,e)
 		var sure=estimate>=h.s.encounter.WIN_THRESHOLD
 		h.center(279,469,"预估胜率  %d%%"%estimate,20,h.gold)
-		if e.has("reserve"):h.center(1095,647,"预备 %d 兵 · 手动合战"%e.reserve,16,h.amber)
+		if e.has("reserve"):h.center(1095,685 if not Profile.lite and e.get("aids",[]) else 647,"预备 %d 兵 · 手动合战"%e.reserve,16,h.amber)
 		h.button(178,510,202,"自动战斗 · 100%胜" if sure else "自动战斗","自动战斗",h.jade if sure else h.red,true,44)
 		h.explain(Rect2(178,510,202,44),"预估达到 80% 时整场自动战斗必胜，仍有战损。手动战斗按实际战况结算。")
 		if not Profile.lite:
