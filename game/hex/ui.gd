@@ -5,6 +5,10 @@ var scene=preload("res://game/hex/scene.gd").new()
 var grid=true
 signal completed(answer)
 var field=Node3D.new()
+var view
+var drag
+const Stage=preload("res://game/hex/stage.gd")
+const REGION=Rect2(0,66,1140,694)
 var trial=false
 var samples=[]
 var pointer=Vector2.ZERO
@@ -25,7 +29,19 @@ func start(request,mouse):
 	trial=request.practice
 	pointer=mouse
 	b=Board.new(request)
+	if view==null:
+		view=SubViewport.new()
+		view.own_world_3d=true
+		view.size=Vector2i(1710,1041)
+		view.render_target_update_mode=SubViewport.UPDATE_ALWAYS
+		field.add_child(view)
+	if scene.stage:scene.stage.free()
+	scene.stage=Stage.new()
+	view.add_child(scene.stage)
+	scene.stage.setup(b)
 	scene.reset(b)
+	scene.stage.update_units(scene)
+	drag=null
 	paused=false
 	confirm=false
 	auto_play=false
@@ -44,6 +60,10 @@ func ready():
 	return not paused and not auto_play and not confirm and b.phase==0 and b.winner<0
 
 func advance(dt,_edge):
+	step_view(dt)
+	scene.stage.update_units(scene)
+
+func step_view(dt):
 	if paused or confirm:return
 	scene.tick(dt*pace)
 	if b.winner>=0:return
@@ -70,6 +90,12 @@ func command(key):
 		return
 	if b.winner>=0:return
 	match key:
+		"镜头":
+			var stage=scene.stage
+			if stage.cinematic:stage.overview()
+			elif selected in b.units:stage.close_up(stage.terrain.place(b.units[selected].p))
+			elif b.city!=b.VOID:stage.close_up(stage.terrain.place(b.city)-Vector3.RIGHT*12.)
+			else:stage.close_up(stage.terrain.place(b.at(3 if b.army.attacker==0 else 9,4)))
 		"网格":grid=not grid
 		"暂停":paused=not paused
 		"托管":auto_play=not auto_play
@@ -95,11 +121,27 @@ func command(key):
 				if ids:select(ids[(ids.find(selected)+1)%ids.size()])
 
 func point(p):
-	return scene.point(p)
+	return scene.stage.canvas(scene.point(p))
 
 func pick():
+	if not REGION.has_point(pointer):return b.VOID
 	var hit=b.VOID
-	var best=49.
+	var stage=scene.stage
+	if stage.cinematic:
+		var candidate=b.VOID
+		var distance=INF
+		for p in b.land:
+			var d=point(p).distance_to(pointer)
+			if d<distance and d<35.*stage.zoom:
+				candidate=p
+				distance=d
+		if candidate!=b.VOID:return candidate
+		var v=stage.ground_under(pointer)
+		for p in b.land:
+			var q=Stage.MID+stage.terrain.flat(p)*Vector2(10.,7.2)
+			if q.distance_to(v)<48. and Geometry2D.is_point_in_polygon(v,hex_flat(q,48.)):return p
+		return b.VOID
+	var best=49.*scene.stage.zoom
 	for p in b.land:
 		var d=point(p).distance_to(pointer)
 		if d<best:
@@ -109,9 +151,22 @@ func pick():
 
 func input(e,buttons):
 	if e is InputEventMouse:pointer=e.position
+	if e is InputEventMouseMotion and drag!=null:
+		scene.stage.pan(pointer-drag)
+		drag=pointer
+		return
+	if e is InputEventMouseButton:
+		if e.button_index==MOUSE_BUTTON_MIDDLE:
+			drag=pointer if e.pressed and REGION.has_point(pointer) else null
+			return
+		if REGION.has_point(pointer) and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+			scene.stage.set_lens(pointer,1.19 if e.button_index==MOUSE_BUTTON_WHEEL_UP else 1./1.19)
+			return
 	if e is InputEventKey and e.pressed and not e.echo:
 		match e.keycode:
 			KEY_ENTER,KEY_KP_ENTER:command("完成" if b.winner>=0 else "结束")
+			KEY_HOME:scene.stage.overview()
+			KEY_V:command("镜头")
 			KEY_G:command("网格")
 			KEY_Q:command("将技")
 			KEY_TAB:command("下一队")
@@ -143,13 +198,22 @@ func input(e,buttons):
 			select(-1 if u.done else u.id)
 		else:b.note="无法执行 · 请检查射程、遮挡或行动状态"
 
-func shape(c,r):
+func hex_flat(center,r):
 	var poly=PackedVector2Array()
-	for i in 6:poly.append(c+Vector2.UP.rotated(i*PI/3.)*r)
+	for i in 6:poly.append(center+Vector2.UP.rotated(i*PI/3.)*r)
 	return poly
 
-func outline(h,c,r,color,w):
-	var poly=shape(c,r)
+func shape(p,r):
+	var poly=PackedVector2Array()
+	var map=scene.stage.terrain
+	var pos=map.flat(p)
+	for i in 6:
+		var v=Vector2.UP.rotated(i*PI/3.)*r*.1
+		poly.append(map.project(Vector3(pos.x+v.x,0,pos.y+v.y/map.PITCH)))
+	return poly
+
+func outline(h,p,r,color,w):
+	var poly=shape(p,r)
 	poly.append(poly[0])
 	h.draw_polyline(poly,color,w,true)
 
@@ -208,35 +272,41 @@ func draw(h):
 	var hover=pick()
 	var u=b.units.get(selected)
 	var ok=ready() and u!=null and b.active(u)
-	scene.base(h)
+	var stage=scene.stage
+	h.draw_texture_rect(view.get_texture(),REGION,false)
+	h.draw_set_transform(Stage.MID-stage.shift*stage.zoom,0.,Vector2.ONE*stage.zoom)
 	if grid:
-		for p in b.land:outline(h,point(p),47.8,Color("f7ecc336"),.85)
+		for p in b.land:
+			outline(h,p,47.8,Color("f7ecc341"),.85)
+	scene.refresh_projection()
 	scene.buildings(h)
 	for p in b.land:
-		var c=point(p)
 		if ok and p in area and p!=u.p:
-			h.draw_colored_polygon(shape(c,45),Color("70e8da55"))
-			outline(h,c,45,Color("97e6cf"),2.)
-		if ok and b.target(u,p)!="":outline(h,c,44,Color("ffab63"),4.)
+			h.draw_colored_polygon(shape(p,45),Color("70e8da55"))
+			outline(h,p,45,Color("97e6cf"),2.)
+		if ok and b.target(u,p)!="":outline(h,p,44,Color("ffab63"),4.)
 	if ok and hover in paths:
 		var a=hover
 		while a in paths:
-			h.draw_line(point(a),point(paths[a]),h.gold,4.,true)
+			h.draw_line(scene.point(a),scene.point(paths[a]),h.gold,4.,true)
 			a=paths[a]
 	scene.tokens(h,selected)
 	if u!=null:
-		outline(h,point(u.p),46,h.gold,4.)
+		outline(h,u.p,46,h.gold,4.)
 		if u.k==7:
 			for v in b.units.values():
 				if v.s==u.s and v.k<7 and b.dist(u.p,v.p)<=2:
-					h.draw_circle(point(v.p)+Vector2(-28,-16),4,h.gold)
-	if hover!=b.VOID:outline(h,point(hover),43,h.white,1.8)
+					h.draw_circle(scene.point(v.p)+Vector2(-28,-16),4,h.gold)
+	if hover!=b.VOID:outline(h,hover,43,h.white,1.8)
 	scene.effects(h)
+	h.draw_set_transform(Vector2.ZERO,0.,Vector2.ONE)
+	h.draw_rect(Rect2(1140,66,300,694),Color("142b30"))
 	status(h)
 	h.box(0,66,1140,694,Color.TRANSPARENT,h.brass)
 	h.plate(1143,75,285,678)
+	h.button(1227,87,72,"全景 V" if stage.cinematic else "近景 V","镜头",h.pale,true,32)
 	h.button(1301,87,108,"格线 开 G" if grid else "格线 关 G","网格",h.pale,true,32)
-	h.text(1164,94,"演武场" if trial else "军令",20,h.gold)
+	h.text(1159,94,"演武" if trial else "军令",18,h.gold)
 	if trial:
 		for i in 4:h.button(1156+i*65,133,61,TRIALS[i],TRIALS[i],h.jade,true,35)
 	else:h.text(1164,133,"攻方先行  ·  双方行动为一轮",16,h.white)
@@ -281,7 +351,7 @@ func draw(h):
 	elif not b.army.attacker:h.button(1158,700,254,"撤退","撤退",h.pale,ready())
 	h.plate(0,760,1440,50)
 	h.text(25,773,"平原 1   林丘 2 / 骑 3   浅河即停   山峰禁行",16,h.mist)
-	h.text(1160,773,"左键选择     右键移动 / 攻击",16,h.amber)
+	h.text(1160,773,"滚轮缩放 · 中键拖动 · Home 复位",16,h.amber)
 	h.text(490,772,b.note,17,h.gold,630)
 	h.hint=""
 	if confirm or (b.winner>=0 and not scene.active()):

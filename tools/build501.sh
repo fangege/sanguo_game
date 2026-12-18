@@ -77,16 +77,19 @@ if grep -qE "SCRIPT ERROR|ERROR:|FAIL " build/visual503.log; then exit 1; fi
 timeout 120 godot --headless --script tools/hero504.gd 2>&1 | tee build/hero504.log
 grep -q "PASS hero504" build/hero504.log
 if grep -qE "SCRIPT ERROR|ERROR:|FAIL " build/hero504.log; then exit 1; fi
-godot --headless --export-release Win64 build/SanGuo-M5.1.1.exe
+timeout 180 godot --headless --script tools/depth521.gd 2>&1 | tee build/depth521.log
+grep -q "PASS depth521" build/depth521.log
+if grep -qE "SCRIPT ERROR|ERROR:|FAIL " build/depth521.log; then exit 1; fi
+godot --headless --export-release Win64 build/SanGuo-M5.2.1.exe
 python3 - <<'PY'
 from zipfile import ZipFile, ZIP_DEFLATED
 from pathlib import Path
 import hashlib
-exe=Path("build/SanGuo-M5.1.1.exe")
+exe=Path("build/SanGuo-M5.2.1.exe")
 raw=exe.read_bytes()
 assert raw[:2]==b"MZ" and raw[int.from_bytes(raw[60:64],"little"):][:6]==b"PE\0\0d\x86"
 for item in ("game/themes/jade/sites.bin","game/themes/jade/districts.bin","data/visitors.json","data/menu_hero.bin","data/menu_icons.bin","data/map_styles.json","data/talents.json","data/legions.json","data/cities.json","data/city_rules.json","data/growth.json","data/portraits.json","data/height30.bin","data/world.json","data/campaign.json","data/eras.json","data/atlas.json","data/models.json","data/rules.json"):assert Path(item).read_bytes() in raw
-name=Path("三国乱世-M5.1.1-Windows.zip")
+name=Path("三国乱世-M5.2.1-Windows.zip")
 with ZipFile(name,"w",ZIP_DEFLATED,compresslevel=6) as z:
  import json
  for key,pack in json.loads(Path("data/map_styles.json").read_text()).items():
@@ -121,6 +124,7 @@ with ZipFile(name,"w",ZIP_DEFLATED,compresslevel=6) as z:
  z.write("docs/M5.0.3-战场表现测试.md","M5.0.3-战场表现测试.md")
  z.write("docs/M5.0.4-武将刀弓测试.md","M5.0.4-武将刀弓测试.md")
  z.write("docs/M5.1.1-青绿沙盘测试.md","M5.1.1-青绿沙盘测试.md")
+ z.write("docs/M5.2.1-立体战场测试.md","M5.2.1-立体战场测试.md")
 with ZipFile(name) as z:
  assert z.testzip() is None and z.read(exe.name)==raw
  print(z.namelist(),name.stat().st_size,hashlib.sha256(name.read_bytes()).hexdigest())

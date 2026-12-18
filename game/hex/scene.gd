@@ -1,5 +1,7 @@
 extends RefCounted
 # Presentation only. Snapshot a single order so impacts use actual resolved losses.
+var stage
+var cells=[]
 var valley
 var sprites
 var clock=0.
@@ -38,6 +40,7 @@ func texture(name,webp):
 	return ImageTexture.create_from_image(im)
 
 func reset(b):
+	cells=[]
 	board=b
 	age=0.
 	duration=0.
@@ -50,7 +53,7 @@ func tick(dt):
 	age+=dt
 
 func point(p):
-	return Vector2(59.+83.*(p.x+p.y*.5),124.+72.*p.y)
+	return stage.terrain.project(stage.terrain.place(p)) if stage else Vector2(59.+83.*(p.x+p.y*.5),124.+72.*p.y)
 
 func snapshot():
 	board.trace=[]
@@ -82,10 +85,13 @@ func animate(saved):
 	impact=.48
 	if board.units[actor].p!=start:
 		action="行军"
+		cells=[]
 		var pos=end
 		while pos!=start and board.prev.has(pos):
+			cells.push_front(pos)
 			route.push_front(point(pos))
 			pos=board.prev[pos]
+		cells.push_front(start)
 		route.push_front(origin)
 		duration=.2+.125*(route.size()-1)
 	else:
@@ -99,6 +105,13 @@ func active():
 
 func time():
 	return clampf(age/maxf(.001,duration),0.,1.)
+
+func refresh_projection():
+	if not active():return
+	origin=point(before[actor].p)
+	target=point(cell)
+	if action=="行军":
+		for j in cells.size():route[j]=point(cells[j])
 
 func position(u):
 	var c=point(u.p)
@@ -127,24 +140,14 @@ func banner(h,c,s):
 	h.draw_polyline(poly,GOLD,1.,true)
 	h.draw_circle(c+Vector2(0,-11),2,GOLD)
 
-func base(h):
-	h.draw_texture_rect(valley,Rect2(0,66,1140,694),false)
-	for i in 44:
-		var y=fmod(clock*12.+i*91.7,675.)+74.
-		var x=577.75-20.75*cos((y-124.)*PI/72.)+sin(i*6.7)*16.
-		if absf(fposmod(y-196.+108.,216.)-108.)<17:continue
-		h.draw_line(Vector2(x,y),Vector2(x+6,y-1),Color(1.,1.,.91,.27+.21*sin(i+clock*3.)),1.3,true)
-
 func buildings(h):
 	var forts=walls if active() and time()<impact else board.forts
-	var side=1-board.army.attacker
 	for p in forts:
 		var city=p==board.city
 		var c=point(p)
 		var hp=forts[p]
-		sprite(h,(8 if city else 9) if hp else 10,side,0,c-Vector2(0,7))
+
 		if hp:
-			banner(h,c+Vector2(22,-26),side)
 			var fill=clampf(float(hp)/(board.spec.gate_hp*(1. if city else .45)),0.,1.)
 			h.draw_rect(Rect2(c.x-23,c.y-35,46,6),INK)
 			h.draw_rect(Rect2(c.x-22,c.y-34,44*fill,4),GOLD)
@@ -163,14 +166,18 @@ func tokens(h,selected):
 	for u in sorted:
 		if u.k==8:continue
 		var c=position(u)
+		if stage.zoom>1.:
+			var tz=clampf(stage.zoom*.71,1.,1.62)
+			if stage.cinematic:
+				var pos=stage.terrain.place(u.p)
+				var depth=(pos-stage.cam.position).dot(-stage.cam.global_basis.z)
+				tz*=clampf(122./maxf(1.,depth),.74,1.16)
+			h.draw_set_transform(stage.canvas(c),0.,Vector2.ONE*tz)
+			c=Vector2.ZERO
 		var playing=active() and actor==u.id
 		var alive=not u.done or u.s!=board.phase
-		var tint=Color.WHITE if alive or playing else Color(.72,.74,.77)
-		var f=int(clock*1.65+u.id)%4
-		if playing:
-			f=int(age*13.)%4 if action=="行军" else mini(3,int(time()*6))
-		if u.k==6 and not playing:f=0
-		var town=u.p in board.forts and board.forts[u.p]>0 and not playing
+
+		var town=(walls if delayed else board.forts).get(u.p,0)>0 and not playing
 		var stacked=u.k==7 and (town or board.occupant(u.p)!=-1)
 		if stacked:
 			h.portrait(u.title,c.x+14,c.y-22,24)
@@ -178,15 +185,10 @@ func tokens(h,selected):
 			continue
 		if selected==u.id or playing:
 			h.draw_arc(c+Vector2(0,4),30,0,TAU,48,Color(1,.86,.43,.7+.25*sin(clock*6)),2.3,true)
-		if u.k==7:
-			sprite(h,7,u.s,f,c+Vector2(0,1),1.26,tint)
-			h.portrait(u.title,c.x-30,c.y-29,23)
-		else:
-			sprite(h,u.k,u.s,f,c+Vector2(-17,5) if town else c-Vector2(0,6),.62 if town else 1.,tint)
 		var label=u.title if u.k==7 else ["民","盾","枪","弓","轻","重","投"][u.k]+" "+str(nums[u.id])
-		var col=BLUE if u.s==0 else RED
-		var mid=c+Vector2(0,23)
-		var rim=GOLD if selected==u.id else GLOW[u.s] if alive else Color("8b8b7b")
+		var col=Color("143452") if u.s==0 else Color("721f18")
+		var mid=c+Vector2(0,31 if stage.zoom>1. else 25)
+		var rim=Color("ffea92") if selected==u.id else Color("ccab68") if alive else Color("8b8b7b")
 		var tab=PackedVector2Array([mid+Vector2(-35,0),mid+Vector2(-28,-10),mid+Vector2(28,-10),mid+Vector2(35,0),mid+Vector2(28,10),mid+Vector2(-28,10),mid+Vector2(-35,0)])
 		h.draw_colored_polygon(tab.slice(0,6),col if alive else col.darkened(.44))
 		h.draw_polyline(tab,rim,1.3,true)
@@ -195,6 +197,8 @@ func tokens(h,selected):
 			h.draw_rect(Rect2(mid.x-24,mid.y+9,48,3),INK)
 			h.draw_rect(Rect2(mid.x-24,mid.y+9,48.*nums[u.id]/board.army.initial[u.id],2),Color("7ae3ae"))
 		if u.guard:h.center(mid.x+27,mid.y-10,"守",11,GOLD)
+
+	h.draw_set_transform(stage.MID-stage.shift*stage.zoom,0.,Vector2.ONE*stage.zoom)
 
 func effects(h):
 	if not active():return
@@ -212,29 +216,13 @@ func effects(h):
 	if s<1.:
 		match action:
 			"射箭","投石":
-				var stone=action=="投石"
-				if stone:
-					var pts=PackedVector2Array()
-					for j in 17:
-						var k0=s*j/16.
-						pts.append(origin.lerp(target,k0)-Vector2(0,272*k0*(1.-k0)+10))
-					h.draw_polyline(pts,Color("ffb44855"),4.,true)
-					h.draw_polyline(pts,Color("ffec9966"),1.4,true)
-				for i in (1 if stone else 5):
-					var q=maxf(0.,s-i*.025)
-					var a=origin.lerp(target,q)+dir.orthogonal()*((i-2)*5 if not stone else 0)
-					var high=68 if stone else 24+i*3
-					var v=a-Vector2(0,high*4*q*(1.-q)+10)
-					var slope=(target-origin-Vector2(0,high*4*(1.-2*q))).normalized()
-					if stone:
-						h.draw_circle(a,6,Color("14151680"))
-						for j in 6:h.draw_circle(v-slope*4*j,7.-j,Color(1.,.51,.1,.76-.12*j))
-						h.draw_circle(v,7,INK)
-						h.draw_circle(v-Vector2(2,2),4,Color("999988"))
-					else:
-						h.draw_line(v-19*slope,v,INK,3.,true)
-						h.draw_line(v-17*slope,v,LIGHT,1.5,true)
-						h.draw_circle(v,2,Color.WHITE)
+				if action=="投石":
+					var v0=stage.terrain.place(before[actor].p)+Vector3.UP*4.4
+					var v1=stage.terrain.place(cell)+(Vector3(-2.51,2,0) if walls.get(cell,0) else Vector3.UP*1.38)
+					for i in 32:
+						var k0=s*i/32.
+						var v=stage.terrain.project(v0.lerp(v1,k0)+Vector3.UP*44.*k0*(1.-k0))
+						h.draw_circle(v,1.58,Color("ffe5a7"))
 			"冲击","长枪","盾击","短兵":
 				var c=origin.lerp(target,.8*s)
 				for i in 5:

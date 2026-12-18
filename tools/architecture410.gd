@@ -11,7 +11,7 @@ func units(s):
 	return [s.armies,s.cities,s.economy.funds,s.economy.grain].duplicate(true)
 
 func run():
-	assert(ProjectSettings.get_setting("application/config/name").ends_with("M5.1.1"))
+	assert(ProjectSettings.get_setting("application/config/name").ends_with("M5.2.1"))
 	var g=load("res://game/main.gd").new()
 	root.add_child(g)
 	g.set_process(false)
