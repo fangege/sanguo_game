@@ -52,7 +52,12 @@ func check(g):
 	g.panel=""
 	g.styles.apply("classic",false)
 	await draw(g)
+	assert(is_equal_approx(w.sun.directional_shadow_max_distance,clampf(g.distance*1.73,44.,207.)))
+	g.styles.apply("ink",false)
+	await draw(g)
 	assert(w.sun.directional_shadow_max_distance==112.)
+	g.styles.apply("classic",false)
+	await draw(g)
 	print("PASS finish F11, swatches, local preferences, identity, three capitals, ornaments, foliage, quality and reset")
 
 func minimap_modes(g):

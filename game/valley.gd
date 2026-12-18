@@ -39,6 +39,7 @@ func restyle(pack):
 	light_mode=renderer.detailed and (Profile.lite or Insignia.economy)
 	materials.clear()
 	renderer.setup(self,pack)
+	river_paint.set_shader_parameter("jade",pack.get("renderer","")=="jade")
 	ground_node.material_override=ground_paint
 	for mat in [classic_ground,river_paint]:mat.set_shader_parameter("style_id",int(pack.mode))
 	for node in active.values():node.free()

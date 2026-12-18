@@ -3,6 +3,7 @@ set -euo pipefail
 mkdir -p build
 touch build/.gdignore
 python3 tools/terrain.py
+python3 tools/jade.py
 python3 tools/hero_paths.py
 python3 tools/atlas.py
 python3 tools/chengdu.py
@@ -10,6 +11,9 @@ python3 tools/mods.py
 python3 tools/font.py "${CJK_FONT:-/usr/share/fonts/opentype/noto/NotoSerifCJK-Regular.ttc}"
 python3 tools/ui_font.py "${UI_FONT:-/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc}"
 godot --headless --editor --import
+godot --headless --script tools/jade511.gd 2>&1 | tee build/jade.log
+grep -q "PASS Jade" build/jade.log
+if grep -qE "SCRIPT ERROR|ERROR:|FAIL " build/jade.log; then exit 1; fi
 godot --headless -- --test 2>&1 | tee build/test.log
 for part in timber hero481 "formation trials" "formation city" blockade recruitment grounding menus alliances fronts peace minimap finish painted contract heroic styles maneuver flag formations fieldhud fieldart prisoners ammunition commandloss bombard talents gates ford arrears wages supply demonstration cadres branches occupancy auxiliaries cohorts realtime manual defenses artwork treasury payroll renown frontlines governor chronicle chronicles development reserves citytabs rest transfers squads camera navigation registry scenarios atlas archives ferries economy guarantee reserves_ui siege growth interface guidance intelligence roster draft gauges portraits controls deployments recovery immediate phases turns march governance agenda external geography crossing regent outcomes; do grep -q "PASS $part" build/test.log; done
 for faction in wei shu wu; do grep -q "PASS deployments $faction " build/test.log; done
@@ -73,16 +77,16 @@ if grep -qE "SCRIPT ERROR|ERROR:|FAIL " build/visual503.log; then exit 1; fi
 timeout 120 godot --headless --script tools/hero504.gd 2>&1 | tee build/hero504.log
 grep -q "PASS hero504" build/hero504.log
 if grep -qE "SCRIPT ERROR|ERROR:|FAIL " build/hero504.log; then exit 1; fi
-godot --headless --export-release Win64 build/SanGuo-M5.0.4.exe
+godot --headless --export-release Win64 build/SanGuo-M5.1.1.exe
 python3 - <<'PY'
 from zipfile import ZipFile, ZIP_DEFLATED
 from pathlib import Path
 import hashlib
-exe=Path("build/SanGuo-M5.0.4.exe")
+exe=Path("build/SanGuo-M5.1.1.exe")
 raw=exe.read_bytes()
 assert raw[:2]==b"MZ" and raw[int.from_bytes(raw[60:64],"little"):][:6]==b"PE\0\0d\x86"
-for item in ("data/visitors.json","data/menu_hero.bin","data/menu_icons.bin","data/map_styles.json","data/talents.json","data/legions.json","data/cities.json","data/city_rules.json","data/growth.json","data/portraits.json","data/height30.bin","data/world.json","data/campaign.json","data/eras.json","data/atlas.json","data/models.json","data/rules.json"):assert Path(item).read_bytes() in raw
-name=Path("三国乱世-M5.0.4-Windows.zip")
+for item in ("game/themes/jade/sites.bin","game/themes/jade/districts.bin","data/visitors.json","data/menu_hero.bin","data/menu_icons.bin","data/map_styles.json","data/talents.json","data/legions.json","data/cities.json","data/city_rules.json","data/growth.json","data/portraits.json","data/height30.bin","data/world.json","data/campaign.json","data/eras.json","data/atlas.json","data/models.json","data/rules.json"):assert Path(item).read_bytes() in raw
+name=Path("三国乱世-M5.1.1-Windows.zip")
 with ZipFile(name,"w",ZIP_DEFLATED,compresslevel=6) as z:
  import json
  for key,pack in json.loads(Path("data/map_styles.json").read_text()).items():
@@ -116,6 +120,7 @@ with ZipFile(name,"w",ZIP_DEFLATED,compresslevel=6) as z:
  z.write("docs/M5.0.2-入口测试.md","M5.0.2-入口测试.md")
  z.write("docs/M5.0.3-战场表现测试.md","M5.0.3-战场表现测试.md")
  z.write("docs/M5.0.4-武将刀弓测试.md","M5.0.4-武将刀弓测试.md")
+ z.write("docs/M5.1.1-青绿沙盘测试.md","M5.1.1-青绿沙盘测试.md")
 with ZipFile(name) as z:
  assert z.testzip() is None and z.read(exe.name)==raw
  print(z.namelist(),name.stat().st_size,hashlib.sha256(name.read_bytes()).hexdigest())

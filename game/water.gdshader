@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled;
 uniform bool simple=false;
+uniform bool jade=false;
 uniform float hero_day=1.0;
 uniform int style_id=0;
 uniform sampler2D bottom : filter_linear;
@@ -22,6 +23,15 @@ void fragment(){
  float foam=smoothstep(.445,.51,bed+.033*(wave-.5)+.011*sin(TIME*1.65+p.y*2.+a.x*6.));
  vec3 deep=vec3(.022,.137,.172);
  vec3 pale=vec3(.105,.375,.327);
+ if(jade){
+  float ribbons=sin(59.*bed+wave*5.2-TIME*1.84);
+  deep=mix(vec3(.016,.054,.143),vec3(.026,.174,.256),a.y);
+  pale=vec3(.084,.445,.425);
+  shallows=smoothstep(.225,.52,bed);
+  foam=smoothstep(.37,.5,bed)*smoothstep(.44,.99,ribbons)*(.37+.6*a.x);
+  glint=smoothstep(.67,.79,wave)*(.32+.68*b.x);
+  EMISSION=vec3(.34,.45,.43)*foam+vec3(.46,.51,.5)*glint;
+ }
  if(style_id==1){deep=vec3(.06,.18,.18);pale=vec3(.39,.55,.46);}
  if(style_id==2){deep=vec3(.016,.032,.078);pale=vec3(.08,.18,.27);}
  if(style_id==3){deep=vec3(.03,.18,.54);pale=vec3(.07,.62,.71);wave=floor(wave*4.)*.25;}
