@@ -72,6 +72,7 @@ func _input(g, e):
 			return
 		if g.panel=="选国":
 			match e.keycode:
+				KEY_F3:g.battles.open(g,"hex",1)
 				KEY_F4:g.open_field(1,true)
 				KEY_F5:g.open_field(4)
 				KEY_F6:g.open_field(3)

@@ -59,6 +59,7 @@ func action(g, key):
 	if key in ["集结","分兵","预备兵","将才"]:
 		g.layout.begin(g,key)
 		return
+	if key=="六角演武":g.battles.open(g,"hex",1);return
 	if key=="回合演武":g.open_field(1,true);return
 	if key=="攻城演武":g.open_field(3);return
 	if key=="守城演武":g.open_field(4);return
@@ -75,6 +76,7 @@ func action(g, key):
 			"战术":
 				if g.sim.event.kind=="提示":g.sim.growth.forecast(g.sim.event,(g.sim.event.plan+1)%(g.sim.event.rank+1))
 			"手动战斗":g.battles.open(g,"rts")
+			"六角战场":g.battles.open(g,"hex")
 			"军阵回合":g.battles.open(g,"formation")
 			"自动战斗":g.sim.resolve()
 			"返回地图":

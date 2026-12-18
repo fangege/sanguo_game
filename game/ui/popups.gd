@@ -69,6 +69,7 @@ func meet(h):
 		if not Profile.lite:
 			h.button(178,561,98,"即时战斗" if e.other>0 else "空营","手动战斗",h.jade,e.own>0 and e.other>0,40)
 			h.button(282,561,98,"军阵回合","军阵回合",h.jade,e.own>0 and e.other>0,40)
+			h.button(178,605,202,"六角战场","六角战场",h.red,e.own>0 and e.other>0,38)
 		else:h.button(178,561,202,"军阵回合","军阵回合",h.jade,e.own>0 and e.other>0,40)
 		if not e.get("protect",false):h.button(178,648,202,"撤退")
 

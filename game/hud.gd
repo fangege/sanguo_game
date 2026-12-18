@@ -51,7 +51,7 @@ func palette(pack):
 	texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST if pack.mode==3 else CanvasItem.TEXTURE_FILTER_PARENT_NODE
 
 func style_choices(x,y):
-	var step=mini(151,int(755.0/g.styles.themes.size()))
+	var step=mini(151,int(minf(755.,1108.-x)/g.styles.themes.size()))
 	for id in g.styles.themes:
 		var entry=g.styles.themes[id]
 		var picked=g.styles.current==id
@@ -1102,7 +1102,8 @@ func opening():
 		button(625,674,201,"攻城演武    F6","攻城演武",jade,true,48)
 		button(838,674,205,"援军演武    F7","援军演武",jade,true,48)
 		button(1055,674,205,"野战演武    F8","演武",jade,true,48)
-		style_choices(347,737)
+		button(347,737,144,"六角演武 F3","六角演武",red,true,36)
+		style_choices(501,737)
 		button(1110,737,150,"配色  F11","配色",jade,true,36)
 	if s.timer>0 and s.note=="没有可用存档":center(720,640,s.note,16,gold)
 func standings():

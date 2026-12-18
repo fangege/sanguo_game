@@ -5,6 +5,7 @@ var factories={}
 var active_mode=""
 func _init():
 	if not Profile.lite:register("rts",load("res://game/battle/command.gd"))
+	if not Profile.lite:register("hex",load("res://game/hex/ui.gd"))
 	register("formation",preload("res://game/battle/formation_ui.gd"))
 
 func register(id,factory):

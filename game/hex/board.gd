@@ -1,0 +1,281 @@
+extends RefCounted
+# Tactical coordinates are axial. The renderer alone needs pixel positions.
+const Army=preload("res://game/battle/formation.gd")
+const MOVE=[2,2,2,2,5,4,2]
+const RANGE=[1,1,1,2,1,1,3]
+const DIR=[Vector2i.RIGHT,Vector2i.DOWN,Vector2i(-1,1),Vector2i.LEFT,Vector2i.UP,Vector2i(1,-1)]
+const VOID=Vector2i(-99,-99)
+var army
+var land={}
+var forts={}
+var city=VOID
+var units={}
+var phase
+var limit=20
+var turn=1
+var note=""
+var winner=-1
+var reason=""
+var penalty=0
+var trace=[]
+var prev={}
+var spec
+var brain=preload("res://game/hex/brain.gd").new()
+
+static func at(x,y):
+	return Vector2i(x-(y>>1),y)
+
+static func dist(a,b):
+	var d=a-b
+	return maxi(maxi(absi(d.x),absi(d.y)),absi(d.x+d.y))
+
+func _init(req):
+	spec=req
+	army=Army.new(req)
+	phase=army.attacker
+	for y in 9:
+		for x in 13:land[at(x,y)]="平原"
+	for p in [[4,0],[8,8],[5,6],[7,2]]:land[at(p[0],p[1])]="山峰"
+	for p in [[3,1],[4,2],[5,2],[7,7],[8,6],[9,7],[3,6],[9,1]]:land[at(p[0],p[1])]="树林"
+	for p in [[3,3],[4,5],[8,3],[9,5],[8,1],[4,7]]:land[at(p[0],p[1])]="丘陵"
+	for y in 9:land[at(6,y)]="桥梁" if y in [1,4,7] else "浅河"
+	if req.siege:
+		city=at(10,4)
+		var level=clampi(req.get("city_level",3),1,5)
+		match req.get("city_kind","city"):
+			"port":level=1
+			"gate":level=3
+		limit=8+2*level
+		for p in [city,at(9,3),at(9,5),at(10,2),at(10,6)].slice(0,level):
+			forts[p]=roundi(req.gate_hp*(1. if p==city else .45))
+			land[p]="主城" if p==city else "碉堡"
+	for s in 2:
+		var left=s==phase
+		for k in 7:
+			var id=s*7+k
+			if not army.count[id]:continue
+			var x=2 if k<3 or k in [4,5] else 1
+			var p=at(x if left else 12-x,[3,4,5,3,1,7,5][k])
+			if req.siege and not left:
+				if k==3:p=city
+				elif k==1:p=at(9,4)
+				elif k==6:p=at(11,5)
+				elif k in [0,2]:p=at(9,3 if k==0 else 5)
+			spawn(id,s,p,k,str(req.branches[k]))
+		var n=0
+		for g in req.groups:
+			if g.side!=s or g.slot>=0:continue
+			for title in g.names.slice(0,3):
+				var data=req.heroes[title]
+				var id=15+s*3+n
+				spawn(id,s,at(1 if left else 11,2+n*2),7,title)
+				var magic=data.wit>data.war
+				units[id].skill=["火攻","雷击","水击","离间","瘟疫","回血"][title.hash()%6] if magic else ("冲击" if n==0 else "射箭")
+				units[id].skill={"诸葛亮":"火攻","郭嘉":"离间","华佗":"回血","周瑜":"水击","司马懿":"雷击","贾诩":"瘟疫"}.get(title,units[id].skill)
+				units[id].aura=clampi(roundi(maxf(data.wit,data.war)/10.),4,12)
+				n+=1
+	if city!=VOID:spawn(14,1-phase,city,8,"城防")
+	begin()
+
+func spawn(id,s,p,k,title):
+	units[id]={id=id,s=s,p=p,k=k,title=title,mp=0,done=true,moved=false,guard=false,skill="",aura=0,weak=false}
+
+func begin():
+	for u in units.values():
+		if u.s!=phase:continue
+		u.mp=MOVE[u.k] if u.k<7 else (3 if u.k==7 else 0)
+		u.done=u.k==8 and forts.get(city,0)<=0
+		u.guard=false
+		u.moved=false
+
+func active(u):
+	return winner<0 and u.s==phase and not u.done and units.has(u.id)
+
+func finish():
+	if winner>=0:return
+	if phase!=army.attacker:
+		if turn>=limit:
+			lose(army.attacker,"限期已到")
+			return
+		turn+=1
+	for u in units.values():
+		if u.s==phase:
+			u.done=true
+			u.mp=0
+			u.weak=false
+	phase=1-phase
+	begin()
+
+func lose(s,why):
+	var rest=army.total(s)
+	penalty=ceili(rest*(.10 if spec.siege else .05))
+	var mix=Army.Protocol.portion(army.count.slice(s*7,s*7+7),rest-penalty)
+	for k in 7:army.count[s*7+k]=mix[k]
+	end(1-s,why+"，撤离损失 %d 人"%penalty)
+
+func end(s,why):
+	winner=s
+	reason=why
+	# Strategic capture removes the defeated garrison, but never its supporting armies.
+	army.winner=s
+	army.round_no=turn
+	army.reason=why
+
+func result():
+	if winner<0:return {}
+	var r=army.result()
+	r.mode="hex"
+	r.reason="六角战场 %d 轮 · "%turn+reason
+	if winner==army.attacker:
+		var slot=-1-(1-winner)
+		var routed=Army.Protocol.total(r.survivors[slot])
+		r.survivors[slot].fill(0)
+		if winner==0:r.kill+=routed
+		else:r.lost+=routed
+	return r
+
+func occupant(p,hero=false):
+	for u in units.values():
+		if u.p==p and (u.k==7 if hero else u.k<7):return u.id
+	return -1
+
+func hostile(p,s):
+	for u in units.values():
+		if u.p==p and u.s!=s and u.k<8:return true
+	return false
+
+func protected_site(p,s):
+	return s==army.attacker and forts.get(p,0)>0
+
+func stopped(u,p):
+	if land[p]=="浅河":return true
+	for v in units.values():
+		if v.s==u.s or v.k in [3,6,7,8] or dist(v.p,p)!=1:continue
+		if u.k not in [4,5] or v.k in [2,4,5]:return true
+	return false
+
+func reach(u):
+	prev={}
+	var costs={u.p:0}
+	if not active(u) or u.mp<=0:return costs
+	var q=[u.p]
+	while q:
+		var a=q.pop_front()
+		if a!=u.p and stopped(u,a):continue
+		for d in DIR:
+			var b=a+d
+			if not land.has(b) or land[b]=="山峰" or protected_site(b,u.s) or hostile(b,u.s):continue
+			if occupant(b,u.k==7)>=0:continue
+			if b==city and u.s==army.attacker and u.k in [3,6,7]:continue
+			var cost=1
+			if land[b] in ["树林","丘陵"]:cost=3 if u.k in [4,5] else 2
+			var value=costs[a]+cost
+			if value>u.mp or value>=costs.get(b,99):continue
+			costs[b]=value
+			prev[b]=a
+			q.append(b)
+	return costs
+
+func move(u,p):
+	if not active(u) or p==u.p:return false
+	var area=reach(u)
+	if not area.has(p):return false
+	trace=[u.p,p]
+	u.mp=0 if stopped(u,p) else u.mp-area[p]
+	u.p=p
+	u.moved=true
+	note=u.title+" 进至"+land[p]
+	if p==city and u.s==army.attacker:end(u.s,"占领主城")
+	return true
+
+func hold(u,guard):
+	if not active(u):return
+	u.guard=guard and not u.moved and u.k<7
+	u.done=true
+	u.mp=0
+
+func radius(u):
+	if u.k<7:return RANGE[u.k]
+	return 1 if u.skill=="冲击" else 2
+
+func target(u,p):
+	if not active(u) or (u.k==6 and u.moved):return ""
+	var d=dist(u.p,p)
+	if d>radius(u):return ""
+	var id=occupant(p)
+	if u.skill=="回血":
+		if id>=0 and units[id].s==u.s and army.count[id]<army.initial[id]:return "救治"
+		return ""
+	if d<1:return ""
+	if d==2 and u.k in [3,8] and land[u.p] not in ["丘陵","碉堡","主城"]:
+		var clear=false
+		for v in DIR:
+			var m=u.p+v
+			if dist(m,p)==1 and land.get(m,"山峰") not in ["山峰","树林","丘陵"]:clear=true
+		if not clear:return ""
+	if protected_site(p,u.s):return "破墙" if u.k in [0,1,2,6] else ""
+	if id>=0 and units[id].s!=u.s:return "攻击"
+	if hostile(p,u.s):return "击退"
+	return ""
+
+func aura(u):
+	var a=0
+	for v in units.values():
+		if v.k==7 and v.s==u.s and dist(u.p,v.p)<=2:a=maxi(a,v.aura)
+	return a
+
+func damage(u,v):
+	var base=army.count[u.id]*[.28,.32,.38,.32,.38,.44,.49][u.k] if u.k<7 else (145. if u.k==8 else 45.+u.aura*4.)
+	var factor=Army.ARMOR[v.k]*army.power[u.s]/army.power[v.s]
+	if u.k<7:factor*=Army.MATCH[u.k][v.k]*.01
+	if land[v.p] in ["树林","丘陵"]:factor*=.8
+	if v.guard:factor*=.72
+	if u.weak:factor*=.65
+	if u.skill=="雷击":factor*=1.35
+	if u.k in [4,5] and u.moved:factor*=1.2
+	return clampi(roundi(base*factor*(100+aura(u))/(100.+aura(v))),1,army.count[v.id])
+
+func preview(u,p):
+	var kind=target(u,p)
+	if kind=="":return []
+	var id=occupant(p)
+	var hit=0
+	var back=0
+	match kind:
+		"破墙":hit=mini(forts[p],ceili(army.count[u.id]*[.15,.15,.2,0.,0.,0.,3.8][u.k]))
+		"救治":hit=mini(90,army.initial[id]-army.count[id])
+		"攻击":
+			var v=units[id]
+			hit=damage(u,v)
+			if radius(u)==1 and u.k<7 and v.k not in [3,6] and hit<army.count[id]:
+				back=mini(army.count[u.id]-1,roundi(damage(v,u)*.45))
+	return [kind,hit,back]
+
+func hurt(id,n):
+	army.count[id]-=n
+	if not army.count[id]:units.erase(id)
+
+func attack(u,p):
+	var row=preview(u,p)
+	if not row:return false
+	var id=occupant(p)
+	trace=[u.p,p]
+	hold(u,false)
+	note=u.title+" · "+(u.skill if u.skill else row[0])+" %d  反击 %d"%[row[1],row[2]]
+	match row[0]:
+		"破墙":
+			forts[p]-=row[1]
+			if not forts[p]:
+				note=land[p]+"已破"
+				if p==city:units[14].done=true
+		"救治":army.count[id]+=row[1]
+		"击退":units.erase(occupant(p,true))
+		"攻击":
+			if u.skill=="离间":units[id].weak=true
+			hurt(id,row[1])
+			if row[2]:hurt(u.id,row[2])
+			if u.skill in ["火攻","水击","瘟疫"]:
+				for v in units.values():
+					if v.s!=u.s and v.k<7 and dist(p,v.p)==1 and not protected_site(v.p,u.s):hurt(v.id,mini(25,army.count[v.id]))
+	if Army.Protocol.total(army.split(1-u.s)[u.s-2])==0:end(u.s,"敌军主力溃败")
+	return true

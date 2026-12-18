@@ -69,6 +69,9 @@ func build(s,trial=false):
 		siege=siege,defending=defending,factions=factions,names=names,groups=groups,heroes=heroes,
 		branches=s.corps.K,ammo=maxi(1,int(s.economy.rules.catapultShots)),wall=wall,
 		gate_hp=1050. if trial else 550.+9.*wall,seconds=240,odds=odds}
+	if siege:
+		spec.city_level=3 if trial else s.cities[e.p].level
+		spec.city_kind="city" if trial else s.cities[e.p].type
 	if not trial:
 		serial+=1
 		spec.ticket=serial
