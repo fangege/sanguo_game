@@ -1,4 +1,5 @@
 extends Control
+var popups=preload("res://game/ui/popups.gd").new()
 var g
 var buttons=[]
 var ranks=preload("res://game/rankings.gd").new()
@@ -49,13 +50,14 @@ func palette(pack):
 	texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST if pack.mode==3 else CanvasItem.TEXTURE_FILTER_PARENT_NODE
 
 func style_choices(x,y):
+	var step=mini(151,int(755.0/g.styles.themes.size()))
 	for id in g.styles.themes:
 		var entry=g.styles.themes[id]
 		var picked=g.styles.current==id
-		button(x,y,143,("◆ " if picked else "")+entry.title,"主题/"+id,jade if picked else pale,true,36)
+		button(x,y,step-8,("◆ " if picked else "")+entry.title,"主题/"+id,jade if picked else pale,true,36)
 		draw_rect(Rect2(x+7,y+8,5,20),Color(entry.edge))
-		explain(Rect2(x,y,143,36),"切换地图主题，独立菜单皮肤不受影响  [F10]")
-		x+=151
+		explain(Rect2(x,y,step-8,36),"切换地图主题，独立菜单皮肤不受影响  [F10]")
+		x+=step
 
 func skin(k,x,y,w,h,tint=Color.WHITE):
 	draw_texture_rect(lacquer.get_skin(k,int(w),int(h)),Rect2(x,y,w,h),false,tint)
@@ -610,146 +612,9 @@ func dispatch():
 	if issue:center(1098,649,issue,16,gold)
 	else:button(1023,640,237,"确认出征","确认出征",red)
 func meet():
-	var e=s.event
-	var result=e.kind=="战报"
-	var site=s.cities.get(e.p)
-	var loc=site.title if site else "野外 %d，%d"%[e.p%s.w,int(e.p/s.w)]
-	if e.p in s.state.fords:loc=s.state.fords[e.p].title
-	if e.kind=="宣战":
-		var side=s.side_name(e.side)
-		draw_rect(Rect2(0,0,1440,810),Color(0,0,0,.52))
-		box(398,262,644,286,ink,gold)
-		box(405,269,630,272,ink,brass)
-		center(720,293,"敌方宣战" if e.incoming else "确认开战",28,gold)
-		center(720,350,side+" 已向我方宣战" if e.incoming else "确定向 "+side+" 宣战吗？",24,white)
-		center(720,399,"交战地点  ·  "+loc if e.incoming else "进攻 "+(e.goal if e.goal else loc)+" 将使双方进入交战状态",18,amber)
-		if e.incoming:button(614,464,212,"知道了","知悉",jade,true,48)
-		else:
-			button(478,464,222,"取消进攻  Esc","取消进攻",pale,true,48)
-			button(740,464,222,"确认宣战","确认宣战",red,true,48)
-		return
-	if result:
-		window(("手动战报  ·  " if e.has("manual") else "战报  ·  ")+loc+"    "+e.sides[0 if e.win else 1]+"胜",112)
-		text(724,140,"第 %d 回合   ·   %s 对 %s"%[e.day+1,e.sides[0],e.sides[1]],17,amber)
-		if e.has("plan"):text(1000,140,s.growth.PLANS[e.plan]+" 对 "+s.growth.PLANS[e.enemy_plan],16,white)
-	else:
-		window(("据点遇袭" if e.get("protect",false) else "两军相遇" if e.f>=0 else "兵临城下")+"    /    "+loc,112)
-		if e.has("plan"):
-			text(726,140,"我方 "+s.growth.PLANS[e.plan]+"   ·   敌方 "+s.growth.PLANS[e.enemy_plan],16,amber)
-			button(974,132,279,"战术  "+s.growth.RULE[e.plan]+"  ›","战术",jade,e.rank>0,42)
-	if not result:s.muster.scan(s,e)
-	if e.get("aids",[]):
-		var ready=e.aids.filter(func(a):return a.on)
-		button(178,593 if result else 610,202,("援军战报" if result else "选择援军")+" %d / %d"%[ready.size(),e.aids.size()],"集结",jade,true,32)
-	var participants=e.left+e.get("left_bench",[])+e.right+e.get("bench",[])
-	var pages=maxi(1,ceili(participants.size()/8.0))
-	var page=clampi(e.get("list_page",0),0,pages-1)
-	var places={}
-	for n in e.left:places[n]="我军"
-	for n in e.right:places[n]="敌军"
-	for n in e.get("bench",[]):places[n]="预备"
-	if result:
-		for n in participants:
-			var dest=e.get("fates",{}).get(n,{}).get("where","")
-			places[n]=e.sides[0 if n in e.left or n in e.get("left_bench",[]) else 1]+(" · "+dest if dest else "")
-	officer_table(sorted_names(participants,"battle",places).slice(page*8,page*8+8),places,"battle")
-	officer_footer(pages,page,"战")
-	for i in 2:
-		var y=201+i*164 if result else 208+i*129
-		var total=e.own if i==0 else e.other
-		box(178,y,202,156 if result else 116,Color("1b3649") if i==0 else Color("492b2a"))
-		if result:
-			var lost=e.lost if i==0 else e.kill
-			var counts=e.totals[i]
-			center(279,y+7,e.sides[i]+("  ·  胜" if e.win==(i==0) else "  ·  败"),18,gold)
-			center(279,y+37,"%d  →  %d 兵"%[total,total-lost],17)
-			center(279,y+65,"兵力损失  %d"%lost,17,coral)
-			center(279,y+97,"阵亡 %d    负伤 %d"%[counts["阵亡"],counts["负伤"]],15,white)
-			center(279,y+125,"被俘 %d    投降 %d"%[counts["被俘"],counts["投降"]],15,amber)
-		else:
-			center(279,y+10,"我军" if i==0 else e.title,20,gold)
-			center(279,y+46,"兵力  %d"%total,17)
-			center(279,y+79,"%d 名武将"%(e.left.size() if i==0 else e.right.size()),16,muted)
-	if result:
-		if e.get("impact",""):
-			box(390,700,660,42)
-			center(720,710,e.impact,16,gold)
-		center(279,530,e.get("manual",{}).get("reason","兵损含伤亡与溃散"),15,muted)
-		if e.has("waves"):
-			center(279,561,"%d 轮 · 城防 −%d"%[e.waves,e.wall_loss],16,gold)
-			explain(Rect2(178,553,202,36),e.detail.left(64) if e.detail else "空城接管")
-		button(178,634,202,"继续结算" if g.turns.active and not s.state.ends else "返回地图","返回地图",jade,true,46)
-	else:
-		var estimate=s.encounter.estimate(s,e)
-		var sure=estimate>=s.encounter.WIN_THRESHOLD
-		center(279,469,"预估胜率  %d%%"%estimate,20,gold)
-		if e.has("reserve"):center(1095,647,"预备 %d 兵 · 手动合战"%e.reserve,16,amber)
-		button(178,510,202,"自动战斗 · 100%胜" if sure else "自动战斗","自动战斗",jade if sure else red,true,44)
-		explain(Rect2(178,510,202,44),"预估达到 80% 时整场自动战斗必胜，仍有战损。手动战斗按实际战况结算。")
-		button(178,561,98,"即时战斗" if e.other>0 else "空营","手动战斗",jade,e.own>0 and e.other>0,40)
-		button(282,561,98,"军阵回合","军阵回合",jade,e.own>0 and e.other>0,40)
-		if not e.get("protect",false):button(178,648,202,"撤退")
+	popups.meet(self)
 func popup():
-	if s.event:meet();return
-	if s.state.ends:
-		window(s.state.ends)
-		center(720,311,"第 %d 日    已占领 %d 处据点"%[s.state.day+1,s.cities.values().filter(func(c):return c.side==s.player).size()],23)
-		button(612,537,216,"重新出征","",red)
-		return
-	match g.panel:
-		"征召武将","遣散确认":hiring.draw(self)
-		"菜单设置":menu.settings(self)
-		"敌情":news_panel()
-		"驻城调配":g.transfer.draw(self)
-		"部队列表":squad_book()
-		"解散确认":confirm_dismiss()
-		"军务":agenda_panel()
-		"全国武将","全国城池","势力地图":ranks.draw(self)
-		"战局":standings()
-		"城池":city()
-		"处置俘将":prisoner_panel()
-		"出征":dispatch()
-		"渡口":
-			var p=g.selected_build
-			var side=s.river.owner(s,p)
-			window(s.river.docks[p]+"    ·    "+s.side_name(side)+"军")
-			center(720,231,"守军 %d 人"%s.state.fords[p].men if p in s.state.fords else "归属"+s.cities[p].title,22,gold)
-			if p in s.river.seaports:
-				center(720,304,s.river.coasts[p]+" · "+s.cities[s.river.seaports[p]].title+"方向",20,white)
-				center(720,359,"抵达己方海港后，右键另一座海港直航。敌港需先攻占。",19,mist)
-			else:
-				center(720,304,"己方渡口可登船，选中队伍后右键河道。" if side==s.player else "选中队伍，右键攻占该渡口。",20,white)
-				center(720,359,"沿河行军消耗减半，右键另一处渡口登陆。",19,mist)
-			center(720,407,"上岸后本回合行动点归零。",20,gold)
-			button(620,517,200,"返回地图","关闭")
-		"帮助":
-			window("军令    ·    主地图操作")
-			style_choices(404,626)
-			text(303,634,"主题 F10",16,gold)
-			var lines=["左键选队，右键立即移动。每队每回合 64 点，耗尽后下回合续行。","右键友军跟随。右键己城入驻，入城后可恢复体力、养伤、调兵。Z 查看队伍。","从己方渡口右键河道下水，水上耗点减半。右键渡口上岸，敌方渡口须先攻占。","登陆清空本回合行动点，余程下轮续行。F 定位起始港，港口直航消耗一艘船。","鼠标移到边缘或中键拖图，滚轮缩放。Shift + 中键旋转，W D 俯仰。","I 敌军，L 军务，V 范围，青色当轮，金色后续。空格待命队，回车结束回合。","左下小地图左键定位、右键下令。Home 本营，N 回正，M 全图，G 天下，R 重开。","Shift + 回车连行至多五轮。行动中空格加速，Esc 本轮停。J 回看战报。","B 查看己方城池，U 查看天下。城市自动发展，预估胜率达 80% 时自动战斗必胜。"]
-			lines.append("系统可单独换菜单皮肤。势力栏左键定位、右键外交。点城关窗后可用城令。")
-			for i in lines.size():text(301,196+i*37,lines[i],18)
-			button(301,572,174,"保存 / 加载","档案")
-			button(494,572,174,"势力地图","势力地图",jade)
-			button(690,572,174,"返回本营","本营")
-			button(881,572,124,"重新开始","重开")
-			button(1016,572,134,"配色 F11","配色",jade)
-		"重开":
-			window("重新开始")
-			center(720,322,"未保存的进度将丢失，确定重新出征？",23)
-			button(612,514,216,"重新出征","",red)
-		"设施":
-			var t=s.state.buildings[g.selected_build]
-			window(t+"    ·    野外设施")
-			center(720,293,{"市集":"交易获得 240 金","营寨":"士气恢复至 100","矿场":"采掘获得 240 金","农田":"补给 300 粮草","兵营":"野外兵营不补兵，请先入城，再点队伍旁的调配","烽火台":"查阅军报"}[t],22,gold)
-			center(720,374,"先右键前往此处，再选中部队并点击设施。每处每日可用一次。",18)
-			if t!="兵营":button(618,517,204,"利用","",jade)
-		"军报":
-			window("军报    ·    最近军情")
-			for i in mini(9,s.state.log.size()):text(306,204+i*47,s.state.log[i],17)
-		"成长":career()
-		"武将","军情":
-			officer_book()
+	popups.popup(self)
 func officer_places(enemy):
 	var places={}
 	for a in s.armies.values():

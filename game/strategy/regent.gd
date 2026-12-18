@@ -1,5 +1,7 @@
 extends RefCounted
 
+var policy=preload("res://game/strategy/strategy_policy.gd").new()
+
 func plan(s):
 	var r=s.economy.rules.ai
 	if not r.active or s.state.day<int(r.firstDay):return
@@ -25,78 +27,27 @@ func plan(s):
 
 func launch(s,side,r,budget=99999):
 	if budget<30:return "保留军费，暂停扩军"
-	var targets=[]
-	for a in s.armies.values():
-		if a.side==side and a.has("objective"):targets.append(a.objective)
-	var limit=int(r.maxArmies) if s.eras.year_of(s.state)=="legacy" else maxi(2,ceili(s.total(side)*.65))
-	if targets.size()>=limit:return "在外部队已达上限"
-	var small=s.total(side)<=4
-	var capital=s.by_id[s.cfg.starts[side].capital]
-	var choices=[]
-	var ready=0
-	for c in s.cities.values():
-		if c.side!=side or not c.pool or s.economy.grain[c.side]<700 or c.guard<r.reserve+950:continue
-		var modern=s.eras.year_of(s.state)!="legacy"
-		var men=mini(10000 if modern else int(r.forceLimit),mini(c.guard-int(r.reserve),int(c.guard*(.52 if small else .7))))
-		if small and c.p==capital:
-			# Keep a home guard rather than committing the last defenders.
-			men=mini(men,c.guard-2800)
-			if men<950:continue
-		var threatened=s.armies.values().any(func(a):return a.side!=side and not s.at_peace(side,a.side) and (a.get("objective",-1)==c.p or a.p in s.links[c.p]))
-		if threatened:continue
-		var officers=c.pool.filter(func(n):return s.heroes[n].injury<=0)
-		if not officers:continue
-		if modern:
-			officers.sort_custom(func(x,y):return s.heroes[x].command-(1600 if x==c.gov else 0)>s.heroes[y].command-(1600 if y==c.gov else 0))
-			if officers.size()==1 and (c.guard<3000 or small):continue
-		var group=[officers.front() if modern else officers.back()]
-		var allowed=budget
-		if modern and c.gov in group:allowed=maxi(0,budget-ceili(s.economy.limits(c).coin*s.heroes[c.gov].politics*.0011))
-		if modern:men=mini(men,int(allowed*1000/s.economy.PAY.min()))
-		else:men=mini(men,mini(int(allowed*1000/s.economy.scale.fieldPay),int(s.economy.grain[side]/8)*10))
-		if modern:
-			for n in officers:
-				if n in group or n==c.gov or group.size()==3:continue
-				if men-s.capacity(group)>=800:group.append(n)
-		men=mini(men,s.capacity(group))
-		if men<500:continue
-		ready+=1
-		for d in s.cities.values():
-			var relief=s.war.current(s,d) if modern else null
-			if relief:
-				if d.side!=side and (not s.alliance.linked(s,side,d.side) or not s.peace.fighting(s,side,relief.side)):continue
-				if relief.p in targets or relief.p==c.p:continue
-				choices.append([18.+men/float(relief.men)-s.point(c.p).distance_to(relief.pos)*.03,c,d,men,group,relief.p])
-				continue
-			if d.side==side or s.at_peace(side,d.side) or d.p in targets:continue
-			var steps=s.point(c.p).distance_to(s.point(d.p))/18.
-
-			var ratio=men/float(maxi(d.guard,350))
-			if modern and men<s.war.minimum(d):continue
-			if small and ratio<1.05:continue
-			if modern and not small and ratio<.65 and not s.peace.fighting(s,side,d.side):continue
-			var merit=minf(ratio,3.)*2.0-steps*.65+(.35 if d.side==s.player else 0)
-			if modern and s.peace.fighting(s,side,d.side):merit+=2.5
-			if s.alliance.partner(s,side) and s.peace.fighting(s,side,d.side):merit+=1.5
-			if modern:
-				var risk=s.war.bonus(d)
-				var turns=s.war.DAYS[s.war.tier(d)]
-				var cost=men*(steps*.012+turns*.18)*s.economy.PAY.min()/60.
-				if cost>s.economy.funds[side] or (small and ratio<1.+risk*.5):continue
-				merit+=s.economy.limits(d).coin*.001-risk-turns*.18
-				if small and s.state.get("fronts",{}) and not s.peace.fighting(s,side,d.side):merit-=1.5
-			choices.append([merit,c,d,men,group,d.p])
-	choices.sort_custom(func(x,y):return x[0]>y[0])
-	for option in choices:
-		var c=option[1]
-		var d=option[2]
-		var path=s.path(c.p,option[5],side)
+	var proposal=policy.propose(s,side,r,budget)
+	for option in proposal.choices:
+		if option.origin not in s.cities or option.target not in s.cities:continue
+		var c=s.cities[option.origin]
+		var d=s.cities[option.target]
+		if c.side!=side or option.names.size()>3 or not option.names or option.men<500 or option.men>c.guard:continue
+		if option.names.any(func(n):return option.names.count(n)!=1):continue
+		if option.names.any(func(n):return n not in c.pool or s.heroes[n].injury>0):continue
+		if option.goal==d.p:
+			if d.side==side or s.at_peace(side,d.side):continue
+		else:
+			var threat=s.war.current(s,d)
+			if d.side!=side and (not s.alliance.linked(s,side,d.side) or not threat or not s.peace.fighting(s,side,threat.side)):continue
+			if not threat or threat.p!=option.goal or s.at_peace(side,threat.side):continue
+		var path=s.path(c.p,option.goal,side)
 		if not path:continue
-		var group=option[4]
-		var mix=s.corps.plan(s,c,null,group,option[3])
+		var group=option.names
+		var mix=s.corps.plan(s,c,null,group,option.men)
 		if s.corps.total(mix)<500:continue
 		if s.economy.modern:
-			var relief=option[5]!=d.p
+			var relief=option.goal!=d.p
 			var need=s.corps.total(mix)
 			if not relief and need<s.war.minimum(d):continue
 			var cost=s.war.equipment(mix)
@@ -125,18 +76,18 @@ func launch(s,side,r,budget=99999):
 		a.mix=mix
 		a.departure=s.state.day
 		a.origin=c.p
-		a.objective=option[5]
-		if option[5]!=d.p:
+		a.objective=option.goal
+		if option.goal!=d.p:
 			a.relief=true
 			s.state.aid_orders=s.state.get("aid_orders",0)+1
-		a.mode=("解围" if option[5]!=d.p else "进攻")+d.title
+		a.mode=("解围" if option.goal!=d.p else "进攻")+d.title
 		a.path=path
 		s.state.ai_orders+=1
 		var message="%s军 %s 率 %d 人自%s出征，目标%s"%[s.side_name(side),group[0],men,c.title,d.title]
 		s.msg(message)
 		s.bulletin(c.p,"出征",message,uid)
 		return "已出征"
-	return "无可达目标" if ready else "休整中，暂无可调兵将或粮草"
+	return proposal.status
 
 func resettle(s,side,names,men,grain,p,mix=[]):
 	var best=null
@@ -182,88 +133,10 @@ func offer(s,a,p):
 	return true
 
 func siege(s,a,c,manual={}):
-	if s.at_peace(a.side,c.side):return
-	var atk=s.growth.best(s,a.names)
-	var def=s.economy.line(s,c).plan
-	var source=s.side_name(a.side)+"军"+a.names[0]
-	var notice=c.side==s.player
-	var old=c.side
-	var garrison=c.pool.duplicate()
-	var fates={}
-	var attackers=a.names.duplicate()
-	var attack={}
-	if manual:
-		attack={win=not manual.win,lost=manual.kill,kill=manual.lost,rounds=manual.rounds,aids=manual.get("aids",[])}
-	if not notice and not manual:
-		attack=s.muster.bots(s,a,c,c.p)
-	var battle=s.economy.assault(s,c,a,atk,attack)
-	if manual:a.mix=manual.survivors[-2].duplicate()
-	var won=battle.win
-	if battle.other:
-		s.state.assaults=s.state.get("assaults",0)+1
-		if won:s.state.taken=s.state.get("taken",0)+1
-	var own=battle.other
-	var other=battle.own
-	var defenders=battle.foes
-	var lost=battle.kill
-	var kill=battle.lost
-	s.state.ai_battles+=1
-	if won:
-		c.side=a.side
-		c.pool=a.names.duplicate()
-		c.gov=c.pool[0]
-		c.leaders=[]
-		s.casualties(garrison.duplicate(),true,true,old,a.side,c.p,fates)
-		c.guard=mini(s.economy.limits(c).guard,a.men)
-		c.mix=s.corps.portion(s.corps.sync(a),c.guard)
-		s.economy.appoint(s,c)
-		s.economy.deposit(c,0,a.grain)
-		s.revision+=1
-		s.state.ai_captures+=1
-		s.msg(source+"攻克"+c.title)
-	else:
-		if a.men>0:resettle(s,a.side,a.names,a.men,a.grain,a.p,s.corps.sync(a))
-		else:s.casualties(a.names,true,true,a.side,old,c.p,fates)
-		s.msg(c.title+"守军击退"+source)
-	s.scouting[a.id]={action="攻克" if won else "攻城败退",p=c.p,men=a.men,place=c.title,own=notice}
-	s.armies.erase(a.id)
-	var bench=garrison.filter(func(n):return n not in defenders)
-	var report={impact=battle.impact,win=not won,own=own,other=other,left=defenders,left_bench=bench,right=attackers,lost=lost,kill=kill,title=source,defense=true,waves=battle.waves,detail=battle.detail,wall_loss=battle.wall_loss,p=c.p,plan=def,enemy_plan=atk,fates=fates}
-	if attack.has("aids"):
-		report.aids=attack.aids
-		for r in report.aids:r.side=1-r.side
-	if manual:
-		report.manual=manual.duplicate()
-		if not won and manual.has("survivors"):c.mix=manual.survivors[-1].duplicate()
-	s.corps.sync(c)
-	s.chronicle(report,old,a.side)
-	if notice:s.event=report
-	s.outcomes()
+	s.encounter.settlement.siege(s,a,c,manual)
 
 func secure(s,a,p,manual={}):
-	if s.borrowed(a.side,p):return true
-	if s.protected_at(a.side,p):return false
-	if s.river.owner(s,p)==a.side:return true
-	if p not in s.state.fords:return false
-	var post=s.state.fords[p]
-	var side=post.side
-	var won=not manual.win if manual else a.men>post.men
-	var report={win=not won,p=p,title=post.title,left=[],right=a.names.duplicate(),own=post.men,other=a.men,fates={}}
-	if not won:
-		post.men=maxi(1,post.men-(manual.lost if manual else ceili(a.men*.25)))
-		report.lost=report.own-post.men
-		report.kill=a.men
-		s.casualties(a.names,true,true,a.side,side,p,report.fates)
-		s.armies.erase(a.id)
-	else:
-		report.lost=post.men
-		report.kill=manual.kill if manual else ceili(post.men*.35)
-		a.men-=report.kill
-		s.river.capture(s,p,a.side)
-	if manual:report.manual=manual.duplicate()
-	s.chronicle(report,side,a.side)
-	if side==s.player:s.event=report
-	return won
+	return s.encounter.settlement.secure(s,a,p,manual)
 
 func move(s,a,dt):
 	if a.get("landed",-1)==s.state.day or a.has("block"):return
@@ -314,28 +187,7 @@ func move(s,a,dt):
 			s.contact(b,a.p,a.id)
 			return
 		if b.p!=p:continue
-		if a.get("relief",false) and b.has("block"):s.state.aid_fights=s.state.get("aid_fights",0)+1
-		var auto=s.muster.bots(s,a,b,p)
-		var wins=auto.win if auto else s.economy.army_force(s,a)*s.growth.factor(s.growth.best(s,a.names))>=s.economy.army_force(s,b)*s.growth.factor(s.growth.best(s,b.names))
-		var winner=a if wins else b
-		var loser=b if winner.id==a.id else a
-		s.growth.battle(s,winner.names,true)
-		s.growth.battle(s,loser.names,false)
-		var before=winner.men
-		winner.men=maxi(1,winner.men-ceili(loser.men*.25*s.growth.loss(s.growth.best(s,winner.names))))
-		var report={p=p,win=true,title="野战",left=winner.names.duplicate(),right=loser.names.duplicate(),own=before,other=loser.men,lost=before-winner.men,kill=loser.men-int(loser.men*.35)}
-		if auto:
-			report.aids=auto.aids
-			if not wins:
-				for r in report.aids:r.side=1-r.side
-		s.corps.sync(winner)
-		s.chronicle(report,winner.side,loser.side)
-		resettle(s,loser.side,loser.names,int(loser.men*.35),loser.grain,loser.p,s.corps.sync(loser))
-		s.scouting[loser.id]={action="交战败退",p=p,men=int(loser.men*.35),place="败于"+winner.names[0]+"部"}
-		s.scouting[winner.id]={action="击退"+loser.names[0],p=p,men=winner.men}
-		if loser.has("block"):s.state.relief=s.state.get("relief",0)+1
-		s.armies.erase(loser.id)
-		s.msg(winner.names[0]+"击退"+loser.names[0]+"部")
+		s.encounter.settlement.field(s,a,b,p)
 		return
 	if p in s.cities and s.cities[p].side!=a.side and not s.borrowed(a.side,p):
 		if s.economy.modern and s.cities[p].guard>0:

@@ -199,10 +199,11 @@ func settings(h):
 	h.style_choices(341,268)
 	h.text(300,354,"菜单皮肤    可独立于地图设置",19,h.gold)
 	var i=0
+	var step=mini(140,int(840.0/(1+h.g.styles.themes.size())))
 	for id in ["follow"]+h.g.styles.themes.keys():
 		var selected=id==art.choice
-		h.button(303+i*140,411,131,"跟随地图" if id=="follow" else h.g.styles.themes[id].title,"皮肤/"+id,h.jade if selected else h.pale)
-		if selected:h.draw_rect(Rect2(303+i*140,411,131,38),h.gold,false,2)
+		h.button(303+i*step,411,step-9,"跟随地图" if id=="follow" else h.g.styles.themes[id].title,"皮肤/"+id,h.jade if selected else h.pale)
+		if selected:h.draw_rect(Rect2(303+i*step,411,step-9,38),h.gold,false,2)
 		i+=1
 	h.center(720,504,"当前地图  "+h.g.styles.themes[h.g.styles.current].title+"     菜单  "+h.g.styles.themes[art.current].title,19,h.gold)
 	h.center(720,558,"偏好保存在本机，不影响战役存档与战斗界面",16,h.muted)

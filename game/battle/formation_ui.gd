@@ -348,3 +348,8 @@ func draw(h):
 		if trial:h.button(1088,738,306,"退出演武","退出",h.pale,true,46)
 		elif not m.attacker:h.button(1088,738,306,"撤退","撤军",h.pale,ready(),46)
 		else:h.center(1241,749,"守军不能撤退",17,h.muted)
+
+func add_sample(sample):
+	if sample.siege:
+		sample.groups[int(sample.defending)].mix=[450,950,850,900,600,350,300]
+	samples.append(sample)

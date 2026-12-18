@@ -1,0 +1,132 @@
+extends RefCounted
+
+func meet(h):
+	var e=h.s.event
+	var result=e.kind=="战报"
+	var site=h.s.cities.get(e.p)
+	var loc=site.title if site else "野外 %d，%d"%[e.p%h.s.w,int(e.p/h.s.w)]
+	if e.p in h.s.state.fords:loc=h.s.state.fords[e.p].title
+	if e.kind=="宣战":h.g.dialogs.draw(h,e,loc);return
+	if result:
+		h.window(("手动战报  ·  " if e.has("manual") else "战报  ·  ")+loc+"    "+e.sides[0 if e.win else 1]+"胜",112)
+		h.text(724,140,"第 %d 回合   ·   %s 对 %s"%[e.day+1,e.sides[0],e.sides[1]],17,h.amber)
+		if e.has("plan"):h.text(1000,140,h.s.growth.PLANS[e.plan]+" 对 "+h.s.growth.PLANS[e.enemy_plan],16,h.white)
+	else:
+		h.window(("据点遇袭" if e.get("protect",false) else "两军相遇" if e.f>=0 else "兵临城下")+"    /    "+loc,112)
+		if e.has("plan"):
+			h.text(726,140,"我方 "+h.s.growth.PLANS[e.plan]+"   ·   敌方 "+h.s.growth.PLANS[e.enemy_plan],16,h.amber)
+			h.button(974,132,279,"战术  "+h.s.growth.RULE[e.plan]+"  ›","战术",h.jade,e.rank>0,42)
+	if not result:h.s.muster.scan(h.s,e)
+	if e.get("aids",[]):
+		var ready=e.aids.filter(func(a):return a.on)
+		h.button(178,593 if result else 610,202,("援军战报" if result else "选择援军")+" %d / %d"%[ready.size(),e.aids.size()],"集结",h.jade,true,32)
+	var participants=e.left+e.get("left_bench",[])+e.right+e.get("bench",[])
+	var pages=maxi(1,ceili(participants.size()/8.0))
+	var page=clampi(e.get("list_page",0),0,pages-1)
+	var places={}
+	for n in e.left:places[n]="我军"
+	for n in e.right:places[n]="敌军"
+	for n in e.get("bench",[]):places[n]="预备"
+	if result:
+		for n in participants:
+			var dest=e.get("fates",{}).get(n,{}).get("where","")
+			places[n]=e.sides[0 if n in e.left or n in e.get("left_bench",[]) else 1]+(" · "+dest if dest else "")
+	h.officer_table(h.sorted_names(participants,"battle",places).slice(page*8,page*8+8),places,"battle")
+	h.officer_footer(pages,page,"战")
+	for i in 2:
+		var y=201+i*164 if result else 208+i*129
+		var total=e.own if i==0 else e.other
+		h.box(178,y,202,156 if result else 116,Color("1b3649") if i==0 else Color("492b2a"))
+		if result:
+			var lost=e.lost if i==0 else e.kill
+			var counts=e.totals[i]
+			h.center(279,y+7,e.sides[i]+("  ·  胜" if e.win==(i==0) else "  ·  败"),18,h.gold)
+			h.center(279,y+37,"%d  →  %d 兵"%[total,total-lost],17)
+			h.center(279,y+65,"兵力损失  %d"%lost,17,h.coral)
+			h.center(279,y+97,"阵亡 %d    负伤 %d"%[counts["阵亡"],counts["负伤"]],15,h.white)
+			h.center(279,y+125,"被俘 %d    投降 %d"%[counts["被俘"],counts["投降"]],15,h.amber)
+		else:
+			h.center(279,y+10,"我军" if i==0 else e.title,20,h.gold)
+			h.center(279,y+46,"兵力  %d"%total,17)
+			h.center(279,y+79,"%d 名武将"%(e.left.size() if i==0 else e.right.size()),16,h.muted)
+	if result:
+		if e.get("impact",""):
+			h.box(390,700,660,42)
+			h.center(720,710,e.impact,16,h.gold)
+		h.center(279,530,e.get("manual",{}).get("reason","兵损含伤亡与溃散"),15,h.muted)
+		if e.has("waves"):
+			h.center(279,561,"%d 轮 · 城防 −%d"%[e.waves,e.wall_loss],16,h.gold)
+			h.explain(Rect2(178,553,202,36),e.detail.left(64) if e.detail else "空城接管")
+		h.button(178,634,202,"继续结算" if h.g.turns.active and not h.s.state.ends else "返回地图","返回地图",h.jade,true,46)
+	else:
+		var estimate=h.s.encounter.estimate(h.s,e)
+		var sure=estimate>=h.s.encounter.WIN_THRESHOLD
+		h.center(279,469,"预估胜率  %d%%"%estimate,20,h.gold)
+		if e.has("reserve"):h.center(1095,647,"预备 %d 兵 · 手动合战"%e.reserve,16,h.amber)
+		h.button(178,510,202,"自动战斗 · 100%胜" if sure else "自动战斗","自动战斗",h.jade if sure else h.red,true,44)
+		h.explain(Rect2(178,510,202,44),"预估达到 80% 时整场自动战斗必胜，仍有战损。手动战斗按实际战况结算。")
+		h.button(178,561,98,"即时战斗" if e.other>0 else "空营","手动战斗",h.jade,e.own>0 and e.other>0,40)
+		h.button(282,561,98,"军阵回合","军阵回合",h.jade,e.own>0 and e.other>0,40)
+		if not e.get("protect",false):h.button(178,648,202,"撤退")
+
+func popup(h):
+	if h.s.event:h.meet();return
+	if h.s.state.ends:
+		h.window(h.s.state.ends)
+		h.center(720,311,"第 %d 日    已占领 %d 处据点"%[h.s.state.day+1,h.s.cities.values().filter(func(c):return c.side==h.s.player).size()],23)
+		h.button(612,537,216,"重新出征","",h.red)
+		return
+	match h.g.panel:
+		"征召武将","遣散确认":h.hiring.draw(h)
+		"菜单设置":h.menu.settings(h)
+		"敌情":h.news_panel()
+		"驻城调配":h.g.transfer.draw(h)
+		"部队列表":h.squad_book()
+		"解散确认":h.confirm_dismiss()
+		"军务":h.agenda_panel()
+		"全国武将","全国城池","势力地图":h.ranks.draw(h)
+		"战局":h.standings()
+		"城池":h.city()
+		"处置俘将":h.prisoner_panel()
+		"出征":h.dispatch()
+		"渡口":
+			var p=h.g.selected_build
+			var side=h.s.river.owner(h.s,p)
+			h.window(h.s.river.docks[p]+"    ·    "+h.s.side_name(side)+"军")
+			h.center(720,231,"守军 %d 人"%h.s.state.fords[p].men if p in h.s.state.fords else "归属"+h.s.cities[p].title,22,h.gold)
+			if p in h.s.river.seaports:
+				h.center(720,304,h.s.river.coasts[p]+" · "+h.s.cities[h.s.river.seaports[p]].title+"方向",20,h.white)
+				h.center(720,359,"抵达己方海港后，右键另一座海港直航。敌港需先攻占。",19,h.mist)
+			else:
+				h.center(720,304,"己方渡口可登船，选中队伍后右键河道。" if side==h.s.player else "选中队伍，右键攻占该渡口。",20,h.white)
+				h.center(720,359,"沿河行军消耗减半，右键另一处渡口登陆。",19,h.mist)
+			h.center(720,407,"上岸后本回合行动点归零。",20,h.gold)
+			h.button(620,517,200,"返回地图","关闭")
+		"帮助":
+			h.window("军令    ·    主地图操作")
+			h.style_choices(404,626)
+			h.text(303,634,"主题 F10",16,h.gold)
+			var lines=["左键选队，右键立即移动。每队每回合 64 点，耗尽后下回合续行。","右键友军跟随。右键己城入驻，入城后可恢复体力、养伤、调兵。Z 查看队伍。","从己方渡口右键河道下水，水上耗点减半。右键渡口上岸，敌方渡口须先攻占。","登陆清空本回合行动点，余程下轮续行。F 定位起始港，港口直航消耗一艘船。","鼠标移到边缘或中键拖图，滚轮缩放。Shift + 中键旋转，W D 俯仰。","I 敌军，L 军务，V 范围，青色当轮，金色后续。空格待命队，回车结束回合。","左下小地图左键定位、右键下令。Home 本营，N 回正，M 全图，G 天下，R 重开。","Shift + 回车连行至多五轮。行动中空格加速，Esc 本轮停。J 回看战报。","B 查看己方城池，U 查看天下。城市自动发展，预估胜率达 80% 时自动战斗必胜。"]
+			lines.append("系统可单独换菜单皮肤。势力栏左键定位、右键外交。点城关窗后可用城令。")
+			for i in lines.size():h.text(301,196+i*37,lines[i],18)
+			h.button(301,572,174,"保存 / 加载","档案")
+			h.button(494,572,174,"势力地图","势力地图",h.jade)
+			h.button(690,572,174,"返回本营","本营")
+			h.button(881,572,124,"重新开始","重开")
+			h.button(1016,572,134,"配色 F11","配色",h.jade)
+		"重开":
+			h.window("重新开始")
+			h.center(720,322,"未保存的进度将丢失，确定重新出征？",23)
+			h.button(612,514,216,"重新出征","",h.red)
+		"设施":
+			var t=h.s.state.buildings[h.g.selected_build]
+			h.window(t+"    ·    野外设施")
+			h.center(720,293,{"市集":"交易获得 240 金","营寨":"士气恢复至 100","矿场":"采掘获得 240 金","农田":"补给 300 粮草","兵营":"野外兵营不补兵，请先入城，再点队伍旁的调配","烽火台":"查阅军报"}[t],22,h.gold)
+			h.center(720,374,"先右键前往此处，再选中部队并点击设施。每处每日可用一次。",18)
+			if t!="兵营":h.button(618,517,204,"利用","",h.jade)
+		"军报":
+			h.window("军报    ·    最近军情")
+			for i in mini(9,h.s.state.log.size()):h.text(306,204+i*47,h.s.state.log[i],17)
+		"成长":h.career()
+		"武将","军情":
+			h.officer_book()

@@ -1,0 +1,63 @@
+extends RefCounted
+# Only the presentation layer owns scenes. Campaign simulations do not load these.
+var factories={}
+var active_mode=""
+func _init():
+	register("rts",preload("res://game/battle/command.gd"))
+	register("formation",preload("res://game/battle/formation_ui.gd"))
+
+func register(id,factory):
+	if id.is_empty() or id=="auto" or id in factories or not factory is Script or not factory.can_instantiate():return false
+	for method in ["start","input","advance","draw"]:
+		if not factory.has_script_method(method):return false
+	if not factory.has_script_signal("completed"):return false
+	factories[id]=factory
+	return true
+
+func open(g,id,practice=false):
+	if g.rts or id not in factories:return false
+	if practice:
+		if g.panel!="选国":return false
+	elif g.sim.event.get("kind")!="提示" or g.sim.event.own<=0 or g.sim.event.other<=0:return false
+	var ui=factories[id].new()
+	if not ui.get("field") is Node or not "trial" in ui or not "pointer" in ui:
+		if ui.get("field") is Node:ui.field.free()
+		return false
+	var request=g.sim.encounter.build(g.sim,practice)
+	if practice and ui.has_method("add_sample"):
+		for i in [1,2,3,4]:ui.add_sample(g.sim.encounter.build(g.sim,i))
+	active_mode=id
+	g.rts=ui
+	g.styles.suspend(true)
+	g.world.hide()
+	g.add_child(ui.field)
+	ui.completed.connect(g.close_field,CONNECT_ONE_SHOT)
+	ui.start(request,g.mouse)
+	g.hud.buttons=[]
+	g.hud.queue_redraw()
+	return true
+
+func close(g,answer):
+	if not g.rts:return
+	if not g.rts.trial and not g.sim.encounter.accept(g.sim,answer,active_mode):
+		g.sim.encounter.cancel()
+		g.sim.msg("战斗数据不一致，未结算，请重新进入战斗")
+	g.cam.current=true
+	g.world.show()
+	g.rts.field.queue_free()
+	g.rts=null
+	active_mode=""
+	g.styles.suspend(false)
+	g.hud.buttons=[]
+	g.drag=null
+	g.middle=false
+	g.hud.queue_redraw()
+
+func advance(g,dt):
+	var edge=g.edge_direction(g.rts.pointer,Vector2(1440,810)) if g.pointer_ready and g.get_window().has_focus() else Vector2.ZERO
+	g.rts.advance(dt,edge)
+
+func pause(ui):
+	if not ui:return
+	for key in ["paused","drag","pan"]:
+		if key in ui:ui.set(key,true if key=="paused" else null)

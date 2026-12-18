@@ -42,7 +42,7 @@ func apply(h,pack):
 		icons=texture(folder.path_join("commands.webp"),6) if id else null
 		if not icons:icons=common.icons
 		frame=texture(folder.path_join("panel.webp"),2) if id else null
-		if not frame and id=="hero":frame=common.hero
+		if not frame and id in g.styles.themes and g.styles.themes[id].renderer=="hero":frame=common.hero
 		cards=frame if frame else common.hero
 	return pack if not id or choice=="follow" else g.styles.themes[id]
 

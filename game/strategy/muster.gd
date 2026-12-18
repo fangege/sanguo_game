@@ -104,6 +104,9 @@ func bots(s,a,b,p):
 	e.enemy_plan=plan
 	var groups=detachments(s,e)
 	for group in groups:group.slot=group.index if group.index>=0 else -1-group.side
-	var request={ticket=0,groups=groups,defending=false,odds={own=e.own,other=e.other+e.get("reserve",0),chance=odds(s,e)}}
-	var outcome=preload("res://game/battle/automatic.gd").simulate(request,s.rng)
+	var forecast={own=e.own,other=e.other+e.get("reserve",0),chance=odds(s,e)}
+	var outcome=s.encounter.background(groups,forecast,s.rng)
+	if not outcome:
+		push_error("Invalid reinforcement result")
+		return {}
 	return prepare(s,e,outcome)

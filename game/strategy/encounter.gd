@@ -1,6 +1,8 @@
 extends RefCounted
 # Owns the only pending settlement ticket. No references to campaign objects cross the boundary.
 const Protocol=preload("res://game/shared/contract.gd")
+const Auto=preload("res://game/battle/automatic.gd")
+var settlement=preload("res://game/strategy/settlement.gd").new()
 var serial=0
 var pending={}
 var source_event={}
@@ -94,16 +96,30 @@ func waves(s,city,army,plan):
 		a.morale=maxi(20,a.morale-4)
 	return lines
 
-func accept(s,answer):
-	if pending.is_empty() or not is_same(source_event,s.event) or s.event.get("kind")!="提示":return false
-	if not Protocol.valid(pending,answer):return false
+func resolve_auto(s):
+	var request=build(s)
+	return accept(s,Auto.simulate(request,s.rng),"auto")
+
+# Background battles use a separate ticket, never consuming a player's pending result.
+func background(groups,odds,rng):
+	var spec={ticket=0,practice=false,seconds=0,heroes={},groups=groups.duplicate(true),defending=false,odds=odds.duplicate(true)}
+	var answer=Auto.simulate(spec,rng)
+	return checked_result(spec,answer,"auto")
+
+func checked_result(request,answer,expected):
+	if not Protocol.valid(request,answer) or (expected and answer.mode!=expected):return {}
 	var clean={}
-	for key in Protocol.result(pending,"",false,0,0):clean[key]=answer[key]
-	clean=clean.duplicate(true)
+	for key in Protocol.result(request,"",false,0,0):clean[key]=answer[key]
 	clean.automatic=clean.mode=="auto"
+	return clean.duplicate(true)
+
+func accept(s,answer,expected=""):
+	if pending.is_empty() or not is_same(source_event,s.event) or s.event.get("kind")!="提示":return false
+	var clean=checked_result(pending,answer,expected)
+	if not clean:return false
 	cancel()
 	for n in clean.officers:
 		var xp=clean.officers[n].earned
 		if xp>0:s.growth.award(s,n,xp)
-	s.settle_battle(clean)
+	settlement.apply(s,clean)
 	return true

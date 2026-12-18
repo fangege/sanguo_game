@@ -1,24 +1,14 @@
 extends RefCounted
 const PREF="user://map_style.cfg"
-const SOURCE="res://data/map_styles.json"
-var themes=JSON.parse_string(FileAccess.get_file_as_string(SOURCE))
+var registry=preload("res://game/themes/registry.gd").new()
+var themes=registry.entries
 var battle_palette=themes.classic.duplicate(true)
 var current="classic"
 var atlas_cache={}
 func folder(id):
 	return OS.get_executable_path().get_base_dir().path_join("themes").path_join(id)
-func valid_color(v):
-	return v is String and v.length()==6 and v.is_valid_html_color()
 func overrides(pack,custom):
-	if not custom is Dictionary:return
-	for k in custom:
-		if not pack.has(k) or k in ["mode","title"]:continue
-		var v=custom[k]
-		if k in ["ambient","mist","block"]:
-			if typeof(v) in [TYPE_FLOAT,TYPE_INT]:pack[k]=clampf(v,1.,8.) if k=="block" else clampf(v,.1,3.)
-		elif pack[k] is Array:
-			if v is Array and v.size()==2 and valid_color(v[0]) and valid_color(v[1]):pack[k]=v
-		elif valid_color(v):pack[k]=v
+	registry.overrides(pack,custom)
 func map_texture(pack):
 	var id=int(pack.mode)
 	if not atlas_cache.has(id):
@@ -72,11 +62,12 @@ func apply(id,remember=true):
 	if suspended or not themes.has(id):return
 	current=id
 	var pack=themes[id]
-	var models={catalog={} if id=="hero" else classic_catalog.duplicate(true),base=classic_dir,override_dir=""}
+	var use_catalog=registry.renderer(pack).use_catalog
+	var models={catalog={} if not use_catalog else classic_catalog.duplicate(true),base=classic_dir,override_dir=""}
 	if OS.has_feature("windows") and not OS.has_feature("editor"):
 		var dir=folder(id)
 		if FileAccess.file_exists(dir.path_join("models.json")):
-			if id!="hero":models.catalog=JSON.parse_string(FileAccess.get_file_as_string("res://data/models.json"))
+			if use_catalog:models.catalog=JSON.parse_string(FileAccess.get_file_as_string("res://data/models.json"))
 			models.override_dir=dir
 	effect.set_shader_parameter("style_id",int(pack.mode))
 	effect.set_shader_parameter("block_size",float(pack.block))
