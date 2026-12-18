@@ -70,20 +70,21 @@ func _init(req):
 				var id=15+s*3+n
 				spawn(id,s,at(1 if left else 11,2+n*2),7,title)
 				var magic=data.wit>data.war
-				units[id].skill=["火攻","雷击","水击","离间","瘟疫","回血"][title.hash()%6] if magic else ("冲击" if n==0 else "射箭")
-				units[id].skill={"诸葛亮":"火攻","郭嘉":"离间","华佗":"回血","周瑜":"水击","司马懿":"雷击","贾诩":"瘟疫"}.get(title,units[id].skill)
+				units[id].tactic=["火攻","雷击","水击","离间","瘟疫","回血"][title.hash()%6] if magic else ""
+				units[id].tactic={"诸葛亮":"火攻","郭嘉":"离间","华佗":"回血","周瑜":"水击","司马懿":"雷击","贾诩":"瘟疫"}.get(title,units[id].tactic)
 				units[id].aura=clampi(roundi(maxf(data.wit,data.war)/10.),4,12)
 				n+=1
 	if city!=VOID:spawn(14,1-phase,city,8,"城防")
 	begin()
 
 func spawn(id,s,p,k,title):
-	units[id]={id=id,s=s,p=p,k=k,title=title,mp=0,done=true,moved=false,guard=false,skill="",aura=0,weak=false}
+	units[id]={id=id,s=s,p=p,k=k,title=title,mp=0,done=true,moved=false,guard=false,skill="",tactic="",aura=0,weak=false}
 
 func begin():
 	for u in units.values():
 		if u.s!=phase:continue
-		u.mp=MOVE[u.k] if u.k<7 else (3 if u.k==7 else 0)
+		u.skill=""
+		u.mp=MOVE[u.k] if u.k<7 else (MOVE[4] if u.k==7 else 0)
 		u.done=u.k==8 and forts.get(city,0)<=0
 		u.guard=false
 		u.moved=false
@@ -147,11 +148,14 @@ func hostile(p,s):
 func protected_site(p,s):
 	return s==army.attacker and forts.get(p,0)>0
 
+func mounted(u):
+	return u.k in [4,5,7]
+
 func stopped(u,p):
 	if land[p]=="浅河":return true
 	for v in units.values():
 		if v.s==u.s or v.k in [3,6,7,8] or dist(v.p,p)!=1:continue
-		if u.k not in [4,5] or v.k in [2,4,5]:return true
+		if not mounted(u) or v.k in [2,4,5]:return true
 	return false
 
 func reach(u):
@@ -168,7 +172,7 @@ func reach(u):
 			if occupant(b,u.k==7)>=0:continue
 			if b==city and u.s==army.attacker and u.k in [3,6,7]:continue
 			var cost=1
-			if land[b] in ["树林","丘陵"]:cost=3 if u.k in [4,5] else 2
+			if land[b] in ["树林","丘陵"]:cost=3 if mounted(u) else 2
 			var value=costs[a]+cost
 			if value>u.mp or value>=costs.get(b,99):continue
 			costs[b]=value
@@ -196,10 +200,22 @@ func hold(u,guard):
 
 func radius(u):
 	if u.k<7:return RANGE[u.k]
-	return 1 if u.skill=="冲击" else 2
+	return RANGE[3]
+
+func weapon(u,p):
+	if u.skill:return u.skill
+	if u.k==7:return "短兵" if dist(u.p,p)==1 else "射箭"
+	return ["短兵","盾击","长枪","射箭","冲击","冲击","投石","","射箭"][u.k]
+
+func clear_shot(a,p):
+	if land[a] in ["丘陵","碉堡","主城"]:return true
+	for v in DIR:
+		var m=a+v
+		if dist(m,p)==1 and land.get(m,"山峰") not in ["山峰","树林","丘陵"]:return true
+	return false
 
 func target(u,p):
-	if not active(u) or (u.k==6 and u.moved):return ""
+	if not active(u) or p not in land or land[p]=="山峰" or (u.k==6 and u.moved):return ""
 	var d=dist(u.p,p)
 	if d>radius(u):return ""
 	var id=occupant(p)
@@ -207,12 +223,7 @@ func target(u,p):
 		if id>=0 and units[id].s==u.s and army.count[id]<army.initial[id]:return "救治"
 		return ""
 	if d<1:return ""
-	if d==2 and u.k in [3,8] and land[u.p] not in ["丘陵","碉堡","主城"]:
-		var clear=false
-		for v in DIR:
-			var m=u.p+v
-			if dist(m,p)==1 and land.get(m,"山峰") not in ["山峰","树林","丘陵"]:clear=true
-		if not clear:return ""
+	if d==2 and u.k in [3,7,8] and not clear_shot(u.p,p):return ""
 	if protected_site(p,u.s):return "破墙" if u.k in [0,1,2,6] else ""
 	if id>=0 and units[id].s!=u.s:return "攻击"
 	if hostile(p,u.s):return "击退"
@@ -228,6 +239,7 @@ func damage(u,v):
 	var base=army.count[u.id]*[.28,.32,.38,.32,.38,.44,.49][u.k] if u.k<7 else (145. if u.k==8 else 45.+u.aura*4.)
 	var factor=Army.ARMOR[v.k]*army.power[u.s]/army.power[v.s]
 	if u.k<7:factor*=Army.MATCH[u.k][v.k]*.01
+	elif u.k==7 and not u.skill and weapon(u,v.p)=="射箭":factor*=Army.MATCH[3][v.k]*.01
 	if land[v.p] in ["树林","丘陵"]:factor*=.8
 	if v.guard:factor*=.72
 	if u.weak:factor*=.65
@@ -261,7 +273,7 @@ func attack(u,p):
 	var id=occupant(p)
 	trace=[u.p,p]
 	hold(u,false)
-	note=u.title+" · "+(u.skill if u.skill else row[0])+" %d  反击 %d"%[row[1],row[2]]
+	note=u.title+" · "+(weapon(u,p) if u.k==7 else row[0])+" %d  反击 %d"%[row[1],row[2]]
 	match row[0]:
 		"破墙":
 			forts[p]-=row[1]

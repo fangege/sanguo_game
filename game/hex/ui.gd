@@ -81,6 +81,10 @@ func command(key):
 				select(-1)
 		"撤退":
 			if ready() and not trial and b.army.attacker==0:confirm=true
+		"将技":
+			var u=b.units.get(selected)
+			if ready() and u!=null and b.active(u) and u.tactic:
+				u.skill="" if u.skill else u.tactic
 		"驻防","待命":
 			if ready() and selected in b.units:
 				b.hold(b.units[selected],key=="驻防")
@@ -109,6 +113,7 @@ func input(e,buttons):
 		match e.keycode:
 			KEY_ENTER,KEY_KP_ENTER:command("完成" if b.winner>=0 else "结束")
 			KEY_G:command("网格")
+			KEY_Q:command("将技")
 			KEY_TAB:command("下一队")
 			KEY_SPACE:command("待命")
 			KEY_P:command("暂停")
@@ -188,12 +193,13 @@ func unit_card(h,u):
 	if u.k<7:
 		bar(h,1258,324,128,float(b.army.count[u.id])/b.army.initial[u.id],scene.GLOW[s])
 		h.text(1258,334,"%d / %d 人"%[b.army.count[u.id],b.army.initial[u.id]],14,h.white)
-	elif u.k==7:h.text(1258,325,u.skill,17,h.amber)
+	elif u.k==7:h.text(1258,325,u.skill if u.skill else "刀 · 弓",17,h.amber)
 	else:h.text(1258,325,"耐久 %d"%b.forts[b.city],16,h.amber)
 	h.text(1172,357,"行动 %d    射程 %d    统率 +%d%%"%[u.mp,b.radius(u),b.aura(u)],16,h.white)
 	var detail="再次点击切换同格单位"
 	if u.k==6:detail="移动后不能投石"
-	if u.k==7:detail={"回血":"恢复友军，最多 90 人","冲击":"近身攻击，无反击","射箭":"两格射击","离间":"目标下次行动攻击减弱","雷击":"远程单体打击"}.get(u.skill,"波及相邻敌军，最多各 25 人")
+	if u.k==7:detail="邻格用刀 · 两格射箭 · 骑行"
+	if u.skill:detail={"回血":"恢复友军，最多 90 人","离间":"目标下次行动攻击减弱","雷击":"远程单体打击"}.get(u.skill,"波及相邻敌军，最多各 25 人")
 	if u.k==8:detail="城防独立射击，破墙后停用"
 	h.text(1172,385,detail,14,h.mist)
 
@@ -255,11 +261,20 @@ func draw(h):
 		if id>=0:label+="  "+b.units[id].title
 		h.text(1164,425,label,17,h.gold)
 		var row=b.preview(u,hover) if ok else []
-		if row:h.text(1164,456,"%s %d   反击 %d"%row,16,h.white)
+		if row:
+			if u.k==7 and row[0]=="攻击":row[0]=b.weapon(u,hover)
+			h.text(1164,456,"%s %d   反击 %d"%row,16,h.white)
+		elif ok and u.k==7 and b.hostile(hover,u.s):
+			var why="超出两格范围" if b.dist(u.p,hover)>2 else "视线受阻"
+			if u.skill=="回血":why="请选择受伤的友军"
+			elif b.protected_site(hover,u.s):why="城防未破，无法攻击驻军"
+			h.text(1164,456,why,16,h.amber)
 		elif ok and hover in area:h.text(1164,456,"移动消耗 %d"%area[hover]+("  到达即停" if b.stopped(u,hover) else ""),16,h.white)
 	h.button(1158,504,254,"下一队    Tab","下一队",h.pale,ready())
 	h.button(1158,551,122,"待命","待命",h.pale,ok)
-	h.button(1290,551,122,"驻防","驻防",h.pale,ok and not u.moved and u.k<7)
+	if u!=null and u.tactic:
+		h.button(1290,551,122,("普攻" if u.skill else u.tactic)+"  Q","将技",h.jade,ok)
+	else:h.button(1290,551,122,"驻防","驻防",h.pale,ok and not u.moved and u.k<7)
 	h.button(1158,601,254,"结束回合    Enter","结束",h.red,ready(),55)
 	h.center(1285,663,"立即放弃全部剩余行动",14,h.mist)
 	if trial:h.button(1158,700,254,"退出演武","退出",h.pale)

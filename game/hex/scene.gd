@@ -89,7 +89,7 @@ func animate(saved):
 		route.push_front(origin)
 		duration=.2+.125*(route.size()-1)
 	else:
-		action=u.skill if u.skill else ["短兵","盾击","长枪","射箭","冲击","冲击","投石","","射箭"][u.k]
+		action=board.weapon(u,end)
 		duration=.8 if u.k in [0,1,2,4,5] else 1.
 		if walls.get(end,0)>0 and board.forts[end]==0:duration=1.35
 	return duration
