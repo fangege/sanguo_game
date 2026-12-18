@@ -1,5 +1,6 @@
 extends Node3D
 const Profile=preload("res://game/shared/profile.gd")
+var mobile=preload("res://game/mobile/landscape.gd").new()
 var dialogs=preload("res://game/ui/dialogs.gd").new()
 var view_control=preload("res://game/control/camera.gd").new()
 var selection_control=preload("res://game/control/selection.gd").new()
@@ -67,7 +68,8 @@ func _ready():
 	if not tests:Insignia.restore()
 	if Profile.lite:
 		get_viewport().msaa_3d=Viewport.MSAA_DISABLED
-		get_viewport().scaling_3d_scale=.8
+		mobile.enabled="--phone" in OS.get_cmdline_args()
+		get_viewport().scaling_3d_scale=.68 if mobile.enabled else .8
 		Engine.max_fps=30
 		print("WebLite ",OS.is_userfs_persistent()," ",styles.themes.keys()," ",battles.factories.keys())
 	preview=OS.has_feature("web")
@@ -233,7 +235,10 @@ func close_field(answer):
 	battles.close(self,answer)
 var touch=preload("res://game/control/touch.gd").new()
 func _input(e):
-	if Profile.lite and touch.handle(self,e):return
+	if (Profile.lite or mobile.enabled) and touch.handle(self,e):return
+	if mobile.enabled and e is InputEventMouse:
+		if e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT:mobile.tap(self,e.position,false)
+		return
 	input_router._input(self,e)
 func draft_limit():
 	return commands.draft_limit(self)

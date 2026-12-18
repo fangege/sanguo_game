@@ -10,7 +10,7 @@ for name, size in config["fileSizes"].items():
     assert (web/name).stat().st_size == size
 assert (web/"index.wasm").read_bytes()[:4] == b"\0asm"
 assert (build/"Start-Web.exe").read_bytes()[:2] == b"MZ"
-out = Path("三国乱世-M4.13.10-HTML.zip")
+out = Path("三国乱世-M4.14.10-HTML.zip")
 with ZipFile(out, "w", ZIP_DEFLATED, compresslevel=6) as z:
     for path in sorted(web.glob("index.*")):
         z.write(path, "web/"+path.name)

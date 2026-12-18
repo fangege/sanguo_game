@@ -754,6 +754,9 @@ func compact_list(names,x,top,w,step,mode):
 			text(left+132,mid,"统军 %d"%h.command,13,amber)
 			if w>=295:text(x+w-48,mid-12,h.status,15,muted)
 func _draw():
+	if g and g.mobile.enabled:
+		g.mobile.draw(self)
+		return
 	draw_game()
 	if g and g.options:display_options()
 func draw_game():

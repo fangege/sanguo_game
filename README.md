@@ -1,6 +1,12 @@
-# 三国乱世 · 英雄战纪·锦绣山河 M4.13.10
+# 三国乱世 · 英雄战纪·锦绣山河 M4.14.10
 
-只分享一个文件时，直接发送 `三国乱世-M4.13.10-单文件版.html`。收件人将文件保存到电脑，用新版 Chrome 或 Edge 打开即可。无需启动器。单文件版的存档保存在浏览器里，不随 HTML 复制。
+手机横屏试玩
+
+用支持 WebGL 2 的手机浏览器打开网站，开启系统自动旋转并横持手机。可用时点右侧全屏。浏览器未识别手机时，网址末尾加 ?ui=phone，电脑布局可用 ?ui=desktop。手机推荐直接访问网站。
+
+单指拖图，双指缩放。点部队 → 行军 → 点目标 → 确认下令。选队后长按目的地也会进入确认。城池详情等密集页面可双指放大后单指平移。点菜单进入存读档。回合战点金框目标再确认攻击，武将先点技能。切到后台再返回时点继续战斗。
+
+只分享一个文件时，直接发送 `三国乱世-M4.14.10-单文件版.html`。收件人将文件保存到电脑，用新版 Chrome 或 Edge 打开即可。无需启动器。单文件版的存档保存在浏览器里，不随 HTML 复制。
 
 Windows 完整版保留五套主题和全部战斗模式。HTML 版固定英雄战纪，提供回合演武、军阵和自动战斗。解压 HTML 包后双击 Start-Web.exe 或部署 web 目录，详见 tools/Web试玩说明.txt。
 
@@ -96,10 +102,10 @@ Godot 4.8 三维战略回合制，Windows x64。先选时代，再选势力，�
 首次运行先用 Python 3 安装 numpy、scipy、Pillow、fonttools，并安装 Noto Serif CJK 和 Noto Sans CJK 字体。在项目根目录依次执行 python3 tools/terrain.py 、python3 tools/atlas.py 和 python3 tools/chengdu.py 生成地形、底图和模型，再执行 python3 tools/font.py 和 python3 tools/ui_font.py 生成字体子集。使用构建脚本时会自动完成以上步骤，非默认字体路径可用 CJK_FONT 和 UI_FONT 指定。再使用 Godot 4.8 导入项目根目录，按 F5 即可运行。Windows 独立导出需要安装同版本 Windows x86_64 模板。双版本构建还需要同版本 Web 模板和 Go 1.24。使用编辑器的 Win64、WebLite 预设或在 Linux 上执行下列命令。构建和测试无需外部素材下载。
 
 ```sh
-bash tools/build41310.sh
+bash tools/build41410.sh
 ```
 
-输出为 build/SanGuo-M4.13.10.exe、build/web/index.html、根目录的两份 ZIP 和独立 HTML。已有同版本 WebLite 导出时，执行 `python3 tools/single_html413.py` 即可生成单文件版。脚本在导出前运行回归测试。单独运行测试可执行 godot --headless -- --test，演示可执行 godot -- --demo。WebLite 使用单线程 WebGL 2。两个包均包含 Godot、字体和第三方许可信息。
+输出为 build/SanGuo-M4.14.10.exe、build/web/index.html、根目录的两份 ZIP 和独立 HTML。已有同版本 WebLite 导出时，执行 `python3 tools/single_html413.py` 即可生成单文件版。脚本在导出前运行回归测试。单独运行测试可执行 godot --headless -- --test，演示可执行 godot -- --demo。WebLite 使用单线程 WebGL 2。两个包均包含 Godot、字体和第三方许可信息。
 
 ## 工程结构
 

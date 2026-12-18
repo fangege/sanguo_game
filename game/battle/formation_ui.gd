@@ -264,7 +264,7 @@ func draw(h):
 	for s in 2:
 		var x=160 if s==m.attacker else 1280
 		h.center(x,8,("我军" if s==0 else "敌军")+" · "+("攻" if s==m.attacker else "守")+"    "+str(m.total(s)),23,colors[s].lightened(.34))
-		if m.commanders[s].size()>5 and not timer:
+		if m.commanders[s].size()>5 and not timer and not (trial and h.g.mobile.enabled):
 			h.button(316 if s==m.attacker else 1010,4,116,"换将列 %d"%(field.pages[s]+1),"列/"+str(s),h.pale,true,36)
 	h.center(720,8,"%s    ·    第 %d 回合"%[m.spec.arena,m.round_no],22,h.gold)
 	h.text(32,56,"行动顺序",17,h.amber)
@@ -298,7 +298,7 @@ func draw(h):
 		var x=p.x-70
 		var y=p.y-(125 if id==14 else 76)
 		h.box(x,y,140,35,tint.darkened(.61),edge)
-		h.center(p.x,y+3,m.label(id)+" "+str(number),17,h.gold if selected else h.white)
+		h.center(p.x,y+3,m.label(id)+" "+str(number),21 if h.g.mobile.enabled else 17,h.gold if selected else h.white)
 		var maximum=m.spec.gate_hp if id==14 else m.initial[id]
 		h.draw_rect(Rect2(x+2,y+29,136.*number/maximum,4),tint)
 		if m.protected_gun(id):
@@ -312,6 +312,9 @@ func draw(h):
 			h.box(p.x-51,p.y+33,102,28,h.ink,h.gold)
 			h.center(p.x,p.y+36,"当前行动",16,h.gold)
 	draw_move(h)
+	if h.g.mobile.enabled:
+		h.g.mobile.battle(h,self,current)
+		return
 	h.plate(0,646,1440,164)
 	h.title(28,661,("我军  " if m.side(current)==0 else "敌军  ")+m.label(current) if current>=0 else "战斗结束",25)
 	h.text(224,667,describe(hover),18,h.gold,685)

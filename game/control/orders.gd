@@ -4,6 +4,10 @@ func order(g, pos,shift=false,merge=false):
 	if g.selected.is_empty():
 		g.sim.msg("请先左键选择我军")
 		return
+	var plan=intent(g,pos,merge)
+	if plan:commit(g,plan,shift)
+
+func intent(g,pos,merge=false):
 	var id=g.pick(pos)
 	var p=g.hit(pos)
 	var mode="行军"
@@ -15,13 +19,17 @@ func order(g, pos,shift=false,merge=false):
 		mode="入城" if not g.sim.hostile(p) else "攻城"
 	elif id>=0:
 		var b=g.sim.armies[id]
-		if b.port>=0:g.sim.msg("船队在水上，请改选渡口或河道");return
+		if b.port>=0:g.sim.msg("船队在水上，请改选渡口或河道");return {}
 		p=b.p
 		target=id
 		mode="追击" if b.side!=g.sim.player else "合并" if merge else "跟随"
 	elif p in g.sim.cities:mode="入城" if not g.sim.hostile(p) else "攻城"
-	if p<0:return
-	if g.sim.travel(g.selected,p,shift,mode,target):g.follow=true
+	if p<0:return {}
+	return {p=p,mode=mode,target=target,units=g.selected.duplicate()}
+
+func commit(g,plan,shift=false):
+	if plan.units!=g.selected or not g.selected:return
+	if g.sim.travel(g.selected,plan.p,shift,plan.mode,plan.target):g.follow=true
 
 func station(g,key):
 	for k in g.selected.duplicate():

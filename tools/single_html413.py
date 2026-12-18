@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 
 web = Path("build/web")
-out = Path("三国乱世-M4.13.10-单文件版.html")
+out = Path("三国乱世-M4.14.10-单文件版.html")
 page = (web/"index.html").read_text(encoding="utf8")
 js = (web/"index.js").read_text(encoding="utf8")
 config = json.loads(re.search(r'const GODOT_CONFIG = (.*);', page)[1])
