@@ -79,7 +79,7 @@ func draw(h):
 		h.button(503,488,200,"取消","取消操作")
 		h.button(737,488,200,"确认覆盖" if write else "确认加载","档案确认",h.red)
 		return
-	h.text(408,142,"选择要继续的战役" if menu else "F5 快速保存    F9 快速读取    手动档案独立保留",17,h.muted)
+	h.text(408,142,"选择要继续的战役" if menu else "快速档与手动档案独立保留" if h.g.Profile.lite else "F5 快速保存    F9 快速读取    手动档案独立保留",17,h.muted)
 	for i in COUNT:
 		var row=slots[i]
 		var y=202+i*70

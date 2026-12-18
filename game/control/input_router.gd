@@ -1,4 +1,5 @@
 extends RefCounted
+const Profile=preload("res://game/shared/profile.gd")
 
 func slide_troops(g, x):
 	if g.panel=="驻城调配":
@@ -55,13 +56,14 @@ func _input(g, e):
 				if btn[0].has_point(g.mouse) and btn[1] in ["快进","本轮停"]:g.action(btn[1]);return
 		return
 	if e is InputEventKey and e.pressed and not e.echo:
+		if Profile.lite and e.keycode in [KEY_F5,KEY_F6,KEY_F7,KEY_F8,KEY_F9,KEY_F10,KEY_F11]:return
 		if g.sim.event:
 			if e.keycode==KEY_ESCAPE and g.sim.event.kind=="战报":g.action("返回地图")
 			return
 		if e.keycode==KEY_F11 and g.panel in ["选国","","帮助"] and not g.sim.state.ends:
 			g.action("配色")
 			return
-		if e.keycode==KEY_F10 and g.panel in ["选国","","帮助","菜单设置"] and not g.sim.state.ends:
+		if not Profile.lite and e.keycode==KEY_F10 and g.panel in ["选国","","帮助","菜单设置"] and not g.sim.state.ends:
 			g.styles.cycle()
 			return
 		if g.panel=="外交" and g.sim.alliance.pending(g.sim):return
@@ -122,7 +124,7 @@ func _input(g, e):
 			KEY_M:g.action("全图")
 			KEY_R:g.panel="重开"
 	if e is InputEventMouseMotion and g.middle and not g.before_map and g.panel=="" and not g.sim.event:
-		if e.shift_pressed:
+		if e.shift_pressed and not Profile.lite:
 			g.yaw-=e.relative.x*.006
 			g.pitch=clampf(g.pitch+e.relative.y*.004,.34,1.5)
 		else:g.slide(-e.relative*g.distance*.0012)
@@ -190,8 +192,9 @@ func continuous(g,dt):
 	if not g.hud.menu.opened and not g.turns.active and not g.before_map and not g.middle and g.demo<0 and g.drag==null:
 		var v=Input.get_vector("ui_left","ui_right","ui_up","ui_down")
 		var edge=Vector2.ZERO
-		if g.pointer_ready and g.get_window().has_focus():
+		if not Profile.lite and g.pointer_ready and g.get_window().has_focus():
 			edge=g.edge_direction(Vector2(DisplayServer.mouse_get_position()-g.get_window().position),Vector2(g.get_window().size))
 		g.pan_camera(dt,v,edge)
+		if Profile.lite:return
 		g.yaw+=(int(Input.is_key_pressed(KEY_E))-int(Input.is_key_pressed(KEY_Q)))*dt*1.72
 		g.pitch=clampf(g.pitch+(int(Input.is_key_pressed(KEY_W))-int(Input.is_key_pressed(KEY_D)))*dt,.34,1.5)

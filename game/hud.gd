@@ -1,4 +1,5 @@
 extends Control
+const Profile=preload("res://game/shared/profile.gd")
 var popups=preload("res://game/ui/popups.gd").new()
 var g
 var buttons=[]
@@ -1086,14 +1087,20 @@ func opening():
 				var pick=g.ai_choices.get(side,"v1")
 				button(x+width-110,y+8,88,s.ai.entries[pick].title,"策略/"+side,jade,true,32)
 			buttons.append([r,"起兵/"+str(i)])
-	button(180,737,155,"回合演武 F4","回合演武",red,true,36)
+	if Profile.lite:
+		button(412,674,220,"回合演武","回合演武",red,true,48)
+		button(644,674,220,"势力配色","配色",jade,true,48)
+		text(884,686,"英雄战纪  ·  流畅",18,gold)
+		if not OS.is_userfs_persistent():text(180,740,"本机保存失败",18,coral)
+	else:button(180,737,155,"回合演武 F4","回合演武",red,true,36)
 	button(180,674,220,"加载档案","档案",jade,true,48)
-	button(412,674,201,"守城演武    F5","守城演武",jade,true,48)
-	button(625,674,201,"攻城演武    F6","攻城演武",jade,true,48)
-	button(838,674,205,"援军演武    F7","援军演武",jade,true,48)
-	button(1055,674,205,"野战演武    F8","演武",jade,true,48)
-	style_choices(347,737)
-	button(1110,737,150,"配色  F11","配色",jade,true,36)
+	if not Profile.lite:
+		button(412,674,201,"守城演武    F5","守城演武",jade,true,48)
+		button(625,674,201,"攻城演武    F6","攻城演武",jade,true,48)
+		button(838,674,205,"援军演武    F7","援军演武",jade,true,48)
+		button(1055,674,205,"野战演武    F8","演武",jade,true,48)
+		style_choices(347,737)
+		button(1110,737,150,"配色  F11","配色",jade,true,36)
 	if s.timer>0 and s.note=="没有可用存档":center(720,640,s.note,16,gold)
 func standings():
 	window(s.eras.title(s.eras.year_of(s.state))+" · 战局")
@@ -1512,9 +1519,11 @@ func display_options():
 				draw_polyline(PackedVector2Array([r.position+Vector2(12,21),r.position+Vector2(19,28),r.position+Vector2(34,12)]),ink,4.,true)
 	draw_line(Vector2(301,534),Vector2(1124,534),brass)
 	text(301,558,"英雄战纪画质",19,gold)
-	button(490,549,150,"精细","色/精细",pale if Insignia.economy else jade)
-	button(656,549,150,"流畅","色/流畅",jade if Insignia.economy else pale)
-	text(830,558,"流畅模式减少植被和远处阴影",16,muted)
+	if not Profile.lite:
+		button(490,549,150,"精细","色/精细",pale if Insignia.economy else jade)
+		button(656,549,150,"流畅","色/流畅",jade if Insignia.economy else pale)
+		text(830,558,"流畅模式减少植被和远处阴影",16,muted)
+	else:text(490,558,"流畅",19,mist)
 	text(301,626,"颜色重复，势力分色会自动避开同色" if conflict else "已应用当前配色" if g.preference_ok else "本次生效，无法写入本机",17,coral if conflict or not g.preference_ok else muted)
 	button(758,619,155,"恢复默认","色/默认")
 	button(932,619,190,"完成    Esc","色/完成",jade)

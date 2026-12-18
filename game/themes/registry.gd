@@ -1,4 +1,5 @@
 extends RefCounted
+const Profile=preload("res://game/shared/profile.gd")
 const SOURCE="res://data/map_styles.json"
 const RENDERERS={
 	"standard":preload("res://game/themes/standard_renderer.gd"),
@@ -8,6 +9,7 @@ var entries={}
 func _init():
 	var source=JSON.parse_string(FileAccess.get_file_as_string(SOURCE))
 	for id in source:
+		if Profile.lite and id!=Profile.WEB_THEME:continue
 		var pack=source[id].duplicate(true)
 		if not pack.has("renderer"):pack.renderer="standard"
 		if pack.renderer in RENDERERS:entries[id]=pack

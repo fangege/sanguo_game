@@ -1,4 +1,5 @@
 extends RefCounted
+const Profile=preload("res://game/shared/profile.gd")
 
 func meet(h):
 	var e=h.s.event
@@ -65,8 +66,10 @@ func meet(h):
 		if e.has("reserve"):h.center(1095,647,"预备 %d 兵 · 手动合战"%e.reserve,16,h.amber)
 		h.button(178,510,202,"自动战斗 · 100%胜" if sure else "自动战斗","自动战斗",h.jade if sure else h.red,true,44)
 		h.explain(Rect2(178,510,202,44),"预估达到 80% 时整场自动战斗必胜，仍有战损。手动战斗按实际战况结算。")
-		h.button(178,561,98,"即时战斗" if e.other>0 else "空营","手动战斗",h.jade,e.own>0 and e.other>0,40)
-		h.button(282,561,98,"军阵回合","军阵回合",h.jade,e.own>0 and e.other>0,40)
+		if not Profile.lite:
+			h.button(178,561,98,"即时战斗" if e.other>0 else "空营","手动战斗",h.jade,e.own>0 and e.other>0,40)
+			h.button(282,561,98,"军阵回合","军阵回合",h.jade,e.own>0 and e.other>0,40)
+		else:h.button(178,561,202,"军阵回合","军阵回合",h.jade,e.own>0 and e.other>0,40)
 		if not e.get("protect",false):h.button(178,648,202,"撤退")
 
 func popup(h):
@@ -104,10 +107,14 @@ func popup(h):
 			h.button(620,517,200,"返回地图","关闭")
 		"帮助":
 			h.window("军令    ·    主地图操作")
-			h.style_choices(404,626)
-			h.text(303,634,"主题 F10",16,h.gold)
+			if not Profile.lite:
+				h.style_choices(404,626)
+				h.text(303,634,"主题 F10",16,h.gold)
 			var lines=["左键选队，右键立即移动。每队每回合 64 点，耗尽后下回合续行。","右键友军跟随。右键己城入驻，入城后可恢复体力、养伤、调兵。Z 查看队伍。","从己方渡口右键河道下水，水上耗点减半。右键渡口上岸，敌方渡口须先攻占。","登陆清空本回合行动点，余程下轮续行。F 定位起始港，港口直航消耗一艘船。","鼠标移到边缘或中键拖图，滚轮缩放。Shift + 中键旋转，W D 俯仰。","I 敌军，L 军务，V 范围，青色当轮，金色后续。空格待命队，回车结束回合。","左下小地图左键定位、右键下令。Home 本营，N 回正，M 全图，G 天下，R 重开。","Shift + 回车连行至多五轮。行动中空格加速，Esc 本轮停。J 回看战报。","B 查看己方城池，U 查看天下。城市自动发展，预估胜率达 80% 时自动战斗必胜。"]
 			lines.append("系统可单独换菜单皮肤。势力栏左键定位、右键外交。点城关窗后可用城令。")
+			if Profile.lite:
+				lines[4]="中键拖图，滚轮缩放。触屏点按查看，长按下令，双指缩放。"
+				lines[-1]="势力栏左键定位、右键外交。点城关窗后可用城令。"
 			for i in lines.size():h.text(301,196+i*37,lines[i],18)
 			h.button(301,572,174,"保存 / 加载","档案")
 			h.button(494,572,174,"势力地图","势力地图",h.jade)

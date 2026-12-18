@@ -1,4 +1,5 @@
 extends Node3D
+const Profile=preload("res://game/shared/profile.gd")
 const Insignia=preload("res://game/shared/insignia.gd")
 const Form=preload("res://game/sculpt.gd")
 var bodies=[]
@@ -35,7 +36,7 @@ func start(b):
 	sun.rotation_degrees=Vector3(-52,-42,0)
 	sun.light_energy=1.17
 	sun.light_color=Color("ffebc5")
-	sun.shadow_enabled=true
+	sun.shadow_enabled=not Profile.lite
 	sun.directional_shadow_max_distance=145.
 	var env=Environment.new()
 	env.background_mode=Environment.BG_COLOR

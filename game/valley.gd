@@ -1,4 +1,5 @@
 extends Node3D
+const Profile=preload("res://game/shared/profile.gd")
 var sim
 const Insignia=preload("res://game/shared/insignia.gd")
 var observer=""
@@ -11,7 +12,7 @@ func dye(side):
 func refresh_display():
 	observer=sim.player
 	display_revision=Insignia.revision
-	light_mode=renderer.detailed and Insignia.economy
+	light_mode=renderer.detailed and (Profile.lite or Insignia.economy)
 	for unit in mounts.values():unit.free()
 	mounts.clear()
 	restyle(style_pack)
@@ -35,7 +36,7 @@ func restyle(pack):
 		mounts.clear()
 	renderer=next
 	style_pack=pack
-	light_mode=renderer.detailed and Insignia.economy
+	light_mode=renderer.detailed and (Profile.lite or Insignia.economy)
 	materials.clear()
 	renderer.setup(self,pack)
 	ground_node.material_override=ground_paint
@@ -230,7 +231,7 @@ func land():
 	node.mesh=mesh
 	var mat=ShaderMaterial.new()
 	mat.shader=load("res://game/earth.gdshader")
-	mat.set_shader_parameter("ground_map",load("res://art/basin.jpg"))
+	if not Profile.lite:mat.set_shader_parameter("ground_map",load("res://art/basin.jpg"))
 	var detail=Image.create(256,256,false,Image.FORMAT_RGB8)
 	var noise=FastNoiseLite.new()
 	noise.frequency=.037
@@ -526,7 +527,7 @@ func build(s):
 	add_child(sun)
 	sun.rotation_degrees=Vector3(-54,-38,0)
 	sun.light_color=Color("ffe5bb")
-	sun.shadow_enabled=true
+	sun.shadow_enabled=not Profile.lite
 	sun.shadow_bias=.035
 	sun.shadow_normal_bias=.5
 	sun.directional_shadow_max_distance=112

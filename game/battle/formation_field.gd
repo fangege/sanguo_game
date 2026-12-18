@@ -1,5 +1,5 @@
 extends "res://game/battle/warfield.gd"
-const Scenery=preload("res://game/battle/skirmish.gd")
+const Scenery=preload("res://game/battle/formation_scenery.gd")
 var spots={}
 var model
 

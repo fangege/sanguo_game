@@ -1,9 +1,10 @@
 extends RefCounted
+const Profile=preload("res://game/shared/profile.gd")
 const PREF="user://map_style.cfg"
 var registry=preload("res://game/themes/registry.gd").new()
 var themes=registry.entries
-var battle_palette=themes.classic.duplicate(true)
-var current="classic"
+var current=Profile.WEB_THEME if Profile.lite else "classic"
+var battle_palette=themes[current].duplicate(true)
 var atlas_cache={}
 func folder(id):
 	return OS.get_executable_path().get_base_dir().path_join("themes").path_join(id)
@@ -13,7 +14,7 @@ func map_texture(pack):
 	var id=int(pack.mode)
 	if not atlas_cache.has(id):
 		var tex=preload("res://art/realm.jpg")
-		if id==0:atlas_cache[id]=tex
+		if id==0 or Profile.lite:atlas_cache[id]=tex
 		else:
 			var img=tex.get_image()
 			if img.is_compressed() and img.decompress()!=OK:return tex
@@ -49,9 +50,9 @@ func start(catalog,model_dir,testing):
 	surface.material=effect
 	surface.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	var cfg=ConfigFile.new()
-	if not tests and cfg.load(PREF)==OK:
+	if not Profile.lite and not tests and cfg.load(PREF)==OK:
 		current=cfg.get_value("map","theme","classic")
-	if not themes.has(current):current="classic"
+	if not themes.has(current):current=themes.keys()[0]
 	apply(current,false)
 
 func cycle():
@@ -71,7 +72,7 @@ func apply(id,remember=true):
 			models.override_dir=dir
 	effect.set_shader_parameter("style_id",int(pack.mode))
 	effect.set_shader_parameter("block_size",float(pack.block))
-	surface.visible=pack.mode!=0
+	surface.visible=not Profile.lite and pack.mode!=0
 	changed.emit(pack.duplicate(true),map_texture(pack),models)
 	if remember:
 		notice.emit("主地图 · "+pack.title+"    F10 切换")
@@ -82,5 +83,5 @@ func apply(id,remember=true):
 
 func suspend(in_battle):
 	suspended=in_battle
-	surface.visible=not in_battle and themes[current].mode!=0
+	surface.visible=not Profile.lite and not in_battle and themes[current].mode!=0
 	palette_changed.emit((battle_palette if in_battle else themes[current]).duplicate(true))

@@ -324,6 +324,7 @@ func draw(h):
 			var label=k+(" %d"%Battle.COST[k] if Battle.COST[k] else "")
 			h.button(242+i*122,700,115,label,"技/"+k,h.jade if m.order==k else h.pale,ready() and not m.options(current,k).is_empty(),40)
 		if ready():h.text(744,707,"右键释放",16,h.gold)
+	elif h.g.Profile.lite:h.text(28,707,"点按查看  ·  长按或右键攻击金框目标  ·  空格防御",16,h.mist)
 	else:h.text(28,707,"左键查看  ·  右键攻击金框目标  ·  空格防御  ·  P 暂停  ·  Esc 取消",16,h.mist)
 	if timer:h.button(758,700,144,"跳过  Enter","跳过",h.pale,true,40)
 	if trial:

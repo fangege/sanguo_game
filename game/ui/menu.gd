@@ -1,4 +1,5 @@
 extends RefCounted
+const Profile=preload("res://game/shared/profile.gd")
 const LIST={
 "军务":[["待命部队","待命队",22],["全部部队","部队列表",16],["敌军动向","分类/3",18],["军务清单","军务",9],["战斗记录","分类/1",3],["战役目标","战局",23],["告急据点","告急",29],["敌情快报","敌情",30],["回看战报","回看",31],["前线定位","前线",10],["军报","军报",30]],
 "内政":[["征召武将","招募",8],["己方城池","郡府",4],["全国城池","全国城池",14],["全国武将","全国武将",8],["内政收支","分类/2",24],["本营详情","本营详情",21]],
@@ -84,6 +85,7 @@ func drop(h):
 	var s=h.s
 	var x=166+LIST.keys().find(opened)*99
 	var items=LIST[opened]
+	if Profile.lite and opened=="系统":items=items.filter(func(item):return item[1]!="菜单设置")
 	h.buttons=h.buttons.filter(func(b):return b[1].begins_with("栏目/"))
 	h.hint=""
 	art.panel(h,Rect2(x,56,231,items.size()*42+22))
@@ -105,6 +107,7 @@ func drop(h):
 			"帮助":text="F1"
 			"外交":text="Y"
 			"分类/3":text="I"
+		if Profile.lite and text in ["F5","F9","F11"]:text=""
 		var enable=text!="0" or row[1]=="部队列表"
 		var hot=h.control(r,"执行/"+row[1],enable)
 		if hot:h.skin("select",r.position.x,y,r.size.x,41)
@@ -212,6 +215,7 @@ func settings(h):
 func action(g,k):
 	if not k.begins_with("指令/"):target=""
 	var s=g.sim
+	if Profile.lite and (k=="菜单设置" or k.begins_with("皮肤/")):return true
 	if k.begins_with("皮肤/"):
 		art.select(g.hud,k.get_slice("/",1))
 		return true

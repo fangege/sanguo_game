@@ -1,9 +1,10 @@
 extends RefCounted
+const Profile=preload("res://game/shared/profile.gd")
 # Only the presentation layer owns scenes. Campaign simulations do not load these.
 var factories={}
 var active_mode=""
 func _init():
-	register("rts",preload("res://game/battle/command.gd"))
+	if not Profile.lite:register("rts",load("res://game/battle/command.gd"))
 	register("formation",preload("res://game/battle/formation_ui.gd"))
 
 func register(id,factory):

@@ -1,4 +1,5 @@
 extends Node3D
+const Profile=preload("res://game/shared/profile.gd")
 var dialogs=preload("res://game/ui/dialogs.gd").new()
 var view_control=preload("res://game/control/camera.gd").new()
 var selection_control=preload("res://game/control/selection.gd").new()
@@ -11,8 +12,8 @@ var hud=preload("res://game/hud.gd").new()
 var cam=Camera3D.new()
 var focus=Vector2(140,26)
 var smooth=focus
-const MIN_ZOOM=12.0
-const MAX_ZOOM=290.0
+var MIN_ZOOM=22.0 if Profile.lite else 12.0
+var MAX_ZOOM=110.0 if Profile.lite else 290.0
 var pointer_ready=false
 var zoom=61.0
 var distance=61.0
@@ -64,6 +65,11 @@ var preference_dirty=false
 func _ready():
 	tests=OS.is_debug_build() and "--test" in OS.get_cmdline_user_args()
 	if not tests:Insignia.restore()
+	if Profile.lite:
+		get_viewport().msaa_3d=Viewport.MSAA_DISABLED
+		get_viewport().scaling_3d_scale=.8
+		Engine.max_fps=30
+		print("WebLite ",OS.is_userfs_persistent()," ",styles.themes.keys()," ",battles.factories.keys())
 	preview=OS.has_feature("web")
 	add_child(world)
 	world.build(sim)
@@ -85,7 +91,8 @@ func _ready():
 	focus=sim.point(sim.home())
 	smooth=focus
 	camera(1)
-	world.update(0,cam.position)
+	if Profile.lite:world.hide()
+	else:world.update(0,cam.position)
 	if tests and OS.is_debug_build():call_deferred("selftest")
 	if "--demo" in OS.get_cmdline_user_args() or "--record" in OS.get_cmdline_user_args():
 		demo=0
@@ -203,6 +210,7 @@ func _notification(what):
 	if what==NOTIFICATION_WM_MOUSE_EXIT or what==NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 		pointer_ready=false
 		if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+			touch.cancel()
 			battles.pause(rts)
 			drag=null
 			middle=false
@@ -223,7 +231,9 @@ func open_field(practice=false,formation=false):
 	return battles.open(self,"formation" if formation else "rts",practice)
 func close_field(answer):
 	battles.close(self,answer)
+var touch=preload("res://game/control/touch.gd").new()
 func _input(e):
+	if Profile.lite and touch.handle(self,e):return
 	input_router._input(self,e)
 func draft_limit():
 	return commands.draft_limit(self)
@@ -248,6 +258,11 @@ func _process(dt):
 	if not options and panel=="" and not sim.event and not sim.state.ends and not layout.mode:
 		if demo<0:turns.advance(self,dt)
 		input_router.continuous(self,dt)
+	if Profile.lite:
+		world.visible=panel!="选国" and not (panel=="战役档案" and archives.origin=="选国")
+		if not world.visible:
+			hud.queue_redraw()
+			return
 	camera(.1 if demo>=0 else dt)
 	world.update(t,cam.position)
 	hud.queue_redraw()
@@ -277,7 +292,7 @@ func record():
 	print("M26FRAME|",demo,"|",Marshalls.raw_to_base64(img.save_jpg_to_buffer(.9)))
 
 func selftest():
-	await preload("res://game/realm_test.gd").new().run(self)
+	await load("res://game/realm_test.gd").new().run(self)
 	get_tree().quit()
 
 func save_campaign(path):
