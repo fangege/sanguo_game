@@ -98,12 +98,14 @@ var reserves=[[],[]]
 var present=[0,0]
 var brought=[0,0]
 const MAX_ACTIVE=100
+var think_interval=12
 var policy=preload("res://game/battle/realtime_ai.gd").new()
 var spec={}
 const Protocol=preload("res://game/shared/contract.gd")
 func setup(request,brain=null):
 	if brain!=null:policy=brain
 	spec=request.duplicate(true)
+	think_interval=[24,12,9,6][spec.get("difficulty",1)]
 	ammo_limit=spec.ammo
 	siege=spec.siege
 	defending=spec.defending
@@ -491,7 +493,7 @@ func act(u,dt):
 			for k in policy.skill_order(u.style if u.side or u.allied else "v1"):
 				if (u.side or u.allied or u.auto[k]) and talents.cast(self,u,k,true):break
 	if result:return
-	if (u.side or u.allied) and (tick+u.id)%12==0:tactics(u)
+	if (u.side or u.allied) and (tick+u.id)%think_interval==0:tactics(u)
 	if u.branch==6 and u.ammo==0:
 		# A spent formation can still reposition but must not chase or attack.
 		u.target=-1

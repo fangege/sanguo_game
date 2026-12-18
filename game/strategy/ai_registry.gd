@@ -3,6 +3,10 @@ extends RefCounted
 const MODES=["原版","君主性格","随机","自定义"]
 const LORDS={"魏":"balanced","蜀":"ally","吴":"guard","董卓":"rush","吕布":"rush","袁绍":"rush","孙坚":"rush","孙策":"rush","孟获":"rush","孙权":"guard","刘表":"guard","公孙渊":"guard","刘备":"ally","刘璋":"ally","马腾":"ride","公孙瓒":"ride"}
 const OFFICERS={"曹操":"balanced","张辽":"rush","吕布":"rush","张飞":"rush","曹仁":"guard","黄忠":"guard","马超":"ride","赵云":"ride","郭嘉":"ally","诸葛亮":"ally"}
+func level(s):
+	var value=s.state.get("difficulty",1)
+	return value if value is int and value>=0 and value<=3 else 1
+
 var entries={}
 var diplomats={}
 var economists={}

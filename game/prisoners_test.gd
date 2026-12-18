@@ -7,11 +7,11 @@ func check(g):
 	ec.rules.fates.renowned.deathLoss=99
 	for name in ec.rules.renowned:
 		for roll in 100:
-			assert((s.fate(name,roll,true,true,true)=="阵亡")==(roll==0))
+			assert((s.fate(name,roll,true,true,true)=="阵亡")==(roll==0 and not s.ruler(name)))
 	ec.rules.fates.renowned.deathLoss=1
 	var c=s.cities[s.home()]
-	var enemy=s.cities[s.by_id[s.cfg.starts.shu.capital]]
-	var ns=enemy.pool.slice(0,3)
+	var enemy=s.cities.values().filter(func(t):return t.side=="shu" and t.pool.filter(func(n):return not s.ruler(n)).size()>=3).front()
+	var ns=enemy.pool.filter(func(n):return not s.ruler(n)).slice(0,3)
 	assert(ns.size()==3)
 	for n in ns:
 		enemy.pool.erase(n)

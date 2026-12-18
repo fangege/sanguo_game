@@ -692,6 +692,7 @@ func manage(c,act,prisoner=""):
 			if not c.captives:return false
 			var n=prisoner if prisoner else c.captives[0]
 			if n not in c.captives or not heroes.has(n):return false
+			if act=="斩首" and ruler(n):return false
 			var u=heroes[n]
 			var result=""
 			if act=="劝降":
@@ -848,7 +849,13 @@ func refuge(side,p):
 			best=c
 	return best
 
+func ruler(n):
+	for side in cfg.starts:
+		if side not in state.defeated and recruits.lord(self,side)==n:return true
+	return false
+
 func fate(n,roll,defeat,removed,can_die):
+	if ruler(n):return "负伤" if removed or roll<23 else "平安"
 	var rates=economy.rules.fates
 	var rate=rates.renowned if n in economy.rules.renowned else rates.ordinary
 	var risk=rate.deathLoss if defeat else rate.deathWin
@@ -862,7 +869,14 @@ func casualties(ns,defeat,removed,side,victor,p,fates):
 		var hero=heroes[n]
 		var roll=rng.randi_range(0,99)
 		var outcome=fate(n,roll,defeat,removed,removed or ns.size()>1)
-		if outcome=="阵亡":
+		if removed and outcome=="负伤":
+			hero.injury=3
+			hero.status="负伤"
+			var safe=refuge(side,p)
+			ns.erase(n)
+			regent.resettle(self,side,[n],0,0,p)
+			fates[n]={status="负伤",where=safe.title if safe else "在野"}
+		elif outcome=="阵亡":
 			hero.status="阵亡"
 			state.fallen.append(n)
 			ns.erase(n)

@@ -1,5 +1,6 @@
 extends RefCounted
 
+var difficulty=preload("res://game/strategy/difficulty.gd").new()
 var policy=preload("res://game/strategy/strategy_policy.gd").new()
 
 func plan(s):
@@ -16,7 +17,7 @@ func plan(s):
 			var totals=s.recruits.balance(s,side)
 			budget=s.ai.economists[s.ai.profile(s,side)].budget(s.economy.funds[side],totals,budget)
 		s.state.ai_status[side]=launch(s,side,r,budget)
-		if s.eras.year_of(s.state)!="legacy" and s.total(side)>=10 and s.state.ai_status[side]=="已出征":
+		if s.ai.level(s)>0 and s.eras.year_of(s.state)!="legacy" and s.total(side)>=10 and s.state.ai_status[side]=="已出征":
 			var b=s.recruits.balance(s,side)
 			if b.net>0 and s.economy.funds[side]>=20*(b.field+b.salary):
 				for front in mini(4,int(s.total(side)/7)):
@@ -26,7 +27,14 @@ func launch(s,side,r,budget=99999):
 	if budget<30:return "保留军费，暂停扩军"
 	var proposal=s.ai.propose(s,side,r,budget,policy)
 	if not proposal is Dictionary or not proposal.get("choices") is Array or not proposal.get("status") is String:return "休整中"
-	for option in proposal.choices:
+	var choices=proposal.choices
+	if policy.get_script()==preload("res://game/strategy/strategy_policy.gd") and s.ai.profile(s,side) not in s.ai.planners:
+		choices=difficulty.rank(s,side,choices,r,budget)
+	return execute(s,side,r,budget,choices,proposal.status)
+
+func execute(s,side,r,budget,choices,status,paired=false):
+	var level=s.ai.level(s)
+	for option in choices:
 		if not option is Dictionary or not option.has_all(["origin","target","goal","names","men"]):continue
 		if not option.names is Array or not option.men is int:continue
 		if option.origin not in s.cities or option.target not in s.cities:continue
@@ -36,7 +44,10 @@ func launch(s,side,r,budget=99999):
 		if option.names.any(func(n):return option.names.count(n)!=1):continue
 		if option.names.any(func(n):return n not in c.pool or s.heroes[n].injury>0):continue
 		if option.men>s.capacity(option.names):continue
-		if option.goal==d.p:
+		var reinforcing=option.get("reinforce",false)
+		if reinforcing:
+			if level<2 or d.side!=side or option.goal!=d.p or s.war.current(s,d):continue
+		elif option.goal==d.p:
 			if d.side==side or s.at_peace(side,d.side):continue
 		else:
 			var threat=s.war.current(s,d)
@@ -48,7 +59,8 @@ func launch(s,side,r,budget=99999):
 		var mix=s.corps.plan(s,c,null,group,option.men)
 		if s.corps.total(mix)<500:continue
 		if s.economy.modern:
-			var relief=option.goal!=d.p
+			var relief=reinforcing or option.goal!=d.p
+			if not relief and level>=2 and d.guard>0:mix=difficulty.prepare_siege(s,c,group,mix)
 			var need=s.corps.total(mix)
 			if not relief and need<s.war.minimum(d):continue
 			var cost=s.war.equipment(mix)
@@ -59,7 +71,10 @@ func launch(s,side,r,budget=99999):
 			var allowed=budget
 			if c.gov in group:allowed-=ceili(e.limits(c).coin*s.heroes[c.gov].politics*.0011)
 			if e.wage(need,mix)>allowed:continue
-			if e.funds[side]<cost+rounds*e.wage(need,mix,180)+travel*e.wage(need,mix,120):continue
+			var reserve=0
+			if level>=2 and not relief:
+				reserve=e.wage(need,mix,120)*(1 if level==2 else 2)
+			if e.funds[side]<reserve+cost+rounds*e.wage(need,mix,180)+travel*e.wage(need,mix,120):continue
 			var supply=rounds*e.upkeep(need,mix,e.FOOD,180)+travel*e.upkeep(need,mix,e.FOOD,120)
 			if mini(e.grain[side],e.provisions(need,mix))<supply:continue
 			s.economy.funds[side]-=cost
@@ -78,17 +93,28 @@ func launch(s,side,r,budget=99999):
 		a.departure=s.state.day
 		a.origin=c.p
 		a.objective=option.goal
-		if option.goal!=d.p:
+		if reinforcing:
+			a.reinforce=true
+			s.state.reinforcements=s.state.get("reinforcements",0)+1
+		elif option.goal!=d.p:
 			a.relief=true
 			s.state.aid_orders=s.state.get("aid_orders",0)+1
-		a.mode=("解围" if option.goal!=d.p else "进攻")+d.title
+		a.mode=("支援" if reinforcing else "解围" if option.goal!=d.p else "进攻")+d.title
 		a.path=path
 		s.state.ai_orders+=1
 		var message="%s军 %s 率 %d 人自%s出征，目标%s"%[s.side_name(side),group[0],men,c.title,d.title]
 		s.msg(message)
 		s.bulletin(c.p,"出征",message,uid)
+		if paired:
+			s.state.joint_orders=s.state.get("joint_orders",0)+1
+		elif level>=2 and not reinforcing and option.goal==d.p and d.guard>men*(.85 if level==2 else .6) and s.economy.modern:
+			# A second paid march from another origin. Both routes must be feasible.
+			var left=budget-s.economy.wage(men,mix)
+			var partners=choices.filter(func(v):return v is Dictionary and v.has("origin") and v.origin!=c.p and v.get("goal")==d.p and v.get("target")==d.p)
+			if left>=30 and partners and s.ai.profile(s,side) not in s.ai.planners:
+				execute(s,side,r,left,partners,status,true)
 		return "已出征"
-	return proposal.status
+	return status
 
 func resettle(s,side,names,men,grain,p,mix=[]):
 	var best=null
@@ -141,6 +167,9 @@ func secure(s,a,p,manual={}):
 
 func move(s,a,dt):
 	if a.get("landed",-1)==s.state.day or a.has("block"):return
+	if a.get("reinforce",false) and s.cities[a.objective].side!=a.side:
+		s.peace.cancel(s,a)
+		return
 	if a.get("relief",false) and not s.armies.values().any(func(b):return b.has("block") and b.p==a.objective):
 		s.peace.cancel(s,a)
 		return
@@ -195,6 +224,12 @@ func move(s,a,dt):
 			if landed:
 				a.p=a.get("bank",a.p)
 				a.pos=s.point(a.p)
+			var lead=s.war.current(s,s.cities[p])
+			if lead and lead.side==a.side and s.ai.level(s)>=2 and not landed and a.port<0:
+				# Stay on the approach and join via the usual adjacent reinforcement checks.
+				a.mode="支援"
+				a.pos=s.point(a.p)
+				return
 			s.war.start(s,a,s.cities[p])
 		elif not offer(s,a,p):siege(s,a,s.cities[p])
 		return
@@ -209,5 +244,5 @@ func move(s,a,dt):
 	a.path.pop_front()
 	if a.path.is_empty():
 		s.scouting[a.id]={action="收兵",p=p,men=a.men,place=s.cities[p].title if p in s.cities else "抵达目的地"}
-		resettle(s,a.side,a.names,a.men,a.grain,p)
+		resettle(s,a.side,a.names,a.men,a.grain,p,a.mix if a.get("reinforce",false) else [])
 		s.armies.erase(a.id)

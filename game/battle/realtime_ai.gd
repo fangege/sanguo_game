@@ -8,6 +8,8 @@ func skill_order(style):
 
 func target_cost(m,u,v,d):
 	if m.siege and m.breached and u.p.distance_to(m.post)>6. and d>maxf(64.,u.reach*u.reach):return INF
+	var difficulty=m.spec.get("difficulty",1)
+	if difficulty==0:return d
 	var score=d
 	if u.role==2 and v.role==1:score*=.38
 	if v.hp<v.cap*.3:score*=.65
@@ -17,6 +19,12 @@ func target_cost(m,u,v,d):
 	if u.style=="ride" and v.role==1:score*=.5
 	if u.style=="guard" and v.role==2:score*=.6
 	if u.style=="rush" and v.hero:score*=.5
+	if difficulty>=2:
+		if v.hp<=u.power:score*=.4
+		if v.role==1 and u.role==2:score*=.72
+		if difficulty==3:
+			if v.target>=0 and v.target<m.units.size() and m.units[v.target].role==1:score*=.65
+			if v.hp<v.cap*.55:score*=.78
 	return score
 
 func tactics(m,u):
@@ -41,7 +49,7 @@ func tactics(m,u):
 		elif not m.breached and u.side==m.wall_team and u.p.distance_squared_to(m.post)<400. and u.mode=="hunt":
 			m.assign(u,["guard",u.p,-1])
 		return
-	if u.flank and u.p.x*dir>8.:
+	if u.flank and u.p.x*dir>(5. if m.spec.get("difficulty",1)>=2 else 8.):
 		u.flank=false
 		var best=INF
 		var prey=null

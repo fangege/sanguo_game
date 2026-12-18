@@ -78,7 +78,7 @@ func situation(s):
 	return stats
 
 func score(s,x,y,stats,gift=0):
-	return s.ai.diplomats[s.ai.profile(s,x)].score(s,x,y,stats,gift)
+	return s.ai.diplomats[s.ai.profile(s,x)].score(s,x,y,stats,gift)+s.regent.difficulty.coalition(s,x,y,stats)
 
 func announce(s,line):
 	s.revision+=1

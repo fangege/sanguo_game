@@ -1,4 +1,6 @@
-# 三国乱世 · 英雄战纪·锦绣山河 M4.11.10
+# 三国乱世 · 英雄战纪·锦绣山河 M4.12.10
+
+新战役选势力时，点击左上角「AI 难度」选择简单、普通、困难或极难，默认普通。难度与性格分别保存。现任君主免于阵亡，被击溃时负伤撤回。见 [AI 难度与君主测试](docs/M4.12.10-AI难度与君主测试.md)。
 
 新战役选择时代后，用左上角的「AI 策略」切换原版、君主性格、随机、自定义。自定义时点击各势力卡片右上角切换风格，再点击卡片其他位置起兵。详见 [AI 架构与测试](docs/M4.11.10-AI架构与测试.md)。
 
@@ -90,10 +92,10 @@ Godot 4.7.2 三维战略回合制，Windows x64。先选时代，再选势力，
 首次运行先用 Python 3 安装 numpy、scipy、Pillow、fonttools，并安装 Noto Serif CJK 和 Noto Sans CJK 字体。在项目根目录依次执行 python3 tools/terrain.py 、python3 tools/atlas.py 和 python3 tools/chengdu.py 生成地形、底图和模型，再执行 python3 tools/font.py 和 python3 tools/ui_font.py 生成字体子集。使用构建脚本时会自动完成以上步骤，非默认字体路径可用 CJK_FONT 和 UI_FONT 指定。再使用 Godot 4.7.2 导入项目根目录，按 F5 即可运行。Windows 独立导出需要安装同版本 Windows x86_64 模板。使用编辑器的 Win64 预设或在 Linux 上执行下列命令。构建和测试无需外部素材下载。
 
 ```sh
-bash tools/build41110.sh
+bash tools/build41210.sh
 ```
 
-输出为 build/SanGuo-M4.11.10.exe 及根目录的 Windows ZIP。脚本在导出前运行回归测试。单独运行测试可执行 godot --headless -- --test，演示可执行 godot -- --demo。Preview 预设只用于渲染验证。发布包为 Windows x64，包含 Godot、字体和第三方许可信息。
+输出为 build/SanGuo-M4.12.10.exe 及根目录的 Windows ZIP。脚本在导出前运行回归测试。单独运行测试可执行 godot --headless -- --test，演示可执行 godot -- --demo。Preview 预设只用于渲染验证。发布包为 Windows x64，包含 Godot、字体和第三方许可信息。
 
 ## 工程结构
 

@@ -17,8 +17,8 @@ func check(g):
 	assert(c.gov and natural.growth>0 and ec.forecast(s,c).growth>=natural.growth)
 	print("PASS governor fallback and natural growth")
 
-	var enemy=s.cities[s.by_id[s.cfg.starts.wei.capital]]
-	var group=enemy.pool.slice(0,3)
+	var enemy=s.cities.values().filter(func(t):return t.side=="wei" and t.pool.filter(func(n):return not s.ruler(n)).size()>=3).front()
+	var group=enemy.pool.filter(func(n):return not s.ruler(n)).slice(0,3)
 	for n in group:enemy.pool.erase(n)
 	var a=s.armies[0]
 	var uid=s.spawn(a.p,group.duplicate(),100,"wei","普通步兵",100)

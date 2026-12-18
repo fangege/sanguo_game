@@ -38,6 +38,9 @@ func action(g, key):
 	if g.panel=="选国" and key.begins_with("起兵/"):
 		g.choose_opening(int(key.get_slice("/",1)))
 		return
+	if g.panel=="选国" and g.era_pick and key=="难度":
+		g.difficulty=(g.difficulty+1)%4
+		return
 	if g.panel=="选国" and g.era_pick and key=="策略":
 		g.ai_mode=(g.ai_mode+1)%g.sim.ai.MODES.size()
 		g.hud.buttons.clear()

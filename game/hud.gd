@@ -1045,6 +1045,8 @@ func opening():
 	else:
 		var cfg=s.eras.campaigns[year]
 		print_name(Vector2(720,181),year+" 年  ·  "+s.eras.title(year)+"    /    选择势力",24,charcoal,3)
+		button(175,104,234,"AI 难度 · "+["简单","普通","困难","极难"][g.difficulty],"难度",blue)
+		explain(Rect2(175,104,234,38),"点击切换    简单 / 普通 / 困难 / 极难")
 		button(175,157,234,"AI 策略 · "+s.ai.MODES[g.ai_mode],"策略",jade)
 		explain(Rect2(175,157,234,38),"点击切换    原版 / 君主性格 / 随机 / 自定义")
 		button(1090,157,175,"返回选时代","重选时代")
@@ -1458,7 +1460,7 @@ func prisoner_panel():
 		explain(Rect2(164,482,202,38),"下回合可再劝" if refused else "国库不足 200 金" if funds<200 else "成功后留在本城，拒降则忠诚降低 8 点，每回合限一次")
 		button(164,535,202,"释放","释放")
 		explain(Rect2(164,535,202,38),"返回原势力最近据点，原势力没有据点时转为在野")
-		button(164,588,202,"斩首","斩首")
+		button(164,588,202,"斩首","斩首",pale,not s.ruler(n))
 		explain(Rect2(164,588,202,38),"需要再次确认，确认后该武将永久离场")
 	center(824,579,s.note if s.timer>0 else "选择一名俘将进行处置。关闭后继续关押，下回合末再议。",17,gold)
 

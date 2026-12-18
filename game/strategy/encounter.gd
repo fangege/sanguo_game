@@ -65,7 +65,7 @@ func build(s,trial=false):
 		group.slot=group.index if group.index>=0 else -1-group.side
 		for n in group.names:
 			if not heroes.has(n):heroes[n]=officer(s,n,trial)
-	var spec={version=Protocol.VERSION,ticket=0,practice=bool(trial),arena=arena,weather=s.state.weather,
+	var spec={difficulty=1 if trial else s.ai.level(s),version=Protocol.VERSION,ticket=0,practice=bool(trial),arena=arena,weather=s.state.weather,
 		siege=siege,defending=defending,factions=factions,names=names,groups=groups,heroes=heroes,
 		branches=s.corps.K,ammo=maxi(1,int(s.economy.rules.catapultShots)),wall=wall,
 		gate_hp=1050. if trial else 550.+9.*wall,seconds=240,odds=odds}
