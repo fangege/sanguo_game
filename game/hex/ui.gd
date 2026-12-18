@@ -1,7 +1,8 @@
 extends RefCounted
 const Board=preload("res://game/hex/board.gd")
 const TRIALS=["野战","援军","攻城","守城"]
-const PALETTE={"平原":"77935b","树林":"416c50","丘陵":"a18a55","山峰":"606664","浅河":"357a92","桥梁":"36798b","主城":"b39669","碉堡":"ad895c"}
+var scene=preload("res://game/hex/scene.gd").new()
+var grid=true
 signal completed(answer)
 var field=Node3D.new()
 var trial=false
@@ -24,6 +25,7 @@ func start(request,mouse):
 	trial=request.practice
 	pointer=mouse
 	b=Board.new(request)
+	scene.reset(b)
 	paused=false
 	confirm=false
 	auto_play=false
@@ -42,11 +44,14 @@ func ready():
 	return not paused and not auto_play and not confirm and b.phase==0 and b.winner<0
 
 func advance(dt,_edge):
-	if paused or confirm or b.winner>=0:return
+	if paused or confirm:return
+	scene.tick(dt*pace)
+	if b.winner>=0:return
 	timer=maxf(0.,timer-dt*pace)
 	if timer>0 or (not auto_play and b.phase==0):return
+	var saved=scene.snapshot()
 	b.brain.step(b)
-	timer=.38
+	timer=scene.animate(saved)
 	select(-1)
 
 func command(key):
@@ -65,13 +70,14 @@ func command(key):
 		return
 	if b.winner>=0:return
 	match key:
+		"网格":grid=not grid
 		"暂停":paused=not paused
 		"托管":auto_play=not auto_play
 		"倍速":pace=1 if pace==4 else pace*2
 		"结束":
 			if ready():
 				b.finish()
-				timer=.25
+				timer=maxf(timer,.25)
 				select(-1)
 		"撤退":
 			if ready() and not trial and b.army.attacker==0:confirm=true
@@ -85,7 +91,7 @@ func command(key):
 				if ids:select(ids[(ids.find(selected)+1)%ids.size()])
 
 func point(p):
-	return Vector2(59.+83.*(p.x+p.y*.5),124.+72.*p.y)
+	return scene.point(p)
 
 func pick():
 	var hit=b.VOID
@@ -102,6 +108,7 @@ func input(e,buttons):
 	if e is InputEventKey and e.pressed and not e.echo:
 		match e.keycode:
 			KEY_ENTER,KEY_KP_ENTER:command("完成" if b.winner>=0 else "结束")
+			KEY_G:command("网格")
 			KEY_TAB:command("下一队")
 			KEY_SPACE:command("待命")
 			KEY_P:command("暂停")
@@ -125,8 +132,9 @@ func input(e,buttons):
 		select(-1 if not ids else ids[(ids.find(selected)+1)%ids.size()])
 	elif e.button_index==MOUSE_BUTTON_RIGHT and selected in b.units:
 		var u=b.units[selected]
+		var saved=scene.snapshot()
 		if b.attack(u,p) or b.move(u,p):
-			timer=.45
+			timer=scene.animate(saved)
 			select(-1 if u.done else u.id)
 		else:b.note="无法执行 · 请检查射程、遮挡或行动状态"
 
@@ -140,69 +148,64 @@ func outline(h,c,r,color,w):
 	poly.append(poly[0])
 	h.draw_polyline(poly,color,w,true)
 
-func terrain(h,p,c):
-	var t=b.land[p]
-	var seed_=absi(p.x*53+p.y*109)
-	var base=Color(PALETTE[t]).lightened(.014*(seed_%5))
-	h.draw_colored_polygon(shape(c,47.3),base)
-	for i in 5:
-		var v=c+Vector2((seed_+i*17)%49-24,(seed_*3+i*37)%43-21)
-		h.draw_line(v,v+Vector2(5,-2),base.lightened(.11),1.6,true)
-	if t=="树林":
-		for d in [Vector2(-16,-5),Vector2(9,-10),Vector2(4,12),Vector2(-14,12),Vector2(21,8)]:
-			h.draw_circle(c+d+Vector2(2,4),12,Color("28483f"))
-			h.draw_circle(c+d,11,Color("54834a"))
-			h.draw_circle(c+d-Vector2(3,4),7,Color("85a454"))
-	elif t in ["丘陵","山峰"]:
-		for x in [-12,11]:
-			var v=c+Vector2(x,5)
-			var top=v-Vector2(2,31 if t=="山峰" else 18)
-			h.draw_colored_polygon(PackedVector2Array([v+Vector2(-23,12),top,v+Vector2(22,12)]),base.darkened(.32))
-			h.draw_colored_polygon(PackedVector2Array([v+Vector2(-23,12),top,v+Vector2(1,5)]),base.lightened(.39))
-	elif t in ["浅河","桥梁"]:
-		for i in 4:
-			var v=c+Vector2(-24,i*12-18)
-			h.draw_line(v,v+Vector2(43,-5),Color("77b8c5"),2,true)
-		if t=="桥梁":
-			for i in 9:h.box(c.x-40+9*i,c.y-14,9,28,Color("bc915f"),Color("775637"))
-	elif p in b.forts:
-		var intact=b.forts[p]>0
-		h.box(c.x-31,c.y-19,62,38,Color("544c45"),h.gold)
-		for i in 4:h.box(c.x-31+i*17,c.y-26,11,10 if intact else 4,Color("68594a"),h.amber)
-		if intact or p==b.city:
-			h.box(c.x-35,c.y-37,70,19,h.ink,h.brass)
-			h.center(c.x,c.y-36,t+str(b.forts[p]),12,h.gold)
+func bar(h,x,y,w,value,tint):
+	h.draw_rect(Rect2(x-1,y-1,w+2,9),Color("0a1014"))
+	h.draw_rect(Rect2(x,y,w,7),Color("384145"))
+	h.draw_rect(Rect2(x,y,w*value,7),tint)
+	h.draw_rect(Rect2(x,y,w*value,2),tint.lightened(.34))
 
-func token(h,u):
-	var c=point(u.p)
-	var color=Color("164e79") if u.s==0 else Color("8c3229")
-	var active=b.active(u)
-	if u.k==8:
-		if b.forts[u.p]<=0:return
-		if b.occupant(u.p)!=-1:
-			if active:h.draw_circle(c+Vector2(34,-23),5,h.gold)
-			return
-	if u.k==7:
-		var stacked=b.occupant(u.p)!=-1 or u.p in b.forts
-		if not stacked:h.portrait(u.title,c.x-19,c.y-27,38)
-		var y=c.y+(16 if stacked else 10)
-		h.box(c.x-29,y,58,22,color,h.gold if active else h.brass)
-		h.center(c.x,y+1,u.title,14,h.white)
-		return
-	var troops=u.k<7
-	h.box(c.x-32,c.y-16,64,33,color if active or b.phase!=u.s else color.darkened(.43),h.gold if active else h.mist)
-	h.center(c.x,c.y-17,u.title,14,h.white)
-	if troops:
-		h.center(c.x,c.y-1,b.army.count[u.id],13,h.gold)
-		h.draw_rect(Rect2(c.x-30,c.y+14,60.*b.army.count[u.id]/b.army.initial[u.id],3),Color("72e3bd"))
-	if u.guard:h.center(c.x+26,c.y-14,"守",12,h.gold)
+func status(h):
+	h.plate(0,0,1440,66)
+	h.text(22,16,"六角战场",22,h.gold)
+	h.text(150,19,b.spec.arena,17,h.white,196)
+	var left=b.army.attacker
+	for i in 2:
+		var s=left if not i else 1-left
+		var x=369+386*i
+		var max_units=0
+		for j in 7:max_units+=b.army.initial[s*7+j]
+		scene.banner(h,Vector2(x,29),s)
+		h.text(x+24,10,("敌军" if s else "我军")+(" · 守" if i else " · 攻"),15,scene.GLOW[s])
+		h.text(x+110,8,b.army.total(s),19,h.white)
+		bar(h,x+24,38,154,float(b.army.total(s))/maxi(1,max_units),Color("267ec8") if not s else Color("c64331"))
+	h.center(649,6,"第 %d / %d 轮"%[b.turn,b.limit],17,h.gold)
+	h.center(649,29,"已暂停" if paused else ("我方行动" if not b.phase else "敌方行动"),18,scene.GLOW[b.phase])
+	h.button(992,13,101,"继续" if paused else "暂停","暂停",h.pale)
+	h.button(1100,13,100,"%d 倍"%pace,"倍速",h.pale)
+	h.button(1207,13,203,"接管" if auto_play else "自动托管","托管",h.jade)
+
+func unit_card(h,u):
+	var s=u.s
+	var x=1203
+	var y=309
+	h.draw_circle(Vector2(x,y),40,h.brass)
+	h.draw_circle(Vector2(x,y),38,scene.RED if s else scene.BLUE)
+	h.draw_circle(Vector2(x,y),34,Color("141c22"))
+	if u.k==7:h.portrait(u.title,x-25,y-25,50)
+	else:scene.sprite(h,u.k,s,0,Vector2(x,y),.95)
+	h.text(1258,265,u.title,21,h.gold)
+	h.text(1258,296,("敌方" if s else "我方")+"  "+("已结束" if u.done else "可用"),15,scene.GLOW[s])
+	if u.k<7:
+		bar(h,1258,324,128,float(b.army.count[u.id])/b.army.initial[u.id],scene.GLOW[s])
+		h.text(1258,334,"%d / %d 人"%[b.army.count[u.id],b.army.initial[u.id]],14,h.white)
+	elif u.k==7:h.text(1258,325,u.skill,17,h.amber)
+	else:h.text(1258,325,"耐久 %d"%b.forts[b.city],16,h.amber)
+	h.text(1172,357,"行动 %d    射程 %d    统率 +%d%%"%[u.mp,b.radius(u),b.aura(u)],16,h.white)
+	var detail="再次点击切换同格单位"
+	if u.k==6:detail="移动后不能投石"
+	if u.k==7:detail={"回血":"恢复友军，最多 90 人","冲击":"近身攻击，无反击","射箭":"两格射击","离间":"目标下次行动攻击减弱","雷击":"远程单体打击"}.get(u.skill,"波及相邻敌军，最多各 25 人")
+	if u.k==8:detail="城防独立射击，破墙后停用"
+	h.text(1172,385,detail,14,h.mist)
 
 func draw(h):
 	h.draw_rect(Rect2(0,0,1440,810),Color("142b30"))
 	var hover=pick()
 	var u=b.units.get(selected)
 	var ok=ready() and u!=null and b.active(u)
-	for p in b.land:terrain(h,p,point(p))
+	scene.base(h)
+	if grid:
+		for p in b.land:outline(h,point(p),47.8,Color("f7ecc336"),.85)
+	scene.buildings(h)
 	for p in b.land:
 		var c=point(p)
 		if ok and p in area and p!=u.p:
@@ -214,7 +217,7 @@ func draw(h):
 		while a in paths:
 			h.draw_line(point(a),point(paths[a]),h.gold,4.,true)
 			a=paths[a]
-	for v in b.units.values():token(h,v)
+	scene.tokens(h,selected)
 	if u!=null:
 		outline(h,point(u.p),46,h.gold,4.)
 		if u.k==7:
@@ -222,19 +225,11 @@ func draw(h):
 				if v.s==u.s and v.k<7 and b.dist(u.p,v.p)<=2:
 					h.draw_circle(point(v.p)+Vector2(-28,-16),4,h.gold)
 	if hover!=b.VOID:outline(h,point(hover),43,h.white,1.8)
-	if b.trace and timer>0:
-		h.draw_line(point(b.trace[0]),point(b.trace[1]),h.gold,3.,true)
-		h.draw_circle(point(b.trace[1]),7,h.white)
-	h.plate(0,0,1440,66)
-	h.text(22,16,"六角战场",22,h.gold)
-	h.text(145,18,b.spec.arena,18,h.white,250)
-	h.center(485,18,"第 %d / %d 轮"%[b.turn,b.limit],18,h.gold)
-	h.center(683,15,"已暂停" if paused else ("我方" if not b.phase else "敌方")+("进攻" if b.phase==b.army.attacker else "防守"),22,h.white)
-	h.text(812,18,"我军 %d     敌军 %d"%[b.army.total(0),b.army.total(1)],18,h.gold)
-	h.button(1070,13,87,"继续" if paused else "暂停","暂停",h.pale)
-	h.button(1165,13,86,"%d 倍"%pace,"倍速",h.pale)
-	h.button(1259,13,155,"接管" if auto_play else "自动托管","托管",h.jade)
+	scene.effects(h)
+	status(h)
+	h.box(0,66,1140,694,Color.TRANSPARENT,h.brass)
 	h.plate(1143,75,285,678)
+	h.button(1301,87,108,"格线 开 G" if grid else "格线 关 G","网格",h.pale,true,32)
 	h.text(1164,94,"演武场" if trial else "军令",20,h.gold)
 	if trial:
 		for i in 4:h.button(1156+i*65,133,61,TRIALS[i],TRIALS[i],h.jade,true,35)
@@ -242,23 +237,22 @@ func draw(h):
 	h.text(1164,183,"主城破墙后近战占领" if b.spec.siege else "击溃对方主力",17,h.gold)
 	h.text(1164,211,"到期攻方败，撤离损失 "+("10%" if b.spec.siege else "5%"),15,h.mist)
 	h.box(1158,252,254,162,h.ink,h.brass)
-	if u!=null:
-		h.text(1172,264,("我方 " if not u.s else "敌方 ")+u.title,20,h.gold)
-		h.text(1172,298,"行动 %d    射程 %d    %s"%[u.mp,b.radius(u),"已结束" if u.done else "可用"],16,h.white)
-		h.text(1172,334,u.skill+"  ·  两格统率 +%d%%"%u.aura if u.k==7 else "统率加成 +%d%%"%b.aura(u),16,h.amber)
-		var detail="再次点击切换同格单位"
-		if u.k==6:detail="移动后不能投石"
-		if u.k==7:detail={"回血":"恢复友军，最多 90 人","冲击":"近身攻击，无反击","射箭":"两格射击","离间":"目标下次行动攻击减弱","雷击":"远程单体打击"}.get(u.skill,"波及相邻敌军，最多各 25 人")
-		if u.k==8:detail="城防独立射击，破墙后停用"
-		h.text(1172,370,detail,15,h.mist)
+	var shown=u
+	if shown==null and hover!=b.VOID:
+		shown=b.units.get(b.occupant(hover))
+		if shown==null:shown=b.units.get(b.occupant(hover,true))
+	if shown!=null:unit_card(h,shown)
 	else:
-		h.text(1172,268,"左键选兵  ·  右键执行",18,h.gold)
-		h.text(1172,307,"青框移动  ·  橙框攻击",16,h.white)
-		h.text(1172,343,"Tab 选择下一队",16,h.white)
-		h.text(1172,375,"Enter 直接结束全军行动",15,h.mist)
+		for i in 3:scene.sprite(h,[1,5,6][i],0,0,Vector2(1203+80*i,285),.88)
+		h.text(1172,310,"左键选兵  ·  右键执行",17,h.gold)
+		h.text(1172,334,"青框移动  ·  橙框攻击",16,h.white)
+		h.text(1172,358,"Tab 选择下一队",16,h.white)
+		h.text(1172,382,"Enter 直接结束全军行动",15,h.mist)
 	if hover!=b.VOID:
 		var label=b.land[hover]
-		if hover==b.city:label+="  ·  连点切换城防"
+		if hover in b.forts:label+="  耐久 "+str(b.forts[hover])
+		var id=b.occupant(hover)
+		if id>=0:label+="  "+b.units[id].title
 		h.text(1164,425,label,17,h.gold)
 		var row=b.preview(u,hover) if ok else []
 		if row:h.text(1164,456,"%s %d   反击 %d"%row,16,h.white)
@@ -270,10 +264,12 @@ func draw(h):
 	h.center(1285,663,"立即放弃全部剩余行动",14,h.mist)
 	if trial:h.button(1158,700,254,"退出演武","退出",h.pale)
 	elif not b.army.attacker:h.button(1158,700,254,"撤退","撤退",h.pale,ready())
-	h.text(25,766,"平原 1   林丘 2 / 骑 3   浅河即停   山峰禁行",16,h.mist)
-	h.text(490,765,b.note,17,h.gold,630)
+	h.plate(0,760,1440,50)
+	h.text(25,773,"平原 1   林丘 2 / 骑 3   浅河即停   山峰禁行",16,h.mist)
+	h.text(1160,773,"左键选择     右键移动 / 攻击",16,h.amber)
+	h.text(490,772,b.note,17,h.gold,630)
 	h.hint=""
-	if confirm or b.winner>=0:
+	if confirm or (b.winner>=0 and not scene.active()):
 		h.buttons=[]
 		h.plate(420,285,600,218)
 		h.center(720,307,"确定撤退？" if confirm else ("我军获胜" if b.winner==0 else "我军战败"),26,h.gold)

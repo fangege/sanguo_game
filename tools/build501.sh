@@ -67,16 +67,19 @@ if grep -qE "SCRIPT ERROR|ERROR:|FAIL " build/hex501.log; then exit 1; fi
 timeout 120 godot --headless --script tools/aid502.gd 2>&1 | tee build/aid502.log
 grep -q "PASS aid502" build/aid502.log
 if grep -qE "SCRIPT ERROR|ERROR:|FAIL " build/aid502.log; then exit 1; fi
-godot --headless --export-release Win64 build/SanGuo-M5.0.2.exe
+timeout 120 godot --headless --script tools/visual503.gd 2>&1 | tee build/visual503.log
+grep -q "PASS visual503" build/visual503.log
+if grep -qE "SCRIPT ERROR|ERROR:|FAIL " build/visual503.log; then exit 1; fi
+godot --headless --export-release Win64 build/SanGuo-M5.0.3.exe
 python3 - <<'PY'
 from zipfile import ZipFile, ZIP_DEFLATED
 from pathlib import Path
 import hashlib
-exe=Path("build/SanGuo-M5.0.2.exe")
+exe=Path("build/SanGuo-M5.0.3.exe")
 raw=exe.read_bytes()
 assert raw[:2]==b"MZ" and raw[int.from_bytes(raw[60:64],"little"):][:6]==b"PE\0\0d\x86"
 for item in ("data/visitors.json","data/menu_hero.bin","data/menu_icons.bin","data/map_styles.json","data/talents.json","data/legions.json","data/cities.json","data/city_rules.json","data/growth.json","data/portraits.json","data/height30.bin","data/world.json","data/campaign.json","data/eras.json","data/atlas.json","data/models.json","data/rules.json"):assert Path(item).read_bytes() in raw
-name=Path("三国乱世-M5.0.2-Windows.zip")
+name=Path("三国乱世-M5.0.3-Windows.zip")
 with ZipFile(name,"w",ZIP_DEFLATED,compresslevel=6) as z:
  import json
  for key,pack in json.loads(Path("data/map_styles.json").read_text()).items():
@@ -108,6 +111,7 @@ with ZipFile(name,"w",ZIP_DEFLATED,compresslevel=6) as z:
  z.write("docs/M4.13.10-双版本测试.md","M4.13.10-双版本测试.md")
  z.write("docs/M5.0.1-六角战场测试.md","M5.0.1-六角战场测试.md")
  z.write("docs/M5.0.2-入口测试.md","M5.0.2-入口测试.md")
+ z.write("docs/M5.0.3-战场表现测试.md","M5.0.3-战场表现测试.md")
 with ZipFile(name) as z:
  assert z.testzip() is None and z.read(exe.name)==raw
  print(z.namelist(),name.stat().st_size,hashlib.sha256(name.read_bytes()).hexdigest())
