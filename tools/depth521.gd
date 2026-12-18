@@ -23,6 +23,17 @@ func run():
 		assert(ui.view.own_world_3d and ui.view.get_child_count()==1 and stage.cam.current)
 		assert(stage.forts.size()==b.forts.size())
 		assert(stage.bodies[15][1].skeleton.get_bone_count()>6)
+		for unit in b.units.values():
+			if unit.k>=7:continue
+			var group=stage.bodies[unit.id]
+			assert(group[0].find_children("*","MultiMeshInstance3D",true,false).is_empty())
+			assert(group[1].size()==(2 if unit.k==6 else 3 if b.mounted(unit) else 9))
+			var dye=Color(stage.DYES[unit.s])
+			var match_color=false
+			for c in group[1][0][0].mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]:
+				if absf(c.r-dye.r)+absf(c.g-dye.g)+absf(c.b-dye.b)<.014:match_color=true
+			assert(match_color)
+			for member in group[1]:assert(member[0].mesh==group[1][0][0].mesh)
 		var snapshot=[b.units.duplicate(true),b.forts.duplicate(),b.turn,b.phase,b.army.count.duplicate()]
 		for lens in [1.,1.5,2.65,1.84,2.2]:
 			if lens==1.84:ui.command("镜头")
@@ -46,12 +57,31 @@ func run():
 		assert(snapshot==[b.units,b.forts,b.turn,b.phase,b.army.count])
 		stage.overview()
 		if kind=="野战":
+			var hero=b.units[16]
+			var source=hero.p
+			var squad=b.units[1].p
+			var rider=stage.bodies[16][0]
+			for destination in [squad,source]:
+				var start_pos=rider.position
+				ui.select(16)
+				click(ui,destination,MOUSE_BUTTON_RIGHT)
+				assert(hero.p==destination and ui.scene.joining==(destination==squad))
+				ui.advance(0.,Vector2.ZERO)
+				assert(rider.position.distance_to(start_pos)<.01)
+				ui.advance(ui.scene.duration-.19,Vector2.ZERO)
+				g.hud.queue_redraw()
+				await process_frame
+				var close=rider.position
+				ui.advance(.2,Vector2.ZERO)
+				if destination==squad:assert(close.distance_to(rider.position)<.01 and rider.scale.x<.7)
+				else:assert(rider.scale.x>1.)
 			var u=b.units[1]
 			click(ui,u.p,MOUSE_BUTTON_WHEEL_UP)
 			click(ui,u.p,MOUSE_BUTTON_LEFT)
 			var dest=b.at(3,4)
 			click(ui,dest,MOUSE_BUTTON_RIGHT)
 			assert(u.p==dest and ui.scene.action=="行军")
+			assert(ui.scene.duration>.49)
 			ui.advance(.14,Vector2.ZERO)
 			ui.command("暂停")
 			var old=stage.bodies[1][0].position

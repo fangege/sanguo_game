@@ -10,6 +10,7 @@ var duration=0.
 var before={}
 var counts=[]
 var walls={}
+var joining=false
 var actor=-1
 var route=[]
 var action=""
@@ -42,6 +43,7 @@ func texture(name,webp):
 func reset(b):
 	cells=[]
 	board=b
+	joining=false
 	age=0.
 	duration=0.
 	actor=-1
@@ -83,6 +85,7 @@ func animate(saved):
 	age=0.
 	var u=before[actor]
 	impact=.48
+	joining=false
 	if board.units[actor].p!=start:
 		action="行军"
 		cells=[]
@@ -93,7 +96,9 @@ func animate(saved):
 			pos=board.prev[pos]
 		cells.push_front(start)
 		route.push_front(origin)
-		duration=.2+.125*(route.size()-1)
+		joining=u.k==7 and board.occupant(end)>=0
+		var per_cell=.205 if board.mounted(u) else .34 if u.k==6 else .29
+		duration=.22+per_cell*(route.size()-1)+(.42 if joining else 0.)
 	else:
 		action=board.weapon(u,end)
 		duration=.8 if u.k in [0,1,2,4,5] else 1.
@@ -105,6 +110,10 @@ func active():
 
 func time():
 	return clampf(age/maxf(.001,duration),0.,1.)
+
+func travel():
+	var t=clampf(age/maxf(.001,duration-(.42 if joining else 0.)),0.,1.)
+	return t+.48*t*(1.-t)*(2.*t-1.)
 
 func refresh_projection():
 	if not active():return
@@ -119,7 +128,8 @@ func position(u):
 	var t=time()
 	if u.id==actor:
 		if action=="行军":
-			var f=t*(route.size()-1)
+			if stage:return stage.terrain.project(stage.bodies[actor][0].position)
+			var f=travel()*(route.size()-1)
 			var j=mini(floori(f),route.size()-2)
 			return route[j].lerp(route[j+1],f-j)-Vector2(0,absf(sin(f*TAU))*3)
 		if action in ["冲击","长枪","盾击","短兵"]:
@@ -179,6 +189,9 @@ func tokens(h,selected):
 
 		var town=(walls if delayed else board.forts).get(u.p,0)>0 and not playing
 		var stacked=u.k==7 and (town or board.occupant(u.p)!=-1)
+		if playing and action=="行军":
+			stacked=joining and travel()>=1.
+			if stacked:c+=Vector2(-12,10)
 		if stacked:
 			h.portrait(u.title,c.x+14,c.y-22,24)
 			h.draw_rect(Rect2(c.x+13,c.y-23,26,26),GOLD if selected==u.id else GLOW[u.s],false,1.5)
@@ -207,9 +220,30 @@ func effects(h):
 	var s=clampf(t/impact,0.,1.)
 	if action=="行军":
 		var c=position(board.units[actor])
-		for i in 8:
-			var p=fposmod(i*.17+age*3.,1.)
-			h.draw_circle(c-dir*(10+20*p)+Vector2(sin(i)*12,8+cos(i)*4),2.+4*p,Color(.88,.77,.53,.42*(1.-p)))
+		var f=travel()*(route.size()-1)
+		var segment=mini(floori(f),route.size()-2)
+		var water=board.land[cells[segment+1]]=="浅河"
+		var mounted=board.mounted(before[actor])
+		var fade=smoothstep(0.,.09,age)*(1.-smoothstep(.85,1.,travel()))
+		for i in (15 if mounted else 10):
+			var p=fposmod(i*.317+age*(2.9 if mounted else 2.2),1.)
+			var trail=maxf(0.,f-p*(.65 if mounted else .42))
+			var j=mini(floori(trail),route.size()-2)
+			var at=route[j].lerp(route[j+1],trail-j)
+			at+=Vector2(sin(i*13.)*(9.+p*9.),4.+cos(i)*5.-p*8.)
+			var col=Color("c4f6fd") if water else Color("efd39a")
+			col.a=.44*(1.-p)*fade
+			h.draw_circle(at,1.3+p*(6. if mounted else 4.),col)
+		if joining:
+			var pulse=clampf(1.+(age-duration)/.42,0.,1.)
+			var gold=Color(1.,.84,.39,sin(PI*pulse))
+			var center=point(cell)
+			for i in 6:
+				var a=i*TAU/6.+.38*pulse
+				h.draw_arc(center,24.+17.*pulse,a,a+.83,12,gold,2.1,true)
+				var spark=center+Vector2.from_angle(a)*26.-Vector2(0,22.*pulse)
+				h.draw_line(spark,spark+Vector2(0,6),gold,1.8,true)
+			if pulse>0.:h.center(center.x,center.y-44.-12.*pulse,before[actor].title+" 入阵",14,gold)
 		return
 	var tint={"火攻":"ff6926","水击":"5bdeff","回血":"6bff96","瘟疫":"b3d648","雷击":"beccff","离间":"db88ff"}.get(action,"ffbf54")
 	var color=Color(tint)

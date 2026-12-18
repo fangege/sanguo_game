@@ -64,6 +64,49 @@ func pan(delta):
 func canvas(p):
 	return MID+(p-shift)*zoom
 
+const DYES=["2288ff","fa4739"]
+var uniforms={}
+
+# Reuse one set of opaque meshes per side and branch for every file of the rank.
+func uniform_kit(role,side,branch):
+	var key=branch+10*side
+	if uniforms.has(key):return uniforms[key]
+	var parts=kit(role,side,branch).duplicate()
+	var source=Insignia.battle(battle.factions,side)
+	var dye=Color(DYES[side])
+	for i in 4:
+		if parts[i]==null:continue
+		var arrays=parts[i].surface_get_arrays(0)
+		var colors=arrays[Mesh.ARRAY_COLOR]
+		for j in colors.size():
+			var c=colors[j]
+			if absf(c.r-source.r)+absf(c.g-source.g)+absf(c.b-source.b)<.014:colors[j]=dye
+		arrays[Mesh.ARRAY_COLOR]=colors
+		var model=ArrayMesh.new()
+		model.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+		model.surface_set_material(0,parts[i].surface_get_material(0))
+		parts[i]=model
+	uniforms[key]=parts
+	return parts
+
+func soldier(root,parts,slot,horse):
+	var pivot=Node3D.new()
+	root.add_child(pivot)
+	pivot.position=slot
+	var body=piece(pivot,parts[0])
+	var weapon=piece(body,parts[3])
+	weapon.position=parts[4]
+	var legs=[]
+	if horse:
+		piece(pivot,parts[2]).position.y=.96
+		for d in [-1,1]:piece(body,parts[1]).position=Vector3(.4*d,.74,.1)
+	for i in (4 if horse else 2):
+		var leg=piece(pivot,parts[1])
+		leg.position=Vector3((1 if i%2 else -1)*(.205 if horse else .142),.96 if horse else .698,(.56 if i<2 else -.56) if horse else 0.)
+		if horse:leg.scale.y=1.37
+		legs.append(leg)
+	return [body,legs,weapon]
+
 func setup(board):
 	b=board
 	battle=b.spec
@@ -104,14 +147,17 @@ func setup(board):
 	bodies.resize(24)
 	for u in b.units.values():
 		if u.k==8:continue
-		var horse=u.k in [4,5]
-		spawn({id=u.id,side=u.s,allied=false,hero=u.title if u.k==7 else "",branch=u.k,role=2 if horse else 1 if u.k in [3,6] else 0})
-		var nodes=bodies[u.id]
-		var root=nodes[0]
+		var root=Node3D.new()
+		add_child(root)
 		root.name="Rank_"+str(u.id)
 		if u.k==7:
-			nodes[1].scale=Vector3.ONE*1.18
+			var rider=preload("res://game/mount.gd").new()
+			root.add_child(rider)
+			rider.build(u.title,battle.factions[u.s],true,false,DYES[u.s])
+			rider.scale=Vector3.ONE*1.18
+			bodies[u.id]=[root,rider]
 			continue
+		var horse=u.k in [4,5]
 		if u.k==6:
 			var base=terrain.add_mesh(terrain.engine(),Vector3.ZERO)
 			base.reparent(root,false)
@@ -119,13 +165,6 @@ func setup(board):
 			arm.reparent(root,false)
 			arm.position=Vector3(0,2.26,.09)
 			engines[u.id]=arm
-			for i in [1,3]:nodes[i].visible=false
-			for leg in nodes[2]:leg.visible=false
-			var crew=cache["crowd0-"+str(u.s)] if cache.has("crowd0-"+str(u.s)) else null
-			if crew:
-				nodes[3].visible=true
-				nodes[3].multimesh.mesh=crew
-		var mm=nodes[3].multimesh
 		var slots=[]
 		if horse:slots=[Vector3(-1.61,0,-.7),Vector3(1.61,0,-.7)]
 		elif u.k==6:slots=[Vector3(-1.37,0,-.72),Vector3(1.37,0,.62)]
@@ -134,11 +173,11 @@ func setup(board):
 				for x in [-1,0,1]:
 					if z==0 and x==0:continue
 					slots.append(Vector3(x*1.16,0,z*1.19))
-		mm.instance_count=slots.size()
-		if DisplayServer.get_name()=="headless":nodes[3].set_meta("slots",slots)
-		for j in slots.size():
-			mm.set_instance_transform(j,Transform3D(Basis.IDENTITY,slots[j]))
-			mm.set_instance_custom_data(j,Color(.5,.4,1.,float(horse)))
+		if u.k!=6:slots.push_front(Vector3.ZERO)
+		var members=[]
+		var parts=uniform_kit(2 if horse else 1 if u.k==3 else 0,u.s,0 if u.k==6 else u.k)
+		for slot in slots:members.append(soldier(root,parts,slot,horse))
+		bodies[u.id]=[root,members]
 		if u.k in [1,4,5,6]:
 			var flag=terrain.add_mesh(banners[u.s],Vector3.ZERO,.76)
 			flag.reparent(root,false)
@@ -187,7 +226,7 @@ func update_units(scene):
 		var angle=1.11*facing
 		var hit=0.
 		if walking:
-			var f=step*(scene.cells.size()-1)
+			var f=scene.travel()*(scene.cells.size()-1)
 			var j=mini(floori(f),scene.cells.size()-2)
 			var a=terrain.place(scene.cells[j])
 			var end=terrain.place(scene.cells[j+1])
@@ -204,23 +243,44 @@ func update_units(scene):
 		if garrison:pos+=Vector3(-1.35,1.96,2.81) if u.p==b.city else Vector3(0,1.42,.84)
 		var stacked=u.k==7 and (garrison or b.occupant(u.p)!=-1) and not playing
 		if stacked:pos+=Vector3(1.38,0,-1.52)
+		var size_factor=.74 if garrison else .61 if stacked else (1.22 if u.k==7 else 1.57 if u.k<4 else 1.46 if u.k==6 else 1.37)
+		if walking:
+			var depart=scene.cells[0]
+			var from_fort=hp.get(depart,0)>0
+			var from_stack=u.k==7 and (from_fort or b.occupant(depart)!=-1)
+			var leave=1.-smoothstep(0.,.55,(scene.travel()*(scene.cells.size()-1)))
+			var settle=smoothstep(float(scene.cells.size())-1.65,float(scene.cells.size()-1),(scene.travel()*(scene.cells.size()-1)))
+			if from_fort:
+				pos+=(Vector3(-1.35,1.96,2.81) if depart==b.city else Vector3(0,1.42,.84))*leave
+			if from_stack:pos+=Vector3(1.38,0,-1.52)*leave
+			if from_fort or from_stack:size_factor=lerpf(size_factor,.74 if from_fort else .61,leave)
+			var to_fort=hp.get(u.p,0)>0
+			if to_fort:pos+=(Vector3(-1.35,1.96,2.81) if u.p==b.city else Vector3(0,1.42,.84))*settle
+			if u.k==7 and (to_fort or scene.joining):
+				pos+=Vector3(1.38,0,-1.52)*settle
+				size_factor=lerpf(size_factor,.74 if to_fort else .61,settle)
+			elif to_fort:size_factor=lerpf(size_factor,.74,settle)
+			angle=lerp_angle(angle,1.11*facing,settle)
+			walking=scene.travel()<1.
 		root.position=pos
 		root.rotation.y=angle
-		var scale_=1.57 if u.k<4 else 1.37 if u.k!=6 else 1.46
-		if u.k==7:scale_=1.22
-		root.scale=Vector3.ONE*(.74 if garrison else .61 if stacked else scale_)
+		root.scale=Vector3.ONE*size_factor
 		if u.k==7:
 			nodes[1].animate(scene.clock,walking or hit>.15)
 			nodes[1].rotation.x=-.19*hit
 			continue
 		if engines.has(id):engines[id].rotation.x=1.22*hit
-		var stride=sin(scene.clock*16.) if walking else 0.
 		var horse=u.k in [4,5]
-		nodes[1].position.y=(.65 if horse else 0.)+.06*absf(stride)+.013*sin(scene.clock*3.+id)
-		nodes[4].rotation.x=hit*(1.67 if u.k==6 else .96)
-		for j in nodes[2].size():nodes[2][j].rotation.x=(1. if j%2 else -1.)*.62*stride
-		var ranks=nodes[3].multimesh
-		for j in ranks.instance_count:ranks.set_instance_custom_data(j,Color(.5+.47*stride,.4+.5*hit,1.,float(horse)))
+		var envelope=sin(PI*clampf(scene.travel()*5.,0.,.5)) if walking else 0.
+		if walking:envelope*=smoothstep(0.,.13,1.-scene.travel())
+		for j in nodes[1].size():
+			var man=nodes[1][j]
+			var stride=sin(scene.age*(21. if horse else 15.)+j*.61)*envelope
+			man[0].position.y=(.65 if horse else 0.)+.094*absf(stride)+.013*sin(scene.clock*3.+id+j)
+			man[0].rotation.z=.055*stride
+			man[2].rotation.x=hit*.96-.29*stride
+			for i in man[1].size():
+				man[1][i].rotation.x=(1. if i%2 else -1.)*(1. if i<2 else -1.)*.62*stride
 		if flags.has(id):flags[id].rotation.y=PI*.5+.15*sin(scene.clock*3.+id)
 	for node in shots:node.visible=false
 	for node in debris:node.visible=false
