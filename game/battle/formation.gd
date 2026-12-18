@@ -32,7 +32,9 @@ var reason=""
 var last={}
 var first=0
 
-func _init(request,initiative=0):
+var policy
+func _init(request,initiative=0,brain=null):
+	policy=brain if brain!=null else preload("res://game/battle/formation_ai.gd").new(request.groups)
 	spec=request
 	attacker=int(request.defending)
 	first=initiative
@@ -270,56 +272,10 @@ func damage(id,t):
 	return mini(count[t],maxi(1,roundi(hit)))
 
 func choose_order(id):
-	var high=0.
-	var best=-1
-	var selected=""
-	var h=officers[id]
-	for skill in h.skills:
-		var seen=[]
-		for t in options(id,skill):
-			if skill=="火攻":
-				if ROW[t%7] in seen:continue
-				seen.append(ROW[t%7])
-			var hits=preview(id,skill,t)
-			var score=0.
-			for x in hits:
-				if x>=15:
-					score+=absf(hits[x])*2.1
-					if hits[x]>=officers[x].hp:score+=80.
-					if skill=="回血" and officers[x].hp<officers[x].max_hp*.4:score+=75.
-				else:
-					score+=hits[x]*(1.3 if x%7 in [3,6] else 1.)
-					if skill=="瘟疫" and not sick.has(x):score+=count[x]*.032*cover(h.side)*share(h.side)
-					if skill in ["水击","离间"] and not weakened.has(x):score+=count[x]*RATE[x%7]*share(h.side)*(.2 if skill=="离间" else .1)
-			if score>high:
-				high=score
-				best=t
-				selected=skill
-			if skill in ["雷击","水击","离间","瘟疫"]:break
-	order=selected
-	return best
+	return policy.choose_order(self,id)
 
 func choose():
-	var id=queue[0]
-	if id>=15:return choose_order(id)
-	var best=-1
-	var high=-1.
-	for t in targets(id):
-		var loss=damage(id,t)
-		var score=0.
-		if t==WALL:
-			score=loss*(1.5 if loss==wall else .85)
-		else:
-			score=loss*[.8,1.,1.15,1.4,1.25,1.45,1.22][t%7]
-			if count[t]==loss:score*=1.45
-			if id%7 in [4,5] and t%7 in [4,5] and count[7*side(t)+3]>0:
-				score*=1.+.35*interception(id,7*side(t)+3)
-			if wall>0 and t%7==6 and side(id)!=attacker:score*=3.
-			if wall>0 and t%7==6 and side(id)==attacker:score*=1.15
-		if score>high:
-			best=t
-			high=score
-	return best
+	return policy.choose(self)
 
 # Split each branch separately. Round the primary contingent up so a remaining
 # soldier can hold the field for the main army, never transferring an aid-only branch.

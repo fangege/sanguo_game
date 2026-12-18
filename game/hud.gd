@@ -1045,6 +1045,8 @@ func opening():
 	else:
 		var cfg=s.eras.campaigns[year]
 		print_name(Vector2(720,181),year+" 年  ·  "+s.eras.title(year)+"    /    选择势力",24,charcoal,3)
+		button(175,157,234,"AI 策略 · "+s.ai.MODES[g.ai_mode],"策略",jade)
+		explain(Rect2(175,157,234,38),"点击切换    原版 / 君主性格 / 随机 / 自定义")
 		button(1090,157,175,"返回选时代","重选时代")
 		var compact=cfg.starts.size()>6
 		var cols=4 if compact else 3
@@ -1075,6 +1077,12 @@ func opening():
 			text(x+17,y+height-42,"、".join(names),15,mist)
 			text(x+width-94,y+height-44,"起兵 "+(str(i+1) if i<9 else "›"),17,gold)
 			explain(r,"首队 "+"、".join(start.troops[0].names)+"    次队 "+"、".join(start.troops[1].names))
+			if g.ai_mode==1:
+				var id=s.ai.LORDS.get(s.eras.label(year,side),"balanced")
+				text(x+width-85,y+17,s.ai.entries[id].title,15,jade)
+			if g.ai_mode==3:
+				var pick=g.ai_choices.get(side,"v1")
+				button(x+width-110,y+8,88,s.ai.entries[pick].title,"策略/"+side,jade,true,32)
 			buttons.append([r,"起兵/"+str(i)])
 	button(180,737,155,"回合演武 F4","回合演武",red,true,36)
 	button(180,674,220,"加载档案","档案",jade,true,48)

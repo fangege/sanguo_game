@@ -25,6 +25,8 @@ var selected=[0]
 var diplomacy=preload("res://game/diplomacy.gd").new()
 var archives=preload("res://game/archives.gd").new()
 var panel="选国"
+var ai_mode=0
+var ai_choices={}
 var era_pick=""
 var berth=0
 var city_id=-1
@@ -117,6 +119,7 @@ func begin(side,year="legacy"):
 	hero=""
 	seek_hero=false
 	sim.reset(side,year)
+	sim.ai.configure(sim,ai_mode,ai_choices,Time.get_ticks_usec())
 	squad_page=0
 	selected=[0]
 	panel=""

@@ -14,10 +14,7 @@ func plan(s):
 		var budget=s.recruits.plan(s,side) if s.eras.year_of(s.state)!="legacy" else 99999
 		if s.economy.modern:
 			var totals=s.recruits.balance(s,side)
-			var runway=s.economy.funds[side]/float(maxi(1,totals.salary+totals.field))
-			if runway<3:budget=0
-			elif runway<6:budget=int(budget*.5)
-			elif runway>=12:budget+=mini(int(s.economy.funds[side]/20),900)
+			budget=s.ai.economists[s.ai.profile(s,side)].budget(s.economy.funds[side],totals,budget)
 		s.state.ai_status[side]=launch(s,side,r,budget)
 		if s.eras.year_of(s.state)!="legacy" and s.total(side)>=10 and s.state.ai_status[side]=="已出征":
 			var b=s.recruits.balance(s,side)
@@ -27,14 +24,18 @@ func plan(s):
 
 func launch(s,side,r,budget=99999):
 	if budget<30:return "保留军费，暂停扩军"
-	var proposal=policy.propose(s,side,r,budget)
+	var proposal=s.ai.propose(s,side,r,budget,policy)
+	if not proposal is Dictionary or not proposal.get("choices") is Array or not proposal.get("status") is String:return "休整中"
 	for option in proposal.choices:
+		if not option is Dictionary or not option.has_all(["origin","target","goal","names","men"]):continue
+		if not option.names is Array or not option.men is int:continue
 		if option.origin not in s.cities or option.target not in s.cities:continue
 		var c=s.cities[option.origin]
 		var d=s.cities[option.target]
 		if c.side!=side or option.names.size()>3 or not option.names or option.men<500 or option.men>c.guard:continue
 		if option.names.any(func(n):return option.names.count(n)!=1):continue
 		if option.names.any(func(n):return n not in c.pool or s.heroes[n].injury>0):continue
+		if option.men>s.capacity(option.names):continue
 		if option.goal==d.p:
 			if d.side==side or s.at_peace(side,d.side):continue
 		else:

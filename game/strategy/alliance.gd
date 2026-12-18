@@ -78,25 +78,7 @@ func situation(s):
 	return stats
 
 func score(s,x,y,stats,gift=0):
-	var us=stats[x]
-	var them=stats[y]
-	var value=20 if y in us.near else 0
-	var common=false
-	var threat=false
-	for z in stats:
-		if z in [x,y] or z in s.state.defeated or s.at_peace(x,z):continue
-		var ours=war(s,x,z)
-		if war(s,y,z):
-			if ours:common=true
-			else:value-=20 if stats[z].men>us.men else 10
-		if z in us.near and z in them.near and stats[z].men>us.men:threat=true
-	if common:value+=55
-	if threat:value+=35
-	if them.men>us.men*3:value-=20
-	if them.cities.size()>=s.cities.size()*.4:value-=25
-	if not common and y not in us.near and not threat:return -100
-	if linked(s,x,y):value+=10
-	return value+mini(25,gift/100)
+	return s.ai.diplomats[s.ai.profile(s,x)].score(s,x,y,stats,gift)
 
 func announce(s,line):
 	s.revision+=1

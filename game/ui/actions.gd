@@ -38,6 +38,16 @@ func action(g, key):
 	if g.panel=="选国" and key.begins_with("起兵/"):
 		g.choose_opening(int(key.get_slice("/",1)))
 		return
+	if g.panel=="选国" and g.era_pick and key=="策略":
+		g.ai_mode=(g.ai_mode+1)%g.sim.ai.MODES.size()
+		g.hud.buttons.clear()
+		return
+	if g.panel=="选国" and g.era_pick and g.ai_mode==3 and key.begins_with("策略/"):
+		var side=key.get_slice("/",1)
+		var ids=g.sim.ai.entries.keys()
+		if side in g.sim.eras.campaigns[g.era_pick].starts:
+			g.ai_choices[side]=ids[(ids.find(g.ai_choices.get(side,"v1"))+1)%ids.size()]
+		return
 	if key=="重选时代":g.era_pick="";return
 	if preferences.handle(g,key):return
 	if g.panel=="处置俘将":

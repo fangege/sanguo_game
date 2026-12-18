@@ -112,28 +112,11 @@ func expire(s):
 func assess(s,side,gold):
 	var me=s.player
 	var funds=s.economy.funds
-	var ours=0
-	var theirs=0
-	var pressure=0
-	var advancing=0
-	for c in s.cities.values():
-		if c.side==me:ours+=c.guard
-		if c.side==side:theirs+=c.guard
-	for a in s.armies.values():
-		var target=s.river.owner(s,a.get("objective",a.path.back() if a.path else -1))
-		if a.side==me:ours+=a.men
-		if a.side==side:
-			theirs+=a.men
-			if target==me:advancing+=a.men
-		elif target==side and not s.at_peace(side,a.side):pressure+=a.men
-	# Value a respite in gold, discounting the cost of abandoning an offensive.
-	var balance=float(ours-theirs)/maxi(1,ours+theirs)
-	var value=roundi(5000*balance)+mini(2500,pressure/3)-mini(2500,advancing/3)
-	var reason="双方实力相近，对方缺少休战动机"
-	if balance>.12:reason="对方兵力较弱，希望休整"
-	elif balance<-.12:reason="对方兵力占优，希望继续作战"
-	if pressure>advancing:reason="对方正受进攻，休战有助于缓解压力"
-	elif advancing>pressure:reason="对方正在进攻，撤军会损失战机"
+	var evaluation=s.ai.diplomats[s.ai.profile(s,side)].assess(s,side,gold)
+	var reason=evaluation.reason
+	var ours=evaluation.ours
+	var theirs=evaluation.theirs
+	var value=evaluation.value
 	var block=restriction(s,side,gold)
 	var valid=not block
 	if block:reason=block
@@ -196,7 +179,7 @@ func seek_relief(s,x):
 		if y==x or y==s.player or y in s.state.defeated or pair not in s.state.get("fronts",{}) or s.at_peace(x,y):continue
 		if not reach(s,x,y,false):continue
 		var b=s.recruits.balance(s,y)
-		if b.net>=0 or s.economy.funds[y]>-b.net*8:continue
+		if not s.ai.diplomats[s.ai.profile(s,y)].relief(b,s.economy.funds[y]):continue
 		if not s.state.has("truces"):s.state.truces={}
 		s.state.truces[pair]=s.state.day+LENGTH
 		s.state.fronts.erase(pair)

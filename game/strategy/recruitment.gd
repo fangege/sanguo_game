@@ -153,19 +153,16 @@ func balance(s,side):
 	return b
 
 func margin(s,side,b):
-	var cash=s.economy.funds[side]
-	var reserve=ceili(b.gross*.1)
-	if cash>=b.gross*3 and s.armies.values().any(func(a):return a.side!=side and a.get("objective",-1) in s.cities and s.cities[a.objective].side==side):
-		reserve=-mini(int(cash/12),180)
-	return b.net-reserve
+	return s.ai.economists[s.ai.profile(s,side)].margin(s,side,b)
 
 func plan(s,side):
+	var policy=s.ai.economists[s.ai.profile(s,side)]
 	var e=s.economy
 	var b=balance(s,side)
 	var cash=e.funds[side]
 	var towns=s.cities.values().filter(func(c):return c.side==side)
 	if not towns:return 0
-	if b.net<0 and cash<=-b.net*4:
+	if policy.crisis(b,cash):
 		s.peace.seek_relief(s,side)
 		for c in towns:
 			for n in c.pool.duplicate():
@@ -185,7 +182,7 @@ func plan(s,side):
 		if a.side!=side or a.p not in s.cities or a.port>=0 or a.retreat:continue
 		var c=s.cities[a.p]
 		if c.side!=side or c.guard<=e.rules.ai.reserve:continue
-		var add=mini(s.capacity(a.names)-a.men,mini(c.guard-int(e.rules.ai.reserve),int(room*1000/e.PAY.min())))
+		var add=mini(policy.reinforce(s,a,c,room),mini(s.capacity(a.names)-a.men,c.guard-int(e.rules.ai.reserve)))
 		if add<100:continue
 		var mix=s.corps.plan(s,c,a,a.names,a.men+add)
 		var delta=s.corps.total(mix)-a.men
@@ -205,7 +202,7 @@ func plan(s,side):
 		b.food-=grain
 	if room<e.scale.salary or b.net<e.scale.salary:return maxi(0,room)
 	# Avoid collecting every visitor when posts are already staffed.
-	if not towns.any(func(t):return not t.gov) and (b.count>=towns.size()*(3 if cash>20*(b.salary+b.field) else 2)+2 or (b.count>=towns.size()+2 and s.state.day%3!=0)):return room
+	if not policy.recruit(s,towns,cash,b):return room
 	var host=null
 	var pick=""
 	var score=-1.
@@ -215,7 +212,7 @@ func plan(s,side):
 			var fee=price(s,n)
 			if cash-fee<maxi(400,b.salary+b.field) or reason(s,c,n):continue
 			var u=s.heroes[n]
-			var value=(200+u.politics if not c.gov else u.command/50.+u.lead*.3)-fee*.012-c.pool.size()*15
+			var value=policy.value(u,c,fee)
 			if value>score:score=value;pick=n;host=c
 	if host and hire(s,host,pick):room-=int(e.scale.salary)
 	return maxi(0,room)

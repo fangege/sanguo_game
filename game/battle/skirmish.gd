@@ -3,6 +3,7 @@ extends RefCounted
 const LIMIT=Vector2(80,50)
 const LABEL=["甲士","弓手","轻骑","主将"]
 class Fighter:
+	var style="v1"
 	var fallback_until=0.
 	var recovered=false
 	var flank=false
@@ -97,9 +98,11 @@ var reserves=[[],[]]
 var present=[0,0]
 var brought=[0,0]
 const MAX_ACTIVE=100
+var policy=preload("res://game/battle/realtime_ai.gd").new()
 var spec={}
 const Protocol=preload("res://game/shared/contract.gd")
-func setup(request):
+func setup(request,brain=null):
+	if brain!=null:policy=brain
 	spec=request.duplicate(true)
 	ammo_limit=spec.ammo
 	siege=spec.siege
@@ -130,6 +133,7 @@ func setup(request):
 			for i in size:
 				var u=Fighter.new()
 				u.side=side
+				u.style=group.get("ai",{}).get("style","v1")
 				u.branch=branch
 				if branch==6:u.ammo=ammo_limit
 				if branch==-1 and group.index<0:commanders[side]+=1
@@ -140,6 +144,7 @@ func setup(request):
 				u.role=3 if branch==-1 else 2 if branch in [4,5] else 1 if branch in [3,6] else 0
 				if u.role==3:
 					u.hero=group.names[i]
+					u.style=group.get("ai",{}).get("officers",{}).get(u.hero,u.style)
 					u.count=0
 					u.wisdom=spec.heroes.get(u.hero,{"wit":85,"energy":100,"war":76}).wit
 					u.mana=clampf(spec.heroes.get(u.hero,{"wit":85,"energy":100,"war":76}).energy,0,100)
@@ -421,50 +426,13 @@ func acquire(u):
 		if d>reach:continue
 		var score=d
 		if bot:
-			if siege and breached and u.p.distance_to(post)>6. and d>maxf(64.,u.reach*u.reach):continue
-			if u.role==2 and v.role==1:score*=.38
-			if v.hp<v.cap*.3:score*=.65
-			if u.role==2 and v.branch==2:score*=1.7
-			if d<=u.reach*u.reach:score*=.2
+			score=policy.target_cost(self,u,v,d)
 		if score<best:
 			best=score
 			u.target=v.id
 
 func tactics(u):
-	if u.mode in ["hold","bombard"] or u.rooted>0 or (u.branch==6 and not u.ammo):return
-	var dir=1.-2.*u.side
-	if u.fallback_until>elapsed:return
-	if u.fallback_until>0:
-		u.fallback_until=0.
-		assign(u,["attack",post if siege and breached else Vector2(dir*42,u.p.y*.4),-1])
-	if not u.recovered and u.hp<u.cap*.24 and not (siege and breached):
-		u.recovered=true
-		u.fallback_until=elapsed+3.5
-		u.orders.clear()
-		var retreat=u.p-Vector2(dir*11.,0)
-		if divided(u.p,retreat):retreat.x=barrier+signf(u.p.x-barrier)*(width+1.)
-		assign(u,["move",constrain(retreat),-1])
-		return
-	if siege:
-		if breached and u.mode!="focus" and u.goal!=post:
-			u.orders.clear()
-			assign(u,["attack",post,-1])
-		elif not breached and u.side==wall_team and u.p.distance_squared_to(post)<400. and u.mode=="hunt":
-			assign(u,["guard",u.p,-1])
-		return
-	if u.flank and u.p.x*dir>8.:
-		u.flank=false
-		var best=INF
-		var prey=null
-		for v in forces_live[1-u.side]:
-			if v.hp<=0 or v.role!=1:continue
-			var d=u.p.distance_squared_to(v.p)
-			if d<best:
-				best=d
-				prey=v
-		if prey:
-			u.orders.clear()
-			assign(u,["focus",prey.p,prey.id])
+	policy.tactics(self,u)
 
 func occupation(dt):
 	if not breached:return
@@ -520,7 +488,7 @@ func act(u,dt):
 		u.mana=minf(100,u.mana+dt*1.1)
 		if u.effects[2]=="养息":u.hp=minf(u.cap,u.hp+dt*u.skills[2])
 		if (tick+u.id)%17==0:
-			for k in [3,0,1]:
+			for k in policy.skill_order(u.style if u.side or u.allied else "v1"):
 				if (u.side or u.allied or u.auto[k]) and talents.cast(self,u,k,true):break
 	if result:return
 	if (u.side or u.allied) and (tick+u.id)%12==0:tactics(u)

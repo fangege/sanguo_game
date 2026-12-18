@@ -19,6 +19,7 @@ var eras=preload("res://game/strategy/eras.gd").new()
 func side_name(side):return eras.label(eras.year_of(state),side)
 
 var by_id={}
+var ai=preload("res://game/strategy/ai_registry.gd").new()
 var state={}
 var save_types={}
 class Routes extends AStar2D:
