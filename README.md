@@ -1,5 +1,7 @@
 # 三国乱世 · 英雄战纪·锦绣山河 M4.13.10
 
+只分享一个文件时，直接发送 `三国乱世-M4.13.10-单文件版.html`。收件人将文件保存到电脑，用新版 Chrome 或 Edge 打开即可。无需启动器。单文件版的存档保存在浏览器里，不随 HTML 复制。
+
 Windows 完整版保留五套主题和全部战斗模式。HTML 版固定英雄战纪，提供回合演武、军阵和自动战斗。解压 HTML 包后双击 Start-Web.exe 或部署 web 目录，详见 tools/Web试玩说明.txt。
 
 新战役选势力时，点击左上角「AI 难度」选择简单、普通、困难或极难，默认普通。难度与性格分别保存。现任君主免于阵亡，被击溃时负伤撤回。见 [AI 难度与君主测试](docs/M4.12.10-AI难度与君主测试.md)。
@@ -97,7 +99,7 @@ Godot 4.8 三维战略回合制，Windows x64。先选时代，再选势力，�
 bash tools/build41310.sh
 ```
 
-输出为 build/SanGuo-M4.13.10.exe、build/web/index.html 及根目录的两份 ZIP。脚本在导出前运行回归测试。单独运行测试可执行 godot --headless -- --test，演示可执行 godot -- --demo。WebLite 使用单线程 WebGL 2。两个包均包含 Godot、字体和第三方许可信息。
+输出为 build/SanGuo-M4.13.10.exe、build/web/index.html、根目录的两份 ZIP 和独立 HTML。已有同版本 WebLite 导出时，执行 `python3 tools/single_html413.py` 即可生成单文件版。脚本在导出前运行回归测试。单独运行测试可执行 godot --headless -- --test，演示可执行 godot -- --demo。WebLite 使用单线程 WebGL 2。两个包均包含 Godot、字体和第三方许可信息。
 
 ## 工程结构
 

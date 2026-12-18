@@ -114,3 +114,4 @@ grep -q "PASS web413" build/web413.log
 if grep -qE 'SCRIPT ERROR|ERROR:' build/web413.log; then exit 1; fi
 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o build/Start-Web.exe tools/web413.go
 python3 tools/package_web413.py
+python3 tools/single_html413.py
