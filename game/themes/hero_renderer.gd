@@ -27,4 +27,4 @@ func rock():
 	return mat
 
 func landmark(c,style,near,capital,region,dye,mode):
-	return preload("res://game/themes/hero_town.gd").new().landmark(c.type,c.level,c.side,near,capital,region,dye)
+	return preload("res://game/themes/han.gd").new().make(c,near,capital,region,dye,true)

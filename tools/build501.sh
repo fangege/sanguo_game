@@ -11,6 +11,8 @@ python3 tools/mods.py
 python3 tools/font.py "${CJK_FONT:-/usr/share/fonts/opentype/noto/NotoSerifCJK-Regular.ttc}"
 python3 tools/ui_font.py "${UI_FONT:-/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc}"
 godot --headless --editor --import
+timeout 160 godot --headless --script tools/han532.gd 2>&1 | tee build/han.log
+grep -q "PASS han532" build/han.log
 timeout 160 godot --headless --script tools/produce531.gd 2>&1 | tee build/produce.log
 grep -q "PASS produce531" build/produce.log
 godot --headless --script tools/jade511.gd 2>&1 | tee build/jade.log
@@ -82,24 +84,22 @@ if grep -qE "SCRIPT ERROR|ERROR:|FAIL " build/hero504.log; then exit 1; fi
 timeout 180 godot --headless --script tools/depth521.gd 2>&1 | tee build/depth521.log
 grep -q "PASS depth521" build/depth521.log
 if grep -qE "SCRIPT ERROR|ERROR:|FAIL " build/depth521.log; then exit 1; fi
-godot --headless --export-release Win64 build/SanGuo-M5.3.1.exe
+godot --headless --export-release Win64 build/SanGuo-M5.3.2.exe
 python3 - <<'PY'
 from zipfile import ZipFile, ZIP_DEFLATED
 from pathlib import Path
 import hashlib
-exe=Path("build/SanGuo-M5.3.1.exe")
+exe=Path("build/SanGuo-M5.3.2.exe")
 raw=exe.read_bytes()
 assert raw[:2]==b"MZ" and raw[int.from_bytes(raw[60:64],"little"):][:6]==b"PE\0\0d\x86"
 for item in ("game/themes/jade/sites.bin","game/themes/jade/districts.bin","data/visitors.json","data/menu_hero.bin","data/menu_icons.bin","data/map_styles.json","data/talents.json","data/legions.json","data/cities.json","data/city_rules.json","data/growth.json","data/portraits.json","data/height30.bin","data/world.json","data/campaign.json","data/eras.json","data/atlas.json","data/models.json","data/rules.json"):assert Path(item).read_bytes() in raw
-name=Path("三国乱世-M5.3.1-Windows.zip")
+name=Path("三国乱世-M5.3.2-Windows.zip")
 with ZipFile(name,"w",ZIP_DEFLATED,compresslevel=6) as z:
  import json
  for key,pack in json.loads(Path("data/map_styles.json").read_text()).items():
   z.writestr("themes/"+key+"/theme.json",json.dumps(pack,ensure_ascii=False,indent=2))
  for p in [exe,Path("docs/游戏设计.md"),Path("docs/开发规划.md"),Path("docs/M4.3.15-群雄起兵.md"),Path("docs/M4.3.14-势力地图与战役档案.md"),Path("docs/M4.3.13-轻简内政.md"),Path("docs/M4.3.12-势力配色与山河.md"),Path("docs/M4.3.7-锦绣山河.md"),Path("docs/M4.3.6-战斗接口标准化.md"),Path("docs/M4.3.5-英雄战纪.md"),Path("docs/M4.3.4-山河四景.md"),Path("docs/M4.2.4-列阵争锋.md"),Path("docs/M4.2.0.3-军令与俘将.md"),Path("docs/M4.2.0.2-军心与石弹.md"),Path("docs/M4.2.0.1-投石破城.md"),Path("docs/M4.2.0-关河争锋.md"),Path("docs/M4.1.7.1-欠饷与逃兵.md"),Path("docs/M4.1.7-军粮与溃散.md"),Path("docs/M4.1.6-百人方阵.md"),Path("docs/M4.0-临阵指挥.md"),Path("docs/M3.3-山河新貌.md"),Path("docs/M3.1.6.10-国库与名将.md"),Path("docs/M3.1.6.9-前线布防.md"),Path("docs/M3.1.6.8-太守与战报.md"),Path("docs/M3.1.6.7-城市自发展.md"),Path("docs/M3.1.6.6-城内整备.md"),Path("docs/M3.1.6.5-驻城调配.md"),Path("docs/M3.1.6.4-整队驻城.md"),Path("docs/M3.1.6.3-远景与移屏.md"),Path("docs/M3.1.6.2-渡口争夺.md"),Path("docs/M3.1.6.1-天下耳目.md"),Path("试玩说明.txt"),Path("docs/M3.1.6-城郭与军备.md"),Path("docs/M3.1-将星初耀.md"),Path("docs/M3.0.13-墨金军令.md"),Path("docs/M3.0.12-知人善任.md"),Path("docs/M3.0.11-敌情快报.md"),Path("docs/M3.0.10-武将名册.md"),Path("docs/M3.0.9-点将出征.md"),Path("docs/M3.0.8-军情一览.md"),Path("docs/M3.0.7-武将绘卷.md"),Path("docs/M3.0.6-敌军动向.md"),*Path("art").glob("*.txt")]:
   z.write(p,p.name)
- for f in ("models.json","chengdu.glb","chengdu_far.glb","xuchang.glb","xuchang_far.glb","jianye.glb","jianye_far.glb"):
-  z.write(Path("build/cities")/f,"cities/"+f)
  z.write("docs/M4.7.1-军阵试玩测试.md","M4.7.1-军阵试玩测试.md")
  z.write("docs/M4.8.1-地图测试.md","M4.8.1-地图测试.md")
  z.write("docs/M4.8.2-地域与交互测试.md","M4.8.2-地域与交互测试.md")
@@ -129,6 +129,7 @@ with ZipFile(name,"w",ZIP_DEFLATED,compresslevel=6) as z:
  z.write("docs/M5.2.1-立体战场测试.md","M5.2.1-立体战场测试.md")
  z.write("docs/M5.2.2-地表测试.md","M5.2.2-地表测试.md")
  z.write("docs/M5.2.3-行军测试.md","M5.2.3-行军测试.md")
+ z.write("docs/M5.3.2-汉风测试.md","M5.3.2-汉风测试.md")
  z.write("docs/M5.3.1-资源景观测试.md","M5.3.1-资源景观测试.md")
  z.write("docs/M5.2.4-攻击测试.md","M5.2.4-攻击测试.md")
 with ZipFile(name) as z:

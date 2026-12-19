@@ -45,7 +45,7 @@ func check(g):
 		elif id=="classic":
 			assert(not w.crowns.has("tuft") and not w.crowns.has("scree"))
 			print("PASS hero481 grass, scree, sunlit water and theme isolation")
-			assert(w.landmarks.has(s.cfg.starts.wei.capital) and w.ground_node.material_override==w.ground_paint and w.ground_paint.get_shader_parameter("districts").get_width()==3888)
+			assert(w.local_lod.has(s.cfg.starts.wei.capital) and w.ground_node.material_override==w.ground_paint and w.ground_paint.get_shader_parameter("districts").get_width()==3888)
 	print("PASS painted road mask, material atlas, layered leaves, pines and ground reset")
 	print("PASS heroic capital, towers, port, flags, vegetation and classic restoration")
 	key(g,KEY_F1)

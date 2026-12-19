@@ -315,6 +315,7 @@ func city_mesh(path):
 func mount_city(group,c):
 	if not catalog.has(c.id):return false
 	var cfg=catalog[c.id]
+	if cfg.model.begins_with("res://"):return false
 	var model=city_mesh(cfg.model)
 	if model==null:return false
 	var pivot=Node3D.new()
@@ -337,6 +338,8 @@ func mount_city(group,c):
 	return true
 func chunk(p):
 	return Vector2i(floori(p.x/CHUNK),floori(p.y/CHUNK))
+const Shoal=preload("res://game/themes/shoal.gd")
+var shoals={}
 var produce=preload("res://game/themes/produce.gd").new()
 func stream():
 	if get_parent().before_map:return
@@ -379,6 +382,10 @@ func stream():
 				pier.rotation.y=atan2(landing.axis.x,landing.axis.y)
 				group.add_child(pier)
 			if i in sim.state.buildings:facility(place(i),sim.state.buildings[i])
+		for spot in shoals.get(key,[]):
+			var pod=Shoal.new()
+			group.add_child(pod)
+			pod.setup(spot[0],spot[1],light_mode)
 		forests(key,group,span>2)
 func staging_area(b):
 	# A formation deployed at a city stands nine units to either side.
@@ -483,7 +490,7 @@ func build_city(c,parent):
 	var hero=renderer.detailed
 	var capital=catalog_capital(c.id)
 	var region=c.id if capital else ["north","water","west"][style]
-	var flag_at=Vector3(-3.42,5.35,-2.66) if c.type=="port" else Vector3(-5.65,7.12,0.) if c.type=="gate" else Vector3(0,8.6 if capital else 7.12 if c.level>=3 else 5.86,-.32*(3.45+.53*c.level))
+	var flag_at=Vector3(-3.48,6.12,.68) if c.type=="port" else Vector3(-5.43,6.89,0.) if c.type=="gate" else Vector3(0,8.19 if capital else 6.93+.09*c.level,-.25*(3.65+.46*c.level+(.55 if capital else 0.)))
 	if c.type=="gate":pass_wings(c,pivot)
 	standard(pivot,c,flag_at)
 	for near in [true,false]:
@@ -530,6 +537,7 @@ func build(s):
 				approaches[tile].append(landings[i])
 	for i in landings:
 		landings[i].mesh=Landing.new().build(self,i,landings[i])
+	shoals=Shoal.plan(self)
 	land()
 	for i in sim.cells.size():
 		var key=chunk(sim.point(i))

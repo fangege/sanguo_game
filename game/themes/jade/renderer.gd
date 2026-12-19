@@ -46,7 +46,7 @@ func daylight_at(w,pack,light,eye,distance,weather):
 	w.sun.directional_shadow_max_distance=clampf(distance*1.73,44.,96. if w.light_mode else 207.)
 
 func landmark(c,style,near,capital,_region,_dye,_mode):
-	return Craft.new().keep(c,style,near,capital)
+	return preload("res://game/themes/han.gd").new().make(c,near,capital,_region,_dye,false)
 
 func rock():
 	var mat=ShaderMaterial.new()

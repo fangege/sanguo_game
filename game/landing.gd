@@ -95,9 +95,7 @@ func build(w,i,site):
 	for x in [-1.15,1.15]:
 		for z in [-.55,.55]:bar(Vector3(x,.4,z),Vector3(x,2.08,z),.078,RED)
 		bar(Vector3(x,1.47,.65),Vector3(x,1.8,.65),.138,"ef8528",.12,8)
-	tile="285963"
-	trim="c3924e"
-	roof(Vector3(0,2.03,0),1.57,1.,.74)
+	preload("res://game/themes/han.gd").hip(self,Vector3(0,2.03,0),1.57,1.,.56)
 	# Moored ferry with a raised bow, benches, a canvas canopy and a sweep.
 	frame=frame*Transform3D(Basis(Vector3.UP,PI*.5),Vector3(0,0,1.71))
 	loft([[-.23,.31,1.17],[.12,.51,1.67],[.33,.54,1.8]],"603a26",12)

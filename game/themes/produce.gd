@@ -3,6 +3,7 @@ extends RefCounted
 const Form=preload("res://game/sculpt.gd")
 var models={}
 var plots={}
+var wind={}
 var clearings={}
 var signature=[]
 
@@ -76,6 +77,15 @@ func attach(w,parent,i):
 		var node=MeshInstance3D.new()
 		node.name="Produce_%s_%d"%[site[0],i]
 		node.mesh=models[key]
+		if not w.light_mode and site[0] in ["horses","rice","wheat"]:
+			var herd=site[0]=="horses"
+			if not wind.has(herd):
+				var mat=ShaderMaterial.new()
+				mat.shader=preload("res://game/themes/pasture.gdshader")
+				mat.set_shader_parameter("herd",herd)
+				wind[herd]=mat
+			node.material_override=wind[herd]
+			node.extra_cull_margin=1.5
 		node.position=w.at(site[1])
 		var slope=site[3]
 		var normal=Vector3(-slope.x,1.,-slope.y/w.BASE).normalized()
@@ -85,6 +95,8 @@ func attach(w,parent,i):
 
 func make(kind,hero):
 	var q=Form.new()
+	var hinges=PackedVector2Array()
+	var parts=PackedVector2Array()
 	var oak="784022" if hero else "73513b"
 	match kind:
 		"iron":
@@ -133,12 +145,24 @@ func make(kind,hero):
 					var foot=hip+Vector3(.18*sin(k+j),-1.23,0)
 					q.bar(hip,foot,.16,coat,.065)
 					q.bar(foot,foot+Vector3.UP*.26,.087,"302421")
+				var start=q.vertices.size()
 				var head=Vector3(1.24,.96,0) if j==2 else Vector3(1.,2.15,0)
 				q.bar(Vector3(.56,1.27,0),head,.38,coat,.23)
 				q.bar(head,head+Vector3(.47,-.32,0),.24,coat,.14)
 				q.bar(head-Vector3(.12,0,0),head+Vector3(-.17,.33,0),.1,coat,.015)
 				q.bar(Vector3(.34,1.58,0),head+Vector3(-.16,.11,0),.13,"302421")
+				var tail=q.vertices.size()
 				q.bar(Vector3(-.82,1.49,0),Vector3(-1.27,.42,.18),.15,"302421",.065)
+				var first=hinges.size()
+				hinges.resize(q.vertices.size())
+				parts.resize(q.vertices.size())
+				for idx in range(first,q.vertices.size()):
+					hinges[idx]=Vector2.ZERO
+					parts[idx]=Vector2.ZERO
+					if idx<start:continue
+					var anchor=q.frame*(Vector3(.45,1.32,0) if idx<tail else Vector3(-.82,1.49,0))
+					hinges[idx]=Vector2(anchor.x,anchor.z)
+					parts[idx]=Vector2(q.frame.basis.get_euler().y,(j+1) if idx<tail else -(j+1))
 		_:
 			var rice=kind=="rice"
 			q.block(Vector3(0,-.17,0),Vector3(7.6,.59,5.9),"896039")
@@ -151,4 +175,12 @@ func make(kind,hero):
 					for k in 8:
 						var p=Vector3(j*.41-1.44,.41,k*.66-2.28)
 						q.bar(p,p+Vector3(.09,.24+.1*sin(k+j),0),.066,col,.025,4)
-	return q.mesh()
+	var model=q.mesh()
+	if kind!="horses":return model
+	var a=model.surface_get_arrays(0)
+	a[Mesh.ARRAY_TEX_UV]=hinges
+	a[Mesh.ARRAY_TEX_UV2]=parts
+	var tagged=ArrayMesh.new()
+	tagged.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,a)
+	tagged.surface_set_material(0,model.surface_get_material(0))
+	return tagged
