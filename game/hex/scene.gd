@@ -101,7 +101,8 @@ func animate(saved):
 		duration=.22+per_cell*(route.size()-1)+(.42 if joining else 0.)
 	else:
 		action=board.weapon(u,end)
-		duration=.8 if u.k in [0,1,2,4,5] else 1.
+		duration={"冲击":.98,"盾击":.84,"短兵":.8,"长枪":.86,"射箭":1.02,"投石":1.22}.get(action,1.)
+		impact={"投石":.59,"射箭":.54,"冲击":.5}.get(action,.48)
 		if walls.get(end,0)>0 and board.forts[end]==0:duration=1.35
 	return duration
 
@@ -133,9 +134,9 @@ func position(u):
 			var j=mini(floori(f),route.size()-2)
 			return route[j].lerp(route[j+1],f-j)-Vector2(0,absf(sin(f*TAU))*3)
 		if action in ["冲击","长枪","盾击","短兵"]:
-			return origin.lerp(target,.68*smoothstep(0.,impact,t)*(1.-smoothstep(impact,.92,t)))
+			return stage.terrain.project(stage.bodies[actor][0].position)
 	if c==target and t>impact and action!="行军":
-		c.x+=sin((t-impact)*55)*maxf(0.,1.-(t-impact)*5)*5.
+		if u.k<8 and not walls.get(cell,0):return stage.terrain.project(stage.bodies[u.id][0].position)
 	return c
 
 func sprite(h,k,s,f,c,scale_=1.,tint=Color.WHITE):
@@ -213,6 +214,56 @@ func tokens(h,selected):
 
 	h.draw_set_transform(stage.MID-stage.shift*stage.zoom,0.,Vector2.ONE*stage.zoom)
 
+# Physical attacks use the same world-space contacts as the moving meshes.
+func physical_fx(h,t):
+	var contact=stage.terrain.project(stage.impact_point(self))
+	var dir=origin.direction_to(target)
+	var wall=walls.get(cell,0)>0
+	var rock=action=="投石"
+	var charge=action=="冲击"
+	if charge and t<impact+.12:
+		var head=stage.terrain.project(stage.bodies[actor][0].position)
+		var strength=smoothstep(.12,.32,t)*(1.-smoothstep(impact,impact+.12,t))
+		for i in 12:
+			var p=fposmod(i*.381+t*3.,1.)
+			var dust=head-dir*(8.+27.*p)+dir.orthogonal()*sin(i*2.4)*(14.+p*6.)
+			h.draw_circle(dust,2.+5.*p,Color(.87,.75,.53,.42*(1.-p)*strength))
+	if action=="射箭" or rock:
+		for i in (1 if rock or before[actor].k>=7 else 9):
+			var q=stage.flight(self,i)
+			if q<0.:continue
+			if q<1.:
+				var tail=stage.terrain.project(stage.arc_point(self,i,maxf(0.,q-.11)))
+				var tip=stage.terrain.project(stage.arc_point(self,i,q))
+				h.draw_line(tail,tip,Color(1.,.89,.63,.36 if rock else .64),2. if rock else 1.15,true)
+			elif not rock and q<1.24:
+				var tip=stage.terrain.project(stage.arc_point(self,i,1.))
+				var p=(q-1.)/.24
+				h.draw_line(tip,tip+Vector2(sin(i)*5.,-7.)*p,Color(LIGHT,1.-p),1.6,true)
+	if t<impact:return
+	var k=(t-impact)/(1.-impact)
+	var heavy=rock or charge or wall
+	var broken=wall and not board.forts[cell]
+	if heavy:
+		for i in (18 if broken else 10):
+			var angle=i*2.4
+			var offset=Vector2(cos(angle),.54*sin(angle))*sqrt(k)*(34. if broken else 21.)
+			var at=contact+offset+Vector2(0,6.-k*(9.+i%5*2.))
+			var color=Color("afa28e") if wall else Color("d6b77f")
+			h.draw_circle(at,(2.+(i%4)+k*8.)*(1.38 if broken else 1.),Color(color,.52*(1.-k)))
+	if action=="射箭":return
+	var p=clampf(k*3.4,0.,1.)
+	if p>=1.:return
+	for i in (5 if heavy else 3):
+		var ray=dir.rotated((i-2)*1.31+.25)
+		var tip=contact+ray*(3.+(8.+i*2.)*p)
+		h.draw_line(tip-ray*(6.-4.*p),tip,Color(1.,.89,.65,1.-p),1.8,true)
+	if action=="短兵" or action=="盾击":
+		var a=dir.angle()
+		h.draw_arc(contact-dir*11.,12.+p*4.,a-.92+p*.7,a+.76,12,Color(LIGHT,.86*(1.-p)),2.,true)
+	elif action=="长枪":
+		h.draw_line(contact-dir*13.,contact+dir*(8.+p*9.),Color(LIGHT,1.-p),1.8,true)
+
 func effects(h):
 	if not active():return
 	var t=time()
@@ -247,21 +298,12 @@ func effects(h):
 		return
 	var tint={"火攻":"ff6926","水击":"5bdeff","回血":"6bff96","瘟疫":"b3d648","雷击":"beccff","离间":"db88ff"}.get(action,"ffbf54")
 	var color=Color(tint)
-	if s<1.:
+	var physical=action in ["短兵","冲击","盾击","长枪","射箭","投石"]
+	if physical:
+		physical_fx(h,t)
+		if t<impact:return
+	elif s<1.:
 		match action:
-			"射箭","投石":
-				if action=="投石":
-					var v0=stage.terrain.place(before[actor].p)+Vector3.UP*4.4
-					var v1=stage.terrain.place(cell)+(Vector3(-2.51,2,0) if walls.get(cell,0) else Vector3.UP*1.38)
-					for i in 32:
-						var k0=s*i/32.
-						var v=stage.terrain.project(v0.lerp(v1,k0)+Vector3.UP*44.*k0*(1.-k0))
-						h.draw_circle(v,1.58,Color("ffe5a7"))
-			"冲击","长枪","盾击","短兵":
-				var c=origin.lerp(target,.8*s)
-				for i in 5:
-					var v=c+dir.orthogonal()*(i-2)*7.
-					h.draw_line(v-dir*32.,v,Color(1.,.86,.42,.3+s*.45),2.,true)
 			"雷击":
 				var v=target-Vector2(0,134)
 				for i in range(1,10):
@@ -290,17 +332,16 @@ func effects(h):
 			else:
 				h.draw_circle(v,8.-dy*5.,Color(color,.43*(1.-k)))
 				h.draw_circle(v,4.-dy*3.,glow)
-	h.draw_arc(target,5+radius*sqrt(k),0,TAU,42,Color(color,1.-k),4.*(1.-k)+.3,true)
-	h.draw_circle(target,23*(1.-k),Color(LIGHT,.7*(1.-k)))
-	for i in (36 if collapse else 17):
-		var v=Vector2.from_angle(i*2.4)
-		var a=target+v*(8.+k*(radius-10+i%6*4))+Vector2(0,34*k*k-24*k)
-		if collapse or action in ["火攻","投石"]:
-			h.draw_circle(a,3.+7*k,Color(.18,.16,.14,.4*(1.-k)))
-		if collapse and i%2:h.draw_rect(Rect2(a,Vector2(7,5)),Color(.33,.31,.26,1.-k))
-		else:h.draw_line(a-v*6.,a,Color(color,1.-k),2.6,true)
-	if action in ["冲击","长枪","盾击","短兵"]:
-		h.draw_arc(target,24.+k*14,dir.angle()-1.6,dir.angle()+1.6,20,Color(LIGHT,1.-k),5.,true)
+	if not physical:
+		h.draw_arc(target,5+radius*sqrt(k),0,TAU,42,Color(color,1.-k),4.*(1.-k)+.3,true)
+		h.draw_circle(target,23*(1.-k),Color(LIGHT,.7*(1.-k)))
+		for i in (36 if collapse else 17):
+			var v=Vector2.from_angle(i*2.4)
+			var a=target+v*(8.+k*(radius-10+i%6*4))+Vector2(0,34*k*k-24*k)
+			if collapse or action in ["火攻","投石"]:
+				h.draw_circle(a,3.+7*k,Color(.18,.16,.14,.4*(1.-k)))
+			if collapse and i%2:h.draw_rect(Rect2(a,Vector2(7,5)),Color(.33,.31,.26,1.-k))
+			else:h.draw_line(a-v*6.,a,Color(color,1.-k),2.6,true)
 	if wall and wall!=board.forts[cell]:
 		number(h,target,"城破" if collapse else "-"+str(wall-board.forts[cell]),k,GOLD)
 	for id in 14:

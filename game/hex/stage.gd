@@ -189,7 +189,7 @@ func setup(board):
 	arrow.bar(Vector3.BACK*-.92,Vector3.BACK*.51,.047,"f5ce75")
 	arrow.bar(Vector3.BACK*.5,Vector3.BACK*.86,.13,"fff1dc",.001)
 	var shaft=arrow.mesh()
-	for i in 7:shots.append(terrain.add_mesh(rock.mesh() if i==0 else shaft,Vector3.ZERO))
+	for i in 10:shots.append(terrain.add_mesh(rock.mesh() if i==0 else shaft,Vector3.ZERO))
 	var block=Country.Form.new()
 	block.block(Vector3.ZERO,Vector3(.57,.34,.41),"94806c")
 	var brick=block.mesh()
@@ -225,6 +225,8 @@ func update_units(scene):
 		var facing=1. if u.s==b.army.attacker else -1.
 		var angle=1.11*facing
 		var hit=0.
+		var recoil=0.
+		var rush=playing and scene.action=="冲击"
 		if walking:
 			var f=scene.travel()*(scene.cells.size()-1)
 			var j=mini(floori(f),scene.cells.size()-2)
@@ -236,10 +238,27 @@ func update_units(scene):
 		elif playing:
 			var end=terrain.place(scene.cell)
 			angle=atan2(end.x-pos.x,end.z-pos.z)
-			hit=smoothstep(.04,scene.impact,step)*(1.-smoothstep(scene.impact,.87,step))
-			if scene.action in ["冲击","长枪","盾击","短兵"]:pos=pos.lerp(end,.64*hit)
-		elif attack and scene.cell==u.p and step>scene.impact:
-			pos.x+=.34*sin(step*64.)*(1.-step)
+			var wind=smoothstep(0.,.16,step)*(1.-smoothstep(.16,.33,step))
+			var recover=1.-smoothstep(scene.impact+.055,.94,step)
+			var strike=smoothstep(scene.impact-.15,scene.impact,step)*recover
+			hit=strike-.28*wind
+			if scene.action in ["冲击","长枪","盾击","短兵"]:
+				var depth={"冲击":.61,"长枪":.37,"盾击":.46,"短兵":.49}[scene.action]
+				var drive=pow(clampf((step-.1)/(scene.impact-.1),0.,1.),1.65) if rush else smoothstep(.16,scene.impact,step)
+				pos=pos.lerp(end,depth*drive*recover-.048*wind)
+				pos.y=maxf(pos.y,terrain.level(pos.x,pos.z))
+			elif scene.action=="投石":
+				hit=(smoothstep(.07,.18,step)-.16*wind)*(1.-smoothstep(.23,.72,step))
+			elif scene.action=="射箭":
+				hit=.62*smoothstep(0.,.12,step)*(1.-smoothstep(.18,.32,step))
+			angle=lerp_angle(angle,1.11*facing,smoothstep(.75,1.,step))
+		elif attack and scene.cell==u.p and step>=scene.impact:
+			var elapsed=step-scene.impact
+			var force={"冲击":.86,"投石":.7,"盾击":.58,"长枪":.43,"短兵":.39,"射箭":.21}.get(scene.action,.19)
+			recoil=force*smoothstep(0.,.06,elapsed)*(1.-smoothstep(.065,.31,elapsed))
+			var away=pos-terrain.place(scene.before[scene.actor].p)
+			away.y=0.
+			pos+=away.normalized()*recoil*(.26 if garrison else 1.)
 		if garrison:pos+=Vector3(-1.35,1.96,2.81) if u.p==b.city else Vector3(0,1.42,.84)
 		var stacked=u.k==7 and (garrison or b.occupant(u.p)!=-1) and not playing
 		if stacked:pos+=Vector3(1.38,0,-1.52)
@@ -267,43 +286,73 @@ func update_units(scene):
 		root.scale=Vector3.ONE*size_factor
 		if u.k==7:
 			nodes[1].animate(scene.clock,walking or hit>.15)
-			nodes[1].rotation.x=-.19*hit
+			nodes[1].rotation.x=-.19*hit+.18*recoil
 			continue
 		if engines.has(id):engines[id].rotation.x=1.22*hit
 		var horse=u.k in [4,5]
 		var envelope=sin(PI*clampf(scene.travel()*5.,0.,.5)) if walking else 0.
 		if walking:envelope*=smoothstep(0.,.13,1.-scene.travel())
+		if rush:envelope=smoothstep(.08,.2,step)*(1.-smoothstep(scene.impact,scene.impact+.08,step))
 		for j in nodes[1].size():
 			var man=nodes[1][j]
 			var stride=sin(scene.age*(21. if horse else 15.)+j*.61)*envelope
 			man[0].position.y=(.65 if horse else 0.)+.094*absf(stride)+.013*sin(scene.clock*3.+id+j)
 			man[0].rotation.z=.055*stride
-			man[2].rotation.x=hit*.96-.29*stride
+			man[0].rotation.x=.17*hit-.24*recoil
+			man[2].rotation.x=hit*(.37 if u.k==2 else .96)-.29*stride
+			man[2].rotation.y=hit*(-.63 if u.k==0 else .0)
+			man[2].position.z=uniforms[(0 if u.k==6 else u.k)+10*u.s][4].z+(.54 if u.k==2 else .13)*hit
 			for i in man[1].size():
 				man[1][i].rotation.x=(1. if i%2 else -1.)*(1. if i<2 else -1.)*.62*stride
 		if flags.has(id):flags[id].rotation.y=PI*.5+.15*sin(scene.clock*3.+id)
 	for node in shots:node.visible=false
 	for node in debris:node.visible=false
 	if not attack:return
-	var dst=terrain.place(scene.cell)
-	if scene.walls.get(scene.cell,0):dst+=Vector3(-2.51,2,0)
-	else:dst.y+=1.38
-	var src=terrain.place(scene.before[scene.actor].p)+Vector3.UP*(4.4 if scene.action=="投石" else 2.7)
-	if step<scene.impact and scene.action in ["投石","射箭"]:
+	var dst=impact_point(scene)
+	if scene.action in ["投石","射箭"]:
 		var stone=scene.action=="投石"
-		for j in ([0] if stone else [1,2,3,4,5,6]):
-			var q=clampf(step/scene.impact-j*.018,0.,1.)
-			var high=11. if stone else 5.+j*.3
-			var node=shots[j]
+		var count=1 if stone or scene.before[scene.actor].k>=7 else 9
+		for i in count:
+			var q=flight(scene,i)
+			if q<0. or q>=1.:continue
+			var node=shots[0 if stone else i+1]
 			node.visible=true
-			node.position=src.lerp(dst,q)+Vector3.UP*high*4.*q*(1.-q)
-			if not stone:node.position.z+=(j-3.5)*.51
-			var dir=(dst-src+Vector3.UP*high*4.*(1.-2.*q)).normalized()
-			node.look_at(node.position-dir,Vector3.RIGHT if absf(dir.y)>.99 else Vector3.UP)
-	elif step>=scene.impact and scene.walls.get(scene.cell,0):
+			node.position=arc_point(scene,i,q)
+			if stone:node.rotation=Vector3(q*6.,q*3.,0)
+			else:
+				var tip=arc_point(scene,i,q+.01)
+				var axis=Vector3.RIGHT if absf(node.position.direction_to(tip).y)>.98 else Vector3.UP
+				node.look_at(tip,axis,true)
+	if step>=scene.impact and scene.walls.get(scene.cell,0):
 		var k=(step-scene.impact)/(1.-scene.impact)
-		for j in debris.size():
+		var broken=not b.forts[scene.cell]
+		var count=22 if broken else 7 if scene.action=="投石" else 3
+		for j in count:
 			var node=debris[j]
 			node.visible=true
+			node.scale=Vector3.ONE*(1. if broken else .55)*(1.-smoothstep(.65,1.,k))
 			node.position=dst+Vector3(cos(j*2.4),0,sin(j*2.4))*k*(2.+j%5)+Vector3.UP*(k*(6+j%8)-16*k*k)
 			node.rotation=Vector3(k*j,k*6,0)
+
+func impact_point(scene):
+	var dst=terrain.place(scene.cell)
+	var dir=terrain.place(scene.before[scene.actor].p)-dst
+	dir.y=0.
+	var wall=scene.walls.get(scene.cell,0)>0
+	return dst+dir.normalized()*(2.5 if wall else 1.86 if scene.action in ["短兵","冲击","长枪","盾击"] else 0.)+Vector3.UP*(2. if wall else 1.38)
+
+func flight(scene,i):
+	var launch=.18 if scene.action=="投石" else .12+i*.009
+	return (scene.time()-launch)/(scene.impact+i*.009-launch)
+
+func arc_point(scene,i,q):
+	var unit=scene.before[scene.actor]
+	var stone=scene.action=="投石"
+	var src=terrain.place(unit.p)+Vector3.UP*(4.4 if stone else 5. if unit.k==8 else 2.7)
+	var dst=impact_point(scene)
+	var side=Vector3.UP.cross(dst-src).normalized()
+	var height=10. if stone else 3.1+(i%3)*.51
+	if not stone and unit.k<7:
+		src+=side*(i%3-1)*1.44+src.direction_to(dst)*(floori(i/3.)-1)*1.45
+		dst+=side*sin(i*2.4)*1.85+Vector3.UP*.43*cos(i*1.6)
+	return src.lerp(dst,q)+Vector3.UP*height*4.*q*(1.-q)

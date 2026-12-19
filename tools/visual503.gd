@@ -5,6 +5,7 @@ func _initialize():
 
 func frame(g,t):
 	g.rts.scene.age=g.rts.scene.duration*t
+	g.rts.scene.stage.update_units(g.rts.scene)
 	g.hud.queue_redraw()
 	await process_frame
 	await process_frame
@@ -40,7 +41,30 @@ func run():
 		ui.input(e,[])
 		assert(ui.scene.active() and ui.scene.actor==k)
 		if k==6:assert(b.forts[dest]==0)
-		for f in [.25,.55,.88]:await frame(g,f)
+		var view=ui.scene.stage
+		var resolved=[b.army.count.duplicate(),b.forts.duplicate(),b.units.duplicate(true)]
+		await frame(g,.34)
+		var flying=view.shots.filter(func(n):return n.visible)
+		assert(flying.size()==(9 if k==3 else 1 if k==6 else 0))
+		if k==3:assert(flying[0].position.distance_to(flying[8].position)>1.)
+		await frame(g,ui.scene.impact)
+		if k in [0,1,2,4,5]:
+			var advance=view.bodies[k][0].position.distance_to(view.terrain.place(p))
+			assert(advance>2.8 and advance<5.4)
+		await frame(g,ui.scene.impact+.09)
+		assert(view.shots.all(func(n):return not n.visible))
+		if k==6:assert(view.debris.all(func(n):return n.visible))
+		await frame(g,1.)
+		assert(view.debris.all(func(n):return not n.visible))
+		assert(resolved==[b.army.count,b.forts,b.units])
+		if k==6:
+			b.forts[dest]=9999
+			u.done=false
+			var intact=ui.scene.snapshot()
+			assert(b.attack(u,dest))
+			ui.scene.animate(intact)
+			await frame(g,.7)
+			assert(view.forts[dest][0].visible and view.debris.filter(func(n):return n.visible).size()==7)
 	ui.command("野战")
 	var saved=ui.scene.snapshot()
 	assert(ui.b.move(ui.b.units[4],ui.b.at(4,1)))
