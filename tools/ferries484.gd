@@ -59,10 +59,10 @@ func run():
 		assert(g.panel=="渡口" and g.selected_build==i)
 		g.panel=""
 		print("dock ",i," ",s.river.docks[i])
-	for theme in ["classic","pixel","ink","dark"]:
+	for theme in ["classic","hero"]:
 		g.styles.apply(theme,false)
 		await controls.draw(g)
 		var bank=s.river.docks.keys().back()
 		assert(w.active[w.chunk(s.point(bank))].has_node("Landing_"+str(bank)))
-	print("PASS ferries484 all landings, skiffs, click targets and five styles")
+	print("PASS ferries484 all landings, skiffs, click targets and two styles")
 	quit()

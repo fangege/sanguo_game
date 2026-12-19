@@ -47,7 +47,7 @@ func run():
 								placed+=1
 			print(id," ",distance," instances ",n)
 			assert(n>0)
-	assert(seen.size()==15)
+	assert(seen.size()==13)
 	print("staging checks ",checked.size()," ground checks ",placed)
 	var before=Insignia.economy
 	Insignia.economy=true

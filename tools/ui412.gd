@@ -31,5 +31,5 @@ func run():
 		s.encounter.cancel()
 		s.event={}
 		g.difficulty=1
-	print("PASS ui412 five skins, campaign and practice")
+	print("PASS ui412 two skins, campaign and practice")
 	quit()

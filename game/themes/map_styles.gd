@@ -19,14 +19,7 @@ func map_texture(pack):
 			var img=tex.get_image()
 			if img.is_compressed() and img.decompress()!=OK:return tex
 			img.clear_mipmaps()
-			if id==1:img.adjust_bcs(1.04,1.24,.21)
-			elif id==2:img.adjust_bcs(.96,1.5,.65)
-			elif id==4:img.adjust_bcs(1.01,1.18,1.32)
-			else:
-				var size=img.get_size()
-				img.resize(360,203,Image.INTERPOLATE_BILINEAR)
-				img.adjust_bcs(1.,1.36,1.7)
-				img.resize(size.x,size.y,Image.INTERPOLATE_NEAREST)
+			if id==4:img.adjust_bcs(1.01,1.18,1.32)
 			atlas_cache[id]=ImageTexture.create_from_image(img)
 	return atlas_cache[id]
 var surface=ColorRect.new()

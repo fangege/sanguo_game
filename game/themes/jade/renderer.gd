@@ -70,6 +70,7 @@ func forests(w,key,group,far_zone):
 	else:
 		for entry in sites.get(key,[]):
 			var kind=entry[1]
+			if kind>=13:continue
 			if reduced and kind in [7,8,9]:continue
 			if reduced and kind<6 and entry[2]<.85:continue
 			var point=entry[0]

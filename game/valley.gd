@@ -337,6 +337,7 @@ func mount_city(group,c):
 	return true
 func chunk(p):
 	return Vector2i(floori(p.x/CHUNK),floori(p.y/CHUNK))
+var produce=preload("res://game/themes/produce.gd").new()
 func stream():
 	if get_parent().before_map:return
 	var center=chunk(get_parent().smooth)
@@ -350,6 +351,13 @@ func stream():
 		if rev!=sim.revision or span>radius or active[key].get_meta("far")!=(span>2):
 			active[key].free()
 			active.erase(key)
+	if muster.is_empty():
+		for i in sim.cities:
+			var p=sim.point(i)
+			var k=chunk(p)
+			if not muster.has(k):muster[k]=[]
+			muster[k].append(p)
+	if produce.prepare(self) and style_pack.renderer=="jade":renderer.placements.clear()
 	rev=sim.revision
 	for key in zones:
 		var delta=(key-center).abs()
@@ -361,6 +369,7 @@ func stream():
 		towns.add_child(group)
 		for i in zones[key]:
 			if i in sim.cities and not mount_city(group,sim.cities[i]):build_city(sim.cities[i],group)
+			if i in sim.cities:produce.attach(self,group,i)
 			if i in landings:
 				var landing=landings[i]
 				var pier=MeshInstance3D.new()
@@ -373,6 +382,7 @@ func stream():
 		forests(key,group,span>2)
 func staging_area(b):
 	# A formation deployed at a city stands nine units to either side.
+	if produce.reserved(self,b):return true
 	var tile=chunk(b)
 	if tile in approaches:
 		var loc=project_map(b)

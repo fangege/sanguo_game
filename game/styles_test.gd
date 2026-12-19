@@ -9,12 +9,13 @@ func check(g):
 	var army=s.armies[0].pos
 	var funds=s.economy.funds.duplicate()
 	var styles=g.styles
-	var custom=styles.themes.ink.duplicate(true)
+	styles.apply("classic",false)
+	var custom=styles.themes.hero.duplicate(true)
 	styles.overrides(custom,{"block":35,"mode":0,"sun":"dd1188","fog":12,"panel":["invalid"]})
-	assert(custom.mode==1 and custom.block==8. and custom.sun=="dd1188" and custom.fog==styles.themes.ink.fog and custom.panel.size()==2)
+	assert(custom.mode==4 and custom.block==8. and custom.sun=="dd1188" and custom.fog==styles.themes.hero.fog and custom.panel.size()==2)
 	var w=g.world
 	var h=g.hud
-	for id in ["ink","dark","pixel","hero","classic"]:
+	for id in ["hero","classic"]:
 		key(g,KEY_F10)
 		await draw(g)
 		assert(styles.current==id and styles.surface.visible==(id!="classic"))
@@ -50,11 +51,11 @@ func check(g):
 	key(g,KEY_F1)
 	await draw(g)
 	click(g,Vector2(604,648))
-	assert(styles.current=="ink")
+	assert(styles.current=="hero")
 	key(g,KEY_ESCAPE)
 	g.panel="选国"
 	await draw(g)
-	click(g,Vector2(1022,751))
+	click(g,Vector2(706,751))
 	assert(styles.current=="hero")
 	key(g,KEY_F6)
 	assert(g.rts and not styles.surface.visible and h.lacquer.pack.mode==0)
@@ -63,7 +64,7 @@ func check(g):
 	g.rts.close()
 	assert(styles.surface.visible and h.lacquer.pack.mode==4)
 	styles.apply("classic",false)
-	print("PASS styles five palettes, streaming, buttons, campaign state and isolated battles")
+	print("PASS styles two palettes, streaming, buttons, campaign state and isolated battles")
 	var m=Arena.new()
 	m.setup(s.encounter.build(s,true))
 	var rider=m.live.filter(func(u):return u.side==1 and u.role==2).front()

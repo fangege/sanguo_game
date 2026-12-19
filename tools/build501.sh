@@ -11,6 +11,8 @@ python3 tools/mods.py
 python3 tools/font.py "${CJK_FONT:-/usr/share/fonts/opentype/noto/NotoSerifCJK-Regular.ttc}"
 python3 tools/ui_font.py "${UI_FONT:-/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc}"
 godot --headless --editor --import
+timeout 160 godot --headless --script tools/produce531.gd 2>&1 | tee build/produce.log
+grep -q "PASS produce531" build/produce.log
 godot --headless --script tools/jade511.gd 2>&1 | tee build/jade.log
 grep -q "PASS Jade" build/jade.log
 if grep -qE "SCRIPT ERROR|ERROR:|FAIL " build/jade.log; then exit 1; fi
@@ -80,16 +82,16 @@ if grep -qE "SCRIPT ERROR|ERROR:|FAIL " build/hero504.log; then exit 1; fi
 timeout 180 godot --headless --script tools/depth521.gd 2>&1 | tee build/depth521.log
 grep -q "PASS depth521" build/depth521.log
 if grep -qE "SCRIPT ERROR|ERROR:|FAIL " build/depth521.log; then exit 1; fi
-godot --headless --export-release Win64 build/SanGuo-M5.2.4.exe
+godot --headless --export-release Win64 build/SanGuo-M5.3.1.exe
 python3 - <<'PY'
 from zipfile import ZipFile, ZIP_DEFLATED
 from pathlib import Path
 import hashlib
-exe=Path("build/SanGuo-M5.2.4.exe")
+exe=Path("build/SanGuo-M5.3.1.exe")
 raw=exe.read_bytes()
 assert raw[:2]==b"MZ" and raw[int.from_bytes(raw[60:64],"little"):][:6]==b"PE\0\0d\x86"
 for item in ("game/themes/jade/sites.bin","game/themes/jade/districts.bin","data/visitors.json","data/menu_hero.bin","data/menu_icons.bin","data/map_styles.json","data/talents.json","data/legions.json","data/cities.json","data/city_rules.json","data/growth.json","data/portraits.json","data/height30.bin","data/world.json","data/campaign.json","data/eras.json","data/atlas.json","data/models.json","data/rules.json"):assert Path(item).read_bytes() in raw
-name=Path("三国乱世-M5.2.4-Windows.zip")
+name=Path("三国乱世-M5.3.1-Windows.zip")
 with ZipFile(name,"w",ZIP_DEFLATED,compresslevel=6) as z:
  import json
  for key,pack in json.loads(Path("data/map_styles.json").read_text()).items():
@@ -127,6 +129,7 @@ with ZipFile(name,"w",ZIP_DEFLATED,compresslevel=6) as z:
  z.write("docs/M5.2.1-立体战场测试.md","M5.2.1-立体战场测试.md")
  z.write("docs/M5.2.2-地表测试.md","M5.2.2-地表测试.md")
  z.write("docs/M5.2.3-行军测试.md","M5.2.3-行军测试.md")
+ z.write("docs/M5.3.1-资源景观测试.md","M5.3.1-资源景观测试.md")
  z.write("docs/M5.2.4-攻击测试.md","M5.2.4-攻击测试.md")
 with ZipFile(name) as z:
  assert z.testzip() is None and z.read(exe.name)==raw
