@@ -79,6 +79,9 @@ for suite in architecture410 perf410 ai411 campaign411 league411 realtime411 per
  grep -q "PASS $suite" "build/$suite.log"
  if grep -qE 'SCRIPT ERROR|ERROR:' "build/$suite.log"; then exit 1; fi
 done
+timeout 90 godot --headless --script tools/command545.gd 2>&1 | tee build/command545.log
+grep -q "PASS command545" build/command545.log
+if grep -qE "SCRIPT ERROR|ERROR:|FAIL " build/command545.log; then exit 1; fi
 timeout 180 godot --headless --script tools/hex501.gd 2>&1 | tee build/hex501.log
 grep -q "HEX PASS" build/hex501.log
 if grep -qE "SCRIPT ERROR|ERROR:|FAIL " build/hex501.log; then exit 1; fi
@@ -94,16 +97,16 @@ if grep -qE "SCRIPT ERROR|ERROR:|FAIL " build/hero504.log; then exit 1; fi
 timeout 180 godot --headless --script tools/depth521.gd 2>&1 | tee build/depth521.log
 grep -q "PASS depth521" build/depth521.log
 if grep -qE "SCRIPT ERROR|ERROR:|FAIL " build/depth521.log; then exit 1; fi
-godot --headless --export-release Win64 build/SanGuo-M5.4.4.exe
+godot --headless --export-release Win64 build/SanGuo-M5.4.5.exe
 python3 - <<'PY'
 from zipfile import ZipFile, ZIP_DEFLATED
 from pathlib import Path
 import hashlib
-exe=Path("build/SanGuo-M5.4.4.exe")
+exe=Path("build/SanGuo-M5.4.5.exe")
 raw=exe.read_bytes()
 assert raw[:2]==b"MZ" and raw[int.from_bytes(raw[60:64],"little"):][:6]==b"PE\0\0d\x86"
 for item in ("game/themes/jade/sites.bin","game/themes/jade/districts.bin","data/visitors.json","data/menu_hero.bin","data/menu_icons.bin","data/map_styles.json","data/talents.json","data/legions.json","data/cities.json","data/city_rules.json","data/growth.json","data/portraits.json","data/height30.bin","data/world.json","data/campaign.json","data/eras.json","data/atlas.json","data/models.json","data/rules.json"):assert Path(item).read_bytes() in raw
-name=Path("三国乱世-M5.4.4-Windows.zip")
+name=Path("三国乱世-M5.4.5-Windows.zip")
 with ZipFile(name,"w",ZIP_DEFLATED,compresslevel=6) as z:
  import json
  for key,pack in json.loads(Path("data/map_styles.json").read_text()).items():
@@ -139,7 +142,7 @@ with ZipFile(name,"w",ZIP_DEFLATED,compresslevel=6) as z:
  z.write("docs/M5.2.1-立体战场测试.md","M5.2.1-立体战场测试.md")
  z.write("docs/M5.2.2-地表测试.md","M5.2.2-地表测试.md")
  z.write("docs/M5.2.3-行军测试.md","M5.2.3-行军测试.md")
- z.write("docs/M5.4.4-旗号外交测试.md","M5.4.4-旗号外交测试.md")
+ z.write("docs/M5.4.5-统兵测试.md","M5.4.5-统兵测试.md")
  z.write("docs/M5.3.1-资源景观测试.md","M5.3.1-资源景观测试.md")
  z.write("docs/M5.2.4-攻击测试.md","M5.2.4-攻击测试.md")
 with ZipFile(name) as z:

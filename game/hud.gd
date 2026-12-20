@@ -524,9 +524,9 @@ func city():
 	var l=ec.ledger(s,c)
 	var forecast=ec.forecast(s,c)
 	var d=s.corps.db.cities[c.id]
-	var lines=["太守 %s  +%.1f%%"%[c.gov,l.pol*.1] if c.gov else "无太守 · 自然发展","人口 %d  +%d"%[c.pop,forecast.growth],"净金 %+d   净粮 %+d"%[l.gold,l.food],"城防 %d/%d  驻军 %d"%[c.wall,l.z.wall,c.guard],"特产等级（最高五星）","战马 %d   铁矿 %d   木材 %d"%[d.horses,d.iron,d.wood],forecast.reason if forecast.reason else "各兵种每轮 +%d"%forecast.rate]
+	var lines=["太守 %s  +%.1f%%"%[c.gov,l.bonus*100.] if c.gov else "无太守 · 自然发展","人口 %d  +%d"%[c.pop,forecast.growth],"净金 %+d   净粮 %+d"%[l.gold,l.food],"城防 %d/%d  驻军 %d"%[c.wall,l.z.wall,c.guard],"特产等级（最高五星）","战马 %d   铁矿 %d   木材 %d"%[d.horses,d.iron,d.wood],forecast.reason if forecast.reason else "各兵种每轮 +%d"%forecast.rate]
 	for i in lines.size():center(279,208+i*30,lines[i],15,gold if i in [0,5,6] else white)
-	explain(Rect2(178,202,202,90),"政治每点增加 0.1%% 产出、0.2%% 人口增长与补兵。产金%d 贪污−%d 支出%d，产粮%d 贪污−%d 消耗%d"%[l.coin+l.coin_loss,l.coin_loss,l.coin-l.gold,l.crop+l.crop_loss,l.crop_loss,l.crop-l.food])
+	explain(Rect2(178,202,202,90),"太守智力提高金粮、人口增长与补兵，100 智力加成 50%%。产金%d 贪污−%d 支出%d，产粮%d 贪污−%d 消耗%d"%[l.coin+l.coin_loss,l.coin_loss,l.coin-l.gold,l.crop+l.crop_loss,l.crop_loss,l.crop-l.food])
 	explain(Rect2(178,326,202,94),"特产只影响上限。战马对应轻骑，铁矿对应盾兵，重骑取两者较低值，木材对应投石兵")
 	var front=ec.line(s,c)
 	var status="Lv.%d %s  首阵 %d  预备 %d"%[c.level,s.war.LABEL[s.war.tier(c)],front.men,c.guard-front.men]
@@ -1170,7 +1170,7 @@ func march_info(full=false):
 		elif a.port<0 and p!=a.p and s.legal(p):
 			route=s.ferry(a.p,p) if a.p in s.cities and p in s.destinations(a.p) and s.cities[a.p].side==s.player else march.hover(s,a,p)
 			probe=true
-	var caption="移动力 %d    ·    V %s范围"%[march.points(s,a),"隐藏" if show_range else "显示"]
+	var caption="速度 %d   移动力 %d    ·    V %s范围"%[s.march_score(a),march.points(s,a),"隐藏" if show_range else "显示"]
 	if route:
 		var direct=probe and a.p in s.cities and route.back() in s.destinations(a.p) and s.cities[a.p].side==s.player
 		var ship=direct or s.river.water.has_point(route.front())
@@ -1440,7 +1440,7 @@ func career():
 		if i==u.kit:draw_rect(Rect2(999,y+5,3,36),amber)
 	text(1000,550,"本回合不可更换" if locked else "每回合可换一次，仅选一件",16,muted)
 	text(1000,591,"、".join(sys.PLANS.slice(0,1+sys.rank(s,[n]))),15,amber)
-	text(1000,621,"太守加成  +%.1f%%"%(minf(u.politics,100)*.2),16,amber)
+	text(1000,621,"太守加成  +%.1f%%"%(s.economy.governor_bonus(u.wit)*100.),16,amber)
 
 func prisoner_panel():
 	var hosts=s.prisoners()

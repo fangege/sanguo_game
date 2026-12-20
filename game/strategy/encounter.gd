@@ -13,7 +13,7 @@ func cancel():
 
 func officer(s,n,practice=false):
 	var h=s.heroes.get(n,{})
-	return {war=h.get("war",76),wit=h.get("wit",85),energy=h.get("energy",100),
+	return {command_types=s.corps.command_types(s,n),war=h.get("war",76),wit=h.get("wit",85),energy=h.get("energy",100),
 		level=8 if practice else h.get("level",1),xp=0 if practice else h.get("xp",0),
 		talent_seed=randi() if practice else h.get("talent_seed",n.hash()),
 		skill=s.growth.profile(n).skill,elite=n in s.economy.rules.renowned}

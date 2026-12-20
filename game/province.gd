@@ -69,7 +69,7 @@ func best_officer(s,c):
 	var best=""
 	for n in c.pool:
 		if s.heroes[n].injury>0 or s.heroes[n].status in ["被俘","流亡","阵亡"]:continue
-		if not best or s.heroes[n].politics>s.heroes[best].politics:best=n
+		if not best or s.heroes[n].wit>s.heroes[best].wit:best=n
 	return best
 
 func appoint(s,c):

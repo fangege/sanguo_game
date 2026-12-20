@@ -72,6 +72,8 @@ func _init(req):
 				var magic=data.wit>data.war
 				units[id].tactic=["火攻","雷击","水击","离间","瘟疫","回血"][title.hash()%6] if magic else ""
 				units[id].tactic={"诸葛亮":"火攻","郭嘉":"离间","华佗":"回血","周瑜":"水击","司马懿":"雷击","贾诩":"瘟疫"}.get(title,units[id].tactic)
+				units[id].types=data.get("command_types",[])
+				units[id].war=clampi(data.war,0,100)
 				units[id].aura=clampi(roundi(maxf(data.wit,data.war)/10.),4,12)
 				n+=1
 	if city!=VOID:spawn(14,1-phase,city,8,"城防")
@@ -235,6 +237,14 @@ func aura(u):
 		if v.k==7 and v.s==u.s and dist(u.p,v.p)<=2:a=maxi(a,v.aura)
 	return a
 
+func leads(hero,troop):
+	return hero.k==7 and troop.k<7 and hero.s==troop.s and troop.k in hero.types
+
+func command_bonus(u):
+	if u.k>=7:return 0
+	var id=occupant(u.p,true)
+	return units[id].war if id>=0 and leads(units[id],u) else 0
+
 func damage(u,v):
 	var base=army.count[u.id]*[.28,.32,.38,.32,.38,.44,.49][u.k] if u.k<7 else (145. if u.k==8 else 45.+u.aura*4.)
 	var factor=Army.ARMOR[v.k]*army.power[u.s]/army.power[v.s]
@@ -245,7 +255,7 @@ func damage(u,v):
 	if u.weak:factor*=.65
 	if u.skill=="雷击":factor*=1.35
 	if u.k in [4,5] and u.moved:factor*=1.2
-	return clampi(roundi(base*factor*(100+aura(u))/(100.+aura(v))),1,army.count[v.id])
+	return clampi(roundi(base*factor*(1.+command_bonus(u)*.01)*(100+aura(u))/(100.+aura(v))),1,army.count[v.id])
 
 func preview(u,p):
 	var kind=target(u,p)
@@ -254,7 +264,7 @@ func preview(u,p):
 	var hit=0
 	var back=0
 	match kind:
-		"破墙":hit=mini(forts[p],ceili(army.count[u.id]*[.15,.15,.2,0.,0.,0.,3.8][u.k]))
+		"破墙":hit=mini(forts[p],ceili(army.count[u.id]*[.15,.15,.2,0.,0.,0.,3.8][u.k]*(1.+command_bonus(u)*.01)))
 		"救治":hit=mini(90,army.initial[id]-army.count[id])
 		"攻击":
 			var v=units[id]

@@ -85,7 +85,10 @@ func draw(h):
 		h.window(g.hero+" · 兵种统军",112)
 		h.portrait(g.hero,216,254,230)
 		h.center(331,507,"总统军  %d"%s.heroes[g.hero].command,23)
+		var types=lib.command_types(s,g.hero)
+		h.center(331,552,"六角同格领兵  攻击 +%d%%"%clampi(s.heroes[g.hero].war,0,100),17,h.gold)
 		for j in 7:
+			if j in types:h.text(1150,225+j*53,"可领兵",16,h.gold)
 			h.text(535,225+j*53,lib.K[j],19,h.gold)
 			h.gauge(660,235+j*53,364,12,caps[j],10000,h.jade)
 			h.text(1060,225+j*53,str(caps[j]) if caps[j] else "无经验",17)
@@ -115,6 +118,7 @@ func draw(h):
 	if edit:
 		var reason=issue(g)
 		h.text(186,596,"已配 %d / %d   "%[lib.total(mix),s.capacity(g.draft)]+(reason if reason else "应用后仍需确认出征或调配"),16,h.coral if reason else h.gold)
+		if lib.total(mix):h.center(778,646,"行军速度 %d  ·  取队中最慢兵种"%lib.pace(mix),17,h.gold)
 		h.button(189,638,135,"清空")
 		h.button(349,638,178,"一键推荐","推荐",h.jade)
 		h.button(1027,638,205,"应用","应用",h.jade,not reason)

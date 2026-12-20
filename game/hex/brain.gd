@@ -7,12 +7,35 @@ func step(b):
 	for v in b.units.values():
 		if not b.active(v):continue
 		var rank=[4,6,5,7,3,3,8,2,9][v.k]
+		if v.k==7 and not v.moved:rank=10
 		if rank>priority:
 			u=v
 			priority=rank
 	if u==null:
 		b.finish()
 		return
+	# Move an officer onto a compatible formation before it strikes.
+	if u.k==7 and not u.moved:
+		var join=u.p
+		var value=0.
+		var cells=b.reach(u)
+		for ally in b.units.values():
+			if not b.leads(u,ally) or ally.p not in cells:continue
+			var weight=b.army.count[ally.id]*(3. if ally.k==6 and b.spec.siege else 1.)
+			var ready=false
+			for enemy in b.units.values():
+				if enemy.s!=u.s and enemy.k<7 and b.dist(ally.p,enemy.p)<=b.radius(ally):
+					ready=true
+					break
+			if ally.k in [0,1,2,6]:
+				for p in b.forts:
+					if b.protected_site(p,ally.s) and b.dist(ally.p,p)<=b.radius(ally):ready=true
+			if not ready:continue
+			if ally.p==u.p:weight*=1.25
+			if weight>value:
+				value=weight
+				join=ally.p
+		if join!=u.p and b.move(u,join):return
 	var goal=b.city if b.city!=b.VOID and b.phase==b.army.attacker else b.VOID
 	var best=-1
 	var aim=b.VOID
@@ -35,7 +58,8 @@ func step(b):
 	if best>=0:
 		b.attack(u,aim)
 		return
-	if u.moved or u.k==8:
+	var troop=b.occupant(u.p) if u.k==7 else -1
+	if u.moved or u.k==8 or (troop>=0 and b.command_bonus(b.units[troop])>0):
 		b.hold(u,true)
 		return
 	var home=b.city!=b.VOID and b.phase!=b.army.attacker

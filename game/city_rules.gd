@@ -86,8 +86,9 @@ func raw_ledger(s,c):
 	var z=limits(c)
 	var stage=siege(s,c)
 	var pol=politics(s,c)
+	var bonus=governor_bonus(s.heroes[c.gov].wit) if governed(s,c) else 0.
 	var ratio=clampf(float(c.pop)/z.pop,0.,1.)
-	var factor=(lerpf(.7,1.,ratio/.68) if ratio<.68 else lerpf(1.,1.1,(ratio-.68)/.32))*(1.+pol*.001)
+	var factor=(lerpf(.7,1.,ratio/.68) if ratio<.68 else lerpf(1.,1.1,(ratio-.68)/.32))*(1.+bonus)
 	var gross=roundi(z.coin*factor)
 	var harvest=roundi(z.crop*factor)
 	var coin=roundi(gross*[1.,.7,.2][stage])
@@ -108,7 +109,7 @@ func raw_ledger(s,c):
 		if base and base.p==c.p:
 			field+=wage(a.men,a.get("mix",[]),rate(s,a))
 			salary+=a.names.size()*int(scale.salary)
-	return {z=z,stage=stage,coin=coin,crop=crop,mouths=mouths,army=army+posted_food,posted_food=posted_food,pay=pay,salary=salary,field=field,gold=coin-pay-salary-field,food=crop-mouths-army-posted_food,pol=pol}
+	return {z=z,stage=stage,coin=coin,crop=crop,mouths=mouths,army=army+posted_food,posted_food=posted_food,pay=pay,salary=salary,field=field,gold=coin-pay-salary-field,food=crop-mouths-army-posted_food,pol=pol,bonus=bonus}
 # Per-turn gross city output. Each row sets the rate on the excess only.
 # Rates are in tenths of a percent, including fractional food rates.
 const GOLD_BANDS=[[0,0],[2000,100],[5000,200],[10000,350],[20000,500],[30000,650]]
@@ -174,11 +175,14 @@ func free_beds(c):
 func governed(s,c):
 	return c.gov in c.pool and s.heroes.has(c.gov) and not s.heroes[c.gov].injury and s.heroes[c.gov].status not in ["阵亡","被俘","流亡"]
 
+func governor_bonus(wit):
+	return .5*pow(clampf(wit,0.,100.)*.01,2.)
+
 func politics(s,c):
 	return clampi(s.heroes[c.gov].politics,0,100) if governed(s,c) else 0
 
 func outlook(s,c,l):
-	var rate=1.+l.pol*.002
+	var rate=1.+l.bonus
 	var growth=mini(maxi(0,l.z.pop-c.pop),ceili(l.z.pop*.001*rate))
 	if modern:
 		var fraction=float(c.pop)/l.z.pop

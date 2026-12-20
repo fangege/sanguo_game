@@ -356,12 +356,13 @@ func arrive(a):
 		a.queue=rest
 	elif a.mode!="跟随":stop(a)
 func sailing(a):return 2.0*speed(a)
+func march_score(a):
+	if a.has("mix"):return corps.pace(corps.sync(a))
+	return 100 if a.kind in ["骑兵","轻骑兵"] else 90 if a.kind=="重骑兵" else 40 if a.kind in ["投石兵","炮兵"] else 60
+
 func speed(a):
 	var h1=heroes[a.names[0]]
-	var march=11.0 if a.kind=="骑兵" else 7.2 if a.kind=="重步兵" else 8.8
-	if a.has("mix"):
-		var v=corps.sync(a)
-		march=7.2 if v[6]*5>a.men else 11. if (v[4]+v[5])*2>a.men else 8.8
+	var march=8.8*march_score(a)/60.
 	return march*(0.65+h1.energy*.0035)*(0.75+a.morale*.0025)
 # Movement is charged to each commander so regrouping cannot refresh points.
 func allowance():

@@ -26,9 +26,33 @@ func limits(c):
 	var horse=int(c.pop*SHARE[int(d.horses)]/1000)
 	var wood=int(c.pop*SHARE[int(d.wood)]/1000)
 	return [ordinary,iron,ordinary,ordinary,horse,mini(horse,iron),wood]
-func rating(s,n):
+const PACE=[60,60,60,60,100,90,40]
+func pace(mix):
+	var slow=101
+	for i in 7:
+		if mix[i]>0:slow=mini(slow,PACE[i])
+	return slow if slow<=100 else 60
+
+func aptitude(s,n):
 	var generic={"统御":[100,60,65,50,45,25,15],"骁勇":[100,50,60,35,75,55,0],"筹谋":[100,40,55,75,25,10,40],"治政":[100,45,50,60,20,10,25]}
-	var z=db.officers.get(n,generic[s.growth.profile(n).skill]).duplicate()
+	return db.officers.get(n,generic[s.growth.profile(n).skill]).duplicate()
+
+func command_types(s,n):
+	var scores=aptitude(s,n)
+	var lead=s.heroes[n].lead if n in s.heroes else s.growth.profile(n).base[1]
+	var kinds=[]
+	for i in 7:
+		if scores[i]>0:kinds.append(i)
+	kinds.sort_custom(func(a,b):return scores[a]>scores[b] or (scores[a]==scores[b] and a<b))
+	var limit=1
+	for threshold in [50,70,80,85,90,95]:
+		if lead>=threshold:limit+=1
+	kinds.resize(mini(kinds.size(),limit))
+	kinds.sort()
+	return kinds
+
+func rating(s,n):
+	var z=aptitude(s,n)
 	for j in 7:z[j]=floori(s.heroes[n].command*z[j]*.01)
 	return z
 func cap(s,names):

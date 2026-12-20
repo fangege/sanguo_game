@@ -264,6 +264,13 @@ func unit_card(h,u):
 	if u.k==6:detail="移动后不能投石"
 	if u.k==7:detail="邻格用刀 · 两格射箭 · 骑行"
 	if u.skill:detail={"回血":"恢复友军，最多 90 人","离间":"目标下次行动攻击减弱","雷击":"远程单体打击"}.get(u.skill,"波及相邻敌军，最多各 25 人")
+	if u.k<7 and b.occupant(u.p,true)>=0:
+		var leader=b.units[b.occupant(u.p,true)]
+		detail=leader.title+("  领兵攻击 +%d%%"%leader.war if b.leads(leader,u) else "  兵种不匹配，仅有激励")
+	if u.k==7 and not u.skill:
+		var names=[]
+		for k in u.types:names.append(["民","盾","枪","弓","轻","重","投"][k])
+		detail="同格攻 +%d%%  ·  "%u.war+" ".join(names)
 	if u.k==8:detail="城防独立射击，破墙后停用"
 	h.text(1172,385,detail,14,h.mist)
 
@@ -339,6 +346,8 @@ func draw(h):
 			if u.skill=="回血":why="请选择受伤的友军"
 			elif b.protected_site(hover,u.s):why="城防未破，无法攻击驻军"
 			h.text(1164,456,why,16,h.amber)
+		elif ok and hover in area and u.k==7 and id>=0:
+			h.text(1164,456,"领兵攻击 +%d%%"%u.war if b.leads(u,b.units[id]) else "兵种不匹配，仅有激励",16,h.amber)
 		elif ok and hover in area:h.text(1164,456,"移动消耗 %d"%area[hover]+("  到达即停" if b.stopped(u,hover) else ""),16,h.white)
 	h.button(1158,504,254,"下一队    Tab","下一队",h.pale,ready())
 	h.button(1158,551,122,"待命","待命",h.pale,ok)
