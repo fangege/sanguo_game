@@ -17,6 +17,7 @@ var last_day=-1
 var news_until=0.
 var stamp=[]
 var net=[0,0]
+var fiscal=[]
 
 func reset():
 	opened=""
@@ -29,16 +30,29 @@ func reset():
 func flow(s):
 	var key=[s.revision,s.state.day,s.player,s.economy.funds[s.player],s.economy.grain[s.player]]
 	for c in s.cities.values():
-		if c.side==s.player:key.append([c.p,c.pool.size(),c.gov,c.guard,c.pop,s.economy.politics(s,c)])
+		if c.side==s.player:key.append([c.p,c.level,c.pool.size(),c.gov,c.guard,c.pop,s.economy.politics(s,c)])
 	for a in s.armies.values():key.append([a.id,a.p,a.men,a.camp,a.port,a.retreat,a.get("block",-1),s.stationed(a)])
 	if key==stamp:return
 	stamp=key
 	net=[0,0]
-	for c in s.cities.values():
-		if c.side!=s.player:continue
-		var row=s.economy.ledger(s,c)
+	var receipts=[0,0]
+	var losses=[0,0]
+	var towns=0
+	var books=s.economy.accounts(s,s.player)
+	for p in books:
+		var row=books[p]
+		if s.cities[p].type=="city":towns+=1
 		net[0]+=row.gold
 		net[1]+=row.food
+		receipts[0]+=row.coin
+		receipts[1]+=row.crop
+		losses[0]+=row.coin_loss
+		losses[1]+=row.crop_loss
+	fiscal=[]
+	for j in 2:
+		var raw=receipts[j]+losses[j]
+		var rate=100.*losses[j]/maxi(1,raw)
+		fiscal.append("%d城 · %s%d  贪污−%d（%.1f%%）  实收%d"%[towns,"产粮" if j else "税收",raw,losses[j],rate,receipts[j]])
 
 func top(h):
 	var s=h.s
@@ -61,11 +75,14 @@ func top(h):
 		h.text(x+34,7,treasury[j],17,h.white,97)
 		var urgent=j==0 and net[j]<0 and treasury[j]<=-net[j]*3
 		h.text(x+34,31,("%+d"%net[j])+(" 告急" if urgent else ""),14,h.coral if net[j]<0 else Color("94dba5"))
-		var help="各城净粮不含野外携粮。供养建议已扣野外消耗，增兵按现有兵种比例驻城估算，每千兵配一将" if j else "各城预计净金，含军饷和俸禄"
-		if j==0 and Rect2(x,4,131,54).has_point(h.g.mouse):
-			help=s.recruits.describe(s)
-			var wages=s.economy.payroll(s,s.player)
-			if wages.days:help=s.economy.payroll_summary(wages)+"   ·   净金 %+d"%net[0]
+		var help=fiscal[j]
+		if Rect2(x,4,131,54).has_point(h.g.mouse):
+			if j:
+				help+="  净粮%+d（不含野外携粮）\n金粮分别按产出从高到低排名，前三城免扣，粮损率为同档金损率的一半。关隘和港口免扣。"%net[1]
+			else:
+				help+="\n"+s.recruits.describe(s)
+				var wages=s.economy.payroll(s,s.player)
+				if wages.days:help+="\n"+s.economy.payroll_summary(wages)
 		h.explain(Rect2(x,4,131,54),help)
 	art.icon(h,4,831,15,31)
 	h.text(866,19,"%d/%d"%[s.total(s.player),s.cities.size()],16)

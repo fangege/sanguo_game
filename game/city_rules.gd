@@ -82,7 +82,7 @@ func siege(s,c):
 		if a.p in s.links[c.p] or a.p==c.p:force+=a.men
 	var minimum=maxi(1000,maxi(ceili(limits(c).guard*.25),ceili(c.guard*.6)))
 	return 2 if force>=minimum*2 else 1 if force>=minimum else 0
-func ledger(s,c):
+func raw_ledger(s,c):
 	var z=limits(c)
 	var stage=siege(s,c)
 	var pol=politics(s,c)
@@ -109,6 +109,48 @@ func ledger(s,c):
 			field+=wage(a.men,a.get("mix",[]),rate(s,a))
 			salary+=a.names.size()*int(scale.salary)
 	return {z=z,stage=stage,coin=coin,crop=crop,mouths=mouths,army=army+posted_food,posted_food=posted_food,pay=pay,salary=salary,field=field,gold=coin-pay-salary-field,food=crop-mouths-army-posted_food,pol=pol}
+# Only cities enter the two ranked lists. Equal yields use the stable map cell.
+const BRACKETS=[3,6,10,15,20,30,40,50]
+func loss_rate(rank):
+	for i in BRACKETS.size():
+		if rank<=BRACKETS[i]:return i*10
+	return 80
+
+func deduct(books,plots,resource,net,loss,divisor):
+	var rows=[]
+	for p in plots:rows.append([-books[p][resource],p])
+	rows.sort()
+	for i in rows.size():
+		var l=books[rows[i][1]]
+		# Floor each loss. At fixed rank receipts never decrease, and a new
+		# positive slot always contributes at least one, even after rounding.
+		var amount=int(-rows[i][0]*loss_rate(i+1)/divisor)
+		l[loss]=amount
+		l[resource]-=amount
+		l[net]-=amount
+
+func accounts(s,side=null,replacement=null):
+	var books={}
+	var groups={}
+	for town in s.cities.values():
+		var c=replacement if replacement!=null and replacement.p==town.p else town
+		if side!=null and c.side!=side:continue
+		var l=raw_ledger(s,c)
+		l.coin_loss=0
+		l.crop_loss=0
+		books[c.p]=l
+		if c.type=="city":
+			if not groups.has(c.side):groups[c.side]=[]
+			groups[c.side].append(c.p)
+	for plots in groups.values():
+		if plots.size()<=3:continue
+		deduct(books,plots,"coin","gold","coin_loss",100)
+		deduct(books,plots,"crop","food","crop_loss",200)
+	return books
+
+func ledger(s,c):
+	return accounts(s,c.side,c)[c.p]
+
 func income(s,c):
 	var l=ledger(s,c)
 	return [l.gold,l.food]
@@ -142,12 +184,13 @@ func outlook(s,c,l):
 	return {growth=0 if l.stage or l.get("shortage",false) else growth,rate=refill,additions=additions,men=corps.total(additions),reason=reason}
 
 func forecast(s,c):
-	var l=ledger(s,c)
+	var books=accounts(s,c.side,c)
+	var l=books[c.p]
 	var money=funds[c.side]
 	var food=grain[c.side]
 	for other in s.cities.values():
 		if other.side!=c.side:continue
-		var b=l if other.p==c.p else ledger(s,other)
+		var b=books[other.p]
 		money+=b.gold
 		food+=b.food
 	l.unpaid=money<0
@@ -194,12 +237,11 @@ func settle_payroll(s,balance):
 
 # Resolve national balances before applying growth or shortages.
 func close_books(s):
-	var books={}
+	var books=accounts(s)
 	var balance=funds.duplicate()
 	var supplies=grain.duplicate()
 	for c in s.cities.values():
-		var l=ledger(s,c)
-		books[c.p]=l
+		var l=books[c.p]
 		balance[c.side]+=l.gold
 		supplies[c.side]+=l.food
 	for side in supplies:grain[side]=maxi(0,supplies[side])

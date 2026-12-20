@@ -346,7 +346,9 @@ func run(g):
 			g.distance=z
 			g.zoom=z
 			await draw(g)
-			var nodes=g.world.landmarks[s.cfg.starts[side].capital]
+			var capital=s.cfg.starts[side].capital
+			var nodes=g.world.landmarks.get(capital,g.world.local_lod.get(capital))
+			assert(nodes!=null)
 			assert(nodes[1].visible==(z==25) and nodes[2].visible==(z==90))
 		key(g,KEY_B)
 		assert(g.panel=="全国城池")

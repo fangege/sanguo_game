@@ -133,11 +133,12 @@ func dismiss(s,c,n):
 	s.revision+=1
 	return true
 
-func balance(s,side):
-	var b={gross=0,salary=0,field=0,food=0,crop=0,men=0,mix=s.corps.ZERO.duplicate(),net=0,count=0}
-	for c in s.cities.values():
-		if c.side!=side:continue
-		var l=s.economy.ledger(s,c)
+func balance(s,side,replacement=null):
+	var b={coin_loss=0,crop_loss=0,guard_pay=0,gross=0,salary=0,field=0,food=0,crop=0,men=0,mix=s.corps.ZERO.duplicate(),net=0,count=0}
+	for l in s.economy.accounts(s,side,replacement).values():
+		b.coin_loss+=l.coin_loss
+		b.crop_loss+=l.crop_loss
+		b.guard_pay+=l.pay
 		b.gross+=l.coin
 		b.salary+=l.salary
 		b.field+=l.field
@@ -224,10 +225,11 @@ func preview(s,c,remove,add,men=0,previous=null,mix=[]):
 	for n in add:
 		if n not in after.pool:after.pool.append(n)
 	e.appoint(s,after)
-	var change=e.ledger(s,after).coin-e.ledger(s,c).coin
+	var current=balance(s,c.side)
+	var change=balance(s,c.side,after).gross-current.gross
 	var location=e.rate(s,previous) if previous else (90 if e.modern else 60)
 	var old=e.wage(previous.men,previous.mix,location) if previous else 0
-	return balance(s,c.side).net+change-e.wage(men,mix,location)+old
+	return current.net+change-e.wage(men,mix,location)+old
 
 func support(e,b):
 	# A simultaneous expansion in 1-officer / 1000-soldier groups at home.

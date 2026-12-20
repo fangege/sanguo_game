@@ -526,7 +526,7 @@ func city():
 	var d=s.corps.db.cities[c.id]
 	var lines=["太守 %s  +%.1f%%"%[c.gov,l.pol*.1] if c.gov else "无太守 · 自然发展","人口 %d  +%d"%[c.pop,forecast.growth],"净金 %+d   净粮 %+d"%[l.gold,l.food],"城防 %d/%d  驻军 %d"%[c.wall,l.z.wall,c.guard],"特产等级（最高五星）","战马 %d   铁矿 %d   木材 %d"%[d.horses,d.iron,d.wood],forecast.reason if forecast.reason else "各兵种每轮 +%d"%forecast.rate]
 	for i in lines.size():center(279,208+i*30,lines[i],15,gold if i in [0,5,6] else white)
-	explain(Rect2(178,202,202,90),"政治每点增加 0.1%% 产出、0.2%% 人口增长与补兵。产金 %d 支出 %d，产粮 %d 消耗 %d"%[l.coin,l.coin-l.gold,l.crop,l.crop-l.food])
+	explain(Rect2(178,202,202,90),"政治每点增加 0.1%% 产出、0.2%% 人口增长与补兵。产金%d 贪污−%d 支出%d，产粮%d 贪污−%d 消耗%d"%[l.coin+l.coin_loss,l.coin_loss,l.coin-l.gold,l.crop+l.crop_loss,l.crop_loss,l.crop-l.food])
 	explain(Rect2(178,326,202,94),"特产只影响上限。战马对应轻骑，铁矿对应盾兵，重骑取两者较低值，木材对应投石兵")
 	var front=ec.line(s,c)
 	var status="Lv.%d %s  首阵 %d  预备 %d"%[c.level,s.war.LABEL[s.war.tier(c)],front.men,c.guard-front.men]
@@ -1318,17 +1318,21 @@ func explain(r,body):
 func paint_hint():
 	hint_box=Rect2()
 	if not hint:return
-	var w=ceilf(font.get_string_size(hint,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x)+30
+	var lines=hint.split("\n")
+	var height=43+24*(lines.size()-1)
+	var w=30.
+	for line in lines:w=maxf(w,ceilf(font.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x)+30)
 	var x=clampf(g.mouse.x+13,8,1432-w)
 	var y=hint_target.end.y+7
 	if y>758 or hint_target.size.y>120 or hint_target.position.y==193:y=hint_target.position.y-51
 	if hint_target.size.x>=850:y=138
 	if y<8:y=clampf(g.mouse.y+23,8,758)
-	hint_box=Rect2(x,y,w,43)
-	skin("tip",x,y+3,w,43,Color(0,0,0,.33))
-	skin("tip",x,y,w,43)
-	draw_rect(Rect2(x+1,y+1,3,41),gold)
-	text(x+15,y+11,hint,16,white)
+	y=minf(y,801-height)
+	hint_box=Rect2(x,y,w,height)
+	skin("tip",x,y+3,w,height,Color(0,0,0,.33))
+	skin("tip",x,y,w,height)
+	draw_rect(Rect2(x+1,y+1,3,height-2),gold)
+	for j in lines.size():text(x+15,y+11+j*24,lines[j],16,white)
 const ATTRS={"统军":"command","等级":"level","武力":"war","统率":"lead","智力":"wit","政治":"politics","魅力":"charm","忠诚":"loyal","健康":"hp","体力":"energy","武将":"name","状态":"status","编队":"slot","原属 / 去向":"place","阵营":"place","驻地 / 身份":"place","所在城池 / 队伍":"place"}
 var sorts={}
 func change_sort(mode,col):
