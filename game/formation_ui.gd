@@ -122,7 +122,7 @@ func draw(h):
 		h.button(189,638,135,"清空")
 		h.button(349,638,178,"一键推荐","推荐",h.jade)
 		h.button(1027,638,205,"应用","应用",h.jade,not reason)
-	else:h.text(191,604,"人口与特产决定上限。各兵种同速补充，达到上限后停补，外地调入的兵员保留。",17,h.mist)
+	else:h.text(191,604,"人口与特产决定上限。城市发展时停补，征兵时加快补充。满额停补，调入兵员保留。",17,h.mist)
 func aids(h):
 	var s=h.s
 	var e=s.event

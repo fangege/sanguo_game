@@ -959,7 +959,7 @@ func ferry(p,dest=-1):
 				via.append(c.p)
 				return via
 	return []
-func travel(selection,p,append=false,mode="行军",target=-1):
+func travel(selection,p,append=false,mode="行军",target=-1,sent=[]):
 	if not selection:
 		msg("请先左键选择我军")
 		return false
@@ -975,10 +975,14 @@ func travel(selection,p,append=false,mode="行军",target=-1):
 			if uid not in armies:continue
 			var origin=armies[uid].p
 			if origin in cities and cities[origin].side==player and p in destinations(origin):
-				return port_action(cities[origin],"启航",selection,p)
+				if not port_action(cities[origin],"启航",selection,p):return false
+				sent.append(selection.front())
+				return true
 	var issued=false
 	for uid in selection.duplicate():
-		if uid in armies and uid!=target and command(armies[uid],p,append,mode,target):issued=true
+		if uid in armies and uid!=target and command(armies[uid],p,append,mode,target):
+			issued=true
+			sent.append(uid)
 	return issued
 func port_action(c,key,selection,dest=-1):
 	if c.type!="port" or c.side!=player:return false

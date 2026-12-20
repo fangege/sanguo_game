@@ -29,7 +29,7 @@ func intent(g,pos,merge=false):
 
 func commit(g,plan,shift=false):
 	if plan.units!=g.selected or not g.selected:return
-	if g.sim.travel(g.selected,plan.p,shift,plan.mode,plan.target):g.follow=true
+	travel(g,plan.p,shift,plan.mode,plan.target)
 
 func station(g,key):
 	for k in g.selected.duplicate():
@@ -68,3 +68,71 @@ func facility(g):
 		_:return
 	g.sim.state["used"+str(a.p)]=g.sim.state.day
 	g.sim.msg(type+"已完成补给")
+
+var pending={}
+
+func travel(g,p,shift=false,mode="行军",target=-1,origin=-1):
+	var s=g.sim
+	var plan={p=p,shift=shift,mode=mode,target=target,origin=origin,units=g.selected.duplicate(),panel=g.panel,missing={},need=0}
+	for uid in plan.units:
+		var a=s.armies.get(uid)
+		if not a or uid==target or a.side!=s.player or a.retreat or a.port>=0 or a.voyage:continue
+		if a.p==p or a.p not in s.cities or s.cities[a.p].side!=s.player or a.pos.distance_to(s.point(a.p))>=.1:continue
+		if origin>=0 and (a.p!=origin or s.points(a)<=0):continue
+		var gap=s.grain_base(a)-a.grain
+		if gap>0:
+			plan.missing[uid]=gap
+			plan.need+=gap
+		if origin>=0:break
+	if plan.need:
+		pending=plan
+		g.panel="出城粮草"
+		g.hud.buttons=[]
+		return
+	send_order(g,plan,false)
+
+func warning_panel(h):
+	h.window("出城 · 随军粮不足")
+	h.center(720,218,"%d 支队伍携粮低于出征标准"%pending.missing.size(),24,h.gold)
+	var i=0
+	for uid in pending.missing:
+		var a=h.s.armies[uid]
+		h.center(720,280+i*42,"%s队      携粮 %d / %d      缺 %d 粮"%[a.names[0],a.grain,h.s.grain_base(a),pending.missing[uid]],19,h.white)
+		i+=1
+		if i==4:break
+	if pending.missing.size()>4:h.center(720,446,"另有 %d 支队伍携粮不足"%(pending.missing.size()-4),16,h.muted)
+	var grain=h.s.economy.grain[h.s.player]
+	var gap=maxi(0,pending.need-grain)
+	h.center(720,480,"全国粮 %d    补齐需 %d 粮"%[grain,pending.need]+("    还缺 %d 粮"%gap if gap else ""),20,h.gold)
+	h.center(720,523,"离城后消耗随军粮，缺粮可能逃兵，连续断粮三回合将解散。",17,h.mist)
+	h.button(330,584,225,"返回","关闭")
+	h.button(608,584,225,"仍然出发","仍然出发",h.pale)
+	h.button(886,584,225,"补足后出发","补足后出发",h.jade,gap==0)
+
+func answer(g,key):
+	if key not in ["关闭","仍然出发","补足后出发"]:return
+	var plan=pending
+	if key=="补足后出发" and plan.need>g.sim.economy.grain[g.sim.player]:return
+	pending={}
+	g.panel=plan.panel
+	g.hud.buttons=[]
+	if key!="关闭" and plan.units==g.selected:send_order(g,plan,key=="补足后出发")
+
+func send_order(g,plan,fill):
+	var s=g.sim
+	var sent=[]
+	if plan.origin>=0:
+		if not s.port_action(s.cities[plan.origin],"启航",g.selected,plan.p):return
+		sent.append(g.selected.front())
+		g.panel=""
+	elif not s.travel(g.selected,plan.p,plan.shift,plan.mode,plan.target,sent):return
+	if fill:
+		for uid in sent:
+			var a=s.armies[uid]
+			if uid not in plan.missing or not (a.path or a.voyage or a.port>=0):continue
+			var food=mini(plan.missing[uid],maxi(0,s.grain_base(a)-a.grain))
+			s.economy.grain[a.side]-=food
+			a.grain+=food
+		s.revision+=1
+	if g.before_map:g.leave_map()
+	g.follow=true

@@ -181,6 +181,12 @@ func governor_bonus(wit):
 func politics(s,c):
 	return clampi(s.heroes[c.gov].politics,0,100) if governed(s,c) else 0
 
+func city_focus(s,c):
+	if not modern or c.type!="city":return ""
+	if c.side==s.player:return c.get("focus","发展")
+	var z=limits(c)
+	return "征兵" if c.pop>=z.pop or c.guard<z.guard*.7 else "发展"
+
 func outlook(s,c,l):
 	var rate=1.+l.bonus
 	var growth=mini(maxi(0,l.z.pop-c.pop),ceili(l.z.pop*.001*rate))
@@ -193,6 +199,14 @@ func outlook(s,c,l):
 	var caps=corps.limits(c)
 	var stock=corps.sync(c)
 	var reason="围城中" if l.stage else "全国缺粮" if l.get("shortage",false) else "欠饷" if l.get("unpaid",false) else ""
+	var focus=city_focus(s,c)
+	if focus=="发展":
+		growth=mini(maxi(0,l.z.pop-c.pop),growth*2)
+		refill=0
+		if not reason:reason="发展中 · 暂停补兵"
+	elif focus=="征兵":
+		growth=0
+		refill*=2
 	if not reason:
 		for i in 7:additions[i]=mini(refill,maxi(0,caps[i]-stock[i]))
 	return {growth=0 if l.stage or l.get("shortage",false) else growth,rate=refill,additions=additions,men=corps.total(additions),reason=reason}

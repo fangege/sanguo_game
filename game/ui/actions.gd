@@ -26,6 +26,7 @@ func decide_prisoner(g, key):
 				if not g.sim.prisoners():g.panel=""
 
 func action(g, key):
+	if g.panel=="出城粮草":g.orders.answer(g,key);return
 	if g.sim.event.has("escape"):
 		if key=="取消突围":g.sim.event.erase("escape")
 		elif key=="确认突围":
@@ -101,6 +102,12 @@ func action(g, key):
 	var c=g.sim.cities.get(g.city_id)
 	if c and c.side==g.sim.player:
 		match key:
+			"切换发展","切换征兵":
+				if g.panel=="城池" and g.sim.economy.city_focus(g.sim,c):
+					c.focus=key.substr(2)
+					g.sim.revision+=1
+					g.sim.msg(c.title+" · "+c.focus+"中")
+				return
 			"守军出击":
 				g.sim.war.sortie(g.sim,c)
 				return
@@ -268,10 +275,8 @@ func action(g, key):
 		"驻扎","停止","入城":
 			g.orders.station(g,key)
 		"造船","启航":
-			if g.sim.port_action(c,key,g.selected,g.sim.destinations(c.p)[g.berth]) and key=="启航":
-				g.leave_map()
-				g.panel=""
-				g.follow=true
+			if key=="造船":g.sim.port_action(c,key,g.selected)
+			else:g.orders.travel(g,g.sim.destinations(c.p)[g.berth],false,"启航",-1,c.p)
 		"换港":g.berth=(g.berth+1)%g.sim.destinations(c.p).size()
 		"任命":
 			if c.side==g.sim.player and g.chosen in c.pool and not g.sim.heroes[g.chosen].injury:c.gov=g.chosen;g.sim.msg(g.chosen+"出任太守")

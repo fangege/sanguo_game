@@ -84,7 +84,7 @@ func _input(g, e):
 				KEY_F9:g.action("读取")
 			return
 		if e.keycode==KEY_ESCAPE:
-			if g.panel in ["征召武将","遣散确认"]:g.action("关闭")
+			if g.panel in ["征召武将","遣散确认","出城粮草"]:g.action("关闭")
 			elif g.panel=="处置俘将" and g.execution:g.execution=""
 			elif g.panel=="解散确认":g.action("取消解散")
 			elif g.panel=="驻城调配":g.transfer.leave(g)
@@ -163,7 +163,7 @@ func _input(g, e):
 		var pos=g.hud.unchart((g.mouse-g.hud.mapbox.position)/g.hud.mapbox.size*g.hud.atlas.size)
 		if e.button_index==MOUSE_BUTTON_LEFT:g.leave_map();g.yaw=0.0;g.focus=pos;g.follow=false
 		elif e.button_index==MOUSE_BUTTON_RIGHT:
-			if g.sim.travel(g.selected,g.sim.nearest(pos),e.shift_pressed):g.leave_map();g.follow=true
+			g.orders.travel(g,g.sim.nearest(pos),e.shift_pressed)
 		return
 	if not g.hidden and not g.before_map and (g.mouse.y<64 or g.mouse.y>655):return
 	if g.before_map and not g.hidden and g.hud.atlas.has_point(g.mouse):
@@ -179,9 +179,7 @@ func _input(g, e):
 			g.labels={}
 			return
 		if e.button_index==MOUSE_BUTTON_RIGHT:
-			if g.sim.travel(g.selected,target,e.shift_pressed,"攻城" if g.sim.hostile(target) else "行军"):
-				g.leave_map()
-				g.follow=true
+			g.orders.travel(g,target,e.shift_pressed,"攻城" if g.sim.hostile(target) else "行军")
 			return
 	if g.before_map and e.button_index not in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:return
 	match e.button_index:

@@ -18,7 +18,8 @@ func _initialize():
 	hero.injury=2
 	var plain=e.raw_ledger(s,c)
 	assert(absi(rich.coin-roundi(plain.coin*1.5))<=1 and absi(rich.crop-roundi(plain.crop*1.5))<=1)
-	assert(e.outlook(s,c,rich).rate==roundi(c.pop*.0005*1.5))
+	c.focus="征兵"
+	assert(e.outlook(s,c,rich).rate==2*roundi(c.pop*.0005*1.5))
 	assert(e.raw_ledger(s,c).bonus==0.)
 	hero.injury=0
 	assert(e.governor_bonus(150)==.5)

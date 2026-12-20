@@ -550,10 +550,17 @@ func city():
 		button(190,508,178,"造船 · %d金"%ec.ship(c),"造船")
 		button(190,556,178,"选中部队启航","启航",jade,not dest.is_empty())
 	else:
-		center(279,438,site.region,17,amber)
-		center(279,473,"人口上限  %d"%z.pop,16)
-		center(279,506,"驻军容量  %d"%z.guard,16)
-		center(279,548,"守军士气  %d"%c.spirit,16)
+		center(279,432,site.region+" · 士气 %d"%c.spirit,15,amber)
+		center(279,462,"人口上限  %d"%z.pop,16)
+		center(279,494,"驻军容量  %d"%z.guard,16)
+		var focus=ec.city_focus(s,c)
+		if focus and own:
+			for i in 2:
+				var label=["发展","征兵"][i]
+				var x0=185+i*97
+				button(x0,532,91,label+"中" if focus==label else label,"切换"+label,jade if focus==label else pale)
+				explain(Rect2(x0,532,91,38),"人口增长翻倍，暂停补兵" if i==0 else "各兵种补充翻倍，人口停止增长")
+		elif focus:center(279,540,focus+"中",16,gold)
 		center(279,579,"驻城休整 · 体力 +12" if g.team_tab else g.chosen if g.chosen else "点选武将任命或设防",15,gold)
 	var stock=s.corps.sync(c)
 	var caps=s.corps.limits(c)
@@ -598,7 +605,7 @@ func dispatch():
 	elif c.guard<100:issue="驻军不足 100 人"
 	elif g.troops<100 or g.troops>limit:issue="请调整兵力"
 	elif s.economy.funds[c.side]<fee:issue="国库金钱不足"
-	elif s.economy.grain[c.side]<food:issue="全国粮食不足"
+	elif s.economy.grain[c.side]<food:issue="出征还缺 %d 粮，请减兵"%(food-s.economy.grain[c.side])
 	button(178,403,202,"分兵调配","分兵",jade,not g.draft.is_empty())
 	text(180,442,"统军合计   %d"%cap,16,muted)
 	troop_bar(189,476,180,g.troops,cap,100,limit)
@@ -772,6 +779,9 @@ func draw_game():
 	if g.layout.mode:
 		g.layout.draw(self)
 		paint_hint()
+		return
+	if g.panel=="出城粮草":
+		g.orders.warning_panel(self)
 		return
 	if g.panel=="外交":
 		g.diplomacy.draw(self)
