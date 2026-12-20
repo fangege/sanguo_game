@@ -105,18 +105,39 @@ func portal(p,width,open):
 	block(p+Vector3.UP*2.35,Vector3(width,.58,2.1),beam)
 	hall(p+Vector3.UP*2.64,width*.57,1.62,1.58,.81)
 
+# Outlines survive the distant mesh: stockade, twin watchtowers, four towers,
+# flanking halls, then the three-storey palace and its outer court.
 func city(level,capital,region):
-	var r=3.65+level*.46+(.55 if capital else 0.)
-	var w=r*.65
-	var d=r*.41
-	var deck=1.5 if capital else 1.17
+	var r=[3.35,4.1,4.95,5.95,7.1][level-1]+(.22 if capital else 0.)
+	var w=r*(.55 if level>=4 else .65)
+	var d=r*.38
+	var deck=.68+.19*level
 	block(Vector3(0,-.41,0),Vector3(2*r,.96,2*r),"968875")
 	for side in [-1,1]:
-		rampart(Vector3(side*r,0,0),2*r,true)
-		rampart(Vector3(side*(r+2.25)*.5,0,r),r-2.25)
-		for z in [-r,r]:tower(Vector3(r*side,0,z),2.87)
-	rampart(Vector3(0,0,-r),2*r)
-	portal(Vector3(0,0,r),4.6,false)
+		if level==1:
+			for j in 13:
+				block(Vector3(side*r,.73,(j-6)*r/6.),Vector3(.34,1.62,.53),beam,.8)
+				block(Vector3((j-6)*r/6.,.73,-r),Vector3(.53,1.62,.34),beam,.8)
+			block(Vector3(side*(r+1.)*.5,.73,r),Vector3(r-1.,1.62,.48),beam)
+			block(Vector3(side,1.1,r),Vector3(.28,2.4,.38),red)
+		else:
+			rampart(Vector3(side*r,0,0),2*r,true)
+			rampart(Vector3(side*(r+2.25)*.5,0,r),r-2.25)
+			tower(Vector3(side*r,0,r),2.55+.13*level)
+			if level>=3:tower(Vector3(side*r,0,-r),2.55+.13*level)
+		if level>=4:
+			for z in [-.22,.22]:
+				hall(Vector3(side*r*.71,.11,z*r),r*.145,r*.215,1.94,.72,2)
+			if level==5:
+				tower(Vector3(side*r,0,0),3.52)
+				hall(Vector3(side*3.56,.12,3.81),1.26,1.04,1.52,.61,2)
+				block(Vector3(side*2.54,1.43,r),Vector3(.34,2.75,2.12),cloth)
+	if level==1:
+		hip(self,Vector3(0,2.25,r),1.65,.82,.62,fine,slate)
+		block(Vector3(0,1.,r),Vector3(2.,2.,.26),"632e20")
+	else:
+		rampart(Vector3(0,0,-r),2*r)
+		portal(Vector3(0,0,r),4.6,false)
 	var p=Vector3(0,0,-d*.61)
 	plinth(p,w*2.08,d*2.08,deck)
 	var steps=9 if fine else 4
@@ -125,19 +146,19 @@ func city(level,capital,region):
 		block(p+Vector3(0,deck*t*.5,d+1.6*(1.-t)),Vector3(w*.91,deck*t,1.7/steps+.15),"b5a48c")
 	for side in [-1,1]:
 		bar(p+Vector3(side*w*.48,.18,d+1.65),p+Vector3(side*w*.48,deck+.19,d),.136,CAP,.136,4)
-		if r>5. and fine:
-			hall(Vector3((r-1.47)*side,.08,r*.33),.81,1.03,1.21,.47,2)
 	var bottom=p+Vector3.UP*deck
-	var tall=2.23 if capital else 1.98
+	var tall=2.38 if level>=4 else 2.04
 	hall(bottom,w,d,tall,d*.47,6 if capital else 4)
-	hall(bottom+Vector3.UP*(tall+.31),w*.83,d*.78,1.48 if capital else 1.26,d*.48,4)
+	if level>=3:hall(bottom+Vector3.UP*(tall+.31),w*.83,d*.78,1.48 if capital else 1.26,d*.48,4)
 	if fine:
 		for side in [-1,1]:
 			for j in 5:
 				var base=bottom+Vector3(side*w*(.56+.09*j),0,d*.91)
 				block(base+Vector3.UP*.26,Vector3(.068,.54,.068),red)
 				if j<4:block(base+Vector3(side*w*.045,.46,0),Vector3(.1*w,.08,.08),red)
-	if region in ["cd","jy","n8"]:
+	if level==5:
+		hall(bottom+Vector3.UP*(tall+2.06),w*.58,d*.54,1.46,1.12,4)
+	if level>=4 and region in ["cd","jy","n8"]:
 		var n={"cd":2,"jy":3,"n8":4}[region]
 		for j in n:
 			hall(Vector3((j-.5*(n-1))*1.81,.12,-r+1.32),.89,.71,1.42,.45,2)

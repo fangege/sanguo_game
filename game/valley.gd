@@ -345,6 +345,18 @@ func stream():
 	if get_parent().before_map:return
 	var center=chunk(get_parent().smooth)
 	var radius=clampi(ceili(get_parent().distance*1.35/CHUNK),2,5)
+	# Population changes can cross a tier without a map revision.
+	for pair in local_lod.values():
+		var pivot=pair[0]
+		if not is_instance_valid(pivot):continue
+		var plot=pivot.get_meta("plot")
+		var c=sim.cities.get(plot)
+		if c==null or c.side!=pivot.get_meta("owner") or c.level!=pivot.get_meta("tier"):
+			var k=chunk(sim.point(plot))
+			if active.has(k):
+				active[k].free()
+				active.erase(k)
+				stream_radius=-1
 	if center==last_zone and radius==stream_radius and rev==sim.revision:return
 	last_zone=center
 	stream_radius=radius
@@ -453,11 +465,50 @@ func catalog_capital(id):
 	for side in sim.cfg.starts:
 		if id==sim.cfg.starts[side].capital:return true
 	return false
+# Screen-facing cloth keeps the full field visible even on east-west passes.
+# Main field is heraldry. The smaller cordon follows the player's colour mode.
+func standard_texture(field,relation,own):
+	var img=Image.create(112,112,false,Image.FORMAT_RGBA8)
+	img.fill(Color.TRANSPARENT)
+	var ink=Color("241a19")
+	var gold=Color("ffd783")
+	img.fill_rect(Rect2i(9,5,8,107),ink)
+	img.fill_rect(Rect2i(11,5,3,107),gold)
+	for y in 11:
+		img.fill_rect(Rect2i(13-mini(y,10-y),y,1+2*mini(y,10-y),1),gold)
+	for x in range(16,111):
+		var t=float(x-16)/95.
+		var top=10+roundi(4.*sin(t*TAU)+5.*t)
+		var bottom=top+64-maxi(0,x-95)
+		var edge=mini(x-16,110-x)
+		for y in range(top,bottom+1):
+			var d=mini(edge,mini(y-top,bottom-y))
+			var cloth=field.darkened(.15*(.5+.5*sin(t*TAU)))
+			img.set_pixel(x,y,ink if d<3 else gold if d<5 else cloth)
+	for y in range(79,98):
+		var length=57-absi(y-88)
+		img.fill_rect(Rect2i(16,y,length,1),ink)
+		if y>=82 and y<=94:img.fill_rect(Rect2i(17,y,length-4,1),relation)
+	if own:
+		for y in range(-13,14):
+			var half=13-absi(y)
+			img.fill_rect(Rect2i(50-half,42+y,2*half+1,1),ink)
+			if half>=3:img.fill_rect(Rect2i(53-half,42+y,2*half-5,1),Color.WHITE)
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
 func standard(parent,c,p):
-	var banner=MeshInstance3D.new()
+	var banner=Sprite3D.new()
 	var flag_key="hero_flag_"+c.side
-	if not architecture.has(flag_key):architecture[flag_key]=renderer.standard(c.side,dye(c.side))
-	banner.mesh=architecture[flag_key]
+	if not architecture.has(flag_key):
+		architecture[flag_key]=standard_texture(Insignia.tint(c.side),Insignia.color(c.side,sim.player),c.side==sim.player)
+	banner.name="Standard"
+	banner.texture=architecture[flag_key]
+	banner.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+	banner.shaded=false
+	banner.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	banner.pixel_size=.048 if c.type=="city" else .038
+	banner.offset=Vector2(43,56)
 	banner.position=p
 	parent.add_child(banner)
 
@@ -490,17 +541,21 @@ func build_city(c,parent):
 	var hero=renderer.detailed
 	var capital=catalog_capital(c.id)
 	var region=c.id if capital else ["north","water","west"][style]
-	var flag_at=Vector3(-3.48,6.12,.68) if c.type=="port" else Vector3(-5.43,6.89,0.) if c.type=="gate" else Vector3(0,8.19 if capital else 6.93+.09*c.level,-.25*(3.65+.46*c.level+(.55 if capital else 0.)))
+	var flag_at=Vector3(-3.48,4.68,.68) if c.type=="port" else Vector3(-5.43,5.42,0.) if c.type=="gate" else Vector3(0,0,-1.)
 	if c.type=="gate":pass_wings(c,pivot)
-	standard(pivot,c,flag_at)
+	pivot.set_meta("plot",c.p)
+	pivot.set_meta("owner",c.side)
+	pivot.set_meta("tier",c.level)
 	for near in [true,false]:
-		var key=[c.type,c.level,c.side,near,capital,region] if hero else [c.type,c.level,style,near]
+		var key=[c.type,c.level,c.side,near,capital,region,style,hero]
 		if not architecture.has(key):
-			architecture[key]=renderer.landmark(c,style,near,capital,region,dye(c.side),int(style_pack.mode))
+			architecture[key]=renderer.landmark(c,style,near,capital,region,Insignia.tint(c.side).to_html(false),int(style_pack.mode))
 		var node=MeshInstance3D.new()
 		node.mesh=architecture[key]
 		pivot.add_child(node)
 		models.append(node)
+	if c.type=="city":flag_at.y=models[1].mesh.get_aabb().end.y-.12
+	standard(pivot,c,flag_at)
 	local_lod[c.id]=models
 	var r=3.45+.53*c.level
 	for j in c.built.size():
@@ -584,7 +639,9 @@ func update(t,eye):
 		if not is_instance_valid(pair[0]):
 			local_lod.erase(id)
 			continue
-		pair[1].visible=eye.distance_to(pair[0].global_position)<72.
+		var distance=eye.distance_to(pair[0].global_position)
+		pair[0].get_node("Standard").pixel_size=clampf(distance*.00055,.042,.113)
+		pair[1].visible=distance<72.
 		pair[2].visible=not pair[1].visible
 	for id in landmarks.keys():
 		var nodes=landmarks[id]
