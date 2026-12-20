@@ -105,63 +105,155 @@ func portal(p,width,open):
 	block(p+Vector3.UP*2.35,Vector3(width,.58,2.1),beam)
 	hall(p+Vector3.UP*2.64,width*.57,1.62,1.58,.81)
 
-# Outlines survive the distant mesh: stockade, twin watchtowers, four towers,
-# flanking halls, then the three-storey palace and its outer court.
+# Secondary buildings deliberately use simpler roofs than the official halls.
+func dwelling(x,z,w,d,h,straw=false,awning=""):
+	var p=Vector3(x,.1,z)
+	var e=p+Vector3.UP*h
+	block(p+Vector3.UP*h*.5,Vector3(w*1.65,h,d*1.58),"ceb084" if straw else "d4be98")
+	block(e,Vector3(w*2.,.12,d*2.),beam)
+	var rise=d*(.92 if straw else .59)
+	var roof="c18a41" if straw else "4e565a" if x+z>0 else slate
+	for s in [-1,1]:
+		var a=e+Vector3(-w,0,s*d)
+		var b=e+Vector3(w,0,s*d)
+		var c=e+Vector3(w*.82,rise,0)
+		var f=e+Vector3(-w*.82,rise,0)
+		if s==1:quad(a,b,c,f,roof)
+		else:quad(b,a,f,c,roof)
+		quad(e+Vector3(s*w,0,-d),e+Vector3(s*w,0,d),e+Vector3(s*w*.82,rise,0),e+Vector3(s*w*.82,rise,0),roof)
+		if fine:
+			block(p+Vector3(s*w*.78,h*.5,d*.81),Vector3(.09,h,.09),beam)
+			block(p+Vector3(s*w*.47,h*.58,d*.8),Vector3(w*.34,.32*h,.06),DARK)
+			if straw:
+				for j in 9:
+					var v=lerpf(-.91,.91,float(j)/8.)
+					bar(e+Vector3(v*w,-.05,s*d),e+Vector3(v*w*.82,rise,0),.044,"e3b65f" if j%2 else "aa733f",.027,3)
+	block(e+Vector3.UP*rise,Vector3(1.75*w,.11,.14),"a87538" if straw else "797a75")
+	block(p+Vector3(0,h*.36,d*.81),Vector3(w*.42,h*.72,.09),beam)
+	if awning!="":
+		var front=e+Vector3(0,-.17,d)
+		for j in 6:
+			var u=front+Vector3((j-3)*w*.29,0,0)
+			var v=u+Vector3.RIGHT*w*.29
+			var offset=Vector3(0,-.25,.56)
+			quad(u,u+offset,v+offset,v,awning if j%2 else "f4d293")
+		block(p+Vector3(0,.22,d+.39),Vector3(w*1.46,.44,.36),"92512f")
+		for s in [-1,1]:block(p+Vector3(s*w*.85,h*.5-.2,d+.55),Vector3(.064,h-.4,.064),beam)
+
+func grove(x,z):
+	var p=Vector3(x,0,z)
+	bar(p,p+Vector3.UP*1.62,.13,beam,.08,5)
+	for j in 3:
+		var old=frame
+		frame=Transform3D(Basis.IDENTITY,p+Vector3((j-1)*.34,1.21+(.4 if j==1 else 0.),.13*j))
+		loft([[0.,.31,.35],[.44,.62,.56],[.88,.43,.45],[1.08,.14,.12]],["465325","86902c","647d32"][j],7)
+		frame=old
+
+func village():
+	# Polygonal enclosure, opening to the road at +Z.
+	for j in 32:
+		if j in [0,1,31]:continue
+		var a=TAU*j/32.
+		var p=Vector3(sin(a),0,cos(a))*(3.74+.23*sin(3.*a))
+		var b=a+TAU/32.
+		var q=Vector3(sin(b),0,cos(b))*(3.74+.23*sin(3.*b))
+		block(p+Vector3.UP*.43,Vector3(.22,1.71+.15*sin(j*9.),.22),beam,.54)
+		if j!=30:
+			for k in [1,2]:block(p.lerp(q,k/3.)+Vector3.UP*.43,Vector3(.21,1.64,.21),"956039",.61)
+		if j!=30:
+			for y in [.34,.87]:bar(p+Vector3.UP*y,q+Vector3.UP*y,.082,"a07447",.082,4)
+	dwelling(.93,1.75,.88,.69,1.18,true)
+	dwelling(.46,-1.96,1.05,.81,1.63,true)
+	dwelling(2.,.18,.83,.76,1.13,true)
+	dwelling(-1.91,1.31,.86,.65,1.04,true)
+	grove(2.27,-1.76)
+	var p=Vector3(-2.61,0,-1.47)
+	for s in [-1,1]:
+		for t in [-1,1]:block(p+Vector3(.51*s,1.8,.51*t),Vector3(.14,3.98,.14),beam)
+		bar(p+Vector3(-.51,.1,.51*s),p+Vector3(.51,2.34,.51*s),.07,beam)
+	block(p+Vector3.UP*2.35,Vector3(1.45,.21,1.45),beam)
+	block(p+Vector3.UP*2.64,Vector3(1.31,.47,1.31),"946136")
+	hip(self,p+Vector3.UP*3.6,.96,.93,.67,false,"c39351")
+	if fine:
+		bar(Vector3(-.59,0,.8),Vector3(-.59,.55,.8),.43,STONE,.43,10)
+		bar(Vector3(-.59,.56,.8),Vector3(-.59,.59,.8),.3,DARK,.3,10)
+
+static func hall_z(level):
+	return [0.,-1.42,-1.22,-1.42,-3.46][level-1]
+
 func city(level,capital,region):
-	var r=[3.35,4.1,4.95,5.95,7.1][level-1]+(.22 if capital else 0.)
-	var w=r*(.55 if level>=4 else .65)
-	var d=r*.38
-	var deck=.68+.19*level
-	block(Vector3(0,-.41,0),Vector3(2*r,.96,2*r),"968875")
-	for side in [-1,1]:
-		if level==1:
-			for j in 13:
-				block(Vector3(side*r,.73,(j-6)*r/6.),Vector3(.34,1.62,.53),beam,.8)
-				block(Vector3((j-6)*r/6.,.73,-r),Vector3(.53,1.62,.34),beam,.8)
-			block(Vector3(side*(r+1.)*.5,.73,r),Vector3(r-1.,1.62,.48),beam)
-			block(Vector3(side,1.1,r),Vector3(.28,2.4,.38),red)
-		else:
-			rampart(Vector3(side*r,0,0),2*r,true)
-			rampart(Vector3(side*(r+2.25)*.5,0,r),r-2.25)
-			tower(Vector3(side*r,0,r),2.55+.13*level)
-			if level>=3:tower(Vector3(side*r,0,-r),2.55+.13*level)
-		if level>=4:
-			for z in [-.22,.22]:
-				hall(Vector3(side*r*.71,.11,z*r),r*.145,r*.215,1.94,.72,2)
-			if level==5:
-				tower(Vector3(side*r,0,0),3.52)
-				hall(Vector3(side*3.56,.12,3.81),1.26,1.04,1.52,.61,2)
-				block(Vector3(side*2.54,1.43,r),Vector3(.34,2.75,2.12),cloth)
+	if level>=4:earth="918671"
 	if level==1:
-		hip(self,Vector3(0,2.25,r),1.65,.82,.62,fine,slate)
-		block(Vector3(0,1.,r),Vector3(2.,2.,.26),"632e20")
+		village()
+		return
+	var r=[0.,4.18,4.82,6.04,8.42][level-1]+(.17 if capital else 0.)
+	var palace=level==5
+	var z=hall_z(level)
+	var w=[0.,2.34,2.47,3.02,3.62][level-1]
+	var d=[0.,1.24,1.45,1.63,1.84][level-1]
+	var deck=[0.,.53,1.08,1.45,2.24][level-1]
+	block(Vector3(0,-.41,0),Vector3(2*r,.96,2*r),"968875")
+	block(Vector3(0,.084,r*.47),Vector3(2.26,.058,r*1.12),"d8bc8e")
+	for side in [-1,1]:
+		if level==2:
+			for at in [-r,r]:
+				block(Vector3(side*r*.5,.72,at),Vector3(r,1.67,.75),earth,.9)
+			block(Vector3(side*r,.72,0),Vector3(.75,1.67,r*2.),earth,.9)
+			block(Vector3(side*1.22,1.13,r),Vector3(.24,2.48,.81),red)
+			dwelling(side*2.46,.91,1.06,.77,1.21,false,"a64224" if side==1 else "357374")
+			dwelling(side*3.08,-1.23,.66,1.02,1.17)
+			grove(side*2.56,2.69)
+			continue
+		rampart(Vector3(side*r,0,0),2*r,true)
+		rampart(Vector3(side*(r+2.25)*.5,0,r),r-2.25)
+		for back in [-1,1]:tower(Vector3(side*r,0,back*r),2.61+.14*level)
+		if level==3:
+			dwelling(side*2.43,1.61,1.05,.81,1.51,false,"b04426")
+			dwelling(side*3.53,-.68,.78,1.24,1.41)
+		elif level==4:
+			for j in 3:dwelling(side*4.08,-2.61+j*2.08,.94,.96,1.96)
+			dwelling(side*2.31,2.23,1.04,.83,1.37,false,"357374")
+			# Short projecting barbican enclosing the southern approach.
+			plinth(Vector3(side*2.69,0,r+1.39),1.08,3.12,2.14)
+			plinth(Vector3(side*2.08,0,r+2.76),2.29,1.05,2.14)
+			block(Vector3(side*1.04,1.05,r+2.91),Vector3(.19,2.23,.74),red)
+		else:
+			tower(Vector3(side*r,0,0),3.42)
+			plinth(Vector3(side*4.24,0,-3.06),.54,7.13,1.89)
+			plinth(Vector3(side*2.72,0,.44),3.21,.55,1.82)
+			hall(Vector3(side*4.24,1.8,.44),.88,.86,1.13,.53,2)
+			for j in 2:dwelling(side*5.91,-1.55+j*1.51,1.11,.69,1.6)
+			for j in 3:
+				for k in 2:dwelling(side*(3.74+k*2.12),1.51+j*1.72,.96,.72,1.43+j*.14,false,"a94126" if j==1 else "")
+			# Paired ceremonial que on the palace avenue.
+			plinth(Vector3(side*1.91,0,4.81),1.24,1.31,3.56)
+			hall(Vector3(side*1.91,3.56,4.81),.92,.88,1.1,.59,2)
+	if level==2:
+		block(Vector3(0,1.,r),Vector3(2.28,2.,.76),beam)
+		hip(self,Vector3(0,2.26,r),1.82,.81,.65,fine,slate)
 	else:
 		rampart(Vector3(0,0,-r),2*r)
 		portal(Vector3(0,0,r),4.6,false)
-	var p=Vector3(0,0,-d*.61)
-	plinth(p,w*2.08,d*2.08,deck)
-	var steps=9 if fine else 4
+	if level==4:hip(self,Vector3(0,2.27,r+2.76),1.76,.81,.61,fine,slate)
+	if palace:
+		hall(Vector3(0,4.39,r),1.74,1.04,1.04,.65,2)
+		for j in 5:dwelling((j-2)*2.41,-6.59,1.13,.81,1.49)
+	var p=Vector3(0,0,z)
+	plinth(p,w*2.05,d*2.05,deck)
+	var steps=10 if fine else 4
 	for j in steps:
 		var t=float(j+1)/steps
-		block(p+Vector3(0,deck*t*.5,d+1.6*(1.-t)),Vector3(w*.91,deck*t,1.7/steps+.15),"b5a48c")
-	for side in [-1,1]:
-		bar(p+Vector3(side*w*.48,.18,d+1.65),p+Vector3(side*w*.48,deck+.19,d),.136,CAP,.136,4)
+		block(p+Vector3(0,deck*t*.5,d+1.51*(1.-t)),Vector3(w*.83,deck*t,1.6/steps+.15),"b5a48c")
 	var bottom=p+Vector3.UP*deck
-	var tall=2.38 if level>=4 else 2.04
-	hall(bottom,w,d,tall,d*.47,6 if capital else 4)
-	if level>=3:hall(bottom+Vector3.UP*(tall+.31),w*.83,d*.78,1.48 if capital else 1.26,d*.48,4)
-	if fine:
+	var tall=3.07 if level==3 else 2.28 if level==2 else 2.56
+	hall(bottom,w,d,tall,d*.58,6 if capital else 4)
+	if level>=4:hall(bottom+Vector3.UP*(tall+.42),w*(.94 if palace else .81),d*.78,1.48 if capital else 1.26,d*.54,4)
+	if palace:
 		for side in [-1,1]:
-			for j in 5:
-				var base=bottom+Vector3(side*w*(.56+.09*j),0,d*.91)
-				block(base+Vector3.UP*.26,Vector3(.068,.54,.068),red)
-				if j<4:block(base+Vector3(side*w*.045,.46,0),Vector3(.1*w,.08,.08),red)
-	if level==5:
-		hall(bottom+Vector3.UP*(tall+2.06),w*.58,d*.54,1.46,1.12,4)
-	if level>=4 and region in ["cd","jy","n8"]:
-		var n={"cd":2,"jy":3,"n8":4}[region]
-		for j in n:
-			hall(Vector3((j-.5*(n-1))*1.81,.12,-r+1.32),.89,.71,1.42,.45,2)
+			hall(Vector3(side*5.46,1.04,z),1.56,1.29,1.81,.86,3)
+			plinth(Vector3(side*5.46,0,z),3.12,2.65,1.04)
+	if region in ["cd","jy","n8"] and level>=4:
+		for side in [-1,1]:grove(side*(r-2.48),r-2.03)
 
 func make(c,nearby,capital,region,dye,hero):
 	fine=nearby

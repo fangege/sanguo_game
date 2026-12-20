@@ -467,43 +467,14 @@ func catalog_capital(id):
 	return false
 # Screen-facing cloth keeps the full field visible even on east-west passes.
 # Main field is heraldry. The smaller cordon follows the player's colour mode.
-func standard_texture(field,relation,own):
-	var img=Image.create(112,112,false,Image.FORMAT_RGBA8)
-	img.fill(Color.TRANSPARENT)
-	var ink=Color("241a19")
-	var gold=Color("ffd783")
-	img.fill_rect(Rect2i(9,5,8,107),ink)
-	img.fill_rect(Rect2i(11,5,3,107),gold)
-	for y in 11:
-		img.fill_rect(Rect2i(13-mini(y,10-y),y,1+2*mini(y,10-y),1),gold)
-	for x in range(16,111):
-		var t=float(x-16)/95.
-		var top=10+roundi(4.*sin(t*TAU)+5.*t)
-		var bottom=top+64-maxi(0,x-95)
-		var edge=mini(x-16,110-x)
-		for y in range(top,bottom+1):
-			var d=mini(edge,mini(y-top,bottom-y))
-			var cloth=field.darkened(.15*(.5+.5*sin(t*TAU)))
-			img.set_pixel(x,y,ink if d<3 else gold if d<5 else cloth)
-	for y in range(79,98):
-		var length=57-absi(y-88)
-		img.fill_rect(Rect2i(16,y,length,1),ink)
-		if y>=82 and y<=94:img.fill_rect(Rect2i(17,y,length-4,1),relation)
-	if own:
-		for y in range(-13,14):
-			var half=13-absi(y)
-			img.fill_rect(Rect2i(50-half,42+y,2*half+1,1),ink)
-			if half>=3:img.fill_rect(Rect2i(53-half,42+y,2*half-5,1),Color.WHITE)
-	img.generate_mipmaps()
-	return ImageTexture.create_from_image(img)
-
+const Cloth=preload("res://game/themes/standard_cloth.gd")
 func standard(parent,c,p):
-	var banner=Sprite3D.new()
+	var banner=Cloth.new()
 	var flag_key="hero_flag_"+c.side
 	if not architecture.has(flag_key):
-		architecture[flag_key]=standard_texture(Insignia.tint(c.side),Insignia.color(c.side,sim.player),c.side==sim.player)
+		architecture[flag_key]=Cloth.weave(Insignia.tint(c.side),Insignia.color(c.side,sim.player),c.side==sim.player,light_mode)
 	banner.name="Standard"
-	banner.texture=architecture[flag_key]
+	banner.setup(architecture[flag_key],c.p)
 	banner.billboard=BaseMaterial3D.BILLBOARD_ENABLED
 	banner.shaded=false
 	banner.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -554,10 +525,11 @@ func build_city(c,parent):
 		node.mesh=architecture[key]
 		pivot.add_child(node)
 		models.append(node)
-	if c.type=="city":flag_at.y=models[1].mesh.get_aabb().end.y-.12
+	if c.type=="city":
+		flag_at=Vector3(-2.61,4.27,-1.47) if c.level==1 else Vector3(0,models[1].mesh.get_aabb().end.y-.19,preload("res://game/themes/han.gd").hall_z(c.level))
 	standard(pivot,c,flag_at)
 	local_lod[c.id]=models
-	var r=3.45+.53*c.level
+	var r=([4.1,5.1,6.2,8.6,10.4][c.level-1] if c.type=="city" else 3.45+.53*c.level)
 	for j in c.built.size():
 		var q=sim.point(c.p)+Vector2(1,0).rotated(j*1.04)*(r+2.5)
 		facility(at(q),c.built[j])

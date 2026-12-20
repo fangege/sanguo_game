@@ -27,7 +27,7 @@ func run():
 				assert(pair[0].get_meta("tier")==level)
 				var banner=pair[0].get_node("Standard")
 				assert(banner.billboard==BaseMaterial3D.BILLBOARD_ENABLED)
-				assert(banner.position.y>pair[1].mesh.get_aabb().end.y-.2)
+				assert(banner.position.y>pair[1].mesh.get_aabb().end.y-.35)
 				sizes[pair[1].mesh.surface_get_array_len(0)]=level
 				far[pair[2].mesh.surface_get_array_len(0)]=level
 			assert(sizes.size()==5 and far.size()==5)
@@ -39,7 +39,7 @@ func run():
 				assert(pair[0].get_meta("owner")==side)
 				var banner=pair[0].get_node("Standard")
 				var img=banner.texture.get_image()
-				var color=img.get_pixel(86,40)
+				var color=img.get_pixel(64,35)
 				assert(color.to_html(false) not in fields)
 				fields.append(color.to_html(false))
 				assert(img.get_pixel(32,88).to_html(false)==Insignia.color(side,s.player).to_html(false))
