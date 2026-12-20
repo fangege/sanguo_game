@@ -37,11 +37,13 @@ func flow(s):
 	net=[0,0]
 	var receipts=[0,0]
 	var losses=[0,0]
-	var towns=0
+	var taxable=[0,0]
 	var books=s.economy.accounts(s,s.player)
 	for p in books:
 		var row=books[p]
-		if s.cities[p].type=="city":towns+=1
+		if s.cities[p].type=="city":
+			taxable[0]+=row.coin+row.coin_loss
+			taxable[1]+=row.crop+row.crop_loss
 		net[0]+=row.gold
 		net[1]+=row.food
 		receipts[0]+=row.coin
@@ -52,7 +54,11 @@ func flow(s):
 	for j in 2:
 		var raw=receipts[j]+losses[j]
 		var rate=100.*losses[j]/maxi(1,raw)
-		fiscal.append("%d城 · %s%d  贪污−%d（%.1f%%）  实收%d"%[towns,"产粮" if j else "税收",raw,losses[j],rate,receipts[j]])
+		var bands=s.economy.FOOD_BANDS if j else s.economy.GOLD_BANDS
+		var marginal=0
+		for band in bands:
+			if taxable[j]>=band[0]:marginal=band[1]
+		fiscal.append("%s%d  贪污−%d（%.1f%%）  实收%d  · 城市合计%d，新增部分按%.1f%%起扣"%["产粮" if j else "税收",raw,losses[j],rate,receipts[j],taxable[j],marginal*.1])
 
 func top(h):
 	var s=h.s
@@ -78,7 +84,7 @@ func top(h):
 		var help=fiscal[j]
 		if Rect2(x,4,131,54).has_point(h.g.mouse):
 			if j:
-				help+="  净粮%+d（不含野外携粮）\n金粮分别按产出从高到低排名，前三城免扣，粮损率为同档金损率的一半。关隘和港口免扣。"%net[1]
+				help+="  净粮%+d（不含野外携粮）\n每回合城市合计前2000金、4000粮免扣，超出部分各自分段计贪污。关隘和港口免扣。"%net[1]
 			else:
 				help+="\n"+s.recruits.describe(s)
 				var wages=s.economy.payroll(s,s.player)

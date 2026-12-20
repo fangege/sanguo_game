@@ -109,22 +109,32 @@ func raw_ledger(s,c):
 			field+=wage(a.men,a.get("mix",[]),rate(s,a))
 			salary+=a.names.size()*int(scale.salary)
 	return {z=z,stage=stage,coin=coin,crop=crop,mouths=mouths,army=army+posted_food,posted_food=posted_food,pay=pay,salary=salary,field=field,gold=coin-pay-salary-field,food=crop-mouths-army-posted_food,pol=pol}
-# Only cities enter the two ranked lists. Equal yields use the stable map cell.
-const BRACKETS=[3,6,10,15,20,30,40,50]
-func loss_rate(rank):
-	for i in BRACKETS.size():
-		if rank<=BRACKETS[i]:return i*10
-	return 80
+# Per-turn gross city output. Each row sets the rate on the excess only.
+# Rates are in tenths of a percent, including fractional food rates.
+const GOLD_BANDS=[[0,0],[2000,100],[5000,200],[10000,350],[20000,500],[30000,650]]
+const FOOD_BANDS=[[0,0],[4000,50],[10000,100],[20000,175],[40000,250],[60000,325]]
 
-func deduct(books,plots,resource,net,loss,divisor):
-	var rows=[]
-	for p in plots:rows.append([-books[p][resource],p])
-	rows.sort()
-	for i in rows.size():
-		var l=books[rows[i][1]]
-		# Floor each loss. At fixed rank receipts never decrease, and a new
-		# positive slot always contributes at least one, even after rounding.
-		var amount=int(-rows[i][0]*loss_rate(i+1)/divisor)
+func progressive_loss(total,bands):
+	var scaled=0
+	for i in range(bands.size()-1,0,-1):
+		var lower=bands[i][0]
+		if total>lower:
+			scaled+=(total-lower)*bands[i][1]
+			total=lower
+	return int(scaled/1000)
+
+func deduct(books,plots,resource,net,loss,bands):
+	var total=0
+	for p in plots:total+=books[p][resource]
+	var charge=progressive_loss(total,bands)
+	if charge==0:return
+	# Carry fractional shares across cells so the city and national totals match.
+	var remainder=0
+	for p in plots:
+		var l=books[p]
+		var share=l[resource]*charge+remainder
+		var amount=int(share/total)
+		remainder=share%total
 		l[loss]=amount
 		l[resource]-=amount
 		l[net]-=amount
@@ -143,9 +153,9 @@ func accounts(s,side=null,replacement=null):
 			if not groups.has(c.side):groups[c.side]=[]
 			groups[c.side].append(c.p)
 	for plots in groups.values():
-		if plots.size()<=3:continue
-		deduct(books,plots,"coin","gold","coin_loss",100)
-		deduct(books,plots,"crop","food","crop_loss",200)
+		plots.sort()
+		deduct(books,plots,"coin","gold","coin_loss",GOLD_BANDS)
+		deduct(books,plots,"crop","food","crop_loss",FOOD_BANDS)
 	return books
 
 func ledger(s,c):
