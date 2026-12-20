@@ -491,7 +491,7 @@ func troop_bar(x,y,w,value,cap,low,high):
 func city():
 	var c=s.cities[g.city_id]
 	var own=c.side==s.player
-	var type_name="港口" if c.type=="port" else "关隘" if c.type=="gate" else ["","小城","县城","郡城","大城","都城"][c.level]
+	var type_name=s.war.LABEL[s.war.tier(c)]
 	window(c.title+" · "+s.side_name(c.side)+"军 "+type_name,112)
 	var ec=s.economy
 	var z=ec.limits(c)

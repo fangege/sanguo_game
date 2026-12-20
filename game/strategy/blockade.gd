@@ -1,7 +1,7 @@
 extends RefCounted
 
 const POP=[0,30000,80000,145000,225000]
-const LABEL=["小城","县城","郡城","大城","都城","港口","关隘"]
+const LABEL=["村寨","小城","郡城","大城","都城","港口","关隘"]
 const WALL=[40,60,75,90,100,50,100]
 const DEF=[15,25,35,45,50,15,60]
 const DAYS=[1,2,3,4,5,1,4]
@@ -171,7 +171,7 @@ func damage(s,c,a,won,deaths):
 	var wall=c.wall
 	var rush=a.get("rush",0)>0
 	var factor=(8 if rush else 5) if won else 1
-	var floor_pop=ceili(s.economy.limits(c).pop*.2)
+	var floor_pop=c.get("population_floor",ceili(s.economy.limits(c).pop*.2))
 	c.pop-=mini(maxi(0,pop-floor_pop),deaths*factor)
 	c.wall=maxi(0,c.wall-((40 if rush else 30) if won else 10))
 	update(c)

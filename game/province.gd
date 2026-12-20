@@ -1,4 +1,5 @@
 extends "res://game/city_rules.gd"
+const Settlements=preload("res://game/strategy/settlements.gd")
 func init(s):
 	s.state.convoys=[]
 	funds={}
@@ -10,6 +11,18 @@ func init(s):
 	s.state.ai_captures=0
 	var base=rules.treasury
 	for c in s.cities.values():
+		setup(c)
+		var cap=limits(c).pop
+		if modern and c.type=="city":
+			c.native_level=c.level
+			c.pop=Settlements.population(s.state.era,c,cap)
+			# A sparsely settled site may already be below the old casualty floor.
+			c.population_floor=mini(ceili(cap*.2),ceili(c.pop*.5))
+			war.update(c,true)
+		else:
+			c.pop=mini(cap,maxi(ceili(c.guard/.06),roundi(cap*.68)))
+			if modern:c.native_level=c.level
+		if modern:c.wall=limits(c).wall
 		var opening=int(base.baseGold+base.goldPerLevel*c.level)
 		var food=int(base.baseFood+base.foodPerLevel*c.level)
 		if c.id==s.cfg.starts[c.side].capital:
@@ -17,13 +30,6 @@ func init(s):
 			food=int(s.cfg.initial.food)
 		funds[c.side]=funds.get(c.side,0)+opening
 		grain[c.side]=grain.get(c.side,0)+food
-		setup(c)
-		var cap=limits(c).pop
-		c.pop=mini(cap,maxi(ceili(c.guard/.06),roundi(cap*.68)))
-		if modern:
-			c.native_level=c.level
-			war.update(c,true)
-			c.wall=limits(c).wall
 		c.guard=mini(c.guard,limits(c).guard)
 		corps.sync(c)
 		appoint(s,c)
