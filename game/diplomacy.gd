@@ -6,6 +6,7 @@ var amount=0
 var notice=""
 var preview={}
 var stats={}
+var overview=false
 
 func rivals(s):
 	return s.cfg.starts.keys().filter(func(x):return x!=s.player and x not in s.state.defeated and s.total(x)>0)
@@ -13,6 +14,7 @@ func rivals(s):
 func open(g):
 	var list=rivals(g.sim)
 	if not list:return
+	overview=false
 	g.panel="外交"
 	stats=g.sim.alliance.situation(g.sim)
 	select_side(g.sim.alliance.pending(g.sim).get("side",list[0]))
@@ -35,6 +37,10 @@ func action(g,k):
 			g.page=0
 		return
 	if k=="关闭":g.panel="";return
+	if k=="天下关系" or k=="返回交涉":
+		overview=k=="天下关系"
+		return
+	if overview:return
 	if k.begins_with("议和/"):
 		select_side(k.get_slice("/",1))
 		return
@@ -70,7 +76,11 @@ func draw(h):
 		h.button(746 if willing else 610,535,220,("不再续盟" if q.renew else "拒绝结盟") if willing else "知道了","拒绝盟约")
 		h.center(720,615,"关闭视为拒绝",16,h.muted)
 		return
+	if overview:
+		draw_relations(h)
+		return
 	h.window("外交",112)
+	h.button(962,133,168,"天下关系","天下关系",h.jade)
 	h.text(354,141,"盟约与和约均为 10 回合    ·    同盟共享战争，独立议和",17,h.muted)
 	var y=204
 	for x in rivals(s):
@@ -136,3 +146,44 @@ func treaty(h):
 	h.text(578,491,"对方愿意结盟" if willing else "对方认为共同威胁不足或参战风险过高",18,h.gold)
 	h.button(578,542,638,"提出结盟 · 10 回合","提出结盟",h.jade,amount<=s.economy.funds[me])
 	h.text(578,606,notice if notice else "赠金仅在同意后支付。已有双方和约将升级为同盟。",17,h.muted)
+
+func relation(s,a,b):
+	if s.alliance.linked(s,a,b):return "同盟 "+str(s.alliance.remaining(s,a))
+	var days=s.peace.remaining(s,a,b)
+	if days:return "和约 "+str(days)
+	return "交战" if s.peace.fighting(s,a,b) else "未交战"
+
+func draw_relations(h):
+	var s=h.s
+	var sides=[s.player]+rivals(s)
+	h.window("天下关系",112)
+	h.button(962,133,168,"返回交涉","返回交涉",h.jade)
+	h.text(387,142,"行列交叉处查看关系，数字为剩余回合。",17,h.muted)
+	var width=mini(145,int(960/sides.size()))
+	var height=mini(61,int(420/sides.size()))
+	var base=720-(width*sides.size()+112)*.5
+	var start=base+112
+	var mouse=h.g.mouse
+	var focus="金色名称为我方，悬停格子查看双方势力。"
+	var colors={"交战":Color("772f29"),"未交战":Color("273a42"),"同盟":Color("175d47"),"和约":Color("214f78")}
+	for i in sides.size():
+		var a=sides[i]
+		var y=233+i*height
+		var col=h.gold if a==s.player else h.white
+		h.center(base+54,y+(height-20)*.5,s.side_name(a),16,col)
+		h.center(start+(i+.5)*width,198,s.side_name(a),16,col)
+		for j in sides.size():
+			var x=start+j*width
+			var rect=Rect2(x,y,width-3,height-3)
+			if i==j:
+				h.center(rect.get_center().x,y+(height-21)*.5,"—",15,h.dim)
+				continue
+			var b=sides[j]
+			var label=relation(s,a,b)
+			var kind=label.get_slice(" ",0)
+			h.draw_rect(rect,colors[kind])
+			h.center(rect.get_center().x,y+(height-21)*.5,label,15,h.muted if kind=="未交战" else h.white)
+			if rect.has_point(mouse):
+				h.draw_rect(rect,h.gold,false,2)
+				focus=s.side_name(a)+"  ·  "+s.side_name(b)+"     "+label.replace(" ","剩 ")+(" 回合" if " " in label else "")
+	h.center(720,657,focus,16,h.gold)

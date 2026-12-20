@@ -470,15 +470,16 @@ func catalog_capital(id):
 const Cloth=preload("res://game/themes/standard_cloth.gd")
 func standard(parent,c,p):
 	var banner=Cloth.new()
+	var word=Cloth.title(sim,c.side)
 	var flag_key="hero_flag_"+c.side
 	if not architecture.has(flag_key):
-		architecture[flag_key]=Cloth.weave(Insignia.tint(c.side),Insignia.color(c.side,sim.player),c.side==sim.player,light_mode)
+		architecture[flag_key]=Cloth.weave(Insignia.tint(c.side),Insignia.color(c.side,sim.player),c.side==sim.player,light_mode,word)
 	banner.name="Standard"
 	banner.setup(architecture[flag_key],c.p)
 	banner.billboard=BaseMaterial3D.BILLBOARD_ENABLED
 	banner.shaded=false
 	banner.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	banner.pixel_size=.048 if c.type=="city" else .038
+	banner.pixel_size=.060 if c.type=="city" else .050
 	banner.offset=Vector2(43,56)
 	banner.position=p
 	parent.add_child(banner)
