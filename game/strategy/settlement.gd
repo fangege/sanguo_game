@@ -123,18 +123,7 @@ func siege(s,a,c,manual={}):
 	var kill=battle.lost
 	s.state.ai_battles+=1
 	if won:
-		c.side=a.side
-		c.pool=a.names.duplicate()
-		c.gov=c.pool[0]
-		c.leaders=[]
-		s.casualties(garrison.duplicate(),true,true,old,a.side,c.p,fates)
-		c.guard=mini(s.economy.limits(c).guard,a.men)
-		c.mix=s.corps.portion(s.corps.sync(a),c.guard)
-		s.economy.appoint(s,c)
-		s.economy.deposit(c,0,a.grain)
-		s.revision+=1
-		s.state.ai_captures+=1
-		s.msg(source+"攻克"+c.title)
+		occupy(s,a,c,garrison,fates,source)
 	else:
 		if a.men>0:s.regent.resettle(s,a.side,a.names,a.men,a.grain,a.p,s.corps.sync(a))
 		else:s.casualties(a.names,true,true,a.side,old,c.p,fates)
@@ -202,3 +191,117 @@ func field(s,a,b,p):
 	if loser.has("block"):s.state.relief=s.state.get("relief",0)+1
 	s.armies.erase(loser.id)
 	s.msg(winner.names[0]+"击退"+loser.names[0]+"部")
+
+func occupy(s,a,c,garrison,fates,source):
+	var old=c.side
+	c.side=a.side
+	c.pool=a.names.duplicate()
+	c.gov=c.pool[0]
+	c.leaders=[]
+	s.casualties(garrison.duplicate(),true,true,old,a.side,c.p,fates)
+	c.guard=mini(s.economy.limits(c).guard,a.men)
+	c.mix=s.corps.portion(s.corps.sync(a),c.guard)
+	s.economy.appoint(s,c)
+	s.economy.deposit(c,0,a.grain)
+	s.revision+=1
+	s.state.ai_captures+=1
+	s.msg(source+"攻克"+c.title)
+
+# One draw for the whole column. Adjacent reinforcements stay outside the city.
+func escape_chance(own,enemy):
+	if own<=0:return 0
+	return clampi(roundi(125.-25.*enemy/own),0,100)
+
+func escape_plan(s):
+	var e=s.event
+	if e.get("kind")!="提示" or not e.get("protect",false) or not s.encounter.pending.is_empty():return {}
+	var c=s.cities.get(e.p)
+	var a=s.armies.get(e.id)
+	if not c or not a or c.side!=s.player or a.side==c.side or a.men<=0 or s.at_peace(a.side,c.side):return {}
+	var troops=[]
+	var own=c.guard
+	var names=c.pool.duplicate()
+	for team in s.my_units():
+		if team.p==c.p and team.port<0 and not team.voyage and not team.retreat and team.pos.distance_to(s.point(c.p))<.1:
+			troops.append(team.id)
+			own+=team.men
+			names.append_array(team.names)
+	if own<=0:return {}
+	var safe=[]
+	var origin=s.point(c.p)
+	for town in s.cities.values():
+		if town.side!=c.side or town.p==c.p or s.war.current(s,town) or s.enemy(town.p)>=0:continue
+		safe.append(town.p)
+	safe.sort_custom(func(x,y):return origin.distance_squared_to(s.point(x))<origin.distance_squared_to(s.point(y)))
+	var chance=escape_chance(own,a.men)
+	var rate=clampf(.10*a.men/own,.10,.50)
+	var lost=mini(maxi(0,c.guard-1),ceili(c.guard*rate))
+	var left=c.guard-lost
+	var beds=[]
+	for p in safe:
+		var take=mini(left,s.economy.free_beds(s.cities[p]))
+		if take>0:beds.append([p,take])
+		left-=take
+		if left==0:break
+	var losses={}
+	for id in troops:
+		var men=s.armies[id].men
+		losses[id]=mini(men-1,ceili(men*rate))
+		lost+=losses[id]
+	return {p=c.p,id=a.id,own=own,enemy=a.men,odds=chance,names=names,losses=losses,
+		lost=lost,beds=beds,retired=left,to=safe.front() if safe else -1}
+
+func escape(s):
+	var plan=escape_plan(s)
+	if not plan or plan!=s.event.get("escape",{}) or plan.to<0 or not plan.odds:return false
+	var c=s.cities[plan.p]
+	var a=s.armies[plan.id]
+	var refuge=s.cities[plan.to]
+	var success=s.rng.randi_range(1,100)<=plan.odds
+	var lost=plan.lost if success else plan.own
+	var fates={}
+	var source=s.side_name(a.side)+"军"+a.names[0]
+	var old=c.side
+	s.encounter.cancel()
+	s.war.clear(s,a)
+	for id in plan.losses:
+		var team=s.armies[id]
+		s.stop(team)
+		if success:
+			team.men-=plan.losses[id]
+			team.mix=s.corps.portion(team.mix,team.men)
+			team.p=refuge.p
+			team.pos=s.point(team.p)
+			team.station=team.p
+			s.stop(team)
+		else:s.armies.erase(id)
+	if success:
+		refuge.pool.append_array(c.pool)
+		s.economy.appoint(s,refuge)
+		for n in plan.names:
+			s.heroes[n].march_day=s.state.day
+			s.heroes[n].mp=0
+			fates[n]={status="突围",where=refuge.title}
+		var stock=s.corps.sync(c).duplicate()
+		for row in plan.beds:
+			var town=s.cities[row[0]]
+			var part=s.corps.portion(stock,row[1])
+			town.mix=s.corps.add(s.corps.sync(town),part)
+			town.guard+=row[1]
+			stock=s.corps.add(stock,part,-1)
+		refuge.pop=mini(s.economy.limits(refuge).pop,refuge.pop+plan.retired)
+	var impact=s.war.damage(s,c,a,true,lost) if s.economy.modern else ""
+	c.spirit=70
+	s.state.assaults=s.state.get("assaults",0)+1
+	s.state.taken=s.state.get("taken",0)+1
+	s.state.ai_battles+=1
+	occupy(s,a,c,[] if success else plan.names,fates,source)
+	s.scouting[a.id]={action="攻克",p=c.p,men=a.men,place=c.title,own=true}
+	s.armies.erase(a.id)
+	var outcome="突围成功 · 撤至"+refuge.title if success else "突围失败 · 全军溃散"
+	var report={p=c.p,win=false,defense=true,title=source,left=plan.names,right=a.names.duplicate(),
+		own=plan.own,other=plan.enemy,lost=lost,kill=0,fates=fates,impact=impact,escape_result=outcome}
+	s.chronicle(report,old,a.side)
+	s.event=report
+	s.outcomes()
+	return true

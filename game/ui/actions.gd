@@ -26,6 +26,16 @@ func decide_prisoner(g, key):
 				if not g.sim.prisoners():g.panel=""
 
 func action(g, key):
+	if g.sim.event.has("escape"):
+		if key=="取消突围":g.sim.event.erase("escape")
+		elif key=="确认突围":
+			if g.sim.encounter.settlement.escape(g.sim):g.selected=g.selected.filter(func(id):return id in g.sim.armies)
+			else:g.sim.event.erase("escape")
+		return
+	if key=="突围":
+		var plan=g.sim.encounter.settlement.escape_plan(g.sim)
+		if plan:g.sim.event.escape=plan
+		return
 	if g.dialogs.handle_action(g,key):return
 	if g.hud.menu.action(g,key):return
 	if g.hud.hiring.handle(g,key):return

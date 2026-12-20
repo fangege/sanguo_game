@@ -58,6 +58,7 @@ func _input(g, e):
 	if e is InputEventKey and e.pressed and not e.echo:
 		if Profile.lite and e.keycode in [KEY_F5,KEY_F6,KEY_F7,KEY_F8,KEY_F9,KEY_F10,KEY_F11]:return
 		if g.sim.event:
+			if e.keycode==KEY_ESCAPE and g.sim.event.has("escape"):g.action("取消突围");return
 			if e.keycode==KEY_ESCAPE and g.sim.event.kind=="战报":g.action("返回地图")
 			return
 		if e.keycode==KEY_F11 and g.panel in ["选国","","帮助"] and not g.sim.state.ends:

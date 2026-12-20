@@ -7,6 +7,7 @@ func meet(h):
 	var site=h.s.cities.get(e.p)
 	var loc=site.title if site else "野外 %d，%d"%[e.p%h.s.w,int(e.p/h.s.w)]
 	if e.p in h.s.state.fords:loc=h.s.state.fords[e.p].title
+	if e.has("escape"):breakout(h,e.escape,loc);return
 	if e.kind=="宣战":h.g.dialogs.draw(h,e,loc);return
 	if result:
 		h.window(("手动战报  ·  " if e.has("manual") else "战报  ·  ")+loc+"    "+e.sides[0 if e.win else 1]+"胜",112)
@@ -55,7 +56,7 @@ func meet(h):
 		if e.get("impact",""):
 			h.box(390,700,660,42)
 			h.center(720,710,e.impact,16,h.gold)
-		h.center(279,530,e.get("manual",{}).get("reason","兵损含伤亡与溃散"),15,h.muted)
+		h.center(279,530,e.get("escape_result",e.get("manual",{}).get("reason","兵损含伤亡与溃散")),14,h.gold if e.has("escape_result") else h.muted)
 		if e.has("waves"):
 			h.center(279,561,"%d 轮 · 城防 −%d"%[e.waves,e.wall_loss],16,h.gold)
 			h.explain(Rect2(178,553,202,36),e.detail.left(64) if e.detail else "空城接管")
@@ -73,6 +74,9 @@ func meet(h):
 			h.button(178,605,202,"六角战场","六角战场",h.red,e.own>0 and e.other>0,38)
 		else:h.button(178,561,202,"军阵回合","军阵回合",h.jade,e.own>0 and e.other>0,40)
 		if not e.get("protect",false):h.button(178,648,202,"撤退")
+		elif site:
+			h.button(178,648,202,"突围","突围",h.pale,true,36)
+			h.explain(Rect2(178,648,202,36),"弃城撤军，点击查看成功率、预计损失与撤往据点。")
 
 func popup(h):
 	if h.s.event:h.meet();return
@@ -139,3 +143,20 @@ func popup(h):
 		"成长":h.career()
 		"武将","军情":
 			h.officer_book()
+
+func breakout(h,plan,loc):
+	h.window("弃城突围  ·  "+loc)
+	var available=plan.to>=0 and plan.odds>0
+	h.center(720,218,"突围成功率  %d%%"%plan.odds,31,h.gold)
+	h.center(720,280,"城内 %d 兵  ·  %d 将       对阵       攻城主力 %d 兵"%[plan.own,plan.names.size(),plan.enemy],20)
+	h.center(720,324,"城内各队共同突围，双方外围援军均不参战。",17,h.muted)
+	h.box(315,370,810,144,h.ink,h.brass)
+	if available:
+		h.center(720,388,"成功  ·  损失 %d 兵，%d 兵生还，武将与队伍撤至%s"%[plan.lost,plan.own-plan.lost,h.s.cities[plan.to].title],19,h.gold)
+		h.center(720,429,"驻城队伍保留编制，本轮无法再行动。驻军就近补入己方据点。",16)
+		h.center(720,465,"兵营满员，另有 %d 人卸甲归民。"%plan.retired if plan.retired else "驻军按兵种转移，优先补充最近的据点。",16,h.muted)
+	else:
+		h.center(720,425,"没有其他安全的己方据点，无法突围。" if plan.to<0 else "敌军兵力过强，无法突围。",21,h.coral)
+	h.center(720,539,"无论成败都会失城。失败则全军溃散，武将按城破规则处置。",18,h.coral)
+	h.button(403,604,278,"返回守城","取消突围",h.jade,true,49)
+	h.button(759,604,278,"确认弃城突围","确认突围",h.red,available,49)
