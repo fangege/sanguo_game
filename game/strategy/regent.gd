@@ -60,7 +60,7 @@ func execute(s,side,r,budget,choices,status,paired=false):
 		if s.corps.total(mix)<500:continue
 		if s.economy.modern:
 			var relief=reinforcing or option.goal!=d.p
-			if not relief and level>=2 and d.guard>0:mix=difficulty.prepare_siege(s,c,group,mix)
+			if not relief and d.guard>0 and d.wall>0:mix=difficulty.prepare_siege(s,c,group,mix)
 			var need=s.corps.total(mix)
 			if not relief and need<s.war.minimum(d):continue
 			var cost=s.war.equipment(mix)

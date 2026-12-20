@@ -46,6 +46,8 @@ func update_field(f):
 					mote(origin+arc*radius+Vector3.UP*(.3+u*2.5),Color("8eeaff"),.19*fade,arc.cross(Vector3.UP)*1.14+Vector3.UP*.48)
 				"箭雨","点射":
 					mote(origin+d*radius*.68+Vector3.UP*(1.-u)*8.,Color("ffedb9"),.095*fade,Vector3(.36,-1.2,0))
+				"上马":
+					mote(origin+d*radius*t+Vector3.UP*.46*t,Color("c7a670"),.29*fade,d*.41)
 				"破门":
 					mote(origin+d*radius*t+Vector3.UP*12.*t*(1.-t),Color("ae8960") if i%2 else Color("ffcc79"),.42*fade,d*.36+Vector3.UP*.23)
 				_:

@@ -39,6 +39,9 @@ func source(s,r):return s.cities[r.key] if r.town else s.armies[r.key]
 func strength(s,r):
 	var o=source(s,r)
 	return s.power(r.names,r.n,o.spirit if r.town else o.morale)*s.corps.weight(o.duplicate(true),s.economy,"power")
+func against_wall(s,e,side):
+	return e.p in s.cities and s.cities[e.p].wall>0 and (e.f==-1 or e.get("protect",false)) and side==int(e.get("protect",false))
+
 func detachments(s,e):
 	scan(s,e)
 	var core=primary(s,e)
@@ -46,16 +49,27 @@ func detachments(s,e):
 	for side in 2:
 		var v=troop(s,core[side])
 		var f=e.force_left*s.growth.factor(e.plan) if side==0 else e.force_right*s.corps.total(v)/maxi(e.other,1)
+		# Manual battles apply wall efficiency on impact. Remove the automatic penalty here.
+		if against_wall(s,e,side):
+			f*=s.economy.assault_weight(v,false)/maxf(.001,s.economy.assault_weight(v,true))
 		var power=f/maxi(1,s.corps.total(v))/s.growth.loss(e.plan if side==0 else e.enemy_plan)
 		out.append({side=side,mix=v,names=e.right if side else e.left,index=-1,angle=0.,power=power})
 	for i in e.aids.size():
 		var r=e.aids[i]
 		if r.on:out.append({side=r.side,mix=s.corps.portion(troop(s,source(s,r)),r.n),names=r.names,index=i,angle=r.angle,power=strength(s,r)/r.n})
+	for group in out:
+		if against_wall(s,e,group.side):
+			group.foot_power=group.power*s.economy.assault_weight(group.mix,true,false)/maxf(.001,s.economy.assault_weight(group.mix,false))
 	return out
 func odds(s,e):
 	var power=[e.force_left*s.growth.factor(e.plan),e.force_right*(e.other+e.get("reserve",0))/maxi(1,e.other)]
 	for r in e.aids:
-		if r.on:power[r.side]+=strength(s,r)
+		if not r.on:continue
+		var amount=strength(s,r)
+		if against_wall(s,e,r.side):
+			var mix=troop(s,source(s,r))
+			amount*=s.economy.assault_weight(mix,true)/maxf(.001,s.economy.assault_weight(mix,false))
+		power[r.side]+=amount
 	return clampi(roundi(100.*power[0]/maxf(1,power[0]+power[1])),1,99)
 func prepare(s,e,manual):
 	scan(s,e)

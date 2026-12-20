@@ -68,7 +68,7 @@ func build(s,trial=false):
 	var spec={difficulty=1 if trial else s.ai.level(s),version=Protocol.VERSION,ticket=0,practice=bool(trial),arena=arena,weather=s.state.weather,
 		siege=siege,defending=defending,factions=factions,names=names,groups=groups,heroes=heroes,
 		branches=s.corps.K,ammo=maxi(1,int(s.economy.rules.catapultShots)),wall=wall,
-		gate_hp=1050. if trial else 550.+9.*wall,seconds=240,odds=odds}
+		gate_hp=1050. if trial else 0. if siege and wall<=0 else 550.+9.*wall,seconds=240,odds=odds}
 	if siege:
 		spec.city_level=3 if trial else s.cities[e.p].level
 		spec.city_kind="city" if trial else s.cities[e.p].type
@@ -87,7 +87,7 @@ func waves(s,city,army,plan):
 	var removed=[]
 	while c.guard>0:
 		var d=s.economy.line(s,c)
-		var attack=s.economy.army_force(s,a,c)*s.growth.factor(plan)/maxi(1,a.men)
+		var attack=s.economy.army_force(s,a,c,not lines.is_empty())*s.growth.factor(plan)/maxi(1,a.men)
 		lines.append({men=d.men,names=d.names,attack=attack,defense=d.power*s.growth.factor(d.plan),
 			loss=s.growth.loss(plan),resist=s.growth.loss(d.plan)})
 		c.guard-=d.men

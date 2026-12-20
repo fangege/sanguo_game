@@ -26,8 +26,8 @@ func choose_order(m,id):
 		var seen=[]
 		for t in m.options(id,skill):
 			if skill=="火攻":
-				if m.ROW[t%7] in seen:continue
-				seen.append(m.ROW[t%7])
+				if m.ROW[m.role(t)] in seen:continue
+				seen.append(m.ROW[m.role(t)])
 			if difficulty==0 and (m.round_no+id)%4==0:
 				m.order=skill
 				return t
@@ -41,14 +41,14 @@ func choose_order(m,id):
 				else:
 					score+=hits[x]*(1.3 if x%7 in [3,6] else 1.)
 					if skill=="瘟疫" and not m.sick.has(x):score+=m.count[x]*.032*m.cover(h.side)*m.share(h.side)
-					if skill in ["水击","离间"] and not m.weakened.has(x):score+=m.count[x]*m.RATE[x%7]*m.share(h.side)*(.2 if skill=="离间" else .1)
+					if skill in ["水击","离间"] and not m.weakened.has(x):score+=m.count[x]*m.RATE[m.role(x)]*m.share(h.side)*(.2 if skill=="离间" else .1)
 			if difficulty>=2:
 				for x in hits:
 					if x>=15:
 						if hits[x]>=m.officers[x].hp and x in m.queue:score+=120.
 						if hits[x]<0 and m.officers[x].hp<50:score+=70.
 					elif hits[x]>=m.count[x] and x in m.queue:score+=30.
-					elif difficulty==3 and x in m.queue and skill in ["水击","离间"]:score+=m.count[x]*m.RATE[x%7]*.07
+					elif difficulty==3 and x in m.queue and skill in ["水击","离间"]:score+=m.count[x]*m.RATE[m.role(x)]*.07
 			if style=="guard" and skill=="回血":score*=1.8
 			if style=="rush" and t>=15 and skill!="回血":score*=1.55
 			if style=="ally" and skill in ["瘟疫","离间","水击"]:score*=1.6
@@ -69,6 +69,7 @@ func projects_win(m,target,side):
 		sim.set(key,m.get(key).duplicate(true))
 	sim.round_no=m.round_no
 	sim.wall=m.wall
+	sim.power=m.power.duplicate()
 	sim.order=m.order
 	if not sim.act(target):return false
 	for step in 200:
@@ -90,16 +91,16 @@ func choose(m):
 		if t==m.WALL:
 			score=loss*(1.5 if loss==m.wall else .85)
 		else:
-			score=loss*[.8,1.,1.15,1.4,1.25,1.45,1.22][t%7]
+			score=loss*[.8,1.,1.15,1.4,1.25,1.45,1.22][m.role(t)]
 			if m.count[t]==loss:score*=1.45
-			if id%7 in [4,5] and t%7 in [4,5] and m.count[7*m.side(t)+3]>0:
+			if m.role(id) in [4,5] and m.role(t) in [4,5] and m.count[7*m.side(t)+3]>0:
 				score*=1.+.35*m.interception(id,7*m.side(t)+3)
 			if m.wall>0 and t%7==6 and m.side(id)!=m.attacker:score*=3.
 			if m.wall>0 and t%7==6 and m.side(id)==m.attacker:score*=1.15
 		if difficulty>=2 and t!=m.WALL and loss==m.count[t] and t in m.queue:score+=15.
 		if style=="balanced" and t!=m.WALL and t%7 in [3,6]:score*=1.2
 		if style=="rush" and t==m.WALL:score*=2.
-		if style=="guard" and t!=m.WALL and t%7 in [4,5]:score*=1.5
+		if style=="guard" and t!=m.WALL and m.role(t) in [4,5]:score*=1.5
 		if style=="ride" and t!=m.WALL and t%7==3:score*=1.6
 		if style=="ally" and t!=m.WALL and loss==m.count[t]:score*=1.5
 		if score>high:

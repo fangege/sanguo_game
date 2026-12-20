@@ -47,6 +47,8 @@ func step(b):
 			if b.dist(u.p,p)>b.radius(u):continue
 			var row=b.preview(u,p)
 			if not row:continue
+			# Do not spend the whole siege shooting at lone officers outside the walls.
+			if u.k==6 and goal!=b.VOID and b.forts[goal]>0 and row[0]!="破墙" and b.dist(u.p,goal)>3:continue
 			var score=row[1]-row[2]*.4
 			if p==goal:score+=900
 			if row[0]=="攻击" and row[1]==b.army.count[b.occupant(p)]:score+=200

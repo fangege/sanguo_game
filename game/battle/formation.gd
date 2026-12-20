@@ -22,6 +22,7 @@ var names=[[],[]]
 var count=[]
 var initial=[]
 var power=[0.,0.]
+var mounted_power=0.
 var guard={}
 var queue=[]
 var round_no=0
@@ -43,28 +44,39 @@ func _init(request,initiative=0,brain=null):
 	count.fill(0)
 	for g in spec.groups:
 		for j in 7:count[g.side*7+j]+=int(g.mix[j])
-		power[g.side]+=g.power*Protocol.total(g.mix)
+		if g.side==attacker:mounted_power+=g.power*Protocol.total(g.mix)
+		power[g.side]+=(g.get("foot_power",g.power) if wall>0 else g.power)*Protocol.total(g.mix)
 		for n in g.names:
 			if n not in names[g.side]:names[g.side].append(n)
 	initial=count.duplicate()
+	mounted_power=maxf(.01,mounted_power/maxi(1,total(attacker)))
 	for s in 2:power[s]=maxf(.01,power[s]/maxi(1,total(s)))
 	setup_officers()
 	next_actor()
+
+func remount():
+	power[attacker]=mounted_power
 
 func total(s):
 	var sum_=0
 	for i in 7:sum_+=count[s*7+i]
 	return sum_
 
+func role(id):
+	var k=id%7
+	return Protocol.FOOT[k] if wall>0 and side(id)==attacker else k
+
 func front(s):
 	var row=3
 	for i in 7:
-		if count[s*7+i]>0:row=mini(row,ROW[i])
+		if count[s*7+i]>0:row=mini(row,ROW[role(s*7+i)])
 	return row
 
 func label(id):
 	if id>=15:return officers[id].title
-	return "城墙" if id==WALL else str(spec.branches[id%7])
+	if id==WALL:return "城墙"
+	if role(id)!=id%7:return "轻骑·枪" if id%7==4 else "重骑·盾"
+	return str(spec.branches[id%7])
 
 func side(id):
 	if id>=15:return officers[id].side
@@ -119,7 +131,7 @@ func options(id,skill):
 	for k in 7:
 		var t=enemy*7+k
 		if count[t]<=0 or protected_gun(t):continue
-		if skill=="冲击" and ROW[k]!=row:continue
+		if skill=="冲击" and ROW[role(t)]!=row:continue
 		if skill=="射箭" and k==6:continue
 		if skill=="瘟疫" and sick.has(t):continue
 		v.append(t)
@@ -142,10 +154,9 @@ func interception(id,t):
 func targets(id):
 	if id>=15:return options(id,order)
 	var s=side(id)
-	var k=id%7
+	var k=role(id)
 	var out=[]
 	if wall>0:
-		if k in [4,5]:return out
 		if s==attacker:
 			if BREAK[k]>0:out.append(WALL)
 			if k<3:return out
@@ -153,7 +164,7 @@ func targets(id):
 	for i in 7:
 		var t=(1-s)*7+i
 		if k!=6 and protected_gun(t):continue
-		if count[t]>0 and (k in [3,6] or ROW[i]==row or (k in [4,5] and i in [3,4,5])):out.append(t)
+		if count[t]>0 and (k in [3,6] or ROW[role(t)]==row or (k in [4,5] and i in [3,4,5])):out.append(t)
 	return out
 
 # Officers share the same formation. More leaders divide its striking strength.
@@ -193,7 +204,7 @@ func preview(id,skill,t):
 		hits[t]=mini(officers[t].hp if t>=15 else count[t],maxi(1,roundi(amount)))
 	else:
 		var group=options(id,skill)
-		if skill=="火攻":group=group.filter(func(x):return ROW[x%7]==ROW[t%7])
+		if skill=="火攻":group=group.filter(func(x):return ROW[role(x)]==ROW[role(t)])
 		var budget=(30.+h.wit*.76)*shield*scale
 		if skill=="雷击":budget*=.56
 		else:budget*=factor*(1.65 if skill=="火攻" else .92)
@@ -235,12 +246,12 @@ func charge_strength(id,t):
 func damage(id,t):
 	if id>=15:return preview(id,order,t).get(t,0) if t in options(id,order) else 0
 	var s=side(id)
-	var k=id%7
-	var j=t%7
+	var k=role(id)
+	var j=role(t)
 	var men=charge_strength(id,t) if k in [4,5] and t<WALL else count[id]
 	var strength=men*clampf(sqrt(power[s]/power[1-s]),.55,1.85)
 	if weakened.has(id):strength*=1.-weakened[id]
-	if t==WALL:return mini(wall,maxi(1,roundi(strength*BREAK[k])))
+	if t==WALL:return mini(wall,maxi(1,roundi(strength*BREAK[k]*(Protocol.DISMOUNT_WALL if k!=id%7 else 1.))))
 	var bonus=0.
 	var resist=0.
 	var a=names[s]
@@ -301,7 +312,7 @@ func end(side_won,why):
 	queue.clear()
 
 func can_attack_wall_side():
-	for j in [0,1,2,3,6]:
+	for j in 7:
 		if count[attacker*7+j]>0:return true
 	for x in commanders[attacker]:
 		for skill in ["射箭","火攻","水击","瘟疫"]:
@@ -330,8 +341,10 @@ func next_actor():
 						if j<list.size() and officers[list[j]].hp>0:queue.append(list[j])
 				continue
 			for i in 2:
-				var id=k+7*((first+round_no-1+i)%2)
-				if count[id]>0:queue.append(id)
+				var base=7*((first+round_no-1+i)%2)
+				for j in 7:
+					var id=base+j
+					if count[id]>0 and role(id)==k:queue.append(id)
 	var actor=queue[0]
 	guard.erase(actor)
 	if actor>=15:
@@ -352,6 +365,7 @@ func act(t):
 		if t==WALL:
 			wall-=last.hit
 			last.collapse=wall==0
+			if last.collapse:remount()
 		else:
 			count[t]-=last.hit
 			if not count[t]:queue.erase(t)

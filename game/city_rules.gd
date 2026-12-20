@@ -311,8 +311,17 @@ func line(s,c):
 	var k=s.growth.best(s,ns)
 	var force=s.power(ns,men,c.spirit)*corps.weight(c,self,"power")*((1.+war.bonus(c)) if modern else (1.+c.wall*.004)*(1.+perk(c,"城防")*.01))
 	return {names=ns,men=men,plan=k,power=force}
-func army_force(s,a,c=null):
+const SiegeRules=preload("res://game/shared/contract.gd")
+func assault_weight(mix,wall,auto=true):
+	var sum=0.
+	for i in 7:
+		var k=SiegeRules.FOOT[i] if wall else i
+		sum+=mix[i]*scale.units[corps.K[k]].power*(SiegeRules.DISMOUNT_WALL if auto and k!=i else 1.)
+	return sum/maxi(1,corps.total(mix))
+
+func army_force(s,a,c=null,breached=false):
 	var factor=corps.weight(a,self,"power") if a.has("mix") else scale.units[a.kind].power
+	if c and c.get("wall",0)>0 and not breached and a.has("mix"):factor=assault_weight(a.mix,true)
 	if c and c.type=="port" and a.kind=="水军":factor=1.2
 	return s.power(a.names,a.men,a.morale)*factor*(1.-.1*a.get("rush",0) if c else 1.)
 func odds(force,defense,attackers,defending):
@@ -346,7 +355,7 @@ func assault(s,c,a,plan,manual={}):
 			a.men-=manual.lost
 			d.men=before
 		else:
-			var strike=army_force(s,a,c)*s.growth.factor(plan)
+			var strike=army_force(s,a,c,rounds>0)*s.growth.factor(plan)
 			var chance=odds(strike,d.power*s.growth.factor(d.plan),a.men,d.men)
 			win=chance>=80 or s.rng.randi_range(1,100)<=chance
 			var tiny=chance==0
