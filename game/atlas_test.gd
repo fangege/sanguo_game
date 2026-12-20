@@ -6,7 +6,7 @@ func check(g):
 	var h=g.hud
 	var old_path=s.save_path
 	s.save_path="user://atlas14.test"
-	for i in 6:
+	for i in g.archives.COUNT:
 		var file=g.archives.path_for(s,i)
 		if FileAccess.file_exists(file):DirAccess.remove_absolute(file)
 	await draw(g)
@@ -63,16 +63,16 @@ func check(g):
 	for i in range(1,6):
 		s.state.day=i*10
 		s.recruits.refresh(s)
-		click(g,Vector2(991,226+70*i))
+		click(g,Vector2(991,286+62*i))
 		await draw(g)
 		assert(g.archives.slots[i].valid)
-	click(g,Vector2(992,304))
+	click(g,Vector2(992,348))
 	await draw(g)
 	assert(g.archives.pending=="写档/1")
 	key(g,KEY_ESCAPE)
 	assert(s.read_campaign(g.archives.path_for(s,1)).day==10)
 	await draw(g)
-	click(g,Vector2(992,304))
+	click(g,Vector2(992,348))
 	await draw(g)
 	click(g,Vector2(829,506))
 	assert(s.read_campaign(g.archives.path_for(s,1)).day==50)
@@ -91,14 +91,14 @@ func check(g):
 	assert(g.panel=="战役档案" and g.archives.origin=="选国")
 	g.action("写档/3")
 	assert(s.read_campaign(g.archives.path_for(s,3)).day==30)
-	click(g,Vector2(1150,230))
+	click(g,Vector2(1150,286))
 	assert(s.player=="shu" and s.state.day==0 and not g.panel)
 	var bad=FileAccess.open(g.archives.path_for(s,5),FileAccess.WRITE)
 	bad.store_8(42)
 	bad.close()
 	g.action("档案")
 	assert(not g.archives.slots[5].valid and not s.load_game(g.archives.path_for(s,5)))
-	for i in 6:DirAccess.remove_absolute(g.archives.path_for(s,i))
+	for i in g.archives.COUNT:DirAccess.remove_absolute(g.archives.path_for(s,i))
 	s.save_path=old_path
 	g.begin("wei")
 	print("PASS archives quick and five slots, overwrite, cross-faction load, menu and invalid file")

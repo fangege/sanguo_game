@@ -183,9 +183,10 @@ func politics(s,c):
 
 func city_focus(s,c):
 	if not modern or c.type!="city":return ""
-	if c.side==s.player:return c.get("focus","发展")
+	if c.side==s.player:return c.get("focus","均衡")
 	var z=limits(c)
-	return "征兵" if c.pop>=z.pop or c.guard<z.guard*.7 else "发展"
+	if c.pop>=z.pop or c.guard<z.guard*.7:return "征兵"
+	return "发展" if c.guard>=z.guard*.9 else "均衡"
 
 func outlook(s,c,l):
 	var rate=1.+l.bonus

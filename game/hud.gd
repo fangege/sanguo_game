@@ -555,11 +555,13 @@ func city():
 		center(279,494,"驻军容量  %d"%z.guard,16)
 		var focus=ec.city_focus(s,c)
 		if focus and own:
-			for i in 2:
-				var label=["发展","征兵"][i]
-				var x0=185+i*97
-				button(x0,532,91,label+"中" if focus==label else label,"切换"+label,jade if focus==label else pale)
-				explain(Rect2(x0,532,91,38),"人口增长翻倍，暂停补兵" if i==0 else "各兵种补充翻倍，人口停止增长")
+			var tips=["人口增长翻倍，暂停补兵","人口与驻兵均按正常速度增长","各兵种补充翻倍，人口停止增长"]
+			for i in 3:
+				var label=["发展","均衡","征兵"][i]
+				var x0=184+i*64
+				button(x0,532,61,label,"切换"+label,jade if focus==label else pale)
+				if focus==label:draw_line(Vector2(x0+10,571),Vector2(x0+51,571),gold,2)
+				explain(Rect2(x0,532,61,38),tips[i])
 		elif focus:center(279,540,focus+"中",16,gold)
 		center(279,579,"驻城休整 · 体力 +12" if g.team_tab else g.chosen if g.chosen else "点选武将任命或设防",15,gold)
 	var stock=s.corps.sync(c)

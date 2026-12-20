@@ -137,7 +137,9 @@ func advance(g,dt):
 			finishing=false
 			g.follow=false
 		if remaining<=0.000001 or s.state.ends:
-			if not s.state.ends:publish(g)
+			if not s.state.ends:
+				publish(g)
+				g.archives.autosave(g)
 			var todo=pending(s)
 			var dangers=threats(s)
 			var hungry=s.armies.values().filter(func(a):return a.side==s.player and s.supply_alarm(a))

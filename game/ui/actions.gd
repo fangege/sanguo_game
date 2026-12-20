@@ -102,7 +102,7 @@ func action(g, key):
 	var c=g.sim.cities.get(g.city_id)
 	if c and c.side==g.sim.player:
 		match key:
-			"切换发展","切换征兵":
+			"切换发展","切换均衡","切换征兵":
 				if g.panel=="城池" and g.sim.economy.city_focus(g.sim,c):
 					c.focus=key.substr(2)
 					g.sim.revision+=1
