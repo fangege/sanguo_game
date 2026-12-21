@@ -83,7 +83,7 @@ func popup(h):
 	if h.s.event:h.meet();return
 	if h.s.state.ends:
 		h.window(h.s.state.ends)
-		h.center(720,311,"第 %d 日    已占领 %d 处据点"%[h.s.state.day+1,h.s.cities.values().filter(func(c):return c.side==h.s.player).size()],23)
+		h.center(720,311,"第 %d 回合    已占领 %d 处据点"%[h.s.state.day+1,h.s.cities.values().filter(func(c):return c.side==h.s.player).size()],23)
 		h.button(612,537,216,"重新出征","",h.red)
 		return
 	match h.g.panel:

@@ -60,7 +60,7 @@ func draw(h):
 	h.window("征召武将",112)
 	var rows=r.available(s,s.player)
 	var cash=s.economy.funds[s.player]
-	h.text(409,141,"国库 %d 金    俸禄每人每回合 %d 金    候选 %d / 5"%[cash,pay,rows.size()],17,h.gold)
+	h.text(409,141,"国库 %d 金    俸禄每人每回合 %d 金    候选 %d / %d"%[cash,pay,rows.size(),r.LIMIT],17,h.gold)
 	var cols=[278,393,477,560,644,730,820,925,1041,1174]
 	var labels=["武将","武力","统率","智力","政治","魅力","统军","特长","征召费","剩余"]
 	for j in cols.size():h.center(cols[j],199,labels[j],16,h.amber)
@@ -74,11 +74,15 @@ func draw(h):
 		h.portrait(n,185,y+5,40)
 		var data=[n,u.war,u.lead,u.wit,u.politics,u.charm,u.command,s.growth.profile(n).skill,str(r.price(s,n))+" 金",str(rows[n]-s.state.day)+" 回合"]
 		for j in cols.size():h.center(cols[j],y+13,data[j],16,h.gold if j in [0,8] else h.coral if j==9 and rows[n]-s.state.day==1 else h.white)
-		h.explain(box,"点击查看征召后的开支。候选人只在本势力停留五回合。")
+		h.explain(box,"点击查看征召后的开支。候选人只在本势力停留四回合。")
 		i+=1
+	if selected in rows and selected in r.schedule and s.eras.year_of(s.state)!="legacy":
+		var row=r.schedule[selected]
+		var age="    约 %d 岁"%(s.eras.calendar_year(s.state)-row.birth) if row.has("birth") else ""
+		h.center(720,437,"登场地  %s    登场年  %d 年%s"%[row.city,row.year,age],18,h.gold)
 	if not rows:
-		h.center(720,315,"暂时没有武将来投",23,h.gold)
-		h.center(720,363,"每回合有机会迎来一名在野武将，城池之间共享名单。",17,h.muted)
+		h.center(720,315,"本季暂无武将来投",23,h.gold)
+		h.center(720,363,"武将按年代陆续登场，优先拜访登场城所属势力。",17,h.muted)
 	h.button(180,510,82,"上城","上城")
 	h.center(418,516,"入驻 "+c.title+"   驻将 %d/%d"%[c.pool.size(),s.economy.limits(c).staff],18,h.gold)
 	h.button(566,510,82,"下城","下城")

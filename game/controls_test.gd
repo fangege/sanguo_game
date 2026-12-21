@@ -318,7 +318,7 @@ func run(g):
 		await draw(g)
 		assert(g.selected==[0] and g.hud.menu.city<0 and not g.panel)
 		var slots=[]
-		for n in s.heroes:
+		for n in s.heroes.keys()+s.state.pending_debuts.keys():
 			if not g.hud.portraits.has(n):continue
 			var slot=g.hud.portraits[n]
 			assert(slot not in slots and int(slot[1])<(4 if slot[0]==3 else 36))

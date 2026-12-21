@@ -21,6 +21,13 @@ func setup(base,original,sites):
 			cfg.factions={none="中立"}
 			cfg.captains={}
 			cfg.initial.unrecruited=era.free
+		else:
+			# Only the new 228 campaign swaps the three premature deployments.
+			cfg.starts.wei.reserve=["陈泰","司马懿"]
+			cfg.starts.wei.reinforcements["蒋济"]=cfg.starts.wei.reinforcements["邓艾"]
+			cfg.starts.wei.reinforcements.erase("邓艾")
+			cfg.starts.wu.reserve=["黄权","朱然","张昭","张纮"]
+			cfg.initial.unrecruited.append_array(["钟会","陆抗","邓艾"])
 		for side in era.forces:
 			var r=era.forces[side]
 			var ids=r.lands.keys()
@@ -50,3 +57,9 @@ func year_of(state):
 
 func year_number(state):
 	return 228 if year_of(state)=="legacy" else int(year_of(state))
+
+func calendar_year(state):
+	return year_number(state)+int(state.day/4)
+
+func date_label(state):
+	return "%d年 · %s"%[calendar_year(state),["春","夏","秋","冬"][state.day%4]]

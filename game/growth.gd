@@ -52,7 +52,7 @@ func award(s,n,amount):
 		refresh(n,u)
 		var own=s.armies.values().any(func(a):return a.side==s.player and n in a.names) or s.cities.values().any(func(c):return c.side==s.player and n in c.pool)
 		if own:
-			s.state.log.push_front("第%d日  %s 升至 %d 级，统军 +%d"%[s.state.day+1,n,u.level,u.command-prev])
+			s.state.log.push_front("第%d回合  %s 升至 %d 级，统军 +%d"%[s.state.day+1,n,u.level,u.command-prev])
 			if s.state.log.size()>30:s.state.log.pop_back()
 func battle(s,names,won):
 	for n in names:award(s,n,46 if won else 22)

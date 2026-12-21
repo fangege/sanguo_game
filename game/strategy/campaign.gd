@@ -231,7 +231,7 @@ func spawn(p,names,men,side,kind,grain):
 func msg(t):
 	note=t
 	timer=3.0
-	state.log.push_front("第%d日  "%(state.day+1)+t)
+	state.log.push_front("第%d回合  "%(state.day+1)+t)
 	if state.log.size()>30:state.log.pop_back()
 var alliance=preload("res://game/strategy/alliance.gd").new()
 var peace=preload("res://game/strategy/peace.gd").new()

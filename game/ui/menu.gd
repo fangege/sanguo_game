@@ -99,7 +99,7 @@ func top(h):
 	h.control(Rect2(831,5,92,50),"郡府")
 	var day=s.state.day
 	h.text(936,8,"第 %d 回合"%[day+1],16,h.gold)
-	h.text(936,32,"%d年%d月%d日  %s%s"%[s.eras.year_number(s.state)+day/360,day/30%12+1,day%30+1,["春","夏","秋","冬"][day/90%4],s.state.weather],13)
+	h.text(936,32,s.eras.date_label(s.state),15)
 	if h.g.turns.active:return
 	h.button(1073,11,54,"连行","连行")
 	h.button(1132,8,163,"结束回合","结束回合",h.red,true,46)

@@ -1141,7 +1141,7 @@ func standings():
 	button(556,133,123,"势力地图","势力地图",jade)
 	button(690,133,145,"全国武将榜","全国武将",jade)
 	button(845,133,145,"全国城池榜","全国城池",jade)
-	text(300,206,"统一进度    %d / %d     ·     第 %d 日      ·      已攻占 %d 次"%[s.total(s.player),s.cities.size(),s.state.day+1,s.state.conquests],21,gold)
+	text(300,206,"统一进度    %d / %d     ·     第 %d 回合      ·      已攻占 %d 次"%[s.total(s.player),s.cities.size(),s.state.day+1,s.state.conquests],21,gold)
 	var stats=ranks.totals(s)
 	var sides=s.cfg.starts.keys()
 	for j in sides.size():
@@ -1247,7 +1247,7 @@ func agenda_panel():
 		var tint=red if item.category in ["告急","缺粮","欠饷","来袭"] else jade
 		box(300,y,92,43,tint)
 		center(346,y+10,item.category,17,paper)
-		var date="第 %d 日   "%(item.day+1) if item.has("day") else ""
+		var date="第 %d 回合   "%(item.day+1) if item.has("day") else ""
 		if item.category=="欠饷":
 			var parts=item.body.split(" · ")
 			text(415,y+1,date+parts[0]+"  "+parts[1],15,coral,570)

@@ -1,8 +1,16 @@
 extends RefCounted
-const STAY=5
-const LIMIT=5
+const STAY=4
+const LIMIT=3
+const AI_HIRE_GAP=6
 const LORDS={"wei":"曹操","shu":"刘备","wu":"孙权"}
 var visitors=JSON.parse_string(FileAccess.get_file_as_string("res://data/visitors.json"))
+
+var schedule=JSON.parse_string(FileAccess.get_file_as_string("res://data/debuts.json"))
+var city_regions={}
+
+func _init():
+	for city in JSON.parse_string(FileAccess.get_file_as_string("res://data/cities.json")).values():
+		city_regions[city.name]=city.region
 
 func lord(s,side):
 	var year=s.eras.year_of(s.state)
@@ -14,15 +22,21 @@ func available(s,side):
 	return s.state.get("offers",{}).get(side,{})
 
 func init(s):
-	if s.state.has("offers"):return
-	s.state.offers={}
-	s.state.recruited={}
-	for side in s.cfg.starts:
-		s.state.offers[side]={}
-		s.state.recruited[side]=0
+	var fresh=not s.state.has("offers")
 	var year=s.eras.year_of(s.state)
+	if fresh:
+		s.state.offers={}
+		s.state.recruited={}
+		for side in s.cfg.starts:
+			s.state.offers[side]={}
+			s.state.recruited[side]=0
+	if s.state.has("pending_debuts"):
+		if fresh:refresh(s,true)
+		return
+	s.state.pending_debuts={}
+	s.state.travelling={}
 	if year!="legacy":
-		# Keep the scenario roster authoritative. Unassigned guests supplement it.
+		# Add guests missing from the scenario. Posted characters keep their jobs.
 		var guests=visitors.keys()
 		var extra=s.growth.data.profiles if year!="228" else s.eras.data.profiles
 		for n in extra:
@@ -33,18 +47,50 @@ func init(s):
 			s.state.ready.append(n)
 	for n in s.heroes:
 		if s.heroes[n].status=="流亡" and n not in s.state.ready:s.state.ready.append(n)
-	for n in s.state.ready:s.heroes[n].status="在野"
-	refresh(s,true)
+	for n in s.state.ready.duplicate():
+		s.heroes[n].status="在野"
+		if year=="legacy" or n not in schedule:continue
+		var row=schedule[n]
+		var excluded=fresh and int(year)>row.get("lastStart",999)
+		if not excluded and due(s.state,n)>s.state.day:
+			# Retain generated stats across saves without leaking future names into rankings.
+			s.state.pending_debuts[n]=s.heroes[n]
+		elif not excluded:continue
+		s.state.ready.erase(n)
+		s.heroes.erase(n)
+	if fresh:refresh(s,true)
+	else:
+		for rows in s.state.offers.values():
+			for n in rows.keys():
+				if n not in s.state.ready or rows.keys().find(n)>=LIMIT:rows.erase(n)
+				else:rows[n]=mini(rows[n],s.state.day+STAY)
+
+func due(state,n):
+	var row=schedule[n]
+	var year=maxi(row.year,row.get("birth",0)+17)
+	return (year-int(state.era))*4+int(row.season)
 
 func valid(data,starts):
 	if not data.has("offers"):return true
 	if not data.offers is Dictionary or not data.get("recruited") is Dictionary:return false
+	if not data.get("next_ai_hire",{}) is Dictionary:return false
+	for side in data.get("next_ai_hire",{}):
+		if side not in starts or typeof(data.next_ai_hire[side])!=TYPE_INT:return false
+	var modern=data.has("pending_debuts")
+	if modern:
+		if not data.pending_debuts is Dictionary or not data.get("travelling") is Dictionary:return false
+		for n in data.pending_debuts:
+			if n not in schedule or n in data.heroes or n in data.fallen or data.get("era","legacy")=="legacy":return false
+			if due(data,n)<=data.day or not data.pending_debuts[n] is Dictionary:return false
+			if not data.pending_debuts[n].has_all(["war","energy","loyal","injury","status","command"]):return false
+		for n in data.travelling:
+			if n not in data.ready or typeof(data.travelling[n])!=TYPE_INT or data.travelling[n]<=data.day:return false
 	var seen={}
 	for side in data.offers:
 		var rows=data.offers[side]
-		if side not in starts or not rows is Dictionary or rows.size()>LIMIT:return false
+		if side not in starts or not rows is Dictionary or rows.size()>(LIMIT if modern else 5):return false
 		for n in rows:
-			if not n in data.ready or n in seen or typeof(rows[n])!=TYPE_INT or rows[n]<=data.day or rows[n]>data.day+STAY:return false
+			if not n in data.ready or n in seen or typeof(rows[n])!=TYPE_INT or rows[n]<=data.day or rows[n]>data.day+(STAY if modern else 5) or n in data.get("travelling",{}):return false
 			seen[n]=true
 	for side in starts:
 		if side not in data.offers or typeof(data.recruited.get(side))!=TYPE_INT:return false
@@ -65,29 +111,73 @@ func valid(data,starts):
 func refresh(s,opening=false):
 	var market_rng=RandomNumberGenerator.new()
 	market_rng.seed=s.rng.state ^ (s.state.day*7919)
+	var day=s.state.day
 	var free=s.state.ready.duplicate()
 	var sides=s.cfg.starts.keys()
 	for side in sides:
 		var rows=available(s,side)
 		for n in rows.keys():
 			if side in s.state.defeated or n not in free:rows.erase(n)
-			elif rows[n]<=s.state.day:
+			elif rows[n]<=day:
 				rows.erase(n)
-				free.erase(n) # spend one turn travelling
+				s.state.travelling[n]=day+market_rng.randi_range(5,10)
 			else:free.erase(n)
+	for n in s.state.travelling.keys():
+		if s.state.travelling[n]<=day or n not in s.state.ready:s.state.travelling.erase(n)
+		else:free.erase(n)
 	for i in range(sides.size()-1,0,-1):
 		var j=market_rng.randi_range(0,i)
 		var tmp=sides[j]
 		sides[j]=sides[i]
 		sides[i]=tmp
+	var towns={}
+	var regions={}
+	var active=[]
+	for c in s.cities.values():
+		if c.type!="city" or c.side in s.state.defeated or c.side not in sides or s.war.current(s,c):continue
+		towns[c.title]=c.side
+		var region=s.economy.sites[c.id].region
+		if region not in regions:regions[region]=[]
+		if c.side not in regions[region]:regions[region].append(c.side)
+		if c.side not in active:active.append(c.side)
+	# A debut gets first choice of a vacancy, before ordinary travelling visitors.
+	for n in s.state.pending_debuts.keys():
+		if due(s.state,n)>day:continue
+		var hero=s.state.pending_debuts[n]
+		s.state.pending_debuts.erase(n)
+		if n in s.heroes or n in s.state.fallen:continue
+		s.heroes[n]=hero
+		s.state.ready.append(n)
+		var city=schedule[n].city
+		var picks=[towns.get(city,"")]
+		picks.append_array(regions.get(city_regions.get(city,""),[]))
+		picks.append_array(sides)
+		var placed=false
+		for side in picks:
+			if side not in active or available(s,side).size()>=LIMIT:continue
+			available(s,side)[n]=day+STAY
+			if side==s.player:s.bulletin(s.home(),"内政","%s在%s登场，来访停留%d回合"%[n,city,STAY])
+			placed=true
+			break
+		if not placed:free.append(n)
 	for side in sides:
-		if side in s.state.defeated:continue
+		if not free:break
 		var rows=available(s,side)
-		if not opening and market_rng.randf()>=.4:continue
-		for k in (2 if opening and s.eras.year_of(s.state)!="legacy" else 1):
-			if not free or rows.size()>=LIMIT:break
-			var n=free.pop_at(market_rng.randi_range(0,free.size()-1))
-			rows[n]=s.state.day+STAY
+		if side not in active or rows.size()>=LIMIT:continue
+		if not opening and market_rng.randf()>=.25:continue
+		var choices=free
+		if opening or market_rng.randf()<.7:
+			var local=[]
+			var nearby=[]
+			for n in free:
+				var city=schedule.get(n,{}).get("city","")
+				if towns.get(city)==side:local.append(n)
+				elif side in regions.get(city_regions.get(city,""),[]):nearby.append(n)
+			if local:choices=local
+			elif nearby:choices=nearby
+		var n=choices[market_rng.randi_range(0,choices.size()-1)]
+		free.erase(n)
+		rows[n]=day+STAY
 
 func price(s,n):
 	var u=s.heroes[n]
@@ -204,6 +294,7 @@ func plan(s,side):
 	if room<e.scale.salary or b.net<e.scale.salary:return maxi(0,room)
 	# Avoid collecting every visitor when posts are already staffed.
 	if not policy.recruit(s,towns,cash,b):return room
+	if e.modern and s.state.get("next_ai_hire",{}).get(side,0)>s.state.day:return room
 	var host=null
 	var pick=""
 	var score=-1.
@@ -215,7 +306,11 @@ func plan(s,side):
 			var u=s.heroes[n]
 			var value=policy.value(u,c,fee)
 			if value>score:score=value;pick=n;host=c
-	if host and hire(s,host,pick):room-=int(e.scale.salary)
+	if host and hire(s,host,pick):
+		room-=int(e.scale.salary)
+		if e.modern:
+			if not s.state.has("next_ai_hire"):s.state.next_ai_hire={}
+			s.state.next_ai_hire[side]=s.state.day+AI_HIRE_GAP
 	return maxi(0,room)
 
 func preview(s,c,remove,add,men=0,previous=null,mix=[]):

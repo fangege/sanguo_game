@@ -31,7 +31,7 @@ func check(g):
 	assert(not s.manage(c,"招募",other))
 	assert(s.save_game(path) and s.load_game(path) and offers==s.state.offers)
 	c=s.cities[s.home()]
-	var n=r.available(s,s.player).keys()[1]
+	var n=r.available(s,s.player).keys()[0]
 	var fee=r.price(s,n)
 	var gold=e.funds[s.player]
 	e.funds[s.player]=fee-1
@@ -69,14 +69,14 @@ func check(g):
 	assert(g.panel=="城池")
 	for year in s.eras.YEARS:
 		g.begin(s.eras.campaigns[year].starts.keys()[0],year)
-		assert(s.state.ready.size()>=125 and s.state.ready.size()<=195)
+		assert(s.state.ready.size()>=7 and s.state.pending_debuts.size()>=35)
 		var first=s.state.offers.duplicate(true)
 		s.rng.seed=17
 		for turn in range(1,11):
 			s.state.day=turn
 			r.refresh(s)
 			assert(r.valid(s.state,s.cfg.starts))
-			if turn==5:
+			if turn==4:
 				for side in first:
 					for name in first[side]:assert(name not in s.state.offers[side])
 		s.state.erase("offers")
