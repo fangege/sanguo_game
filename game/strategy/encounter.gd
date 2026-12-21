@@ -59,6 +59,9 @@ func build(s,trial=false):
 		if siege and groups.size()==2:odds.lines=waves(s,core[int(not defending)],core[int(defending)],e.enemy_plan if defending else e.plan)
 		for group in groups:
 			var o=core[group.side] if group.index<0 else s.muster.source(s,e.aids[group.index])
+			# Hex leadership is resolved per bound troop. Keep strategic power
+			# intact for other modes, including the pre-battle estimate.
+			group.hex_power=group.power/s.officer_factor(group.names)
 			group.ai=s.ai.tactics(s,o.side,group.names)
 			group.origin={kind="army" if o.has("names") else "city" if o.has("guard") else "ford",key=o.id if o.has("names") else o.get("p",e.p)}
 	var heroes={}

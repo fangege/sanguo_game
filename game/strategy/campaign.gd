@@ -863,12 +863,14 @@ func dispatch(c,group,count,kind,chosen=[]):
 	armies[uid].mix=mix.duplicate()
 	msg(group[0]+("率部出征" if count else "出发调动，右键己方城市入驻"))
 	return uid
-func power(names,men,morale):
+func officer_factor(names):
 	var bonus=0.0
 	for n in names:
 		var u=heroes[n]
 		bonus+=(u.war+u.lead+u.wit)*.00085*(.55+u.energy*.0045)*(.5 if u.injury else 1.0)
-	return men*(1+bonus)*(.55+morale*.005)
+	return 1.+bonus
+func power(names,men,morale):
+	return men*officer_factor(names)*(.55+morale*.005)
 func contact(a,p,foe_id=-1,prepared=false):
 	if a.men==0:
 		a.pos=point(a.p)

@@ -166,7 +166,66 @@ func buildings(h):
 			h.draw_circle(c+Vector2(16+6*sin(5*a),-6-28*a),3.+6*a,Color(.15,.16,.15,.48*(1.-a)))
 			h.draw_circle(c+Vector2(16+3*sin(clock*9.+i),-4-3*i),4.-i*.6,Color(1.,.3+.14*i,.06,.65))
 
+# The board resolves at order time. Light the destination only on arrival.
+func buff_ready(u):
+	if not active() or action!="行军" or travel()>=1.:return true
+	if joining and board.units[actor].bound==u.id:return false
+	return u.id!=actor or escort>=0
+
+# Draw broad translucent edges over the 3D lattice, below portraits and labels.
+# Project the actual dome so the outline tracks slopes, zoom and melee lunges.
+func draw_wards(h):
+	for id in stage.aura_fx:
+		var fx=stage.aura_fx[id]
+		if not fx.visible:continue
+		var pos=fx.position
+		var radius=stage.WARD_RADIUS*fx.scale.x
+		var right=stage.cam.global_basis.x
+		var up=stage.cam.global_basis.y
+		var rim=PackedVector2Array()
+		var base=PackedVector2Array()
+		var pulse=.5+.5*sin(clock*2.4)
+		for i in 33:
+			var angle=PI*i/32.
+			rim.append(stage.terrain.project(pos+radius*(right*cos(angle)+up*sin(angle))))
+			base.append(stage.terrain.project(pos+radius*Vector3(cos(angle),0.,sin(angle))))
+		var shell=rim.duplicate()
+		for i in range(31,0,-1):shell.append(base[i])
+		h.draw_colored_polygon(shell,Color(.04,.68,1.,.085+.03*pulse))
+		h.draw_polyline(rim,Color(.015,.12,.25,.65),4.4,true)
+		h.draw_polyline(rim,Color(.02,.76,1.,.22+.08*pulse),7.2,true)
+		h.draw_polyline(rim,Color(.37,.94,1.,.98),2.65,true)
+		h.draw_polyline(rim,Color(.92,1.,1.,.96),1.15,true)
+		var gold=stage.command_fx[id].visible
+		var accent=Color("ffb51b") if gold else Color("00c9ff")
+		var core=Color("fff2a1") if gold else Color("bcffff")
+		h.draw_polyline(base,Color("12263eda"),5.1,true)
+		h.draw_polyline(base,Color(accent,.34),7.,true)
+		h.draw_polyline(base,accent,3.5,true)
+		h.draw_polyline(base,core,1.55,true)
+		for i in [0,8,16,24,32]:
+			h.draw_circle(rim[i],1.6+.4*pulse,Color("ecffff"))
+		if gold:
+			# Moving highlights keep specialist command distinct from selection.
+			for j in 3:
+				var q=fposmod(clock*.24+j/3.,1.)
+				var idx=clampi(roundi(q*32.),1,31)
+				h.draw_circle(base[idx],2.3,Color(core,sin(q*PI)))
+
+func buff_badge(h,mid,command):
+	var c=mid+Vector2(-28,-12)
+	var pts=PackedVector2Array()
+	for d in [Vector2(0,-8),Vector2(7,-5),Vector2(6,3),Vector2(0,8),Vector2(-6,3),Vector2(-7,-5),Vector2(0,-8)]:
+		pts.append(c+d)
+	h.draw_colored_polygon(pts.slice(0,6),Color("0b344d"))
+	h.draw_polyline(pts,Color("102333"),3.5,true)
+	h.draw_polyline(pts,Color("ffe082") if command else Color("81f6ff"),1.8,true)
+	var tint=Color("ffe082") if command else Color("afffff")
+	h.draw_line(c+Vector2(0,3),c+Vector2(0,-4),tint,2.,true)
+	h.draw_polyline(PackedVector2Array([c+Vector2(-3,0),c+Vector2(0,-4),c+Vector2(3,0)]),tint,1.8,true)
+
 func tokens(h,selected):
+	draw_wards(h)
 	var delayed=active() and action!="行军" and time()<impact
 	var list=before if delayed else board.units
 	var nums=counts if delayed else board.army.count
@@ -201,9 +260,12 @@ func tokens(h,selected):
 		var col=Color("143452") if u.s==0 else Color("721f18")
 		var mid=c+Vector2(0,31 if stage.zoom>1. else 25)
 		var rim=Color("ffea92") if selected==u.id else Color("ccab68") if alive else Color("8b8b7b")
+		var buffed=u.k<7 and stage.aura_fx[u.id].visible
+		if buffed and selected!=u.id:rim=Color("ffda60") if stage.command_fx[u.id].visible else Color("82faff")
 		var tab=PackedVector2Array([mid+Vector2(-35,0),mid+Vector2(-28,-10),mid+Vector2(28,-10),mid+Vector2(35,0),mid+Vector2(28,10),mid+Vector2(-28,10),mid+Vector2(-35,0)])
 		h.draw_colored_polygon(tab.slice(0,6),col if alive else col.darkened(.44))
-		h.draw_polyline(tab,rim,1.3,true)
+		h.draw_polyline(tab,rim,2.2 if buffed else 1.3,true)
+		if buffed:buff_badge(h,mid,stage.command_fx[u.id].visible)
 		h.center(mid.x,mid.y-9,label,13,LIGHT)
 		if u.k<7:
 			h.draw_rect(Rect2(mid.x-24,mid.y+9,48,3),INK)

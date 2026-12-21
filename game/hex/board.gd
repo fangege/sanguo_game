@@ -33,7 +33,10 @@ static func dist(a,b):
 
 func _init(req):
 	spec=req
-	army=Army.new(req)
+	var battle_request=req.duplicate(true)
+	for group in battle_request.groups:
+		group.power=group.get("hex_power",group.power)
+	army=Army.new(battle_request)
 	phase=army.attacker
 	for y in 9:
 		for x in 13:land[at(x,y)]="平原"
@@ -289,22 +292,19 @@ func target(u,p):
 	if hostile(p,u.s):return "击退"
 	return ""
 
+# Use the same binding for damage, previews and the pre-impact render snapshot.
 func aura(u, roster=null):
 	if roster==null:roster=units
-	var a=0
-	for v in roster.values():
-		if v.k==7 and v.s==u.s and dist(u.p,v.p)<=2:a=maxi(a,v.aura)
-	return a
+	var id=companion(u,roster)
+	return roster[id].aura if id>=0 else 0
 
 func leads(hero,troop):
 	return hero.k==7 and troop.k<7 and hero.s==troop.s and troop.k in hero.types
 
 func command_bonus(u, roster=null):
 	if roster==null:roster=units
-	if u.k>=7:return 0
-	for v in roster.values():
-		if v.k==7 and v.p==u.p and leads(v,u):return v.war
-	return 0
+	var id=companion(u,roster)
+	return roster[id].war if id>=0 and leads(roster[id],u) else 0
 
 func damage(u,v):
 	var base=army.count[u.id]*[.28,.32,.38,.32,.38,.44,.49][u.k] if u.k<7 else (145. if u.k==8 else 45.+u.aura*4.)

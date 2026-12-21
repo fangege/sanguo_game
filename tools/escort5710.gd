@@ -20,7 +20,7 @@ func run():
 	hero.types=[troop.k]
 	hero.bound=-1
 	assert(b.move(hero,troop.p) and hero.bound==troop.id)
-	assert(b.command_bonus(troop)==hero.war and b.aura(troop)>=hero.aura)
+	assert(b.command_bonus(troop)==hero.war and b.aura(troop)==hero.aura)
 	var stage=preload("res://game/hex/stage.gd").new()
 	root.add_child(stage)
 	stage.setup(b)
@@ -53,10 +53,10 @@ func run():
 	assert(hero.bound==troop.id and not hero.done)
 	var former=troop.p
 	assert(b.move(hero,B.at(6,5)) and hero.bound==-1 and troop.p==former)
-	assert(b.command_bonus(troop)==0 and b.aura(troop)>0)
+	assert(b.command_bonus(troop)==0 and b.aura(troop)==0)
 	scene.age=scene.duration
 	stage.update_units(scene)
-	assert(not stage.command_fx[troop.id].visible and stage.aura_fx[troop.id].visible)
+	assert(not stage.command_fx[troop.id].visible and not stage.aura_fx[troop.id].visible)
 	assert(b.move(hero,former) and hero.bound==troop.id)
 	hero.types=[]
 	assert(b.command_bonus(troop)==0 and b.companion(troop)==hero.id)

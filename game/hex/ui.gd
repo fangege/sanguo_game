@@ -259,7 +259,10 @@ func unit_card(h,u):
 		h.text(1258,334,"%d / %d 人"%[b.army.count[u.id],b.army.initial[u.id]],14,h.white)
 	elif u.k==7:h.text(1258,325,u.skill if u.skill else "刀 · 弓",17,h.amber)
 	else:h.text(1258,325,"耐久 %d"%b.forts[b.city],16,h.amber)
-	h.text(1172,357,"行动 %d  射程 %d  激励 +%d%%"%[u.mp,b.radius(u),b.aura(u)],15,h.white)
+	var stats="行动 %d  射程 %d"%[u.mp,b.radius(u)]
+	if u.k==7:stats+="  同格攻防 +%d%%"%u.aura
+	elif b.aura(u)>0:stats+="  攻防 +%d%%"%b.aura(u)
+	h.text(1172,357,stats,15,h.white)
 	var detail="再次点击切换同格单位"
 	if b.protected_site(b.city,u.s) and u.k in [0,1,2,4,5]:
 		if u.k in [4,5]:detail="骑兵破墙同民兵"
@@ -267,9 +270,9 @@ func unit_card(h,u):
 	if u.k==6:detail="移动后不能投石"
 	if u.k==7:detail="邻格用刀 · 两格射箭 · 骑行"
 	if u.skill:detail={"回血":"恢复友军，最多 90 人","离间":"目标下次行动攻击减弱","雷击":"远程单体打击"}.get(u.skill,"波及相邻敌军，最多各 25 人")
-	if u.k<7 and b.occupant(u.p,true)>=0:
-		var leader=b.units[b.occupant(u.p,true)]
-		detail=leader.title+(" 随军 · 攻击 +%d%%"%leader.war if b.leads(leader,u) else " 随军 · 仅激励")
+	if b.companion(u)>=0:
+		var leader=b.units[b.companion(u)]
+		detail=leader.title+(" · 额外加攻 +%d%%"%b.command_bonus(u) if b.command_bonus(u)>0 else " · 仅同格激励")
 	if u.k==7 and not u.skill:
 		var names=[]
 		for k in u.types:names.append(["民","盾","枪","弓","轻","重","投"][k])
@@ -304,10 +307,6 @@ func draw(h):
 	scene.tokens(h,selected)
 	if u!=null:
 		outline(h,u.p,46,h.gold,4.)
-		if u.k==7:
-			for v in b.units.values():
-				if v.s==u.s and v.k<7 and b.dist(u.p,v.p)<=2:
-					h.draw_circle(scene.point(v.p)+Vector2(-28,-16),4,h.gold)
 	if hover!=b.VOID:outline(h,hover,43,h.white,1.8)
 	scene.effects(h)
 	h.draw_set_transform(Vector2.ZERO,0.,Vector2.ONE)
@@ -324,7 +323,7 @@ func draw(h):
 	h.text(1164,183,"主城破墙后近战占领" if b.spec.siege else "击溃对方主力",17,h.gold)
 	h.text(1164,211,"到期攻方败，撤离损失 "+("10%" if b.spec.siege else "5%"),15,h.mist)
 	h.text(1164,233,"金环：领兵加攻",13,Color("ffd36a"))
-	h.text(1288,233,"蓝罩：攻防激励",13,Color("83deff"))
+	h.text(1288,233,"蓝罩：同格攻防",13,Color("83deff"))
 	h.box(1158,252,254,162,h.ink,h.brass)
 	var shown=u
 	if shown==null and hover!=b.VOID:
@@ -353,7 +352,9 @@ func draw(h):
 			elif b.protected_site(hover,u.s):why="城防未破，无法攻击驻军"
 			h.text(1164,456,why,16,h.amber)
 		elif ok and hover in area and u.k==7 and id>=0:
-			h.text(1164,456,"领兵攻击 +%d%%"%u.war if b.leads(u,b.units[id]) else "兵种不匹配，仅有激励",16,h.amber)
+			var effect="同格攻防 +%d%%"%u.aura
+			if b.leads(u,b.units[id]) and u.war>0:effect+=" · 加攻 +%d%%"%u.war
+			h.text(1164,456,effect,14,h.amber)
 		elif ok and hover in area:h.text(1164,456,"移动消耗 %d"%area[hover]+("  到达即停" if b.stopped(u,hover) else ""),16,h.white)
 	h.button(1158,504,254,"下一队    Tab","下一队",h.pale,ready())
 	h.button(1158,551,122,"待命","待命",h.pale,ok)

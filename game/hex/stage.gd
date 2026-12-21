@@ -12,6 +12,7 @@ var cinematic=false
 var zoom=1.
 var shift=Vector2.ZERO
 var shots=[]
+const WARD_RADIUS=3.68
 var aura_fx={}
 var command_fx={}
 
@@ -114,23 +115,23 @@ func soldier(root,parts,slot,horse):
 func halo_mesh(dome):
 	var mesh=ImmediateMesh.new()
 	mesh.surface_begin(Mesh.PRIMITIVE_LINES)
-	var segments=18 if dome else 48
+	var segments=14 if dome else 48
 	if dome:
 		for row in 4:
 			var a=row*PI/8.
 			var c=(row+1)*PI/8.
 			for j in segments:
 				var t=j*TAU/segments+row*PI/segments
-				var v=Vector3(cos(t)*cos(a),sin(a),sin(t)*cos(a))*3.55
-				var w=Vector3(cos(t+TAU/segments)*cos(a),sin(a),sin(t+TAU/segments)*cos(a))*3.55
+				var v=Vector3(cos(t)*cos(a),sin(a),sin(t)*cos(a))*WARD_RADIUS
+				var w=Vector3(cos(t+TAU/segments)*cos(a),sin(a),sin(t+TAU/segments)*cos(a))*WARD_RADIUS
 				mesh.surface_add_vertex(v)
 				mesh.surface_add_vertex(w)
 				for d in [-1,1]:
 					var q=t+d*PI/segments
 					mesh.surface_add_vertex(v)
-					mesh.surface_add_vertex(Vector3(cos(q)*cos(c),sin(c),sin(q)*cos(c))*3.55)
+					mesh.surface_add_vertex(Vector3(cos(q)*cos(c),sin(c),sin(q)*cos(c))*WARD_RADIUS)
 	else:
-		for r in [3.48,3.24]:
+		for r in [3.77,3.65,3.32]:
 			for j in segments:
 				if r<3.4 and j%4==3:continue
 				for n in [j,j+1]:
@@ -204,8 +205,8 @@ func setup(board):
 			rider.scale=Vector3.ONE*1.18
 			bodies[u.id]=[root,rider]
 			continue
-		aura_fx[u.id]=halo_instance(dome,Color(.38,.84,1.,.31))
-		command_fx[u.id]=halo_instance(ring,Color(1.,.79,.28,.88))
+		aura_fx[u.id]=halo_instance(dome,Color(.60,.95,1.,.54))
+		command_fx[u.id]=halo_instance(ring,Color(1.,.84,.28,1.))
 		var horse=u.k in [4,5]
 		if u.k==6:
 			var base=terrain.add_mesh(terrain.engine(),Vector3.ZERO)
@@ -346,14 +347,14 @@ func update_units(scene):
 			continue
 		# Auras follow the animated formation, not the destination hex.
 		# Use the pre-impact roster until the attack actually lands.
-		var defense=b.aura(u,list)
-		var command=b.command_bonus(u,list)
+		var defense=b.aura(u,list) if scene.buff_ready(u) else 0
+		var command=b.command_bonus(u,list) if defense>0 else 0
 		for fx in [aura_fx[id],command_fx[id]]:
-			fx.position=pos+Vector3.UP*.07
+			fx.position=pos+Vector3.UP*.16
 			fx.scale=Vector3.ONE*(.7 if garrison else 1.)
 		aura_fx[id].visible=defense>0
 		command_fx[id].visible=command>0
-		aura_fx[id].material_override.albedo_color=Color(.38,.84,1.,.25+.07*sin(scene.clock*2.4))
+		aura_fx[id].material_override.albedo_color=Color(.60,.95,1.,.49+.08*sin(scene.clock*2.4))
 		command_fx[id].rotation.y=scene.clock*.24
 		if engines.has(id):engines[id].rotation.x=1.22*hit
 		var horse=u.k in [4,5]
