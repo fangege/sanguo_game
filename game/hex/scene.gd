@@ -12,6 +12,7 @@ var counts=[]
 var walls={}
 var joining=false
 var actor=-1
+var escort=-1
 var route=[]
 var action=""
 var impact=.51
@@ -59,6 +60,7 @@ func point(p):
 
 func snapshot():
 	board.trace=[]
+	board.trace_actor=-1
 	return [board.units.duplicate(true),board.army.count.duplicate(),board.forts.duplicate()]
 
 func animate(saved):
@@ -71,14 +73,9 @@ func animate(saved):
 	cell=end
 	origin=point(start)
 	target=point(end)
-	actor=-1
+	actor=board.trace_actor
+	escort=-1
 	route=[]
-	for v in before.values():
-		if v.p!=start or v.s!=board.phase or v.done:continue
-		var now=board.units.get(v.id)
-		if now and (now.done or now.p!=start):
-			actor=v.id
-			break
 	if actor<0:
 		duration=0.
 		return .08
@@ -88,6 +85,7 @@ func animate(saved):
 	joining=false
 	if board.units[actor].p!=start:
 		action="行军"
+		escort=board.companion(u,before)
 		cells=[]
 		var pos=end
 		while pos!=start and board.prev.has(pos):
@@ -127,7 +125,7 @@ func position(u):
 	var c=point(u.p)
 	if not active():return c
 	var t=time()
-	if u.id==actor:
+	if u.id==actor or (action=="行军" and u.id==escort):
 		if action=="行军":
 			if stage:return stage.terrain.project(stage.bodies[actor][0].position)
 			var f=travel()*(route.size()-1)

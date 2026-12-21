@@ -12,6 +12,8 @@ var cinematic=false
 var zoom=1.
 var shift=Vector2.ZERO
 var shots=[]
+var aura_fx={}
+var command_fx={}
 
 const MID=Vector2(570,413)
 
@@ -107,6 +109,49 @@ func soldier(root,parts,slot,horse):
 		legs.append(leg)
 	return [body,legs,weapon]
 
+# Lightweight world-space mesh: triangular hemisphere for the existing
+# defence aura, double segmented gold ring for specialist attack command.
+func halo_mesh(dome):
+	var mesh=ImmediateMesh.new()
+	mesh.surface_begin(Mesh.PRIMITIVE_LINES)
+	var segments=18 if dome else 48
+	if dome:
+		for row in 4:
+			var a=row*PI/8.
+			var c=(row+1)*PI/8.
+			for j in segments:
+				var t=j*TAU/segments+row*PI/segments
+				var v=Vector3(cos(t)*cos(a),sin(a),sin(t)*cos(a))*3.55
+				var w=Vector3(cos(t+TAU/segments)*cos(a),sin(a),sin(t+TAU/segments)*cos(a))*3.55
+				mesh.surface_add_vertex(v)
+				mesh.surface_add_vertex(w)
+				for d in [-1,1]:
+					var q=t+d*PI/segments
+					mesh.surface_add_vertex(v)
+					mesh.surface_add_vertex(Vector3(cos(q)*cos(c),sin(c),sin(q)*cos(c))*3.55)
+	else:
+		for r in [3.48,3.24]:
+			for j in segments:
+				if r<3.4 and j%4==3:continue
+				for n in [j,j+1]:
+					var a=n*TAU/segments
+					mesh.surface_add_vertex(Vector3(cos(a)*r,.12,sin(a)*r))
+	mesh.surface_end()
+	return mesh
+
+func halo_instance(mesh,color):
+	var node=MeshInstance3D.new()
+	node.mesh=mesh
+	node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mat=StandardMaterial3D.new()
+	mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color=color
+	node.material_override=mat
+	add_child(node)
+	node.visible=false
+	return node
+
 func setup(board):
 	b=board
 	battle=b.spec
@@ -145,6 +190,8 @@ func setup(board):
 		var breach=terrain.add_mesh(rubble,v)
 		forts[p]=[shell,pole,breach]
 	bodies.resize(24)
+	var dome=halo_mesh(true)
+	var ring=halo_mesh(false)
 	for u in b.units.values():
 		if u.k==8:continue
 		var root=Node3D.new()
@@ -157,6 +204,8 @@ func setup(board):
 			rider.scale=Vector3.ONE*1.18
 			bodies[u.id]=[root,rider]
 			continue
+		aura_fx[u.id]=halo_instance(dome,Color(.38,.84,1.,.31))
+		command_fx[u.id]=halo_instance(ring,Color(1.,.79,.28,.88))
 		var horse=u.k in [4,5]
 		if u.k==6:
 			var base=terrain.add_mesh(terrain.engine(),Vector3.ZERO)
@@ -202,6 +251,9 @@ func update_units(scene):
 	var delayed=attack and step<scene.impact
 	var list=scene.before if delayed else b.units
 	var hp=scene.walls if delayed else b.forts
+	for id in aura_fx:
+		aura_fx[id].visible=false
+		command_fx[id].visible=false
 	if terrain.river:terrain.river.set_shader_parameter("flow",scene.clock)
 	for p in forts:
 		var pieces=forts[p]
@@ -219,7 +271,8 @@ func update_units(scene):
 		if not root.visible:continue
 		var u=list[id]
 		var playing=active and scene.actor==id
-		var walking=playing and scene.action=="行军"
+		var accompanying=active and scene.action=="行军" and scene.escort==id
+		var walking=(playing or accompanying) and scene.action=="行军"
 		var pos=terrain.place(u.p)
 		var garrison=hp.get(u.p,0)>0 and not walking
 		var facing=1. if u.s==b.army.attacker else -1.
@@ -260,25 +313,28 @@ func update_units(scene):
 			away.y=0.
 			pos+=away.normalized()*recoil*(.26 if garrison else 1.)
 		if garrison:pos+=Vector3(-1.35,1.96,2.81) if u.p==b.city else Vector3(0,1.42,.84)
-		var stacked=u.k==7 and (garrison or b.occupant(u.p)!=-1) and not playing
+		var stacked=u.k==7 and (garrison or b.occupant(u.p)!=-1) and not playing and not accompanying
 		if stacked:pos+=Vector3(1.38,0,-1.52)
 		var size_factor=.74 if garrison else .61 if stacked else (1.22 if u.k==7 else 1.57 if u.k<4 else 1.46 if u.k==6 else 1.37)
 		if walking:
 			var depart=scene.cells[0]
 			var from_fort=hp.get(depart,0)>0
-			var from_stack=u.k==7 and (from_fort or b.occupant(depart)!=-1)
+			var from_stack=u.k==7 and (from_fort or scene.before.get(u.id,{}).get("bound",-1)>=0)
 			var leave=1.-smoothstep(0.,.55,(scene.travel()*(scene.cells.size()-1)))
 			var settle=smoothstep(float(scene.cells.size())-1.65,float(scene.cells.size()-1),(scene.travel()*(scene.cells.size()-1)))
 			if from_fort:
 				pos+=(Vector3(-1.35,1.96,2.81) if depart==b.city else Vector3(0,1.42,.84))*leave
-			if from_stack:pos+=Vector3(1.38,0,-1.52)*leave
+			if from_stack and not accompanying:pos+=Vector3(1.38,0,-1.52)*leave
 			if from_fort or from_stack:size_factor=lerpf(size_factor,.74 if from_fort else .61,leave)
 			var to_fort=hp.get(u.p,0)>0
 			if to_fort:pos+=(Vector3(-1.35,1.96,2.81) if u.p==b.city else Vector3(0,1.42,.84))*settle
-			if u.k==7 and (to_fort or scene.joining):
+			if u.k==7 and (to_fort or scene.joining or accompanying):
 				pos+=Vector3(1.38,0,-1.52)*settle
 				size_factor=lerpf(size_factor,.74 if to_fort else .61,settle)
 			elif to_fort:size_factor=lerpf(size_factor,.74,settle)
+			if accompanying:
+				pos+=Vector3(1.38,0,-1.52)*(1.-settle)
+				size_factor=.61
 			angle=lerp_angle(angle,1.11*facing,settle)
 			walking=scene.travel()<1.
 		root.position=pos
@@ -288,6 +344,17 @@ func update_units(scene):
 			nodes[1].animate(scene.clock,walking or hit>.15)
 			nodes[1].rotation.x=-.19*hit+.18*recoil
 			continue
+		# Auras follow the animated formation, not the destination hex.
+		# Use the pre-impact roster until the attack actually lands.
+		var defense=b.aura(u,list)
+		var command=b.command_bonus(u,list)
+		for fx in [aura_fx[id],command_fx[id]]:
+			fx.position=pos+Vector3.UP*.07
+			fx.scale=Vector3.ONE*(.7 if garrison else 1.)
+		aura_fx[id].visible=defense>0
+		command_fx[id].visible=command>0
+		aura_fx[id].material_override.albedo_color=Color(.38,.84,1.,.25+.07*sin(scene.clock*2.4))
+		command_fx[id].rotation.y=scene.clock*.24
 		if engines.has(id):engines[id].rotation.x=1.22*hit
 		var horse=u.k in [4,5]
 		var envelope=sin(PI*clampf(scene.travel()*5.,0.,.5)) if walking else 0.

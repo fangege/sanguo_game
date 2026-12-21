@@ -15,7 +15,7 @@ func step(b):
 		b.finish()
 		return
 	# Move an officer onto a compatible formation before it strikes.
-	if u.k==7 and not u.moved:
+	if u.k==7 and not u.moved and u.bound<0:
 		var join=u.p
 		var value=0.
 		var cells=b.reach(u)
@@ -61,7 +61,7 @@ func step(b):
 		b.attack(u,aim)
 		return
 	var troop=b.occupant(u.p) if u.k==7 else -1
-	if u.moved or u.k==8 or (troop>=0 and b.command_bonus(b.units[troop])>0):
+	if u.moved or u.k==8 or (troop>=0 and u.bound==troop):
 		b.hold(u,true)
 		return
 	var home=b.city!=b.VOID and b.phase!=b.army.attacker

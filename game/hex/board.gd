@@ -19,6 +19,7 @@ var winner=-1
 var reason=""
 var penalty=0
 var trace=[]
+var trace_actor=-1
 var prev={}
 var spec
 var brain=preload("res://game/hex/brain.gd").new()
@@ -79,6 +80,8 @@ func _init(req):
 				units[id].aura=clampi(roundi(maxf(data.wit,data.war)/10.),4,12)
 				n+=1
 	if city!=VOID:spawn(14,1-phase,city,8,"城防")
+	for u in units.values():
+		if u.k==7:bind_at(u)
 	begin()
 
 # Deterministic patches, preserving deployment zones and the fort footprint.
@@ -102,7 +105,7 @@ func generate_ground(req):
 		for y in 9:land[at(6,y)]="桥梁" if y in [1,4,7] else "浅河"
 
 func spawn(id,s,p,k,title):
-	units[id]={id=id,s=s,p=p,k=k,title=title,mp=0,done=true,moved=false,guard=false,skill="",tactic="",aura=0,weak=false}
+	units[id]={id=id,s=s,p=p,k=k,title=title,mp=0,done=true,moved=false,guard=false,skill="",tactic="",aura=0,weak=false,bound=-1}
 
 func begin():
 	for u in units.values():
@@ -112,6 +115,20 @@ func begin():
 		u.done=u.k==8 and forts.get(city,0)<=0
 		u.guard=false
 		u.moved=false
+
+# A single officer can accompany a friendly formation, even if its type
+# is not a command speciality. The formation owns movement, not attacks.
+func companion(u, roster=null):
+	if roster==null:roster=units
+	if u.k>=7:return -1
+	for v in roster.values():
+		if v.k==7 and v.s==u.s and v.bound==u.id and v.p==u.p:return v.id
+	return -1
+
+func bind_at(hero):
+	hero.bound=-1
+	var id=occupant(hero.p)
+	if id>=0 and units[id].s==hero.s:hero.bound=id
 
 func active(u):
 	return winner<0 and u.s==phase and not u.done and units.has(u.id)
@@ -187,6 +204,7 @@ func reach(u):
 	var costs={u.p:0}
 	if not active(u) or u.mp<=0:return costs
 	var q=[u.p]
+	var carrying=companion(u)>=0
 	while q:
 		var a=q.pop_front()
 		if a!=u.p and stopped(u,a):continue
@@ -194,6 +212,8 @@ func reach(u):
 			var b=a+d
 			if not land.has(b) or land[b]=="山峰" or protected_site(b,u.s) or hostile(b,u.s):continue
 			if occupant(b,u.k==7)>=0:continue
+			# A carried officer cannot share a cell with another officer.
+			if carrying and occupant(b,true)>=0:continue
 			if b==city and u.s==army.attacker and u.k in [3,6,7]:continue
 			var cost=Terrain.tactical(u.k,"平地" if spec.has("ground") and land[b]=="树林" else land[b])
 			var value=costs[a]+cost
@@ -208,10 +228,27 @@ func move(u,p):
 	var area=reach(u)
 	if not area.has(p):return false
 	trace=[u.p,p]
-	u.mp=0 if stopped(u,p) else u.mp-area[p]
+	trace_actor=u.id
+	var carried=companion(u)
+	var spent=area[p]
+	u.mp=0 if stopped(u,p) else u.mp-spent
 	u.p=p
 	u.moved=true
 	note=u.title+" 进至"+land[p]
+	if u.k==7:
+		bind_at(u)
+		if u.bound>=0:note+=" · 随"+units[u.bound].title
+	elif carried>=0:
+		var hero=units[carried]
+		hero.p=p
+		hero.moved=true
+		# No extra independent travel points from riding with a formation.
+		hero.mp=maxi(0,hero.mp-spent)
+		if stopped(u,p):hero.mp=0
+		note+=" · "+hero.title+" 随军"
+	elif u.k<7:
+		var id=occupant(p,true)
+		if id>=0:bind_at(units[id])
 	if p==city and u.s==army.attacker:end(u.s,"占领主城")
 	return true
 
@@ -252,19 +289,22 @@ func target(u,p):
 	if hostile(p,u.s):return "击退"
 	return ""
 
-func aura(u):
+func aura(u, roster=null):
+	if roster==null:roster=units
 	var a=0
-	for v in units.values():
+	for v in roster.values():
 		if v.k==7 and v.s==u.s and dist(u.p,v.p)<=2:a=maxi(a,v.aura)
 	return a
 
 func leads(hero,troop):
 	return hero.k==7 and troop.k<7 and hero.s==troop.s and troop.k in hero.types
 
-func command_bonus(u):
+func command_bonus(u, roster=null):
+	if roster==null:roster=units
 	if u.k>=7:return 0
-	var id=occupant(u.p,true)
-	return units[id].war if id>=0 and leads(units[id],u) else 0
+	for v in roster.values():
+		if v.k==7 and v.p==u.p and leads(v,u):return v.war
+	return 0
 
 func damage(u,v):
 	var base=army.count[u.id]*[.28,.32,.38,.32,.38,.44,.49][u.k] if u.k<7 else (145. if u.k==8 else 45.+u.aura*4.)
@@ -299,13 +339,17 @@ func preview(u,p):
 
 func hurt(id,n):
 	army.count[id]-=n
-	if not army.count[id]:units.erase(id)
+	if not army.count[id]:
+		var carried=companion(units[id])
+		if carried>=0:units[carried].bound=-1
+		units.erase(id)
 
 func attack(u,p):
 	var row=preview(u,p)
 	if not row:return false
 	var id=occupant(p)
 	trace=[u.p,p]
+	trace_actor=u.id
 	hold(u,false)
 	note=u.title+" · "+(weapon(u,p) if u.k==7 else row[0])+" %d  反击 %d"%[row[1],row[2]]
 	match row[0]:

@@ -259,7 +259,7 @@ func unit_card(h,u):
 		h.text(1258,334,"%d / %d 人"%[b.army.count[u.id],b.army.initial[u.id]],14,h.white)
 	elif u.k==7:h.text(1258,325,u.skill if u.skill else "刀 · 弓",17,h.amber)
 	else:h.text(1258,325,"耐久 %d"%b.forts[b.city],16,h.amber)
-	h.text(1172,357,"行动 %d    射程 %d    统率 +%d%%"%[u.mp,b.radius(u),b.aura(u)],16,h.white)
+	h.text(1172,357,"行动 %d  射程 %d  激励 +%d%%"%[u.mp,b.radius(u),b.aura(u)],15,h.white)
 	var detail="再次点击切换同格单位"
 	if b.protected_site(b.city,u.s) and u.k in [0,1,2,4,5]:
 		if u.k in [4,5]:detail="骑兵破墙同民兵"
@@ -269,13 +269,14 @@ func unit_card(h,u):
 	if u.skill:detail={"回血":"恢复友军，最多 90 人","离间":"目标下次行动攻击减弱","雷击":"远程单体打击"}.get(u.skill,"波及相邻敌军，最多各 25 人")
 	if u.k<7 and b.occupant(u.p,true)>=0:
 		var leader=b.units[b.occupant(u.p,true)]
-		detail=leader.title+("  领兵攻击 +%d%%"%leader.war if b.leads(leader,u) else "  兵种不匹配，仅有激励")
+		detail=leader.title+(" 随军 · 攻击 +%d%%"%leader.war if b.leads(leader,u) else " 随军 · 仅激励")
 	if u.k==7 and not u.skill:
 		var names=[]
 		for k in u.types:names.append(["民","盾","枪","弓","轻","重","投"][k])
-		detail="同格攻 +%d%%  ·  "%u.war+" ".join(names)
+		detail="同格攻 +%d%% · "%u.war+" ".join(names)
+		if u.bound>=0:detail="随 "+b.units[u.bound].title+" · 手动移出解绑"
 	if u.k==8:detail="城防独立射击，破墙后停用"
-	h.text(1172,385,detail,14,h.mist)
+	h.text(1172,385,detail,14,h.mist,232)
 
 func draw(h):
 	h.draw_rect(Rect2(0,0,1440,810),Color("142b30"))
@@ -322,6 +323,8 @@ func draw(h):
 	else:h.text(1164,133,"攻方先行  ·  双方行动为一轮",16,h.white)
 	h.text(1164,183,"主城破墙后近战占领" if b.spec.siege else "击溃对方主力",17,h.gold)
 	h.text(1164,211,"到期攻方败，撤离损失 "+("10%" if b.spec.siege else "5%"),15,h.mist)
+	h.text(1164,233,"金环：领兵加攻",13,Color("ffd36a"))
+	h.text(1288,233,"蓝罩：攻防激励",13,Color("83deff"))
 	h.box(1158,252,254,162,h.ink,h.brass)
 	var shown=u
 	if shown==null and hover!=b.VOID:
