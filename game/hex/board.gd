@@ -12,7 +12,7 @@ var forts={}
 var city=VOID
 var units={}
 var phase
-var limit=20
+var limit=40
 var turn=1
 var note=""
 var winner=-1
@@ -51,7 +51,7 @@ func _init(req):
 		match req.get("city_kind","city"):
 			"port":level=1
 			"gate":level=3
-		limit=8+2*level
+		limit=16+4*level
 		for p in [city,at(9,3),at(9,5),at(10,2),at(10,6)].slice(0,level):
 			forts[p]=roundi(req.gate_hp*(1. if p==city else .45))
 			land[p]="主城" if p==city else "碉堡"

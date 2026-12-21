@@ -87,6 +87,7 @@ func popup(h):
 		h.button(612,537,216,"重新出征","",h.red)
 		return
 	match h.g.panel:
+		"围城就绪":h.g.dialogs.draw_siege(h)
 		"征召武将","遣散确认":h.hiring.draw(h)
 		"菜单设置":h.menu.settings(h)
 		"敌情":h.news_panel()

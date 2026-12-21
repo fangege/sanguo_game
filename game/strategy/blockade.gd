@@ -50,7 +50,7 @@ func clear(s,a):
 			c.store_limit=c.siege_food
 			s.economy.deposit(c,0,c.siege_food)
 			c.erase("siege_food")
-	for key in ["block","need","elapsed","ready","counter","landing_siege"]:a.erase(key)
+	for key in ["block","need","elapsed","siege_notice","ready","counter","landing_siege"]:a.erase(key)
 	a.mode="待命"
 
 func cancel(s,a):
@@ -90,6 +90,19 @@ func start(s,a,c,landing=false):
 	if not c.siege_food and not s.event:sortie(s,c)
 
 func remaining(a):return maxi(0,a.need-a.elapsed)
+
+# The notice travels with the siege in autosaves. "ready" orders a mandatory attack.
+func notices(s):
+	var ids=[]
+	if s.state.ends:return ids
+	for a in s.armies.values():
+		if a.side!=s.player or not a.get("siege_notice",false) or not a.has("block"):continue
+		var c=s.cities[a.block]
+		if not is_same(current(s,c),a) or remaining(a) or a.men<minimum(c):continue
+		if not c.guard or a.grain<=0 or a.get("ready",false):continue
+		if (not c.get("siege_food",1) or a.get("counter",false)) and c.get("sortie_day",-1)!=s.state.day:continue
+		ids.append(a.id)
+	return ids
 
 # The city stores a local supply while besieged. On relief only its balance
 # returns to the treasury. A new siege cannot refill the stores instantly.
@@ -162,6 +175,7 @@ func tick(s):
 			continue
 		reserve(s,c)
 		a.elapsed+=1
+		if a.side==s.player and a.elapsed==a.need:a.siege_notice=true
 		c.wall=maxi(0,c.wall-2)
 		c.siege_food=maxi(0,c.siege_food-consumption(s,c))
 		a.erase("ready")

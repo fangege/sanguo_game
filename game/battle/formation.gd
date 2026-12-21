@@ -1,6 +1,7 @@
 extends RefCounted
 # IDs 0..6 belong to the player, 7..13 to the opponent. Side is independent of attack direction.
 const Protocol=preload("res://game/shared/contract.gd")
+const ROUND_LIMIT=60
 const WALL=14
 const ROW=[0,0,0,2,1,1,2]
 const SPEED=[45,50,60,75,100,85,30]
@@ -319,8 +320,8 @@ func next_actor():
 		return
 	order=""
 	if not queue:
-		if round_no>=30:
-			end(1-attacker,"三十回合未突破，守方获胜")
+		if round_no>=ROUND_LIMIT:
+			end(1-attacker,"%d 回合未突破，守方获胜"%ROUND_LIMIT)
 			return
 		round_no+=1
 		for k in [4,5,-1,3,2,1,0,6]:

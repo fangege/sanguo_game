@@ -65,9 +65,24 @@ func review(g,details=true):
 	focus_at(g,r.p,r.id)
 	if details and r.has("report"):replay(g,r.report)
 	else:g.sim.msg(r.note)
+# Check once on restore, after turn settlement, or when another modal closes.
+var check_sieges=true
+var siege_id=-1
+func offer_siege(g):
+	var s=g.sim
+	if not check_sieges or active or s.event or g.panel or s.state.ends:return false
+	var ids=s.war.notices(s)
+	check_sieges=not ids.is_empty()
+	if not ids:return false
+	siege_id=ids[0]
+	focus_at(g,s.armies[siege_id].block,siege_id)
+	g.panel="围城就绪"
+	g.hud.buttons=[]
+	return true
+
 func start(g,repeat_days=false):
 	var s=g.sim
-	if active or s.event or s.state.ends or g.panel:return
+	if active or s.event or s.state.ends or g.panel or offer_siege(g):return
 	g.leave_map()
 	g.hidden=false
 	g.middle=false
@@ -111,6 +126,7 @@ func advance(g,dt):
 	var s=g.sim
 	if s.event or s.state.ends:return
 	if not active:
+		if offer_siege(g):return
 		if not s.marching():
 			player_time=0.
 			return
@@ -146,7 +162,8 @@ func advance(g,dt):
 			var hungry=s.armies.values().filter(func(a):return a.side==s.player and s.supply_alarm(a))
 			var wages=s.economy.payroll(s,s.player)
 			var captives=s.prisoners()
-			if not s.alliance.pending(s) and not captives and s.state.day<until_day and not wages.days and not todo and not hungry and not dangers and not s.state.ends and not reports:
+			check_sieges=not s.war.notices(s).is_empty()
+			if not check_sieges and not s.alliance.pending(s) and not captives and s.state.day<until_day and not wages.days and not todo and not hungry and not dangers and not s.state.ends and not reports:
 				observe(s)
 				remaining=s.cfg.initial.daySeconds
 				finishing=s.marching()
@@ -164,6 +181,7 @@ func advance(g,dt):
 				g.execution=""
 				g.page=0
 				return
+			if offer_siege(g):return
 			if not s.state.ends and auto_focus:
 				if dangers:focus_at(g,dangers[0]);s.msg(s.cities[dangers[0]].title+" 周边敌情  ·  K 查看")
 				elif hungry:focus_at(g,hungry[0].p,hungry[0].id);s.msg(hungry[0].names[0]+"部缺粮，请就近补给")

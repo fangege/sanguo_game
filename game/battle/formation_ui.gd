@@ -267,7 +267,7 @@ func draw(h):
 		h.center(x,8,("我军" if s==0 else "敌军")+" · "+("攻" if s==m.attacker else "守")+"    "+str(m.total(s)),23,colors[s].lightened(.34))
 		if m.commanders[s].size()>5 and not timer and not (trial and h.g.mobile.enabled):
 			h.button(316 if s==m.attacker else 1010,4,116,"换将列 %d"%(field.pages[s]+1),"列/"+str(s),h.pale,true,36)
-	h.center(720,8,"%s    ·    第 %d 回合"%[m.spec.arena,m.round_no],22,h.gold)
+	h.center(720,8,"%s    ·    第 %d / %d 回合"%[m.spec.arena,m.round_no,m.ROUND_LIMIT],22,h.gold)
 	h.text(32,56,"行动顺序",17,h.amber)
 	for i in mini(14,m.queue.size()):
 		var id=m.queue[i]
