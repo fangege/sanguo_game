@@ -36,4 +36,6 @@ void fragment(){
  land=mix(land,vec3(.971,.80,.53)*(.89+.16*broad.b),lane);
  land=mix(land,vec3(.837,.683,.437),1.-smoothstep(.03,.46,h+.21*(tip.r-.5)));
  ALBEDO=land*(.88+.23*tip.g+.12*(broad.b-.5))*(1.-.17*zone.r);
+ float fringe=1.-smoothstep(.18,.85,texture(ground_types,UV).a);
+ ALBEDO=mix(ALBEDO,vec3(.61,.68,.72)*dot(ALBEDO,vec3(.28,.59,.13)),fringe*.81);
 }

@@ -156,66 +156,159 @@ func totals(s):
 		if ford.side in result:result[ford.side].troops+=ford.men
 	return result
 
+const AREA=Rect2(180,216,720,370)
+const INK=Color("1a343a")
+var captions={}
+var caption_key=[]
+func badge(h,p,tint,kind,big):
+	var r=5. if big else 3.4 if kind=="city" else 3.
+	if big:
+		h.draw_circle(p,9.,Color("4a2c1a63"),true,-1,true)
+		h.draw_circle(p,8.,h.paper,true,-1,true)
+		h.draw_circle(p,8.,Color("83552f"),false,1.,true)
+	if kind=="gate":
+		var diamond=PackedVector2Array([p+Vector2.UP*4.5,p+Vector2.RIGHT*4.5,p+Vector2.DOWN*4.5,p+Vector2.LEFT*4.5])
+		h.draw_colored_polygon(diamond,tint)
+		diamond.append(diamond[0])
+		h.draw_polyline(diamond,INK,1.35,true)
+	elif kind=="port":
+		h.draw_circle(p,4.,INK,true,-1,true)
+		h.draw_circle(p,2.9,h.paper,true,-1,true)
+		h.draw_circle(p,1.9,tint,true,-1,true)
+	else:
+		h.draw_circle(p,r+1.4,INK,true,-1,true)
+		h.draw_circle(p,r,tint,true,-1,true)
+		if big:h.draw_circle(p,1.65,h.paper,true,-1,true)
+
+func place_caption(h,c,p,used):
+	var size=Vector2(h.font.get_string_size(c.title,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x+8,19)
+	var best=INF
+	var label=Rect2()
+	# Search a ring around each seat, preferring short, unobstructed leaders.
+	for dy in [0,-21,21,-12,12,-30,30,-40,40,-53,53,-66,66,-79,79]:
+		for dx in [0,-10,10,-20,20,-31,31,-43,43,-55,55,-66,66,-80,80]:
+			var mid=(p+Vector2(dx,dy)).round()
+			var rect=Rect2(mid-size*.5,size)
+			var score=p.distance_to(mid)+absf(dx)*.12
+			if score>=best or not AREA.grow(-3).encloses(rect):continue
+			var clear=true
+			for r in used:
+				if rect.intersects(r):
+					clear=false
+					break
+				if r.has_point(p):continue
+				var on_line=Geometry2D.get_closest_point_to_segment(r.get_center(),p,mid)
+				if r.has_point(on_line):score+=28.
+			if clear and score<best:
+				label=rect
+				best=score
+	if not label.has_area():return
+	used.append(label.grow(2))
+	captions[c.p]=label
+
+func draw_caption(h,c,p,label,highlight):
+	var mid=label.get_center()
+	if mid.distance_to(p)>25:
+		var start=p+p.direction_to(mid)*8.
+		var end=mid+mid.direction_to(p)*7.
+		h.draw_line(start,end,h.paper,2.6,true)
+		h.draw_line(start,end,INK,1.,true)
+	h.print_name(mid,c.title,14,INK if highlight else Color("837767"),4)
+
+func cartouche(h):
+	var era=h.s.eras.title(h.s.eras.year_of(h.s.state))
+	var plate=Rect2(198,446,34,116)
+	h.draw_rect(plate,Color("f6ebccc9"))
+	h.draw_rect(plate,Color("896733"),false,1.)
+	h.draw_rect(plate.grow(-3),Color("aa905b"),false,.65)
+	for j in mini(era.length(),4):h.title(206,452+j*19,era[j],18,INK)
+	h.draw_rect(Rect2(204,535,22,20),Color("a43e2b"))
+	h.center(215,534,"图",14,h.paper)
+
 func territory(h):
 	var s=h.s
 	var stats=totals(s)
-	var area=Rect2(180,216,720,370)
 	h.layout()
-	h.draw_texture_rect(h.realm,area,false,h.atlas_tint)
-	h.g.world.fog_map.overlay(h,area)
+	h.draw_rect(AREA.grow(4),Color("0d191e"))
+	h.draw_rect(AREA.grow(3),Color("bb9662"),false,1.)
+	h.draw_texture_rect(h.realm,AREA,false,h.atlas_tint)
+	h.g.world.fog_map.overlay(h,AREA)
 	var colors={}
 	var sides=s.cfg.starts.keys()
-	for side in sides:
-		var ink=h.Insignia.tint(side)
-		for swatch in h.Insignia.SWATCH:
-			if ink not in colors.values():break
-			ink=Color(swatch)
-		colors[side]=ink
+	for side in sides:colors[side]=h.Insignia.tint(side)
 	var hover=""
-	var step=mini(74,int(391./sides.size()))
-	for col in [[970,"势力"],[1031,"据点"],[1092,"人口"],[1158,"将领"],[1215,"兵力"]]:h.center(col[0],195,col[1],14,h.gold)
+	var step=mini(64,int(390./sides.size()))
+	var cols=[970,1030,1091,1158,1217]
+	for j in 5:h.center(cols[j],194,["势力","据点","人口","将领","兵力"][j],14,h.gold)
+	h.draw_line(Vector2(921,217),Vector2(1255,217),Color("be9d6a88"))
+	var visible={}
+	var used=[]
+	var capitals=[]
+	var closest=null
+	var distance=10.
+	for c in s.cities.values():
+		if not s.sight.seen(c.p):continue
+		var p=AREA.position+h.chart(s.point(c.p))*.5
+		visible[c.p]=p
+		var big=c.id==s.cfg.starts[c.side].capital
+		if big:capitals.append(c.p)
+		var radius=10 if big else 5
+		used.append(Rect2(p-Vector2.ONE*radius,Vector2.ONE*radius*2))
+		var d=p.distance_to(h.g.mouse)
+		if d<distance:closest=c;distance=d
+	var key=[visible.keys(),capitals]
+	if key!=caption_key:
+		caption_key=key
+		captions.clear()
+		for i in capitals:place_caption(h,s.cities[i],visible[i],used)
+	for site in captions:
+		if captions[site].has_point(h.g.mouse):
+			closest=null
+			hover=s.cities[site].side
+			break
+	if closest:hover=closest.side
 	for j in sides.size():
 		var side=sides[j]
 		var r=stats[side]
 		var y=222+j*step
-		var card=Rect2(921,y,334,step-2)
-		var active=card.has_point(h.g.mouse)
-		if active:hover=side
+		var card=Rect2(921,y,334,step-1)
+		if card.has_point(h.g.mouse):hover=side
 		h.buttons.append([card,"辖区/"+side])
-		h.draw_rect(card,Color(colors[side],.38 if active else .14))
-		h.draw_rect(Rect2(921,y,6,step-2),colors[side])
-		var line=y+(step-24)*.5
-		h.center(970,line,s.side_name(side),15,h.gold if s.player==side else h.white)
-		h.center(1031,line,str(r.sites),15)
-		h.center(1092,line,str(r.pop),14)
-		h.center(1158,line,str(r.officers.size()),14)
-		h.center(1215,line,str(r.troops),14)
+		var active=hover==side
+		var color=colors[side]
+		if active:h.draw_rect(card,Color(color,.23))
+		elif j%2==0:h.draw_rect(card,Color("d1ead90d"))
+		h.draw_line(Vector2(921,card.end.y),card.end,h.hair)
+		var mid=card.get_center().y
+		h.draw_circle(Vector2(934,mid),6.3,Color("e8dcba9c"),true,-1,true)
+		h.draw_circle(Vector2(934,mid),5.6,color,true,-1,true)
+		if s.player==side:h.draw_circle(Vector2(934,mid),8.,h.gold,false,1.3,true)
+		var values=[s.side_name(side),r.sites,r.pop,r.officers.size(),r.troops]
+		for i in 5:
+			h.center(cols[i],mid-10,str(values[i]),15 if i==0 else 14,h.gold if i==0 and s.player==side else h.white)
 		h.explain(card,"%s · %d 城 %d 港关 · 点击查看辖区"%[s.side_name(side),r.cities,r.sites-r.cities])
-	for c in s.cities.values():
-		if not s.sight.seen(c.p):continue
-		var color=colors[c.side]
-		for outline in h.domains[c.p]:
-			if outline.size()<3:continue
-			var points=PackedVector2Array()
-			for p in outline:points.append(area.position+p*.5)
-			h.draw_colored_polygon(points,Color(color,.64 if not hover or hover==c.side else .12))
-			h.draw_polyline(points,Color(h.charcoal,.35),1.,true)
-	var closest=null
-	var distance=11.
-	for c in s.cities.values():
-		if not s.sight.seen(c.p):continue
-		var p=area.position+h.chart(s.point(c.p))*.5
-		var size=5 if c.type=="city" else 3
-		h.draw_circle(p,size+1,h.charcoal)
-		h.draw_circle(p,size,colors[c.side])
-		if c.id==s.cfg.starts[c.side].capital:
-			h.draw_circle(p,9,h.paper,false,2.,true)
-			h.print_name(p+Vector2(0,-20),c.title,15,h.charcoal)
-		var d=p.distance_to(h.g.mouse)
-		if d<distance:closest=c;distance=d
+	h.territories.draw(h,AREA,colors,hover)
+	cartouche(h)
+	for site in captions:
+		var rect=captions[site]
+		var c=s.cities[site]
+		draw_caption(h,c,visible[site],rect,not hover or hover==c.side)
+		h.buttons.append([rect,"查城/"+str(site)])
+		h.explain(rect,s.cities[site].title+" · "+s.side_name(s.cities[site].side)+"军 · 点击查城")
+	for i in visible:
+		var c=s.cities[i]
+		var ink=colors[c.side]
+		if hover and hover!=c.side:ink=ink.lerp(h.paper,.65)
+		badge(h,visible[i],ink,c.type,c.id==s.cfg.starts[c.side].capital)
 	if closest:
-		var rect=Rect2(area.position+h.chart(s.point(closest.p))*.5-Vector2(11,11),Vector2(22,22))
+		var rect=Rect2(visible[closest.p]-Vector2(10,10),Vector2(20,20))
+		h.draw_circle(visible[closest.p],10.,h.paper,false,2.,true)
 		h.buttons.append([rect,"查城/"+str(closest.p)])
 		h.explain(rect,"%s · %s军    人口 %d    驻军 %d    点击查城"%[closest.title,s.side_name(closest.side),closest.pop,closest.guard])
-	h.center(540,603,"点击城点查看详情    ·    悬停势力高亮版图，点击查看辖区",16,h.gold)
-	h.text(183,649,"仅统计我方与盟友视野内的据点、兵力及将领。未发现的势力显示为零。" if s.sight.enabled else "据点含城市、港口和关隘。将领按驻将与部队武将去重，不含俘虏。兵力含城内预备兵、部队和渡口守军。",16,h.mist)
+	for j in 4:
+		var p=Vector2(191+j*77,612)
+		badge(h,p,Color("dea85e"),["city","city","gate","port"][j],j==0)
+		h.text(p.x+13,602,["都城","城市","关隘","港口"][j],14,h.mist)
+	h.text(540,601,"点击据点查城　·　悬停右侧势力查看疆域",15,h.gold)
+	h.draw_line(Vector2(180,636),Vector2(1255,636),h.hair)
+	h.text(180,649,"仅显示我方与盟友视野内的辖区和兵力。未发现的势力显示为零。" if s.sight.enabled else "西部灰暗边境禁止行军。未着色处不计入辖区。兵力含城内预备兵、部队和渡口守军。",15,h.mist)

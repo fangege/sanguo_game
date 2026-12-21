@@ -321,7 +321,8 @@ func terrain_hint(full):
 	var p=map_pick(g.mouse) if full else g.hit(g.mouse)
 	if p<0 or p>=s.cells.size():return
 	var label=s.terrain_name(p)
-	if s.terrain_at(p)<4:
+	if p in s.frontier:label=s.Frontier.NOTICE
+	elif s.terrain_at(p)<4:
 		label+="  ·  "+("轻骑 %d  步兵 %d"%[roundi(s.Terrain.score([0,0,0,0,1,0,0],s.terrain_at(p))),roundi(s.Terrain.score([1],s.terrain_at(p)))])
 	elif s.terrain_at(p)==4:label+=" · 水运速度180"
 	else:label+=" · 禁行"
@@ -906,12 +907,12 @@ func map_pick(p):
 		if g.labels[i].has_point(p):return i-10000
 	return s.nearest(unchart(p))
 var positions={}
+var territories=preload("res://game/ui/territories.gd").new()
 var domains={}
 func layout():
 	if positions:return
-	var border=PackedVector2Array([Vector2(0,0)])
-	for n in plan.coast:border.append(Vector2(n[0]*1.22,n[1]).clamp(Vector2.ZERO,atlas.size))
-	border.append(Vector2(0,740))
+	territories.build(s)
+	domains=territories.districts
 	var obstacles=[Rect2(23,20,80,240),Rect2(1306,15,134,121)]
 	for bank in s.river.docks:obstacles.append(Rect2(chart(s.point(bank))-Vector2(10,10),Vector2(20,20)))
 	for c in s.cities.values():
@@ -920,22 +921,6 @@ func layout():
 	for c in s.cities.values():
 		var p=chart(s.point(c.p))
 		var area=atlas
-		var poly=PackedVector2Array([Vector2(0,0),Vector2(1440,0),Vector2(1440,740),Vector2(0,740)])
-		for b in s.cities.values():
-			if c.p==b.p:continue
-			var q=chart(s.point(b.p))
-			var axis=q-p
-			var mid=(q+p)*.5
-			var cut=PackedVector2Array()
-			for i in poly.size():
-				var a=poly[i-1]
-				var end=poly[i]
-				var d1=axis.dot(a-mid)
-				var d2=axis.dot(end-mid)
-				if (d1<=0)!=(d2<=0):cut.append(a.lerp(end,d1/(d1-d2)))
-				if d2<=0:cut.append(end)
-			poly=cut
-		domains[c.p]=Geometry2D.intersect_polygons(poly,border)
 		var size=Vector2(16*c.title.length()+7,21)
 		var best=INF
 		var loc=p
@@ -1010,13 +995,9 @@ func overview():
 	draw_texture_rect(realm,atlas,false,atlas_tint)
 	g.world.fog_map.overlay(self,atlas)
 	if national:
-		for c in s.cities.values():
-			if not s.sight.seen(c.p):continue
-			var color=pigment(c.side)
-			for poly in domains[c.p]:
-				if poly.size()<3:continue
-				draw_colored_polygon(poly,Color(color,.145))
-				draw_polyline(poly,Color(color,.24),.9,true)
+		var colors={}
+		for side in s.cfg.starts:colors[side]=pigment(side)
+		territories.draw(self,atlas,colors,"",true)
 		for n in s.map.regions:
 			var spot=chart(s.point(s.idx([n[1],n[2]])))
 			if not positions.values().any(func(loc):return loc.distance_to(spot)<36):

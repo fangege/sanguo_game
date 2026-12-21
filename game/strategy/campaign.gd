@@ -12,6 +12,8 @@ var w=rows[0].length()
 var h=rows.size()
 var cells=[]
 var ground_types=[]
+const Frontier=preload("res://game/strategy/frontier.gd")
+var frontier={}
 var links=[]
 var roads={}
 var crossings={}
@@ -88,6 +90,7 @@ func _init():
 	growth.extra_profiles.merge(recruits.visitors)
 	river.setup(self)
 	reset()
+	frontier=Frontier.new().limits(self)
 	for i in cells.size():ground_types.append(Terrain.classify(self,i))
 	graph.kinds=ground_types
 	graph.roads=roads
@@ -254,7 +257,7 @@ func enemy(p):
 	return -1
 func known_hostile(p):return sight.seen(p) and hostile(p)
 func hostile(p):return enemy(p)>=0 or (p in cities or p in state.fords) and river.owner(self,p)!=player and not at_peace(player,river.owner(self,p))
-func legal(p):return p>=0 and p<cells.size() and (cities.has(p) or cells[p] not in ["m","F","~"])
+func legal(p):return p>=0 and p<cells.size() and not frontier.has(p) and (cities.has(p) or cells[p] not in ["m","F","~"])
 func terrain_at(p):return ground_types[p] if p>=0 and p<ground_types.size() else 0
 func terrain_name(p):return Terrain.NAMES[terrain_at(p)]
 func march_mix(a):
@@ -353,6 +356,9 @@ func stop(a):
 	a.camp=stationed(a)
 	a.mode="驻城" if a.camp else "待命"
 func command(a,p,append=false,mode="行军",target=-1):
+	if p in frontier:
+		msg(Frontier.NOTICE)
+		return false
 	sight.refresh(self)
 	if sight.enabled and target>=0 and (target not in armies or not sight.army(self,armies[target])):return false
 	if not sight.seen(p):mode="行军"
@@ -1258,6 +1264,15 @@ func load_game(path=save_path):
 				a.voyage=river.route(a.p,idx([32,20]) if end in former else end)
 			for k in ["trail","outbound"]:
 				if a.has(k):a[k]=a[k].filter(func(p):return p not in former)
+			a.erase("repath_pass")
+			continue
+		a.queue=a.queue.filter(func(order):return order[0] not in frontier)
+		if a.p in frontier:
+			a.p=Frontier.new().relocate(self,a)
+			a.pos=point(a.p)
+			stop(a)
+			a.erase("station")
+			a.erase("objective")
 			a.erase("repath_pass")
 			continue
 		if a.erase("repath_pass") or not legal(a.p) or a.path.any(func(i):return not legal(i)):

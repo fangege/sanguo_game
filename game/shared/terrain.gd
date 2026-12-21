@@ -36,11 +36,11 @@ static func tactical(k,t):
  return 1
 static func texture(s):
  # UVs follow the original (unwarped) campaign coordinates.
- var img=Image.create(324,176,false,Image.FORMAT_RGB8)
+ var img=Image.create(324,176,false,Image.FORMAT_RGBA8)
  for y in img.get_height():
   for x in img.get_width():
    var p=s.nearest(Vector2((x+.5)*4.5-13.5,(y+.5)*4.5-13.5))
    var t=s.terrain_at(p)
-   img.set_pixel(x,y,Color(float(t==1),float(t==2 or t==5),float(t==3)))
+   img.set_pixel(x,y,Color(float(t==1),float(t==2 or t==5),float(t==3),float(p not in s.frontier)))
  img.generate_mipmaps()
  return ImageTexture.create_from_image(img)

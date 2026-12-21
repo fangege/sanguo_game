@@ -73,6 +73,9 @@ var pending={}
 
 func travel(g,p,shift=false,mode="行军",target=-1,origin=-1):
 	var s=g.sim
+	if p in s.frontier:
+		s.msg(s.Frontier.NOTICE)
+		return
 	var plan={p=p,shift=shift,mode=mode,target=target,origin=origin,units=g.selected.duplicate(),panel=g.panel,missing={},need=0}
 	for uid in plan.units:
 		var a=s.armies.get(uid)

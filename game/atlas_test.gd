@@ -15,6 +15,26 @@ func check(g):
 	click(g,Vector2(645,150))
 	await draw(g)
 	assert(g.panel=="势力地图" and h.domains.size()==77)
+	var atlas=h.territories
+	assert(atlas.owner.size()==1053 and atlas.painted.size()==atlas.owner.size())
+	var roads={}
+	for path in s.map.roads:
+		for xy in path:
+			var tile=s.idx(xy)
+			roads[tile]=true
+			assert(tile in atlas.owner)
+	for p in atlas.owner:
+		var i=atlas.owner[p]
+		assert(s.legal(p) and s.graph.has_point(p) and s.cells[p] not in ["~","F","m"])
+		assert(atlas.painted[p]==s.cities[i].side)
+		assert(atlas.distance[p]<=atlas.REACH or (p in roads and atlas.distance[p]<=atlas.ROAD_REACH))
+		assert(i==p or s.links[p].any(func(n):return atlas.owner.get(n,-1)==i and atlas.distance[n]+1==atlas.distance[p]))
+	for xy in [[0,0],[4,6],[1,24],[5,35],[10,44],[25,49]]:
+		assert(s.idx(xy) not in atlas.owner)
+	for id in s.by_id:
+		var p=s.by_id[id]
+		assert(atlas.owner[p]==p)
+	print("PASS territory 77 seats, ",roads.size()," road tiles, ",atlas.owner.size()," land claims, blocked cells and western margins")
 	var stats=h.ranks.totals(s)
 	var count=0
 	var total=0
@@ -40,9 +60,13 @@ func check(g):
 	var capital=s.cities[s.home()]
 	var old=stats.shu
 	capital.side="wu"
+	atlas.refresh(h)
+	assert(atlas.painted[capital.p]=="wu")
 	var changed=h.ranks.totals(s)
 	assert(changed.shu.pop==old.pop-capital.pop and changed.shu.troops==old.troops-capital.guard)
 	capital.side="shu"
+	atlas.refresh(h)
+	assert(atlas.painted[capital.p]=="shu")
 	click(g,Vector2(1002,245))
 	await draw(g)
 	assert(g.panel=="全国城池" and h.ranks.faction=="wei")

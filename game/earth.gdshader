@@ -40,4 +40,6 @@ void fragment(){
  NORMAL=normalize(NORMAL+vec3(m.r-.5,grain-.5,m.g-.5)*(.13+.47*rock));
  ROUGHNESS=.91;
  ROUGHNESS=mix(ROUGHNESS,.29,puddle);
+ float fringe=1.-smoothstep(.18,.85,texture(ground_types,UV).a);
+ ALBEDO=mix(ALBEDO,vec3(.61,.68,.72)*dot(ALBEDO,vec3(.28,.59,.13)),fringe*.81);
 }
