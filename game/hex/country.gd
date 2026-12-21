@@ -70,6 +70,7 @@ func surface(a,shader,soil=false):
 	if soil:
 		mat.set_shader_parameter("layout_map",land_map)
 		mat.set_shader_parameter("waterway",waterway)
+		style.ground_detail(mat)
 	mesh.surface_set_material(0,mat)
 	var node=add_mesh(mesh,Vector3.ZERO)
 	node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -162,7 +163,7 @@ func build(parent,b):
 			"丘陵","山地","山峰":peaks.append(Vector3(v.x,5.6 if b.land[p]=="山峰" else 3.2 if b.land[p]=="山地" else 1.65,v.y))
 			"沼泽":wetland.append(v)
 			"树林":groves.append(v)
-			"桥梁":add_mesh(span,Vector3(v.x,0,v.y))
+			"桥梁":add_mesh(style.crossing(span,p.y),Vector3(v.x,0,v.y))
 	ground()
 	if style.decorate(self,b.spec.get("ground",0)):return
 	crags()
@@ -244,10 +245,11 @@ func crags():
 	mat.set_shader_parameter("details",noise)
 	ridge.material_override=mat
 
-func farmland():
+func farmland(with_camps=false):
 	var q=Form.new()
 	for s in [-1,1]:
 		for t in [-1,1]:
+			if with_camps and s!=t:continue
 			var center=Vector3(s*44,0,t*44.85)
 			for i in 3:
 				var p=center+Vector3((i-1)*7,0,0)

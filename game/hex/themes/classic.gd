@@ -18,6 +18,15 @@ var grid_tint=Color("f7ecc341")
 var move_fill=Color("70e8da55")
 var move_line=Color("97e6cf")
 var target_line=Color("ffab63")
+var detailed_riders=false
+var rider_scale=1.18
+var figure_scale=[1.,1.,1.,1.,1.,1.,1.]
+func ranks(_kind):return []
+func equip(_parts,_kind,_side):pass
+func light_edges(_h):pass
+func ground_detail(_mat):pass
+func crossing(standard,_row):return standard
+
 func channel_offset(_z):
 	return 0.
 
@@ -29,6 +38,10 @@ func decorate(_terrain,_ground):
 
 func blocks(_point):
 	return false
+
+func movement(h,ui,p):
+	h.draw_colored_polygon(ui.shape(p,45),move_fill)
+	ui.outline(h,p,45,move_line,2.)
 
 func path_segment(h,a,z):
 	h.draw_line(a,z,h.gold,4.,true)

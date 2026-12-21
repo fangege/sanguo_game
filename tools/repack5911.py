@@ -1,4 +1,4 @@
-"""Keep the previous Windows build's imported art intact (M5.9.11 through M5.10.2).
+"""Keep the previous Windows build's imported art intact (M5.9.11 through M5.10.3).
 python tools/repack5911.py old.exe exported.pck release.pck
 Then run tools/embed5610.py old.exe release.pck new.exe.
 """
@@ -18,6 +18,9 @@ RELEASES = {
                      "hex/themes/catalog", "hex/themes/classic", "hex/themes/jade", "hex/themes/landscape")),
     "499d97eb813cb6340e59171b5a0286bbf8f8d3249c83105225e6f32c870b1f4c": (
         b"M5.10.2", ("hex/country", "hex/stage", "hex/themes/classic", "hex/themes/jade", "hex/themes/landscape")),
+    "e51f7a322725aea4da57d04fa47868c3d65532e04f2c24f1c69b0ed005091b9b": (
+        b"M5.10.3", ("hex/country", "hex/stage", "hex/ui", "hex/themes/classic", "hex/themes/jade",
+                     "hex/themes/landscape", "hex/themes/legion")),
 }
 
 
@@ -50,12 +53,22 @@ def build(source, exported, dest):
     pack = exported.read_bytes()
     assert original[:32] == pack[:32]
     old, new = entries(original), entries(pack)
-    assert old.keys() <= new.keys()
+    # City sources are ignored by git. Preserve their verified imports and
+    # only the exact compiled resources those imports reference in the runner.
+    cities = {k for k in old if k.startswith("art/cities/") and k.endswith(".import")}
+    linked = {line.split('"')[1][6:] for k in cities for line in old[k].decode().splitlines()
+              if line.startswith('path="res://.godot/imported/')}
+    missing = old.keys() - new.keys()
+    assert missing <= cities | linked, missing - cities - linked
     assert {k for k in new if k.endswith(".gdc") and new[k] != old.get(k)} == updates - {"project.binary"}
     if version == b"M5.10.1":
         updates.update("game/" + path + ".gd.remap" for path in paths if path.startswith("hex/themes/"))
     if version in (b"M5.10.1", b"M5.10.2"):
         updates.update({"game/hex/themes/azure.gdshader", "game/hex/themes/meadow.gdshader"})
+    if version == b"M5.10.3":
+        updates.update({"game/hex/themes/legion.gd.remap", "game/hex/themes/meadow.gdshader",
+                        "game/hex/themes/cliffs.gdshader",
+                        "game/hex/pasture.bin", "game/hex/brocade.bin"})
     files = {**old, **{key: new[key] for key in updates}}
     assert version in new["project.binary"]
     offset, = struct.unpack_from("<Q", original, 24)
@@ -72,6 +85,7 @@ def build(source, exported, dest):
     result += index
     actual = entries(bytes(result))
     assert {k for k in actual if actual[k] != old.get(k)} == updates
+    assert all(actual[k] == old[k] for k in cities | linked)
     dest.write_bytes(result)
     print("PASS restored original assets", len(actual), "entries,", len(updates), "changes")
 

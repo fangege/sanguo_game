@@ -10,7 +10,26 @@ const SIDE=[BLUE,RED]
 const BRIGHT=[Color("9de9ff"),Color("ffc4ab")]
 const TILES=["民","盾","枪","弓","轻","重","投","将","城"]
 
+const Legion=preload("res://game/hex/themes/legion.gd")
+static var textures={}
+
+func artwork(key):
+	if not textures.has(key):
+		var pic=Image.new()
+		var data=FileAccess.get_file_as_bytes("res://game/hex/"+key+".bin")
+		if pic.load_webp_from_buffer(data)!=OK:return null
+		pic.generate_mipmaps()
+		textures[key]=ImageTexture.create_from_image(pic)
+	return textures[key]
+
+func ranks(kind):return Legion.ranks(kind)
+func equip(parts,kind,side):Legion.equip(parts,kind,dyes[side])
+func ground_detail(mat):mat.set_shader_parameter("pasture",artwork("pasture"))
+
 func _init():
+	detailed_riders=true
+	rider_scale=1.42
+	figure_scale=[.86,.83,.82,.84,.77,.79,1.]
 	region=Rect2(0,0,1440,810)
 	soil=preload("res://game/hex/themes/meadow.gdshader")
 	stream=preload("res://game/hex/themes/azure.gdshader")
@@ -18,15 +37,15 @@ func _init():
 	ambient=.55
 	sun_power=.84
 	sun=Color("ffe4be")
-	dyes=["155ad1","dc2924"]
-	flags=["184dba","bf2017"]
-	unit_scale=1.17
-	standard_scale=.93
+	dyes=["245faf","ba3026"]
+	flags=["203e82","a11c1c"]
+	unit_scale=1.08
+	standard_scale=.83
 	standard_types=[0,1,2,3,4,5,6]
 	crop_colors=["848540","a87a35","607541"]
-	grid_tint=Color("fff2ce40")
-	move_fill=Color("52baaf38")
-	move_line=Color("8ddad6c5")
+	grid_tint=Color("fff2ce33")
+	move_fill=Color("107c9539")
+	move_line=Color("a9f4ded7")
 	target_line=Color("ff812e")
 
 # Banks vary between hex rows. Keep all bridge and ford centers fixed.
@@ -36,12 +55,44 @@ func channel_offset(z):
 func channel_scale(z):
 	return 3.22/(3.22+.36*sin(z*.271)+.17*cos(z*.737))
 
+func crossing(standard,row):
+	if row==1:return standard
+	return preload("res://game/hex/themes/landscape.gd").span(row)
+
 func decorate(t,ground):
 	preload("res://game/hex/themes/landscape.gd").new().paint(t,ground)
 	return true
 
 func blocks(p):
 	return p.y<66 or p.y>=735 or (p.x<125 and p.y<376) or (p.x>1300 and p.y>680)
+
+# Clockwise neighbour across each edge of a point-up axial hexagon.
+const ACROSS=[Vector2i(1,-1),Vector2i(1,0),Vector2i(0,1),Vector2i(-1,1),Vector2i(-1,0),Vector2i(0,-1)]
+func movement(h,ui,p):
+	var ring=ui.shape(p,47.95)
+	h.draw_colored_polygon(ring,move_fill)
+	for i in 6:
+		var a=ring[i]
+		var z=ring[(i+1)%6]
+		if p+ACROSS[i] in ui.area:
+			h.draw_line(a,z,Color("87e5e551"),.82,true)
+		else:
+			h.draw_line(a,z,Color("04344289"),3.6,true)
+			h.draw_line(a,z,move_line,1.9,true)
+
+# Fade only the outer scenery. The overlay is drawn before tactical lines and units.
+func light_edges(h):
+	var dark=Color("07192a68")
+	var clear=Color("07192a00")
+	for x in [0.,1440.]:
+		var inner=238. if x==0. else 1202.
+		var corners=PackedVector2Array([Vector2(x,0),Vector2(inner,0),Vector2(inner,810),Vector2(x,810)])
+		h.draw_polygon(corners,PackedColorArray([dark,clear,clear,dark]))
+	for y in [0.,810.]:
+		var inner=164. if y==0. else 646.
+		var edge=Color("22313e72") if y==0. else Color("081a27a9")
+		var corners=PackedVector2Array([Vector2(0,y),Vector2(1440,y),Vector2(1440,inner),Vector2(0,inner)])
+		h.draw_polygon(corners,PackedColorArray([edge,edge,clear,clear]))
 
 func path_segment(h,a,z):
 	var d=(z-a).normalized()
@@ -54,12 +105,15 @@ func focus(h,ui,p):
 	ui.outline(h,p,46,Color("fff2ac45"),10.)
 	ui.outline(h,p,46,Color("ffc53a"),5.)
 	ui.outline(h,p,46,Color("fff7d5"),2.)
+	for v in ui.shape(p,46):jewel(h,v,4.1)
 
 func plaque(h,r,tint,rim=GOLD,cut=9.):
 	var a=r.position
 	var z=r.end
 	var points=PackedVector2Array([a+Vector2(cut,0),Vector2(z.x-cut,a.y),Vector2(z.x,a.y+cut),z-Vector2(0,cut),z-Vector2(cut,0),Vector2(a.x+cut,z.y),Vector2(a.x,z.y-cut),a+Vector2(0,cut)])
-	h.draw_colored_polygon(points,tint)
+	var colors=PackedColorArray()
+	for v in points:colors.append(tint.lightened(.075).lerp(tint.darkened(.31),(v.y-a.y)/r.size.y))
+	h.draw_polygon(points,colors)
 	points.append(points[0])
 	h.draw_polyline(points,SHADOW,4.,true)
 	h.draw_polyline(points,rim,1.55,true)
@@ -107,8 +161,15 @@ func jewel(h,c,r):
 	h.draw_colored_polygon(PackedVector2Array([c+Vector2.UP*r,c+Vector2.RIGHT*r,c+Vector2.DOWN*r,c+Vector2.LEFT*r]),GOLD)
 	h.draw_colored_polygon(PackedVector2Array([c+Vector2.UP*r,c+Vector2.RIGHT*r,c+Vector2.LEFT*r]),LIGHT)
 
+func silk(h,r,row,tint=Color.WHITE):
+	var sheet=artwork("brocade")
+	if sheet==null:return
+	var rect=Rect2(0,sheet.get_height()*row*.25,sheet.get_width(),sheet.get_height()*.25)
+	h.draw_texture_rect_region(sheet,r,rect,tint)
+
 func strip(h,r):
 	band(h,r,NAVY)
+	silk(h,r,0 if r.position.y>500 else 1,Color(1.28,1.29,1.31,.98))
 	fillet(h,r.position,Vector2(r.end.x,r.position.y))
 	fillet(h,Vector2(r.position.x,r.end.y),r.end)
 	h.draw_rect(r.grow(-5),Color("d1b0703f"),false,1.)
@@ -127,6 +188,7 @@ func tag(h,scene,u,c,nums,selected,alive):
 	if u.k==7:
 		plaque(h,Rect2(mid.x-31,mid.y-10,62,21),fill,rim,8.)
 		h.center(mid.x,mid.y-11,u.title,15,LIGHT)
+		for dx in [-1,1]:jewel(h,mid+Vector2(30*dx,0),3.3)
 		var offset=28 if zoom==1. else 39
 		if u.s==scene.board.army.attacker:offset=-offset
 		face(h,u.title,c+Vector2(offset,-12),12,fill)
@@ -175,6 +237,7 @@ func general(h,b,i):
 	var x=0 if not i else 1136
 	var c=Vector2(46 if not i else 1394,36)
 	band(h,Rect2(x,0,304,57),tint.darkened(.12))
+	silk(h,Rect2(x,0,304,57),3 if s else 1,Color(1.36,1.28,1.17,.63))
 	fillet(h,Vector2(x,57),Vector2(x+304,57))
 	coin(h,c,35,NAVY,GOLD)
 	face(h,name,c,28,tint)
@@ -194,8 +257,11 @@ func panel(h,ui,state):
 	strip(h,Rect2(0,-6,1440,57))
 	for i in 2:general(h,b,i)
 	plaque(h,Rect2(532,-16,376,77),Color("0e2431"),GOLD,19.)
-	for x in [554,886]:jewel(h,Vector2(x,28),5.)
-	h.center(638,13,"第 %d / %d 轮"%[b.turn,b.limit],20,LIGHT)
+	silk(h,Rect2(535,0,370,54),2,Color(1.43,1.5,1.55,.9))
+	for x in [554,886]:
+		jewel(h,Vector2(x,28),5.)
+		h.draw_arc(Vector2(x,28),9,0,TAU,24,Color("ad8750"),1.,true)
+	h.center(638,12,"第 %d / %d 轮"%[b.turn,b.limit],21,LIGHT)
 	divider(h,718,27,18)
 	h.center(798,14,"已暂停" if ui.paused else ("我方行动" if b.phase==0 else "敌方行动"),19,BRIGHT[b.phase])
 	button(h,Rect2(308,2,115,46),"换主题 F8","战场换肤")
@@ -207,12 +273,16 @@ func panel(h,ui,state):
 	divider(h,1060,25,13)
 	button(h,Rect2(1061,2,71,46),"接管" if ui.auto_play else "托管","托管",true,ui.auto_play)
 	plaque(h,Rect2(-17,103,123,270 if ui.trial else 101 if state.retreat else 53),NAVY,Color("b89962"),12.)
+	silk(h,Rect2(0,106,99,43),2,Color(1.4,1.48,1.6,.84))
 	button(h,Rect2(2,109,99,38),"格线 开 G" if ui.grid else "格线 关 G","网格")
 	if ui.trial:
+		var sample=ui.samples.find(b.spec)
 		fillet(h,Vector2(10,153),Vector2(94,153))
+		jewel(h,Vector2(52,153),4.5)
 		for i in 4:
-			button(h,Rect2(3,163+i*39,96,37),ui.TRIALS[i],ui.TRIALS[i])
+			button(h,Rect2(3,163+i*39,96,37),ui.TRIALS[i],ui.TRIALS[i],true,i==sample)
 		fillet(h,Vector2(10,321),Vector2(94,321))
+		jewel(h,Vector2(52,321),4.5)
 		button(h,Rect2(2,328,99,38),"退出演武","退出")
 	elif state.retreat:button(h,Rect2(2,156,99,40),"撤退","撤退",state.ready)
 	strip(h,Rect2(0,735,1440,82))
@@ -221,13 +291,16 @@ func panel(h,ui,state):
 		var cid=b.companion(u) if u.k<7 else -1
 		var leader=b.units[cid].title if cid>=0 else ""
 		if u.k==7 or leader:face(h,u.title if u.k==7 else leader,Vector2(53,770),28,SIDE[u.s])
-		elif u.k<7:ui.scene.sprite(h,u.k,u.s,0,Vector2(53,770),.6)
+		elif u.k<7:
+			coin(h,Vector2(53,771),32,NAVY,GOLD)
+			coin(h,Vector2(53,771),28,SIDE[u.s].darkened(.47),Color("987645"))
+			ui.scene.sprite(h,u.k,u.s,0,Vector2(53,771),.86)
 		else:h.center(53,756,"城",21,GOLD)
 		var title=(leader+" · " if leader else "")+u.title
 		if u.k<7:title+="   %d / %d"%[b.army.count[u.id],b.army.initial[u.id]]
 		if u.k==8:title+="  耐久 %d"%b.forts[b.city]
 		if u.k==7 and u.bound>=0:title+=" · 随"+b.units[u.bound].title
-		h.text(97,744,title,18,LIGHT,361)
+		h.text(97,742,title,20,LIGHT,361)
 		var desc="行动 %d   射程 %d"%[u.mp,b.radius(u)]
 		if u.done:desc+="   已行动"
 		if cid>=0:
@@ -235,7 +308,7 @@ func panel(h,ui,state):
 			if b.command_bonus(u):desc+="   攻 +%d%%"%b.command_bonus(u)
 		elif u.k==6:desc+="   移动后无法投石"
 		elif u.k==7:desc+="   同格攻防 +%d%%"%u.aura
-		h.text(97,773,desc,15,BRIGHT[u.s],358)
+		h.text(97,773,desc,16,BRIGHT[u.s],358)
 	else:
 		h.text(36,744,b.spec.arena+"   ·   "+("破墙后近战占领主城" if b.spec.siege else "击溃对方主力"),17,LIGHT,410)
 		h.text(36,773,"左键选择   右键行动   同格再点切换武将",15,BRIGHT[0])
@@ -269,6 +342,10 @@ func panel(h,ui,state):
 		h.draw_line(center+ray*52.,center+ray*(58. if i%5==0 else 55.),GOLD,1.,true)
 	coin(h,center,50,Color("297a75") if enabled and r.has_point(h.g.mouse) else Color("144c53") if enabled else NAVY,GOLD)
 	h.draw_arc(center,46,0,TAU,64,GOLD,1.,true)
+	for i in 4:jewel(h,center+Vector2.from_angle(i*PI*.5)*53.,4.1)
+	for i in 12:
+		var a=i*PI/6.
+		h.draw_arc(center+Vector2.from_angle(a)*34.,8.,a-1.33,a+1.33,12,Color("dfc18140"),1.,true)
 	for i in 2:
 		var v=center+Vector2(i*13.-10.,-14.)
 		h.draw_polyline(PackedVector2Array([v-Vector2(6,10),v+Vector2(6,0),v+Vector2(-6,10)]),GOLD,4.,true)

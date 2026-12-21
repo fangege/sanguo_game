@@ -302,6 +302,7 @@ func draw(h):
 	var ok=ready() and u!=null and b.active(u)
 	var stage=scene.stage
 	h.draw_texture_rect(view.get_texture(),style.region,false)
+	style.light_edges(h)
 	h.draw_set_transform(stage.screen_center-stage.shift*stage.zoom,0.,Vector2.ONE*stage.zoom)
 	if grid:
 		for p in b.land:
@@ -310,8 +311,7 @@ func draw(h):
 	scene.buildings(h)
 	for p in b.land:
 		if ok and p in area and p!=u.p:
-			h.draw_colored_polygon(shape(p,45),style.move_fill)
-			outline(h,p,45,style.move_line,2.)
+			style.movement(h,self,p)
 		if ok and b.target(u,p)!="":outline(h,p,44,style.target_line,4.)
 	if ok and hover in paths:
 		var a=hover

@@ -91,8 +91,18 @@ func uniform_kit(role,side,branch):
 		model.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
 		model.surface_set_material(0,parts[i].surface_get_material(0))
 		parts[i]=model
+	style.equip(parts,branch,side)
 	uniforms[key]=parts
 	return parts
+
+func default_slots(kind,horse):
+	if horse:return [Vector3.ZERO,Vector3(-1.61,0,-.7),Vector3(1.61,0,-.7)]
+	if kind==6:return [Vector3(-1.37,0,-.72),Vector3(1.37,0,.62)]
+	var slots=[Vector3.ZERO]
+	for z in [0,-1,1]:
+		for x in [-1,0,1]:
+			if x!=0 or z!=0:slots.append(Vector3(x*1.16,0,z*1.19))
+	return slots
 
 func soldier(root,parts,slot,horse):
 	var pivot=Node3D.new()
@@ -207,8 +217,13 @@ func setup(board,pack=null):
 		if u.k==7:
 			var rider=preload("res://game/mount.gd").new()
 			root.add_child(rider)
-			rider.build(u.title,battle.factions[u.s],true,false,style.dyes[u.s])
-			rider.scale=Vector3.ONE*1.18
+			rider.build(u.title,battle.factions[u.s],true,style.detailed_riders,style.dyes[u.s])
+			rider.scale=Vector3.ONE*style.rider_scale
+			if style.detailed_riders:
+				for cloth in rider.banner.get_children():
+					cloth.rotation.y=-1.45 if u.s==b.army.attacker else -2.35
+					cloth.scale=Vector3(1.48,1.26,1.)
+					if u.s!=b.army.attacker:cloth.position.y=-.39
 			bodies[u.id]=[root,rider]
 			continue
 		aura_fx[u.id]=halo_instance(dome,Color(.60,.95,1.,.54))
@@ -221,23 +236,19 @@ func setup(board,pack=null):
 			arm.reparent(root,false)
 			arm.position=Vector3(0,2.26,.09)
 			engines[u.id]=arm
-		var slots=[]
-		if horse:slots=[Vector3(-1.61,0,-.7),Vector3(1.61,0,-.7)]
-		elif u.k==6:slots=[Vector3(-1.37,0,-.72),Vector3(1.37,0,.62)]
-		else:
-			for z in [0,-1,1]:
-				for x in [-1,0,1]:
-					if z==0 and x==0:continue
-					slots.append(Vector3(x*1.16,0,z*1.19))
-		if u.k!=6:slots.push_front(Vector3.ZERO)
+		var slots=style.ranks(u.k)
+		if not slots:slots=default_slots(u.k,horse)
 		var members=[]
 		var parts=uniform_kit(2 if horse else 1 if u.k==3 else 0,u.s,0 if u.k==6 else u.k)
-		for slot in slots:members.append(soldier(root,parts,slot,horse))
+		for slot in slots:
+			var man=soldier(root,parts,slot,horse)
+			man[0].get_parent().scale=Vector3.ONE*style.figure_scale[u.k]
+			members.append(man)
 		bodies[u.id]=[root,members]
 		if u.k in style.standard_types:
 			var flag=terrain.add_mesh(banners[u.s],Vector3.ZERO,style.standard_scale)
 			flag.reparent(root,false)
-			flag.position=Vector3(-1.33,0,-1.41)
+			flag.position=Vector3(-.62,0,-1.22) if style.detailed_riders else Vector3(-1.33,0,-1.41)
 			flags[u.id]=flag
 	var rock=Country.Form.new()
 	rock.loft([[-.47,.2,.2],[-.16,.5,.5],[.23,.46,.48],[.46,.17,.18]],"554d47",8)

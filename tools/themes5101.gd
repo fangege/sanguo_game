@@ -16,6 +16,43 @@ func check_hits(ui):
 		ui.pointer=ui.point(p)
 		assert(ui.pick()==p,str(p)+" "+str(ui.pointer))
 
+func check_legions(ui,jade):
+	var stage=ui.scene.stage
+	var counts=[12,16,16,14,6,6,2] if jade else [9,9,9,9,3,3,2]
+	for side in 2:
+		for k in 7:
+			var rank=stage.bodies[side*7+k][1]
+			assert(rank.size()==counts[k])
+			var slots=[]
+			for soldier in rank:
+				var pivot=soldier[0].get_parent()
+				assert(pivot.position not in slots)
+				slots.append(pivot.position)
+				for piece in [soldier[0],soldier[2]]:
+					assert(piece.mesh.get_surface_count()==1)
+					assert(piece.mesh.get_aabb().size.length()>0.)
+			if jade and k in [4,5]:
+				var depths={}
+				for spot in slots:depths[roundi(spot.z)]=depths.get(roundi(spot.z),0)+1
+				assert(depths.size()==(3 if k==4 else 2))
+	if jade:
+		var skin=ui.style
+		for key in ["brocade","pasture"]:
+			var tex=skin.artwork(key)
+			assert(tex!=null and tex.get_width()>1024)
+		var bridge=stage.terrain.bridge()
+		var spans=[]
+		for row in [1,4,7]:
+			var shape=skin.crossing(bridge,row)
+			assert(shape.get_surface_count()==1 and shape not in spans)
+			spans.append(shape)
+		var a=ui.b.at(4,4)
+		for i in 6:
+			var v=ui.shape(a,47.95)
+			var w=ui.shape(a+skin.ACROSS[i],47.95)
+			assert(v[i].distance_to(w[(i+4)%6])<.4)
+	print("PASS ",ui.themes.current," rank shapes, mesh data, and visuals")
+
 func check_panels(g,ui):
 	var buttons=g.hud.buttons
 	for i in buttons.size():
@@ -25,6 +62,7 @@ func check_panels(g,ui):
 		for p in ui.b.land:assert(not rect.has_point(ui.point(p)))
 	var stage=ui.scene.stage
 	var jade=ui.themes.current=="jade"
+	check_legions(ui,jade)
 	var batches=0
 	var trees=0
 	for node in stage.get_children():

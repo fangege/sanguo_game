@@ -81,12 +81,96 @@ func grove(t,center,r,count,hue):
 		var size=rng.randf_range(.74,1.32)*(1.1-.29*d/r)
 		put(t,trees[k],v.x,v.y,size*(1.21 if k==3 else 1.))
 
+# Neutral crossings have level decks so walking and attack contacts stay on the grid.
+static func span(row):
+	var q=Craft.new()
+	if row==4:
+		for x in range(-5,5):
+			for z in range(-2,2):
+				q.block(Vector3(x+.5,.035,z+.5),Vector3(.985,.31,.986),["938672","b0a58c","a09683"][posmod(3*x+z,3)])
+		for sign_z in [-1,1]:
+			var z=sign_z*1.98
+			q.block(Vector3(0,-.08,z),Vector3(10.36,.61,.35),"726857")
+			for x in range(-5,6,2):
+				var post=Vector3(x,.14,z)
+				q.block(post+Vector3.UP*.48,Vector3(.33,1.1,.33),"b8af96",.87)
+				q.block(post+Vector3.UP*1.08,Vector3(.45,.16,.45),"d9ceb0")
+				q.bar(post+Vector3.UP*1.14,post+Vector3.UP*1.43,.204,"b29d72",.061,7)
+				if absi(x)==5:
+					q.block(post+Vector3.DOWN*.36,Vector3(.92,1.04,.93),"635b4c")
+					q.bar(post+Vector3.UP*1.23,post+Vector3.UP*2.38,.071,"442a1f")
+					q.bar(post+Vector3.UP*1.52,post+Vector3.UP*2.07,.258,"b9361a",.25,8)
+					for y in [1.52,2.07]:q.bar(post+Vector3.UP*y,post+Vector3.UP*(y+.09),.285,"dba54f",.19,8)
+			for y in [.49,.91]:q.block(Vector3(0,y,z),Vector3(10.1,.154,.22),"c4b698")
+			for x in [-3,0,3]:q.block(Vector3(x,-.8,z),Vector3(.77,1.5,.6),"695f51",.83)
+	else:
+		# A narrow raft crossing with lashed timber and drooping hand ropes.
+		for x in range(-4,5,2):
+			var a=Vector3(x,-.23,-2.12)
+			q.bar(a,a+Vector3(0,0,4.24),.42,"794427",.41,9)
+			q.bar(a+Vector3(0,0,-.08),a,.32,"bc8853",.33,9)
+		for x in 26:
+			q.block(Vector3((x-12.5)*.37,.145,0),Vector3(.352,.15,2.88+.12*sin(x)),["88613c","a77e52","815436"][x%3])
+		for z in [-1.47,1.47]:
+			for x in [-4.5,-1.5,1.5,4.5]:
+				q.bar(Vector3(x,-.36,z),Vector3(x,1.,z),.092,"543524")
+				if x>4.:continue
+				for i in 6:
+					var a=Vector3(x+i*.5,.91-.28*sin(i*PI/6.),z)
+					var b=Vector3(x+i*.5+.5,.91-.28*sin((i+1)*PI/6.),z)
+					q.bar(a,b,.042,"d7b578",.042,4)
+	return q.mesh()
+
+func riverbank(t):
+	var q=Craft.new()
+	# Gravel shelves and clusters of willow saplings between the fords.
+	for interval in 8:
+		var z=-35.+10.*interval+rng.randf_range(-1.,1.)
+		var bank=-1 if interval in [0,2,5,6] else 1
+		var center=Vector2(t.water_center(z)+bank*3.89,z)
+		for j in 17:
+			var v=center+Vector2(rng.randf_range(-.93,.93),rng.randf_range(-1.89,1.89))
+			var y=t.level(v.x,v.y)
+			q.frame=Transform3D(Basis(Vector3.UP,j*2.4),Vector3(v.x,y-.12,v.y))
+			var r=rng.randf_range(.15,.49)
+			q.loft([[-.36,r,r],[r*.44,r*.92,r*.74],[r*.76,r*.65,r*.38]],["a29371","777265","545953"][j%3],5)
+		if interval in [1,4,5,7]:
+			for j in 4:
+				var v=center+Vector2(bank*(.31+j*.21),j*.7-1.26)
+				if t.level(v.x,v.y)<1.:put(t,trees[j%2],v.x,v.y,rng.randf_range(.41,.79))
+	q.add(t.roots)
+
+func encampment(t,side):
+	var q=Craft.new()
+	var dye=t.style.flags[0 if side<0 else 1]
+	for i in 5:
+		var p=Vector3(side*(25.+4.92*i),.03,-side*(44.45+1.49*sin(i*2.4)))
+		q.frame=Transform3D(Basis(Vector3.UP,(PI if side<0 else 0.)+.21*sin(i)).scaled(Vector3.ONE*(1.17 if i==2 else .84)),p)
+		q.loft([[-.23,1.65,1.52],[1.34,1.48,1.4]],"73573e",8)
+		q.loft([[1.31,1.81,1.77],[1.91,1.08,1.04],[2.97,.13,.13]],"917a57",8)
+		q.loft([[1.29,1.85,1.8],[1.52,1.58,1.58]],dye,8)
+		q.block(Vector3(0,.58,1.47),Vector3(.79,1.24,.055),"352e27")
+		q.bar(Vector3(0,2.73,0),Vector3(0,4.37,0),.052,"48372c")
+		q.quad(Vector3(0,4.28,0),Vector3(1.9,4.04,.23),Vector3(1.55,3.76,.07),Vector3(0,3.59,0),dye)
+	q.add(t.roots)
+
 func paint(t,ground):
 	rng.seed=7813
 	for kind in 4:trees.append(canopy(kind))
 	hill=ridge()
+	var slate=ShaderMaterial.new()
+	slate.shader=preload("res://game/hex/themes/cliffs.gdshader")
+	slate.set_shader_parameter("erosion",t.noise)
+	hill.surface_set_material(0,slate)
 	hamlet=Craft.new().make_piece(11,false)
-	for p in t.groves:grove(t,p,3.72,15,0)
+	for p in t.groves:
+		grove(t,p,3.62,rng.randi_range(12,18),0)
+		# A lower skirt breaks up the round silhouette while preserving adjacent cell centers.
+		var drift=rng.randf_range(0.,TAU)
+		for j in 9:
+			var v=p+Vector2.from_angle(drift+j*.57)*rng.randf_range(3.09,4.47)
+			if t.waterway and absf(v.x-t.water_center(v.y))<3.88:continue
+			put(t,trees[j%2 if j%4 else 2],v.x,v.y,rng.randf_range(.24,.47))
 	for v in t.peaks:
 		if v.y>=4.5:
 			t.add_mesh(hill,Vector3(v.x,0,v.z),.94,rng.randf_range(-.79,.79))
@@ -110,8 +194,11 @@ func paint(t,ground):
 		if ground==0:
 			t.add_mesh(hamlet,Vector3(side*63.,.3,-side*22.),2.2,.32*side)
 			grove(t,Vector2(side*62.,side*32.),5.,15,2)
+	if t.waterway:riverbank(t)
 	flush_trees(t.roots)
-	if ground==0:t.farmland()
+	if ground==0:
+		t.farmland(true)
+		for side in [-1,1]:encampment(t,side)
 	var q=Craft.new()
 	if t.waterway:
 		for i in 244:
