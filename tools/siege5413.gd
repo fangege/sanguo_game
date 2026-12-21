@@ -74,7 +74,9 @@ func run():
 			a=f[1]
 			c=f[2]
 			w=s.war
-			if mode in ["attack","both"]:a.grain=s.economy.ration(a,s)
+			if mode in ["attack","both"]:
+				a.elapsed=a.need-1
+				a.grain=s.economy.ration(a,s)
 			if mode in ["defense","both"]:c.siege_food=w.consumption(s,c)
 			if mode=="voluntary":w.sortie(s,c)
 			else:

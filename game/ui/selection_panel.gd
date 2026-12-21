@@ -17,7 +17,7 @@ func draw(h,city):
 			h.text(427,740,"%s围城 %d 轮 · %d 兵"%[attacker.names[0],attacker.elapsed,attacker.men],16,h.coral)
 			h.text(427,769,s.war.supply(s,attacker,c),16,h.gold)
 			h.text(780,694,"城粮 %d · 每轮耗 %d"%[c.get("siege_food",0),s.war.consumption(s,c)],16,h.gold)
-			h.text(780,732,"守粮尽出城野战，攻粮尽攻城",15,h.muted)
+			h.text(780,732,s.war.supply_rule(attacker)+" · 守粮尽出击",15,h.muted)
 			h.text(780,764,"守城加成 +%d%% · 出击无加成"%roundi(s.war.bonus(c)*100),15)
 			return
 		h.text(427,740,"净金 %+d    净粮 %+d"%[l.gold,l.food],16,h.gold)
@@ -78,7 +78,7 @@ func draw(h,city):
 		h.gauge(732,696,325,6,mini(a.elapsed,a.need),a.need,h.amber)
 		h.text(732,710,("再围 %d 轮可攻城"%left if left else "可攻城或继续围困")+" · 胜率约 %d%%"%s.war.estimate(s,a,c),15)
 		h.text(732,739,s.war.supply(s,a,c)+" · 耗粮 %d"%grain,15,h.coral if a.grain<=grain else h.white)
-		h.text(732,769,"攻粮尽攻城 · 守粮尽出城野战",15,h.amber)
+		h.text(732,769,s.war.supply_rule(a)+" · 守粮尽出击",15,h.coral if a.grain<=grain else h.amber)
 		return
 	var mix=s.corps.sync(a.duplicate(true))
 	var kinds=[]

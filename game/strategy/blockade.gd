@@ -133,14 +133,33 @@ func estimate(s,a,c,early=false):
 	var defense=line.power*s.growth.factor(line.plan)*c.guard/maxi(1,line.men)
 	return s.economy.odds(atk,defense,a.men,c.guard)
 
+# Count the round just settled. Before the minimum, a starving army
+# lifts the siege even if both sides ran out of food together.
+func lift_if_starved(s,a,c):
+	if a.grain>0 or not remaining(a):return false
+	var note=""
+	if a.side==s.player:
+		note="%s部围攻%s，粮尽未满 %d 回合，已撤围"%[a.names[0],c.title,a.need]
+	elif c.side==s.player:
+		note="%s围军提前断粮，已撤围"%c.title
+	if note:
+		s.bulletin(c.p,"围城",note,a.id if a.side==s.player else -1)
+		s.msg(note)
+	cancel(s,a)
+	return true
+
+func supply_rule(a):
+	return "本轮攻粮尽则撤围" if remaining(a)>1 else "本轮攻粮尽则攻城"
+
 func launch(s,a):
 	if not a.has("block") or s.event:return
 	var c=s.cities[a.block]
 	if not is_same(current(s,c),a) or a.men<minimum(c):
 		cancel(s,a)
 		return
+	if lift_if_starved(s,a,c):return
 	var forced=a.grain<=0
-	if remaining(a)>0 and c.guard and not forced:
+	if remaining(a)>0 and c.guard:
 		if a.side==s.player:s.msg("还需围城 %d 回合才能攻城"%remaining(a))
 		return
 	var landing=a.landing_siege
@@ -160,6 +179,7 @@ func process_ready(s):
 		if not is_same(current(s,c),a):
 			cancel(s,a)
 			continue
+		if lift_if_starved(s,a,c):continue
 		if c.guard and (c.get("siege_food",1)<=0 or a.get("counter",false)) and c.get("sortie_day",-1)!=s.state.day:
 			sortie(s,c)
 		elif a.get("ready",false) or not a.grain or not c.guard:
@@ -179,6 +199,7 @@ func tick(s):
 		c.wall=maxi(0,c.wall-2)
 		c.siege_food=maxi(0,c.siege_food-consumption(s,c))
 		a.erase("ready")
+		if lift_if_starved(s,a,c):continue
 		if not c.siege_food or not a.grain or not c.guard:continue
 		if a.side!=s.player and not remaining(a):
 			var odds=estimate(s,a,c)
@@ -191,6 +212,7 @@ func tick(s):
 func sortie(s,c):
 	var a=current(s,c)
 	if s.event or not a or not c.guard or c.get("sortie_day",-1)==s.state.day:return
+	if lift_if_starved(s,a,c):return
 	c.sortie_day=s.state.day
 	a.erase("counter")
 	var line=s.economy.line(s,c)

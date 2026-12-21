@@ -56,8 +56,9 @@ func draw(h,city):
 		if not active:
 			h.draw_rect(r,Color("080e17ab"))
 			h.explain(r,cmd[3])
-		elif key=="继续围城" or cmd[0]=="坚守":h.explain(r,"保持当前部署并结束本回合")
-		elif key=="强攻":h.explain(r,"主动发起攻城战。也可继续围困，攻粮耗尽会强制攻城")
+		elif key=="继续围城":h.explain(r,"结束本回合。攻粮耗尽时，准备未满则撤围，已满则攻城")
+		elif cmd[0]=="坚守":h.explain(r,"保持当前部署并结束本回合")
+		elif key=="强攻":h.explain(r,"准备已完成。可主动攻城或继续围困，攻粮耗尽时必须攻城")
 		elif key=="出城迎敌":h.explain(r,"出城野战，无城防加成。守粮耗尽时必须出击")
 		elif key.begins_with("指令/"):h.explain(r,"点击后左键选取目标，Esc 取消。也可直接右键下令")
 		elif key=="居中":h.explain(r,"将镜头移到当前对象")

@@ -121,6 +121,15 @@ func check(g):
 	c=s.cities[p]
 	c.guard=500
 	s.contact(a,p)
+	assert(a.need>1)
+	a.grain=0
+	w.tick(s)
+	assert(not a.has("block") and not w.current(s,c) and not s.event)
+	assert(a.mode=="待命" and not c.has("siege_food") and not w.notices(s))
+	a.grain=50000
+	s.contact(a,p)
+	assert(a.elapsed==0)
+	a.elapsed=a.need-1
 	a.grain=0
 	w.tick(s)
 	assert(not a.has("block") and not w.current(s,c) and s.event.forced_assault)
