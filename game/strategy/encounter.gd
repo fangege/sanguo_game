@@ -70,6 +70,11 @@ func build(s,trial=false):
 		siege=siege,defending=defending,factions=factions,names=names,groups=groups,heroes=heroes,
 		branches=s.corps.K,ammo=maxi(1,int(s.economy.rules.catapultShots)),wall=wall,
 		gate_hp=1050. if trial else 0. if siege and wall<=0 else 550.+9.*wall,seconds=240,odds=odds}
+	if not trial:
+		spec.ground=s.terrain_at(e.p)
+		if spec.ground>3:spec.ground=0
+		spec.ground_seed=e.p
+		spec.waterway=e.p in s.state.fords
 	if siege:
 		spec.city_level=3 if trial else s.cities[e.p].level
 		spec.city_kind="city" if trial else s.cities[e.p].type

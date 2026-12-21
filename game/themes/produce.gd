@@ -25,7 +25,7 @@ func reserved(w,p):
 func suitable(w,p,r):
 	var s=w.sim
 	var i=s.nearest(p)
-	if s.cells[i]=="~" or i in s.state.buildings:return false
+	if s.cells[i]=="~" or s.terrain_at(i)==3 or i in s.state.buildings:return false
 	if w.staging_area(p):return false
 	var y=w.ground(p)
 	if y<.06:return false

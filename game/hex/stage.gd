@@ -202,7 +202,7 @@ func update_units(scene):
 	var delayed=attack and step<scene.impact
 	var list=scene.before if delayed else b.units
 	var hp=scene.walls if delayed else b.forts
-	terrain.river.set_shader_parameter("flow",scene.clock)
+	if terrain.river:terrain.river.set_shader_parameter("flow",scene.clock)
 	for p in forts:
 		var pieces=forts[p]
 		var fall=attack and scene.cell==p and scene.walls.get(p,0)>0 and not b.forts[p]

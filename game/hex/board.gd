@@ -1,6 +1,7 @@
 extends RefCounted
 # Tactical coordinates are axial. The renderer alone needs pixel positions.
 const Army=preload("res://game/battle/formation.gd")
+const Terrain=preload("res://game/shared/terrain.gd")
 const MOVE=[2,2,2,2,5,4,2]
 const RANGE=[1,1,1,2,1,1,3]
 const DIR=[Vector2i.RIGHT,Vector2i.DOWN,Vector2i(-1,1),Vector2i.LEFT,Vector2i.UP,Vector2i(1,-1)]
@@ -39,6 +40,7 @@ func _init(req):
 	for p in [[3,1],[4,2],[5,2],[7,7],[8,6],[9,7],[3,6],[9,1]]:land[at(p[0],p[1])]="树林"
 	for p in [[3,3],[4,5],[8,3],[9,5],[8,1],[4,7]]:land[at(p[0],p[1])]="丘陵"
 	for y in 9:land[at(6,y)]="桥梁" if y in [1,4,7] else "浅河"
+	if req.has("ground"):generate_ground(req)
 	if req.siege:
 		city=at(10,4)
 		var level=clampi(req.get("city_level",3),1,5)
@@ -78,6 +80,26 @@ func _init(req):
 				n+=1
 	if city!=VOID:spawn(14,1-phase,city,8,"城防")
 	begin()
+
+# Deterministic patches, preserving deployment zones and the fort footprint.
+func generate_ground(req):
+	var kind=clampi(int(req.ground),0,3)
+	var weights=[[70,25,5,0],[25,60,15,0],[20,25,55,0],[25,10,5,60]][kind]
+	var offset=float(req.get("ground_seed",0)%997)
+	for y in 9:
+		for x in 13:
+			var p=at(x,y)
+			var v=clampf(50.+27.*sin(x*.94+y*.48+offset)+21.*cos(y*.91-x*.33+offset*.73),0.,99.99)
+			var k=0
+			var acc=weights[0]
+			while k<3 and v>=acc:
+				k+=1
+				acc+=weights[k]
+			land[p]=Terrain.NAMES[k]
+			if kind==2 and land[p]=="山地" and x in range(3,9) and (x+y*3)%11==0:land[p]="山峰"
+			elif land[p]=="平地" and (x*7+y*13+int(offset))%19==0:land[p]="树林"
+	if req.get("waterway",false):
+		for y in 9:land[at(6,y)]="桥梁" if y in [1,4,7] else "浅河"
 
 func spawn(id,s,p,k,title):
 	units[id]={id=id,s=s,p=p,k=k,title=title,mp=0,done=true,moved=false,guard=false,skill="",tactic="",aura=0,weak=false}
@@ -173,8 +195,7 @@ func reach(u):
 			if not land.has(b) or land[b]=="山峰" or protected_site(b,u.s) or hostile(b,u.s):continue
 			if occupant(b,u.k==7)>=0:continue
 			if b==city and u.s==army.attacker and u.k in [3,6,7]:continue
-			var cost=1
-			if land[b] in ["树林","丘陵"]:cost=3 if mounted(u) else 2
+			var cost=Terrain.tactical(u.k,"平地" if spec.has("ground") and land[b]=="树林" else land[b])
 			var value=costs[a]+cost
 			if value>u.mp or value>=costs.get(b,99):continue
 			costs[b]=value
@@ -210,10 +231,10 @@ func weapon(u,p):
 	return ["短兵","盾击","长枪","射箭","冲击","冲击","投石","","射箭"][u.k]
 
 func clear_shot(a,p):
-	if land[a] in ["丘陵","碉堡","主城"]:return true
+	if land[a] in ["丘陵","山地","碉堡","主城"]:return true
 	for v in DIR:
 		var m=a+v
-		if dist(m,p)==1 and land.get(m,"山峰") not in ["山峰","树林","丘陵"]:return true
+		if dist(m,p)==1 and land.get(m,"山峰") not in ["山峰","树林","丘陵","山地"]:return true
 	return false
 
 func target(u,p):

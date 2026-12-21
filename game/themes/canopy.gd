@@ -16,7 +16,7 @@ func prepare(w):
 		var a=w.sim.point(i)
 		var t=w.sim.cells[i]
 		var climate=w.climate_at(a)
-		if climate=="gobi" or i in w.sim.cities:continue
+		if climate=="gobi" or i in w.sim.cities or w.sim.terrain_at(i)==3:continue
 		if t not in ["f","F"] and not (t in ["m","h"] and climate in ["green","snow","palm"] and i%3!=0):continue
 		if w.ground(a)>12.:continue
 		for x in range(floori((a.x-16)/w.CHUNK),floori((a.x+16)/w.CHUNK)+1):
@@ -40,7 +40,7 @@ func attach(w,key,parent,shadow):
 func clearance(w,p):
 	var s=w.sim
 	var i=s.nearest(p)
-	if s.cells[i] in ["~","t"] or w.staging_area(p):return 0.
+	if s.cells[i] in ["~","t"] or s.terrain_at(i)==3 or w.staging_area(p):return 0.
 	var a=s.point(i)
 	var d=16.
 	if s.legal(i):d=p.distance_to(a)-3.4

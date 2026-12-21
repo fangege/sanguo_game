@@ -10,6 +10,7 @@ func terrain(base):
 	paint.set_shader_parameter("atlas",preload("res://art/hero_atlas.webp"))
 	paint.set_shader_parameter("paths",preload("res://art/hero_paths.png"))
 	paint.set_shader_parameter("detail_map",base.get_shader_parameter("detail_map"))
+	paint.set_shader_parameter("ground_types",base.get_shader_parameter("ground_types"))
 	return paint
 
 func crown(pine,mode):return preload("res://game/themes/hero_crown.gd").new().make(pine)

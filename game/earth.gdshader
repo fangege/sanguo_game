@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled;
+uniform sampler2D ground_types : filter_linear_mipmap,repeat_disable;
 uniform int style_id=0;
 uniform sampler2D ground_map : source_color,filter_linear_mipmap_anisotropic;
 uniform sampler2D detail_map : filter_linear_mipmap,repeat_enable;
@@ -28,6 +29,15 @@ void fragment(){
  }else if(style_id==3){
   ALBEDO=floor(ALBEDO*14.+.5)/14.;
  }
+ vec3 gt=texture(ground_types,UV+(m.rg-.5)*.0013).rgb;
+ float hill=smoothstep(.2,.7,gt.r);
+ float mountain=smoothstep(.2,.7,gt.g);
+ float marsh=smoothstep(.3,.72,gt.b);
+ float puddle=marsh*smoothstep(.46,.72,m.g*.8+m.r*.2);
+ ALBEDO=mix(ALBEDO,ALBEDO*vec3(.84,.90,.78),hill*.46);
+ ALBEDO=mix(ALBEDO,ALBEDO*vec3(.89,.87,.83)+vec3(.10,.10,.09),mountain*.42);
+ ALBEDO=mix(ALBEDO,mix(vec3(.19,.245,.135),vec3(.095,.23,.22),puddle),marsh*.8);
  NORMAL=normalize(NORMAL+vec3(m.r-.5,grain-.5,m.g-.5)*(.13+.47*rock));
  ROUGHNESS=.91;
+ ROUGHNESS=mix(ROUGHNESS,.29,puddle);
 }

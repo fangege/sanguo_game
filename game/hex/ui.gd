@@ -362,7 +362,7 @@ func draw(h):
 	if trial:h.button(1158,700,254,"退出演武","退出",h.pale)
 	elif not b.army.attacker:h.button(1158,700,254,"撤退","撤退",h.pale,ready())
 	h.plate(0,760,1440,50)
-	h.text(25,773,"平原 1   林丘 2 / 骑 3   浅河即停   山峰禁行",16,h.mist)
+	h.text(25,773,"平地 1  丘陵 步2/骑3  山沼耗尽  浅河即停",16,h.mist)
 	h.text(1160,773,"滚轮缩放 · 中键拖动 · Home 复位",16,h.amber)
 	h.text(490,772,b.note,17,h.gold,630)
 	h.hint=""

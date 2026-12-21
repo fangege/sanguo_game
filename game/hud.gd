@@ -310,6 +310,20 @@ func river_hint(full):
 	hint=label
 	hint_target=Rect2(g.mouse+Vector2.DOWN*6,Vector2.ZERO)
 
+func terrain_hint(full):
+	if hint!="" or g.drag!=null or g.panel or g.options or menu.opened or s.event:return
+	if not full and (g.hover!=-1 or menu.side_rect.has_point(g.mouse) or g.mouse.y<=64 or g.mouse.y>=647):return
+	if full and not atlas.has_point(g.mouse):return
+	var p=map_pick(g.mouse) if full else g.hit(g.mouse)
+	if p<0 or p>=s.cells.size():return
+	var label=s.terrain_name(p)
+	if s.terrain_at(p)<4:
+		label+="  ·  "+("轻骑 %d  步兵 %d"%[roundi(s.Terrain.score([0,0,0,0,1,0,0],s.terrain_at(p))),roundi(s.Terrain.score([1],s.terrain_at(p)))])
+	elif s.terrain_at(p)==4:label+=" · 水运速度180"
+	else:label+=" · 禁行"
+	hint=label
+	hint_target=Rect2(g.mouse+Vector2.DOWN*6,Vector2.ZERO)
+
 func tags():
 	g.labels={}
 	movement()
@@ -811,6 +825,7 @@ func draw_game():
 			march_info()
 			menu.draw(self)
 			river_hint(false)
+			terrain_hint(false)
 			compass(Vector2(1387,123),g.yaw)
 	else:g.labels={}
 	if g.panel or s.event or s.state.ends:
@@ -1015,7 +1030,9 @@ func overview():
 	elif s.timer>0:
 		box(425,683,590,39)
 		center(720,691,s.note,16,gold)
-	if hot not in seals:river_hint(true)
+	if hot not in seals:
+		river_hint(true)
+		terrain_hint(true)
 	box(0,740,1440,70)
 	var sides=s.cfg.starts.keys()
 	for i in sides.size():
@@ -1183,7 +1200,7 @@ func march_info(full=false):
 		elif a.port<0 and p!=a.p and s.legal(p):
 			route=s.ferry(a.p,p) if a.p in s.cities and p in s.destinations(a.p) and s.cities[a.p].side==s.player else march.hover(s,a,p)
 			probe=true
-	var caption="速度 %d   移动力 %d    ·    V %s范围"%[s.march_score(a),march.points(s,a),"隐藏" if show_range else "显示"]
+	var caption="速度 %d   移动力 %d    ·    V %s范围"%[roundi(s.Terrain.WATER if a.port>=0 else s.Terrain.score(s.march_mix(a),s.terrain_at(a.p))),march.points(s,a),"隐藏" if show_range else "显示"]
 	if route:
 		var direct=probe and a.p in s.cities and route.back() in s.destinations(a.p) and s.cities[a.p].side==s.player
 		var ship=direct or s.river.water.has_point(route.front())
@@ -1193,7 +1210,7 @@ func march_info(full=false):
 		var cost=plan.ticks
 		caption=("预览" if probe else "军令")+"    "+label+"    ·    消耗 %d / %d    ·    约 %d 回合%s"%[cost,march.points(s,a),plan.days,"接战" if s.hostile(goal) else "到达"]
 		if ship and goal in s.river.docks:caption="登陆"+s.river.docks[goal]+(" · 先攻占" if s.hostile(goal) else "")+" · 上岸行动点归零"
-		elif ship:caption="水路行军 · 耗点减半 · 预计消耗 %d 点"%cost
+		elif ship:caption="水路行军 · 固定速度180 · 预计消耗 %d 点"%cost
 		elif goal in s.river.seaports and a.p in s.river.seaports:caption="渡海至"+s.river.docks[goal]+" · 登陆后本轮行动点归零"
 		elif goal in s.river.docks and s.hostile(goal):caption="攻占"+s.river.docks[goal]+"  ·  约 %d 回合"%plan.days
 		if direct and not s.cities[a.p].ships:caption="港口缺船，需先造船"

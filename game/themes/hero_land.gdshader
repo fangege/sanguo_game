@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled;
+uniform sampler2D ground_types : filter_linear_mipmap,repeat_disable;
 uniform sampler2D atlas : source_color,filter_linear_mipmap_anisotropic,repeat_disable;
 uniform sampler2D paths : filter_linear_mipmap,repeat_disable;
 uniform sampler2D detail_map : filter_linear_mipmap,repeat_enable;
@@ -79,6 +80,15 @@ void fragment(){
  vec3 ice=mix(vec3(.47,.63,.77),vec3(.91,.95,.99),drift);
  ALBEDO=mix(ALBEDO,ice,snow*(.56+.41*drift)*(1.-.77*trail)*(1.-.54*cliff));
  ALBEDO*=.94+.14*mid.r;
+ vec3 gt=texture(ground_types,UV+(mid.rg-.5)*.0013).rgb;
+ float hill=smoothstep(.2,.7,gt.r);
+ float mountain=smoothstep(.2,.7,gt.g);
+ float marsh=smoothstep(.3,.72,gt.b);
+ float puddle=marsh*smoothstep(.46,.72,mid.g*.8+mid.r*.2);
+ ALBEDO=mix(ALBEDO,ALBEDO*vec3(.84,.90,.78),hill*.46);
+ ALBEDO=mix(ALBEDO,ALBEDO*vec3(.89,.87,.83)+vec3(.10,.10,.09),mountain*.42);
+ ALBEDO=mix(ALBEDO,mix(vec3(.19,.245,.135),vec3(.095,.23,.22),puddle),marsh*.8);
  NORMAL=normalize(NORMAL+vec3(mid.r-.5,speck-.5,mid.b-.5)*(.11+cliff*.36));
  ROUGHNESS=mix(.95,.46,wet);
+ ROUGHNESS=mix(ROUGHNESS,.29,puddle);
 }

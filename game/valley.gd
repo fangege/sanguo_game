@@ -244,6 +244,7 @@ func land():
 	detail.generate_mipmaps()
 	var noise_tex=ImageTexture.create_from_image(detail)
 	mat.set_shader_parameter("detail_map",noise_tex)
+	mat.set_shader_parameter("ground_types",sim.Terrain.texture(sim))
 	ground_paint=mat
 	classic_ground=mat
 	ground_node=node

@@ -56,7 +56,7 @@ func reach(s,x,y,demand):
 			if a.p==p:return true
 			var boat=a.port>=0
 			if boat and p not in s.river.docks:continue
-			var route=s.river.route(a.p,p) if boat else s.path(a.p,p,x)
+			var route=s.river.route(a.p,p) if boat else s.path(a.p,p,x,s.march_mix(a))
 			if not route:continue
 			if not demand:
 				if (route.size() if boat else s.route_steps(a.p,route))<=8:return true

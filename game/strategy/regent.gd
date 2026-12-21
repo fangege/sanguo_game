@@ -57,7 +57,24 @@ func execute(s,side,r,budget,choices,status,paired=false):
 		if not path:continue
 		var group=option.names
 		var mix=s.corps.plan(s,c,null,group,option.men)
+		if s.economy.modern and (reinforcing or option.goal!=d.p or d.guard<=0 or d.wall<=0):
+			var land=[s.terrain_at(c.p),s.terrain_at(option.goal)]
+			for p in path:land.append(s.terrain_at(p))
+			var rough=land.count(2)+land.count(3)
+			var stock=s.corps.sync(c).duplicate()
+			if rough*3>=land.size():
+				# Foot formations in rough country; never discard existing stock.
+				stock[4]=0
+				stock[5]=0
+				stock[6]=0
+			elif land.count(0)*2>=land.size():
+				for k in [0,1,2,3,6]:stock[k]=0
+			var preferred=s.corps.allocate(s,group,stock,s.corps.total(mix))
+			if s.corps.total(preferred)==s.corps.total(mix) and s.corps.total(preferred)>0 and not s.corps.issue(s,group,preferred,c.mix):
+				mix=preferred
 		if s.corps.total(mix)<500:continue
+		path=s.path(c.p,option.goal,side,mix)
+		if not path:continue
 		if s.economy.modern:
 			var relief=reinforcing or option.goal!=d.p
 			if not relief and d.guard>0 and d.wall>0:mix=difficulty.prepare_siege(s,c,group,mix)
@@ -66,7 +83,9 @@ func execute(s,side,r,budget,choices,status,paired=false):
 			var cost=s.war.equipment(mix)
 			var rounds=0 if relief else s.war.days(d,mix,need)
 			if not relief and s.armies.values().any(func(b):return b.side==d.side and s.point(b.p).distance_to(s.point(d.p))<40 and b.men>need and not b.has("block")):continue
-			var travel=ceili(s.route_steps(c.p,path)/10.)
+			path=s.path(c.p,option.goal,side,mix)
+			if not path:continue
+			var travel=s.travel_days(c.p,path,mix)
 			var e=s.economy
 			var allowed=budget
 			if c.gov in group:allowed-=ceili(e.limits(c).coin*s.heroes[c.gov].politics*.0011)
@@ -244,7 +263,7 @@ func move(s,a,dt):
 		return
 	var q=s.point(p)
 	if not landed:a.dir=(q-a.pos).normalized()
-	a.pos=a.pos.move_toward(q,dt*s.speed(a)/s.cost(a.p,p))
+	a.pos=a.pos.move_toward(q,dt*s.speed(a)/s.cost(a.p,p,a))
 	if a.pos.distance_to(q)>.01:return
 	if s.occupied(a,p):return
 	if p in s.state.fords and (offer(s,a,p) or not secure(s,a,p)):return

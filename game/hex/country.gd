@@ -8,6 +8,10 @@ var lens
 var shift
 var zoom
 var peaks=[]
+var wetland=[]
+var waterway=true
+var land_map
+var layout={}
 var groves=[]
 var noise
 var river
@@ -22,7 +26,7 @@ static func bank(z):
 	return .775-2.075*cos(z*PI*.1)
 
 func level(x,z):
-	var d=absf(x-bank(z))
+	var d=absf(x-bank(z)) if waterway else 999.
 	var h=.08*sin(x*.62)*sin(z*.42)+.055*cos(x*.93+z*.74)
 	if d<4.2:h-=1.4*(1.-smoothstep(2.32,4.2,d))
 	for v in peaks:
@@ -30,11 +34,14 @@ func level(x,z):
 		var dz=(v.z-z)*.19
 		var r=dx*dx+dz*dz
 		if r<1.0:h+=v.y*(1.-r)*(1.-r)*(.95+.09*sin(x*2.7+z))
+	for v in wetland:
+		var r=Vector2(x,z).distance_squared_to(v)/36.
+		if r<1.:h-=.22*(1.-r)
 	return h
 
 func place(p):
 	var q=flat(p)
-	return Vector3(q.x,.22 if absf(q.x-bank(q.y))<1. and p.y in [1,4,7] else maxf(-.27,level(q.x,q.y)),q.y)
+	return Vector3(q.x,.22 if waterway and absf(q.x-bank(q.y))<1. and p.y in [1,4,7] else maxf(-.27,level(q.x,q.y)),q.y)
 
 func project(v):
 	if lens:return shift+(lens.unproject_position(v)/1.5-Vector2(570,347))/zoom
@@ -55,6 +62,9 @@ func surface(a,shader):
 	var mat=ShaderMaterial.new()
 	mat.shader=shader
 	mat.set_shader_parameter("detail",noise)
+	if shader==preload("res://game/hex/soil.gdshader"):
+		mat.set_shader_parameter("layout_map",land_map)
+		mat.set_shader_parameter("waterway",waterway)
 	mesh.surface_set_material(0,mat)
 	var node=add_mesh(mesh,Vector3.ZERO)
 	node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -84,6 +94,7 @@ func ground():
 	a[1]=normals
 	a[Mesh.ARRAY_INDEX]=index
 	surface(a,preload("res://game/hex/soil.gdshader"))
+	if not waterway:return
 	a[0]=PackedVector3Array([Vector3(-6,-.36,-124),Vector3(8,-.36,-124),Vector3(-6,-.36,84),Vector3(8,-.36,84)])
 	a[1]=PackedVector3Array([Vector3.UP,Vector3.UP,Vector3.UP,Vector3.UP])
 	a[Mesh.ARRAY_INDEX]=PackedInt32Array([0,1,2,2,1,3])
@@ -106,14 +117,29 @@ func cluster(p):
 		var angle=j*2.4
 		var d=sqrt(j)*.87
 		var v=p+Vector2.from_angle(angle)*d
-		if absf(v.x-bank(v.y))<3.48:continue
+		if waterway and absf(v.x-bank(v.y))<3.48:continue
 		var kind=4 if j%4==0 else (2 if j==7 else j%2)
 		if not meshes.has(kind):meshes[kind]=Trees.new().make_piece(kind,false)
 		var size=(1.34-.115*d)*rng.randf_range(.8,1.13)
 		add_mesh(meshes[kind],Vector3(v.x,level(v.x,v.y),v.y),size,angle)
 
+func tile_at(q):
+	var y=clampi(roundi(q.y/10.+4.),0,8)
+	var x=clampi(roundi((q.x+51.1)/8.3-(y%2)*.5),0,12)
+	return layout.get(Vector2i(x-(y>>1),y),"平地")
+
 func build(parent,b):
 	roots=parent
+	layout=b.land
+	waterway=b.land.values().has("浅河")
+	var mask=Image.create(156,144,false,Image.FORMAT_RGB8)
+	for y in 144:
+		for x in 156:
+			var q=Vector2((x+.5)/156.*130.-65.,(y+.5)/144.*100.-50.)
+			var t=tile_at(q)
+			mask.set_pixel(x,y,Color(float(t=="丘陵"),float(t in ["山地","山峰"]),float(t=="沼泽")))
+	mask.generate_mipmaps()
+	land_map=ImageTexture.create_from_image(mask)
 	rng.seed=739
 	var f=FastNoiseLite.new()
 	f.frequency=.056
@@ -128,24 +154,27 @@ func build(parent,b):
 	for p in b.land:
 		var v=flat(p)
 		match b.land[p]:
-			"丘陵","山峰":peaks.append(Vector3(v.x,5.6 if b.land[p]=="山峰" else 1.65,v.y))
+			"丘陵","山地","山峰":peaks.append(Vector3(v.x,5.6 if b.land[p]=="山峰" else 3.2 if b.land[p]=="山地" else 1.65,v.y))
+			"沼泽":wetland.append(v)
 			"树林":groves.append(v)
 			"桥梁":add_mesh(span,Vector3(v.x,0,v.y))
 	ground()
 	crags()
-	farmland()
+	if b.spec.get("ground",0)==0:farmland()
 	for v in groves:cluster(v)
 	for v in [Vector2(-54,46),Vector2(44,47),Vector2(53,-46),Vector2(-42,-47)]:cluster(v)
 	var q=Form.new()
 	for i in 4700:
 		var x=rng.randf_range(-58,58)
 		var z=rng.randf_range(-49,49)
-		var d=absf(x-bank(z))
+		var d=absf(x-bank(z)) if waterway else 999.
 		if absf(fposmod(z+15.,30.)-15.)<1.9:continue
 		var h=level(x,z)
 		if d<2.66:continue
 		q.frame.origin=Vector3(x,h-.04,z)
-		if d<3.9 or h>2.:
+		if tile_at(Vector2(x,z))=="沼泽":
+			for j in 3:q.bar(Vector3(j*.12,0,0),Vector3(j*.12+.09,.45+.2*sin(i+j),.06),.027,"6e7540",.014,4)
+		elif d<3.9 or h>2.:
 			var r=rng.randf_range(.08,.38)
 			q.loft([[-.21,r,r],[r*.64,r*.8,r*.64],[r,.05,.1]],"928367" if i%2 else "726c62",5)
 		elif i%4==0:
@@ -191,9 +220,10 @@ func flag(side):
 	return q.mesh()
 
 func crags():
+	if not peaks.any(func(v):return v.y>=4.5):return
 	var q=Form.new()
 	for v in peaks:
-		if v.y<3.:continue
+		if v.y<4.5:continue
 		for i in 12:
 			var a=i*2.4
 			var x=v.x+cos(a)*sqrt(i)*.83

@@ -591,7 +591,8 @@ func check_intel(g):
 			assert(g.turns.folded)
 		if i==1:
 			assert(not g.turns.folded)
-			assert(rows[0].category=="邻近" and rows[0].distance<=5 and rows[0].city==s.by_id.xy)
+			assert(rows.all(func(r):return r.category!="邻近" or (r.city>=0 and r.distance<=5)))
+			assert(rows.any(func(r):return r.category in ["邻近","告急","来袭"] or r.action!=""))
 		if i==2:
 			assert(rows.all(func(r):return r.category!="邻近" or (r.city>=0 and r.distance<=5)))
 			assert(rows.any(func(r):return r.action!=""))

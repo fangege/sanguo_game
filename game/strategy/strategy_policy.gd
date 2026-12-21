@@ -54,6 +54,10 @@ func propose(s,side,r,budget):
 				continue
 			if d.side==side or s.at_peace(side,d.side) or d.p in targets:continue
 			var steps=s.point(c.p).distance_to(s.point(d.p))/18.
+			var middle=s.nearest((s.point(c.p)+s.point(d.p))*.5)
+			var land=s.terrain_at(middle)
+			if land in [1,2,3]:steps*=60./s.Terrain.score(c.mix,land)
+			if c.p in s.river.seaports and d.p in s.river.seaports:steps*=.65
 
 			var ratio=men/float(maxi(d.guard,350))
 			if modern and men<s.war.minimum(d):continue

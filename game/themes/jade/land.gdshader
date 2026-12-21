@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled;
+uniform sampler2D ground_types : filter_linear_mipmap,repeat_disable;
 uniform sampler2D details : filter_linear_mipmap,repeat_enable;
 uniform sampler2D roads : filter_linear_mipmap,repeat_disable;
 uniform sampler2D districts : filter_linear_mipmap_anisotropic,repeat_disable;
@@ -69,6 +70,15 @@ void fragment(){
  float beach=1.-smoothstep(.05,.58,h+.23*(fleck-.5));
  ground=mix(ground,vec3(.637,.503,.302)*(.75+.4*fine.b)*(.64+.36*smoothstep(.0,.23,h)),beach);
  ALBEDO=ground*(1.-.82*zone.r);
+ vec3 gt=texture(ground_types,UV+(brush.rg-.5)*.0013).rgb;
+ float hill=smoothstep(.2,.7,gt.r);
+ float mountain=smoothstep(.2,.7,gt.g);
+ float marsh=smoothstep(.3,.72,gt.b);
+ float puddle=marsh*smoothstep(.46,.72,brush.g*.8+brush.r*.2);
+ ALBEDO=mix(ALBEDO,ALBEDO*vec3(.84,.90,.78),hill*.46);
+ ALBEDO=mix(ALBEDO,ALBEDO*vec3(.89,.87,.83)+vec3(.10,.10,.09),mountain*.42);
+ ALBEDO=mix(ALBEDO,mix(vec3(.19,.245,.135),vec3(.095,.23,.22),puddle),marsh*.8);
  NORMAL=normalize(NORMAL+vec3(fine.x-.5,brush.g-.5,fine.z-.5)*(.087+.39*ridge));
  ROUGHNESS=.89-.26*beach;
+ ROUGHNESS=mix(ROUGHNESS,.29,puddle);
 }

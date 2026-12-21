@@ -136,6 +136,9 @@ func forests(w,key,group,far_zone):
 				if sim.roads.has(sim.edge(i,other)) and Geometry2D.get_closest_point_to_segment(b,a,sim.point(other)).distance_to(b)<2.4:road=true
 			if road or w.staging_area(b):continue
 			var f=w.rng.randf_range(.65,1.35)
+			if sim.terrain_at(i)==3:
+				if not far_zone:w.part(p,Vector3.ONE*f,"rush","reed",j)
+				continue
 			var climate=w.climate_at(b) if detailed else ""
 			if climate=="gobi" and p.y>.56 and p.y<6.:
 				if not far_zone and j%3==0:w.part(p,Vector3(1.7,.82,1.28)*f,"947342","stone",j)

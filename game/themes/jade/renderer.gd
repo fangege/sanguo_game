@@ -15,6 +15,7 @@ func terrain(base):
 	paint.set_shader_parameter("roads",preload("res://art/hero_paths.png"))
 	paint.set_shader_parameter("details",base.get_shader_parameter("detail_map"))
 	paint.set_shader_parameter("districts",district_map)
+	paint.set_shader_parameter("ground_types",base.get_shader_parameter("ground_types"))
 	return paint
 
 func setup(w,pack):
@@ -62,6 +63,17 @@ func forests(w,key,group,far_zone):
 			var k=w.chunk(p)
 			if not w.muster.has(k):w.muster[k]=[]
 			w.muster[k].append(p)
+	if not far_zone:
+		for i in w.zones.get(key,[]):
+			if w.sim.terrain_at(i)!=3:continue
+			var center=w.sim.point(i)
+			for j in 9:
+				var p=center+Vector2.from_angle(j*2.4)*7.
+				if w.staging_area(p) or w.ground(p)<.08:continue
+				var safe=true
+				for n in w.sim.links[i]:
+					if w.sim.roads.has(w.sim.edge(i,n)) and Geometry2D.get_closest_point_to_segment(p,center,w.sim.point(n)).distance_to(p)<3.:safe=false
+				if safe:w.part(w.at(p),Vector3.ONE,"rush","reed",j)
 	w.flush(group)
 	var buckets={}
 	var reduced=far_zone or w.light_mode
@@ -75,7 +87,7 @@ func forests(w,key,group,far_zone):
 			if reduced and kind<6 and entry[2]<.85:continue
 			var point=entry[0]
 			var pos=w.at(point)
-			if pos.y<.04 or w.staging_area(point):continue
+			if pos.y<.04 or w.staging_area(point) or w.sim.terrain_at(w.sim.nearest(point))==3:continue
 			if kind>=10 and pos.y<.4:continue
 			if not buckets.has(kind):buckets[kind]=[]
 			var f=entry[2]

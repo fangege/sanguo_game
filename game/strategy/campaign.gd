@@ -1,4 +1,5 @@
 extends RefCounted
+const Terrain=preload("res://game/shared/terrain.gd")
 const STEP=18.0
 const DZ=15.588457
 var save_path="user://test30.save" if "--test" in OS.get_cmdline_user_args() else "user://campaign30.save"
@@ -9,6 +10,7 @@ var rows=map.grid.rows
 var w=rows[0].length()
 var h=rows.size()
 var cells=[]
+var ground_types=[]
 var links=[]
 var roads={}
 var crossings={}
@@ -24,8 +26,15 @@ var state={}
 var save_types={}
 class Routes extends AStar2D:
 	var weights={}
-	func _compute_cost(u,v):return weights[u][v]
-	func _estimate_cost(u,v):return get_point_position(u).distance_to(get_point_position(v))*.03
+	var kinds=[]
+	var roads={}
+	var crossings={}
+	var rates=[1.,1.25,1.8,1.6]
+	func _compute_cost(u,v):
+		if crossings.has(u*10000+v):return crossings[u*10000+v]
+		var t=kinds[v]
+		return rates[clampi(t,0,3)]*(Terrain.ROAD if roads.has(mini(u,v)*10000+maxi(u,v)) else 1.)
+	func _estimate_cost(u,v):return get_point_position(u).distance_to(get_point_position(v))*.012
 var graph=Routes.new()
 var cities={}
 var armies={}
@@ -78,6 +87,9 @@ func _init():
 	growth.extra_profiles.merge(recruits.visitors)
 	river.setup(self)
 	reset()
+	for i in cells.size():ground_types.append(Terrain.classify(self,i))
+	graph.kinds=ground_types
+	graph.roads=roads
 	for i in cells.size():
 		if legal(i):
 			graph.add_point(i,point(i))
@@ -95,6 +107,8 @@ func _init():
 		graph.connect_points(x,y)
 		graph.weights[x][y]=4.0
 		graph.weights[y][x]=4.0
+		graph.crossings[x*10000+y]=4.0
+		graph.crossings[y*10000+x]=4.0
 	# Only regional links belong in automatic routing. Explicit voyages may go farther.
 	for pair in map.walk.sea_links:
 		var x=idx(pair[0])
@@ -103,9 +117,11 @@ func _init():
 		assert(course.size()>=2)
 		crossings[edge(x,y)]=course[0]
 		graph.connect_points(x,y)
-		var weight=2.+course.size()*.55
+		var weight=2.+course.size()/3.
 		graph.weights[x][y]=weight
 		graph.weights[y][x]=weight
+		graph.crossings[x*10000+y]=weight
+		graph.crossings[y*10000+x]=weight
 
 func route_steps(origin,route):
 	var steps=0
@@ -236,10 +252,38 @@ func enemy(p):
 	return -1
 func hostile(p):return enemy(p)>=0 or (p in cities or p in state.fords) and river.owner(self,p)!=player and not at_peace(player,river.owner(self,p))
 func legal(p):return p>=0 and p<cells.size() and (cities.has(p) or cells[p] not in ["m","F","~"])
-func cost(a,b):
-	if roads.has(edge(a,b)):return 0.68
-	return float(map.tiles[cells[b]].mp if map.tiles[cells[b]].mp!=null else 10)/10
-func path(src,dest,side=""):
+func terrain_at(p):return ground_types[p] if p>=0 and p<ground_types.size() else 0
+func terrain_name(p):return Terrain.NAMES[terrain_at(p)]
+func march_mix(a):
+	if a.has("mix"):return a.mix
+	var v=corps.ZERO.duplicate()
+	var k=corps.K.find(a.get("kind",""))
+	v[k if k>=0 else 4 if a.get("kind","")=="骑兵" else 0]=1
+	return v
+func cost(a,b,army={}):
+	var mix=march_mix(army) if army else []
+	var base=Terrain.score(mix,0)
+	var speed_=Terrain.score(mix,terrain_at(b))
+	return base/speed_*(Terrain.ROAD if roads.has(edge(a,b)) else 1.)
+func travel_days(origin,route,mix):
+	var sec=0.
+	var days=0
+	for p in route:
+		if edge(origin,p) in crossings:
+			var prev=origin
+			for v in passage(origin,p):
+				sec+=point(prev).distance_to(point(v))/(8.8*Terrain.WATER/60.)
+				prev=v
+			days+=maxi(1,ceili(sec/cfg.initial.daySeconds))
+			sec=0.
+		else:
+			var v=Terrain.score(mix,terrain_at(p))*8.8/60.
+			if roads.has(edge(origin,p)):v/=Terrain.ROAD
+			sec+=point(origin).distance_to(point(p))/(v*.65)
+		origin=p
+	return maxi(1,days+ceili(sec/cfg.initial.daySeconds))
+
+func path(src,dest,side="",mix=[]):
 	if not side:side=player
 	if not graph.has_point(src) or not graph.has_point(dest) or src==dest:return []
 	if protected_at(side,dest) and not (dest in state.fords and borrowed(side,dest)):return []
@@ -253,6 +297,7 @@ func path(src,dest,side=""):
 	blocked.erase(src)
 	blocked.erase(dest)
 	for i in blocked:graph.set_point_disabled(i,true)
+	for t in 4:graph.rates[t]=60./Terrain.score(mix,t)
 	var route=Array(graph.get_id_path(src,dest))
 	for i in blocked:graph.set_point_disabled(i,false)
 	if route:route.pop_front()
@@ -321,14 +366,14 @@ func command(a,p,append=false,mode="行军",target=-1):
 		a.queue.append([p,mode,target])
 		return true
 	if legal(p) and p not in cities and mode!="跟随" and not hostile(p) and occupied(a,p,true):
-		var choices=links[p].filter(func(q):return legal(q) and q not in cities and not occupied(a,q,true) and not hostile(q) and (a.p==q or path(a.p,q)))
+		var choices=links[p].filter(func(q):return legal(q) and q not in cities and not occupied(a,q,true) and not hostile(q) and (a.p==q or path(a.p,q,a.side,march_mix(a))))
 		choices.sort_custom(func(x,y):return point(x).distance_squared_to(a.pos)<point(y).distance_squared_to(a.pos))
 		if not choices:msg("目标被占，邻格无空位");return false
 		p=choices[0]
 	if not legal(p):
 		msg("地形阻隔，无法到达")
 		return false
-	var route=path(a.p,p)
+	var route=path(a.p,p,a.side,march_mix(a))
 	if route.is_empty() and p!=a.p:
 		msg("沿途有敌军或山河阻断")
 		return false
@@ -360,7 +405,7 @@ func arrive(a):
 		command(a,q[0],false,q[1],q[2])
 		a.queue=rest
 	elif a.mode!="跟随":stop(a)
-func sailing(a):return 2.0*speed(a)
+func sailing(_a):return 8.8*Terrain.WATER/60.
 func march_score(a):
 	if a.has("mix"):return corps.pace(corps.sync(a))
 	return 100 if a.kind in ["骑兵","轻骑兵"] else 90 if a.kind=="重骑兵" else 40 if a.kind in ["投石兵","炮兵"] else 60
@@ -515,7 +560,7 @@ func run(dt,phase="all"):
 			if a.mode=="跟随" and (a.p==to or to in links[a.p]):
 				a.path=[]
 				continue
-			if a.p!=to and (a.path.is_empty() or a.path.back()!=to):a.path=path(a.p,to)
+			if a.p!=to and (a.path.is_empty() or a.path.back()!=to):a.path=path(a.p,to,a.side,march_mix(a))
 			if a.p==to and hostile(to):a.path=[to]
 		if a.path.is_empty():
 			if a.target>=0:stop(a)
@@ -552,7 +597,7 @@ func run(dt,phase="all"):
 				if barred(a,n):peace.cancel(self,a);continue
 		var diff=point(n)-a.pos
 		a.dir=diff.normalized()
-		a.pos=a.pos.move_toward(point(n),dt*speed(a)/cost(a.p,n)*(1.75 if a.retreat else 1.0))
+		a.pos=a.pos.move_toward(point(n),dt*minf(sailing(a)*.99,speed(a)/cost(a.p,n,a)*(1.75 if a.retreat else 1.0)))
 		if a.pos.distance_to(point(n))>.001:continue
 		if occupied(a,n):continue
 		var old=a.p
@@ -1203,7 +1248,7 @@ func load_game(path=save_path):
 			if not legal(a.p):a.p=graph.get_closest_point(a.pos)
 			a.pos=point(a.p)
 			var dest=a.path.back() if a.path else a.p
-			a.path=path(a.p,dest,a.side)
+			a.path=path(a.p,dest,a.side,march_mix(a))
 			if not a.path:
 				stop(a)
 				a.erase("objective")

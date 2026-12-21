@@ -41,7 +41,7 @@ func station(g,key):
 			var towns=g.sim.cities.values().filter(func(town):return town.side==g.sim.player)
 			towns.sort_custom(func(x,y):return g.sim.point(x.p).distance_to(a.pos)<g.sim.point(y.p).distance_to(a.pos))
 			for town in towns:
-				if a.p==town.p or g.sim.path(a.p,town.p):
+				if a.p==town.p or g.sim.path(a.p,town.p,a.side,g.sim.march_mix(a)):
 					dest=town.p
 					break
 			if dest>=0:g.sim.command(a,dest,false,"入城")
