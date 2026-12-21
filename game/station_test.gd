@@ -52,7 +52,7 @@ func check(g):
 	drag_bar(g,Vector2(215,476),Vector2(510,476))
 	assert(g.troops==mini(cap,c.guard) and s.capacity(g.draft)==cap)
 	drag_bar(g,Vector2(215,476),Vector2(70,476))
-	assert(g.troops==100)
+	assert(g.troops==0)
 	print("PASS citytabs")
 	g.begin("wu")
 	gather(s)

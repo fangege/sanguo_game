@@ -247,7 +247,7 @@ func escape_plan(s):
 	var losses={}
 	for id in troops:
 		var men=s.armies[id].men
-		losses[id]=mini(men-1,ceili(men*rate))
+		losses[id]=mini(maxi(0,men-1),ceili(men*rate))
 		lost+=losses[id]
 	return {p=c.p,id=a.id,own=own,enemy=a.men,odds=chance,names=names,losses=losses,
 		lost=lost,beds=beds,retired=left,to=safe.front() if safe else -1}

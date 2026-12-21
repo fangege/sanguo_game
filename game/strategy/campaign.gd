@@ -300,6 +300,9 @@ func stop(a):
 	a.camp=stationed(a)
 	a.mode="驻城" if a.camp else "待命"
 func command(a,p,append=false,mode="行军",target=-1):
+	if a.men==0 and (hostile(p) or (target in armies and armies[target].side!=a.side)):
+		msg("仅武将不能进攻，请先入城补兵")
+		return false
 	if not event.is_empty() or a.side!=player or a.retreat or a.voyage:return false
 	if a.has("block") and (a.port>=0 or p==a.block):return p==a.block
 	if (protected_at(a.side,p) and not (p in state.fords and borrowed(a.side,p))) or (target in armies and at_peace(a.side,armies[target].side)):
@@ -560,8 +563,8 @@ func run(dt,phase="all"):
 		if a.mode=="入城" and a.path.is_empty():
 			arrive(a)
 			continue
-		var candidates=links[n].duplicate()
-		if not a.path.is_empty() and a.path.front() in links[n] and hostile(a.path.front()):candidates.push_front(a.path.front())
+		var candidates=links[n].duplicate() if a.men else []
+		if a.men and not a.path.is_empty() and a.path.front() in links[n] and hostile(a.path.front()):candidates.push_front(a.path.front())
 		for q in candidates:
 			if economy.modern and q in cities and enemy(q)<0 and (not a.path or q!=a.path.front()):continue
 			if q in state.fords and enemy(q)<0 and (not a.path or q!=a.path.front()):continue
@@ -614,14 +617,17 @@ func daily():
 		feed_armies()
 
 func grain_base(a):
+	if a.men==0:return 0
 	return maxi(1,economy.provisions(a.men,a.get("mix",[])))
 func supply_alarm(a):
+	if a.men==0:return false
 	if a.get("empty_days",0)>0:return true
 	if stationed(a):
 		var c=cities[a.p]
 		return economy.grain[c.side]<=0
 	return a.grain<=economy.ration(a,self)*2 or (a.grain-economy.ration(a,self))*5<grain_base(a)
 func supply_hint(a):
+	if a.men==0:return "仅武将调动，不消耗军粮。入城后可解散或补兵"
 	var base=grain_base(a)
 	var cost=economy.ration(a,self)
 	var days=a.get("empty_days",0)
@@ -635,6 +641,9 @@ func supply_hint(a):
 func feed_armies():
 	# Stationed rations have already been deducted by the local city ledger.
 	for a in armies.values():
+		if a.men==0:
+			a.empty_days=0
+			continue
 		var inside=stationed(a)
 		if not inside:
 			var carried=a.grain
@@ -738,7 +747,7 @@ func dispatch(c,group,count,kind,chosen=[]):
 	if war.current(self,c):
 		msg("围城中请使用出城迎战")
 		return -1
-	if c.side!=player or group.is_empty() or group.size()>3 or count<100 or count>c.guard:
+	if c.side!=player or group.is_empty() or group.size()>3 or count<0 or count>c.guard:
 		msg("请选一至三将，确认兵力不超过驻军")
 		return -1
 	var unique=[]
@@ -766,7 +775,7 @@ func dispatch(c,group,count,kind,chosen=[]):
 	economy.appoint(self,c)
 	var uid=spawn(c.p,group.duplicate(),count,player,kind,grain)
 	armies[uid].mix=mix.duplicate()
-	msg(group[0]+"率部出征")
+	msg(group[0]+("率部出征" if count else "出发调动，右键己方城市入驻"))
 	return uid
 func power(names,men,morale):
 	var bonus=0.0
@@ -775,6 +784,11 @@ func power(names,men,morale):
 		bonus+=(u.war+u.lead+u.wit)*.00085*(.55+u.energy*.0045)*(.5 if u.injury else 1.0)
 	return men*(1+bonus)*(.55+morale*.005)
 func contact(a,p,foe_id=-1,prepared=false):
+	if a.men==0:
+		a.pos=point(a.p)
+		stop(a)
+		msg("前方有敌军，仅武将无法交战")
+		return
 	var f=enemy(p) if foe_id<0 else foe_id
 	if protected_at(a.side,p) or (f in armies and at_peace(a.side,armies[f].side)):return
 	if interactive_step and foe_id<0 and not prepared:

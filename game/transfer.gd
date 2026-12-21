@@ -49,7 +49,7 @@ func issue(s,names):
 		seen[n]=true
 	var extra=a.names.size()-names.size()-maxi(0,z.staff-c.pool.size())
 	if extra>0:return "驻将席位不足，还需调出 %d 将"%extra
-	if soldiers<1:return "队伍至少保留 1 兵"
+	if soldiers<0:return "兵力不能为负"
 	if soldiers>a.men+c.guard:return "城内兵力不足"
 	if soldiers>s.capacity(names):return "统军不足，请退回 %d 兵或增派武将"%(soldiers-s.capacity(names))
 	extra=a.men-soldiers-s.economy.free_beds(c)
@@ -99,7 +99,7 @@ func bounds(s,names,troop):
 	var c=s.cities[city]
 	var z=s.economy.limits(c)
 	if not troop:return [0,a.grain+s.economy.grain[c.side]]
-	var low=maxi(1,a.men-s.economy.free_beds(c))
+	var low=maxi(0,a.men-s.economy.free_beds(c))
 	return [low,mini(a.men+c.guard,s.capacity(names))]
 
 func action(g,k):

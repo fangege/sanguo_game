@@ -604,23 +604,23 @@ func dispatch():
 	var fee=s.war.equipment(mix) if g.draft and s.economy.modern else 0
 	var issue=""
 	if not g.draft:issue="请先选择武将"
-	elif c.guard<100:issue="驻军不足 100 人"
-	elif g.troops<100 or g.troops>limit:issue="请调整兵力"
+	elif g.troops<0 or g.troops>limit:issue="请调整兵力"
 	elif s.economy.funds[c.side]<fee:issue="国库金钱不足"
 	elif s.economy.grain[c.side]<food:issue="出征还缺 %d 粮，请减兵"%(food-s.economy.grain[c.side])
 	button(178,403,202,"分兵调配","分兵",jade,not g.draft.is_empty())
 	text(180,442,"统军合计   %d"%cap,16,muted)
-	troop_bar(189,476,180,g.troops,cap,100,limit)
-	button(178,488,51,"−","减兵",pale,g.troops>100)
+	troop_bar(189,476,180,g.troops,cap,0,limit)
+	button(178,488,51,"−","减兵",pale,g.troops>0)
 	center(279,495,"%d 兵"%g.troops,17,gold)
 	button(329,488,51,"+","加兵",pale,g.troops<limit)
-	button(178,535,202,"全部   %d 兵"%limit,"全军",pale,limit>=100)
+	button(178,535,97,"仅武将","仅武将",jade,g.troops>0)
+	button(282,535,98,"全军","全军",pale,limit>0)
 	var projected=s.recruits.preview(s,c,g.draft,[],g.troops,null,mix)
 	text(180,580,"粮 %d   净金 %+d"%[food,projected],15,coral if projected<0 else muted)
-	text(180,603,"装备 %d 金 · "%fee+("自选配兵" if manual else "自动配兵"),14,amber)
+	text(180,603,"仅调将 · 不可进攻" if not g.troops else "装备 %d 金 · "%fee+("自选配兵" if manual else "自动配兵"),14,amber)
 	explain(Rect2(178,575,205,54),"每千人装备费 · 民兵100 盾250 枪200 弓300 轻骑400 重骑600 投石800。投石占5%、10%、20%分别少等1、2、3轮")
 	if issue:center(1098,649,issue,16,gold)
-	else:button(1023,640,237,"确认出征","确认出征",red)
+	else:button(1023,640,237,"确认调将" if not g.troops else "确认出征","确认出征",red)
 func meet():
 	popups.meet(self)
 func popup():

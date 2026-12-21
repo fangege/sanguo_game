@@ -213,6 +213,13 @@ func move(s,a,dt):
 		if b.side==s.player:
 			if b.p!=p and not s.peace.fighting(s,a.side,b.side) and s.river.owner(s,a.objective)!=b.side:continue
 			if b.retreat or (a.p==b.p and not landed):continue
+			if b.men==0:
+				if b.p!=p or b.p in s.cities:continue
+				resettle(s,b.side,b.names,0,b.grain,b.p)
+				s.armies.erase(b.id)
+				s.revision+=1
+				s.bulletin(b.p,"撤回",b.names[0]+"一行遭遇敌军，已撤回己方城池")
+				continue
 			a.rest=4.
 			s.contact(b,a.p,a.id)
 			return

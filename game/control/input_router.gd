@@ -10,7 +10,7 @@ func slide_troops(g, x):
 	elif g.panel=="出征":
 		var cap=g.draft_limit()
 		var limit=mini(cap,g.sim.cities[g.city_id].guard)
-		if limit>=100:g.troops=clampi(roundi(clampf((x-189.)/180.,0.,1.)*cap),100,limit)
+		g.troops=clampi(roundi(clampf((x-189.)/180.,0.,1.)*cap),0,limit)
 
 func handle_slider(g, e):
 	if g.slider_panel!=g.panel:g.slider_panel=""

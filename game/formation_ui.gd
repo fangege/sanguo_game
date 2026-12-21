@@ -31,8 +31,6 @@ func issue(g):
 	if g.panel=="驻城调配":
 		var a=s.armies[g.transfer.uid]
 		if a.men-n>s.economy.free_beds(s.cities[a.p]):return "城中没有足够的预备兵空位"
-		if n<1:return "队中至少保留一兵"
-	elif n<100:return "出征至少需要 100 人"
 	return s.corps.issue(s,g.draft,mix,stock)
 func action(g,k):
 	var s=g.sim

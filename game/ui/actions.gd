@@ -281,7 +281,8 @@ func action(g, key):
 		"任命":
 			if c.side==g.sim.player and g.chosen in c.pool and not g.sim.heroes[g.chosen].injury:c.gov=g.chosen;g.sim.msg(g.chosen+"出任太守")
 			else:g.sim.msg("请先点击一名城内武将")
-		"减兵":g.troops=maxi(100,g.troops-100)
+		"仅武将":g.troops=0;g.layout.saved=[]
+		"减兵":g.troops=maxi(0,g.troops-100)
 		"加兵":g.troops=mini(g.draft_limit(),mini(c.guard,g.troops+100))
 		"全军":g.troops=mini(g.draft_limit(),c.guard)
 		"兵种":g.unit_type=(g.unit_type+1)%g.kinds.size()

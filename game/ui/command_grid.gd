@@ -23,9 +23,9 @@ func commands(h,city):
 			return [detail,["驻军","城令/驻队",14],["武将","城令/驻将",8],focus,talk,atlas,["敌情","敌情",18],["军报","军报",30],list,["城池","全国城池",4],["全图","全图",34],cancel]
 		if s.war.current(s,c):
 			return [["出击","出城迎敌",3,"本回合已出击" if c.get("sortie_day",-1)==s.state.day else ""],["坚守","结束回合",2],["调配","城令/调配",13],detail,list,advice,front,peace,book,atlas,focus,cancel]
-		var ready=c.guard>=100 and c.pool.any(func(n):return s.heroes[n].injury<=0)
+		var ready=c.pool.any(func(n):return s.heroes[n].injury<=0)
 		var squads=s.my_units(city)
-		return [["出征","城令/出征",12,"" if ready else "须有健康驻将和至少 100 名预备兵"],["调配","城令/调配",13,"" if squads else "先让己方部队入驻本城"],["驻军","城令/驻队",14],["武将","城令/驻将",8],["太守","城令/太守",15],["预备兵","城令/预备兵",16],["俘虏","城令/俘虏",17,"" if c.captives else "本城没有俘虏"],["造船","城令/造船",6,"" if c.type=="port" and s.destinations(city) else "仅有航线的港口可以造船"],detail,atlas,focus,cancel]
+		return [["出征","城令/出征",12,"" if ready else "须有健康驻将"],["调配","城令/调配",13,"" if squads else "先让己方部队入驻本城"],["驻军","城令/驻队",14],["武将","城令/驻将",8],["太守","城令/太守",15],["预备兵","城令/预备兵",16],["俘虏","城令/俘虏",17,"" if c.captives else "本城没有俘虏"],["造船","城令/造船",6,"" if c.type=="port" and s.destinations(city) else "仅有航线的港口可以造船"],detail,atlas,focus,cancel]
 	if a:
 		if a.has("block"):
 			return [["继续","继续围城",32],["强攻","强攻",3],["撤围","解围撤军",1],["补粮","补给",25],list,advice,front,peace,book,atlas,focus,cancel]
