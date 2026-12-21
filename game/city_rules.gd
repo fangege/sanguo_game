@@ -24,15 +24,24 @@ func setup(c):
 func perk(c,k):
 	var p=sites[c.id]
 	return int(p.bonus) if p.effect==k else 0
+func potential(d):
+	return int(10000+18000*d.agri+12000*d.commerce+3000*(d.horses+d.iron+d.wood))
+
+func natural_rate(d):
+	return .001+.0004*d.agri+.00025*d.commerce+.00005*(d.horses+d.iron+d.wood)
+
 func limits(c):
 	var q=scale.levels[c.level-1]
 	var p=sites[c.id]
 	var z={pop=int(corps.db.cities[c.id].population),guard=corps.total(corps.limits(c)),staff=int(q.staff),wall=war.WALL[war.tier(c)] if modern else 150}
 	if c.type!="city":z.staff=3+c.level
 	var rates=p.get("income",[100,200] if c.type=="gate" else [200,400] if c.type=="port" else [q.coin,q.crop])
-	if modern and c.type=="city" and p.has("income"):
-		var standard=scale.levels[c.get("native_level",c.level)-1]
-		rates=[q.coin*rates[0]/float(standard.coin),q.crop*rates[1]/float(standard.crop)]
+	if modern and c.type=="city":
+		var d=corps.db.cities[c.id]
+		z.pop=potential(d)
+		z.coin=roundi(c.pop*(20+12*d.commerce)/10000.)
+		z.crop=roundi(c.pop*(8+4*d.agri-2*d.pasture)/1000.)
+		return z
 	z.coin=roundi(rates[0]*p.trade*.01)
 	z.crop=roundi(rates[1]*p.farm*.01)
 	return z
@@ -89,6 +98,7 @@ func raw_ledger(s,c):
 	var bonus=governor_bonus(s.heroes[c.gov].wit) if governed(s,c) else 0.
 	var ratio=clampf(float(c.pop)/z.pop,0.,1.)
 	var factor=(lerpf(.7,1.,ratio/.68) if ratio<.68 else lerpf(1.,1.1,(ratio-.68)/.32))*(1.+bonus)
+	if modern and c.type=="city":factor=1.+bonus
 	var gross=roundi(z.coin*factor)
 	var harvest=roundi(z.crop*factor)
 	var coin=roundi(gross*[1.,.7,.2][stage])
@@ -143,13 +153,18 @@ func deduct(books,plots,resource,net,loss,bands):
 func accounts(s,side=null,replacement=null):
 	var books={}
 	var groups={}
+	var territories={}
 	for town in s.cities.values():
 		var c=replacement if replacement!=null and replacement.p==town.p else town
 		if side!=null and c.side!=side:continue
 		var l=raw_ledger(s,c)
 		l.coin_loss=0
 		l.crop_loss=0
+		l.storage=0
+		l.spoilage=0
 		books[c.p]=l
+		if not territories.has(c.side):territories[c.side]=[]
+		territories[c.side].append(c.p)
 		if c.type=="city":
 			if not groups.has(c.side):groups[c.side]=[]
 			groups[c.side].append(c.p)
@@ -157,7 +172,31 @@ func accounts(s,side=null,replacement=null):
 		plots.sort()
 		deduct(books,plots,"coin","gold","coin_loss",GOLD_BANDS)
 		deduct(books,plots,"crop","food","crop_loss",FOOD_BANDS)
+	if modern:
+		for owner in territories:
+			var plots=territories[owner]
+			plots.sort()
+			trim_surplus(books,plots,funds.get(owner,0),"coin","gold","storage",15000,12)
+			trim_surplus(books,plots,grain.get(owner,0),"crop","food","spoilage",60000,24)
 	return books
+
+# Administrative losses only absorb new surplus. Never confiscate existing savings.
+func trim_surplus(books,plots,balance,source,net,loss,minimum,turns):
+	if balance<=minimum:return
+	var income=0
+	var surplus=0
+	for p in plots:
+		income+=books[p][source]
+		surplus+=books[p][net]
+	var charge=mini(surplus,int((balance-maxi(minimum,turns*income))/10.))
+	if charge<=0 or not income:return
+	var carry=0
+	for p in plots:
+		var row=books[p]
+		carry+=charge*row[source]
+		row[loss]=int(carry/income)
+		row[net]-=row[loss]
+		carry%=income
 
 func ledger(s,c):
 	return accounts(s,c.side,c)[c.p]
@@ -185,13 +224,33 @@ func city_focus(s,c):
 	if not modern or c.type!="city":return ""
 	if c.side==s.player:return c.get("focus","均衡")
 	var z=limits(c)
-	if c.pop>=z.pop or c.guard<z.guard*.7:return "征兵"
-	return "发展" if c.guard>=z.guard*.9 else "均衡"
+	var fighting=s.cfg.starts.keys().any(func(other):return other!=c.side and other not in s.state.defeated and s.peace.fighting(s,c.side,other))
+	if c.guard<z.guard*(.9 if fighting else .35):return "征兵"
+	return "发展" if not fighting and c.pop<z.pop else "均衡"
+
+# Trained reserves wait for garrison openings. Only deployed recruits count as soldiers.
+func city_outlook(c,l,focus,reason,stock,caps):
+	var d=corps.db.cities[c.id]
+	var mode=["发展","均衡","征兵"].find(focus)
+	var base=c.pop*natural_rate(d)*maxf(0.,1.-float(c.pop)/l.z.pop)
+	var growth=roundi(maxf(10.,base)*(1.+l.bonus)*[1.5,1.,0.][mode])
+	growth=mini(maxi(0,l.z.pop-c.pop),growth)
+	if l.stage or l.get("shortage",false):growth=0
+	var trained=c.get("trained",corps.ZERO).duplicate()
+	var room=corps.ZERO.duplicate()
+	var target=roundi(c.pop*.0015*[0.,1.,2.][mode])
+	for i in 7:
+		room[i]=maxi(0,caps[i]-stock[i])
+		var gain=roundi(caps[i]*.025*[.5,1.,1.5][mode])
+		if not reason:trained[i]=mini(room[i],trained[i]+gain)
+	var count=0 if reason else mini(target,mini(corps.total(trained),maxi(0,l.z.guard-c.guard)))
+	var additions=corps.portion(trained,count)
+	return {growth=growth,rate=target,additions=additions,men=count,trained=corps.add(trained,additions,-1),reason=reason}
 
 func outlook(s,c,l):
 	var rate=1.+l.bonus
 	var growth=mini(maxi(0,l.z.pop-c.pop),ceili(l.z.pop*.001*rate))
-	if modern:
+	if modern and c.type!="city":
 		var fraction=float(c.pop)/l.z.pop
 		var boost=3. if fraction<.3 else 2. if fraction<.5 else 1.5 if fraction<.7 else 1. if fraction<.9 else .5
 		growth=mini(maxi(0,l.z.pop-c.pop),ceili(growth*boost))
@@ -201,13 +260,7 @@ func outlook(s,c,l):
 	var stock=corps.sync(c)
 	var reason="围城中" if l.stage else "全国缺粮" if l.get("shortage",false) else "欠饷" if l.get("unpaid",false) else ""
 	var focus=city_focus(s,c)
-	if focus=="发展":
-		growth=mini(maxi(0,l.z.pop-c.pop),growth*2)
-		refill=0
-		if not reason:reason="发展中 · 暂停补兵"
-	elif focus=="征兵":
-		growth=0
-		refill*=2
+	if focus:return city_outlook(c,l,focus,reason,stock,caps)
 	if not reason:
 		for i in 7:additions[i]=mini(refill,maxi(0,caps[i]-stock[i]))
 	return {growth=0 if l.stage or l.get("shortage",false) else growth,rate=refill,additions=additions,men=corps.total(additions),reason=reason}
@@ -284,6 +337,7 @@ func close_books(s):
 func collect(s,c,l):
 	if modern:war.replenish(c,l)
 	var forecast=outlook(s,c,l)
+	if forecast.has("trained"):c.trained=forecast.trained
 	c.pop+=forecast.growth
 	c.mix=corps.add(c.mix,forecast.additions)
 	c.guard+=forecast.men

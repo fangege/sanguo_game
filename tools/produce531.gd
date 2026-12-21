@@ -27,7 +27,7 @@ func run():
 					actual.append(kind)
 					counts[kind]=counts.get(kind,0)+1
 					assert(w.ground(p)>.05 and s.cells[s.nearest(p)]!="~")
-					assert(p.distance_to(s.point(c.p))<31.)
+					assert(p.distance_to(s.point(c.p))<40.)
 					for id in s.roads:
 						var a=s.point(int(id/10000))
 						var b=s.point(id%10000)
@@ -36,7 +36,7 @@ func run():
 				assert(wanted==actual)
 			if theme=="classic":first=w.produce.plots.duplicate(true)
 			else:assert(first==w.produce.plots)
-			for kind in ["wood","horses","iron","rice","wheat"]:
+			for kind in ["wood","horses","iron","rice","wheat","market"]:
 				assert(counts.has(kind))
 				var mesh=w.produce.make(kind,theme=="hero")
 				assert(mesh.get_aabb().size.is_finite() and mesh.get_aabb().size.y>.5)

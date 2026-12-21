@@ -12,7 +12,8 @@ func types(s,c):
 	var d=s.corps.db.cities[c.id]
 	for kind in ["iron","horses","wood"]:
 		if d[kind]>=4:result.append(kind)
-	if c.type=="city" and s.economy.limits(c).crop>=2000:
+	if d.get("commerce",0)>=4:result.append("market")
+	if d.get("agri",0)>=4:
 		result.append("rice" if s.point(c.p).y>360 else "wheat")
 	return result
 
@@ -52,9 +53,10 @@ func prepare(w):
 		var c=s.cities[i]
 		var center=s.point(i)
 		for kind in types(s,c):
-			for j in 384:
-				var size=1. if j<192 else .74
-				var p=center+Vector2.from_angle(i*.83+j*2.39996)*(14.8+floori((j%192)/32.)*3.15)
+			for j in 1536:
+				var attr="commerce" if kind=="market" else "agri" if kind in ["rice","wheat"] else kind
+				var size=(1. if j<192 else .74 if j<384 else .55)*(1. if s.corps.db.cities[c.id][attr]==5 else .84)
+				var p=center+Vector2.from_angle(i*.83+j*2.39996)*(14.8+(9. if j>=1152 else 0.)+floori((j%192)/32.)*3.15)
 				var slope=suitable(w,p,4.7*size)
 				if slope is bool:continue
 				if not plots.has(i):plots[i]=[]
@@ -77,14 +79,16 @@ func attach(w,parent,i):
 		var node=MeshInstance3D.new()
 		node.name="Produce_%s_%d"%[site[0],i]
 		node.mesh=models[key]
-		if not w.light_mode and site[0] in ["horses","rice","wheat"]:
+		if not w.light_mode and site[0] in ["horses","rice","wheat","market"]:
 			var herd=site[0]=="horses"
-			if not wind.has(herd):
+			var shader_key=site[0] if site[0]=="market" else herd
+			if not wind.has(shader_key):
 				var mat=ShaderMaterial.new()
 				mat.shader=preload("res://game/themes/pasture.gdshader")
 				mat.set_shader_parameter("herd",herd)
-				wind[herd]=mat
-			node.material_override=wind[herd]
+				mat.set_shader_parameter("market",site[0]=="market")
+				wind[shader_key]=mat
+			node.material_override=wind[shader_key]
 			node.extra_cull_margin=1.5
 		node.position=w.at(site[1])
 		var slope=site[3]
@@ -99,6 +103,19 @@ func make(kind,hero):
 	var parts=PackedVector2Array()
 	var oak="784022" if hero else "73513b"
 	match kind:
+		"market":
+			for j in 3:
+				var p=Vector3(-2.25+j*2.25,0,-1.2 if j!=1 else .9)
+				q.block(p+Vector3.UP*.36,Vector3(1.93,.78,1.3),oak)
+				for x in [-.81,.81]:
+					q.bar(p+Vector3(x,0,0),p+Vector3(x,2.,0),.07,oak)
+				for k in 5:
+					q.block(p+Vector3((k-2)*.43,1.95,0),Vector3(.44,.17,2.),"ffdd9b" if k%2 else ["b43624","296c69","d57b24"][j])
+					q.block(p+Vector3((k-2)*.36,.87,.35),Vector3(.28,.25,.49),"ebad45" if k%2 else "a45628")
+			q.bar(Vector3(2,0,1.5),Vector3(2,3.2,1.5),.075,oak)
+			q.block(Vector3(2.61,2.84,1.5),Vector3(1.24,.7,.08),"c53221")
+			q.block(Vector3(-2,.69,1.5),Vector3(1.7,.63,1.),oak)
+			for z in [1.,2.]:q.bar(Vector3(-2,.46,z-.08),Vector3(-2,.46,z+.08),.48,"40291b",.48,10)
 		"iron":
 			# Stepped open pit with exposed hematite seams and a timber hoist.
 			for i in 16:

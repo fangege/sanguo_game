@@ -524,12 +524,12 @@ func city():
 	var l=ec.ledger(s,c)
 	var forecast=ec.forecast(s,c)
 	var d=s.corps.db.cities[c.id]
-	var lines=["太守 %s  +%.1f%%"%[c.gov,l.bonus*100.] if c.gov else "无太守 · 自然发展","人口 %d  +%d"%[c.pop,forecast.growth],"净金 %+d   净粮 %+d"%[l.gold,l.food],"城防 %d/%d  驻军 %d"%[c.wall,l.z.wall,c.guard],"特产等级（最高五星）","战马 %d   铁矿 %d   木材 %d"%[d.horses,d.iron,d.wood],forecast.reason if forecast.reason else "各兵种每轮 +%d"%forecast.rate]
+	var lines=["太守 %s  +%.1f%%"%[c.gov,l.bonus*100.] if c.gov else "无太守 · 自然发展","人口 %d  +%d"%[c.pop,forecast.growth],"净金 %+d   净粮 %+d"%[l.gold,l.food],"城防 %d/%d  驻军 %d"%[c.wall,l.z.wall,c.guard],"农牧 %d   商业 %d   满仓 %d轮"%[d.agri,d.commerce,s.war.store_turns(c)] if d.has("agri") and ec.modern else "特产等级（最高五星）","战马 %d   铁矿 %d   木材 %d"%[d.horses,d.iron,d.wood],forecast.reason if forecast.reason else "下轮补兵 +%d"%forecast.men]
 	for i in lines.size():center(279,208+i*30,lines[i],15,gold if i in [0,5,6] else white)
-	explain(Rect2(178,202,202,90),"太守智力提高金粮、人口增长与补兵，100 智力加成 50%%。产金%d 贪污−%d 支出%d，产粮%d 贪污−%d 消耗%d"%[l.coin+l.coin_loss,l.coin_loss,l.coin-l.gold,l.crop+l.crop_loss,l.crop_loss,l.crop-l.food])
-	explain(Rect2(178,326,202,94),"特产只影响上限。战马对应轻骑，铁矿对应盾兵，重骑取两者较低值，木材对应投石兵")
+	explain(Rect2(178,202,202,90),"太守智力提高金粮与人口增长，100 智力加成 50%%。产金%d 贪污−%d 支出%d，产粮%d 贪污−%d 消耗%d"%[l.coin+l.coin_loss,l.coin_loss,l.coin-l.gold,l.crop+l.crop_loss,l.crop_loss,l.crop-l.food])
+	explain(Rect2(178,326,202,94),"农牧增粮，商业增税，五项影响人口。战马对应轻骑，铁矿对应盾兵，重骑取两者较低值，木材对应投石兵")
 	var front=ec.line(s,c)
-	var status="Lv.%d %s  首阵 %d  预备 %d"%[c.level,s.war.LABEL[s.war.tier(c)],front.men,c.guard-front.men]
+	var status="Lv.%d %s  首阵 %d  预备 %d"%[c.level-int(c.type=="city" and c.level>=4 and ec.modern),s.war.LABEL[s.war.tier(c)],front.men,c.guard-front.men]
 	if s.war.current(s,c):status="被围 · "+s.war.supply(s,s.war.current(s,c),c)
 	elif ec.siege(s,c):status+="   ·   遭围城"
 	text(181,637,status,14,gold,198 if own and g.chosen in c.pool else 328)
@@ -555,7 +555,7 @@ func city():
 		center(279,494,"驻军容量  %d"%z.guard,16)
 		var focus=ec.city_focus(s,c)
 		if focus and own:
-			var tips=["人口增长翻倍，暂停补兵","人口与驻兵均按正常速度增长","各兵种补充翻倍，人口停止增长"]
+			var tips=["人口增长 150%，暂停驻兵补充，预备兵训练 50%","人口与驻兵均按正常速度增长","驻兵补充 200%，预备兵训练 150%，人口停止增长"]
 			for i in 3:
 				var label=["发展","均衡","征兵"][i]
 				var x0=184+i*64

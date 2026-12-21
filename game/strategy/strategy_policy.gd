@@ -13,6 +13,11 @@ func propose(s,side,r,budget):
 	var capital=s.by_id[s.cfg.starts[side].capital]
 	var choices=[]
 	var ready=0
+	var needs=s.recruits.balance(s,side) if s.economy.modern else {}
+	var ride=s.ai.entries[s.ai.profile(s,side)].style=="ride"
+	var siege_stock=0
+	for town in s.cities.values():
+		if town.side==side:siege_stock+=town.mix[6]
 	for c in s.cities.values():
 		if c.side!=side or not c.pool or s.economy.grain[c.side]<700 or c.guard<r.reserve+950:continue
 		var modern=s.eras.year_of(s.state)!="legacy"
@@ -58,6 +63,12 @@ func propose(s,side,r,budget):
 			if modern and s.peace.fighting(s,side,d.side):merit+=2.5
 			if s.alliance.partner(s,side) and s.peace.fighting(s,side,d.side):merit+=1.5
 			if modern:
+				if d.type=="city":
+					var profile=s.corps.db.cities[d.id]
+					if needs.food<needs.crop*.15 or s.economy.grain[side]<needs.crop*3:merit+=.55*(profile.agri-.5*profile.pasture)
+					if needs.net<needs.gross*.15 or s.economy.funds[side]<needs.gross*3:merit+=.55*profile.commerce
+					if ride:merit+=.45*profile.horses
+					if siege_stock+needs.mix[6]<500:merit+=.24*profile.wood
 				var risk=s.war.bonus(d)
 				var turns=s.war.DAYS[s.war.tier(d)]
 				var cost=men*(steps*.012+turns*.18)*s.economy.PAY.min()/60.

@@ -165,6 +165,8 @@ func reset(side="wei",year="legacy",observe=false):
 		a.mix=corps.allocate(self,a.names,corps.add(a.mix,[a.men,0,0,0,0,0,0]),a.men)
 		a.men=corps.total(a.mix)
 		a.grain=economy.provisions(a.men,a.mix)
+	if economy.modern and armies and not observe:
+		economy.fit_opening(self)
 	river.init_owners(self)
 	for item in cfg.facilities:state.buildings[idx([item[1],item[2]])]=item[0]
 	event={}

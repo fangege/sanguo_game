@@ -228,6 +228,7 @@ func field(s,a,b,p):
 func occupy(s,a,c,garrison,fates,source):
 	var old=c.side
 	c.erase("focus")
+	c.erase("trained")
 	c.side=a.side
 	c.pool=a.names.duplicate()
 	c.gov=c.pool[0]

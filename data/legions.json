@@ -11,24 +11,33 @@
  "cities": {
   "cd": {
    "name": "成都",
-   "iron": 2,
-   "horses": 1,
-   "wood": 4,
-   "population": 350000
+   "iron": 4,
+   "horses": 2,
+   "wood": 5,
+   "population": 350000,
+   "agri": 5,
+   "commerce": 4,
+   "pasture": 0
   },
   "zt": {
    "name": "梓潼",
-   "iron": 1,
-   "horses": 0,
-   "wood": 3,
-   "population": 100000
+   "iron": 4,
+   "horses": 2,
+   "wood": 4,
+   "population": 100000,
+   "agri": 4,
+   "commerce": 3,
+   "pasture": 0
   },
   "hz": {
    "name": "汉中",
-   "iron": 4,
+   "iron": 3,
    "horses": 2,
-   "wood": 3,
-   "population": 160000
+   "wood": 5,
+   "population": 160000,
+   "agri": 3,
+   "commerce": 3,
+   "pasture": 0
   },
   "jm": {
    "name": "剑门关",
@@ -39,17 +48,23 @@
   },
   "jz": {
    "name": "江州",
-   "iron": 1,
-   "horses": 0,
+   "iron": 3,
+   "horses": 2,
    "wood": 5,
-   "population": 160000
+   "population": 160000,
+   "agri": 4,
+   "commerce": 4,
+   "pasture": 0
   },
   "yf": {
    "name": "鱼复",
-   "iron": 1,
-   "horses": 0,
-   "wood": 3,
-   "population": 100000
+   "iron": 3,
+   "horses": 1,
+   "wood": 5,
+   "population": 100000,
+   "agri": 3,
+   "commerce": 2,
+   "pasture": 0
   },
   "yp": {
    "name": "鱼复港",
@@ -60,10 +75,13 @@
   },
   "jl": {
    "name": "江陵",
-   "iron": 2,
+   "iron": 3,
    "horses": 1,
    "wood": 4,
-   "population": 300000
+   "population": 300000,
+   "agri": 5,
+   "commerce": 4,
+   "pasture": 0
   },
   "jp": {
    "name": "江陵港",
@@ -74,38 +92,53 @@
   },
   "nz": {
    "name": "南中",
-   "iron": 0,
-   "horses": 0,
-   "wood": 4,
-   "population": 100000
+   "iron": 4,
+   "horses": 2,
+   "wood": 5,
+   "population": 100000,
+   "agri": 2,
+   "commerce": 1,
+   "pasture": 0
   },
   "ja": {
    "name": "犍为",
-   "iron": 1,
-   "horses": 0,
-   "wood": 3,
-   "population": 100000
+   "iron": 4,
+   "horses": 2,
+   "wood": 5,
+   "population": 100000,
+   "agri": 4,
+   "commerce": 3,
+   "pasture": 0
   },
   "xy": {
    "name": "襄阳",
-   "iron": 2,
-   "horses": 1,
-   "wood": 3,
-   "population": 240000
+   "iron": 3,
+   "horses": 2,
+   "wood": 4,
+   "population": 240000,
+   "agri": 4,
+   "commerce": 5,
+   "pasture": 0
   },
   "wc": {
    "name": "宛城",
-   "iron": 4,
-   "horses": 1,
-   "wood": 2,
-   "population": 160000
+   "iron": 3,
+   "horses": 2,
+   "wood": 3,
+   "population": 160000,
+   "agri": 4,
+   "commerce": 4,
+   "pasture": 0
   },
   "xn": {
    "name": "夏口",
-   "iron": 1,
-   "horses": 0,
-   "wood": 3,
-   "population": 160000
+   "iron": 3,
+   "horses": 1,
+   "wood": 4,
+   "population": 160000,
+   "agri": 4,
+   "commerce": 4,
+   "pasture": 0
   },
   "xk": {
    "name": "夏口港",
@@ -116,17 +149,23 @@
   },
   "hf": {
    "name": "合肥",
-   "iron": 1,
+   "iron": 2,
    "horses": 1,
    "wood": 3,
-   "population": 160000
+   "population": 160000,
+   "agri": 4,
+   "commerce": 3,
+   "pasture": 0
   },
   "lj": {
    "name": "庐江",
-   "iron": 1,
+   "iron": 3,
    "horses": 1,
-   "wood": 3,
-   "population": 160000
+   "wood": 4,
+   "population": 160000,
+   "agri": 4,
+   "commerce": 3,
+   "pasture": 0
   },
   "ljp": {
    "name": "庐江港",
@@ -137,52 +176,73 @@
   },
   "sc": {
    "name": "寿春",
-   "iron": 1,
+   "iron": 2,
    "horses": 1,
-   "wood": 2,
-   "population": 240000
+   "wood": 3,
+   "population": 240000,
+   "agri": 5,
+   "commerce": 4,
+   "pasture": 0
   },
   "gl": {
    "name": "广陵",
-   "iron": 1,
+   "iron": 2,
    "horses": 1,
    "wood": 3,
-   "population": 160000
+   "population": 160000,
+   "agri": 4,
+   "commerce": 4,
+   "pasture": 0
   },
   "cs": {
    "name": "长沙",
-   "iron": 1,
-   "horses": 0,
-   "wood": 3,
-   "population": 160000
+   "iron": 4,
+   "horses": 1,
+   "wood": 5,
+   "population": 160000,
+   "agri": 3,
+   "commerce": 4,
+   "pasture": 0
   },
   "wl": {
    "name": "武陵",
-   "iron": 1,
-   "horses": 0,
+   "iron": 3,
+   "horses": 1,
    "wood": 5,
-   "population": 160000
+   "population": 160000,
+   "agri": 3,
+   "commerce": 2,
+   "pasture": 0
   },
   "ly": {
    "name": "零陵",
-   "iron": 0,
-   "horses": 0,
-   "wood": 4,
-   "population": 100000
+   "iron": 4,
+   "horses": 1,
+   "wood": 5,
+   "population": 100000,
+   "agri": 3,
+   "commerce": 2,
+   "pasture": 0
   },
   "gy": {
    "name": "桂阳",
-   "iron": 1,
-   "horses": 0,
-   "wood": 4,
-   "population": 100000
+   "iron": 5,
+   "horses": 1,
+   "wood": 5,
+   "population": 100000,
+   "agri": 2,
+   "commerce": 2,
+   "pasture": 0
   },
   "cc": {
    "name": "柴桑",
-   "iron": 1,
-   "horses": 0,
-   "wood": 3,
-   "population": 160000
+   "iron": 3,
+   "horses": 1,
+   "wood": 4,
+   "population": 160000,
+   "agri": 3,
+   "commerce": 4,
+   "pasture": 0
   },
   "ccp": {
    "name": "柴桑港",
@@ -193,17 +253,23 @@
   },
   "yz": {
    "name": "豫章",
-   "iron": 1,
-   "horses": 0,
-   "wood": 4,
-   "population": 160000
+   "iron": 3,
+   "horses": 1,
+   "wood": 5,
+   "population": 160000,
+   "agri": 4,
+   "commerce": 3,
+   "pasture": 0
   },
   "jy": {
    "name": "建业",
    "iron": 2,
-   "horses": 0,
+   "horses": 1,
    "wood": 4,
-   "population": 350000
+   "population": 350000,
+   "agri": 5,
+   "commerce": 5,
+   "pasture": 0
   },
   "jyp": {
    "name": "建业港",
@@ -214,10 +280,13 @@
   },
   "wj": {
    "name": "吴郡",
-   "iron": 1,
-   "horses": 0,
-   "wood": 3,
-   "population": 240000
+   "iron": 2,
+   "horses": 1,
+   "wood": 4,
+   "population": 240000,
+   "agri": 4,
+   "commerce": 5,
+   "pasture": 0
   },
   "wjp": {
    "name": "吴港",
@@ -228,248 +297,353 @@
   },
   "kj": {
    "name": "会稽",
-   "iron": 0,
-   "horses": 0,
-   "wood": 3,
-   "population": 160000
+   "iron": 3,
+   "horses": 1,
+   "wood": 4,
+   "population": 160000,
+   "agri": 4,
+   "commerce": 4,
+   "pasture": 0
   },
   "dy": {
    "name": "丹阳",
-   "iron": 1,
-   "horses": 0,
-   "wood": 3,
-   "population": 160000
+   "iron": 4,
+   "horses": 1,
+   "wood": 4,
+   "population": 160000,
+   "agri": 3,
+   "commerce": 3,
+   "pasture": 0
   },
   "n0": {
    "name": "武威",
-   "iron": 2,
+   "iron": 3,
    "horses": 5,
-   "wood": 0,
-   "population": 100000
+   "wood": 1,
+   "population": 100000,
+   "agri": 2,
+   "commerce": 3,
+   "pasture": 1
   },
   "n1": {
    "name": "张掖",
-   "iron": 1,
+   "iron": 2,
    "horses": 5,
-   "wood": 0,
-   "population": 80000
+   "wood": 1,
+   "population": 80000,
+   "agri": 3,
+   "commerce": 3,
+   "pasture": 1
   },
   "n2": {
    "name": "酒泉",
-   "iron": 1,
+   "iron": 2,
    "horses": 5,
    "wood": 1,
-   "population": 100000
+   "population": 100000,
+   "agri": 2,
+   "commerce": 2,
+   "pasture": 1
   },
   "n3": {
    "name": "金城",
-   "iron": 1,
-   "horses": 5,
+   "iron": 4,
+   "horses": 4,
    "wood": 1,
-   "population": 160000
+   "population": 160000,
+   "agri": 3,
+   "commerce": 3,
+   "pasture": 1
   },
   "n4": {
    "name": "天水",
-   "iron": 1,
-   "horses": 5,
-   "wood": 1,
-   "population": 160000
+   "iron": 3,
+   "horses": 4,
+   "wood": 2,
+   "population": 160000,
+   "agri": 3,
+   "commerce": 3,
+   "pasture": 0
   },
   "n5": {
    "name": "长安",
    "iron": 3,
-   "horses": 2,
+   "horses": 4,
    "wood": 2,
-   "population": 400000
+   "population": 400000,
+   "agri": 4,
+   "commerce": 5,
+   "pasture": 0
   },
   "n6": {
    "name": "安定",
-   "iron": 1,
+   "iron": 3,
    "horses": 5,
-   "wood": 1,
-   "population": 160000
+   "wood": 2,
+   "population": 160000,
+   "agri": 2,
+   "commerce": 2,
+   "pasture": 2
   },
   "n7": {
    "name": "洛阳",
-   "iron": 3,
-   "horses": 1,
-   "wood": 2,
-   "population": 500000
+   "iron": 4,
+   "horses": 2,
+   "wood": 3,
+   "population": 500000,
+   "agri": 5,
+   "commerce": 5,
+   "pasture": 0
   },
   "n8": {
    "name": "许昌",
-   "iron": 2,
-   "horses": 1,
+   "iron": 3,
+   "horses": 2,
    "wood": 2,
-   "population": 300000
+   "population": 300000,
+   "agri": 5,
+   "commerce": 4,
+   "pasture": 0
   },
   "n9": {
    "name": "汝南",
-   "iron": 2,
-   "horses": 1,
-   "wood": 3,
-   "population": 160000
+   "iron": 3,
+   "horses": 2,
+   "wood": 2,
+   "population": 160000,
+   "agri": 5,
+   "commerce": 3,
+   "pasture": 0
   },
   "n10": {
    "name": "陈留",
    "iron": 2,
-   "horses": 1,
+   "horses": 2,
    "wood": 2,
-   "population": 160000
+   "population": 160000,
+   "agri": 5,
+   "commerce": 4,
+   "pasture": 0
   },
   "n11": {
    "name": "濮阳",
-   "iron": 2,
-   "horses": 1,
+   "iron": 3,
+   "horses": 2,
    "wood": 2,
-   "population": 160000
+   "population": 160000,
+   "agri": 4,
+   "commerce": 4,
+   "pasture": 0
   },
   "n12": {
    "name": "下邳",
-   "iron": 2,
-   "horses": 1,
+   "iron": 3,
+   "horses": 2,
    "wood": 2,
-   "population": 160000
+   "population": 160000,
+   "agri": 5,
+   "commerce": 4,
+   "pasture": 0
   },
   "n13": {
    "name": "北海",
-   "iron": 2,
-   "horses": 1,
-   "wood": 2,
-   "population": 160000
+   "iron": 3,
+   "horses": 2,
+   "wood": 3,
+   "population": 160000,
+   "agri": 4,
+   "commerce": 4,
+   "pasture": 0
   },
   "n14": {
    "name": "邺",
-   "iron": 2,
-   "horses": 2,
+   "iron": 3,
+   "horses": 3,
    "wood": 2,
-   "population": 350000
+   "population": 350000,
+   "agri": 5,
+   "commerce": 5,
+   "pasture": 0
   },
   "n15": {
    "name": "晋阳",
    "iron": 5,
-   "horses": 4,
-   "wood": 1,
-   "population": 160000
+   "horses": 5,
+   "wood": 2,
+   "population": 160000,
+   "agri": 3,
+   "commerce": 3,
+   "pasture": 0
   },
   "n16": {
    "name": "上党",
    "iron": 5,
-   "horses": 2,
-   "wood": 1,
-   "population": 160000
+   "horses": 3,
+   "wood": 3,
+   "population": 160000,
+   "agri": 3,
+   "commerce": 2,
+   "pasture": 0
   },
   "n17": {
    "name": "北平",
-   "iron": 1,
+   "iron": 3,
    "horses": 5,
-   "wood": 1,
-   "population": 160000
+   "wood": 3,
+   "population": 160000,
+   "agri": 3,
+   "commerce": 2,
+   "pasture": 0
   },
   "n18": {
    "name": "蓟",
-   "iron": 1,
+   "iron": 3,
    "horses": 5,
-   "wood": 1,
-   "population": 240000
+   "wood": 3,
+   "population": 240000,
+   "agri": 3,
+   "commerce": 4,
+   "pasture": 0
   },
   "n19": {
    "name": "南皮",
    "iron": 2,
-   "horses": 2,
+   "horses": 3,
    "wood": 2,
-   "population": 160000
+   "population": 160000,
+   "agri": 5,
+   "commerce": 4,
+   "pasture": 0
   },
   "n20": {
    "name": "襄平",
-   "iron": 1,
-   "horses": 5,
+   "iron": 4,
+   "horses": 4,
    "wood": 5,
-   "population": 120000
+   "population": 120000,
+   "agri": 2,
+   "commerce": 2,
+   "pasture": 0
   },
   "n21": {
    "name": "辽西",
-   "iron": 1,
+   "iron": 3,
    "horses": 5,
-   "wood": 4,
-   "population": 90000
+   "wood": 5,
+   "population": 90000,
+   "agri": 2,
+   "commerce": 2,
+   "pasture": 0
   },
   "n22": {
    "name": "代郡",
-   "iron": 1,
+   "iron": 4,
    "horses": 5,
-   "wood": 1,
-   "population": 160000
+   "wood": 3,
+   "population": 160000,
+   "agri": 2,
+   "commerce": 2,
+   "pasture": 1
   },
   "n23": {
    "name": "云南",
-   "iron": 0,
-   "horses": 0,
-   "wood": 4,
-   "population": 160000
+   "iron": 4,
+   "horses": 2,
+   "wood": 5,
+   "population": 160000,
+   "agri": 2,
+   "commerce": 2,
+   "pasture": 0
   },
   "n24": {
    "name": "永昌",
    "iron": 3,
-   "horses": 0,
+   "horses": 2,
    "wood": 5,
-   "population": 160000
+   "population": 160000,
+   "agri": 2,
+   "commerce": 3,
+   "pasture": 0
   },
   "n25": {
    "name": "建宁",
-   "iron": 0,
-   "horses": 0,
-   "wood": 4,
-   "population": 100000
+   "iron": 4,
+   "horses": 2,
+   "wood": 5,
+   "population": 100000,
+   "agri": 2,
+   "commerce": 2,
+   "pasture": 0
   },
   "n26": {
    "name": "交趾",
-   "iron": 1,
-   "horses": 0,
+   "iron": 3,
+   "horses": 1,
    "wood": 5,
-   "population": 160000
+   "population": 160000,
+   "agri": 3,
+   "commerce": 4,
+   "pasture": 0
   },
   "n27": {
    "name": "苍梧",
-   "iron": 0,
-   "horses": 0,
-   "wood": 4,
-   "population": 160000
+   "iron": 3,
+   "horses": 1,
+   "wood": 5,
+   "population": 160000,
+   "agri": 2,
+   "commerce": 3,
+   "pasture": 0
   },
   "n28": {
    "name": "南海",
-   "iron": 0,
-   "horses": 0,
-   "wood": 4,
-   "population": 240000
+   "iron": 2,
+   "horses": 1,
+   "wood": 5,
+   "population": 240000,
+   "agri": 3,
+   "commerce": 5,
+   "pasture": 0
   },
   "n29": {
    "name": "建安",
-   "iron": 1,
-   "horses": 0,
+   "iron": 3,
+   "horses": 1,
    "wood": 5,
-   "population": 160000
+   "population": 160000,
+   "agri": 2,
+   "commerce": 2,
+   "pasture": 0
   },
   "n30": {
    "name": "临海",
-   "iron": 0,
-   "horses": 0,
-   "wood": 3,
-   "population": 100000
+   "iron": 2,
+   "horses": 1,
+   "wood": 5,
+   "population": 100000,
+   "agri": 2,
+   "commerce": 3,
+   "pasture": 0
   },
   "n31": {
    "name": "桂林",
-   "iron": 0,
-   "horses": 0,
-   "wood": 4,
-   "population": 160000
+   "iron": 4,
+   "horses": 1,
+   "wood": 5,
+   "population": 160000,
+   "agri": 2,
+   "commerce": 2,
+   "pasture": 0
   },
   "n32": {
    "name": "陇西",
-   "iron": 1,
-   "horses": 5,
-   "wood": 1,
-   "population": 160000
+   "iron": 4,
+   "horses": 4,
+   "wood": 2,
+   "population": 160000,
+   "agri": 2,
+   "commerce": 2,
+   "pasture": 1
   },
   "tg": {
    "name": "潼关",
@@ -529,24 +703,33 @@
   },
   "sf": {
    "name": "朔方",
-   "iron": 1,
+   "iron": 2,
    "horses": 5,
    "wood": 1,
-   "population": 65000
+   "population": 65000,
+   "agri": 3,
+   "commerce": 2,
+   "pasture": 1
   },
   "mj": {
    "name": "美稷",
    "iron": 2,
    "horses": 5,
-   "wood": 2,
-   "population": 72000
+   "wood": 1,
+   "population": 72000,
+   "agri": 2,
+   "commerce": 1,
+   "pasture": 2
   },
   "ls": {
    "name": "离石",
    "iron": 4,
-   "horses": 3,
+   "horses": 5,
    "wood": 2,
-   "population": 82000
+   "population": 82000,
+   "agri": 2,
+   "commerce": 2,
+   "pasture": 1
   }
  },
  "officers": {

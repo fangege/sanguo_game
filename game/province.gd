@@ -14,6 +14,7 @@ func init(s):
 		setup(c)
 		var cap=limits(c).pop
 		if modern and c.type=="city":
+			c.agri=int(corps.db.cities[c.id].agri)
 			c.native_level=c.level
 			c.pop=Settlements.population(s.state.era,c,cap)
 			# A sparsely settled site may already be below the old casualty floor.
@@ -48,6 +49,9 @@ func nearest(s,p):
 func restore(s):
 	modern=s.eras.year_of(s.state)!="legacy"
 	for c in s.cities.values():
+		if modern and c.type=="city":
+			c.agri=int(corps.db.cities[c.id].agri)
+			war.update(c)
 		if modern and not c.has("native_level"):
 			c.native_level=c.level
 			war.update(c,true)
@@ -74,3 +78,16 @@ func best_officer(s,c):
 
 func appoint(s,c):
 	if not governed(s,c):c.gov=best_officer(s,c)
+
+# Scale only the initial field detachments. Keep officers and the city roster intact.
+func fit_opening(s):
+	var b=s.recruits.balance(s,s.player)
+	if b.net>=0 and b.food>=0:return
+	var factor=clampf(float(b.gross-b.salary-b.guard_pay-4)/maxi(1,b.field),0.,1.)
+	var rations=0
+	for a in s.armies.values():rations+=ration(a,s)
+	if b.food<0:factor=minf(factor,maxf(0.,1.+float(b.food-4)/maxi(1,rations)))
+	for a in s.armies.values():
+		a.men=floori(a.men*factor)
+		a.mix=corps.portion(a.mix,a.men)
+		a.grain=provisions(a.men,a.mix)

@@ -37,6 +37,7 @@ func flow(s):
 	net=[0,0]
 	var receipts=[0,0]
 	var losses=[0,0]
+	var storage=[0,0]
 	var taxable=[0,0]
 	var books=s.economy.accounts(s,s.player)
 	for p in books:
@@ -50,6 +51,8 @@ func flow(s):
 		receipts[1]+=row.crop
 		losses[0]+=row.coin_loss
 		losses[1]+=row.crop_loss
+		storage[0]+=row.storage
+		storage[1]+=row.spoilage
 	fiscal=[]
 	for j in 2:
 		var raw=receipts[j]+losses[j]
@@ -59,6 +62,7 @@ func flow(s):
 		for band in bands:
 			if taxable[j]>=band[0]:marginal=band[1]
 		fiscal.append("%s%d  贪污−%d（%.1f%%）  实收%d  · 城市合计%d，新增部分按%.1f%%起扣"%["产粮" if j else "税收",raw,losses[j],rate,receipts[j],taxable[j],marginal*.1])
+		if storage[j]:fiscal[j]+="\n库存较高，本轮盈余扣除保管损耗 %d"%storage[j]
 
 func top(h):
 	var s=h.s

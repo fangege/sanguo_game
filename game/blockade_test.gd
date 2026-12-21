@@ -13,7 +13,7 @@ func check(g):
 	assert(e.rate(s,a)==60)
 	a.erase("station")
 	var city=c.duplicate(true)
-	for test in [[30000,2],[80000,3],[145000,4],[225000,5],[205000,5],[202499,4],[120000,3],[70000,2],[20000,1]]:
+	for test in [[30000,2],[60000,4],[100000,5],[99999,4],[59999,2],[29999,1]]:
 		city.pop=test[0]
 		w.update(city)
 		assert(city.level==test[1])
@@ -29,7 +29,7 @@ func check(g):
 		w.damage(s,city,{"rush":2 if factor==8 else 0},factor>1,5000)
 		assert(city.pop==250000-5000*factor)
 	w.damage(s,city,{},true,999999)
-	assert(city.pop==ceili(e.limits(city).pop*.2))
+	assert(city.pop==city.population_floor)
 	c.guard=1500
 	s.corps.sync(c)
 	a.p=s.links[p].filter(func(q):return s.legal(q) and q not in s.cities)[0]

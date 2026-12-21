@@ -74,6 +74,8 @@ func execute(s,side,r,budget,choices,status,paired=false):
 			var reserve=0
 			if level>=2 and not relief:
 				reserve=e.wage(need,mix,120)*(1 if level==2 else 2)
+			if not relief and s.total(side)<=6:
+				reserve+=4*e.wage(need,mix,180)+6*e.scale.salary*c.pool.size()
 			if e.funds[side]<reserve+cost+rounds*e.wage(need,mix,180)+travel*e.wage(need,mix,120):continue
 			var supply=rounds*e.upkeep(need,mix,e.FOOD,180)+travel*e.upkeep(need,mix,e.FOOD,120)
 			if mini(e.grain[side],e.provisions(need,mix))<supply:continue

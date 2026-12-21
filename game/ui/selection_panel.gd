@@ -22,6 +22,16 @@ func draw(h,city):
 			return
 		h.text(427,740,"净金 %+d    净粮 %+d"%[l.gold,l.food],16,h.gold)
 		h.text(427,772,"驻将 %d    俘虏 %d    驻队 %d"%[c.pool.size(),c.captives.size(),s.my_units(city).size() if c.side==s.player else s.armies.values().filter(func(a):return a.p==city and s.stationed(a)).size()],15,h.muted)
+		if d.has("agri") and s.economy.modern:
+			for j in 5:
+				var x=781+(j%2)*147
+				var y=674+38*int(j/2)
+				var stars=int(d[["agri","commerce","horses","iron","wood"][j]])
+				h.text(x,y,["农牧","商业","战马","铁矿","木材"][j],15)
+				h.text(x+38,y,"★".repeat(stars),15,h.gold)
+			h.text(928,750,"满仓 %d 轮"%s.war.store_turns(c),15,h.amber)
+			h.explain(Rect2(778,671,300,126),"人口上限 %d · 耕地 %d 星，草场 %d 星（每星产粮加成减半） · 商业提高税收"%[l.z.pop,d.agri-d.pasture,d.pasture])
+			return
 		for i in 3:
 			var x=781+i*99
 			var n=int([d.horses,d.iron,d.wood][i])

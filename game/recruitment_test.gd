@@ -87,7 +87,7 @@ func check(g):
 	c=s.cities[s.home()]
 	var lord=r.lord(s,s.player)
 	assert(lord=="公孙渊")
-	var ordinary=s.cities.values().filter(func(t):return t.type=="city" and t.level==2 and e.limits(t).coin==500)
+	var ordinary=s.cities.values().filter(func(t):return t.type=="city" and s.corps.db.cities[t.id].commerce==5)
 	var army=s.armies[0]
 	s.armies.erase(1)
 	for t in s.cities.values():
@@ -104,7 +104,8 @@ func check(g):
 		town.side=s.player
 		town.pool=names.slice(0,3) if i==0 else names.slice(3)
 		town.gov=""
-		town.pop=roundi(e.limits(town).pop*.68)
+		town.pop=62500
+		s.war.update(town)
 	var b=r.balance(s,s.player)
 	assert(b.gross==1000 and b.salary==400 and b.field==600 and b.net==0 and e.ration(army)==1000)
 	ordinary[0].side="wei"
@@ -116,7 +117,9 @@ func check(g):
 	var before=e.funds[ai]
 	assert(r.hire(s,town,candidate) and e.funds[ai]==before-r.price(s,candidate))
 	for t in s.cities.values():
-		if t.side==ai:e.sites[t.id].trade=0
+		if t.side==ai:
+			t.pop=1000
+			e.sites[t.id].trade=0
 	e.funds[ai]=0
 	var staff=r.balance(s,ai).count
 	assert(r.plan(s,ai)==0 and r.balance(s,ai).count<staff)

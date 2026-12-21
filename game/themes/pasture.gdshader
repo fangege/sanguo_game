@@ -1,9 +1,12 @@
 shader_type spatial;
 render_mode cull_disabled;
+uniform bool market=false;
 uniform bool herd=false;
 void vertex(){
  float t=TIME+MODEL_MATRIX[3].x*.31+MODEL_MATRIX[3].z*.14;
- if(herd){
+ if(market){
+  VERTEX.z+=.24*sin(t*3.-VERTEX.x*2.)*smoothstep(2.,3.2,VERTEX.x)*step(2.4,VERTEX.y);
+ }else if(herd){
   // UV holds the local hinge, UV2 the heading and signed part number.
   float part=UV2.y;
   if(abs(part)>.5){

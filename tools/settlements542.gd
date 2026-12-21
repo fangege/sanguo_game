@@ -30,7 +30,7 @@ func _initialize():
 				tiers[c.level-1]+=1
 				state[c.id]=[c.level,c.pop,c.side]
 				if c.level==1:village=c
-			assert(tiers==[31,12,6,9,3] and gates==6 and ports==10)
+			assert(tiers==[31,18,0,9,3] and gates==6 and ports==10)
 			if reference.is_empty():reference=state
 			assert(reference==state)
 			if side=="":
@@ -49,9 +49,9 @@ func _initialize():
 			assert(village.level==2)
 			village.pop=29100
 			s.war.update(village)
-			assert(village.level==2)
+			assert(village.level==1)
 			assert(s.save_game(path) and s.load_game(path))
-			assert(s.cities[p].level==2 and s.cities[p].pop==29100)
+			assert(s.cities[p].level==1 and s.cities[p].pop==29100)
 			s.war.damage(s,s.cities[p],{},true,999999)
 			assert(s.cities[p].pop==s.cities[p].population_floor and s.cities[p].level==1)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))

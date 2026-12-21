@@ -1,7 +1,11 @@
 extends RefCounted
 
-const POP=[0,30000,80000,145000,225000]
-const LABEL=["村寨","小城","郡城","大城","都城","港口","关隘"]
+# Retain artwork and siege tiers 4 and 5 for large cities and metropolises.
+const POP=[0,30000,60000,100000]
+func store_turns(c):
+	if c.type!="city" or not c.has("agri"):return 7+DAYS[tier(c)]
+	return 5+c.level-int(c.level>=4)+c.agri
+const LABEL=["村寨","小城","郡城","大城","都市","港口","关隘"]
 const WALL=[40,60,75,90,100,50,100]
 const DEF=[15,25,35,45,50,15,60]
 const DAYS=[1,2,3,4,5,1,4]
@@ -10,11 +14,9 @@ const COST=[100,250,200,300,400,600,800]
 func tier(c):
 	return 5 if c.type=="port" else 6 if c.type=="gate" else c.level-1
 
-func update(c,initial=false):
+func update(c,_initial=false):
 	if c.type=="city":
-		if initial:c.level=1
-		while c.level<5 and c.pop>=POP[c.level]:c.level+=1
-		while c.level>1 and c.pop*10<POP[c.level-1]*9:c.level-=1
+		c.level=5 if c.pop>=POP[3] else 4 if c.pop>=POP[2] else 2 if c.pop>=POP[1] else 1
 	c.wall=mini(c.wall,WALL[tier(c)])
 
 func bonus(c):
@@ -97,7 +99,7 @@ func consumption(s,c):
 
 func reserve(s,c):
 	if c.has("siege_food"):return
-	var cap=consumption(s,c)*(7+DAYS[tier(c)])
+	var cap=consumption(s,c)*store_turns(c)
 	c.siege_food=mini(s.economy.grain[c.side],mini(cap,c.get("store_limit",cap)))
 	s.economy.grain[c.side]-=c.siege_food
 
@@ -105,7 +107,7 @@ func replenish(c,ledger):
 	if not c.has("store_limit") or ledger.stage or ledger.shortage:return
 	var cost=maxi(1,ledger.mouths+ledger.army)
 	c.store_limit+=cost
-	if c.store_limit>=cost*(7+DAYS[tier(c)])*2:c.erase("store_limit")
+	if c.store_limit>=cost*store_turns(c):c.erase("store_limit")
 
 func supply(s,a,c):
 	var own=ceili(float(a.grain)/maxi(1,s.economy.ration(a,s)))
@@ -222,4 +224,4 @@ func damage(s,c,a,won,deaths):
 	c.wall=maxi(0,c.wall-((40 if rush else 30) if won else 10))
 	update(c)
 	a.erase("rush")
-	return "人口 %d→%d（−%d）  Lv.%d→%d  城防 %d→%d"%[pop,c.pop,pop-c.pop,lv,c.level,wall,c.wall]
+	return "人口 %d→%d（−%d）  Lv.%d→%d  城防 %d→%d"%[pop,c.pop,pop-c.pop,lv-int(lv>=4),c.level-int(c.level>=4),wall,c.wall]

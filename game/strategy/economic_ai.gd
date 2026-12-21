@@ -11,7 +11,7 @@ func budget(cash,totals,budget):
 	return budget
 
 func crisis(b,cash):
-	return b.net<0 and cash<=-b.net*4
+	return b.net<0 and cash<=-b.net*8
 
 func reinforce(s,a,c,room):
 	var e=s.economy
