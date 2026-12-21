@@ -57,9 +57,6 @@ func detachments(s,e):
 	for i in e.aids.size():
 		var r=e.aids[i]
 		if r.on:out.append({side=r.side,mix=s.corps.portion(troop(s,source(s,r)),r.n),names=r.names,index=i,angle=r.angle,power=strength(s,r)/r.n})
-	for group in out:
-		if against_wall(s,e,group.side):
-			group.foot_power=group.power*s.economy.assault_weight(group.mix,true,false)/maxf(.001,s.economy.assault_weight(group.mix,false))
 	return out
 func odds(s,e):
 	var power=[e.force_left*s.growth.factor(e.plan),e.force_right*(e.other+e.get("reserve",0))/maxi(1,e.other)]

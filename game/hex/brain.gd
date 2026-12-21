@@ -27,7 +27,7 @@ func step(b):
 				if enemy.s!=u.s and enemy.k<7 and b.dist(ally.p,enemy.p)<=b.radius(ally):
 					ready=true
 					break
-			if ally.k in [0,1,2,6]:
+			if ally.k in [0,1,2,4,5,6]:
 				for p in b.forts:
 					if b.protected_site(p,ally.s) and b.dist(ally.p,p)<=b.radius(ally):ready=true
 			if not ready:continue
@@ -68,7 +68,7 @@ func step(b):
 	if home and b.forts.get(u.p,0)>0:
 		b.hold(u,true)
 		return
-	var chase=goal==b.VOID or u.k in [3,4,5,7] and b.forts.get(goal,0)>0
+	var chase=goal==b.VOID or u.k in [3,7] and b.forts.get(goal,0)>0
 	if chase:
 		for v in b.units.values():
 			if v.s==u.s or v.k>=7 or b.protected_site(v.p,u.s):continue
@@ -80,7 +80,7 @@ func step(b):
 		b.hold(u,true)
 		return
 	# Keep the approach clear for infantry when only a fortified garrison remains.
-	var yield_front=not home and b.city!=b.VOID and b.forts[b.city]>0 and u.k in [3,4,5] and nearest==99
+	var yield_front=not home and b.city!=b.VOID and b.forts[b.city]>0 and u.k==3 and nearest==99
 	if yield_front and b.dist(u.p,b.city)>1:
 		b.hold(u,true)
 		return

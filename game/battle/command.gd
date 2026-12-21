@@ -156,7 +156,7 @@ func action(k):
 			if k.begins_with("术"):skill(int(k.substr(1)))
 			elif k.begins_with("类/"):
 				var branch=int(k.substr(2))
-				selection=model.own().filter(func(u):return u.roster()==branch)
+				selection=model.own().filter(func(u):return u.branch==branch)
 			elif k.begins_with("组/"):
 				recall(int(k.substr(2)))
 			elif k.begins_with("将/"):
@@ -265,7 +265,7 @@ func input(e,buttons):
 	elif left:
 		var u=pick(pointer,0)
 		if u and (e.double_click or e.ctrl_pressed):
-			selection=model.own().filter(func(v):return v.roster()==u.roster() and Rect2(0,54,1440,587).has_point(field.screen(v.p)))
+			selection=model.own().filter(func(v):return v.branch==u.branch and Rect2(0,54,1440,587).has_point(field.screen(v.p)))
 		else:drag=pointer
 func advance(dt,edge=Vector2.ZERO):
 	notice_time-=dt
@@ -327,7 +327,7 @@ func draw(h):
 		if u.branch==6 and (sel or u==hover):
 			h.center(pos.x,pos.y-24,"石弹 %d"%u.ammo if u.ammo else "已耗尽",13,h.gold if u.ammo else FIRE)
 		if u==hover:
-			h.center(pos.x,pos.y-48,("援军 · " if u.allied else "")+(u.hero if u.hero else (model.spec.branches[u.mount]+"·下马" if u.mount>=0 else model.spec.branches[u.branch])+"  %d人"%ceili(u.count*u.hp/u.cap)),16,h.gold)
+			h.center(pos.x,pos.y-48,("援军 · " if u.allied else "")+(u.hero if u.hero else model.spec.branches[u.branch]+"  %d人"%ceili(u.count*u.hp/u.cap)),16,h.gold)
 		if u.hero:
 			h.draw_rect(Rect2(x,pos.y+4,width*u.mana/100.,3),Color("7caaf9"))
 			h.box(x-3,pos.y-24,width+6,21,h.ink,c)
@@ -489,7 +489,7 @@ func draw(h):
 			h.explain(Rect2(410,650,192,34),"每个投石方队每场 %d 发，打部队、城门和城墙共用"%model.ammo_limit)
 		for j in 8:
 			var branch=j if j<7 else -1
-			var n=selection.filter(func(v):return v.roster()==branch).size()
+			var n=selection.filter(func(v):return v.branch==branch).size()
 			var label=model.spec.branches[j] if j<7 else "主将"
 			var x=240+(j%4)*90
 			var y=689+floori(j/4.)*35
@@ -555,7 +555,7 @@ func draw(h):
 			h.button(745,422,190,"确认离开","确认")
 	elif pending or paused:
 		h.box(430,66,580,40)
-		h.center(720,74,"投石兵  ·  左键轰击城门或城墙，右键取消" if pending=="进攻" and model.siege and not model.defending and selection.any(func(u):return u.branch==6) else pending+"  ·  左键选择目标，右键取消" if pending else ("守住城门   ·   坚持 4 分钟或歼敌   ·   P 开战" if model.defending else "骑兵下马攻门，突破后上马   ·   投石兵 A 点墙   ·   P 开战" if model.siege else "浅滩可过河   ·   按 A 点地面进攻   ·   P 开战") if state=="deploy" else "暂停中  ·  可继续下令，按 P 恢复",17,h.gold)
+		h.center(720,74,"投石兵  ·  左键轰击城门或城墙，右键取消" if pending=="进攻" and model.siege and not model.defending and selection.any(func(u):return u.branch==6) else pending+"  ·  左键选择目标，右键取消" if pending else ("守住城门   ·   坚持 4 分钟或歼敌   ·   P 开战" if model.defending else "投石兵 A 点门或墙   ·   右键攻门   ·   P 开战" if model.siege else "浅滩可过河   ·   按 A 点地面进攻   ·   P 开战") if state=="deploy" else "暂停中  ·  可继续下令，按 P 恢复",17,h.gold)
 
 func badge(h,o,j,c):
 	var paths=[

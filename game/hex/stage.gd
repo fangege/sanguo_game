@@ -4,7 +4,6 @@ const Country=preload("res://game/hex/country.gd")
 var terrain=Country.new()
 var forts={}
 var flags={}
-var banners
 var engines={}
 var debris=[]
 var b
@@ -134,7 +133,7 @@ func setup(board):
 	sun.shadow_normal_bias=.21
 	sun.directional_shadow_max_distance=218.
 	terrain.build(self,b)
-	banners=[terrain.flag(0),terrain.flag(1)]
+	var banners=[terrain.flag(0),terrain.flag(1)]
 	var rubble=terrain.debris()
 	var city=terrain.fort(true) if b.spec.siege else null
 	var keep=terrain.fort(false) if b.spec.siege else null
@@ -158,7 +157,32 @@ func setup(board):
 			rider.scale=Vector3.ONE*1.18
 			bodies[u.id]=[root,rider]
 			continue
-		build_rank(u,root)
+		var horse=u.k in [4,5]
+		if u.k==6:
+			var base=terrain.add_mesh(terrain.engine(),Vector3.ZERO)
+			base.reparent(root,false)
+			var arm=terrain.add_mesh(terrain.lever(),Vector3.ZERO)
+			arm.reparent(root,false)
+			arm.position=Vector3(0,2.26,.09)
+			engines[u.id]=arm
+		var slots=[]
+		if horse:slots=[Vector3(-1.61,0,-.7),Vector3(1.61,0,-.7)]
+		elif u.k==6:slots=[Vector3(-1.37,0,-.72),Vector3(1.37,0,.62)]
+		else:
+			for z in [0,-1,1]:
+				for x in [-1,0,1]:
+					if z==0 and x==0:continue
+					slots.append(Vector3(x*1.16,0,z*1.19))
+		if u.k!=6:slots.push_front(Vector3.ZERO)
+		var members=[]
+		var parts=uniform_kit(2 if horse else 1 if u.k==3 else 0,u.s,0 if u.k==6 else u.k)
+		for slot in slots:members.append(soldier(root,parts,slot,horse))
+		bodies[u.id]=[root,members]
+		if u.k in [1,4,5,6]:
+			var flag=terrain.add_mesh(banners[u.s],Vector3.ZERO,.76)
+			flag.reparent(root,false)
+			flag.position=Vector3(-1.33,0,-1.41)
+			flags[u.id]=flag
 	var rock=Country.Form.new()
 	rock.loft([[-.47,.2,.2],[-.16,.5,.5],[.23,.46,.48],[.46,.17,.18]],"554d47",8)
 	var arrow=Country.Form.new()
@@ -177,7 +201,6 @@ func update_units(scene):
 	var attack=active and scene.action!="行军"
 	var delayed=attack and step<scene.impact
 	var list=scene.before if delayed else b.units
-	sparks.used=0
 	var hp=scene.walls if delayed else b.forts
 	terrain.river.set_shader_parameter("flow",scene.clock)
 	for p in forts:
@@ -195,20 +218,6 @@ func update_units(scene):
 		root.visible=list.has(id)
 		if not root.visible:continue
 		var u=list[id]
-		if u.k<7 and root.get_meta("role")!=u.k:
-			for child in root.get_children():
-				child.visible=false
-				child.queue_free()
-			flags.erase(id)
-			build_rank(u,root)
-			nodes=bodies[id]
-			root.set_meta("mounted_at",scene.clock)
-		var t_mount=(scene.clock-root.get_meta("mounted_at",-10.))/.48
-		if t_mount>0. and t_mount<1.:
-			for j in 18:
-				var dir=Vector3(cos(j*2.4),0,sin(j*2.4))
-				sparks.mote(terrain.place(u.p)+dir*(1.+2.8*t_mount)+Vector3.UP*(.2+.65*t_mount),Color("cca876"),.38*sin(PI*t_mount),dir*.7)
-
 		var playing=active and scene.actor==id
 		var walking=playing and scene.action=="行军"
 		var pos=terrain.place(u.p)
@@ -296,7 +305,6 @@ func update_units(scene):
 			for i in man[1].size():
 				man[1][i].rotation.x=(1. if i%2 else -1.)*(1. if i<2 else -1.)*.62*stride
 		if flags.has(id):flags[id].rotation.y=PI*.5+.15*sin(scene.clock*3.+id)
-	sparks.multimesh.visible_instance_count=sparks.used
 	for node in shots:node.visible=false
 	for node in debris:node.visible=false
 	if not attack:return
@@ -348,32 +356,3 @@ func arc_point(scene,i,q):
 		src+=side*(i%3-1)*1.44+src.direction_to(dst)*(floori(i/3.)-1)*1.45
 		dst+=side*sin(i*2.4)*1.85+Vector3.UP*.43*cos(i*1.6)
 	return src.lerp(dst,q)+Vector3.UP*height*4.*q*(1.-q)
-
-func build_rank(u,root):
-	root.set_meta("role",u.k)
-	var horse=u.k in [4,5]
-	if u.k==6:
-		var base=terrain.add_mesh(terrain.engine(),Vector3.ZERO)
-		base.reparent(root,false)
-		var arm=terrain.add_mesh(terrain.lever(),Vector3.ZERO)
-		arm.reparent(root,false)
-		arm.position=Vector3(0,2.26,.09)
-		engines[u.id]=arm
-	var slots=[]
-	if horse:slots=[Vector3(-1.61,0,-.7),Vector3(1.61,0,-.7)]
-	elif u.k==6:slots=[Vector3(-1.37,0,-.72),Vector3(1.37,0,.62)]
-	else:
-		for z in [0,-1,1]:
-			for x in [-1,0,1]:
-				if z==0 and x==0:continue
-				slots.append(Vector3(x*1.16,0,z*1.19))
-	if u.k!=6:slots.push_front(Vector3.ZERO)
-	var members=[]
-	var parts=uniform_kit(2 if horse else 1 if u.k==3 else 0,u.s,0 if u.k==6 else u.k)
-	for slot in slots:members.append(soldier(root,parts,slot,horse))
-	bodies[u.id]=[root,members]
-	if u.k in [1,4,5,6]:
-		var flag=terrain.add_mesh(banners[u.s],Vector3.ZERO,.76)
-		flag.reparent(root,false)
-		flag.position=Vector3(-1.33,0,-1.41)
-		flags[u.id]=flag

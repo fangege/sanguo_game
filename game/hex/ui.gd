@@ -261,8 +261,9 @@ func unit_card(h,u):
 	else:h.text(1258,325,"耐久 %d"%b.forts[b.city],16,h.amber)
 	h.text(1172,357,"行动 %d    射程 %d    统率 +%d%%"%[u.mp,b.radius(u),b.aura(u)],16,h.white)
 	var detail="再次点击切换同格单位"
-	if u.original!=u.k:detail="下马破墙七成 · 主城破后上马"
-	if u.k<3 and b.protected_site(b.city,u.s) and b.army.count[u.id]>3000:detail="破墙每格最多 3000 人"+(" · 下马七成" if u.original!=u.k else "")
+	if b.protected_site(b.city,u.s) and u.k in [0,1,2,4,5]:
+		if u.k in [4,5]:detail="骑兵破墙同民兵"
+		if b.army.count[u.id]>3000:detail+=" · 破墙最多计3000人"
 	if u.k==6:detail="移动后不能投石"
 	if u.k==7:detail="邻格用刀 · 两格射箭 · 骑行"
 	if u.skill:detail={"回血":"恢复友军，最多 90 人","离间":"目标下次行动攻击减弱","雷击":"远程单体打击"}.get(u.skill,"波及相邻敌军，最多各 25 人")

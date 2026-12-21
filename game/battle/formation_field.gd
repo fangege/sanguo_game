@@ -26,13 +26,31 @@ func arrange(m):
 		var k=id%7
 		var side=m.side(id)
 		var direction=1 if side==m.attacker else -1
-		var row=m.ROW[m.role(id)]
+		var row=m.ROW[k]
 		var peers=[]
 		for j in 7:
-			if m.initial[7*side+j] and m.ROW[m.role(7*side+j)]==row:peers.append(j)
-		var z=(peers.find(k)-(peers.size()-1)*.5)*minf(18.,26./maxi(1,peers.size()-1))
+			if m.initial[7*side+j] and m.ROW[j]==row:peers.append(j)
+		var z=(peers.find(k)-(peers.size()-1)*.5)*(13. if peers.size()==3 else 18.)
 		spots[id]=Vector2(-direction*(11+10*row),z)
-		rank_body(id,m.role(id),side,direction)
+		var u=Scenery.Fighter.new()
+		u.role=2 if k in [4,5] else 1 if k in [3,6] else 0
+		u.id=id
+		u.side=side
+		u.branch=k
+		spawn(u)
+		var nodes=bodies[id]
+		nodes[0].rotation.y=direction*PI*.5
+		nodes[1].position.y=.65 if u.role==2 else 0.
+		var mm=nodes[3].multimesh
+		var slots=[]
+		for y in [-1,0,1]:
+			for x in ([0,-1,1] if k==6 else [0,-1,1,-2,2]):
+				if y==0 and x==0:continue
+				slots.append(Vector3(x*(1.9 if k==6 else 1.34),0,y*(2.63 if u.role==2 else 1.62)))
+		mm.instance_count=slots.size()
+		for i in slots.size():
+			mm.set_instance_transform(i,Transform3D(Basis.IDENTITY,slots[i]))
+			mm.set_instance_custom_data(i,Color(.5,.4,1.,float(u.role==2)))
 	for id in m.officers:
 		var u=Scenery.Fighter.new()
 		u.id=id
@@ -131,10 +149,6 @@ func refresh():
 	if door:rampart(0. if model.wall else 1.)
 	for id in spots:
 		if id==14:continue
-		if id<14 and bodies[id][0].get_meta("role")!=model.role(id):
-			bodies[id][0].visible=false
-			bodies[id][0].queue_free()
-			rank_body(id,model.role(id),model.side(id),1 if model.side(id)==model.attacker else -1)
 		var root=bodies[id][0]
 		root.position=pt(spots[id])
 		if id>=15:
@@ -213,24 +227,3 @@ func play(move,t):
 		for x in move.hits:
 			if x!=14 and move.hits[x]>0:
 				bodies[x][0].position=pt(spots[x]+spots[id].direction_to(spots[x])*.65*sin((t-.5)*TAU))
-
-func rank_body(id,k,side,direction):
-	var u=Scenery.Fighter.new()
-	u.role=2 if k in [4,5] else 1 if k in [3,6] else 0
-	u.id=id
-	u.side=side
-	u.branch=k
-	spawn(u)
-	var nodes=bodies[id]
-	nodes[0].rotation.y=direction*PI*.5
-	nodes[1].position.y=.65 if u.role==2 else 0.
-	var mm=nodes[3].multimesh
-	var slots=[]
-	for y in [-1,0,1]:
-		for x in ([0,-1,1] if k==6 else [0,-1,1,-2,2]):
-			if y==0 and x==0:continue
-			slots.append(Vector3(x*(1.9 if k==6 else 1.34),0,y*(2.63 if u.role==2 else 1.62)))
-	mm.instance_count=slots.size()
-	for i in slots.size():
-		mm.set_instance_transform(i,Transform3D(Basis.IDENTITY,slots[i]))
-		mm.set_instance_custom_data(i,Color(.5,.4,1.,float(u.role==2)))

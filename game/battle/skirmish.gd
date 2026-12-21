@@ -11,9 +11,6 @@ class Fighter:
 	var yielding=false
 	var passage=INF
 	var ammo=0
-	func roster():return mount if mount>=0 else branch
-	var mount=-1
-	var mounted_factor=1.
 	var branch=0
 	var source=-1
 	var count=100
@@ -164,10 +161,7 @@ func setup(request,brain=null):
 					u.reach=2.38
 				else:
 					u.count=mini(100,group.mix[branch]-100*i)
-					if siege and not breached and side!=wall_team and branch in [4,5]:
-						u.mount=branch
-						u.role=0
-					equip(u,Protocol.FOOT[branch] if u.mount>=0 else branch)
+					equip(u,branch)
 					var col=row%12
 					u.p=Vector2(-dir*(10.8+floori(row/12.)*1.83),(col-5.5)*1.69)
 					if u.role==1:u.p.x-=dir*3
@@ -185,8 +179,7 @@ func setup(request,brain=null):
 					u.p.y*=1.48
 				u.p=constrain(u.p)
 				u.goal=u.p
-				u.mounted_factor=clampf(sqrt(group.power),.72,1.95)
-				var f=clampf(sqrt(group.get("foot_power",group.power)),.72,1.95) if u.mount>=0 else u.mounted_factor
+				var f=clampf(sqrt(group.power),.72,1.95)
 				u.cap*=f
 				u.hp=u.cap
 				u.power*=.58*f
@@ -194,9 +187,9 @@ func setup(request,brain=null):
 				if u.side or u.allied:
 					u.mode="attack"
 					u.goal=Vector2(dir*42,u.p.y*.38)
-					if u.role==2:
+					if u.role==2 and not siege:
 						u.mode="move"
-						u.flank=not siege
+						u.flank=true
 						u.goal=Vector2(dir*12,29 if u.p.y>0 else -29)
 						u.orders.append(["attack",Vector2(dir*42,u.p.y*.25),-1])
 				if siege and side==wall_team and (side or u.allied):
@@ -418,7 +411,7 @@ func breach(u):
 	if u.reload<=0:
 		u.swing=.39
 		u.reload=1.5
-		gate=maxf(0.,gate-u.power*(Protocol.DISMOUNT_WALL if u.mount>=0 else 1.))
+		gate=maxf(0.,gate-gate_power(u))
 		check_breach()
 		pulses.append([door,u.side,.85,1.5,"破门"])
 	return true
@@ -646,7 +639,7 @@ func finish(win,retreat=false):
 		if not survivors.has(u.source):survivors[u.source]=[0,0,0,0,0,0,0]
 		var n=ceili(u.count*clampf(u.hp/u.cap,0,1))
 		if retreat and u.source==-1:n=floori(n*.9)
-		survivors[u.source][u.roster()]+=n
+		survivors[u.source][u.branch]+=n
 	var left=survivors[-1].reduce(func(a,b):return a+b)
 	var right=survivors[-2].reduce(func(a,b):return a+b)
 	if defending and not win:left=0
@@ -668,20 +661,12 @@ func equip(u,branch):
 	u.cap=[72.,151.,108.,76.,105.,169.,85.][branch]*u.count*.01
 	u.speed=[2.6,2.22,2.55,2.7,5.42,4.15,1.55][branch]
 	u.reach=[1.5,1.64,2.08,10.5,1.89,2.04,14.][branch]
-	u.power=[9.,11.,14.,11.,15.,18.,23.][branch]*sqrt(u.count*.01)
+	u.power=ATTACK[branch]*sqrt(u.count*.01)
 
 func check_breach():
 	if breached or not siege or (gate>0 and not walls.values().has(0.)):return
 	breached=true
-	for u in units:
-		if u.mount<0 or u.hp<=0:continue
-		var ratio=u.hp/u.cap
-		var multiplier=u.mounted_factor
-		equip(u,u.mount)
-		u.role=2
-		u.mount=-1
-		u.cap*=multiplier
-		u.hp=u.cap*ratio
-		u.power*=.58*multiplier
-		u.route=0.
-		if u.active:pulses.append([u.p,u.side,.85,1.3,"上马"])
+
+const ATTACK=[9.,11.,14.,11.,15.,18.,23.]
+func gate_power(u):
+	return u.power*ATTACK[0]/ATTACK[u.branch] if u.branch in [4,5] else u.power

@@ -312,12 +312,11 @@ func line(s,c):
 	var k=s.growth.best(s,ns)
 	var force=s.power(ns,men,c.spirit)*corps.weight(c,self,"power")*((1.+war.bonus(c)) if modern else (1.+c.wall*.004)*(1.+perk(c,"城防")*.01))
 	return {names=ns,men=men,plan=k,power=force}
-const SiegeRules=preload("res://game/shared/contract.gd")
-func assault_weight(mix,wall,auto=true):
+func assault_weight(mix,wall):
 	var sum=0.
 	for i in 7:
-		var k=SiegeRules.FOOT[i] if wall else i
-		sum+=mix[i]*scale.units[corps.K[k]].power*(SiegeRules.DISMOUNT_WALL if auto and k!=i else 1.)
+		var k=0 if wall and i in [4,5] else i
+		sum+=mix[i]*scale.units[corps.K[k]].power
 	return sum/maxi(1,corps.total(mix))
 
 func army_force(s,a,c=null,breached=false):

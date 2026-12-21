@@ -54,7 +54,3 @@ static func valid(spec,r):
 			kill+=row.kill
 		if [lost,kill]!=([r.kill,r.lost] if spec.defending else [r.lost,r.kill]):return false
 	return true
-
-# A tactical role never changes the roster slot used by settlement or upkeep.
-const FOOT=[0,1,2,3,2,1,6]
-const DISMOUNT_WALL=.70

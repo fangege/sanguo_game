@@ -43,7 +43,7 @@ func launch(target):
 	message=("我军 " if model.side(a.id)==0 else "敌军 ")+model.label(a.id)
 	if target<0:message+="  ·  防御至下次行动"
 	elif a.skill:message+="  ·  "+a.skill+"  ·  "+summary(a.hits)
-	elif target==14:message+="  ·  破坏城墙 %d"%a.hit+("  ·  城墙已破，骑兵上马" if not model.wall and model.cavalry(model.attacker) else "  ·  城墙已破" if not model.wall else "")
+	elif target==14:message+="  ·  破坏城墙 %d"%a.hit+("  ·  城墙已破" if not model.wall else "")
 	else:message+="  →  %s  击退 %d 人"%[model.label(target),a.hit]
 	if a.flank:message+="  ·  绕后  拦截 %.1f%%"%(100.*a.blocked)
 	duration=1.35 if a.flank else 2. if a.collapse else .19 if target<0 else 1.25 if a.skill else .63
@@ -167,28 +167,28 @@ func describe(t):
 		var id=model.queue[0]
 		if t in model.targets(id) and inspect!=t:
 			if id>=15:return model.order+"   ·   右键确认   ·   "+summary(model.preview(id,model.order,t))
-			if model.role(id) in [4,5]:
+			if id%7 in [4,5]:
 				var tag="绕后" if model.flank(id,t) else "骑战" if t%7 in [4,5] else "正面"
 				var note="  ·  拦截 %.1f%%"%(100.*model.interception(id,t)) if model.flank(id,t) else ""
 				if model.charge_strength(id,t)<model.count[id]:note+="  ·  阵面受限"
-				return "%s %s  ·  兵种 %d%%%s  ·  预计杀伤 %d"%[tag,model.label(t),Battle.MATCH[model.role(id)][model.role(t)],note,model.damage(id,t)]
+				return "%s %s  ·  兵种 %d%%%s  ·  预计杀伤 %d"%[tag,model.label(t),Battle.MATCH[id%7][t%7],note,model.damage(id,t)]
 			return "右键攻击 %s   ·   预计%s %d"%[model.label(t),"破坏" if t==14 else "杀伤",model.damage(id,t)]
 		if model.protected_gun(t) and id%7!=6:return "前军掩护中，仅投石兵可攻击"
 		if id>=15 and t in [6,13] and model.order=="射箭":return "武将射箭不能攻击投石兵"
 	if inspect>=15:
 		var u=model.officers[inspect]
 		return "%s   武%d 智%d   生命%d/%d   技力%d/%d   "%[u.title,u.war,u.wit,u.hp,u.max_hp,u.mp,u.max_mp]+model.passive_note(inspect)
-	if inspect==14:return "城墙 %d  ·  步兵与投石兵可破墙，下马骑兵破墙效率七成"%model.wall
-	if inspect>=0:return "%s %d  ·  速度 %d  ·  "%[model.label(inspect),model.count[inspect],Battle.SPEED[model.role(inspect)]]+TRAITS[model.role(inspect)]
+	if inspect==14:return "城墙 %d  ·  骑兵破墙同民兵，弓兵无效"%model.wall
+	if inspect>=0:return "%s %d  ·  速度 %d  ·  "%[model.label(inspect),model.count[inspect],Battle.SPEED[inspect%7]]+TRAITS[inspect%7]
 	if ready() and model.queue[0]>=15:
 		return HELP.get(model.order,"左键选择招式，右键确认金框目标")
 	if ready() and model.queue[0] in [4,5]:
-		if model.role(model.queue[0])<3:return "下马攻城 · 破墙效率七成，墙破自动上马"
+		if model.wall and not model.attacker:return "右键攻击城墙 · 骑兵破墙同民兵"
 		if t>=15:return "骑兵不能直接攻击将领"
 		return "绕后可打弓兵  ·  敌骑越多，拦截越强  ·  集中冲锋受阵面限制"
 	if ready() and t>=0 and model.side(t)==1:
-		if t==14:return "步兵、下马骑兵与投石兵可以破墙"
-		if model.wall and not model.attacker:return "城墙未破  ·  步兵请先攻击城墙"
+		if t==14:return "步兵、骑兵与投石兵可破墙"
+		if model.wall and not model.attacker:return "城墙未破  ·  近战请先攻击城墙"
 		return "近战只能攻击当前最前排"
 	return message
 

@@ -216,7 +216,6 @@ func kit(role,side,branch):
 	return cache[key]
 func spawn(u):
 	var root=Node3D.new()
-	root.set_meta("role",u.branch)
 	add_child(root)
 	if u.hero:
 		var rider=preload("res://game/mount.gd").new()
@@ -277,10 +276,6 @@ func refresh():
 	for id in segments:segments[id].visible=battle.health(id)>0
 	for u in battle.live:
 		if not u.active:continue
-		if bodies[u.id] and bodies[u.id][0].get_meta("role")!=u.branch:
-			bodies[u.id][0].visible=false
-			bodies[u.id][0].queue_free()
-			bodies[u.id]=null
 		if not bodies[u.id]:spawn(u)
 		if u.fallen>=1.35:
 			bodies[u.id][0].visible=false

@@ -20,16 +20,27 @@ func run():
 		for k in [4,5]:
 			var id=base+k
 			var u=b.units[id]
-			var expected=Formation.Protocol.FOOT[k] if r.siege else k
-			assert(u.k==expected and f.role(id)==expected and u.mp==Board.MOVE[expected])
-			assert(b.units[7-base+k].k==k and f.role(7-base+k)==k)
-			for unit in rt.units:
-				if unit.roster()==k:assert(unit.branch==(expected if unit.side==side else k))
+			assert(u.k==k and u.mp==Board.MOVE[k] and b.mounted(u))
+			assert(b.units[7-base+k].k==k)
 			if not r.siege:continue
-			assert(14 in f.targets(id) and f.damage(id,14)==roundi(f.count[id]*Formation.BREAK[expected]*.7*sqrt(f.power[side]/f.power[1-side])))
+			assert(f.targets(id)==[14])
+			f.count[base]=f.count[id]
+			assert(f.damage(id,14)==f.damage(base,14))
 			u.p=b.at(10,3)
-			assert(b.preview(u,b.city)[1]==ceili(f.count[id]*[0.,.15,.2][expected]*.7))
+			assert(b.preview(u,b.city)[1]==ceili(f.count[id]*.15))
 			u.p=b.at(2,1 if k==4 else 7)
+			var mix=[0,0,0,0,0,0,0]
+			mix[k]=100
+			assert(s.economy.assault_weight(mix,true)==s.economy.assault_weight([100,0,0,0,0,0,0],false))
+			var horse=rt.units.filter(func(v):return v.side==side and v.branch==k).front()
+			var foot=rt.units.filter(func(v):return v.side==side and v.branch==0).front()
+			assert(horse.role==2 and horse.speed>foot.speed and horse.power>foot.power)
+			assert(is_equal_approx(rt.gate_power(horse),foot.power))
+			horse.mode="attack"
+			horse.p=Vector2(rt.barrier-rt.width,0)
+			horse.reload=0
+			var hp=rt.gate
+			assert(rt.breach(horse) and is_equal_approx(hp-rt.gate,foot.power))
 		if not r.siege:continue
 		var ui=load("res://game/hex/ui.gd").new()
 		root.add_child(ui.field)
@@ -40,7 +51,7 @@ func run():
 		var outpost=b.at(9,3)
 		light.p=b.at(8,3)
 		b.forts[outpost]=1
-		assert(b.attack(light,outpost) and light.k==2 and heavy.k==1)
+		assert(b.attack(light,outpost) and light.k==4 and heavy.k==5)
 		heavy.p=b.at(10,3)
 		b.forts[b.city]=1
 		var snap=ui.scene.snapshot()
@@ -50,7 +61,6 @@ func run():
 		for t in [.1,.55,.72,1.]:
 			ui.scene.age=t*ui.scene.duration
 			ui.scene.stage.update_units(ui.scene)
-		assert(ui.scene.stage.bodies[base+5][0].get_meta("role")==5)
 		b.finish()
 		b.finish()
 		assert(heavy.mp==4 and light.mp==5)
@@ -60,11 +70,10 @@ func run():
 		field.arrange(f)
 		f.queue=[base+5,base+4]
 		f.wall=1
-		assert(f.act(14) and f.role(base+5)==5 and f.queue==[base+4])
+		assert(f.act(14) and f.queue==[base+4])
 		field.refresh()
-		assert(field.bodies[base+5][0].get_meta("role")==5)
 		field.free()
-		var horses=rt.units.filter(func(u):return u.mount>=0)
+		var horses=rt.units.filter(func(u):return u.branch in [4,5] and u.side==side)
 		var horse=horses.front()
 		horse.hp=horse.cap*.65
 		horse.reload=.8
@@ -74,13 +83,13 @@ func run():
 		live.start(rt)
 		rt.impact(0 if side else 1,9999.)
 		live.refresh()
-		assert(rt.breached and horse.branch==4 and is_equal_approx(horse.hp/horse.cap,.65))
-		assert(horse.route==0 and horse.reload==.8 and horses.all(func(u):return u.role==2))
+		assert(rt.breached and horse.branch in [4,5] and is_equal_approx(horse.hp/horse.cap,.65))
+		assert(horse.route==9. and horse.reload==.8 and horses.all(func(u):return u.role==2))
 		live.free()
 		var early=RTS.new()
 		early.setup(r)
 		early.finish(false)
 		assert(early.result.survivors[-1-side]==r.groups[side].mix)
 		print("PASS mirrored attack ",side)
-	print("PASS dismount548")
+	print("PASS wall5410")
 	quit()

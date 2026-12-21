@@ -80,11 +80,7 @@ func _init(req):
 	begin()
 
 func spawn(id,s,p,k,title):
-	var original=k
-	if k in [4,5] and protected_site(city,s):
-		k=Army.Protocol.FOOT[k]
-		title+="·下马"
-	units[id]={id=id,s=s,p=p,k=k,original=original,title=title,mp=0,done=true,moved=false,guard=false,skill="",tactic="",aura=0,weak=false}
+	units[id]={id=id,s=s,p=p,k=k,title=title,mp=0,done=true,moved=false,guard=false,skill="",tactic="",aura=0,weak=false}
 
 func begin():
 	for u in units.values():
@@ -230,7 +226,7 @@ func target(u,p):
 		return ""
 	if d<1:return ""
 	if d==2 and u.k in [3,7,8] and not clear_shot(u.p,p):return ""
-	if protected_site(p,u.s):return "破墙" if u.k in [0,1,2,6] else ""
+	if protected_site(p,u.s):return "破墙" if u.k in [0,1,2,4,5,6] else ""
 	if id>=0 and units[id].s!=u.s:return "攻击"
 	if hostile(p,u.s):return "击退"
 	return ""
@@ -242,7 +238,7 @@ func aura(u):
 	return a
 
 func leads(hero,troop):
-	return hero.k==7 and troop.k<7 and hero.s==troop.s and troop.original in hero.types
+	return hero.k==7 and troop.k<7 and hero.s==troop.s and troop.k in hero.types
 
 func command_bonus(u):
 	if u.k>=7:return 0
@@ -270,8 +266,7 @@ func preview(u,p):
 	match kind:
 		"破墙":
 			var men=army.count[u.id] if u.k==6 else mini(3000,army.count[u.id])
-			var rate=[.15,.15,.2,0.,0.,0.,3.8][u.k]
-			if u.original!=u.k:rate*=Army.Protocol.DISMOUNT_WALL
+			var rate=[.15,.15,.2,0.,0.,0.,3.8][0 if u.k in [4,5] else u.k]
 			hit=mini(forts[p],ceili(men*rate*(1.+command_bonus(u)*.01)))
 		"救治":hit=mini(90,army.initial[id]-army.count[id])
 		"攻击":
@@ -299,13 +294,7 @@ func attack(u,p):
 				note=land[p]+"已破"
 				if p==city:
 					army.wall=0
-					army.remount()
 					units[14].done=true
-					for v in units.values():
-						if v.original==v.k:continue
-						v.k=v.original
-						v.title=spec.branches[v.k]
-						note="主城已破 · 骑兵上马"
 		"救治":army.count[id]+=row[1]
 		"击退":units.erase(occupant(p,true))
 		"攻击":
