@@ -59,17 +59,22 @@ func check(g):
 	for skin in g.styles.themes:
 		g.styles.apply(skin,false)
 		await draw(g)
-		for k in ["强攻","继续围城","解围撤军"]:
+		for k in ["继续围城","解围撤军"]:
 			assert(g.hud.buttons.any(func(b):return b[1]==k))
+	w.launch(s,a)
+	assert(not s.event and w.remaining(a)==4)
+	for i in 5:w.tick(s)
+	assert(not s.event and a.elapsed==6)
+	await draw(g)
 	hit_button(g,"强攻")
-	assert(s.event.kind=="提示" and a.rush==4 and not w.current(s,c))
+	assert(s.event.kind=="提示" and a.rush==0 and not w.current(s,c))
 	var ticket=s.encounter.build(s)
 	assert(ticket.siege and not ticket.defending)
 	var answer=preload("res://game/battle/automatic.gd").simulate(ticket,s.rng)
 	assert(s.encounter.accept(s,answer))
 	var loss=s.event.lost+s.event.kill
 	for aid in s.event.get("aids",[]):loss+=aid.get("loss",0)
-	assert(c.pop==pop-loss*(8 if s.event.win else 1))
+	assert(c.pop==pop-loss*(5 if s.event.win else 1))
 	assert(not s.encounter.accept(s,answer))
 	await draw(g)
 	s.event={}
@@ -89,6 +94,8 @@ func check(g):
 	s.contact(a,p)
 	var count=a.need
 	for i in count:w.tick(s)
+	assert(not s.event and not w.remaining(a))
+	w.launch(s,a)
 	assert(s.event.kind=="提示" and a.rush==0)
 	assert(s.resolve() and s.event.kind=="战报")
 	g.begin("wei","228")
@@ -104,7 +111,8 @@ func check(g):
 	await draw(g)
 	var population=c.pop
 	hit_button(g,"出城迎敌")
-	assert(c.pop==population and c.sortie_day==s.state.day)
+	assert(c.pop==population and c.sortie_day==s.state.day and s.event.sortie)
+	assert(s.resolve() and c.pop==population)
 	var soldiers=c.guard
 	w.sortie(s,c)
 	assert(c.guard==soldiers and c.pop==population)
@@ -115,6 +123,6 @@ func check(g):
 	s.contact(a,p)
 	a.grain=0
 	w.tick(s)
-	assert(not a.has("block") and not w.current(s,c))
+	assert(not a.has("block") and not w.current(s,c) and s.event.forced_assault)
 	g.begin("wei")
 	print("PASS blockade population, siege timing, artillery, five skins, attrition, peace, save, rush and settlement")

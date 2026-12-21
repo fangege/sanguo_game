@@ -55,6 +55,7 @@ func check(g):
 	s.cities[enemy].guard=2000
 	s.contact(a,enemy)
 	assert(a.has("block") and not s.event)
+	a.elapsed=a.need
 	s.war.launch(s,a)
 	assert(s.event.kind=="提示")
 	s.muster.scan(s,s.event)

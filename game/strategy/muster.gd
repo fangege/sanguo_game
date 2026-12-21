@@ -40,7 +40,7 @@ func strength(s,r):
 	var o=source(s,r)
 	return s.power(r.names,r.n,o.spirit if r.town else o.morale)*s.corps.weight(o.duplicate(true),s.economy,"power")
 func against_wall(s,e,side):
-	return e.p in s.cities and s.cities[e.p].wall>0 and (e.f==-1 or e.get("protect",false)) and side==int(e.get("protect",false))
+	return not e.get("sortie",false) and e.p in s.cities and s.cities[e.p].wall>0 and (e.f==-1 or e.get("protect",false)) and side==int(e.get("protect",false))
 
 func detachments(s,e):
 	scan(s,e)
@@ -93,6 +93,7 @@ func prepare(s,e,manual):
 			o.pos=s.point(o.p)
 			o.morale=clampi(o.morale+(4 if won else -17),10,100)
 			if o.men<=0:
+				s.war.clear(s,o)
 				var fates={}
 				s.casualties(o.names,true,true,o.side,primary(s,e)[1-r.side].side,o.p,fates)
 				r.fates=fates

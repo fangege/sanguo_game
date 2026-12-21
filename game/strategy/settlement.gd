@@ -5,6 +5,9 @@ func apply(s,manual):
 	var e=s.event
 	manual=s.muster.prepare(s,e,manual)
 	var a=s.armies[e.id]
+	if e.get("sortie",false):
+		resolve_sortie(s,e,a,s.cities[e.p],manual)
+		return
 	if e.get("protect",false):
 		if e.p in s.state.fords:secure(s,a,e.p,manual)
 		else:siege(s,a,s.cities[e.p],manual)
@@ -51,9 +54,37 @@ func apply(s,manual):
 	s.casualties(b.names,win,win,b.side,s.player,e.p,e.fates)
 	b.men-=e.kill
 	s.scouting[e.f]={action="交战败退" if win else "交战得胜",p=e.p,men=b.men,place="野外交战"}
-	if win:s.armies.erase(e.f)
+	if win:
+		s.war.clear(s,b)
+		s.armies.erase(e.f)
 	else:s.growth.reconcile(s,b)
 	finish_battle(s,e,a,win)
+func resolve_sortie(s,e,a,c,manual):
+	var home=e.protect
+	var relieved=manual.win==home
+	e.manual=manual.duplicate(true)
+	e.win=manual.win
+	e.lost=manual.lost
+	e.kill=manual.kill
+	e.fates={}
+	e.opponent=a.side if home else c.side
+	c.guard-=e.lost if home else e.kill
+	a.men-=e.kill if home else e.lost
+	c.mix=manual.survivors[-1 if home else -2].duplicate()
+	a.mix=manual.survivors[-2 if home else -1].duplicate()
+	s.growth.battle(s,e.left,e.win)
+	s.growth.battle(s,e.right,not e.win)
+	for n in e.left+e.right:s.heroes[n].energy=maxi(0,s.heroes[n].energy-16)
+	if a.men<=0:
+		s.war.clear(s,a)
+		s.regent.resettle(s,a.side,a.names,0,a.grain,a.p)
+		s.armies.erase(a.id)
+	else:s.war.after_sortie(s,a,c,relieved)
+	e.impact="围城解除" if not s.war.current(s,c) else "守军退城，围城继续"
+	s.chronicle(e,s.player,e.opponent)
+	s.msg(e.impact)
+	s.outcomes()
+
 func finish_battle(s,e,a,win):
 	if e.get("hold_block",false) and (not win or (a.has("block") and a.men<s.war.minimum(s.cities[a.block]))):s.war.clear(s,a)
 	if win and (s.stationed(a) or e.get("hold_block",false)) and e.f>=0:
@@ -188,7 +219,9 @@ func field(s,a,b,p):
 	s.regent.resettle(s,loser.side,loser.names,int(loser.men*.35),loser.grain,loser.p,s.corps.sync(loser))
 	s.scouting[loser.id]={action="交战败退",p=p,men=int(loser.men*.35),place="败于"+winner.names[0]+"部"}
 	s.scouting[winner.id]={action="击退"+loser.names[0],p=p,men=winner.men}
-	if loser.has("block"):s.state.relief=s.state.get("relief",0)+1
+	if loser.has("block"):
+		s.war.clear(s,loser)
+		s.state.relief=s.state.get("relief",0)+1
 	s.armies.erase(loser.id)
 	s.msg(winner.names[0]+"击退"+loser.names[0]+"部")
 
@@ -215,7 +248,7 @@ func escape_chance(own,enemy):
 
 func escape_plan(s):
 	var e=s.event
-	if e.get("kind")!="提示" or not e.get("protect",false) or not s.encounter.pending.is_empty():return {}
+	if e.get("sortie",false) or e.get("kind")!="提示" or not e.get("protect",false) or not s.encounter.pending.is_empty():return {}
 	var c=s.cities.get(e.p)
 	var a=s.armies.get(e.id)
 	if not c or not a or c.side!=s.player or a.side==c.side or a.men<=0 or s.at_peace(a.side,c.side):return {}

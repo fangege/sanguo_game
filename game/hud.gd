@@ -352,12 +352,12 @@ func tags():
 		if g.hover!=10000+c.p:continue
 		var suffix=" · %d队"%posted[c.p] if c.p in posted else ""
 		var siege=s.war.current(s,c)
-		if siege:suffix=" 围 %d/%d"%[siege.elapsed,siege.need]
+		if siege:suffix=" 围 %d 轮"%siege.elapsed
 		var id=10000+c.p
 		tag(g.city_xy(c),c.title+suffix,team(c.side),id,c.side)
 		if siege and id in g.labels:
 			var rect=g.labels[id]
-			gauge(rect.position.x+6,rect.end.y-4,rect.size.x-12,4,siege.elapsed,siege.need,coral)
+			gauge(rect.position.x+6,rect.end.y-4,rect.size.x-12,4,mini(siege.elapsed,siege.need),siege.need,coral)
 	if g.distance<95:
 		for i in s.state.buildings:
 			var pos=g.screen(g.world.place(i)+Vector3.UP*2)
@@ -530,7 +530,7 @@ func city():
 	explain(Rect2(178,326,202,94),"特产只影响上限。战马对应轻骑，铁矿对应盾兵，重骑取两者较低值，木材对应投石兵")
 	var front=ec.line(s,c)
 	var status="Lv.%d %s  首阵 %d  预备 %d"%[c.level,s.war.LABEL[s.war.tier(c)],front.men,c.guard-front.men]
-	if s.war.current(s,c):status="遭围城 · 还需 %d 回合"%s.war.remaining(s.war.current(s,c))
+	if s.war.current(s,c):status="被围 · "+s.war.supply(s,s.war.current(s,c),c)
 	elif ec.siege(s,c):status+="   ·   遭围城"
 	text(181,637,status,14,gold,198 if own and g.chosen in c.pool else 328)
 	explain(Rect2(181,637,328,32),status)
@@ -576,7 +576,7 @@ func city():
 		else:button(398,582,210,"任命太守","任命",pale,g.chosen in c.pool and not s.heroes[g.chosen].injury,39)
 		button(615,582,210,"征召武将 %d"%s.recruits.available(s,s.player).size(),"招募",jade,not s.war.current(s,c),39)
 		button(832,582,210,"劝降 · 200金","劝降",pale,g.chosen in c.captives and s.heroes[g.chosen].get("appeal_day",-1)!=s.state.day,39)
-		if s.war.current(s,c):button(1049,582,210,"出城迎战 · 自动","守军出击",red,c.get("sortie_day",-1)!=s.state.day,39)
+		if s.war.current(s,c):button(1049,582,210,"出城野战","守军出击",red,c.get("sortie_day",-1)!=s.state.day,39)
 		else:button(1049,582,210,"编队出征","出征",red,true,39)
 	else:center(824,589,"选择我方部队后，右键此城发起进攻。",18)
 	officer_footer(pages,g.pool_page,"驻")

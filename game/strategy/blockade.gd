@@ -42,8 +42,13 @@ func clear(s,a):
 	if not a.has("block"):return
 	s.revision+=1
 	var c=s.cities[a.block]
-	if c.get("besieger")==a.id:c.erase("besieger")
-	for key in ["block","need","elapsed","ready","landing_siege"]:a.erase(key)
+	if c.get("besieger")==a.id:
+		c.erase("besieger")
+		if c.has("siege_food"):
+			c.store_limit=c.siege_food
+			s.economy.deposit(c,0,c.siege_food)
+			c.erase("siege_food")
+	for key in ["block","need","elapsed","ready","counter","landing_siege"]:a.erase(key)
 	a.mode="待命"
 
 func cancel(s,a):
@@ -57,8 +62,9 @@ func cancel(s,a):
 	else:s.stop(a)
 
 func start(s,a,c,landing=false):
+	if is_same(current(s,c),a):return
 	if current(s,c) or a.men<minimum(c) or a.grain<=0:
-		if a.side==s.player:s.msg("已有围城部队" if current(s,c) else "围城至少需 %d 兵并携带军粮"%minimum(c))
+		if a.side==s.player:s.msg("已有围城部队，请先撤围再派新军" if current(s,c) else "围城至少需 %d 兵并携带军粮"%minimum(c))
 		if landing:
 			a.voyage=[a.port]
 			a.erase("local_ferry")
@@ -75,95 +81,135 @@ func start(s,a,c,landing=false):
 	a.mode="围城"
 	a.landing_siege=landing
 	c.besieger=a.id
+	reserve(s,c)
 	if s.player in [a.side,c.side]:s.bulletin(c.p,"围城","%s围攻%s，准备 %d 回合"%[a.names[0],c.title,a.need],a.id)
 	s.revision+=1
 	s.state.sieges=s.state.get("sieges",0)+1
+	if not c.siege_food and not s.event:sortie(s,c)
 
 func remaining(a):return maxi(0,a.need-a.elapsed)
 
-func estimate(s,a,c,early):
+# The city stores a local supply while besieged. On relief only its balance
+# returns to the treasury. A new siege cannot refill the stores instantly.
+func consumption(s,c):
+	var l=s.economy.raw_ledger(s,c)
+	return maxi(1,l.mouths+l.army)
+
+func reserve(s,c):
+	if c.has("siege_food"):return
+	var cap=consumption(s,c)*(7+DAYS[tier(c)])
+	c.siege_food=mini(s.economy.grain[c.side],mini(cap,c.get("store_limit",cap)))
+	s.economy.grain[c.side]-=c.siege_food
+
+func replenish(c,ledger):
+	if not c.has("store_limit") or ledger.stage or ledger.shortage:return
+	var cost=maxi(1,ledger.mouths+ledger.army)
+	c.store_limit+=cost
+	if c.store_limit>=cost*(7+DAYS[tier(c)])*2:c.erase("store_limit")
+
+func supply(s,a,c):
+	var own=ceili(float(a.grain)/maxi(1,s.economy.ration(a,s)))
+	var other=ceili(float(c.get("siege_food",0))/consumption(s,c))
+	return "攻粮 %d 轮 · 守粮 %d 轮"%[own,other]
+
+func estimate(s,a,c,early=false):
 	var line=s.economy.line(s,c)
 	var atk=s.economy.army_force(s,a,c)*s.growth.factor(s.growth.best(s,a.names))
-	var def=line.power*s.growth.factor(line.plan)*c.guard/maxi(1,line.men)
-	return s.economy.odds(atk*(1.-.1*remaining(a) if early else 1.),def,a.men,c.guard)
+	var defense=line.power*s.growth.factor(line.plan)*c.guard/maxi(1,line.men)
+	return s.economy.odds(atk,defense,a.men,c.guard)
 
 func launch(s,a):
 	if not a.has("block") or s.event:return
 	var c=s.cities[a.block]
-	if not current(s,c) or a.men<minimum(c) or a.grain<=0:
+	if not is_same(current(s,c),a) or a.men<minimum(c):
 		cancel(s,a)
 		return
-	var left=remaining(a)
+	var forced=a.grain<=0
+	if remaining(a)>0 and c.guard and not forced:
+		if a.side==s.player:s.msg("还需围城 %d 回合才能攻城"%remaining(a))
+		return
 	var landing=a.landing_siege
 	clear(s,a)
-	a.rush=left
-	if left:s.state.rushes=s.state.get("rushes",0)+1
+	a.rush=0
 	if a.side==s.player:
 		s.contact(a,c.p,-1,true)
 		if landing and s.event:s.event.landing=true
 	elif not s.regent.offer(s,a,c.p):s.regent.siege(s,a,c)
+	if forced and s.event.get("kind")=="提示":s.event.forced_assault=true
 
 func process_ready(s):
-	if s.event:return
+	if s.event or s.state.ends:return
 	for a in s.armies.values():
-		if a.get("ready",false) and a.id in s.armies:
+		if not a.has("block") or a.id not in s.armies:continue
+		var c=s.cities[a.block]
+		if not is_same(current(s,c),a):
+			cancel(s,a)
+			continue
+		if c.guard and (c.get("siege_food",1)<=0 or a.get("counter",false)) and c.get("sortie_day",-1)!=s.state.day:
+			sortie(s,c)
+		elif a.get("ready",false) or not a.grain or not c.guard:
 			launch(s,a)
-			if s.event:return
+		if s.event or s.state.ends:return
 
 func tick(s):
 	for a in s.armies.values():
 		if not a.has("block") or a.id not in s.armies:continue
 		var c=s.cities[a.block]
-		if not current(s,c) or a.men<minimum(c) or not a.grain:
+		if not is_same(current(s,c),a) or a.men<minimum(c):
 			cancel(s,a)
 			continue
-		if a.get("ready",false):continue
+		reserve(s,c)
 		a.elapsed+=1
 		c.wall=maxi(0,c.wall-2)
-		if remaining(a)==0 or not c.guard:a.ready=true
-		elif a.side!=s.player:
-			var low=a.grain<=remaining(a)*s.economy.ration(a,s)
-			var odds=estimate(s,a,c,true)
-			var capital=s.cities[s.by_id[s.cfg.starts[a.side].capital]]
-			if capital.side==a.side and current(s,capital) and odds<50:
-				cancel(s,a)
-				continue
-			var relief=s.armies.values().any(func(b):return b.side==c.side and s.point(b.p).distance_to(s.point(c.p))<50)
-			if odds>=80 or ((low or relief) and odds>=52):a.ready=true
-			elif low or (odds<25 and relief):
-				cancel(s,a)
-				continue
-		if c.side!=s.player and not a.get("ready",false) and c.guard>a.men*1.35:
-			sortie(s,c)
+		c.siege_food=maxi(0,c.siege_food-consumption(s,c))
+		a.erase("ready")
+		if not c.siege_food or not a.grain or not c.guard:continue
+		if a.side!=s.player and not remaining(a):
+			var odds=estimate(s,a,c)
+			var low=a.grain<=s.economy.ration(a,s)
+			if odds>=70 or (low and odds>=50):a.ready=true
+		if c.side!=s.player and c.guard>a.men*1.35 and not a.get("ready",false):
+			a.counter=true
 	process_ready(s)
 
-# A sortie uses the city garrison, never a second siege or a city damage roll.
 func sortie(s,c):
 	var a=current(s,c)
-	if not a or not c.guard or c.get("sortie_day",-1)==s.state.day:return
+	if s.event or not a or not c.guard or c.get("sortie_day",-1)==s.state.day:return
 	c.sortie_day=s.state.day
+	a.erase("counter")
 	var line=s.economy.line(s,c)
-	var force=line.power/(1.+bonus(c))*s.growth.factor(line.plan)
-	var enemy=s.economy.army_force(s,a)*s.growth.factor(s.growth.best(s,a.names))
-	var odds=s.economy.odds(force,enemy,line.men,a.men)
+	var force=s.power(line.names,c.guard,c.spirit)*s.corps.weight(c,s.economy,"power")
+	var enemy=s.economy.army_force(s,a)
+	var atk=s.growth.best(s,a.names)
+	var home=c.side==s.player
+	if home or a.side==s.player:
+		var e={kind="提示",sortie=true,starved=c.get("siege_food",1)<=0,protect=home,id=a.id,f=a.id if home else -1,p=c.p,
+			left=(line.names if home else a.names).duplicate(),right=(a.names if home else line.names).duplicate(),
+			title=c.title+"城外",own=c.guard if home else a.men,other=a.men if home else c.guard,
+			force_left=force if home else enemy,enemy_plan=atk if home else line.plan}
+		e.force_right=(enemy if home else force)*s.growth.factor(e.enemy_plan)
+		e.rank=s.growth.rank(s,e.left)
+		s.growth.forecast(e,line.plan if home else atk)
+		s.event=e
+		return
+	var odds=s.economy.odds(force*s.growth.factor(line.plan),enemy*s.growth.factor(atk),c.guard,a.men)
 	var win=odds>=80 or s.rng.randi_range(1,100)<=odds
-	var lost=mini(line.men-1,ceili(a.men*.24)) if win else ceili(line.men*s.rng.randf_range(.5,1.))
-	var kill=mini(a.men-1,ceili(a.men*.65)) if win else mini(a.men-1,ceili(line.men*.22))
-	var report={win=win,own=line.men,other=a.men,left=line.names,right=a.names.duplicate(),lost=lost,kill=kill,title=c.title+"出击",p=c.p,fates={},plan=line.plan,enemy_plan=0}
+	var lost=mini(c.guard-1,ceili(a.men*.24)) if win else ceili(c.guard*s.rng.randf_range(.5,1.))
+	var kill=mini(a.men-1,ceili(a.men*.65)) if win else mini(a.men-1,ceili(c.guard*.22))
+	var report={win=win,own=c.guard,other=a.men,left=line.names,right=a.names.duplicate(),lost=lost,kill=kill,title=c.title+"出击",p=c.p,fates={},plan=line.plan,enemy_plan=atk}
 	c.guard-=lost
 	a.men-=kill
 	s.corps.sync(a)
 	s.corps.sync(c)
 	s.chronicle(report,c.side,a.side)
 	s.state.ai_battles+=1
-	if win or a.men<minimum(c):
+	after_sortie(s,a,c,win)
+
+func after_sortie(s,a,c,win):
+	if win or a.men<minimum(c) or a.men<=0:
 		s.state.breakouts=s.state.get("breakouts",0)+1
 		cancel(s,a)
-	elif not c.guard:
-		a.ready=true
-		if a.side!=s.player:launch(s,a)
-	if s.player in [a.side,c.side]:
-		s.msg(c.title+("出击成功，围城解除" if win else "出击失利，残兵退城"))
+	elif not c.guard or not a.grain:a.ready=true
 
 func damage(s,c,a,won,deaths):
 	var pop=c.pop

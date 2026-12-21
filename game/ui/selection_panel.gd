@@ -14,11 +14,11 @@ func draw(h,city):
 		h.text(427,709,"%s  人口 %d  驻军 %d  城防 %d/%d"%[s.war.LABEL[s.war.tier(c)],c.pop,c.guard,c.wall,l.z.wall],15)
 		var attacker=s.war.current(s,c)
 		if attacker:
-			h.text(427,740,"遭围攻   %s  %d 兵   剩 %d 回合"%[attacker.names[0],attacker.men,s.war.remaining(attacker)],16,h.coral)
-			h.gauge(427,777,312,7,attacker.elapsed,attacker.need,h.coral)
-			h.text(780,694,"守城加成 +%d%%"%roundi(s.war.bonus(c)*100),17,h.gold)
-			h.text(780,732,"产出与补兵暂停",16,h.muted)
-			h.text(780,764,"出击自动结算，坚守结束回合",15)
+			h.text(427,740,"%s围城 %d 轮 · %d 兵"%[attacker.names[0],attacker.elapsed,attacker.men],16,h.coral)
+			h.text(427,769,s.war.supply(s,attacker,c),16,h.gold)
+			h.text(780,694,"城粮 %d · 每轮耗 %d"%[c.get("siege_food",0),s.war.consumption(s,c)],16,h.gold)
+			h.text(780,732,"守粮尽出城野战，攻粮尽攻城",15,h.muted)
+			h.text(780,764,"守城加成 +%d%% · 出击无加成"%roundi(s.war.bonus(c)*100),15)
 			return
 		h.text(427,740,"净金 %+d    净粮 %+d"%[l.gold,l.food],16,h.gold)
 		h.text(427,772,"驻将 %d    俘虏 %d    驻队 %d"%[c.pool.size(),c.captives.size(),s.my_units(city).size() if c.side==s.player else s.armies.values().filter(func(a):return a.p==city and s.stationed(a)).size()],15,h.muted)
@@ -64,12 +64,11 @@ func draw(h,city):
 		var c=s.cities[a.block]
 		var grain=s.economy.ration(a,s)
 		var left=s.war.remaining(a)
-		var danger=s.armies.values().any(func(b):return b.side==c.side and (b.get("objective",-1)==a.p or s.point(c.p).distance_to(b.pos)<50))
-		h.text(732,667,"%s  %s  城防 %d/%d   围城 %d/%d"%[c.title,s.war.LABEL[s.war.tier(c)],c.wall,s.economy.limits(c).wall,a.elapsed,a.need],16,h.gold)
-		h.gauge(732,696,325,6,a.elapsed,a.need,h.amber)
-		h.text(732,710,"强攻约 %d%%   准备完成约 %d%%（不计援军）"%[s.war.estimate(s,a,c,true),s.war.estimate(s,a,c,false)],15)
-		h.text(732,739,"每轮 %d 金  %d 粮   可维持 %d 轮"%[s.economy.wage(a.men,a.mix,180),grain,a.grain/maxi(1,grain)],15,h.coral if a.grain<=grain*left else h.white)
-		h.text(732,769,("附近有敌军   " if danger else "")+"剩 %d 轮   强攻战力 −%d%%"%[left,left*10],15,h.coral if danger else h.amber)
+		h.text(732,667,"%s · 围城 %d 轮 · 城防 %d"%[c.title,a.elapsed,c.wall],16,h.gold)
+		h.gauge(732,696,325,6,mini(a.elapsed,a.need),a.need,h.amber)
+		h.text(732,710,("再围 %d 轮可攻城"%left if left else "可攻城或继续围困")+" · 胜率约 %d%%"%s.war.estimate(s,a,c),15)
+		h.text(732,739,s.war.supply(s,a,c)+" · 耗粮 %d"%grain,15,h.coral if a.grain<=grain else h.white)
+		h.text(732,769,"攻粮尽攻城 · 守粮尽出城野战",15,h.amber)
 		return
 	var mix=s.corps.sync(a.duplicate(true))
 	var kinds=[]

@@ -28,7 +28,7 @@ func commands(h,city):
 		return [["出征","城令/出征",12,"" if ready else "须有健康驻将"],["调配","城令/调配",13,"" if squads else "先让己方部队入驻本城"],["驻军","城令/驻队",14],["武将","城令/驻将",8],["太守","城令/太守",15],["预备兵","城令/预备兵",16],["俘虏","城令/俘虏",17,"" if c.captives else "本城没有俘虏"],["造船","城令/造船",6,"" if c.type=="port" and s.destinations(city) else "仅有航线的港口可以造船"],detail,atlas,focus,cancel]
 	if a:
 		if a.has("block"):
-			return [["继续","继续围城",32],["强攻","强攻",3],["撤围","解围撤军",1],["补粮","补给",25],list,advice,front,peace,book,atlas,focus,cancel]
+			return [["继续","继续围城",32],["攻城","强攻",3,"还需围城 %d 回合"%s.war.remaining(a) if s.war.remaining(a)>0 else ""],["撤围","解围撤军",1],["补粮","补给",25],list,advice,front,peace,book,atlas,focus,cancel]
 		var transfer=g.selected.size()==1 and g.transfer.allowed(s,a.id)
 		var lock="" if g.selected.any(func(i):return i in s.armies and s.armies[i].port<0 and not s.armies[i].retreat) else "本队正在水上或撤退中"
 		return [["移动","指令/移动",0],["停止","停止",1,lock],["驻扎","驻扎",2,lock],["攻击","指令/攻击",3],["入城","入城",4,lock],["跟随","指令/跟随",5],["调配","调配/"+str(a.id),13] if transfer else ["补粮","补给",25],front,["武将","画像/"+a.names[0],8],list,focus,cancel]
@@ -57,8 +57,8 @@ func draw(h,city):
 			h.draw_rect(r,Color("080e17ab"))
 			h.explain(r,cmd[3])
 		elif key=="继续围城" or cmd[0]=="坚守":h.explain(r,"保持当前部署并结束本回合")
-		elif key=="强攻":h.explain(r,"每少准备一回合战力降低 10%。强攻获胜会造成更多人口损失")
-		elif key=="出城迎敌":h.explain(r,"城中首阵立即自动迎战，不享受城防。败退的残兵返回城内")
+		elif key=="强攻":h.explain(r,"主动发起攻城战。也可继续围困，攻粮耗尽会强制攻城")
+		elif key=="出城迎敌":h.explain(r,"出城野战，无城防加成。守粮耗尽时必须出击")
 		elif key.begins_with("指令/"):h.explain(r,"点击后左键选取目标，Esc 取消。也可直接右键下令")
 		elif key=="居中":h.explain(r,"将镜头移到当前对象")
 		elif key=="取消选择":h.explain(r,"收起城市信息或取消队伍选择")

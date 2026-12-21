@@ -109,7 +109,7 @@ func raw_ledger(s,c):
 		if base and base.p==c.p:
 			field+=wage(a.men,a.get("mix",[]),rate(s,a))
 			salary+=a.names.size()*int(scale.salary)
-	return {z=z,stage=stage,coin=coin,crop=crop,mouths=mouths,army=army+posted_food,posted_food=posted_food,pay=pay,salary=salary,field=field,gold=coin-pay-salary-field,food=crop-mouths-army-posted_food,pol=pol,bonus=bonus}
+	return {z=z,stage=stage,coin=coin,crop=crop,mouths=mouths,army=army+posted_food,posted_food=posted_food,pay=pay,salary=salary,field=field,gold=coin-pay-salary-field,food=0 if modern and stage else crop-mouths-army-posted_food,pol=pol,bonus=bonus}
 # Per-turn gross city output. Each row sets the rate on the excess only.
 # Rates are in tenths of a percent, including fractional food rates.
 const GOLD_BANDS=[[0,0],[2000,100],[5000,200],[10000,350],[20000,500],[30000,650]]
@@ -277,11 +277,12 @@ func close_books(s):
 	for side in balance:funds[side]=maxi(0,balance[side])
 	settle_payroll(s,balance)
 	for c in s.cities.values():
-		books[c.p].shortage=supplies[c.side]<0
+		books[c.p].shortage=supplies[c.side]<0 and not (modern and books[c.p].stage)
 		books[c.p].unpaid=balance[c.side]<0
 	return books
 
 func collect(s,c,l):
+	if modern:war.replenish(c,l)
 	var forecast=outlook(s,c,l)
 	c.pop+=forecast.growth
 	c.mix=corps.add(c.mix,forecast.additions)

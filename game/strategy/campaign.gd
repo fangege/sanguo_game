@@ -620,6 +620,7 @@ func grain_base(a):
 	if a.men==0:return 0
 	return maxi(1,economy.provisions(a.men,a.get("mix",[])))
 func supply_alarm(a):
+	if stationed(a) and war.current(self,cities[a.p]):return false
 	if a.men==0:return false
 	if a.get("empty_days",0)>0:return true
 	if stationed(a):
@@ -627,6 +628,7 @@ func supply_alarm(a):
 		return economy.grain[c.side]<=0
 	return a.grain<=economy.ration(a,self)*2 or (a.grain-economy.ration(a,self))*5<grain_base(a)
 func supply_hint(a):
+	if stationed(a) and war.current(self,cities[a.p]):return "驻城吃守粮 · 余 %d 粮"%cities[a.p].get("siege_food",0)
 	if a.men==0:return "仅武将调动，不消耗军粮。入城后可解散或补兵"
 	var base=grain_base(a)
 	var cost=economy.ration(a,self)
@@ -645,6 +647,9 @@ func feed_armies():
 			a.empty_days=0
 			continue
 		var inside=stationed(a)
+		if inside and war.current(self,cities[a.p]):
+			a.empty_days=0
+			continue
 		if not inside:
 			var carried=a.grain
 			a.grain=maxi(0,a.grain-economy.ration(a,self))
@@ -858,6 +863,7 @@ func contact(a,p,foe_id=-1,prepared=false):
 	else:stop(a)
 	if foe_id>=0:notify_attack(foe.side,p,a.id)
 func retreat():
+	if event.get("forced_assault",false) or event.get("sortie",false):return
 	encounter.cancel()
 	if event.get("kind")!="提示" or event.get("protect",false):return
 	var a=armies[event.id]

@@ -45,7 +45,8 @@ func build(s,trial=false):
 	else:
 		if e.get("kind")!="提示":return {}
 		defending=e.get("protect",false)
-		siege=e.p in s.cities and (e.f==-1 or defending)
+		if e.get("sortie",false):defending=not defending
+		siege=not e.get("sortie",false) and e.p in s.cities and (e.f==-1 or defending)
 		var core=s.muster.primary(s,e)
 		factions=[s.player,core[1].side]
 		arena=e.title+" · "+("守城" if siege and defending else "攻城" if siege else "渡口" if e.p in s.state.fords else "野战")

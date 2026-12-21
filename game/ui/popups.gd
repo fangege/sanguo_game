@@ -14,7 +14,7 @@ func meet(h):
 		h.text(724,140,"第 %d 回合   ·   %s 对 %s"%[e.day+1,e.sides[0],e.sides[1]],17,h.amber)
 		if e.has("plan"):h.text(1000,140,h.s.growth.PLANS[e.plan]+" 对 "+h.s.growth.PLANS[e.enemy_plan],16,h.white)
 	else:
-		h.window(("据点遇袭" if e.get("protect",false) else "两军相遇" if e.f>=0 else "兵临城下")+"    /    "+loc,112)
+		h.window(("守粮耗尽 · 野战" if e.get("starved",false) else "出城野战" if e.get("sortie",false) else "攻粮耗尽 · 攻城" if e.get("forced_assault",false) else "据点遇袭" if e.get("protect",false) else "两军相遇" if e.f>=0 else "兵临城下")+"    /    "+loc,112)
 		if e.has("plan"):
 			h.text(726,140,"我方 "+h.s.growth.PLANS[e.plan]+"   ·   敌方 "+h.s.growth.PLANS[e.enemy_plan],16,h.amber)
 			h.button(974,132,279,"战术  "+h.s.growth.RULE[e.plan]+"  ›","战术",h.jade,e.rank>0,42)
@@ -73,8 +73,9 @@ func meet(h):
 			h.button(282,561,98,"军阵回合","军阵回合",h.jade,e.own>0 and e.other>0,40)
 			h.button(178,605,202,"六角战场","六角战场",h.red,e.own>0 and e.other>0,38)
 		else:h.button(178,561,202,"军阵回合","军阵回合",h.jade,e.own>0 and e.other>0,40)
-		if not e.get("protect",false):h.button(178,648,202,"撤退")
-		elif site:
+		if e.get("sortie",false):return
+		if not e.get("protect",false) and not e.get("forced_assault",false):h.button(178,648,202,"撤退")
+		elif site and e.get("protect",false):
 			h.button(178,648,202,"突围","突围",h.pale,true,36)
 			h.explain(Rect2(178,648,202,36),"弃城撤军，点击查看成功率、预计损失与撤往据点。")
 

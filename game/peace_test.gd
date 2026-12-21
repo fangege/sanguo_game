@@ -126,6 +126,7 @@ func check(g):
 			assert(not s.event and s.peace.restriction(s,"shu",-100))
 			s.run(.002,"ai")
 			assert(unit.get("block",-1)==dest and not s.event)
+			unit.elapsed=unit.need
 			s.war.launch(s,unit)
 			assert(s.event.get("protect",false))
 			s.event={}
