@@ -28,6 +28,7 @@ static func ranks(kind):
 			for row in [-1.,1.]:
 				for col in [-1.,0.,1.]:
 					out.append(Vector3(col*1.52,0,row*1.26-.22*absf(col)))
+		6:return [Vector3(-1.37,0,-.72),Vector3(1.37,0,.62)]
 	return out
 
 # Merge the extra pieces into the shared articulated meshes, not extra nodes per soldier.

@@ -245,6 +245,15 @@ func settings(h):
 			h.button(453+166*i,484,156,("◆ " if chosen else "")+themes.PACKS[id].title,"战场主题/"+id,h.jade if chosen else h.pale)
 			i+=1
 		h.text(803,494,"战斗中按 F8 可随时对比",16,h.amber)
+		# The preview follows battle preferences only, never the world palette.
+		var rect=Rect2(763,211,378,126)
+		var preview=themes.preview()
+		if preview:
+			h.draw_texture_rect_region(preview[0],rect,preview[1])
+			h.draw_rect(rect,h.brass,false,2.)
+			h.draw_rect(rect.grow(-4.),Color("fff1c69a"),false,1.)
+			h.draw_rect(Rect2(771,297,188,32),Color("112a2de6"))
+			h.center(865,301,"六角战场 · "+themes.PACKS[themes.current].title,17,h.gold)
 	h.center(720,552,"偏好保存在本机，地图、菜单、六角战场可独立设置" if not themes or themes.saved else "偏好写入失败，本次运行仍可使用",16,h.muted)
 	h.button(622,608,196,"返回地图","关闭")
 

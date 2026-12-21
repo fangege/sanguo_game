@@ -154,12 +154,14 @@ func encampment(t,side):
 		q.quad(Vector3(0,4.28,0),Vector3(1.9,4.04,.23),Vector3(1.55,3.76,.07),Vector3(0,3.59,0),dye)
 	q.add(t.roots)
 
+func rock_shader():return preload("res://game/hex/themes/cliffs.gdshader")
+
 func paint(t,ground):
 	rng.seed=7813
 	for kind in 4:trees.append(canopy(kind))
 	hill=ridge()
 	var slate=ShaderMaterial.new()
-	slate.shader=preload("res://game/hex/themes/cliffs.gdshader")
+	slate.shader=rock_shader()
 	slate.set_shader_parameter("erosion",t.noise)
 	hill.surface_set_material(0,slate)
 	hamlet=Craft.new().make_piece(11,false)

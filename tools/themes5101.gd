@@ -16,9 +16,9 @@ func check_hits(ui):
 		ui.pointer=ui.point(p)
 		assert(ui.pick()==p,str(p)+" "+str(ui.pointer))
 
-func check_legions(ui,jade):
+func check_legions(ui):
 	var stage=ui.scene.stage
-	var counts=[12,16,16,14,6,6,2] if jade else [9,9,9,9,3,3,2]
+	var counts=[12,16,16,14,6,6,2]
 	for side in 2:
 		for k in 7:
 			var rank=stage.bodies[side*7+k][1]
@@ -31,26 +31,25 @@ func check_legions(ui,jade):
 				for piece in [soldier[0],soldier[2]]:
 					assert(piece.mesh.get_surface_count()==1)
 					assert(piece.mesh.get_aabb().size.length()>0.)
-			if jade and k in [4,5]:
+			if k in [4,5]:
 				var depths={}
 				for spot in slots:depths[roundi(spot.z)]=depths.get(roundi(spot.z),0)+1
 				assert(depths.size()==(3 if k==4 else 2))
-	if jade:
-		var skin=ui.style
-		for key in ["brocade","pasture"]:
-			var tex=skin.artwork(key)
-			assert(tex!=null and tex.get_width()>1024)
-		var bridge=stage.terrain.bridge()
-		var spans=[]
-		for row in [1,4,7]:
-			var shape=skin.crossing(bridge,row)
-			assert(shape.get_surface_count()==1 and shape not in spans)
-			spans.append(shape)
-		var a=ui.b.at(4,4)
-		for i in 6:
-			var v=ui.shape(a,47.95)
-			var w=ui.shape(a+skin.ACROSS[i],47.95)
-			assert(v[i].distance_to(w[(i+4)%6])<.4)
+	var skin=ui.style
+	for key in ["brocade","pasture","scroll"]:
+		var tex=preload("res://game/hex/themes/jade.gd").artwork(key)
+		assert(tex!=null and tex.get_width()>1024)
+	var bridge=stage.terrain.bridge()
+	var spans=[]
+	for row in [1,4,7]:
+		var shape=skin.crossing(bridge,row)
+		assert(shape.get_surface_count()==1 and shape not in spans)
+		spans.append(shape)
+	var a=ui.b.at(4,4)
+	for i in 6:
+		var v=ui.shape(a,47.95)
+		var w=ui.shape(a+skin.ACROSS[i],47.95)
+		assert(v[i].distance_to(w[(i+4)%6])<.4)
 	print("PASS ",ui.themes.current," rank shapes, mesh data, and visuals")
 
 func check_panels(g,ui):
@@ -61,18 +60,21 @@ func check_panels(g,ui):
 		for j in i:assert(not rect.intersects(buttons[j][0]))
 		for p in ui.b.land:assert(not rect.has_point(ui.point(p)))
 	var stage=ui.scene.stage
-	var jade=ui.themes.current=="jade"
-	check_legions(ui,jade)
+	var painted=ui.themes.current=="ink"
+	assert(stage.has_node("InkWash")==painted)
+	assert((ui.style.wash_shader!=null)==painted)
+	if painted:
+		assert(stage.get_node("InkWash").mouse_filter==Control.MOUSE_FILTER_IGNORE)
+		assert(stage.get_node("InkWash").size==Vector2(ui.view.size))
+	check_legions(ui)
 	var batches=0
 	var trees=0
 	for node in stage.get_children():
 		if node is MultiMeshInstance3D and node!=stage.sparks:
 			batches+=1
 			trees+=node.multimesh.instance_count
-	if jade:
-		assert(batches>0 and trees>batches and stage.flags.size()==14)
-		print("PASS terrain batches=",batches," instances=",trees)
-	else:assert(batches==0 and stage.flags.size()==8)
+	assert(batches>0 and trees>batches and stage.flags.size()==14)
+	print("PASS terrain batches=",batches," instances=",trees)
 	for y in 9:
 		var v=stage.terrain.flat(ui.b.at(6,y))
 		assert(absf(stage.terrain.water_center(v.y)-v.x)<.001)
@@ -86,11 +88,18 @@ func check_panels(g,ui):
 func run():
 	if FileAccess.file_exists(PREF):DirAccess.remove_absolute(PREF)
 	var themes=Catalog.new(PREF)
-	assert(themes.current=="classic")
+	assert(themes.current=="jade" and themes.PACKS.keys()==["jade","ink"])
+	assert(not ResourceLoader.exists("res://game/hex/themes/classic.gd"))
 	var cfg=ConfigFile.new()
-	cfg.set_value("battle","theme","old_skin")
-	cfg.save(PREF)
-	assert(Catalog.new(PREF).current=="classic")
+	for value in ["classic","old_skin",17,"jade","ink"]:
+		cfg.set_value("battle","theme",value)
+		assert(cfg.save(PREF)==OK)
+		assert(Catalog.new(PREF).current==("ink" if value is String and value=="ink" else "jade"))
+	themes.choose("classic")
+	assert(themes.current=="jade" and Catalog.new(PREF).current=="jade")
+	var jade_pic=themes.preview()
+	assert(jade_pic.size()==2 and jade_pic[1].size.aspect()==3.)
+	print("PASS fresh install, classic migration, missing and invalid themes")
 	var g=load("res://game/main.gd").new()
 	root.add_child(g)
 	g.set_process(false)
@@ -99,6 +108,10 @@ func run():
 	var strategy=g.styles.current
 	var skin=g.hud.menu.art.choice
 	g.action("菜单设置")
+	await redraw(g)
+	controls.hit_button(g,"战场主题/ink")
+	assert(themes.current=="ink" and Catalog.new(PREF).current=="ink")
+	assert(themes.preview()[0]!=jade_pic[0])
 	await redraw(g)
 	controls.hit_button(g,"战场主题/jade")
 	assert(themes.current=="jade" and Catalog.new(PREF).current=="jade")
@@ -120,12 +133,16 @@ func run():
 	assert(ui.selected==4)
 	var reach=ui.area.duplicate()
 	var path=ui.paths.duplicate()
+	await redraw(g)
+	var buttons=g.hud.buttons.duplicate(true)
 	controls.hit_button(g,"战场换肤")
-	assert(ui.b==b and ui.selected==4 and ui.style.region.size.x==1140)
+	assert(ui.b==b and ui.selected==4 and ui.style.region.size.x==1440 and themes.current=="ink")
 	assert(ui.area==reach and ui.paths==path)
 	await redraw(g)
 	check_panels(g,ui)
 	check_hits(ui)
+	assert(buttons==g.hud.buttons)
+	print("PASS identical controls on selected cavalry")
 	var dest=b.at(4,1)
 	assert(dest in reach)
 	var mp=unit.mp
@@ -190,7 +207,7 @@ func run():
 	print("PASS plain, hills, mountain, marsh projections and movement costs")
 	for i in 4:
 		var runs=[]
-		for id in ["classic","jade"]:
+		for id in ["jade","ink"]:
 			themes.choose(id)
 			seed(5101+i)
 			ui.start(ui.samples[i].duplicate(true),Vector2.ZERO)

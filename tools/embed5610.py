@@ -34,7 +34,11 @@ assert runner[-4:] == b"GDPC"
 assert runner[base:base+24] == pck[:24], "PCK engine/format mismatch"
 old_index = index(runner, base)
 new_index = index(pck, 0)
-assert set(old_index) <= set(new_index), "Missing previous resources"
+missing = old_index.keys() - new_index.keys()
+if missing:
+    from repack5911 import CLASSIC, entries
+    assert hashlib.sha256(runner).hexdigest() == "87bacd96f3af63811dc7cba32f1a675a46537d2c9c5608e844186c62fdb1f570"
+    assert missing == CLASSIC and b"M5.10.4" in entries(pck)["project.binary"], missing
 out = bytearray(runner[:base])+pck
 out += bytes(-(len(out)+12)%8)
 out += st.pack("<Q4s", len(out)-base, b"GDPC")

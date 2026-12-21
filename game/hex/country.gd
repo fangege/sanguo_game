@@ -1,6 +1,5 @@
 extends RefCounted
 const Form=preload("res://game/sculpt.gd")
-const Trees=preload("res://game/themes/jade/craft.gd")
 const Town=preload("res://game/citadel.gd")
 const PITCH=.72
 const ORIGIN=Vector2(570,413)
@@ -16,9 +15,7 @@ var layout={}
 var groves=[]
 var noise
 var river
-var rng=RandomNumberGenerator.new()
 var roots
-var meshes={}
 
 static func flat(p):
 	return Vector2((p.x+p.y*.5)*8.3-51.1,(p.y-4)*10.)
@@ -118,17 +115,6 @@ func bridge():
 		for y in [-.13,.53,.97]:q.block(Vector3(0,y,z),Vector3(8.65,.105,.112),"784328")
 	return q.mesh()
 
-func cluster(p):
-	for j in 17:
-		var angle=j*2.4
-		var d=sqrt(j)*.87
-		var v=p+Vector2.from_angle(angle)*d
-		if waterway and absf(v.x-bank(v.y))<3.48:continue
-		var kind=4 if j%4==0 else (2 if j==7 else j%2)
-		if not meshes.has(kind):meshes[kind]=Trees.new().make_piece(kind,false)
-		var size=(1.34-.115*d)*rng.randf_range(.8,1.13)
-		add_mesh(meshes[kind],Vector3(v.x,level(v.x,v.y),v.y),size,angle)
-
 func tile_at(q):
 	var y=clampi(roundi(q.y/10.+4.),0,8)
 	var x=clampi(roundi((q.x+51.1)/8.3-(y%2)*.5),0,12)
@@ -146,7 +132,6 @@ func build(parent,b):
 			mask.set_pixel(x,y,Color(float(t=="丘陵"),float(t in ["山地","山峰"]),float(t=="沼泽")))
 	mask.generate_mipmaps()
 	land_map=ImageTexture.create_from_image(mask)
-	rng.seed=739
 	var f=FastNoiseLite.new()
 	f.frequency=.056
 	f.fractal_octaves=5
@@ -165,34 +150,7 @@ func build(parent,b):
 			"树林":groves.append(v)
 			"桥梁":add_mesh(style.crossing(span,p.y),Vector3(v.x,0,v.y))
 	ground()
-	if style.decorate(self,b.spec.get("ground",0)):return
-	crags()
-	if b.spec.get("ground",0)==0:farmland()
-	for v in groves:cluster(v)
-	for v in [Vector2(-54,46),Vector2(44,47),Vector2(53,-46),Vector2(-42,-47)]:cluster(v)
-	var q=Form.new()
-	for i in 4700:
-		var x=rng.randf_range(-58,58)
-		var z=rng.randf_range(-49,49)
-		var d=absf(x-bank(z)) if waterway else 999.
-		if absf(fposmod(z+15.,30.)-15.)<1.9:continue
-		var h=level(x,z)
-		if d<2.66:continue
-		q.frame.origin=Vector3(x,h-.04,z)
-		if tile_at(Vector2(x,z))=="沼泽":
-			for j in 3:q.bar(Vector3(j*.12,0,0),Vector3(j*.12+.09,.45+.2*sin(i+j),.06),.027,"6e7540",.014,4)
-		elif d<3.9 or h>2.:
-			var r=rng.randf_range(.08,.38)
-			q.loft([[-.21,r,r],[r*.64,r*.8,r*.64],[r,.05,.1]],"928367" if i%2 else "726c62",5)
-		elif i%4==0:
-			q.bar(Vector3.ZERO,Vector3(.07,.24,0),.056,"7d9036",.018,3)
-			q.block(Vector3(.07,.24,0),Vector3(.108,.052,.11),"f4d15d" if i%3 else "eee8dc")
-		else:
-			for j in 3:
-				var v=Vector3(.07*j,0,0)
-				var tip=v+Vector3((j-1)*.12,.15+.17*absf(sin(i+j)),.05)
-				q.quad(v,v+Vector3.RIGHT*.072,tip,tip,"98a743" if i%2 else "728539")
-	q.add(roots)
+	style.decorate(self,b.spec.get("ground",0))
 
 func fort(city):
 	if city:return Town.new().make("city",4,0,true)
@@ -225,25 +183,6 @@ func flag(side):
 		for pair in [[0.,.09],[.09,1.21],[1.21,1.3]]:
 			q.quad(l-Vector3.UP*pair[0],r-Vector3.UP*pair[0],r-Vector3.UP*pair[1],l-Vector3.UP*pair[1],style.flags[side] if pair[0]==.09 else "edb654")
 	return q.mesh()
-
-func crags():
-	if not peaks.any(func(v):return v.y>=4.5):return
-	var q=Form.new()
-	for v in peaks:
-		if v.y<4.5:continue
-		for i in 12:
-			var a=i*2.4
-			var x=v.x+cos(a)*sqrt(i)*.83
-			var z=v.z+sin(a)*sqrt(i)*1.01
-			var y=level(x,z)
-			var r=rng.randf_range(.85,1.58)
-			var h=rng.randf_range(1.16,2.52)
-			q.frame=Transform3D(Basis(Vector3.UP,a),Vector3(x,y-.22,z))
-			q.loft([[-3.4,r*1.21,r*1.13],[.16,r,r*.79],[h*.6,r*.73,r*.56,.13,.26],[h,.19,.23,.26,.43]],["625c55","807771","9e9181","77716a"][i%4],6)
-	var ridge=q.add(roots,"hex_crags",preload("res://game/themes/jade/ridge.gdshader"))
-	var mat=ridge.mesh.surface_get_material(0).duplicate()
-	mat.set_shader_parameter("details",noise)
-	ridge.material_override=mat
 
 func farmland(with_camps=false):
 	var q=Form.new()

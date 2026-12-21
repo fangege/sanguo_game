@@ -95,15 +95,6 @@ func uniform_kit(role,side,branch):
 	uniforms[key]=parts
 	return parts
 
-func default_slots(kind,horse):
-	if horse:return [Vector3.ZERO,Vector3(-1.61,0,-.7),Vector3(1.61,0,-.7)]
-	if kind==6:return [Vector3(-1.37,0,-.72),Vector3(1.37,0,.62)]
-	var slots=[Vector3.ZERO]
-	for z in [0,-1,1]:
-		for x in [-1,0,1]:
-			if x!=0 or z!=0:slots.append(Vector3(x*1.16,0,z*1.19))
-	return slots
-
 func soldier(root,parts,slot,horse):
 	var pivot=Node3D.new()
 	root.add_child(pivot)
@@ -166,7 +157,7 @@ func halo_instance(mesh,color):
 	return node
 
 func setup(board,pack=null):
-	style=pack if pack else preload("res://game/hex/themes/classic.gd").new()
+	style=pack if pack else preload("res://game/hex/themes/jade.gd").new()
 	region=style.region
 	screen_center=region.get_center()
 	terrain.style=style
@@ -194,6 +185,15 @@ func setup(board,pack=null):
 	sun.shadow_enabled=true
 	sun.shadow_normal_bias=.21
 	sun.directional_shadow_max_distance=218.
+	# Keep the wash inside this stage. HUD, hit testing and other themes stay untouched.
+	if style.wash_shader:
+		var wash=ColorRect.new()
+		wash.name="InkWash"
+		wash.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		wash.size=region.size*1.5
+		wash.material=ShaderMaterial.new()
+		wash.material.shader=style.wash_shader
+		add_child(wash)
 	terrain.build(self,b)
 	var banners=[terrain.flag(0),terrain.flag(1)]
 	var rubble=terrain.debris()
@@ -237,7 +237,6 @@ func setup(board,pack=null):
 			arm.position=Vector3(0,2.26,.09)
 			engines[u.id]=arm
 		var slots=style.ranks(u.k)
-		if not slots:slots=default_slots(u.k,horse)
 		var members=[]
 		var parts=uniform_kit(2 if horse else 1 if u.k==3 else 0,u.s,0 if u.k==6 else u.k)
 		for slot in slots:

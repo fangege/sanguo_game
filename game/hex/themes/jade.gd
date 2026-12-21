@@ -1,22 +1,24 @@
-extends "res://game/hex/themes/classic.gd"
+extends RefCounted
 
 const GOLD=Color("dbb978")
 const LIGHT=Color("fff1c6")
-const NAVY=Color("0b202cf9")
+var backing=Color("0b202cf9")
 const BLUE=Color("184877")
 const RED=Color("812e2e")
 const SHADOW=Color("07182bc9")
-const SIDE=[BLUE,RED]
+var side_ink=[BLUE,RED]
 const BRIGHT=[Color("9de9ff"),Color("ffc4ab")]
 const TILES=["民","盾","枪","弓","轻","重","投","将","城"]
 
 const Legion=preload("res://game/hex/themes/legion.gd")
 static var textures={}
 
-func artwork(key):
+static func artwork(key):
 	if not textures.has(key):
 		var pic=Image.new()
-		var data=FileAccess.get_file_as_bytes("res://game/hex/"+key+".bin")
+		var path="res://game/hex/"+key+".bin"
+		if not FileAccess.file_exists(path):return null
+		var data=FileAccess.get_file_as_bytes(path)
 		if pic.load_webp_from_buffer(data)!=OK:return null
 		pic.generate_mipmaps()
 		textures[key]=ImageTexture.create_from_image(pic)
@@ -26,27 +28,30 @@ func ranks(kind):return Legion.ranks(kind)
 func equip(parts,kind,side):Legion.equip(parts,kind,dyes[side])
 func ground_detail(mat):mat.set_shader_parameter("pasture",artwork("pasture"))
 
-func _init():
-	detailed_riders=true
-	rider_scale=1.42
-	figure_scale=[.86,.83,.82,.84,.77,.79,1.]
-	region=Rect2(0,0,1440,810)
-	soil=preload("res://game/hex/themes/meadow.gdshader")
-	stream=preload("res://game/hex/themes/azure.gdshader")
-	sky=Color("becfef")
-	ambient=.55
-	sun_power=.84
-	sun=Color("ffe4be")
-	dyes=["245faf","ba3026"]
-	flags=["203e82","a11c1c"]
-	unit_scale=1.08
-	standard_scale=.83
-	standard_types=[0,1,2,3,4,5,6]
-	crop_colors=["848540","a87a35","607541"]
-	grid_tint=Color("fff2ce33")
-	move_fill=Color("107c9539")
-	move_line=Color("a9f4ded7")
-	target_line=Color("ff812e")
+# Both renderers use the same board, camera and order controls.
+var detailed_riders=true
+var rider_scale=1.42
+var figure_scale=[.86,.83,.82,.84,.77,.79,1.]
+var region=Rect2(0,0,1440,810)
+var soil=preload("res://game/hex/themes/meadow.gdshader")
+var stream=preload("res://game/hex/themes/azure.gdshader")
+var sky=Color("becfef")
+var ambient=.55
+var sun_power=.84
+var sun=Color("ffe4be")
+var dyes=["245faf","ba3026"]
+var flags=["203e82","a11c1c"]
+var unit_scale=1.08
+var standard_scale=.83
+var standard_types=[0,1,2,3,4,5,6]
+var crop_colors=["848540","a87a35","607541"]
+var grid_tint=Color("fff2ce33")
+var move_fill=Color("107c9539")
+var move_line=Color("a9f4ded7")
+var target_line=Color("ff812e")
+var wash_shader:Shader
+var turn_color=Color("144c53")
+var turn_hover=Color("297a75")
 
 # Banks vary between hex rows. Keep all bridge and ford centers fixed.
 func channel_offset(z):
@@ -61,7 +66,6 @@ func crossing(standard,row):
 
 func decorate(t,ground):
 	preload("res://game/hex/themes/landscape.gd").new().paint(t,ground)
-	return true
 
 func blocks(p):
 	return p.y<66 or p.y>=735 or (p.x<125 and p.y<376) or (p.x>1300 and p.y>680)
@@ -168,7 +172,7 @@ func silk(h,r,row,tint=Color.WHITE):
 	h.draw_texture_rect_region(sheet,r,rect,tint)
 
 func strip(h,r):
-	band(h,r,NAVY)
+	band(h,r,backing)
 	silk(h,r,0 if r.position.y>500 else 1,Color(1.28,1.29,1.31,.98))
 	fillet(h,r.position,Vector2(r.end.x,r.position.y))
 	fillet(h,Vector2(r.position.x,r.end.y),r.end)
@@ -179,7 +183,7 @@ func divider(h,x,y,span):
 	jewel(h,Vector2(x,y),2.7)
 
 func tag(h,scene,u,c,nums,selected,alive):
-	var fill=SIDE[u.s] if alive else SIDE[u.s].darkened(.47)
+	var fill=side_ink[u.s] if alive else side_ink[u.s].darkened(.47)
 	var buff=u.k<7 and scene.stage.aura_fx[u.id].visible
 	var rim=LIGHT if selected==u.id else Color("d9be82") if alive else Color("8c8f89")
 	if buff:rim=GOLD if scene.stage.command_fx[u.id].visible else Color("7ffaff")
@@ -214,7 +218,7 @@ func button(h,r,title,key,enabled=true,lit=false):
 	if r.position.y>700:
 		var p=Vector2(r.position.x+20,c.y)
 		var ink=GOLD if enabled else Color("828782")
-		coin(h,p,14,BLUE if enabled else NAVY,ink)
+		coin(h,p,14,BLUE if enabled else backing,ink)
 		match key:
 			"下一队":
 				for i in 2:
@@ -233,13 +237,13 @@ func general(h,b,i):
 	var s=b.army.attacker if i==0 else 1-b.army.attacker
 	var names=b.spec.names[s]
 	var name=names[0] if names else ""
-	var tint=SIDE[s]
+	var tint=side_ink[s]
 	var x=0 if not i else 1136
 	var c=Vector2(46 if not i else 1394,36)
 	band(h,Rect2(x,0,304,57),tint.darkened(.12))
 	silk(h,Rect2(x,0,304,57),3 if s else 1,Color(1.36,1.28,1.17,.63))
 	fillet(h,Vector2(x,57),Vector2(x+304,57))
-	coin(h,c,35,NAVY,GOLD)
+	coin(h,c,35,backing,GOLD)
 	face(h,name,c,28,tint)
 	var left=x+90 if not i else x+17
 	h.text(left,8,name,20,LIGHT,82)
@@ -272,7 +276,7 @@ func panel(h,ui,state):
 	button(h,Rect2(991,2,68,46),"%d 倍"%ui.pace,"倍速")
 	divider(h,1060,25,13)
 	button(h,Rect2(1061,2,71,46),"接管" if ui.auto_play else "托管","托管",true,ui.auto_play)
-	plaque(h,Rect2(-17,103,123,270 if ui.trial else 101 if state.retreat else 53),NAVY,Color("b89962"),12.)
+	plaque(h,Rect2(-17,103,123,270 if ui.trial else 101 if state.retreat else 53),backing,Color("b89962"),12.)
 	silk(h,Rect2(0,106,99,43),2,Color(1.4,1.48,1.6,.84))
 	button(h,Rect2(2,109,99,38),"格线 开 G" if ui.grid else "格线 关 G","网格")
 	if ui.trial:
@@ -290,10 +294,10 @@ func panel(h,ui,state):
 	if u:
 		var cid=b.companion(u) if u.k<7 else -1
 		var leader=b.units[cid].title if cid>=0 else ""
-		if u.k==7 or leader:face(h,u.title if u.k==7 else leader,Vector2(53,770),28,SIDE[u.s])
+		if u.k==7 or leader:face(h,u.title if u.k==7 else leader,Vector2(53,770),28,side_ink[u.s])
 		elif u.k<7:
-			coin(h,Vector2(53,771),32,NAVY,GOLD)
-			coin(h,Vector2(53,771),28,SIDE[u.s].darkened(.47),Color("987645"))
+			coin(h,Vector2(53,771),32,backing,GOLD)
+			coin(h,Vector2(53,771),28,side_ink[u.s].darkened(.47),Color("987645"))
 			ui.scene.sprite(h,u.k,u.s,0,Vector2(53,771),.86)
 		else:h.center(53,756,"城",21,GOLD)
 		var title=(leader+" · " if leader else "")+u.title
@@ -322,7 +326,7 @@ func panel(h,ui,state):
 		var pos=ui.point(state.hover)
 		var y=pos.y-120 if pos.y>203 else pos.y+55
 		var x=clampf(pos.x,160,1280)
-		plaque(h,Rect2(x-128,y,256,56),NAVY)
+		plaque(h,Rect2(x-128,y,256,56),backing)
 		h.center(x,y+3,label,15,LIGHT)
 		h.center(x,y+26,hint,18,GOLD)
 	if not label:label=("破墙后近战占城" if b.spec.siege else "击溃对方主力")+"  ·  到期攻方败"
@@ -336,11 +340,11 @@ func panel(h,ui,state):
 	var r=Rect2(1307,686,116,116)
 	var enabled=state.ready
 	if enabled:h.buttons.append([r,"结束"])
-	coin(h,center,59,NAVY,GOLD)
+	coin(h,center,59,backing,GOLD)
 	for i in 40:
 		var ray=Vector2.from_angle(i*TAU/40.)
 		h.draw_line(center+ray*52.,center+ray*(58. if i%5==0 else 55.),GOLD,1.,true)
-	coin(h,center,50,Color("297a75") if enabled and r.has_point(h.g.mouse) else Color("144c53") if enabled else NAVY,GOLD)
+	coin(h,center,50,turn_hover if enabled and r.has_point(h.g.mouse) else turn_color if enabled else backing,GOLD)
 	h.draw_arc(center,46,0,TAU,64,GOLD,1.,true)
 	for i in 4:jewel(h,center+Vector2.from_angle(i*PI*.5)*53.,4.1)
 	for i in 12:
