@@ -1,4 +1,4 @@
-"""Keep the previous Windows build's imported art intact (M5.9.11 through M5.10.1).
+"""Keep the previous Windows build's imported art intact (M5.9.11 through M5.10.2).
 python tools/repack5911.py old.exe exported.pck release.pck
 Then run tools/embed5610.py old.exe release.pck new.exe.
 """
@@ -16,6 +16,8 @@ RELEASES = {
     "67af365f6093fddffec31c6185c193f2f74f75eeadb08705cecba00fbb23f1ff": (
         b"M5.10.1", ("control/battles", "hex/country", "hex/scene", "hex/stage", "hex/ui", "ui/menu",
                      "hex/themes/catalog", "hex/themes/classic", "hex/themes/jade", "hex/themes/landscape")),
+    "499d97eb813cb6340e59171b5a0286bbf8f8d3249c83105225e6f32c870b1f4c": (
+        b"M5.10.2", ("hex/country", "hex/stage", "hex/themes/classic", "hex/themes/jade", "hex/themes/landscape")),
 }
 
 
@@ -52,6 +54,7 @@ def build(source, exported, dest):
     assert {k for k in new if k.endswith(".gdc") and new[k] != old.get(k)} == updates - {"project.binary"}
     if version == b"M5.10.1":
         updates.update("game/" + path + ".gd.remap" for path in paths if path.startswith("hex/themes/"))
+    if version in (b"M5.10.1", b"M5.10.2"):
         updates.update({"game/hex/themes/azure.gdshader", "game/hex/themes/meadow.gdshader"})
     files = {**old, **{key: new[key] for key in updates}}
     assert version in new["project.binary"]

@@ -1,10 +1,10 @@
 extends "res://game/hex/themes/classic.gd"
 
-const GOLD=Color("f1c366")
+const GOLD=Color("dbb978")
 const LIGHT=Color("fff1c6")
-const NAVY=Color("0d2747f5")
-const BLUE=Color("194879")
-const RED=Color("852934")
+const NAVY=Color("0b202cf9")
+const BLUE=Color("184877")
+const RED=Color("812e2e")
 const SHADOW=Color("07182bc9")
 const SIDE=[BLUE,RED]
 const BRIGHT=[Color("9de9ff"),Color("ffc4ab")]
@@ -14,24 +14,34 @@ func _init():
 	region=Rect2(0,0,1440,810)
 	soil=preload("res://game/hex/themes/meadow.gdshader")
 	stream=preload("res://game/hex/themes/azure.gdshader")
-	sky=Color("cfe4ff")
-	ambient=.49
-	sun_power=.97
-	sun=Color("fff0ce")
+	sky=Color("becfef")
+	ambient=.55
+	sun_power=.84
+	sun=Color("ffe4be")
 	dyes=["155ad1","dc2924"]
 	flags=["184dba","bf2017"]
-	unit_scale=1.08
-	grid_tint=Color("fff6c635")
-	move_fill=Color("21d8cd54")
-	move_line=Color("a6f8e7")
+	unit_scale=1.17
+	standard_scale=.93
+	standard_types=[0,1,2,3,4,5,6]
+	crop_colors=["848540","a87a35","607541"]
+	grid_tint=Color("fff2ce40")
+	move_fill=Color("52baaf38")
+	move_line=Color("8ddad6c5")
 	target_line=Color("ff812e")
+
+# Banks vary between hex rows. Keep all bridge and ford centers fixed.
+func channel_offset(z):
+	return sin(z*PI*.1)*(.77*cos(z*.142)+.22*sin(z*.83))
+
+func channel_scale(z):
+	return 3.22/(3.22+.36*sin(z*.271)+.17*cos(z*.737))
 
 func decorate(t,ground):
 	preload("res://game/hex/themes/landscape.gd").new().paint(t,ground)
 	return true
 
 func blocks(p):
-	return p.y<66 or p.y>=736 or (p.x<125 and p.y<376) or (p.x>1300 and p.y>680)
+	return p.y<66 or p.y>=735 or (p.x<125 and p.y<376) or (p.x>1300 and p.y>680)
 
 func path_segment(h,a,z):
 	var d=(z-a).normalized()
@@ -64,7 +74,7 @@ func coin(h,p,r,tint,rim):
 func face(h,name,c,r,tint):
 	coin(h,c,r+3,tint,GOLD)
 	if not h.portraits.has(name):
-		h.center(c.x,c.y-r*.53,name.left(1),int(r*.85),LIGHT)
+		h.center(c.x,c.y-r*.72,name.left(1),maxi(14,int(r*.88)),LIGHT)
 		return
 	var entry=h.portraits[name]
 	var sheet=h.sheets[int(entry[0])]
@@ -81,70 +91,132 @@ func face(h,name,c,r,tint):
 	h.draw_colored_polygon(pos,Color.WHITE,uv,sheet)
 	h.draw_arc(c,r,0,TAU,48,LIGHT,1.,true)
 
+# Brushed edge and a single light source shared by the frame and command tabs.
+func band(h,r,tint):
+	var a=r.position
+	var z=r.end
+	var hi=tint.lightened(.08)
+	h.draw_polygon(PackedVector2Array([a,Vector2(z.x,a.y),z,Vector2(a.x,z.y)]),PackedColorArray([hi,hi,tint.darkened(.22),tint.darkened(.22)]))
+
+func fillet(h,a,z):
+	h.draw_line(a+Vector2.DOWN*2,z+Vector2.DOWN*2,SHADOW,2.)
+	h.draw_line(a,z,Color("9b7139"),3.)
+	h.draw_line(a-Vector2.DOWN*.55,z-Vector2.DOWN*.55,Color("eed49a"),1.,true)
+
+func jewel(h,c,r):
+	h.draw_colored_polygon(PackedVector2Array([c+Vector2.UP*r,c+Vector2.RIGHT*r,c+Vector2.DOWN*r,c+Vector2.LEFT*r]),GOLD)
+	h.draw_colored_polygon(PackedVector2Array([c+Vector2.UP*r,c+Vector2.RIGHT*r,c+Vector2.LEFT*r]),LIGHT)
+
+func strip(h,r):
+	band(h,r,NAVY)
+	fillet(h,r.position,Vector2(r.end.x,r.position.y))
+	fillet(h,Vector2(r.position.x,r.end.y),r.end)
+	h.draw_rect(r.grow(-5),Color("d1b0703f"),false,1.)
+
+func divider(h,x,y,span):
+	h.draw_line(Vector2(x,y-span),Vector2(x,y+span),Color("c2aa744c"),1.)
+	jewel(h,Vector2(x,y),2.7)
+
 func tag(h,scene,u,c,nums,selected,alive):
-	var mid=c+Vector2(0,-30 if scene.stage.zoom==1. else -40)
-	var fill=SIDE[u.s] if alive else SIDE[u.s].darkened(.48)
+	var fill=SIDE[u.s] if alive else SIDE[u.s].darkened(.47)
 	var buff=u.k<7 and scene.stage.aura_fx[u.id].visible
-	var rim=LIGHT if selected==u.id else GOLD if alive else Color("9c9681")
+	var rim=LIGHT if selected==u.id else Color("d9be82") if alive else Color("8c8f89")
 	if buff:rim=GOLD if scene.stage.command_fx[u.id].visible else Color("7ffaff")
+	var zoom=scene.stage.zoom
+	var mid=c+Vector2(0,26 if zoom==1. else 32)
 	if u.k==7:
-		plaque(h,Rect2(mid.x-32,mid.y-11,64,22),fill,rim,6.)
-		h.center(mid.x,mid.y-10,u.title,14,LIGHT)
+		plaque(h,Rect2(mid.x-31,mid.y-10,62,21),fill,rim,8.)
+		h.center(mid.x,mid.y-11,u.title,15,LIGHT)
+		var offset=28 if zoom==1. else 39
+		if u.s==scene.board.army.attacker:offset=-offset
+		face(h,u.title,c+Vector2(offset,-12),12,fill)
 		return
-	var width=48 if nums[u.id]<10000 else 54
-	plaque(h,Rect2(mid.x-20,mid.y-11,width,21),fill,rim,4.)
+	var width=49 if nums[u.id]<10000 else 55
+	var x=mid.x-19
+	plaque(h,Rect2(x,mid.y-11,width,21),fill,rim,4.)
 	coin(h,mid-Vector2(21,1),13.,fill,rim)
-	h.center(mid.x-21,mid.y-11,TILES[u.k],14,LIGHT)
-	h.center(mid.x+width*.5-14,mid.y-12,nums[u.id],15,LIGHT if alive else Color("a5acb5"))
-	h.draw_rect(Rect2(mid.x-12,mid.y+9,width-8,4),SHADOW)
-	h.draw_rect(Rect2(mid.x-11,mid.y+10,(width-10)*nums[u.id]/float(scene.board.army.initial[u.id]),2.5),Color("93e67d"))
-	if buff:scene.buff_badge(h,mid+Vector2(60,11),scene.stage.command_fx[u.id].visible)
-	elif u.guard:h.center(mid.x+33,mid.y-10,"守",13,LIGHT)
+	h.center(mid.x-21,mid.y-11,TILES[u.k],15,LIGHT)
+	h.center(x+width*.5+3,mid.y-12,nums[u.id],16,Color.WHITE if alive else Color("a5acb5"))
+	h.draw_rect(Rect2(x+6,mid.y+9,width-8,4),SHADOW)
+	h.draw_rect(Rect2(x+7,mid.y+10,(width-10)*nums[u.id]/float(scene.board.army.initial[u.id]),2.4),Color("94dd98"))
+	if buff:scene.buff_badge(h,mid+Vector2(61,11),scene.stage.command_fx[u.id].visible)
+	elif u.guard:h.center(mid.x+35,mid.y-10,"守",13,LIGHT)
 
 func button(h,r,title,key,enabled=true,lit=false):
 	var hot=enabled and r.has_point(h.g.mouse)
 	if enabled:h.buttons.append([r,key])
-	var tint=Color("256679") if lit else BLUE
-	plaque(h,r,tint.lightened(.16) if hot else tint if enabled else Color("293846e5"),LIGHT if hot else GOLD if enabled else Color("818786"),7.)
-	h.center(r.get_center().x,r.position.y+(r.size.y-21)*.5,title,16,LIGHT if enabled else Color("a2a9a9"))
+	var c=r.get_center()
+	if hot or lit:
+		band(h,r.grow(-2),Color("286467") if lit else Color("2f5361"))
+		h.draw_rect(r.grow(-2),GOLD,false,1.)
+	if r.position.y>700:
+		var p=Vector2(r.position.x+20,c.y)
+		var ink=GOLD if enabled else Color("828782")
+		coin(h,p,14,BLUE if enabled else NAVY,ink)
+		match key:
+			"下一队":
+				for i in 2:
+					var a=p+Vector2(i*5-4,0)
+					h.draw_polyline(PackedVector2Array([a+Vector2(0,-5),a+Vector2(5,0),a+Vector2(0,5)]),ink,2.,true)
+			"驻防":
+				h.draw_colored_polygon(PackedVector2Array([p+Vector2(-6,-5),p+Vector2(0,-7),p+Vector2(6,-5),p+Vector2(5,3),p+Vector2(0,8),p+Vector2(-5,3)]),ink)
+				h.draw_line(p+Vector2(0,-5),p+Vector2(0,5),BLUE,1.)
+			"待命":
+				for i in [-3,3]:h.draw_line(p+Vector2(i,-6),p+Vector2(i,6),ink,3.)
+			_:jewel(h,p,8)
+		c.x+=15
+	h.center(c.x,c.y-11,title,16,LIGHT if hot or lit else Color("e0e4db") if enabled else Color("87969a"))
 
 func general(h,b,i):
 	var s=b.army.attacker if i==0 else 1-b.army.attacker
-	var x=18 if not i else 1140
 	var names=b.spec.names[s]
 	var name=names[0] if names else ""
 	var tint=SIDE[s]
-	plaque(h,Rect2(x,12,282,47),tint)
-	face(h,name,Vector2(x+29 if not i else x+253,35),29,tint)
-	var left=x+70 if not i else x+15
-	h.text(left,18,name,19,LIGHT,85)
-	h.text(left+95,19,("我" if s==0 else "敌")+("攻" if i==0 else "守"),15,BRIGHT[s])
-	h.text(left+139,15,b.army.total(s),21,Color.WHITE,73)
+	var x=0 if not i else 1136
+	var c=Vector2(46 if not i else 1394,36)
+	band(h,Rect2(x,0,304,57),tint.darkened(.12))
+	fillet(h,Vector2(x,57),Vector2(x+304,57))
+	coin(h,c,35,NAVY,GOLD)
+	face(h,name,c,28,tint)
+	var left=x+90 if not i else x+17
+	h.text(left,8,name,20,LIGHT,82)
+	h.text(left+78,13,("我方" if s==0 else "敌方")+("攻" if not i else "守"),14,BRIGHT[s])
+	h.text(left+133,8,b.army.total(s),20,Color.WHITE,76)
 	var base=0
 	for j in 7:base+=b.army.initial[s*7+j]
-	h.draw_rect(Rect2(left,45,194,5),SHADOW)
-	h.draw_rect(Rect2(left,45,194.*b.army.total(s)/maxi(1,base),3),BRIGHT[s])
+	h.draw_rect(Rect2(left,40,193,6),SHADOW)
+	h.draw_rect(Rect2(left,41,193.*b.army.total(s)/maxi(1,base),3),BRIGHT[s])
 
 func panel(h,ui,state):
 	var b=ui.b
 	var u=state.shown
 	var stage=ui.scene.stage
+	strip(h,Rect2(0,-6,1440,57))
 	for i in 2:general(h,b,i)
-	plaque(h,Rect2(530,11,380,44),NAVY)
-	h.center(643,19,"第 %d / %d 轮"%[b.turn,b.limit],20,LIGHT)
-	h.draw_line(Vector2(736,19),Vector2(736,47),GOLD)
-	h.center(820,20,"已暂停" if ui.paused else ("我方行动" if b.phase==0 else "敌方行动"),18,BRIGHT[b.phase])
-	button(h,Rect2(319,15,91,37),"换主题 F8","战场换肤")
-	button(h,Rect2(419,15,95,37),"全景 V" if stage.cinematic else "近景 V","镜头")
-	button(h,Rect2(925,15,60,37),"继续" if ui.paused else "暂停","暂停")
-	button(h,Rect2(992,15,58,37),"%d 倍"%ui.pace,"倍速")
-	button(h,Rect2(1057,15,65,37),"接管" if ui.auto_play else "托管","托管",true,ui.auto_play)
-	button(h,Rect2(16,81,100,35),"隐藏格线" if ui.grid else "显示格线","网格")
+	plaque(h,Rect2(532,-16,376,77),Color("0e2431"),GOLD,19.)
+	for x in [554,886]:jewel(h,Vector2(x,28),5.)
+	h.center(638,13,"第 %d / %d 轮"%[b.turn,b.limit],20,LIGHT)
+	divider(h,718,27,18)
+	h.center(798,14,"已暂停" if ui.paused else ("我方行动" if b.phase==0 else "敌方行动"),19,BRIGHT[b.phase])
+	button(h,Rect2(308,2,115,46),"换主题 F8","战场换肤")
+	divider(h,424,25,13)
+	button(h,Rect2(425,2,100,46),"全景 V" if stage.cinematic else "近景 V","镜头")
+	button(h,Rect2(918,2,71,46),"继续" if ui.paused else "暂停","暂停")
+	divider(h,990,25,13)
+	button(h,Rect2(991,2,68,46),"%d 倍"%ui.pace,"倍速")
+	divider(h,1060,25,13)
+	button(h,Rect2(1061,2,71,46),"接管" if ui.auto_play else "托管","托管",true,ui.auto_play)
+	plaque(h,Rect2(-17,103,123,270 if ui.trial else 101 if state.retreat else 53),NAVY,Color("b89962"),12.)
+	button(h,Rect2(2,109,99,38),"格线 开 G" if ui.grid else "格线 关 G","网格")
 	if ui.trial:
-		for i in 4:button(h,Rect2(16,144+i*43,78,35),ui.TRIALS[i],ui.TRIALS[i])
-		button(h,Rect2(16,333,100,36),"退出演武","退出")
-	elif state.retreat:button(h,Rect2(16,143,94,37),"撤退","撤退",state.ready)
-	plaque(h,Rect2(14,739,456,62),NAVY)
+		fillet(h,Vector2(10,153),Vector2(94,153))
+		for i in 4:
+			button(h,Rect2(3,163+i*39,96,37),ui.TRIALS[i],ui.TRIALS[i])
+		fillet(h,Vector2(10,321),Vector2(94,321))
+		button(h,Rect2(2,328,99,38),"退出演武","退出")
+	elif state.retreat:button(h,Rect2(2,156,99,40),"撤退","撤退",state.ready)
+	strip(h,Rect2(0,735,1440,82))
+	for x in [467,604,710,840]:divider(h,x,773,23)
 	if u:
 		var cid=b.companion(u) if u.k<7 else -1
 		var leader=b.units[cid].title if cid>=0 else ""
@@ -167,10 +239,10 @@ func panel(h,ui,state):
 	else:
 		h.text(36,744,b.spec.arena+"   ·   "+("破墙后近战占领主城" if b.spec.siege else "击溃对方主力"),17,LIGHT,410)
 		h.text(36,773,"左键选择   右键行动   同格再点切换武将",15,BRIGHT[0])
-	button(h,Rect2(487,749,116,44),"下一队 Tab","下一队",state.ready)
-	button(h,Rect2(612,749,86,44),"待命","待命",state.ok)
-	if state.tactic:button(h,Rect2(707,749,100,44),("普攻" if state.unit.skill else state.unit.tactic)+" Q","将技",state.ok,true)
-	else:button(h,Rect2(707,749,100,44),"驻防","驻防",state.guard)
+	button(h,Rect2(470,749,131,46),"下一队 Tab","下一队",state.ready)
+	button(h,Rect2(606,749,101,46),"待命","待命",state.ok)
+	if state.tactic:button(h,Rect2(713,749,124,46),("普攻" if state.unit.skill else state.unit.tactic)+" Q","将技",state.ok,true)
+	else:button(h,Rect2(713,749,124,46),"驻防","驻防",state.guard)
 	var label=state.label
 	var hint=state.hint
 	if state.combat:
@@ -184,15 +256,19 @@ func panel(h,ui,state):
 	if ui.paused:label="战斗暂停"
 	if not hint and u and (u.k>=7 or u.skill):hint=ui.unit_detail(u)
 	if not hint:hint=b.note if b.note else "蓝罩加攻防 · 金环额外加攻"
-	plaque(h,Rect2(823,739,473,62),NAVY)
-	h.text(843,744,label,17,LIGHT,431)
-	h.text(843,772,hint,15,GOLD,431)
+
+	h.text(864,744,label,17,LIGHT,414)
+	h.text(864,772,hint,15,GOLD,414)
 	var center=Vector2(1365,744)
 	var r=Rect2(1307,686,116,116)
 	var enabled=state.ready
 	if enabled:h.buttons.append([r,"结束"])
-	coin(h,center,57,BLUE.lightened(.16) if enabled and r.has_point(h.g.mouse) else BLUE if enabled else NAVY,GOLD)
-	h.draw_arc(center,51,0,TAU,64,GOLD,1.,true)
+	coin(h,center,59,NAVY,GOLD)
+	for i in 40:
+		var ray=Vector2.from_angle(i*TAU/40.)
+		h.draw_line(center+ray*52.,center+ray*(58. if i%5==0 else 55.),GOLD,1.,true)
+	coin(h,center,50,Color("297a75") if enabled and r.has_point(h.g.mouse) else Color("144c53") if enabled else NAVY,GOLD)
+	h.draw_arc(center,46,0,TAU,64,GOLD,1.,true)
 	for i in 2:
 		var v=center+Vector2(i*13.-10.,-14.)
 		h.draw_polyline(PackedVector2Array([v-Vector2(6,10),v+Vector2(6,0),v+Vector2(-6,10)]),GOLD,4.,true)

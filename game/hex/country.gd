@@ -26,8 +26,12 @@ static func flat(p):
 static func bank(z):
 	return .775-2.075*cos(z*PI*.1)
 
+func water_center(z):
+	return bank(z)+style.channel_offset(z) if style else bank(z)
+
 func level(x,z):
-	var d=absf(x-bank(z)) if waterway else 999.
+	var d=absf(x-water_center(z)) if waterway else 999.
+	if waterway and d<5. and style:d*=style.channel_scale(z)
 	var h=.08*sin(x*.62)*sin(z*.42)+.055*cos(x*.93+z*.74)
 	if d<4.2:h-=1.4*(1.-smoothstep(2.32,4.2,d))
 	for v in peaks:
@@ -249,7 +253,7 @@ func farmland():
 				var p=center+Vector3((i-1)*7,0,0)
 				q.frame=Transform3D(Basis(Vector3.UP,s*.14),p)
 				for k in 18:
-					q.block(Vector3(-2.87+k*.34,.015,0),Vector3(.28,.29,5.86),["afb138","bf9434","748d31"][i])
+					q.block(Vector3(-2.87+k*.34,.015,0),Vector3(.28,.29,5.86),style.crop_colors[i])
 				for j in [-1,1]:
 					for k in 5:
 						var u=Vector3(k*1.48-3.,0,j*3.)

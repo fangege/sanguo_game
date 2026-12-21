@@ -1,18 +1,23 @@
 shader_type spatial;
-render_mode cull_disabled;
+render_mode cull_disabled, specular_disabled;
 uniform sampler2D detail : repeat_enable,filter_linear_mipmap;
 uniform float flow;
 varying vec2 p;
 void vertex(){p=VERTEX.xz;}
 void fragment(){
- vec2 a=texture(detail,p*vec2(.10,.064)-vec2(.0,flow*.05)).rg;
- vec2 b=texture(detail,p*vec2(.48,.15)-vec2(.0,flow*.17)+.23*a).gb;
- float d=abs(p.x-(.775-2.075*cos(p.y*.314159)));
- vec3 blue=mix(vec3(.035,.32,.54),vec3(.13,.66,.67),smoothstep(.1,3.2,d+.66*a.y));
- float wave=smoothstep(.64,.70,b.y*.62+a.y*.38);
- float foam=smoothstep(1.6,2.8,d+.27*a.x)*smoothstep(.36,.7,b.y);
- ALBEDO=mix(blue*(.81+.35*a.x),vec3(.88,.98,1.),min(1.,wave*.45+foam*.6));
- EMISSION=vec3(.018,.037,.062)+vec3(.12,.19,.2)*foam;
- NORMAL=normalize(NORMAL+vec3(b.x-.5,b.y-.5,a.x-.5)*.14);
- ROUGHNESS=.48;
+ float z=p.y;
+ float center=.775-2.075*cos(z*.314159)+sin(z*.314159)*(.77*cos(z*.142)+.22*sin(z*.83));
+ float radius=3.22+.36*sin(z*.271)+.17*cos(z*.737);
+ float x=p.x-center;
+ vec2 a=texture(detail,vec2(x*.044,(z-flow*.43)*.014)).rg;
+ vec2 b=texture(detail,vec2(x*.192,(z-flow*1.15)*.565)+a*.084).gb;
+ float edge=abs(x)/radius;
+ float sand=smoothstep(.25,1.04,edge+.16*(a.x-.5));
+ vec3 blue=mix(vec3(.11,.338,.41),vec3(.306,.484,.435),sand);
+ float foam=smoothstep(.85,1.08,edge+.1*b.x)*smoothstep(.35,.76,a.y);
+ float line=sin((z-flow*.69)*13.+a.x*13.+b.y*3.5+x*.74);
+ float ripple=smoothstep(.81,1.,line)*smoothstep(.46,.67,b.y*.68+a.y*.32);
+ ALBEDO=mix(blue*(.845+.29*a.x+.095*b.y),vec3(.775,.865,.731),foam*.37+ripple*.51);
+ NORMAL=normalize(NORMAL+vec3(b.x-.5,b.y-.5,a.x-.5)*.1);
+ ROUGHNESS=.78;
 }

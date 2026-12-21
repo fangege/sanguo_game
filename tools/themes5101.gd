@@ -16,6 +16,35 @@ func check_hits(ui):
 		ui.pointer=ui.point(p)
 		assert(ui.pick()==p,str(p)+" "+str(ui.pointer))
 
+func check_panels(g,ui):
+	var buttons=g.hud.buttons
+	for i in buttons.size():
+		var rect=buttons[i][0]
+		assert(Rect2(0,0,1440,810).encloses(rect))
+		for j in i:assert(not rect.intersects(buttons[j][0]))
+		for p in ui.b.land:assert(not rect.has_point(ui.point(p)))
+	var stage=ui.scene.stage
+	var jade=ui.themes.current=="jade"
+	var batches=0
+	var trees=0
+	for node in stage.get_children():
+		if node is MultiMeshInstance3D and node!=stage.sparks:
+			batches+=1
+			trees+=node.multimesh.instance_count
+	if jade:
+		assert(batches>0 and trees>batches and stage.flags.size()==14)
+		print("PASS terrain batches=",batches," instances=",trees)
+	else:assert(batches==0 and stage.flags.size()==8)
+	for y in 9:
+		var v=stage.terrain.flat(ui.b.at(6,y))
+		assert(absf(stage.terrain.water_center(v.y)-v.x)<.001)
+		if y in [1,4,7]:
+			assert(ui.b.land[ui.b.at(6,y)]=="桥梁")
+			assert(stage.terrain.place(ui.b.at(6,y)).y>0.)
+		for side in [-1,1]:
+			assert(stage.terrain.level(v.x+side*4.6,v.y)>-.3)
+	print("PASS ",ui.themes.current," toolbar bounds, standards, channel and crossings")
+
 func run():
 	if FileAccess.file_exists(PREF):DirAccess.remove_absolute(PREF)
 	var themes=Catalog.new(PREF)
@@ -46,6 +75,7 @@ func run():
 	var b=ui.b
 	await redraw(g)
 	assert(ui.style.region.size.x==1440)
+	check_panels(g,ui)
 	check_hits(ui)
 	var unit=b.units[4]
 	controls.click(g,ui.point(unit.p))
@@ -55,6 +85,8 @@ func run():
 	controls.hit_button(g,"战场换肤")
 	assert(ui.b==b and ui.selected==4 and ui.style.region.size.x==1140)
 	assert(ui.area==reach and ui.paths==path)
+	await redraw(g)
+	check_panels(g,ui)
 	check_hits(ui)
 	var dest=b.at(4,1)
 	assert(dest in reach)

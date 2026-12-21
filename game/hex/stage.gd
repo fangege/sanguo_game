@@ -234,8 +234,8 @@ func setup(board,pack=null):
 		var parts=uniform_kit(2 if horse else 1 if u.k==3 else 0,u.s,0 if u.k==6 else u.k)
 		for slot in slots:members.append(soldier(root,parts,slot,horse))
 		bodies[u.id]=[root,members]
-		if u.k in [1,4,5,6]:
-			var flag=terrain.add_mesh(banners[u.s],Vector3.ZERO,.76)
+		if u.k in style.standard_types:
+			var flag=terrain.add_mesh(banners[u.s],Vector3.ZERO,style.standard_scale)
 			flag.reparent(root,false)
 			flag.position=Vector3(-1.33,0,-1.41)
 			flags[u.id]=flag

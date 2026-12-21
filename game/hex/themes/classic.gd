@@ -11,10 +11,19 @@ var sun_power=1.28
 var dyes=["2288ff","fa4739"]
 var flags=["1958bf","b92820"]
 var unit_scale=1.
+var standard_scale=.76
+var standard_types=[1,4,5,6]
+var crop_colors=["afb138","bf9434","748d31"]
 var grid_tint=Color("f7ecc341")
 var move_fill=Color("70e8da55")
 var move_line=Color("97e6cf")
 var target_line=Color("ffab63")
+func channel_offset(_z):
+	return 0.
+
+func channel_scale(_z):
+	return 1.
+
 func decorate(_terrain,_ground):
 	return false
 
