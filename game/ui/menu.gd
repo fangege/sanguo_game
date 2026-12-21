@@ -227,7 +227,7 @@ func draw(h):
 func settings(h):
 	h.window("界面主题")
 	h.text(300,215,"地图主题    F10 循环切换",19,h.gold)
-	h.style_choices(341,268)
+	h.style_choices(300,268)
 	h.text(300,354,"菜单皮肤    可独立于地图设置",19,h.gold)
 	var i=0
 	var step=mini(140,int(840.0/(1+h.g.styles.themes.size())))

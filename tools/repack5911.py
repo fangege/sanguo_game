@@ -1,4 +1,4 @@
-"""Keep the previous Windows build's imported art intact (M5.9.11 through M5.10.4).
+"""Keep the previous Windows build's imported art intact (M5.9.11 through M5.11.1).
 python tools/repack5911.py old.exe exported.pck release.pck
 Then run tools/embed5610.py old.exe release.pck new.exe.
 """
@@ -24,6 +24,9 @@ RELEASES = {
     "87bacd96f3af63811dc7cba32f1a675a46537d2c9c5608e844186c62fdb1f570": (
         b"M5.10.4", ("hex/country", "hex/stage", "hex/themes/catalog", "hex/themes/ink", "hex/themes/jade",
                      "hex/themes/landscape", "hex/themes/legion", "hex/themes/scroll_land", "ui/menu")),
+    "4fda0e195975ef3ffac55d187aec4e4e98035973787e21dc31f199851eae16ec": (
+        b"M5.11.1", ("control/selection", "grounding_test", "hud", "styles_test", "themes/registry",
+                     "themes/scroll/renderer", "ui/menu", "ui/menu_skin", "ui/selection_panel", "valley")),
 }
 
 
@@ -82,6 +85,11 @@ def build(source, exported, dest):
         updates.update({"game/hex/themes/ink.gd.remap", "game/hex/themes/scroll_land.gd.remap",
                         "game/hex/themes/silk.gdshader", "game/hex/themes/azurite.gdshader",
                         "game/hex/scroll.bin"})
+    if version == b"M5.11.1":
+        updates.update({"data/map_styles.json", "data/menu_realm.bin", "data/menu_scroll_cards.bin",
+                        "game/themes/map_finish.gdshader", "game/themes/scroll/renderer.gd.remap",
+                        "game/themes/scroll/land.gdshader", "game/themes/scroll/brush.gdshader",
+                        "game/water.gdshader"})
     files = {k: v for k, v in old.items() if k not in removed}
     files.update({key: new[key] for key in updates})
     assert version in new["project.binary"]

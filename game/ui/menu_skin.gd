@@ -8,6 +8,7 @@ var icons
 var frame
 var cards
 var loaded=false
+var painted_cards
 
 func start(g):
 	if not g.tests:
@@ -38,6 +39,8 @@ func apply(h,pack):
 	var id="" if g.styles.suspended else g.styles.current if choice=="follow" else choice
 	if id!=current:
 		current=id
+		if id=="scroll" and not painted_cards:
+			painted_cards=texture("res://data/menu_scroll_cards.bin",0)
 		var folder=g.styles.folder(id)
 		icons=texture(folder.path_join("commands.webp"),6) if id else null
 		if not icons:icons=common.icons
@@ -61,6 +64,18 @@ func icon(h,i,x,y,d):
 	h.draw_texture_rect_region(icons,Rect2(x,y,d,d),Rect2(i%6*cell+1,int(i/6)*cell+1,cell-2,cell-2))
 
 func panel(h,r):
+	if current=="scroll" and not frame:
+		h.draw_rect(r,Color("072628fb"))
+		h.draw_rect(r.grow(-1),Color("c2a064"),false,1.5)
+		h.draw_rect(r.grow(-4),Color("af93514c"),false,1.)
+		for sign_x in [-1,1]:
+			for sign_y in [-1,1]:
+				var corner=r.get_center()+r.size*.5*Vector2(sign_x,sign_y)
+				var dx=Vector2(-sign_x,0)
+				var dy=Vector2(0,-sign_y)
+				var a=corner+dx*3+dy*3
+				h.draw_polyline(PackedVector2Array([a+dx*15,a+dx*7,a+dx*7+dy*7,a+dy*7,a+dy*15]),h.gold,1.5,true)
+		return
 	if not frame:
 		h.skin("panel",r.position.x,r.position.y,r.size.x,r.size.y)
 		return

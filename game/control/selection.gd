@@ -72,6 +72,15 @@ func pick(g, pos,hover_only=false):
 		var top=g.city_xy(c)
 		var foot=g.screen(g.world.place(c.p))
 		if foot.x<0 or top.x<0:continue
+		if g.styles.current=="scroll":
+			var pair=g.world.local_lod.get(c.id)
+			if pair and is_instance_valid(pair[1]) and pair[1].mesh is QuadMesh:
+				var size=pair[1].mesh.size*pair[1].scale.x
+				var roof=g.screen(g.world.place(c.p)+g.cam.global_basis.y*size.y)
+				var h=foot.y-roof.y
+				# Use the painted wall and keep the transparent corners walkable.
+				if h>0 and Rect2(foot-Vector2(h*size.aspect()*.34,h*.78),Vector2(h*size.aspect()*.68,h*.78)).has_point(pos):
+					return 10000+c.p
 		var d=Geometry2D.get_closest_point_to_segment(pos,foot,top).distance_to(pos)
 		if d<radius:
 			id=10000+c.p

@@ -328,6 +328,47 @@ func terrain_hint(full):
 	hint=label
 	hint_target=Rect2(g.mouse+Vector2.DOWN*6,Vector2.ZERO)
 
+# Keep persistent labels out of the click map so orders still reach the terrain.
+func scroll_names():
+	var regions=g.labels.values()
+	if not menu.fold:regions.append(menu.side_rect)
+	if g.selected:regions.append(Rect2(432,65,576,50))
+	for k in g.selected:
+		if not k in s.armies or g.hover==k:continue
+		var a=s.armies[k]
+		if s.stationed(a) or not s.sight.army(s,a):continue
+		var pos=g.screen(g.world.at(g.location(a)))
+		ink_name(regions,pos+Vector2.DOWN*42.,a.names[0]+"  "+str(a.men),a.side)
+	for c in s.cities.values():
+		if g.hover==10000+c.p or not s.sight.seen(c.p):continue
+		if g.distance>225. and c.type!="city":continue
+		var at=g.world.place(c.p)
+		var pt=g.screen(at)
+		if pt.x<0 or pt.x>1440 or pt.y<65 or pt.y>720:continue
+		var ratio=clampf(g.cam.position.distance_to(at)/89.,.71,1.67)
+		var offset=60.
+		var pair=g.world.local_lod.get(c.id)
+		if pair and is_instance_valid(pair[1]) and pair[1].mesh is QuadMesh:
+			offset=pt.y-g.screen(at+g.cam.global_basis.y*pair[1].mesh.size.y*ratio).y
+		ink_name(regions,pt+Vector2(-31,-offset-18),c.title,c.side)
+
+func ink_name(regions,pos,label,side):
+	var w=font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x+31
+	var r=Rect2(pos-Vector2(w*.5,14),Vector2(w,28))
+	if not Rect2(4,69,1432,574).encloses(r):return
+	for item in regions:
+		if item.intersects(r):return
+	regions.append(r.grow(2))
+	var p=r.position
+	var z=r.end
+	var panel=PackedVector2Array([p+Vector2(6,0),Vector2(z.x-6,p.y),Vector2(z.x,p.y+6),z-Vector2(0,6),z-Vector2(6,0),Vector2(p.x+6,z.y),Vector2(p.x,z.y-6),p+Vector2(0,6)])
+	draw_colored_polygon(panel,Color("092a2bf5"))
+	panel.append(panel[0])
+	draw_polyline(panel,Color("513e28"),3.,true)
+	draw_polyline(panel,Color("e3bb6f"),1.4,true)
+	draw_rect(Rect2(p+Vector2(6,6),Vector2(5,16)),team(side))
+	center(pos.x+3,pos.y-11,label,17,Color("fff0bd"))
+
 func tags():
 	g.labels={}
 	movement()
@@ -348,7 +389,10 @@ func tags():
 		var ring=PackedVector2Array()
 		for j in 37:ring.append(g.screen(g.world.at(pos+Vector2(3.65,0).rotated(j*TAU/36))+.13*Vector3.UP))
 		if ring[0].x>-100:
-			if lacquer.pack.mode==4:
+			if g.styles.current=="scroll":
+				draw_polyline(ring,Color("794c22d7"),5.,true)
+				draw_polyline(ring,Color("ffdf77"),3.,true)
+			elif lacquer.pack.mode==4:
 				draw_polyline(ring,Color("082418cc"),5.,true)
 				draw_polyline(ring,Color("8eff63"),2.6,true)
 			else:draw_polyline(ring,gold,2.2,true)
@@ -376,6 +420,7 @@ func tags():
 		if siege and id in g.labels:
 			var rect=g.labels[id]
 			gauge(rect.position.x+6,rect.end.y-4,rect.size.x-12,4,mini(siege.elapsed,siege.need),siege.need,coral)
+	if g.styles.current=="scroll":scroll_names()
 	if g.distance<95:
 		for i in s.state.buildings:
 			var pos=g.screen(g.world.place(i)+Vector3.UP*2)
@@ -1196,8 +1241,11 @@ func movement(full=false):
 				var ring=PackedVector2Array()
 				for i in 7:ring.append(g.screen(g.world.at(p+Vector2.UP.rotated(PI*i/3.)*9.8)+Vector3.UP*.22))
 				if not ring.has(Vector2(-1000,-1000)):
-					draw_polyline(ring,Color(tint,.46),1.35,true)
-					draw_circle(q,3.,tint)
+					if g.styles.current=="scroll":
+						draw_polyline(ring,Color("ffebb681") if not s.known_hostile(n) else Color("b4402fa6"),1.25,true)
+					else:
+						draw_polyline(ring,Color(tint,.46),1.35,true)
+						draw_circle(q,3.,tint)
 func march_info(full=false):
 	if not g.selected or g.panel or s.event or g.turns.active:return
 	var a=s.armies.get(g.selected[0])
@@ -1238,7 +1286,15 @@ func march_info(full=false):
 			if full:
 				draw_line(chart(origin),chart(target),Color("173538"),4,true)
 				draw_dashed_line(chart(origin),chart(target),color,2.7,7)
-			else:trail(origin,target,color,true)
+			else:
+				var tip=trail(origin,target,color,true)
+				if g.styles.current=="scroll" and j==route.size()-1 and tip.x>=0 and origin.distance_to(target)>.01:
+					var unit=g.screen(g.world.at(origin)+Vector3.UP*.4).direction_to(tip)
+					var wing=unit.orthogonal()*7.
+					var base=tip-unit*16.
+					var arrow=PackedVector2Array([tip,base+wing,base-wing,tip])
+					draw_polyline(arrow,Color("583819"),4.,true)
+					draw_colored_polygon(arrow.slice(0,3),Color("ffe69a"))
 			origin=target
 	elif probe:caption="陆路受阻，请检查沿途敌军或港口航线"
 	if s.points(a)==0:caption="移动力 0  ·  下回合自动续行" if a.path or a.voyage else "移动力 0  ·  回车结束回合"

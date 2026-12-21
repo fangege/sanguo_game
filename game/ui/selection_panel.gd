@@ -91,7 +91,11 @@ func draw(h,city):
 		var w=step-4
 		h.draw_rect(Rect2(x,671,w,121),Color("0b1119"))
 		var k=[0,0,0,1,2,2,3][i]
-		if art.cards:
+		if art.current=="scroll" and art.painted_cards:
+			var sheet=art.painted_cards
+			var cell=sheet.get_size()/Vector2(4,2)
+			h.draw_texture_rect_region(sheet,Rect2(x+1,672,w-2,66),Rect2(Vector2(i%4,i/4)*cell,cell).grow(-3))
+		elif art.cards:
 			var d=art.cards.get_width()/4.
 			h.draw_texture_rect_region(art.cards,Rect2(x+2,674,w-4,64),Rect2((k+.5)*d-d*.38,art.cards.get_height()*.51,d*.76,d*.91))
 		else:art.icon(h,[8,2,16,35,26,8,3][i],x+4,690,w-8)

@@ -15,7 +15,7 @@ func check(g):
 	assert(custom.mode==4 and custom.block==8. and custom.sun=="dd1188" and custom.fog==styles.themes.hero.fog and custom.panel.size()==2)
 	var w=g.world
 	var h=g.hud
-	for id in ["hero","classic"]:
+	for id in ["hero","scroll","classic"]:
 		key(g,KEY_F10)
 		await draw(g)
 		assert(styles.current==id and styles.surface.visible==(id!="classic"))
@@ -42,6 +42,12 @@ func check(g):
 				var model=preload("res://game/themes/hero_town.gd").new().landmark(kind,2,"shu",true,false)
 				assert(model.surface_get_material(0).get_shader_parameter("atlas")!=null)
 				assert(model.get_aabb().size.is_finite() and model.get_aabb().size.y>3.)
+		elif id=="scroll":
+			assert(w.renderer.sheet and w.renderer.lanes.get_width()==3888)
+			assert(w.ground_paint.get_shader_parameter("roads")==w.renderer.lanes)
+			assert(w.local_lod[s.cfg.starts.wei.capital][1].mesh is QuadMesh)
+			assert(h.menu.art.painted_cards)
+			print("PASS scroll city paintings, roads and seven unit cards")
 		elif id=="classic":
 			assert(not w.crowns.has("tuft") and not w.crowns.has("scree"))
 			print("PASS hero481 grass, scree, sunlit water and theme isolation")
@@ -64,7 +70,7 @@ func check(g):
 	g.rts.close()
 	assert(styles.surface.visible and h.lacquer.pack.mode==4)
 	styles.apply("classic",false)
-	print("PASS styles two palettes, streaming, buttons, campaign state and isolated battles")
+	print("PASS styles three palettes, streaming, buttons, campaign state and isolated battles")
 	var m=Arena.new()
 	m.setup(s.encounter.build(s,true))
 	var rider=m.live.filter(func(u):return u.side==1 and u.role==2).front()

@@ -2,6 +2,7 @@ extends RefCounted
 const Profile=preload("res://game/shared/profile.gd")
 const SOURCE="res://data/map_styles.json"
 const RENDERERS={
+	"scroll":preload("res://game/themes/scroll/renderer.gd"),
 	"jade":preload("res://game/themes/jade/renderer.gd"),
 	"standard":preload("res://game/themes/standard_renderer.gd"),
 	"hero":preload("res://game/themes/hero_renderer.gd")

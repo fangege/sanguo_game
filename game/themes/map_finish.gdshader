@@ -10,6 +10,15 @@ void fragment(){
 	vec2 px=SCREEN_PIXEL_SIZE;
 	vec3 c=texture(scene_tex,uv).rgb;
 	float l=lum(c);
+	if(style_id==5){
+		vec3 a=texture(scene_tex,uv+px*vec2(.94,.67)).rgb;
+		vec3 b=texture(scene_tex,uv-px*vec2(.94,.67)).rgb;
+		float line=smoothstep(.07,.44,abs(lum(a)-lum(b)));
+		float fiber=paper(floor(uv/px*vec2(.38,1.)));
+		float grain=paper(floor(uv/px));
+		c=mix(c,vec3(.12,.13,.096),line*.31)+.055*(grain-.5)+.036*(fiber-.5);
+		c=mix(c,vec3(.905,.791,.588),.037+.09*smoothstep(.32,.48,abs(uv.y-.5)));
+	}
 	if(style_id==1){
 		vec2 d=px*1.42;
 		float a=lum(texture(scene_tex,uv+vec2(d.x,0.)).rgb)-lum(texture(scene_tex,uv-vec2(d.x,0.)).rgb);

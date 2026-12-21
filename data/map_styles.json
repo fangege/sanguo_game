@@ -1,4 +1,5 @@
 {
  "classic":{"renderer":"jade","title":"青绿沙盘","mode":0,"block":1,"sun":"ffffff","sky":"b9ced5","air":"ffffff","fog":"b3cde0","mist":0.74,"ambient":1,"leaves":"ffffff","atlas":"ffffff","gold":"ffda8c","edge":"9e8252","panel":["172b32","0a161e"],"button":["354951","263942"],"active":["376860","244849"],"primary":["c14e35","85291f"]},
- "hero":{"renderer":"hero","title":"英雄战纪","mode":4,"block":1,"sun":"fff0d4","sky":"a2c5dc","air":"edf2ff","fog":"b3cddc","mist":1.04,"ambient":0.96,"leaves":"edf5db","atlas":"fff6e1","gold":"ffde88","edge":"e1aa51","panel":["573821","201613"],"button":["765033","392418"],"active":["147d84","113746"],"primary":["de702e","8a271b"]}
+ "hero":{"renderer":"hero","title":"英雄战纪","mode":4,"block":1,"sun":"fff0d4","sky":"a2c5dc","air":"edf2ff","fog":"b3cddc","mist":1.04,"ambient":0.96,"leaves":"edf5db","atlas":"fff6e1","gold":"ffde88","edge":"e1aa51","panel":["573821","201613"],"button":["765033","392418"],"active":["147d84","113746"],"primary":["de702e","8a271b"]},
+ "scroll":{"renderer":"scroll","title":"千里江山","mode":5,"block":1,"sun":"fff1d7","sky":"d2c498","air":"fff3d7","fog":"e2cd9f","mist":0.79,"ambient":1.12,"leaves":"ededcf","atlas":"fff2cd","gold":"ffda87","edge":"c09a54","panel":["103e3d","052326"],"button":["235250","092a2b"],"active":["32756a","134e47"],"primary":["bd4428","84271c"]}
 }

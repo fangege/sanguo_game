@@ -32,6 +32,12 @@ void fragment(){
   glint=smoothstep(.67,.79,wave)*(.32+.68*b.x);
   EMISSION=vec3(.34,.45,.43)*foam+vec3(.46,.51,.5)*glint;
  }
+ if(style_id==5){
+  deep=vec3(.105,.351,.413);pale=vec3(.32,.561,.497);
+  foam=smoothstep(.412,.511,bed)*smoothstep(.27,.99,sin(72.*bed+a.x*3.-TIME));
+  glint=smoothstep(.89,1.,sin(13.*p.y+5.*a.x+p.x*.45-TIME*.48))*smoothstep(.44,.64,b.y);
+  EMISSION=vec3(.052,.115,.142)+vec3(.18,.15,.11)*glint;
+ }
  if(style_id==1){deep=vec3(.06,.18,.18);pale=vec3(.39,.55,.46);}
  if(style_id==2){deep=vec3(.016,.032,.078);pale=vec3(.08,.18,.27);}
  if(style_id==3){deep=vec3(.03,.18,.54);pale=vec3(.07,.62,.71);wave=floor(wave*4.)*.25;}
@@ -58,6 +64,7 @@ void fragment(){
   EMISSION=vec3(.19,.31,.32)*foam+vec3(.41,.41,.36)*glint*hero_day;
  }
  ALBEDO=mix(deep,pale,shallows*.86+wave*.21)+vec3(.44,.55,.49)*(glint*.49+foam*(.27+.54*a.y));
+ if(style_id==5){ALBEDO*=.69;SPECULAR=0.;NORMAL=vec3(0.,0.,1.);}
  if(style_id!=4 || simple) NORMAL=normalize(NORMAL+vec3(a.x-b.y,b.x-a.y,b.y-a.x)*.24);
  ROUGHNESS=style_id==4 ? .24+.27*foam : .33;
 }

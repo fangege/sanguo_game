@@ -8,7 +8,7 @@ func check(g):
 	assert(a.p==s.by_id.n20 and a.names.size()>=2)
 	var start=a.pos
 	var saved=g.styles.current
-	for theme in ["classic","hero"]:
+	for theme in ["classic","hero","scroll"]:
 		g.styles.apply(theme,false)
 		for d in [24.,51.,110.]:
 			g.distance=d
