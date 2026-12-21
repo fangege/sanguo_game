@@ -4,6 +4,7 @@ const Trees=preload("res://game/themes/jade/craft.gd")
 const Town=preload("res://game/citadel.gd")
 const PITCH=.72
 const ORIGIN=Vector2(570,413)
+var style
 var lens
 var shift
 var zoom
@@ -44,7 +45,7 @@ func place(p):
 	return Vector3(q.x,.22 if waterway and absf(q.x-bank(q.y))<1. and p.y in [1,4,7] else maxf(-.27,level(q.x,q.y)),q.y)
 
 func project(v):
-	if lens:return shift+(lens.unproject_position(v)/1.5-Vector2(570,347))/zoom
+	if lens:return shift+(lens.unproject_position(v)/1.5-style.region.size*.5)/zoom
 	return ORIGIN+Vector2(v.x,v.z*PITCH-v.y*sqrt(1.-PITCH*PITCH))*10.
 
 func add_mesh(m,v,scale_=1.,angle=0.):
@@ -56,13 +57,13 @@ func add_mesh(m,v,scale_=1.,angle=0.):
 	roots.add_child(item)
 	return item
 
-func surface(a,shader):
+func surface(a,shader,soil=false):
 	var mesh=ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,a)
 	var mat=ShaderMaterial.new()
 	mat.shader=shader
 	mat.set_shader_parameter("detail",noise)
-	if shader==preload("res://game/hex/soil.gdshader"):
+	if soil:
 		mat.set_shader_parameter("layout_map",land_map)
 		mat.set_shader_parameter("waterway",waterway)
 	mesh.surface_set_material(0,mat)
@@ -93,12 +94,12 @@ func ground():
 	a[0]=vertices
 	a[1]=normals
 	a[Mesh.ARRAY_INDEX]=index
-	surface(a,preload("res://game/hex/soil.gdshader"))
+	surface(a,style.soil,true)
 	if not waterway:return
 	a[0]=PackedVector3Array([Vector3(-6,-.36,-124),Vector3(8,-.36,-124),Vector3(-6,-.36,84),Vector3(8,-.36,84)])
 	a[1]=PackedVector3Array([Vector3.UP,Vector3.UP,Vector3.UP,Vector3.UP])
 	a[Mesh.ARRAY_INDEX]=PackedInt32Array([0,1,2,2,1,3])
-	river=surface(a,preload("res://game/hex/stream.gdshader"))
+	river=surface(a,style.stream)
 
 func bridge():
 	var q=Form.new()
@@ -159,6 +160,7 @@ func build(parent,b):
 			"树林":groves.append(v)
 			"桥梁":add_mesh(span,Vector3(v.x,0,v.y))
 	ground()
+	if style.decorate(self,b.spec.get("ground",0)):return
 	crags()
 	if b.spec.get("ground",0)==0:farmland()
 	for v in groves:cluster(v)
@@ -216,7 +218,7 @@ func flag(side):
 		var l=Vector3(-.14*i,3.8-.017*i,.16*sin(i*.57))
 		var r=Vector3(-.14*(i+1),3.8-.017*(i+1),.16*sin((i+1)*.57))
 		for pair in [[0.,.09],[.09,1.21],[1.21,1.3]]:
-			q.quad(l-Vector3.UP*pair[0],r-Vector3.UP*pair[0],r-Vector3.UP*pair[1],l-Vector3.UP*pair[1],("b92820" if side else "1958bf") if pair[0]==.09 else "edb654")
+			q.quad(l-Vector3.UP*pair[0],r-Vector3.UP*pair[0],r-Vector3.UP*pair[1],l-Vector3.UP*pair[1],style.flags[side] if pair[0]==.09 else "edb654")
 	return q.mesh()
 
 func crags():

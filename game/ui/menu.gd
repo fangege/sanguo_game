@@ -236,14 +236,25 @@ func settings(h):
 		h.button(303+i*step,411,step-9,"跟随地图" if id=="follow" else h.g.styles.themes[id].title,"皮肤/"+id,h.jade if selected else h.pale)
 		if selected:h.draw_rect(Rect2(303+i*step,411,step-9,38),h.gold,false,2)
 		i+=1
-	h.center(720,504,"当前地图  "+h.g.styles.themes[h.g.styles.current].title+"     菜单  "+h.g.styles.themes[art.current].title,19,h.gold)
-	h.center(720,558,"偏好保存在本机，不影响战役存档与战斗界面",16,h.muted)
+	var themes=h.g.battles.themes
+	if themes:
+		h.text(300,490,"六角战场",19,h.gold)
+		i=0
+		for id in themes.PACKS:
+			var chosen=themes.current==id
+			h.button(453+166*i,484,156,("◆ " if chosen else "")+themes.PACKS[id].title,"战场主题/"+id,h.jade if chosen else h.pale)
+			i+=1
+		h.text(803,494,"战斗中按 F8 可随时对比",16,h.amber)
+	h.center(720,552,"偏好保存在本机，地图、菜单、六角战场可独立设置" if not themes or themes.saved else "偏好写入失败，本次运行仍可使用",16,h.muted)
 	h.button(622,608,196,"返回地图","关闭")
 
 func action(g,k):
 	if not k.begins_with("指令/"):target=""
 	var s=g.sim
 	if Profile.lite and (k=="菜单设置" or k.begins_with("皮肤/")):return true
+	if k.begins_with("战场主题/"):
+		if g.battles.themes and g.panel=="菜单设置":g.battles.themes.choose(k.get_slice("/",1))
+		return true
 	if k.begins_with("皮肤/"):
 		art.select(g.hud,k.get_slice("/",1))
 		return true

@@ -2,6 +2,9 @@ extends "res://game/battle/warfield.gd"
 # Reuse the campaign's articulated cavalry, equipment and ranks. No simulation runs here.
 const Country=preload("res://game/hex/country.gd")
 var terrain=Country.new()
+var style
+var screen_center=Vector2(570,413)
+var region=Rect2(0,66,1140,694)
 var forts={}
 var flags={}
 var engines={}
@@ -23,8 +26,8 @@ func aim():
 	var target=Vector3(v.x*.1,0.,v.y*.1/Country.PITCH)
 	var pitch=.555 if cinematic else Country.PITCH
 	if cinematic:
-		cam.set_perspective(rad_to_deg(2.*atan(34.7/(zoom*122.))),.3,320.)
-	else:cam.set_orthogonal(69.4/zoom,.3,320.)
+		cam.set_perspective(rad_to_deg(2.*atan(region.size.y*.05/(zoom*122.))),.3,320.)
+	else:cam.set_orthogonal(region.size.y*.1/zoom,.3,320.)
 	cam.position=target+Vector3(0,pitch,sqrt(1.-pitch*pitch))*(122. if cinematic else 150.)
 	terrain.lens=cam if cinematic else null
 	terrain.zoom=zoom
@@ -44,7 +47,7 @@ func close_up(p):
 	pan(Vector2.ZERO)
 
 func ground_under(pixel):
-	var pos=(pixel-Vector2(0,66))*1.5
+	var pos=(pixel-region.position)*1.5
 	var ray=cam.project_ray_normal(pos)
 	var eye=cam.project_ray_origin(pos)
 	var world=eye-ray*(eye.y/ray.y)
@@ -60,14 +63,13 @@ func set_lens(pointer,factor):
 func pan(delta):
 	var span=Vector2(520,289) if cinematic else Vector2(570,347)*(1.-1./zoom)
 	if delta!=Vector2.ZERO:
-		shift+=ground_under(MID-delta)-ground_under(MID)
+		shift+=ground_under(screen_center-delta)-ground_under(screen_center)
 	shift=shift.clamp(MID-span,MID+span)
 	aim()
 
 func canvas(p):
-	return MID+(p-shift)*zoom
+	return screen_center+(p-shift)*zoom
 
-const DYES=["2288ff","fa4739"]
 var uniforms={}
 
 # Reuse one set of opaque meshes per side and branch for every file of the rank.
@@ -76,7 +78,7 @@ func uniform_kit(role,side,branch):
 	if uniforms.has(key):return uniforms[key]
 	var parts=kit(role,side,branch).duplicate()
 	var source=Insignia.battle(battle.factions,side)
-	var dye=Color(DYES[side])
+	var dye=Color(style.dyes[side])
 	for i in 4:
 		if parts[i]==null:continue
 		var arrays=parts[i].surface_get_arrays(0)
@@ -153,7 +155,11 @@ func halo_instance(mesh,color):
 	node.visible=false
 	return node
 
-func setup(board):
+func setup(board,pack=null):
+	style=pack if pack else preload("res://game/hex/themes/classic.gd").new()
+	region=style.region
+	screen_center=region.get_center()
+	terrain.style=style
 	b=board
 	battle=b.spec
 	add_child(sparks)
@@ -167,14 +173,14 @@ func setup(board):
 	env.background_mode=Environment.BG_COLOR
 	env.background_color=Color("72895c")
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color=Color("c4d6fa")
-	env.ambient_light_energy=.55
+	env.ambient_light_color=style.sky
+	env.ambient_light_energy=style.ambient
 	cam.environment=env
 	var sun=DirectionalLight3D.new()
 	add_child(sun)
 	sun.rotation_degrees=Vector3(-42,-48,0)
-	sun.light_energy=1.28
-	sun.light_color=Color("ffe5b6")
+	sun.light_energy=style.sun_power
+	sun.light_color=style.sun
 	sun.shadow_enabled=true
 	sun.shadow_normal_bias=.21
 	sun.directional_shadow_max_distance=218.
@@ -201,7 +207,7 @@ func setup(board):
 		if u.k==7:
 			var rider=preload("res://game/mount.gd").new()
 			root.add_child(rider)
-			rider.build(u.title,battle.factions[u.s],true,false,DYES[u.s])
+			rider.build(u.title,battle.factions[u.s],true,false,style.dyes[u.s])
 			rider.scale=Vector3.ONE*1.18
 			bodies[u.id]=[root,rider]
 			continue
@@ -340,7 +346,7 @@ func update_units(scene):
 			walking=scene.travel()<1.
 		root.position=pos
 		root.rotation.y=angle
-		root.scale=Vector3.ONE*size_factor
+		root.scale=Vector3.ONE*size_factor*style.unit_scale
 		if u.k==7:
 			nodes[1].animate(scene.clock,walking or hit>.15)
 			nodes[1].rotation.x=-.19*hit+.18*recoil

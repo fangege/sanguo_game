@@ -1,0 +1,38 @@
+extends RefCounted
+
+# Player preference only. Never put a renderer ID in an encounter or campaign.
+const PREF="user://hex_theme.cfg"
+const DEFAULT="classic"
+const PACKS={
+	"classic":{"title":"经典战场","path":"res://game/hex/themes/classic.gd"},
+	"jade":{"title":"青绿沙盘","path":"res://game/hex/themes/jade.gd"}
+}
+var current=DEFAULT
+var path=PREF
+var saved=true
+
+func _init(file=PREF):
+	path=file
+	if path.is_empty():return
+	var cfg=ConfigFile.new()
+	if cfg.load(path)==OK:
+		var id=cfg.get_value("battle","theme",DEFAULT)
+		if id is String and id in PACKS:current=id
+
+func choose(id):
+	current=id if id in PACKS else DEFAULT
+	if path.is_empty():return
+	var cfg=ConfigFile.new()
+	cfg.set_value("battle","theme",current)
+	saved=cfg.save(path)==OK
+
+func cycle():
+	var keys=PACKS.keys()
+	choose(keys[(keys.find(current)+1)%keys.size()])
+
+func create():
+	if current in PACKS and ResourceLoader.exists(PACKS[current].path):
+		var script=load(PACKS[current].path)
+		if script is Script and script.can_instantiate():return script.new()
+	current=DEFAULT
+	return preload("res://game/hex/themes/classic.gd").new()

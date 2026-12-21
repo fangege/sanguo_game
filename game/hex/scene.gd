@@ -33,10 +33,12 @@ func _init():
 
 func texture(name,webp):
 	var im=Image.new()
-	var bytes=FileAccess.get_file_as_bytes("res://game/hex/"+name+".bin")
+	var path="res://game/hex/"+name+".bin"
+	if not FileAccess.file_exists(path):return null
+	var bytes=FileAccess.get_file_as_bytes(path)
 	var err=im.load_webp_from_buffer(bytes) if webp else im.load_png_from_buffer(bytes)
 	if err!=OK:
-		push_error("Missing battlefield texture "+name)
+		push_warning("Unavailable battlefield texture "+name)
 		return null
 	im.generate_mipmaps()
 	return ImageTexture.create_from_image(im)
@@ -138,6 +140,9 @@ func position(u):
 	return c
 
 func sprite(h,k,s,f,c,scale_=1.,tint=Color.WHITE):
+	if not sprites:
+		h.center(c.x,c.y-10,["民","盾","枪","弓","轻","重","投","将","城"][k],17,LIGHT)
+		return
 	var size=Vector2.ONE*96.*scale_
 	h.draw_texture_rect_region(sprites,Rect2(c-size*.5,size),Rect2(f*192+s*768,k*192,192,192),tint)
 
@@ -256,23 +261,9 @@ func tokens(h,selected):
 			continue
 		if selected==u.id or playing:
 			h.draw_arc(c+Vector2(0,4),30,0,TAU,48,Color(1,.86,.43,.7+.25*sin(clock*6)),2.3,true)
-		var label=u.title if u.k==7 else ["民","盾","枪","弓","轻","重","投"][u.k]+" "+str(nums[u.id])
-		var col=Color("143452") if u.s==0 else Color("721f18")
-		var mid=c+Vector2(0,31 if stage.zoom>1. else 25)
-		var rim=Color("ffea92") if selected==u.id else Color("ccab68") if alive else Color("8b8b7b")
-		var buffed=u.k<7 and stage.aura_fx[u.id].visible
-		if buffed and selected!=u.id:rim=Color("ffda60") if stage.command_fx[u.id].visible else Color("82faff")
-		var tab=PackedVector2Array([mid+Vector2(-35,0),mid+Vector2(-28,-10),mid+Vector2(28,-10),mid+Vector2(35,0),mid+Vector2(28,10),mid+Vector2(-28,10),mid+Vector2(-35,0)])
-		h.draw_colored_polygon(tab.slice(0,6),col if alive else col.darkened(.44))
-		h.draw_polyline(tab,rim,2.2 if buffed else 1.3,true)
-		if buffed:buff_badge(h,mid,stage.command_fx[u.id].visible)
-		h.center(mid.x,mid.y-9,label,13,LIGHT)
-		if u.k<7:
-			h.draw_rect(Rect2(mid.x-24,mid.y+9,48,3),INK)
-			h.draw_rect(Rect2(mid.x-24,mid.y+9,48.*nums[u.id]/board.army.initial[u.id],2),Color("7ae3ae"))
-		if u.guard:h.center(mid.x+27,mid.y-10,"守",11,GOLD)
+		stage.style.tag(h,self,u,c,nums,selected,alive)
 
-	h.draw_set_transform(stage.MID-stage.shift*stage.zoom,0.,Vector2.ONE*stage.zoom)
+	h.draw_set_transform(stage.screen_center-stage.shift*stage.zoom,0.,Vector2.ONE*stage.zoom)
 
 # Physical attacks use the same world-space contacts as the moving meshes.
 func physical_fx(h,t):

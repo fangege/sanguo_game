@@ -2,10 +2,13 @@ extends RefCounted
 const Profile=preload("res://game/shared/profile.gd")
 # Only the presentation layer owns scenes. Campaign simulations do not load these.
 var factories={}
+var themes
 var active_mode=""
 func _init():
 	if not Profile.lite:register("rts",load("res://game/battle/command.gd"))
-	if not Profile.lite:register("hex",load("res://game/hex/ui.gd"))
+	if not Profile.lite:
+		themes=load("res://game/hex/themes/catalog.gd").new("" if "--test" in OS.get_cmdline_user_args() else "user://hex_theme.cfg")
+		register("hex",load("res://game/hex/ui.gd"))
 	register("formation",preload("res://game/battle/formation_ui.gd"))
 
 func register(id,factory):
@@ -34,6 +37,7 @@ func open(g,id,practice=false):
 	g.world.hide()
 	g.add_child(ui.field)
 	ui.completed.connect(g.close_field,CONNECT_ONE_SHOT)
+	if id=="hex":ui.themes=themes
 	ui.start(request,g.mouse)
 	g.hud.buttons=[]
 	g.hud.queue_redraw()
