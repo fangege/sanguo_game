@@ -61,15 +61,20 @@ func action(g,k):
 	elif k=="提出议和":
 		notice=s.peace.propose(s,side,mode*amount)
 
+func strength(h,side,amount):
+	var s=h.s
+	if not s.sight.enabled or s.sight.shared(s,side):return "对方 %d 兵"%amount
+	return "已见 %d 兵"%h.ranks.totals(s)[side].troops
+
 func draw(h):
 	var s=h.s
 	var q=s.alliance.pending(s)
 	if q:
 		h.window("续盟请求" if q.renew else "结盟请求",112)
 		h.center(720,236,s.side_name(q.side)+("的盟约已到期" if q.renew else "提议与我方结盟"),28,h.gold)
-		h.center(720,306,"我方 %d 兵      对方 %d 兵      盟约 10 回合"%[stats[s.player].men,stats[q.side].men],20)
+		h.center(720,306,"我方 %d 兵      %s      盟约 10 回合"%[stats[s.player].men,strength(h,q.side,stats[q.side].men)],20)
 		var willing=s.alliance.score(s,q.side,s.player,stats)>=45
-		h.center(720,362,"双方共享战争、允许借道、自动援战。已有和约优先。",19)
+		h.center(720,362,"同盟共享视野、借道和援战，已有和约优先。" if s.sight.enabled else "双方共享战争、允许借道、自动援战。已有和约优先。",19)
 		h.center(720,414,risk_text(s,q.side),17,h.gold)
 		h.center(720,464,"对方愿意签约" if willing else "对方决定不续盟，双方将恢复未交战",18)
 		if willing:h.button(474,535,220,"同意续盟" if q.renew else "接受结盟","接受盟约",h.jade)
@@ -89,7 +94,7 @@ func draw(h):
 		var friend=s.alliance.partner(s,x)
 		if friend==s.player:status="同盟剩 %d 回合"%s.alliance.remaining(s,x)
 		elif friend:status+=" · 盟"+s.cfg.factions.get(friend,"")
-		h.button(180,y,348,"%s    %d 城    %s"%[s.side_name(x),s.total(x),status],"议和/"+x,h.jade if side==x else h.pale,true,36)
+		h.button(180,y,348,"%s    %s%d 城    %s"%[s.side_name(x),"见" if s.sight.enabled and not s.sight.shared(s,x) else "",s.sight.count_sites(s,x),status],"议和/"+x,h.jade if side==x else h.pale,true,36)
 		y+=41
 	if not s.peace.fighting(s,s.player,side):
 		treaty(h)
@@ -99,7 +104,7 @@ func draw(h):
 	if preview.get("token")!=token:preview={token=token,result=s.peace.assess(s,side,amount*mode)}
 	var result=preview.result
 	h.text(578,211,"与%s议和"%s.side_name(side),26,h.gold)
-	h.text(578,265,"我方兵力  %d      对方兵力  %d      我方国库  %d 金"%[result.ours,result.theirs,s.economy.funds[s.player]],19)
+	h.text(578,265,"我方兵力  %d      %s      我方国库  %d 金"%[result.ours,strength(h,side,result.theirs),s.economy.funds[s.player]],19)
 	var options=["无偿","给钱","索要"]
 	for i in 3:
 		h.button(578+i*220,326,206,options[i],"",h.jade if mode==1-i else h.pale)
@@ -124,10 +129,10 @@ func treaty(h):
 	var a=s.alliance
 	var left=s.peace.remaining(s,me,side)
 	h.text(578,211,s.side_name(side)+"   ·   "+("盟约生效" if a.linked(s,me,side) else "和约剩 %d 回合"%left if left else "未交战"),25,h.gold)
-	h.text(578,267,"我方 %d 兵      对方 %d 兵      国库 %d 金"%[stats[me].men,stats[side].men,s.economy.funds[me]],19)
+	h.text(578,267,"我方 %d 兵      %s      国库 %d 金"%[stats[me].men,strength(h,side,stats[side].men),s.economy.funds[me]],19)
 	if a.linked(s,me,side):
 		h.text(578,339,"同盟剩余 %d 回合，到期双方重新决定是否续盟"%a.remaining(s,me),21,h.gold)
-		h.text(578,407,"可借道盟城、渡口，相邻盟军自动支援共同战争。",18)
+		h.text(578,407,"正在共享视野，可借道盟城与渡口，相邻盟军自动援战。" if s.sight.enabled else "可借道盟城、渡口，相邻盟军自动支援共同战争。",18)
 		h.text(578,460,"各自议和，和约优先。盟友的胜仗不能用于索款。",18)
 		h.text(578,566,notice,18,h.gold)
 		return
@@ -138,7 +143,7 @@ func treaty(h):
 			if a.partner(s,x):h.text(578,402 if x==me else 454,s.side_name(x)+"的盟友为"+s.side_name(a.partner(s,x)),19)
 		return
 	h.text(578,322,risk_text(s,side),17,h.gold,665)
-	h.text(578,365,"共享战争、借道和援战。独立议和，十回合后可续盟。",17)
+	h.text(578,365,"共享视野、战争、借道和援战。十回合后可续盟。" if s.sight.enabled else "共享战争、借道和援战。独立议和，十回合后可续盟。",17)
 	h.button(578,420,128,"-500","赠金/-500",h.pale,amount>0)
 	h.center(899,426,"赠送 %d 金"%amount if amount else "无偿结盟",21,h.gold)
 	h.button(1088,420,128,"+500","赠金/500",h.pale,amount<2500)

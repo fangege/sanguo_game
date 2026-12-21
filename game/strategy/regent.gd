@@ -123,9 +123,12 @@ func execute(s,side,r,budget,choices,status,paired=false):
 		a.mode=("支援" if reinforcing else "解围" if option.goal!=d.p else "进攻")+d.title
 		a.path=path
 		s.state.ai_orders+=1
+		if s.sight.enabled:s.sight.refresh(s)
 		var message="%s军 %s 率 %d 人自%s出征，目标%s"%[s.side_name(side),group[0],men,c.title,d.title]
-		s.msg(message)
-		s.bulletin(c.p,"出征",message,uid)
+		if s.sight.seen(c.p):
+			if not s.sight.seen(d.p):message="%s军 %s 率 %d 人自%s出征"%[s.side_name(side),group[0],men,c.title]
+			s.msg(message)
+			s.bulletin(c.p,"出征",message,uid)
 		if paired:
 			s.state.joint_orders=s.state.get("joint_orders",0)+1
 		elif level>=2 and not reinforcing and option.goal==d.p and d.guard>men*(.85 if level==2 else .6) and s.economy.modern:
@@ -239,7 +242,7 @@ func move(s,a,dt):
 				resettle(s,b.side,b.names,0,b.grain,b.p)
 				s.armies.erase(b.id)
 				s.revision+=1
-				s.bulletin(b.p,"撤回",b.names[0]+"一行遭遇敌军，已撤回己方城池")
+				if b.side==s.player or s.sight.seen(b.p):s.bulletin(b.p,"撤回",b.names[0]+"一行遭遇敌军，已撤回己方城池")
 				continue
 			a.rest=4.
 			s.contact(b,a.p,a.id)

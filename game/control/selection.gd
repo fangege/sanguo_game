@@ -29,11 +29,13 @@ func hit(g, pos):
 
 func pick(g, pos,hover_only=false):
 	for idx in g.labels.keys():
-		if g.labels[idx].has_point(pos):return idx
+		if not g.labels[idx].has_point(pos):continue
+		if idx>=10000 and g.sim.sight.seen(idx%10000):return idx
+		if idx in g.sim.armies and g.sim.sight.army(g.sim,g.sim.armies[idx]):return idx
 	var best=clampf(1000/g.distance,15,62)
 	var id=-1
 	for a in g.sim.armies.values():
-		if g.sim.stationed(a):continue
+		if g.sim.stationed(a) or not g.sim.sight.army(g.sim,a):continue
 		var feet=g.screen(g.world.at(g.location(a)))
 		var top=g.unit_xy(a)
 		if top.x<0 or feet.x<0:continue
@@ -46,6 +48,7 @@ func pick(g, pos,hover_only=false):
 		# Hit the pavilion, planks or boat, without a permanent marker.
 		best=INF
 		for p in g.hud.dock_hits:
+			if not g.sim.sight.seen(p):continue
 			var dock=g.world.landings[p]
 			var head=g.world.dock_point(p)
 			var top=g.screen(head)
@@ -65,6 +68,7 @@ func pick(g, pos,hover_only=false):
 	# Roofs can project outside the ground tile at shallow camera angles.
 	var radius=clampf(2200./g.distance,9.,112.)
 	for c in g.sim.cities.values():
+		if not g.sim.sight.seen(c.p):continue
 		var top=g.city_xy(c)
 		var foot=g.screen(g.world.place(c.p))
 		if foot.x<0 or top.x<0:continue
@@ -74,6 +78,7 @@ func pick(g, pos,hover_only=false):
 			radius=d
 	if id>=0:return id
 	var cell=g.hit(pos)
+	if not g.sim.sight.seen(cell):return -1
 	if not hover_only and cell in g.sim.cities:return 10000+cell
 	if cell in g.sim.state.buildings:return 20000+cell
 	return -1

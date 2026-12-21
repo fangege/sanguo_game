@@ -32,7 +32,7 @@ func start(w):
 	for c in w.sim.cities.values():
 		if c.type!="city":continue
 		var b=w.place(c.p)+Vector3(-3,3.5,1)
-		for i in 5:smoke.append([shape(self,b,Vector3.ONE,"smoke",true),b,i])
+		for i in 5:smoke.append([shape(self,b,Vector3.ONE,"smoke",true),b,i,c.p])
 	for i in w.sim.cells.size():
 		if w.sim.cells[i]!="t" or i%5!=0:continue
 		var n=Node3D.new()
@@ -80,11 +80,13 @@ func start(w):
 	folk.append([cart,w.sim.point(w.sim.by_id.cd),-1])
 func step(t):
 	for s in smoke:
+		s[0].visible=world.sim.sight.seen(s[3])
 		var u=fposmod(t*.26+s[2]*.2,1.)
 		s[0].position=s[1]+Vector3(u*u*2.8,5*u,.36*sin(u*7))
 		s[0].scale=Vector3.ONE*(.36+u*1.33)*minf(1.,(1-u)*7)
 	for f in folk:
 		var p=f[1]
+		f[0].visible=world.sim.sight.seen(f[2] if f[2]>=0 else world.sim.by_id.cd)
 		if f[2]==-1:
 			p+=Vector2(9+sin(t*.22)*9,0)
 			f[0].rotation.y=PI*.5*signf(cos(t*.22))

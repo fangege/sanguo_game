@@ -89,6 +89,7 @@ func ratify(s,x,y,renew=false):
 	if not s.state.has("allies"):s.state.allies={}
 	s.state.allies[x]={side=y,end=s.state.day+TERM}
 	s.state.allies[y]={side=x,end=s.state.day+TERM}
+	s.sight.refresh(s)
 	if s.state.has("truces"):s.state.truces.erase(s.peace.key(x,y))
 	for a in s.armies.values():
 		if a.side in [x,y] and s.peace.conflicts(s,a):s.peace.cancel(s,a)
@@ -110,6 +111,7 @@ func end(s,x):
 	if not y:return
 	s.state.allies.erase(x)
 	s.state.allies.erase(y)
+	s.sight.refresh(s)
 	announce(s,s.side_name(x)+"与"+s.side_name(y)+"解除同盟")
 
 func eliminate(s,x):

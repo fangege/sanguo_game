@@ -54,6 +54,9 @@ func action(g, key):
 	if g.panel=="选国" and key.begins_with("起兵/"):
 		g.choose_opening(int(key.get_slice("/",1)))
 		return
+	if g.panel=="选国" and g.era_pick and key=="战争迷雾":
+		g.fog_choice=not g.fog_choice
+		return
 	if g.panel=="选国" and g.era_pick and key=="难度":
 		g.difficulty=(g.difficulty+1)%4
 		return
@@ -228,7 +231,7 @@ func action(g, key):
 		"前线":
 			var a=g.sim.armies.get(g.selected.front()) if g.selected else null
 			var origin=a.p if a else g.sim.home()
-			var targets=g.sim.cities.keys().filter(func(k):return g.sim.cities[k].side!=g.sim.player and not g.sim.at_peace(g.sim.player,g.sim.cities[k].side))
+			var targets=g.sim.cities.keys().filter(func(k):return g.sim.sight.seen(k) and g.sim.cities[k].side!=g.sim.player and not g.sim.at_peace(g.sim.player,g.sim.cities[k].side))
 			targets.sort_custom(func(i,j):return g.sim.point(origin).distance_to(g.sim.point(i))<g.sim.point(origin).distance_to(g.sim.point(j)))
 			for k in targets:
 				if g.sim.path(origin,k):

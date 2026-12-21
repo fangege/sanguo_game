@@ -138,13 +138,16 @@ func mini_xy(p):return mapbox.position+chart(p)/atlas.size*mapbox.size
 func team(side):return Insignia.color(side,s.player)
 func mini_map():
 	draw_texture_rect(scroll,mapbox,false,atlas_tint)
+	g.world.fog_map.overlay(self,mapbox)
 	for c in s.cities.values():
+		if not s.sight.seen(c.p):continue
 		var p=mini_xy(s.point(c.p))
 		var own=c.side==s.player
 		if own:draw_rect(Rect2(p-Vector2(5,5),Vector2(10,10)),Color.WHITE)
 		draw_rect(Rect2(p-Vector2(4,4),Vector2(8,8)),ink)
 		draw_rect(Rect2(p-Vector2(3,3),Vector2(6,6)),team(c.side))
 	for a in s.armies.values():
+		if not s.sight.army(s,a):continue
 		var p=mini_xy(g.location(a))
 		draw_circle(p,5,ink)
 		draw_circle(p,4,team(a.side))
@@ -239,6 +242,7 @@ var dock_hits={}
 func ferries(full):
 	dock_hits.clear()
 	for p in s.river.docks:
+		if not s.sight.seen(p):continue
 		var side=s.river.owner(s,p)
 		var spot=chart(s.point(p)) if full else g.screen(g.world.dock_point(p))
 		if spot.x<0 or spot.x>1440 or spot.y<0 or spot.y>810:continue
@@ -286,7 +290,7 @@ func river_hint(full):
 		for rect in g.labels.values():
 			if rect.has_point(g.mouse):return
 		for a in s.armies.values():
-			if not s.stationed(a) and chart(g.location(a)).distance_to(g.mouse)<7.:return
+			if s.sight.army(s,a) and not s.stationed(a) and chart(g.location(a)).distance_to(g.mouse)<7.:return
 		pos=unchart(g.mouse)
 	else:
 		if g.hover!=-1 or menu.side_rect.has_point(g.mouse) or g.mouse.y<=64 or g.mouse.y>=647:return
@@ -363,7 +367,7 @@ func tags():
 	for a in s.my_units():
 		if s.stationed(a):posted[a.p]=posted.get(a.p,0)+1
 	for c in s.cities.values():
-		if g.hover!=10000+c.p:continue
+		if g.hover!=10000+c.p or not s.sight.seen(c.p):continue
 		var suffix=" · %d队"%posted[c.p] if c.p in posted else ""
 		var siege=s.war.current(s,c)
 		if siege:suffix=" 围 %d 轮"%siege.elapsed
@@ -379,7 +383,7 @@ func tags():
 	if g.hover>=0 and g.hover in s.armies and not g.selected:
 		var info=s.armies[g.hover]
 		box(549,73,342,36)
-		center(720,80,"%s    士气 %d    %s"%[info.kind,info.morale,info.mode],15)
+		center(720,80,"%s    士气 %d    %s"%[info.kind,info.morale,"行军" if s.sight.enabled and not s.sight.shared(s,info.side) and info.path else "驻留" if s.sight.enabled and not s.sight.shared(s,info.side) else info.mode],15)
 		compact_list(info.names,549,110,342,40,"hover")
 	if g.drag!=null:
 		var rect=Rect2(g.drag,g.mouse-g.drag).abs()
@@ -420,7 +424,7 @@ func squad_book():
 	if s.timer>0:box(340,707,760,40);center(720,715,s.note,16,gold)
 
 func squad_actions(a,y,h):
-	var enabled=not s.hostile(a.p)
+	var enabled=not s.known_hostile(a.p)
 	button(1098,y,77,"调配","调配/"+str(a.id),jade,enabled,h)
 	button(1182,y,77,"解散","解编/"+str(a.id),pale,enabled,h)
 
@@ -560,7 +564,7 @@ func city():
 		center(279,432,"港口  ·  船只 %d"%c.ships,16,gold)
 		if dest:
 			var target=s.cities[dest[g.berth%dest.size()]]
-			button(190,460,178,"换港 · "+target.title+"  >","换港",team(target.side))
+			button(190,460,178,"换港 · "+target.title+"  >","换港",team(target.side) if s.sight.seen(target.p) else pale)
 		button(190,508,178,"造船 · %d金"%ec.ship(c),"造船")
 		button(190,556,178,"选中部队启航","启航",jade,not dest.is_empty())
 	else:
@@ -643,14 +647,15 @@ func popup():
 func officer_places(enemy):
 	var places={}
 	for a in s.armies.values():
-		if (enemy and a.id==g.office) or (not enemy and a.side==s.player):
+		if (enemy and a.id==g.office and s.sight.army(s,a)) or (not enemy and a.side==s.player):
 			for n in a.names:places[n]=a.names[0]+"队"
 	if not enemy:
 		for c in s.cities.values():
 			if c.side!=s.player:continue
 			for n in c.pool:places[n]=c.title
 			for n in c.captives:places[n]=c.title+" · 囚"
-		for n in s.state.fallen:places[n]="—"
+		if not s.sight.enabled:
+			for n in s.state.fallen:places[n]="—"
 	return places
 func officer_book():
 	var enemy=g.panel=="军情"
@@ -778,6 +783,11 @@ func compact_list(names,x,top,w,step,mode):
 			text(left+132,mid,"统军 %d"%h.command,13,amber)
 			if w>=295:text(x+w-48,mid-12,h.status,15,muted)
 func _draw():
+	if g:
+		g.sim.sight.refresh(g.sim)
+		if not g.sim.sight.seen(menu.city):menu.city=-1
+		if g.panel=="城池" and not g.sim.sight.seen(g.city_id):g.panel=""
+		if g.panel=="军情" and (g.office not in g.sim.armies or not g.sim.sight.army(g.sim,g.sim.armies[g.office])):g.panel=""
 	if g and g.mobile.enabled:
 		g.mobile.draw(self)
 		return
@@ -953,8 +963,10 @@ func overview():
 	seals={}
 	layout()
 	draw_texture_rect(realm,atlas,false,atlas_tint)
+	g.world.fog_map.overlay(self,atlas)
 	if national:
 		for c in s.cities.values():
+			if not s.sight.seen(c.p):continue
 			var color=pigment(c.side)
 			for poly in domains[c.p]:
 				if poly.size()<3:continue
@@ -969,7 +981,8 @@ func overview():
 			var ribbon=PackedVector2Array()
 			for n in road:ribbon.append(chart(s.point(s.idx(n))))
 			draw_polyline(ribbon,Color("784f2c90"),1.5,true)
-		for v in s.state.convoys:print_name(chart(s.point(v.p)),"运",15,charcoal,1)
+		for v in s.state.convoys:
+			if s.sight.seen(v.p):print_name(chart(s.point(v.p)),"运",15,charcoal,1)
 	movement(true)
 	ferries(true)
 	for k in g.selected:
@@ -999,6 +1012,7 @@ func overview():
 		var unit=s.armies[g.selected[0]]
 		if unit.p in s.cities and not unit.voyage:available=s.destinations(unit.p)
 	for c in s.cities.values():
+		if not s.sight.seen(c.p):continue
 		var p=chart(s.point(c.p))
 		var tint=pigment(c.side)
 		seals[c.p]=p
@@ -1009,7 +1023,7 @@ func overview():
 		g.labels[10000+c.p]=print_name(loc,c.title,16 if c.type=="city" else 14,tint,3)
 	if not national:
 		for a in s.armies.values():
-			if s.stationed(a):continue
+			if s.stationed(a) or not s.sight.army(s,a):continue
 			var p=chart(g.location(a))
 			var t=pigment(a.side)
 			if a.p in seals and not a.voyage and not a.path:p=seals[a.p]+Vector2(-14 if a.id%2==0 else 14,4)
@@ -1041,7 +1055,7 @@ func overview():
 		var y=759+int(i/6)*28 if sides.size()>6 else 775
 		draw_circle(Vector2(x,y),7,paper)
 		draw_circle(Vector2(x,y),6,pigment(side))
-		text(x+11,y-11,s.side_name(side)+" "+str(s.total(side)),14,gold if side==s.player else paper)
+		text(x+11,y-11,s.side_name(side)+(" 见" if s.sight.enabled and not s.sight.shared(s,side) else " ")+str(s.sight.count_sites(s,side)),14,gold if side==s.player else paper)
 	button(633,753,205,"待命队伍 %d   空格"%g.turns.pending(s).size(),"待命队",jade,true,44)
 	button(860,753,210,"结束回合   回车","结束回合",red,true,44)
 	button(1096,753,154,"军略  G" if national else "天下  G","切图",pale,true,44)
@@ -1083,6 +1097,8 @@ func opening():
 		explain(Rect2(175,104,234,38),"点击切换    简单 / 普通 / 困难 / 极难")
 		button(175,157,234,"AI 策略 · "+s.ai.MODES[g.ai_mode],"策略",jade)
 		explain(Rect2(175,157,234,38),"点击切换    原版 / 君主性格 / 随机 / 自定义")
+		button(1090,104,175,"战争迷雾 · "+("开" if g.fog_choice else "关"),"战争迷雾",jade if g.fog_choice else pale)
+		explain(Rect2(1090,104,175,38),"开启后，据点看四格，部队看三格。盟友共享视野，解盟即停止。")
 		button(1090,157,175,"返回选时代","重选时代")
 		var compact=cfg.starts.size()>6
 		var cols=4 if compact else 3
@@ -1151,10 +1167,10 @@ func standings():
 		var r=stats[side]
 		draw_rect(Rect2(x,y+5,9,21),Insignia.tint(side))
 		text(x+20,y+3,s.side_name(side),17,gold if side==s.player else white)
-		text(x+111,y+4,"%d 据点    %d 将    %d 兵"%[r.sites,r.officers.size(),r.troops] if r.sites else "势力已灭",16,mist)
+		text(x+111,y+4,"%d 据点    %d 将    %d 兵"%[r.sites,r.officers.size(),r.troops] if r.sites or r.troops else "暂无情报" if s.sight.enabled and side not in s.state.defeated else "势力已灭",16,mist)
 		draw_rect(Rect2(x+20,y+32,364,3),hair)
 		draw_rect(Rect2(x+20,y+32,364.*r.sites/s.cities.size(),3),Insignia.tint(side))
-	text(301,530,"占领全部据点获胜，失去最后一处据点则败北。定位前线后可右键敌城下令。",17,muted)
+	text(301,530,"迷雾已开启 · 仅统计视野内的据点与部队，盟友共享视野。" if s.sight.enabled else "占领全部据点获胜，失去最后一处据点则败北。定位前线后可右键敌城下令。",17,muted)
 	button(300,588,215,"前往本营","本营")
 	button(540,588,235,"定位可达敌城","前线",jade)
 	button(800,588,161,"军报","军报")
@@ -1173,7 +1189,7 @@ func movement(full=false):
 			var p=s.point(n)
 			var q=chart(p) if full else g.screen(g.world.place(n))
 			if q.x<0 or q.x>1440 or q.y<60 or q.y>735:continue
-			var tint=Color("ffab6e") if s.hostile(n) else Color("78ecce")
+			var tint=Color("ffab6e") if s.known_hostile(n) else Color("78ecce")
 			if full:
 				draw_circle(q,6,Color(tint,.52))
 			else:
@@ -1206,13 +1222,14 @@ func march_info(full=false):
 		var ship=direct or s.river.water.has_point(route.front())
 		var plan=march.forecast(s,a,route,ship)
 		var goal=route.back()
-		var label=s.cities[goal].title if goal in s.cities else "目标"
+		var label="未知区域" if not s.sight.seen(goal) else s.cities[goal].title if goal in s.cities else "目标"
 		var cost=plan.ticks
-		caption=("预览" if probe else "军令")+"    "+label+"    ·    消耗 %d / %d    ·    约 %d 回合%s"%[cost,march.points(s,a),plan.days,"接战" if s.hostile(goal) else "到达"]
-		if ship and goal in s.river.docks:caption="登陆"+s.river.docks[goal]+(" · 先攻占" if s.hostile(goal) else "")+" · 上岸行动点归零"
+		caption=("预览" if probe else "军令")+"    "+label+"    ·    消耗 %d / %d    ·    约 %d 回合%s"%[cost,march.points(s,a),plan.days,"接战" if s.known_hostile(goal) else "到达"]
+		if ship and goal in s.river.docks:caption="登陆"+s.river.docks[goal]+(" · 先攻占" if s.known_hostile(goal) else "")+" · 上岸行动点归零"
 		elif ship:caption="水路行军 · 固定速度180 · 预计消耗 %d 点"%cost
 		elif goal in s.river.seaports and a.p in s.river.seaports:caption="渡海至"+s.river.docks[goal]+" · 登陆后本轮行动点归零"
-		elif goal in s.river.docks and s.hostile(goal):caption="攻占"+s.river.docks[goal]+"  ·  约 %d 回合"%plan.days
+		elif goal in s.river.docks and s.known_hostile(goal):caption="攻占"+s.river.docks[goal]+"  ·  约 %d 回合"%plan.days
+		if not s.sight.seen(goal):caption="探索未知区域    ·    预计 %d 回合    ·    遇敌可能中断"%plan.days
 		if direct and not s.cities[a.p].ships:caption="港口缺船，需先造船"
 		var origin=a.pos if full else g.location(a)
 		for j in plan.costs.size():

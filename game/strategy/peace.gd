@@ -56,20 +56,20 @@ func reach(s,x,y,demand):
 			if a.p==p:return true
 			var boat=a.port>=0
 			if boat and p not in s.river.docks:continue
-			var route=s.river.route(a.p,p) if boat else s.path(a.p,p,x,s.march_mix(a))
+			var route=s.river.route(a.p,p) if boat else s.path(a.p,p,x,s.march_mix(a),true)
 			if not route:continue
 			if not demand:
 				if (route.size() if boat else s.route_steps(a.p,route))<=8:return true
 				continue
 			# Use a full turn even if the troops just spent their movement in battle.
-			var forecast=march.forecast(s,a.duplicate(true),route,boat)
+			var forecast=march.forecast(s,a.duplicate(true),route,boat,true)
 			if forecast.costs.size()==route.size() and forecast.ticks<=ceili(s.cfg.initial.daySeconds/march.DT):return true
 	if demand:return false
 	for c in s.cities.values():
 		if c.side!=x or not c.guard:continue
 		for p in targets:
 			if s.point(c.p).distance_to(s.point(p))>s.STEP*16:continue
-			var route=s.path(c.p,p,x)
+			var route=s.path(c.p,p,x,[],true)
 			if route and s.route_steps(c.p,route)<=8:return true
 	return false
 

@@ -18,7 +18,8 @@ func pending(s):
 var threat_key=[]
 var threat_cities=[]
 func threats(s):
-	var key=[s.state.day,s.revision,s.player]
+	s.sight.refresh(s)
+	var key=[s.state.day,s.revision,s.player,s.sight.revision]
 	for a in s.armies.values():
 		if a.side!=s.player:key.append([a.id,a.p,a.get("objective",-1),a.path.size()])
 	if key==threat_key:return threat_cities
@@ -188,7 +189,7 @@ func tasks(s):
 	var wages=s.economy.payroll(s,s.player)
 	if wages.days:rows.append({category="欠饷",body=s.economy.payroll_summary(wages),p=s.home(),id=-1})
 	for p in threats(s):
-		var direct=s.armies.values().any(func(a):return a.side!=s.player and a.get("objective",-1)==p)
+		var direct=s.armies.values().any(func(a):return s.sight.army(s,a) and a.side!=s.player and a.get("objective",-1)==p)
 		rows.append({category="告急" if direct else "邻近",body=s.cities[p].title+(" 正遭敌军进攻" if direct else " 周边出现敌军"),p=p,id=-1})
 	for a in s.armies.values():
 		if a.side==s.player and s.supply_alarm(a):
@@ -206,6 +207,10 @@ func open_agenda(g,section=0):
 	if section==3:
 		agenda=[]
 		var s=g.sim
+		if s.sight.enabled:
+			for r in contacts(s):
+				agenda.append({category=r.category,body="%s军  %s   %d 兵    %s"%[s.side_name(r.side),r.name,r.men,r.desc],p=r.p,id=r.id})
+			return
 		for side in s.cfg.starts:
 			if side==s.player or side in s.state.defeated:continue
 			var count=0
@@ -239,15 +244,19 @@ var previous={}
 var folded=false
 var nearby_cache={}
 func observe(s):
+	s.sight.refresh(s)
 	previous={}
 	s.scouting={}
 	for a in s.armies.values():
-		if a.side!=s.player:
+		if a.side!=s.player and s.sight.army(s,a):
 			a.scout_steps=0
 			previous[a.id]={p=a.p,pos=a.pos,men=a.men,name=a.names[0],side=a.side}
 func nearby(s,p):
 	# Count local ferry links in threat range, but exclude long port voyages.
 	if nearby_cache.has(p):return nearby_cache[p]
+	# A ship may be midway across a river, outside the land graph.
+	# Measure its proximity on the map, without inferring a landing route.
+	var offshore=not s.graph.has_point(p)
 	var q=[p]
 	var steps={}
 	steps[p]=0
@@ -258,8 +267,8 @@ func nearby(s,p):
 			found.append([k,d])
 			continue
 		if d>=WATCH:continue
-		for j in s.graph.get_point_connections(k):
-			if steps.has(j) or not s.legal(j):continue
+		for j in s.links[k] if offshore else s.graph.get_point_connections(k):
+			if steps.has(j) or (not offshore and not s.legal(j)):continue
 			steps[j]=d+1
 			q.append(j)
 	nearby_cache[p]=found
@@ -270,14 +279,16 @@ func rank_notice(a,b):
 	if a.men!=b.men:return a.men>b.men
 	return a.id<b.id
 func contacts(s):
+	s.sight.refresh(s)
 	nearby_cache={}
 	var rows=[]
 	for a in s.armies.values():
-		if a.side==s.player or s.at_peace(s.player,a.side):continue
+		if a.side==s.player or s.at_peace(s.player,a.side) or not s.sight.army(s,a):continue
 		var goal=a.get("objective",-1)
-		var target=s.cities.get(goal)
+		var target=s.cities.get(goal) if s.sight.seen(goal) else null
 		var hostile=target!=null and target.side==s.player
-		var close=nearby(s,a.p)
+		var tile=s.sight.tile(s,a) if s.sight.enabled else a.p
+		var close=nearby(s,tile)
 		var city=goal if hostile else -1
 		var distance=a.path.size() if hostile else 999
 		var rank=3
@@ -290,12 +301,12 @@ func contacts(s):
 			distance=close[0][1]
 			rank=1
 			label="邻近"
-		var desc="目标"+target.title if target else "野外驻留"
+		var desc="目标"+target.title if target else ("行军中" if s.sight.enabled and a.path else "野外驻留")
 		var alert=""
 		if rank==1:alert="距%s %d格"%[s.cities[city].title,distance]
 		elif hostile:alert="攻向%s  余%d格"%[target.title,distance]
 		elif target:desc+="  余%d格"%a.path.size()
-		rows.append({id=a.id,p=a.p,side=a.side,name=a.names[0],men=a.men,category=label,city=city,distance=distance,rank=rank,alert=alert,desc=desc,goal=goal if hostile else -1,close=close})
+		rows.append({id=a.id,p=tile,side=a.side,name=a.names[0],men=a.men,category=label,city=city,distance=distance,rank=rank,alert=alert,desc=desc,goal=goal if hostile else -1,close=close})
 	rows.sort_custom(rank_notice)
 	return rows
 func publish(g):
@@ -307,14 +318,14 @@ func publish(g):
 		var action=""
 		if not prior:
 			var origin=s.cities.get(a.get("origin",a.p))
-			action=(origin.title if origin else "")+"出征"
+			action="发现敌军" if s.sight.enabled else (origin.title if origin else "")+"出征"
 		else:
 			var moved=prior.pos.distance_to(a.pos)>.01 or prior.p!=a.p
 			action="原地驻留"
 			if moved:
 				var steps=a.get("scout_steps",0)
 				action="推进%d格"%steps if steps else "行军中"
-			if s.scouting.has(a.id):action=s.scouting[a.id].action
+			if s.scouting.has(a.id) and s.sight.seen(s.scouting[a.id].get("p",a.p)):action=s.scouting[a.id].action
 		r.action=action
 		if r.rank==3:r.category="出征" if not prior else "行动"
 		if r.rank==1:r.desc+="  ·  "+r.alert
@@ -326,6 +337,7 @@ func publish(g):
 		var outcome=s.scouting.get(id,{})
 		var p=outcome.get("p",old.p)
 		var important=outcome.get("own",false)
+		if not important and not s.sight.seen(p):continue
 		var status=outcome.get("action","已收兵" if old.side not in s.state.defeated else "势力覆灭")
 		rows.append({id=id,p=p,side=old.side,name=old.name,men=outcome.get("men",old.men),rank=-1 if important and status=="攻克" else 2 if important else 4,distance=998,city=p if important else -1,category="失守" if important and status=="攻克" else "战况",action=status,alert="",desc=outcome.get("place","上回合位置"),goal=-1})
 	for r in rows:

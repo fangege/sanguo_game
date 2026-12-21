@@ -179,7 +179,7 @@ func _input(g, e):
 			g.labels={}
 			return
 		if e.button_index==MOUSE_BUTTON_RIGHT:
-			g.orders.travel(g,target,e.shift_pressed,"攻城" if g.sim.hostile(target) else "行军")
+			g.orders.travel(g,target,e.shift_pressed,"攻城" if g.sim.known_hostile(target) else "行军")
 			return
 	if g.before_map and e.button_index not in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:return
 	match e.button_index:

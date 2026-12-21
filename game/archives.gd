@@ -39,6 +39,7 @@ func refresh(s):
 				if c.side==info.player:count+=1
 			var year=s.eras.year_of(info)
 			description="%s · %s    第 %d 回合    %d 据点"%[s.eras.title(year),s.eras.label(year,info.player),info.day+1,count]
+			if info.get("fog",false):description+=" · 迷雾"
 			var offset=Time.get_time_zone_from_system().bias*60
 			stamp=Time.get_datetime_string_from_unix_time(FileAccess.get_modified_time(path)+offset,true).left(16)
 		slots.append({present=present,valid=not info.is_empty(),description=description,stamp=stamp})

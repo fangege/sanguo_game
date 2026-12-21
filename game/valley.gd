@@ -2,6 +2,8 @@ extends Node3D
 const Profile=preload("res://game/shared/profile.gd")
 var sim
 const Insignia=preload("res://game/shared/insignia.gd")
+var fog_map=preload("res://game/fog_map.gd").new()
+var site_nodes={}
 var observer=""
 var display_revision=-1
 var light_mode=false
@@ -384,8 +386,12 @@ func stream():
 		active[key]=group
 		towns.add_child(group)
 		for i in zones[key]:
-			if i in sim.cities and not mount_city(group,sim.cities[i]):build_city(sim.cities[i],group)
-			if i in sim.cities:produce.attach(self,group,i)
+			if i in sim.cities:
+				var site=Node3D.new()
+				group.add_child(site)
+				site_nodes[i]=site
+				if not mount_city(site,sim.cities[i]):build_city(sim.cities[i],site)
+				produce.attach(self,site,i)
 			if i in landings:
 				var landing=landings[i]
 				var pier=MeshInstance3D.new()
@@ -606,8 +612,13 @@ func sea_point(a):
 			nearest=q
 	return nearest
 func update(t,eye):
+	sim.sight.refresh(sim)
+	fog_map.update(self)
 	if observer!=sim.player or display_revision!=Insignia.revision:refresh_display()
 	stream()
+	for i in site_nodes.keys():
+		if is_instance_valid(site_nodes[i]):site_nodes[i].visible=sim.sight.seen(i)
+		else:site_nodes.erase(i)
 	for id in local_lod.keys():
 		var pair=local_lod[id]
 		if not is_instance_valid(pair[0]):
@@ -629,14 +640,15 @@ func update(t,eye):
 	life.step(t)
 	renderer.daylight_at(self,style_pack,light,eye,get_parent().distance,sim.state.weather)
 	for uid in mounts.keys():
-		if not sim.armies.has(uid) or mounts[uid].get_meta("group")!=sim.armies[uid].names or mounts[uid].get_meta("side")!=sim.armies[uid].side:
+		if not sim.armies.has(uid) or not sim.sight.army(sim,sim.armies[uid]) or mounts[uid].get_meta("group")!=sim.armies[uid].names or mounts[uid].get_meta("side")!=sim.armies[uid].side:
 			mounts[uid].free()
 			mounts.erase(uid)
 	for uid in vessels.keys():
-		if not sim.armies.has(uid) or sim.armies[uid].port<0:
+		if not sim.armies.has(uid) or not sim.sight.army(sim,sim.armies[uid]) or sim.armies[uid].port<0:
 			vessels[uid].free()
 			vessels.erase(uid)
 	for a in sim.armies.values():
+		if not sim.sight.army(sim,a):continue
 		if a.port>=0:
 			if not vessels.has(a.id):
 				var ship=life.ships[0].duplicate()

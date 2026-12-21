@@ -41,6 +41,7 @@ func rows(h,people):
 	var result=[]
 	var posts={}
 	for c in s.cities.values():
+		if not s.sight.seen(c.p):continue
 		if people:
 			for n in c.pool:posts[n]=[c.side,c.title]
 			for n in c.captives:posts[n]=["other",c.title+" · 被俘"]
@@ -53,8 +54,10 @@ func rows(h,people):
 			result.append(row)
 	if people:
 		for a in s.armies.values():
+			if not s.sight.army(s,a):continue
 			for n in a.names:posts[n]=[a.side,a.names[0]+"队"]
 		for n in s.heroes:
+			if s.sight.enabled and n not in posts and n not in s.recruits.available(s,s.player):continue
 			var row=s.heroes[n].duplicate()
 			var post=posts.get(n,["other","在野" if n in s.state.ready else row.status])
 			if faction and post[0]!=faction:continue
@@ -70,7 +73,7 @@ func draw(h):
 	var g=h.g
 	var people=g.panel=="全国武将"
 	var map_view=g.panel=="势力地图"
-	h.window("细作情报",112)
+	h.window("可见情报" if h.s.sight.enabled else "细作情报",112)
 	h.button(330,133,126,"武将榜","全国武将",h.jade if people else h.pale)
 	h.button(465,133,126,"城池榜","全国城池",h.jade if not people and not map_view else h.pale)
 	h.button(602,133,103,"势力地图","势力地图",h.jade if map_view else h.pale)
@@ -135,6 +138,7 @@ func totals(s):
 	for side in s.cfg.starts:
 		result[side]={sites=0,cities=0,pop=0,officers={},troops=0}
 	for c in s.cities.values():
+		if not s.sight.seen(c.p):continue
 		var r=result[c.side]
 		r.sites+=1
 		r.cities+=int(c.type=="city")
@@ -142,10 +146,13 @@ func totals(s):
 		r.troops+=c.guard
 		for n in c.pool:r.officers[n]=true
 	for a in s.armies.values():
+		if not s.sight.army(s,a):continue
 		var r=result[a.side]
 		r.troops+=a.men
 		for n in a.names:r.officers[n]=true
-	for ford in s.state.fords.values():
+	for p in s.state.fords:
+		if not s.sight.seen(p):continue
+		var ford=s.state.fords[p]
 		if ford.side in result:result[ford.side].troops+=ford.men
 	return result
 
@@ -155,6 +162,7 @@ func territory(h):
 	var area=Rect2(180,216,720,370)
 	h.layout()
 	h.draw_texture_rect(h.realm,area,false,h.atlas_tint)
+	h.g.world.fog_map.overlay(h,area)
 	var colors={}
 	var sides=s.cfg.starts.keys()
 	for side in sides:
@@ -184,6 +192,7 @@ func territory(h):
 		h.center(1215,line,str(r.troops),14)
 		h.explain(card,"%s · %d 城 %d 港关 · 点击查看辖区"%[s.side_name(side),r.cities,r.sites-r.cities])
 	for c in s.cities.values():
+		if not s.sight.seen(c.p):continue
 		var color=colors[c.side]
 		for outline in h.domains[c.p]:
 			if outline.size()<3:continue
@@ -194,6 +203,7 @@ func territory(h):
 	var closest=null
 	var distance=11.
 	for c in s.cities.values():
+		if not s.sight.seen(c.p):continue
 		var p=area.position+h.chart(s.point(c.p))*.5
 		var size=5 if c.type=="city" else 3
 		h.draw_circle(p,size+1,h.charcoal)
@@ -208,4 +218,4 @@ func territory(h):
 		h.buttons.append([rect,"查城/"+str(closest.p)])
 		h.explain(rect,"%s · %s军    人口 %d    驻军 %d    点击查城"%[closest.title,s.side_name(closest.side),closest.pop,closest.guard])
 	h.center(540,603,"点击城点查看详情    ·    悬停势力高亮版图，点击查看辖区",16,h.gold)
-	h.text(183,649,"据点含城市、港口和关隘。将领按驻将与部队武将去重，不含俘虏。兵力含城内预备兵、部队和渡口守军。",16,h.mist)
+	h.text(183,649,"仅统计我方与盟友视野内的据点、兵力及将领。未发现的势力显示为零。" if s.sight.enabled else "据点含城市、港口和关隘。将领按驻将与部队武将去重，不含俘虏。兵力含城内预备兵、部队和渡口守军。",16,h.mist)

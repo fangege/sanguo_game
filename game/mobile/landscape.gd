@@ -91,7 +91,7 @@ func opening(h):
 		btn(h,52,36,270,"重选时代","重选时代")
 		btn(h,340,36,310,"难度 · "+["简单","普通","困难","极难"][g.difficulty],"难度","select")
 		btn(h,670,36,340,"策略 · "+h.s.ai.MODES[g.ai_mode],"策略","select")
-		h.print_name(Vector2(1200,77),eras.title(y),39,h.charcoal,4)
+		btn(h,1030,36,345,"战争迷雾 · "+("开" if g.fog_choice else "关"),"战争迷雾","primary" if g.fog_choice else "normal")
 		var cfg=eras.campaigns[y]
 		var sides=cfg.starts.keys()
 		var cols=4 if sides.size()>6 else 3
@@ -220,8 +220,8 @@ func world(h):
 	if aiming:
 		var label="点选目的地或目标部队"
 		if plan:
-			var dest=s.cities[plan.p].title if plan.p in s.cities else "第 %d 列  第 %d 行"%[plan.p%s.w+1,int(plan.p/s.w)+1]
-			if plan.target in s.armies:dest=s.armies[plan.target].names[0]+"队"
+			var dest=s.cities[plan.p].title if plan.p in s.cities and s.sight.seen(plan.p) else "第 %d 列  第 %d 行"%[plan.p%s.w+1,int(plan.p/s.w)+1]
+			if plan.target in s.armies and s.sight.army(s,s.armies[plan.target]):dest=s.armies[plan.target].names[0]+"队"
 			label=plan.mode+"    "+dest
 			h.draw_arc(g.screen(g.world.place(plan.p)),38,0,TAU,48,h.gold,5,true)
 		h.text(38,731,label,31,h.gold)

@@ -158,7 +158,7 @@ func siege(s,a,c,manual={}):
 	else:
 		if a.men>0:s.regent.resettle(s,a.side,a.names,a.men,a.grain,a.p,s.corps.sync(a))
 		else:s.casualties(a.names,true,true,a.side,old,c.p,fates)
-		s.msg(c.title+"守军击退"+source)
+		if notice or s.sight.seen(c.p):s.msg(c.title+"守军击退"+source)
 	s.scouting[a.id]={action="攻克" if won else "攻城败退",p=c.p,men=a.men,place=c.title,own=notice}
 	s.armies.erase(a.id)
 	var bench=garrison.filter(func(n):return n not in defenders)
@@ -223,7 +223,7 @@ func field(s,a,b,p):
 		s.war.clear(s,loser)
 		s.state.relief=s.state.get("relief",0)+1
 	s.armies.erase(loser.id)
-	s.msg(winner.names[0]+"击退"+loser.names[0]+"部")
+	if s.sight.seen(p):s.msg(winner.names[0]+"击退"+loser.names[0]+"部")
 
 func occupy(s,a,c,garrison,fates,source):
 	var old=c.side
@@ -240,7 +240,7 @@ func occupy(s,a,c,garrison,fates,source):
 	s.economy.deposit(c,0,a.grain)
 	s.revision+=1
 	s.state.ai_captures+=1
-	s.msg(source+"攻克"+c.title)
+	if old==s.player or s.sight.seen(c.p):s.msg(source+"攻克"+c.title)
 
 # One draw for the whole column. Adjacent reinforcements stay outside the city.
 func escape_chance(own,enemy):

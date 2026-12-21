@@ -99,7 +99,8 @@ func top(h):
 	h.control(Rect2(831,5,92,50),"郡府")
 	var day=s.state.day
 	h.text(936,8,"第 %d 回合"%[day+1],16,h.gold)
-	h.text(936,32,s.eras.date_label(s.state),15)
+	h.text(936,32,s.eras.date_label(s.state)+("  ·  雾" if s.sight.enabled else ""),15)
+	if s.sight.enabled:h.explain(Rect2(930,4,138,53),"战争迷雾 · 据点 4 格，队伍 3 格"+("，与"+s.side_name(s.sight.ally)+"共享视野" if s.sight.ally else ""))
 	if h.g.turns.active:return
 	h.button(1073,11,54,"连行","连行")
 	h.button(1132,8,163,"结束回合","结束回合",h.red,true,46)
@@ -182,7 +183,7 @@ func sidebar(h):
 		h.draw_line(Vector2(1250,y+33),Vector2(1411,y+33),h.hair)
 		if r.has_point(h.g.mouse):
 			var totals=h.ranks.totals(s)[x]
-			h.explain(r,"%d 据点  %d 人口  %d 武将  %d 兵  ·  左键定位  右键外交"%[totals.sites,totals.pop,totals.officers.size(),totals.troops])
+			h.explain(r,("视野内  " if s.sight.enabled else "")+"%d 据点  %d 人口  %d 武将  %d 兵  ·  左键定位  右键外交"%[totals.sites,totals.pop,totals.officers.size(),totals.troops])
 
 func draw(h):
 	var g=h.g
@@ -282,12 +283,13 @@ func action(g,k):
 	if k.begins_with("势力定位/"):
 		var side=k.get_slice("/",1)
 		var p=s.by_id[s.cfg.starts[side].capital]
-		if s.cities[p].side!=side:
+		if s.cities[p].side!=side or not s.sight.seen(p):
 			for c in s.cities.values():
-				if c.side==side:p=c.p;break
-		if s.cities[p].side==side:
+				if c.side==side and s.sight.seen(c.p):p=c.p;break
+		if s.cities[p].side==side and s.sight.seen(p):
 			g.turns.focus_at(g,p)
 			city=p
+		else:s.msg("视野内未发现该势力据点")
 		return true
 	if k=="本营详情":
 		g.open_city(s.home())
@@ -355,7 +357,7 @@ func input(g,e):
 	var id=g.pick(g.mouse)
 	var s=g.sim
 	var p=id-30000 if id>=30000 else id-20000 if id>=20000 else id-10000 if id>=10000 else s.armies[id].p if id in s.armies else g.hit(g.mouse)
-	if p<0 or (target=="攻击" and not s.hostile(p)) or (target=="跟随" and (id not in s.armies or s.armies[id].side!=s.player or id in g.selected)) or (target=="移动" and s.hostile(p)):
+	if p<0 or (target=="攻击" and not s.known_hostile(p)) or (target=="跟随" and (id not in s.armies or s.armies[id].side!=s.player or id in g.selected)) or (target=="移动" and s.known_hostile(p)):
 		s.msg("目标不符合指令，已取消")
 	else:g.order(g.mouse,e.shift_pressed)
 	target=""

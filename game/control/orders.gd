@@ -23,7 +23,7 @@ func intent(g,pos,merge=false):
 		p=b.p
 		target=id
 		mode="追击" if b.side!=g.sim.player else "合并" if merge else "跟随"
-	elif p in g.sim.cities:mode="入城" if not g.sim.hostile(p) else "攻城"
+	elif p in g.sim.cities and g.sim.sight.seen(p):mode="入城" if not g.sim.hostile(p) else "攻城"
 	if p<0:return {}
 	return {p=p,mode=mode,target=target,units=g.selected.duplicate()}
 
@@ -62,7 +62,7 @@ func facility(g):
 		"营寨":a.morale=100
 		"烽火台":
 			for unit in g.sim.armies.values():
-				if unit.side!=g.sim.player:g.sim.msg("%s部在 %d 列 %d 行，兵力 %d"%[unit.names[0],unit.p%g.sim.w+1,int(unit.p/g.sim.w)+1,unit.men])
+				if unit.side!=g.sim.player and g.sim.sight.army(g.sim,unit):g.sim.msg("%s部在 %d 列 %d 行，兵力 %d"%[unit.names[0],g.sim.sight.tile(g.sim,unit)%g.sim.w+1,int(g.sim.sight.tile(g.sim,unit)/g.sim.w)+1,unit.men])
 			g.panel="军报"
 			return
 		_:return

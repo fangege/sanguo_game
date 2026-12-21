@@ -7,7 +7,7 @@ var preview=[]
 # Movement points are simulation ticks, rounded up at each cell as in run().
 func points(s,a=null):
 	return s.points(a) if a else s.allowance()
-func forecast(s,a,route,ship=false):
+func forecast(s,a,route,ship=false,full_intel=false):
 	var p=a.p
 	var pos=a.pos
 	var ticks=0
@@ -25,14 +25,14 @@ func forecast(s,a,route,ship=false):
 				ticks+=maxi(1,ceili((pos.distance_to(s.point(waypoint))-.01)/step))
 				pos=s.point(waypoint)
 			costs.append(ticks)
-			if s.hostile(n):break
+			if (full_intel or s.sight.seen(n)) and s.hostile(n):break
 			if n!=route.back():
 				ticks=budget+maxi(0,ceili(float(ticks-budget)/turn_ticks))*turn_ticks
 			energy=maxi(mini(20,energy),energy-2)
 			pos=s.point(n)
 			p=n
 			continue
-		if not water and not a.retreat and s.hostile(n):
+		if not water and not a.retreat and (full_intel or s.sight.seen(n)) and s.hostile(n):
 			ticks=maxi(ticks,1)
 			costs.append(ticks)
 			break
@@ -45,7 +45,7 @@ func forecast(s,a,route,ship=false):
 	var days=1+ceili(maxi(0,ticks-points(s,a))*DT/s.cfg.initial.daySeconds)
 	return {days=days,ticks=ticks,costs=costs}
 func refresh(s,a):
-	var now=[s.revision,s.state.day,a.id,a.p,a.pos,s.speed(a),s.march_mix(a).duplicate(),a.port,a.retreat,points(s,a)]
+	var now=[s.revision,s.sight.revision,s.state.day,a.id,a.p,a.pos,s.speed(a),s.march_mix(a).duplicate(),a.port,a.retreat,points(s,a)]
 	if now==key:return
 	key=now
 	hover_key=[]
@@ -67,7 +67,7 @@ func refresh(s,a):
 			var cost=forecast(s,a,route).ticks
 			if cost<=left:
 				reach[n]=cost
-				if not s.hostile(n):todo.append(n)
+				if not s.known_hostile(n):todo.append(n)
 func hover(s,a,p):
 	if hover_key!=[key,p]:
 		hover_key=[key,p]

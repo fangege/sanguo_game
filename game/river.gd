@@ -165,7 +165,8 @@ func contest(s,a,p):
 func capture(s,p,side):
 	if s.protected_at(side,p):return false
 	var post=s.state.fords[p]
+	var announce=s.sight.seen(p) or side==s.player or post.side==s.player
 	post.side=side
 	post.men=300
 	s.revision+=1
-	s.bulletin(p,"渡口",s.cfg.factions[side]+"军占领"+post.title)
+	if announce:s.bulletin(p,"渡口",s.cfg.factions[side]+"军占领"+post.title)

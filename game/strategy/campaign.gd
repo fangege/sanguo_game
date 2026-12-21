@@ -4,6 +4,7 @@ const STEP=18.0
 const DZ=15.588457
 var save_path="user://test30.save" if "--test" in OS.get_cmdline_user_args() else "user://campaign30.save"
 var map=JSON.parse_string(FileAccess.get_file_as_string("res://data/world.json"))
+var sight=preload("res://game/strategy/visibility.gd").new()
 var growth=preload("res://game/growth.gd").new()
 var cfg=JSON.parse_string(FileAccess.get_file_as_string("res://data/campaign.json"))
 var rows=map.grid.rows
@@ -134,7 +135,7 @@ func passage(x,y):
 	if x in river.seaports and y in river.seaports:return river.route(x,y)
 	return [crossings[edge(x,y)],y]
 
-func reset(side="wei",year="legacy",observe=false):
+func reset(side="wei",year="legacy",observe=false,fog=false):
 	cfg=eras.campaigns[year]
 	economy.modern=year!="legacy"
 	encounter.cancel()
@@ -143,7 +144,7 @@ func reset(side="wei",year="legacy",observe=false):
 	cities={}
 	armies={}
 	heroes={}
-	state={era=year,day=0,clock=0.0,next=0,cities=cities,armies=armies,heroes=heroes,log=[],ends="",serial=30,player=player,conquests=0,defeated=[],buildings={},ready=cfg.initial.unrecruited.duplicate(),weather="晴",fallen=[]}
+	state={era=year,fog=fog,day=0,clock=0.0,next=0,cities=cities,armies=armies,heroes=heroes,log=[],ends="",serial=30,player=player,conquests=0,defeated=[],buildings={},ready=cfg.initial.unrecruited.duplicate(),weather="晴",fallen=[]}
 	for site in map.sites:
 		var i=idx(site.at)
 		var lv=int(cfg.levels.get(site.id,1))
@@ -174,7 +175,7 @@ func reset(side="wei",year="legacy",observe=false):
 	# Optional records (payroll, reports, etc.) appear as the campaign progresses.
 	save_types.clear()
 	for k in state:
-		if k not in ["grain","fords","era"]:save_types[k]=typeof(state[k])
+		if k not in ["grain","fords","era","fog"]:save_types[k]=typeof(state[k])
 	recruits.init(self)
 	for a in armies.values():
 		a.mix=corps.plan(self,cities[a.p],null,a.names,mini(a.men,cities[a.p].guard))
@@ -184,6 +185,7 @@ func reset(side="wei",year="legacy",observe=false):
 	if economy.modern and armies and not observe:
 		economy.fit_opening(self)
 	river.init_owners(self)
+	sight.refresh(self)
 	for item in cfg.facilities:state.buildings[idx([item[1],item[2]])]=item[0]
 	event={}
 	revision+=1
@@ -250,6 +252,7 @@ func enemy(p):
 	for a in armies.values():
 		if a.side!=player and a.p==p and a.port<0 and not at_peace(player,a.side):return a.id
 	return -1
+func known_hostile(p):return sight.seen(p) and hostile(p)
 func hostile(p):return enemy(p)>=0 or (p in cities or p in state.fords) and river.owner(self,p)!=player and not at_peace(player,river.owner(self,p))
 func legal(p):return p>=0 and p<cells.size() and (cities.has(p) or cells[p] not in ["m","F","~"])
 func terrain_at(p):return ground_types[p] if p>=0 and p<ground_types.size() else 0
@@ -283,17 +286,20 @@ func travel_days(origin,route,mix):
 		origin=p
 	return maxi(1,days+ceili(sec/cfg.initial.daySeconds))
 
-func path(src,dest,side="",mix=[]):
+func path(src,dest,side="",mix=[],full_intel=false):
 	if not side:side=player
+	# Player route previews cannot probe hidden blockers. Diplomacy and AI
+	# still evaluate the real route, and movement checks actual contact.
+	var masked=sight.enabled and side==player and not full_intel
 	if not graph.has_point(src) or not graph.has_point(dest) or src==dest:return []
-	if protected_at(side,dest) and not (dest in state.fords and borrowed(side,dest)):return []
+	if (not masked or sight.seen(dest)) and protected_at(side,dest) and not (dest in state.fords and borrowed(side,dest)):return []
 	var blocked={}
 	for p in state.fords:
-		if peace.remaining(self,side,state.fords[p].side)>0:blocked[p]=true
+		if (not masked or sight.seen(p)) and peace.remaining(self,side,state.fords[p].side)>0:blocked[p]=true
 	for c in cities.values():
-		if c.side!=side and not alliance.linked(self,c.side,side):blocked[c.p]=true
+		if c.side!=side and (not masked or sight.seen(c.p)) and not alliance.linked(self,c.side,side):blocked[c.p]=true
 	for a in armies.values():
-		if a.side!=side and a.port<0 and not borrowed(side,a.p):blocked[a.p]=true
+		if a.side!=side and a.port<0 and (not masked or sight.army(self,a)) and not borrowed(side,a.p):blocked[a.p]=true
 	blocked.erase(src)
 	blocked.erase(dest)
 	for i in blocked:graph.set_point_disabled(i,true)
@@ -347,12 +353,15 @@ func stop(a):
 	a.camp=stationed(a)
 	a.mode="驻城" if a.camp else "待命"
 func command(a,p,append=false,mode="行军",target=-1):
-	if a.men==0 and (hostile(p) or (target in armies and armies[target].side!=a.side)):
+	sight.refresh(self)
+	if sight.enabled and target>=0 and (target not in armies or not sight.army(self,armies[target])):return false
+	if not sight.seen(p):mode="行军"
+	if a.men==0 and (known_hostile(p) or (target in armies and armies[target].side!=a.side)):
 		msg("仅武将不能进攻，请先入城补兵")
 		return false
 	if not event.is_empty() or a.side!=player or a.retreat or a.voyage:return false
 	if a.has("block") and (a.port>=0 or p==a.block):return p==a.block
-	if (protected_at(a.side,p) and not (p in state.fords and borrowed(a.side,p))) or (target in armies and at_peace(a.side,armies[target].side)):
+	if (sight.seen(p) and protected_at(a.side,p) and not (p in state.fords and borrowed(a.side,p))) or (target in armies and at_peace(a.side,armies[target].side)):
 		msg("盟城仅可借道，不能驻扎" if borrowed(a.side,p) else "和约有效，不能进攻或借道")
 		return false
 	if a.port>=0 or (p>=0 and river.water.has_point(p)):return river.launch(self,a,p)
@@ -365,7 +374,7 @@ func command(a,p,append=false,mode="行军",target=-1):
 	if append and not a.path.is_empty():
 		a.queue.append([p,mode,target])
 		return true
-	if legal(p) and p not in cities and mode!="跟随" and not hostile(p) and occupied(a,p,true):
+	if sight.seen(p) and legal(p) and p not in cities and mode!="跟随" and not hostile(p) and occupied(a,p,true):
 		var choices=links[p].filter(func(q):return legal(q) and q not in cities and not occupied(a,q,true) and not hostile(q) and (a.p==q or path(a.p,q,a.side,march_mix(a))))
 		choices.sort_custom(func(x,y):return point(x).distance_squared_to(a.pos)<point(y).distance_squared_to(a.pos))
 		if not choices:msg("目标被占，邻格无空位");return false
@@ -489,6 +498,7 @@ func answer_conflict(accept):
 
 func run(dt,phase="all"):
 	if not event.is_empty() or state.ends!="":return
+	if sight.enabled:sight.refresh(self)
 	war.process_ready(self)
 	if event:return
 	var initial_day=state.day
@@ -551,7 +561,7 @@ func run(dt,phase="all"):
 						else:stop(a)
 			continue
 		if a.get("landed",-1)==state.day:continue
-		if a.target>=0 and (not armies.has(a.target) or armies[a.target].port>=0):stop(a)
+		if a.target>=0 and (not armies.has(a.target) or armies[a.target].port>=0 or not sight.army(self,armies[a.target])):stop(a)
 		if a.target>=0 and a.mode=="合并" and a.p==armies[a.target].p:
 			arrive(a)
 			continue
@@ -1009,6 +1019,8 @@ func casualties(ns,defeat,removed,side,victor,p,fates):
 # Archive the final roster before another day, transfer or persuasion changes it.
 func chronicle(e,side,other_side):
 	peace.record(self,side,other_side,e)
+	sight.refresh(self)
+	if player not in [side,other_side] and not sight.seen(e.p):return
 	e.sides=[side_name(side)+"军",side_name(other_side)+"军"]
 	e.day=state.day
 	e.roster={}
@@ -1191,6 +1203,7 @@ func read_campaign(path):
 	for key in save_types:
 		if not s.has(key) or typeof(s[key])!=save_types[key]:return {}
 	if s.has("grain") and not s.grain is Dictionary:return {}
+	if typeof(s.get("fog",false))!=TYPE_BOOL:return {}
 	if s.has("fords") and not s.fords is Dictionary:return {}
 	var year=eras.year_of(s)
 	if year not in eras.campaigns:return {}
@@ -1259,6 +1272,7 @@ func load_game(path=save_path):
 	for a in armies.values():growth.reconcile(self,a)
 	rng.state=s.seed_state
 	recruits.init(self)
+	sight.refresh(self)
 	revision+=1
 	event={}
 	return true

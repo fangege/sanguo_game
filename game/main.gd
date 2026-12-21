@@ -28,6 +28,7 @@ var diplomacy=preload("res://game/diplomacy.gd").new()
 var archives=preload("res://game/archives.gd").new()
 var panel="选国"
 var difficulty=1
+var fog_choice=false
 var ai_mode=0
 var ai_choices={}
 var era_pick=""
@@ -128,7 +129,7 @@ func begin(side,year="legacy"):
 	before_map={}
 	hero=""
 	seek_hero=false
-	sim.reset(side,year)
+	sim.reset(side,year,false,fog_choice)
 	sim.ai.configure(sim,ai_mode,ai_choices,Time.get_ticks_usec())
 	sim.state.difficulty=difficulty
 	squad_page=0
@@ -184,6 +185,8 @@ func administration(k):
 	open_city(k)
 
 func open_city(k):
+	sim.sight.refresh(sim)
+	if not sim.sight.seen(k):return
 	hud.menu.city=k
 	city_id=k
 	team_tab=true
