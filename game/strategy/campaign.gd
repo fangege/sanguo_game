@@ -693,7 +693,39 @@ func appeal_chance(c,n):
 	var bonus=heroes[c.gov].charm if heroes.has(c.gov) else 55
 	return clampi(bonus+40-heroes[n].loyal,15,90)
 
-func manage(c,act,prisoner=""):
+const APPEAL_COST=200
+
+# Snapshot the displayed order before successful recruits leave the list.
+func appeal_plan(names,city=null):
+	var hosts=prisoners()
+	var targets={}
+	for n in names:
+		if n not in hosts or (city!=null and hosts[n].p!=city.p):continue
+		if n in heroes and heroes[n].get("appeal_day",-1)!=state.day:
+			targets[n]=hosts[n]
+	var count=mini(targets.size(),maxi(0,int(economy.funds[player]/APPEAL_COST)))
+	return {targets=targets,count=count,cost=count*APPEAL_COST}
+
+func appeal_all(names,city=null):
+	var plan=appeal_plan(names,city)
+	var joined=0
+	var tried=0
+	for n in plan.targets:
+		if tried>=plan.count:break
+		var c=plan.targets[n]
+		if manage(c,"劝降",n,true):
+			tried+=1
+			if n in c.pool:joined+=1
+	var left=plan.targets.size()-tried
+	if not tried:
+		msg("国库不足 200 金" if left else "本回合已无可劝降的俘将")
+		return
+	var summary="归降 %d 人 · 拒降 %d 人 · 花费 %d 金"%[joined,tried-joined,tried*APPEAL_COST]
+	if left:summary+=" · 金不足，未劝 %d 人"%left
+	msg(summary)
+	bulletin(city.p if city!=null else home(),"招降",summary)
+
+func manage(c,act,prisoner="",batch=false):
 	if c.side!=player:return false
 	match act:
 		"招募":
@@ -709,10 +741,11 @@ func manage(c,act,prisoner=""):
 				if u.get("appeal_day",-1)==state.day:
 					msg(n+"本回合已拒降")
 					return false
-				if not pay(c,200):return false
+				if not pay(c,APPEAL_COST):return false
 				if rng.randi_range(0,99)>=appeal_chance(c,n):
 					u.appeal_day=state.day
 					u.loyal=maxi(0,u.loyal-8)
+					if batch:return true
 					msg(n+"拒降，忠诚降至%d，下回合可再劝"%u.loyal)
 					bulletin(c.p,"劝降",note)
 					return true
@@ -738,6 +771,7 @@ func manage(c,act,prisoner=""):
 			u.erase("captured_from")
 			u.erase("appeal_day")
 			economy.appoint(self,c)
+			if batch:return true
 			bulletin(c.p,act,result)
 			msg(result)
 			return true

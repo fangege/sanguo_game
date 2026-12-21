@@ -11,6 +11,11 @@ func decide_prisoner(g, key):
 	g.execution=""
 	g.hud.buttons=[]
 	if key=="关闭":g.panel=""
+	elif key=="全部招降" and not confirm:
+		g.sim.appeal_all(g.hud.sorted_names(hosts.keys(),"captives",g.hud.captive_places(hosts)))
+		g.chosen=""
+		g.page=0
+		if not g.sim.prisoners():g.panel=""
 	elif key.begins_with("选俘/"):g.chosen=key.get_slice("/",1)
 	elif key.begins_with("排序/"):
 		g.hud.change_sort("captives",key.get_slice("/",2))
@@ -159,6 +164,14 @@ func action(g, key):
 			g.prison=key=="俘虏"
 			g.pool_page=0
 		else:g.pool_page=maxi(0,g.pool_page+(1 if key=="驻下一页" else -1))
+		return
+	if key=="本城招降":
+		if g.panel=="城池" and g.prison and c and c.side==g.sim.player:
+			g.sim.appeal_all(g.hud.sorted_names(c.captives,"prison"),c)
+			g.chosen=""
+			g.pool_page=0
+			g.prison=not c.captives.is_empty()
+			g.hud.buttons=[]
 		return
 	if key=="劝降":
 		if g.chosen in c.captives:

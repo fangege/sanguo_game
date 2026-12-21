@@ -572,7 +572,8 @@ func city():
 		center(x,540,"%d / %d"%[stock[i],caps[i]],14)
 		center(x,559,"+%d"%forecast.additions[i] if forecast.additions[i] else "已满" if caps[i] and stock[i]>=caps[i] else "—",13,jade)
 	if own:
-		button(398,582,210,"任命太守","任命",pale,g.chosen in c.pool and not s.heroes[g.chosen].injury,39)
+		if g.prison:appeal_button(names,c)
+		else:button(398,582,210,"任命太守","任命",pale,g.chosen in c.pool and not s.heroes[g.chosen].injury,39)
 		button(615,582,210,"征召武将 %d"%s.recruits.available(s,s.player).size(),"招募",jade,not s.war.current(s,c),39)
 		button(832,582,210,"劝降 · 200金","劝降",pale,g.chosen in c.captives and s.heroes[g.chosen].get("appeal_day",-1)!=s.state.day,39)
 		if s.war.current(s,c):button(1049,582,210,"出城迎战 · 自动","守军出击",red,c.get("sortie_day",-1)!=s.state.day,39)
@@ -1454,13 +1455,28 @@ func career():
 	text(1000,591,"、".join(sys.PLANS.slice(0,1+sys.rank(s,[n]))),15,amber)
 	text(1000,621,"太守加成  +%.1f%%"%(s.economy.governor_bonus(u.wit)*100.),16,amber)
 
-func prisoner_panel():
-	var hosts=s.prisoners()
-	window("回合末  ·  俘将处置    %d 人"%hosts.size(),150)
+func appeal_button(names,city=null):
+	var plan=s.appeal_plan(names,city)
+	var local=city!=null
+	var x=398 if local else 969
+	var y=582 if local else 640
+	var w=210 if local else 289
+	var key="本城招降" if local else "全部招降"
+	var label=key+" · %d金"%plan.cost if plan.count else ("不足200金" if plan.targets else "本轮已劝降")
+	button(x,y,w,label,key,jade,plan.count>0,39)
+	explain(Rect2(x,y,w,39),("本城" if local else "所有城池")+"按列表顺序跨页劝降，每人200金。本次可劝 %d/%d 人，跳过本回合已拒降者。"%[plan.count,plan.targets.size()])
+
+func captive_places(hosts):
 	var places={}
 	for n in hosts:
 		var former=s.heroes[n].get("captured_from","")
 		places[n]=(s.side_name(former) if former in s.cfg.starts else "原属不详")+" · "+hosts[n].title
+	return places
+
+func prisoner_panel():
+	var hosts=s.prisoners()
+	window("回合末  ·  俘将处置    %d 人"%hosts.size(),150)
+	var places=captive_places(hosts)
 	var names=sorted_names(hosts.keys(),"captives",places)
 	var pages=maxi(1,ceili(names.size()/7.0))
 	g.page=clampi(g.page,0,pages-1)
@@ -1483,6 +1499,7 @@ func prisoner_panel():
 		button(164,563,202,"取消","取消处置",jade)
 		button(164,630,202,"确认斩首","确认斩首",red)
 	else:
+		appeal_button(names)
 		button(164,482,202,"本回合已拒降" if refused else "劝降 200金 · %d%%"%s.appeal_chance(c,n),"劝降",jade,not refused and funds>=200)
 		explain(Rect2(164,482,202,38),"下回合可再劝" if refused else "国库不足 200 金" if funds<200 else "成功后留在本城，拒降则忠诚降低 8 点，每回合限一次")
 		button(164,535,202,"释放","释放")
