@@ -73,13 +73,15 @@ func pick(g, pos,hover_only=false):
 		var foot=g.screen(g.world.place(c.p))
 		if foot.x<0 or top.x<0:continue
 		if g.styles.current=="scroll":
+			# Pick the actual oriented footprint up to the eaves, plus the
+			# central keep. Open sky beside the roof remains clickable.
 			var pair=g.world.local_lod.get(c.id)
-			if pair and is_instance_valid(pair[1]) and pair[1].mesh is QuadMesh:
-				var size=pair[1].mesh.size*pair[1].scale.x
-				var roof=g.screen(g.world.place(c.p)+g.cam.global_basis.y*size.y)
-				var h=foot.y-roof.y
-				# Use the painted wall and keep the transparent corners walkable.
-				if h>0 and Rect2(foot-Vector2(h*size.aspect()*.34,h*.78),Vector2(h*size.aspect()*.68,h*.78)).has_point(pos):
+			if pair and is_instance_valid(pair[0]):
+				var local=pair[0].global_transform.affine_inverse()
+				var body=pair[1 if pair[1].visible else 2].mesh.get_aabb()
+				body.position.y=0.
+				body.size.y=minf(body.size.y,2.8)
+				if body.intersects_ray(local*g.cam.project_ray_origin(pos),local.basis*g.cam.project_ray_normal(pos))!=null:
 					return 10000+c.p
 		var d=Geometry2D.get_closest_point_to_segment(pos,foot,top).distance_to(pos)
 		if d<radius:

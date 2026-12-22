@@ -346,12 +346,14 @@ func scroll_names():
 		var at=g.world.place(c.p)
 		var pt=g.screen(at)
 		if pt.x<0 or pt.x>1440 or pt.y<65 or pt.y>720:continue
-		var ratio=clampf(g.cam.position.distance_to(at)/89.,.71,1.67)
-		var offset=60.
+		var offset=48.
 		var pair=g.world.local_lod.get(c.id)
-		if pair and is_instance_valid(pair[1]) and pair[1].mesh is QuadMesh:
-			offset=pt.y-g.screen(at+g.cam.global_basis.y*pair[1].mesh.size.y*ratio).y
-		ink_name(regions,pt+Vector2(-31,-offset-18),c.title,c.side)
+		if pair and is_instance_valid(pair[0]):
+			var pole=pair[0].get_node("Standard")
+			var top=pole.global_position+g.cam.global_basis.y*pole.pixel_size*112.
+			if not g.cam.is_position_behind(top):
+				offset=maxf(32.,pt.y-g.screen(top).y)
+		ink_name(regions,Vector2(pt.x-31,maxf(87.,pt.y-offset-18.)),c.title,c.side)
 
 func ink_name(regions,pos,label,side):
 	var w=font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x+31
@@ -1086,7 +1088,12 @@ func overview():
 	button(860,753,210,"结束回合   回车","结束回合",red,true,44)
 	button(1096,753,154,"军略  G" if national else "天下  G","切图",pale,true,44)
 	button(1268,753,150,"返回  M","全图",jade,true,44)
+var era_scroll=preload("res://game/ui/era_scroll.gd").new()
 func opening():
+	if not g.era_pick and not Profile.lite:
+		g.labels={}
+		era_scroll.draw(self)
+		return
 	g.labels={}
 	draw_texture_rect(realm,Rect2(0,0,1440,810),false,Color(.86,.83,.74)*atlas_tint)
 	draw_rect(Rect2(0,0,1440,810),Color("15252b35"))

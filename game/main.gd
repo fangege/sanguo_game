@@ -116,7 +116,9 @@ func location(a):
 	return selection_control.location(self,a)
 func choose_opening(index):
 	if not era_pick:
-		if index<sim.eras.YEARS.size():era_pick=sim.eras.YEARS[index]
+		if index>=0 and index<sim.eras.YEARS.size():
+			hud.era_scroll.selected=index
+			era_pick=sim.eras.YEARS[index]
 	else:
 		var sides=sim.eras.campaigns[era_pick].starts.keys()
 		if index<sides.size():begin(sides[index],era_pick)

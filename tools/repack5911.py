@@ -1,4 +1,4 @@
-"""Keep the previous Windows build's imported art intact (M5.9.11 through M5.13.1).
+"""Keep the previous Windows build's imported art intact (M5.9.11 through M5.14.1).
 python tools/repack5911.py old.exe exported.pck release.pck
 Then run tools/embed5610.py old.exe release.pck new.exe.
 """
@@ -45,6 +45,10 @@ RELEASES = {
     "093f59033ab8aa44bf429f68cbc52b5273f4ac64675bf264883690ea6d662f8b": (
         b"M5.13.1", ("control/battles", "hex/board", "hex/brain", "hex/stratagems", "hex/tactic_fx",
                      "hex/ui", "hex/scene", "hex/stage", "hex/themes/jade")),
+    "1c7ac9537b5589d2248d49a87380a86940319aac24cc3c65e9ff8106c6423bc0": (
+        b"M5.14.1", ("control/input_router", "control/selection", "controls_test", "eras_test", "formation_test",
+                     "hud", "main", "styles_test", "themes/scroll/peaks", "themes/scroll/renderer",
+                     "ui/actions", "ui/era_scroll", "valley")),
 }
 
 
@@ -114,6 +118,10 @@ def build(source, exported, dest):
                         "game/themes/hero_land.gdshader", "game/themes/scroll/land.gdshader"})
     if version == b"M5.13.1":
         updates.update({"game/hex/stratagems.gd.remap", "game/hex/tactic_fx.gd.remap"})
+    if version == b"M5.14.1":
+        updates.update({"game/ui/era_scroll.gd.remap", "game/themes/scroll/peaks.gd.remap",
+                        "game/themes/scroll/peaks.gdshader", "game/themes/scroll/keep.gdshader",
+                        "game/themes/scroll/wood.gdshader", "data/menu_era.bin"})
     files = {k: v for k, v in old.items() if k not in removed}
     files.update({key: new[key] for key in updates})
     assert version in new["project.binary"]

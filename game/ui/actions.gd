@@ -51,6 +51,7 @@ func action(g, key):
 		if not g.panel and not g.sim.event and not g.turns.active and not g.sim.state.ends:g.diplomacy.open(g)
 		return
 	if g.panel=="战役档案":g.archives.action(g,key);return
+	if g.panel=="选国" and not g.era_pick and not g.Profile.lite and g.hud.era_scroll.handle(g,key):return
 	if g.panel=="选国" and key.begins_with("起兵/"):
 		g.choose_opening(int(key.get_slice("/",1)))
 		return

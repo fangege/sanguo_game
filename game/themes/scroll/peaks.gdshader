@@ -1,0 +1,30 @@
+shader_type spatial;
+render_mode cull_disabled,unshaded;
+uniform sampler2D grain : filter_linear_mipmap,repeat_enable;
+uniform float focus_depth=54.;
+varying vec3 p;
+varying vec3 n;
+varying float height;
+void vertex(){
+ p=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
+ height=VERTEX.y;
+ n=normalize(MODEL_NORMAL_MATRIX*NORMAL);
+}
+void fragment(){
+ // Thin only intervening ridges. Opaque stippling preserves depth sorting.
+ float front=1.-smoothstep(focus_depth*.30,focus_depth*.77,-VERTEX.z);
+ float across=length((SCREEN_UV-.5)*vec2(1.5,1.));
+ float fade=max(1.-smoothstep(2.,6.,-VERTEX.z),front*(1.-smoothstep(.12,.32,across)));
+ float stipple=fract(52.982*fract(dot(floor(FRAGCOORD.xy),vec2(.06711,.005837))));
+ if(stipple<fade*.88)discard;
+ float wash=texture(grain,p.xz*.082+p.y*.013).g;
+ float paper=texture(grain,(p.xz+vec2(.44,.72)*p.y)*.7).r;
+ float stripe=sin(dot(p.xz,vec2(4.3,3.1))+1.65*p.y+9.*wash);
+ float h=height+.17*(wash-.5)+.016*stripe;
+ vec3 low=mix(vec3(.22,.405,.40),vec3(.26,.51,.395),smoothstep(-.21,.21,h));
+ vec3 pigment=mix(low,vec3(.07,.32,.43),smoothstep(.14,.63,h));
+ pigment=mix(pigment,vec3(.066,.27,.439),smoothstep(.55,1.,h));
+ float rim=smoothstep(.0,.31,abs(dot(normalize(NORMAL),normalize(VERTEX))));
+ float lit=.90+.32*dot(normalize(n),normalize(vec3(-.7,.72,.45)));
+ ALBEDO=pigment*lit*(.87+.13*rim+.26*(paper-.5)+.115*stripe)+.07*wash;
+}

@@ -43,11 +43,11 @@ func check(g):
 				assert(model.surface_get_material(0).get_shader_parameter("atlas")!=null)
 				assert(model.get_aabb().size.is_finite() and model.get_aabb().size.y>3.)
 		elif id=="scroll":
-			assert(w.renderer.sheet and w.renderer.lanes.get_width()==3888)
+			assert(w.renderer.lanes.get_width()==3888)
 			assert(w.ground_paint.get_shader_parameter("roads")==w.renderer.lanes)
-			assert(w.local_lod[s.cfg.starts.wei.capital][1].mesh is QuadMesh)
+			assert(w.local_lod[s.cfg.starts.wei.capital][1].mesh is ArrayMesh)
 			assert(h.menu.art.painted_cards)
-			print("PASS scroll city paintings, roads and seven unit cards")
+			print("PASS scroll solid cities, roads and seven unit cards")
 		elif id=="classic":
 			assert(not w.crowns.has("tuft") and not w.crowns.has("scree"))
 			print("PASS hero481 grass, scree, sunlit water and theme isolation")
@@ -61,7 +61,9 @@ func check(g):
 	key(g,KEY_ESCAPE)
 	g.panel="选国"
 	await draw(g)
-	click(g,Vector2(706,751))
+	click(g,Vector2(1080,751))
+	await draw(g)
+	hit_button(g,"主题/hero")
 	assert(styles.current=="hero")
 	key(g,KEY_F6)
 	assert(g.rts and not styles.surface.visible and h.lacquer.pack.mode==0)

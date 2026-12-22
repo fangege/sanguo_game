@@ -1,28 +1,57 @@
 extends "res://game/themes/jade/renderer.gd"
 
-# The same silk atlas supplies isolated scenery at world-space anchors.
-# Transparent padding is excluded to keep mip levels from bleeding across cells.
-const RECTS=[
-	Rect2(4,54,527,264),Rect2(551,69,446,234),Rect2(1031,74,502,232),
-	Rect2(5,364,499,297),Rect2(520,396,497,245),Rect2(1035,442,497,176),
-	Rect2(12,713,493,252),Rect2(523,736,489,223),Rect2(1041,737,491,208)]
-static var sheet
-var paper_meshes={}
+const Peaks=preload("res://game/themes/scroll/peaks.gd")
+var stone=ShaderMaterial.new()
+var canopy=ShaderMaterial.new()
+var masonry=ShaderMaterial.new()
+var corridors={}
+var radii={}
 
 func _init():
 	use_catalog=false
+	detailed=true
 	rider_scale=Vector3(1.08,1.08,1.08)
-	if not sheet:
-		var image=Image.new()
-		var file="res://data/menu_realm.bin"
-		if FileAccess.file_exists(file) and image.load_webp_from_buffer(FileAccess.get_file_as_bytes(file))==OK:
-			image.generate_mipmaps()
-			sheet=ImageTexture.create_from_image(image)
+	stone.shader=preload("res://game/themes/scroll/peaks.gdshader")
+	canopy.shader=preload("res://game/themes/scroll/wood.gdshader")
+	masonry.shader=preload("res://game/themes/scroll/keep.gdshader")
+
+# The brush line and the reserved corridor share the same curvature.
+func lane_point(a,b,edge,t):
+	return a.lerp(b,t)+(b-a).orthogonal().normalized()*(sin(t*PI)*(sin(edge*.326)*3.+.68*cos(6.*t)))
+
+func index_roads(w):
+	for edge in w.sim.roads:
+		var a=w.sim.point(edge/10000)
+		var b=w.sim.point(edge%10000)
+		var last=w.project_map(a)
+		for i in range(1,9):
+			var p=lane_point(a/.375,b/.375,edge,i/8.)*.375
+			var q=w.project_map(p)
+			var low=bin_at(last.min(q)-Vector2.ONE*10.)
+			var high=bin_at(last.max(q)+Vector2.ONE*10.)
+			for x in range(low.x,high.x+1):
+				for y in range(low.y,high.y+1):
+					var cell=Vector2i(x,y)
+					if not corridors.has(cell):corridors[cell]=[]
+					corridors[cell].append([last,q])
+			last=q
+
+func bin_at(p):
+	return Vector2i((p/16.).floor())
+
+func clearance(p):
+	var r=100.
+	for line in corridors.get(bin_at(p),[]):
+		r=minf(r,p.distance_squared_to(Geometry2D.get_closest_point_to_segment(p,line[0],line[1])))
+	return sqrt(r)
 
 # Paint slender roads in the original, unwarped terrain UV space once.
 # The same triangle interpolation then bends both the terrain and the path.
 static var lanes
 func setup(w,pack):
+	index_roads(w)
+	for mat in [stone,canopy,masonry]:
+		mat.set_shader_parameter("grain",w.classic_ground.get_shader_parameter("detail_map"))
 	if not lanes:
 		var img=Image.create(3888,2112,false,Image.FORMAT_R8)
 		for edge in w.sim.roads:
@@ -33,7 +62,7 @@ func setup(w,pack):
 			var steps=ceili(delta.length()*1.2)
 			for j in steps+1:
 				var t=float(j)/steps
-				var mid=a.lerp(b,t)+norm*(sin(t*PI)*(sin(edge*.326)*3.+.68*cos(6.*t)))
+				var mid=lane_point(a,b,edge,t)
 				for k in 5:
 					var loc=Vector2i((mid+norm*(k-2)).round())
 					if loc.x<0 or loc.y<0 or loc.x>=3888 or loc.y>=2112:continue
@@ -52,37 +81,41 @@ func terrain(base):
 	paint.set_shader_parameter("ground_types",base.get_shader_parameter("ground_types"))
 	return paint
 
-func print_mesh(index,width):
-	var key=Vector2(index,width)
-	if paper_meshes.has(key):return paper_meshes[key]
-	var box=RECTS[index]
-	var plane=QuadMesh.new()
-	plane.size=Vector2(width,width/box.size.aspect())
-	plane.center_offset=Vector3.UP*plane.size.y*.46
-	var m=ShaderMaterial.new()
-	m.shader=preload("res://game/themes/scroll/brush.gdshader")
-	m.set_shader_parameter("paint",sheet)
-	m.set_shader_parameter("crop",Vector4(box.position.x,box.position.y,box.size.x,box.size.y))
-	m.set_shader_parameter("grounding",.31 if index<3 else .17)
-	plane.material=m
-	paper_meshes[key]=plane
-	return plane
-
 func landmark(c,style,near,capital,region,dye,mode):
-	if not sheet or c.type=="gate":return super.landmark(c,style,near,capital,region,dye,mode)
-	if c.type=="port":return print_mesh(2,14.+.5*c.level)
-	return print_mesh(0 if capital or c.level>=4 else 1,13.+1.8*c.level+(3. if capital else 0.))
+	var han=preload("res://game/themes/han.gd").new()
+	han.red="b74729"
+	han.slate="325158"
+	han.beam="683927"
+	var city=han.make(c,near,capital,region,dye,false)
+	city.surface_set_material(0,masonry)
+	return city
+
+func daylight_at(w,pack,light,eye,distance,weather):
+	super.daylight_at(w,pack,light,eye,distance,weather)
+	stone.set_shader_parameter("focus_depth",distance)
+	canopy.set_shader_parameter("focus_depth",distance)
+
+func piece(id,small):
+	var slot=id+int(small)*32
+	if not models.has(slot):
+		var model=Peaks.new().build(id-20,small) if id>=20 else Craft.new().make_piece(id,small)
+		model.surface_set_material(0,stone if id>=20 else canopy if id<=5 else masonry)
+		models[slot]=model
+	return models[slot]
+
+# Reserve the larger of the two silhouettes. A change in detail cannot
+# shift an instance or let a wide branch extend into the route.
+func footprint(id):
+	if not radii.has(id):
+		var radius=.1
+		for small in [false,true]:
+			var m=piece(id,small)
+			for v in m.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+				radius=maxf(radius,Vector2(v.x,v.z).length())
+		radii[id]=radius
+	return radii[id]
 
 func forests(w,key,group,far_zone):
-	if not sheet:
-		super.forests(w,key,group,far_zone)
-		return
-	if w.muster.is_empty():
-		for i in w.sim.cities:
-			var center=w.sim.point(i)
-			var tile=w.chunk(center)
-			if not w.muster.has(tile):w.muster[tile]=[]
-			w.muster[tile].append(center)
 	var small=far_zone or w.light_mode
 	var bins={}
 	var used={}
@@ -90,59 +123,38 @@ func forests(w,key,group,far_zone):
 		var p=entry[0]
 		var k=entry[1]
 		if k>6 and k<10 or k>12:continue
-		var cell=w.sim.nearest(p)
-		if w.staging_area(p) or w.sim.terrain_at(cell)==3:continue
+		if w.staging_area(p) or w.sim.terrain_at(w.sim.nearest(p))==3:continue
 		var pos=w.at(p)
 		if pos.y<.08:continue
-		var variant=absi(roundi(p.x*17.+p.y*31.))
-		var art=6
-		var size=clampf(entry[2],.67,1.42)
+		var room=clearance(Vector2(pos.x,pos.z))-1.55
+		var f=clampf(entry[2],.67,1.45)
+		var id=k
+		var scale=Vector3.ONE
 		if k==6:
-			if pos.y<2.:continue
-			art=3+variant%2 if pos.y>5. and variant%4 else 5
-			size*=clampf(12.+pos.y*1.36,14.,30.)
-		elif k>=10:
-			art=8
-			size*=8.3
+			if pos.y<2. or room<1.75:continue
+			id=20+absi(roundi(p.x*17.+p.y*31.))%4
+			var radius=minf(room,clampf((2.6+.27*pos.y)*f,2.,6.8))
+			scale=Vector3(radius,radius*(.76+.15*(id-20)),radius)
 		else:
-			if small and variant%3==0:continue
-			art=7 if pos.y<1.6 or variant%5==1 else 6
-			size*=9.2
-		# Thin dense runs of sites; never use simulation RNG to decorate.
-		var spacing=13. if k==6 else 6.
-		var key2=Vector3i(floori(p.x/spacing),floori(p.y/spacing),art/3)
-		if used.has(key2):continue
-		used[key2]=true
-		if not bins.has(art):bins[art]=[]
-		bins[art].append(Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*size),pos))
-	# Willows at low elevations, kept off roads and out of deployment slots.
-	for i in w.zones.get(key,[]):
-		var center=w.sim.point(i)
-		if w.sim.terrain_at(i)==3 or w.ground(center)>4.:continue
-		for j in (2 if small else 4):
-			var p=center+Vector2.from_angle(i*.87+j*2.4)*7.9
-			var pos=w.at(p)
-			if pos.y<.08 or pos.y>1.7 or w.staging_area(p):continue
-			var mark=Vector3i(floori(p.x/6.),floori(p.y/6.),2)
-			if used.has(mark):continue
-			var clear=true
-			for n in w.sim.links[i]:
-				if w.sim.roads.has(w.sim.edge(i,n)) and Geometry2D.get_closest_point_to_segment(p,center,w.sim.point(n)).distance_to(p)<3.2:
-					clear=false
-					break
-			if not clear:continue
-			used[mark]=true
-			if not bins.has(7):bins[7]=[]
-			bins[7].append(Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*(6.+(i+j)%5)),pos))
-	for art in bins:
-		var node=MultiMeshInstance3D.new()
-		var batch=MultiMesh.new()
-		batch.transform_format=MultiMesh.TRANSFORM_3D
-		batch.mesh=print_mesh(art,1.)
-		batch.instance_count=bins[art].size()
-		for j in bins[art].size():batch.set_instance_transform(j,bins[art][j])
-		node.multimesh=batch
-		node.name="Scroll_"+str(art)
-		node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		node.extra_cull_margin=16.
-		group.add_child(node)
+			if room<1.45 or k>=10 and pos.y<.4:continue
+			if small and k<6 and f<.86:continue
+			scale*=minf(room/footprint(id),f*(1. if k>=10 else 1.12))
+			if scale.x<.62:continue
+		var gap=8. if k==6 else 3.7 if k<6 else 6.
+		var tag=Vector3i(floori(p.x/gap),floori(p.y/gap),int(k>=6)+int(k>=10))
+		if used.has(tag):continue
+		used[tag]=true
+		if not bins.has(id):bins[id]=[]
+		bins[id].append(Transform3D(Basis(Vector3.UP,entry[3]).scaled_local(scale),pos))
+	for id in bins:
+		var mm=MultiMesh.new()
+		mm.transform_format=MultiMesh.TRANSFORM_3D
+		mm.mesh=piece(id,small)
+		mm.instance_count=bins[id].size()
+		for j in mm.instance_count:mm.set_instance_transform(j,bins[id][j])
+		var stand=MultiMeshInstance3D.new()
+		stand.multimesh=mm
+		stand.name="Scroll_"+str(id)
+		if small:stand.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if DisplayServer.get_name()=="headless":stand.set_meta("placements",bins[id])
+		group.add_child(stand)

@@ -61,6 +61,18 @@ func _input(g, e):
 			if e.keycode==KEY_ESCAPE and g.sim.event.has("escape"):g.action("取消突围");return
 			if e.keycode==KEY_ESCAPE and g.sim.event.kind=="战报":g.action("返回地图")
 			return
+		if g.panel=="选国" and not g.era_pick and not Profile.lite:
+			var scroll=g.hud.era_scroll
+			if scroll.popup and e.keycode in [KEY_ESCAPE,KEY_ENTER,KEY_KP_ENTER,KEY_LEFT,KEY_RIGHT]:
+				g.action("收卷")
+				return
+			if e.keycode in [KEY_LEFT,KEY_RIGHT]:
+				g.action("画卷/"+str(posmod(scroll.selected+(1 if e.keycode==KEY_RIGHT else -1),3)))
+				return
+			if e.keycode in [KEY_ENTER,KEY_KP_ENTER]:
+				g.action("出卷")
+				return
+			if scroll.popup and (e.keycode in [KEY_F3,KEY_F4,KEY_F5,KEY_F6,KEY_F7,KEY_F8,KEY_F9,KEY_F10,KEY_F11] or e.keycode in [KEY_1,KEY_2,KEY_3]):g.action("收卷")
 		if e.keycode==KEY_F11 and g.panel in ["选国","","帮助"] and not g.sim.state.ends:
 			g.action("配色")
 			return
@@ -150,6 +162,7 @@ func _input(g, e):
 		for btn in g.hud.buttons:
 			if btn[0].has_point(g.mouse):
 				g.action(btn[1])
+				if e.double_click and btn[1].begins_with("画卷/"):g.action("出卷")
 				return
 	if g.panel!="" or g.sim.event or g.sim.state.ends!="":return
 	if e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:

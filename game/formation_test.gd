@@ -13,7 +13,9 @@ func check(g):
 	g.panel="选国"
 	g.era_pick=""
 	await draw(g)
-	click(g,Vector2(247,753))
+	click(g,Vector2(350,753))
+	await draw(g)
+	click(g,Vector2(350,466))
 	assert(g.rts and g.rts.trial)
 	var ui=g.rts
 	for i in 4:

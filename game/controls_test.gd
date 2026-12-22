@@ -291,6 +291,8 @@ func run(g):
 		assert(g.panel=="选国")
 		click(g,Vector2(1100,574))
 		await draw(g)
+		key(g,KEY_ENTER)
+		await draw(g)
 		assert(g.era_pick=="228")
 		click(g,Vector2(330+356*index,304))
 		index+=1

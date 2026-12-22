@@ -626,15 +626,6 @@ func update(t,eye):
 			continue
 		var distance=eye.distance_to(pair[0].global_position)
 		pair[0].get_node("Standard").pixel_size=clampf(distance*.00055,.042,.113)
-		if style_pack.renderer=="scroll" and pair[1].mesh is QuadMesh:
-			var scale_factor=clampf(distance/89.,.71,1.67)
-			for model in [pair[1],pair[2]]:
-				model.scale=Vector3.ONE*scale_factor
-				model.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			var flag=pair[0].get_node("Standard")
-			var height_on_screen=pair[1].mesh.size.y*scale_factor
-			flag.global_position=pair[0].global_position+get_parent().cam.global_basis.y*height_on_screen*.77+get_parent().cam.global_basis.z*1.4
-			flag.pixel_size=clampf(distance*.00052,.023,.115)
 		pair[1].visible=distance<72.
 		pair[2].visible=not pair[1].visible
 	for id in landmarks.keys():
