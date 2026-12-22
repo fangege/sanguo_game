@@ -297,7 +297,7 @@ func update_units(scene):
 		var angle=1.11*facing
 		var hit=0.
 		var recoil=0.
-		var rush=playing and scene.action=="冲击"
+		var rush=playing and scene.action in ["冲击","斩将"]
 		if walking:
 			var f=scene.travel()*(scene.cells.size()-1)
 			var j=mini(floori(f),scene.cells.size()-2)
@@ -319,8 +319,8 @@ func update_units(scene):
 			var recover=1.-smoothstep(scene.impact+.055,.94,step)
 			var strike=smoothstep(scene.impact-.15,scene.impact,step)*recover
 			hit=strike-.28*wind
-			if scene.action in ["冲击","长枪","盾击","短兵"]:
-				var depth={"冲击":.61,"长枪":.37,"盾击":.46,"短兵":.49}[scene.action]
+			if scene.action in ["斩将","冲击","长枪","盾击","短兵"]:
+				var depth={"斩将":.78,"冲击":.61,"长枪":.37,"盾击":.46,"短兵":.49}[scene.action]
 				var drive=pow(clampf((step-.1)/(scene.impact-.1),0.,1.),1.65) if rush else smoothstep(.16,scene.impact,step)
 				pos=pos.lerp(end,depth*drive*recover-.048*wind)
 				pos.y=maxf(pos.y,terrain.level(pos.x,pos.z))
@@ -329,9 +329,9 @@ func update_units(scene):
 			elif scene.action=="射箭":
 				hit=.62*smoothstep(0.,.12,step)*(1.-smoothstep(.18,.32,step))
 			angle=lerp_angle(angle,1.11*facing,smoothstep(.75,1.,step))
-		elif attack and scene.cell==u.p and step>=scene.impact:
+		elif attack and scene.cell==u.p and step>=scene.impact and (scene.action!="斩将" or u.k==7):
 			var elapsed=step-scene.impact
-			var force={"冲击":.86,"投石":.7,"盾击":.58,"长枪":.43,"短兵":.39,"射箭":.21}.get(scene.action,.19)
+			var force={"斩将":.83,"冲击":.86,"投石":.7,"盾击":.58,"长枪":.43,"短兵":.39,"射箭":.21}.get(scene.action,.19)
 			recoil=force*smoothstep(0.,.06,elapsed)*(1.-smoothstep(.065,.31,elapsed))
 			var away=pos-terrain.place(scene.before[scene.actor].p)
 			away.y=0.
@@ -430,7 +430,7 @@ func impact_point(scene):
 	var dir=terrain.place(scene.before[scene.actor].p)-dst
 	dir.y=0.
 	var wall=scene.walls.get(scene.cell,0)>0
-	return dst+dir.normalized()*(2.5 if wall else 1.86 if scene.action in ["短兵","冲击","长枪","盾击"] else 0.)+Vector3.UP*(2. if wall else 1.38)
+	return dst+dir.normalized()*(2.5 if wall else 1.86 if scene.action in ["斩将","短兵","冲击","长枪","盾击"] else 0.)+Vector3.UP*(2. if wall else 1.38)
 
 func flight(scene,i):
 	var launch=.18 if scene.action=="投石" else .12+i*.009

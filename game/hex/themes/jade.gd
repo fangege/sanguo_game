@@ -182,6 +182,10 @@ func divider(h,x,y,span):
 	h.draw_line(Vector2(x,y-span),Vector2(x,y+span),Color("c2aa744c"),1.)
 	jewel(h,Vector2(x,y),2.7)
 
+func health(h,c,u,w):
+	h.draw_rect(Rect2(c.x-w*.5-1,c.y-1,w+2,5),SHADOW)
+	h.draw_rect(Rect2(c.x-w*.5,c.y,w*u.hp*.01,3),Color("fee497") if u.hp>35 else Color("ff6351"))
+
 func tag(h,scene,u,c,nums,selected,alive):
 	var fill=side_ink[u.s] if alive else side_ink[u.s].darkened(.47)
 	var buff=u.k<7 and scene.stage.aura_fx[u.id].visible
@@ -196,6 +200,7 @@ func tag(h,scene,u,c,nums,selected,alive):
 		var offset=28 if zoom==1. else 39
 		if u.s==scene.board.army.attacker:offset=-offset
 		face(h,u.title,c+Vector2(offset,-12),12,fill)
+		health(h,mid+Vector2(0,10),u,44)
 		return
 	var width=49 if nums[u.id]<10000 else 55
 	var x=mid.x-19
@@ -224,6 +229,10 @@ func button(h,r,title,key,enabled=true,lit=false):
 				for i in 2:
 					var a=p+Vector2(i*5-4,0)
 					h.draw_polyline(PackedVector2Array([a+Vector2(0,-5),a+Vector2(5,0),a+Vector2(0,5)]),ink,2.,true)
+			"斩将":
+				for d in [-1.,1.]:
+					h.draw_line(p+Vector2(-6*d,6),p+Vector2(6*d,-6),ink,2.3,true)
+					h.draw_line(p+Vector2(-6*d,1),p+Vector2(-1*d,6),ink,1.8,true)
 			"驻防":
 				h.draw_colored_polygon(PackedVector2Array([p+Vector2(-6,-5),p+Vector2(0,-7),p+Vector2(6,-5),p+Vector2(5,3),p+Vector2(0,8),p+Vector2(-5,3)]),ink)
 				h.draw_line(p+Vector2(0,-5),p+Vector2(0,5),BLUE,1.)
@@ -233,10 +242,15 @@ func button(h,r,title,key,enabled=true,lit=false):
 		c.x+=15
 	h.center(c.x,c.y-11,title,16,LIGHT if hot or lit else Color("e0e4db") if enabled else Color("87969a"))
 
-func general(h,b,i):
+func general(h,b,i,roster):
 	var s=b.army.attacker if i==0 else 1-b.army.attacker
 	var names=b.spec.names[s]
-	var name=names[0] if names else ""
+	var name=""
+	for hero in roster.values():
+		if hero.k==7 and hero.s==s:
+			name=hero.title
+			break
+	if not name and names:name=names[0]
 	var tint=side_ink[s]
 	var x=0 if not i else 1136
 	var c=Vector2(46 if not i else 1394,36)
@@ -251,6 +265,10 @@ func general(h,b,i):
 	h.text(left+133,8,b.army.total(s),20,Color.WHITE,76)
 	var base=0
 	for j in 7:base+=b.army.initial[s*7+j]
+	var bonus=b.morale(s,roster)
+	var bx=left+94
+	plaque(h,Rect2(bx-99,54,198,26),backing,GOLD,7.)
+	h.center(bx,55,"士气   攻 +%d%%   防 +%d%%"%[bonus.x,bonus.y],15,GOLD)
 	h.draw_rect(Rect2(left,40,193,6),SHADOW)
 	h.draw_rect(Rect2(left,41,193.*b.army.total(s)/maxi(1,base),3),BRIGHT[s])
 
@@ -259,7 +277,9 @@ func panel(h,ui,state):
 	var u=state.shown
 	var stage=ui.scene.stage
 	strip(h,Rect2(0,-6,1440,57))
-	for i in 2:general(h,b,i)
+	var scene=ui.scene
+	var delayed=scene.active() and scene.action!="行军" and scene.time()<scene.impact
+	for i in 2:general(h,b,i,scene.before if delayed else b.units)
 	plaque(h,Rect2(532,-16,376,77),Color("0e2431"),GOLD,19.)
 	silk(h,Rect2(535,0,370,54),2,Color(1.43,1.5,1.55,.9))
 	for x in [554,886]:
@@ -290,7 +310,7 @@ func panel(h,ui,state):
 		button(h,Rect2(2,328,99,38),"退出演武","退出")
 	elif state.retreat:button(h,Rect2(2,156,99,40),"撤退","撤退",state.ready)
 	strip(h,Rect2(0,735,1440,82))
-	for x in [467,604,710,840]:divider(h,x,773,23)
+	for x in ([467,840] if state.unit and state.unit.k==7 else [467,604,710,840]):divider(h,x,773,23)
 	if u:
 		var cid=b.companion(u) if u.k<7 else -1
 		var leader=b.units[cid].title if cid>=0 else ""
@@ -303,7 +323,9 @@ func panel(h,ui,state):
 		var title=(leader+" · " if leader else "")+u.title
 		if u.k<7:title+="   %d / %d"%[b.army.count[u.id],b.army.initial[u.id]]
 		if u.k==8:title+="  耐久 %d"%b.forts[b.city]
-		if u.k==7 and u.bound>=0:title+=" · 随"+b.units[u.bound].title
+		if u.k==7:
+			title+="  生命 %d  武力 %d"%[u.hp,u.war]
+			if u.bound>=0:title+=" · 随"+b.units[u.bound].title
 		h.text(97,742,title,20,LIGHT,361)
 		var desc="行动 %d   射程 %d"%[u.mp,b.radius(u)]
 		if u.done:desc+="   已行动"
@@ -311,15 +333,23 @@ func panel(h,ui,state):
 			desc+="   攻防 +%d%%"%b.aura(u)
 			if b.command_bonus(u):desc+="   攻 +%d%%"%b.command_bonus(u)
 		elif u.k==6:desc+="   移动后无法投石"
-		elif u.k==7:desc+="   同格攻防 +%d%%"%u.aura
+		elif u.k==7:desc+="  士气 攻+%d%% 防+%d%%  同格+%d%%"%[u.spirit.x,u.spirit.y,u.aura]
 		h.text(97,773,desc,16,BRIGHT[u.s],358)
 	else:
 		h.text(36,744,b.spec.arena+"   ·   "+("破墙后近战占领主城" if b.spec.siege else "击溃对方主力"),17,LIGHT,410)
 		h.text(36,773,"左键选择   右键行动   同格再点切换武将",15,BRIGHT[0])
-	button(h,Rect2(470,749,131,46),"下一队 Tab","下一队",state.ready)
-	button(h,Rect2(606,749,101,46),"待命","待命",state.ok)
-	if state.tactic:button(h,Rect2(713,749,124,46),("普攻" if state.unit.skill else state.unit.tactic)+" Q","将技",state.ok,true)
-	else:button(h,Rect2(713,749,124,46),"驻防","驻防",state.guard)
+	if state.unit and state.unit.k==7:
+		var skill=state.unit.skill
+		button(h,Rect2(471,749,100,46),"下队 Tab","下一队",state.ready)
+		button(h,Rect2(573,749,78,46),"待命","待命",state.ok)
+		button(h,Rect2(653,749,91,46),"斩将 E","斩将",state.ok,state.ok and skill=="斩将")
+		if state.tactic:
+			var active=skill==state.unit.tactic
+			button(h,Rect2(746,749,92,46),("普攻" if active else state.unit.tactic)+" Q","将技",state.ok,state.ok and active)
+	else:
+		button(h,Rect2(470,749,131,46),"下一队 Tab","下一队",state.ready)
+		button(h,Rect2(606,749,101,46),"待命","待命",state.ok)
+		button(h,Rect2(713,749,124,46),"驻防","驻防",state.guard)
 	var label=state.label
 	var hint=state.hint
 	if state.combat:

@@ -22,6 +22,13 @@ var trace=[]
 var trace_actor=-1
 var prev={}
 var spec
+# Signed by the deployed officer, independent of the local formation aura.
+const SPIRIT={
+	"赵云":Vector2i(4,3),"张飞":Vector2i(6,1),"关羽":Vector2i(5,3),
+	"诸葛亮":Vector2i(2,6),"刘备":Vector2i(3,5),"吕布":Vector2i(7,1),
+	"曹操":Vector2i(4,4),"张辽":Vector2i(5,2),"郭嘉":Vector2i(3,4),
+	"司马懿":Vector2i(2,5),"孙权":Vector2i(2,4),"周瑜":Vector2i(4,4)
+}
 var brain=preload("res://game/hex/brain.gd").new()
 
 static func at(x,y):
@@ -80,6 +87,9 @@ func _init(req):
 				units[id].tactic={"诸葛亮":"火攻","郭嘉":"离间","华佗":"回血","周瑜":"水击","司马懿":"雷击","贾诩":"瘟疫"}.get(title,units[id].tactic)
 				units[id].types=data.get("command_types",[])
 				units[id].war=clampi(data.war,0,100)
+				units[id].hp=100
+				units[id].spirit=SPIRIT.get(title,Vector2i(
+					clampi(ceili(data.war/25.),1,4),clampi(ceili(data.wit/25.),1,4)))
 				units[id].aura=clampi(roundi(maxf(data.wit,data.war)/10.),4,12)
 				n+=1
 	if city!=VOID:spawn(14,1-phase,city,8,"城防")
@@ -317,8 +327,42 @@ func clear_shot(a,p):
 		if dist(m,p)==1 and land.get(m,"山峰") not in ["山峰","树林","丘陵","山地"]:return true
 	return false
 
+# Derive the total from living officers. No permanent bonus on the campaign army.
+func morale(side,roster=null):
+	if roster==null:roster=units
+	var total=Vector2i.ZERO
+	for v in roster.values():
+		if v.k==7 and v.s==side and v.hp>0:total+=v.spirit
+	return total
+
+func cover(hero):
+	if hero.bound<0 or not units.has(hero.bound):return 0
+	var troop=units[hero.bound]
+	if companion(troop)!=hero.id:return 0
+	var n=army.count[troop.id]
+	# ARMOR is incoming damage, so a smaller value gives better cover.
+	return mini(80,roundi(100.*n/(n+700.*Army.ARMOR[troop.k])))
+
+func duel_damage(u,hero):
+	return maxi(1,roundi((20.+.8*u.war)*(100-cover(hero))*.01))
+
+func duel_block(u,p):
+	if u.k!=7 or not active(u):return "武将无法行动"
+	var id=occupant(p,true)
+	if id<0 or units[id].s==u.s:return "请选择敌方武将"
+	if protected_site(p,u.s):return "城防未破，无法斩将"
+	var d=dist(u.p,p)
+	if d==1:return ""
+	if d!=2:return "斩将范围为 1 至 2 格"
+	for direction in DIR:
+		var m=u.p+direction
+		if dist(m,p)!=1 or land.get(m,"山峰") in ["山峰","浅河"]:continue
+		if forts.get(m,0)<=0 and occupant(m)<0 and occupant(m,true)<0:return ""
+	return "冲锋路线受阻"
+
 func target(u,p):
 	if not active(u) or p not in land or land[p]=="山峰" or (u.k==6 and u.moved):return ""
+	if u.skill=="斩将":return "斩将" if duel_block(u,p)=="" else ""
 	var d=dist(u.p,p)
 	if d>radius(u):return ""
 	var id=occupant(p)
@@ -329,7 +373,7 @@ func target(u,p):
 	if d==2 and u.k in [3,7,8] and not clear_shot(u.p,p):return ""
 	if protected_site(p,u.s):return "破墙" if u.k in [0,1,2,4,5,6] else ""
 	if id>=0 and units[id].s!=u.s:return "攻击"
-	if hostile(p,u.s):return "击退"
+	if hostile(p,u.s):return "伤将"
 	return ""
 
 # Use the same binding for damage, previews and the pre-impact render snapshot.
@@ -349,6 +393,8 @@ func command_bonus(u, roster=null):
 func damage(u,v):
 	var base=army.count[u.id]*[.28,.32,.38,.32,.38,.44,.49][u.k] if u.k<7 else (145. if u.k==8 else 45.+u.aura*4.)
 	var factor=Army.ARMOR[v.k]*army.power[u.s]/army.power[v.s]
+	factor/=1.+morale(v.s).y*.01
+	if u.k<7:factor*=1.+morale(u.s).x*.01
 	if u.k<7:factor*=Army.MATCH[u.k][v.k]*.01
 	elif u.k==7 and not u.skill and weapon(u,v.p)=="射箭":factor*=Army.MATCH[3][v.k]*.01
 	if land[v.p] in ["树林","丘陵"]:factor*=.8
@@ -365,10 +411,14 @@ func preview(u,p):
 	var hit=0
 	var back=0
 	match kind:
+		"斩将","伤将":
+			var hero=units[occupant(p,true)]
+			var amount=duel_damage(u,hero) if kind=="斩将" else (30 if u.k==7 and u.skill else 20)
+			hit=mini(hero.hp,amount)
 		"破墙":
 			var men=army.count[u.id] if u.k==6 else mini(3000,army.count[u.id])
 			var rate=[.15,.15,.2,0.,0.,0.,3.8][0 if u.k in [4,5] else u.k]
-			hit=mini(forts[p],ceili(men*rate*(1.+command_bonus(u)*.01)))
+			hit=mini(forts[p],ceili(men*rate*(1.+command_bonus(u)*.01)*(1.+morale(u.s).x*.01)))
 		"救治":hit=mini(90,army.initial[id]-army.count[id])
 		"攻击":
 			var v=units[id]
@@ -401,7 +451,13 @@ func attack(u,p):
 					army.wall=0
 					units[14].done=true
 		"救治":army.count[id]+=row[1]
-		"击退":units.erase(occupant(p,true))
+		"斩将","伤将":
+			var hero=units[occupant(p,true)]
+			hero.hp-=row[1]
+			note="%s %s · %s 生命 −%d"%[u.title,row[0],hero.title,row[1]]
+			if hero.hp<=0:
+				units.erase(hero.id)
+				note="%s 败退 · %s士气 攻−%d%% 防−%d%%"%[hero.title,"敌军" if hero.s else "我军",hero.spirit.x,hero.spirit.y]
 		"攻击":
 			if u.skill=="离间":units[id].weak=true
 			hurt(id,row[1])

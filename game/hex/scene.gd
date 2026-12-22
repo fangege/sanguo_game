@@ -109,8 +109,9 @@ func animate(saved):
 		if partner>=0:per_cell=.48
 		duration=.22+per_cell*(route.size()-1)+(.42 if joining else 0.)
 	else:
-		action=board.weapon(u,end)
-		duration={"冲击":.98,"盾击":.84,"短兵":.8,"长枪":.86,"射箭":1.02,"投石":1.22}.get(action,1.)
+		# The AI selects its skill after snapshot(), before resolving the attack.
+		action=board.weapon(board.units[actor],end)
+		duration={"斩将":1.24,"冲击":.98,"盾击":.84,"短兵":.8,"长枪":.86,"射箭":1.02,"投石":1.22}.get(action,1.)
 		impact={"投石":.59,"射箭":.54,"冲击":.5}.get(action,.48)
 		if walls.get(end,0)>0 and board.forts[end]==0:duration=1.35
 	return duration
@@ -144,7 +145,7 @@ func position(u):
 			var f=travel()*(route.size()-1)
 			var j=mini(floori(f),route.size()-2)
 			return route[j].lerp(route[j+1],f-j)-Vector2(0,absf(sin(f*TAU))*3)
-		if action in ["冲击","长枪","盾击","短兵"]:
+		if action in ["斩将","冲击","长枪","盾击","短兵"]:
 			return stage.terrain.project(stage.bodies[actor][0].position)
 	if c==target and t>impact and action!="行军":
 		if u.k<8 and not walls.get(cell,0):return stage.terrain.project(stage.bodies[u.id][0].position)
@@ -263,11 +264,15 @@ func tokens(h,selected):
 
 		var town=(walls if delayed else board.forts).get(u.p,0)>0 and not playing
 		var stacked=u.k==7 and (town or board.occupant(u.p)!=-1)
+		if playing and action=="斩将":
+			if time()>.14 and time()<.86:continue
+			stacked=false
 		if playing and action=="行军":
 			stacked=joining and travel()>=1.
 			if stacked:c+=Vector2(-12,10)
 		if stacked:
 			h.portrait(u.title,c.x+14,c.y-22,24)
+			stage.style.health(h,c+Vector2(26,4),u,24)
 			h.draw_rect(Rect2(c.x+13,c.y-23,26,26),GOLD if selected==u.id else GLOW[u.s],false,1.5)
 			continue
 		if selected==u.id or playing:
@@ -282,7 +287,7 @@ func physical_fx(h,t):
 	var dir=origin.direction_to(target)
 	var wall=walls.get(cell,0)>0
 	var rock=action=="投石"
-	var charge=action=="冲击"
+	var charge=action in ["冲击","斩将"]
 	if charge and t<impact+.12:
 		var head=stage.terrain.project(stage.bodies[actor][0].position)
 		var strength=smoothstep(.12,.32,t)*(1.-smoothstep(impact,impact+.12,t))
@@ -360,7 +365,7 @@ func effects(h):
 		return
 	var tint={"火攻":"ff6926","水击":"5bdeff","回血":"6bff96","瘟疫":"b3d648","雷击":"beccff","离间":"db88ff"}.get(action,"ffbf54")
 	var color=Color(tint)
-	var physical=action in ["短兵","冲击","盾击","长枪","射箭","投石"]
+	var physical=action in ["斩将","短兵","冲击","盾击","长枪","射箭","投石"]
 	if physical:
 		physical_fx(h,t)
 		if t<impact:return
@@ -404,6 +409,17 @@ func effects(h):
 				h.draw_circle(a,3.+7*k,Color(.18,.16,.14,.4*(1.-k)))
 			if collapse and i%2:h.draw_rect(Rect2(a,Vector2(7,5)),Color(.33,.31,.26,1.-k))
 			else:h.draw_line(a-v*6.,a,Color(color,1.-k),2.6,true)
+	for v in before.values():
+		if v.k!=7 or v.p!=cell or v.s==before[actor].s:continue
+		var lost_hp=v.hp-board.units.get(v.id,{}).get("hp",0)
+		if lost_hp<=0:continue
+		if action=="斩将":
+			for sign_ in [-1.,1.]:
+				var blade=Vector2(31.,19.*sign_)
+				var tip=target-blade+blade*2.*minf(k*5.,1.)
+				h.draw_line(target-blade,tip,Color(1.,.25,.08,1.-k),7.,true)
+				h.draw_line(target-blade,tip,Color(1.,.98,.72,1.-k),2.5,true)
+		number(h,target-Vector2(0,36),v.title+" −"+str(lost_hp)+("  败退" if v.id not in board.units else ""),k,GOLD)
 	if wall and wall!=board.forts[cell]:
 		number(h,target,"城破" if collapse else "-"+str(wall-board.forts[cell]),k,GOLD)
 	for id in 14:

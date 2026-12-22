@@ -41,7 +41,9 @@ func step(b):
 	var aim=b.VOID
 	var nearest=99
 	var choice=""
-	for skill in ([u.tactic,""] if u.tactic else [""]):
+	var skills=[u.tactic,""] if u.tactic else [""]
+	if u.k==7:skills.append("斩将")
+	for skill in skills:
 		u.skill=skill
 		for p in b.land:
 			if b.dist(u.p,p)>b.radius(u):continue
@@ -50,6 +52,10 @@ func step(b):
 			# Do not spend the whole siege shooting at lone officers outside the walls.
 			if u.k==6 and goal!=b.VOID and b.forts[goal]>0 and row[0]!="破墙" and b.dist(u.p,goal)>3:continue
 			var score=row[1]-row[2]*.4
+			if row[0] in ["斩将","伤将"]:
+				var hero=b.units[b.occupant(p,true)]
+				score*=2.
+				if row[1]>=hero.hp:score+=150+10*(hero.spirit.x+hero.spirit.y)
 			if p==goal:score+=900
 			if row[0]=="攻击" and row[1]==b.army.count[b.occupant(p)]:score+=200
 			if score>best:
