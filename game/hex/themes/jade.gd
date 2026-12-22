@@ -275,35 +275,59 @@ func general(h,b,i,roster):
 	h.text(left+133,8,b.army.total(s),20,Color.WHITE,76)
 	var base=0
 	for j in 7:base+=b.army.initial[s*7+j]
-	var bonus=b.morale(s,roster)
-	var bx=left+94
-	plaque(h,Rect2(bx-99,54,198,26),backing,GOLD,7.)
-	h.center(bx,55,"士气   攻 +%d%%   防 +%d%%"%[bonus.x,bonus.y],15,GOLD)
 	if b.arts.wind[s]>0:
-		plaque(h,Rect2(bx-46,78,92,23),backing,Color("83ffe7"),5.)
-		h.center(bx,78,"东风 "+str(b.arts.wind[s])+" 轮",15,Color("83ffe7"))
+		var bx=left+94
+		plaque(h,Rect2(bx-46,54,92,25),backing,Color("83ffe7"),5.)
+		h.center(bx,55,"东风 "+str(b.arts.wind[s])+" 轮",15,Color("83ffe7"))
 	h.draw_rect(Rect2(left,40,193,6),SHADOW)
 	h.draw_rect(Rect2(left,41,193.*b.army.total(s)/maxi(1,base),3),BRIGHT[s])
+
+func morale_panel(h,item):
+	var r=item.rect
+	var x=r.position.x
+	var y=r.get_center().y
+	var tint=side_ink[item.side]
+	plaque(h,r,tint.darkened(.39),GOLD,8.)
+	# Banner tab, sword and shield stay legible without relying on side colours.
+	var pts=PackedVector2Array([Vector2(x+9,y-12),Vector2(x+83,y-12),Vector2(x+93,y),
+		Vector2(x+83,y+12),Vector2(x+9,y+12),Vector2(x+2,y+6),Vector2(x+2,y-6)])
+	h.draw_colored_polygon(pts,tint.lightened(.08))
+	h.draw_polyline(PackedVector2Array([pts[1],pts[2],pts[3]]),GOLD,1.3,true)
+	h.center(x+46,y-12,item.title,18,Color.WHITE)
+	var blade=Vector2(x+109,y)
+	h.draw_line(blade+Vector2(-7,7),blade+Vector2(6,-6),GOLD,2.2,true)
+	h.draw_line(blade+Vector2(-7,0),blade+Vector2(0,7),GOLD,2.,true)
+	h.draw_colored_polygon(PackedVector2Array([blade+Vector2(-4,2),blade+Vector2(4,-7),
+		blade+Vector2(8,-8),blade+Vector2(7,-4),blade+Vector2(-2,4)]),LIGHT)
+	var shield=Vector2(x+199,y)
+	var edge=PackedVector2Array()
+	for v in [Vector2(0,-8),Vector2(7,-6),Vector2(6,2),Vector2(0,8),Vector2(-6,2),Vector2(-7,-6)]:
+		edge.append(shield+v)
+	h.draw_colored_polygon(edge,GOLD)
+	h.draw_colored_polygon(PackedVector2Array([shield+Vector2(0,-6),shield+Vector2(5,-4),
+		shield+Vector2(4,1),shield+Vector2(0,5)]),tint)
+	h.center(x+152,y-12,"攻+%d%%"%item.bonus.x,18,LIGHT)
+	h.center(x+240,y-12,"防+%d%%"%item.bonus.y,18,LIGHT)
 
 func panel(h,ui,state):
 	var b=ui.b
 	var u=state.shown
 	var stage=ui.scene.stage
 	strip(h,Rect2(0,-6,1440,57))
-	var scene=ui.scene
-	var delayed=scene.active() and scene.action!="行军" and scene.time()<scene.impact
-	for i in 2:general(h,b,i,scene.before if delayed else b.units)
-	plaque(h,Rect2(532,-16,376,77),Color("0e2431"),GOLD,19.)
-	silk(h,Rect2(535,0,370,54),2,Color(1.43,1.5,1.55,.9))
+	var morale=ui.morale_state()
+	for i in 2:
+		general(h,b,i,morale.roster)
+		morale_panel(h,morale.sides[i])
+	plaque(h,Rect2(532,-16,376,65),Color("0e2431"),GOLD,19.)
+	silk(h,Rect2(535,0,370,47),2,Color(1.43,1.5,1.55,.9))
 	for x in [554,886]:
 		jewel(h,Vector2(x,28),5.)
 		h.draw_arc(Vector2(x,28),9,0,TAU,24,Color("ad8750"),1.,true)
 	h.center(638,12,"第 %d / %d 轮"%[b.turn,b.limit],21,LIGHT)
 	var tag="AI "+["简单","普通","困难"][b.brain.level(b)]
 	if b.romance:tag+="  ·  演绎 %d%%"%b.romance
-	var width=188 if b.romance else 94
-	plaque(h,Rect2(720-width*.5,59,width,25),backing,GOLD,6.)
-	h.center(720,60,tag,15,GOLD)
+	plaque(h,ui.AI_TAG,backing,GOLD,6.)
+	h.center(720,53,tag,16,GOLD)
 	divider(h,718,27,18)
 	h.center(798,14,"已暂停" if ui.paused else ("我方行动" if b.phase==0 else "敌方行动"),19,BRIGHT[b.phase])
 	button(h,Rect2(308,2,115,46),"换主题 F8","战场换肤")

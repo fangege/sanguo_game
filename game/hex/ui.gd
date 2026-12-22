@@ -66,7 +66,23 @@ func build_view(preserve):
 	next.update_units(scene)
 	drag=null
 
+# Shared secondary header, below the turn controls and above the tactic banner.
+const MORALE=[Rect2(340,50,278,28),Rect2(822,50,278,28)]
+const AI_TAG=Rect2(626,50,188,28)
+
+func morale_state():
+	var roster=b.units
+	if scene.active() and scene.action!="行军" and scene.time()<scene.impact:
+		roster=scene.before
+	var sides=[]
+	for i in 2:
+		var side=b.army.attacker if i==0 else 1-b.army.attacker
+		sides.append({side=side,rect=MORALE[i],title="我方士气" if side==0 else "敌方士气",
+			bonus=b.morale(side,roster)})
+	return {roster=roster,sides=sides}
+
 func on_map(p):
+	if AI_TAG.has_point(p) or MORALE[0].has_point(p) or MORALE[1].has_point(p):return false
 	return style.region.has_point(p) and not style.blocks(p) and not (trial and p.x<112 and p.y<451) and not confirm and b.winner<0
 
 func select(id):
