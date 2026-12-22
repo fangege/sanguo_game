@@ -16,7 +16,8 @@ func check(g):
 	await draw(g)
 	assert(g.panel=="势力地图" and h.domains.size()==77)
 	var atlas=h.territories
-	assert(atlas.owner.size()==1053 and atlas.painted.size()==atlas.owner.size())
+	assert(atlas.owner.size()==1047 and atlas.painted.size()==atlas.owner.size())
+	for p in s.lakes:assert(p not in atlas.owner and p not in atlas.painted)
 	var roads={}
 	for path in s.map.roads:
 		for xy in path:

@@ -34,6 +34,7 @@ void fragment(){
  vec3 dust=swatch(flow*.194,vec2(.5,0.));
  vec3 soil=mix(ochre,dust,.28)*vec3(.81,.88,1.04);
  float route=texture(paths,UV+(mid.rb-.5)*vec2(.00053,.00097)).r;
+ route=shore_paths(route,UV);
  float shore=1.-smoothstep(.06,.64,terrain.y);
  float blend=max(route,shore)+(speck-.5)*.42+(mid.g-.5)*.35-(meadow.g-.46)*.62;
  float trail=smoothstep(.28,.56,blend);

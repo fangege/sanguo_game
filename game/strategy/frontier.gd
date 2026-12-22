@@ -56,7 +56,7 @@ func relocate(s,a):
 		head+=1
 		if s.legal(p) and p not in taken and p not in s.cities and p not in s.state.fords:return p
 		for n in s.links[p]:
-			if n in seen or (not s.legal(n) and n not in s.frontier):continue
+			if n in seen or (not s.legal(n) and n not in s.frontier and n not in s.lakes):continue
 			seen[n]=true
 			queue.append(n)
 	var fallback=s.graph.get_closest_point(a.pos)

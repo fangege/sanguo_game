@@ -63,6 +63,7 @@ void fragment(){
  float snow=max(frost*.91,smoothstep(13.,18.,h+2.7*patchwork.b)*(1.-west));
  ground=mix(ground,mix(vec3(.44,.55,.633),vec3(.89,.914,.92),brush.r),snow*(1.-.66*ridge));
  float r=texture(roads,UV+(fine.rb-.5)*vec2(.00039,.00072)).r;
+ r=shore_paths(r,UV);
  float lane=smoothstep(.45,.82,r+.22*(fleck-.5));
  float rut=1.-smoothstep(.02,.115,abs(r-.85));
  vec3 dust=mix(vec3(.427,.254,.101),vec3(.784,.575,.306),brush.g*.5+fine.g*.5);

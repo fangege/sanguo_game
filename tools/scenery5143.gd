@@ -81,7 +81,11 @@ func run():
 			var p=s.nearest(q)
 			print(title," mark=",geo.water(q)," ground=",s.cells[p]," legal=",s.legal(p))
 			check(geo.water(q) and geo.reserve(q),"湖河水纹 "+title)
-			check(s.legal(p) and not s.river.water.has_point(p) and not p in s.river.docks,"景观无渡口 "+title)
+			check(not s.river.water.has_point(p) and not p in s.river.docks,"景观无渡口 "+title)
+			if s.map.has("lakes") and title in s.map.lakes:
+				check(s.lakes.get(p)==title and not s.legal(p) and not s.graph.has_point(p),"湖面禁行 "+title)
+				continue
+			check(s.legal(p),"小河不禁行 "+title)
 			var adj=s.links[p].filter(func(n):return s.legal(n))
 			check(adj.size()>=2 and s.graph.are_points_connected(adj[0],p) and s.graph.are_points_connected(p,adj[1]),"陆路 "+title)
 	var roads=s.roads.duplicate()
@@ -96,7 +100,7 @@ func run():
 		w.update(0,g.cam.position)
 		check(w.ground_paint.get_shader_parameter("decor_water")!=null,"主题水纹 "+style)
 		check(w.geography.summits.size()==5 and first==w.geography.summits[0].global_transform,"山体固定")
-		check(s.cells==cells and s.roads==roads and links==s.graph.get_point_ids() and s.roads.size()==543,"路网不变")
+		check(s.cells==cells and s.roads==roads and links==s.graph.get_point_ids() and s.roads.size()==(542 if s.map.has("lakes") else 543),"路网不变")
 		check(s.river.docks==docks and water==s.river.water.get_point_ids() and s.map.walk.crossings.size()==18 and s.map.rivers.size()==5,"航线不变")
 	var args=OS.get_cmdline_user_args()
 	if args:

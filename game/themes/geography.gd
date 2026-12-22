@@ -1,6 +1,6 @@
 extends RefCounted
 # Coordinates follow the staggered map. A half column is nine map units.
-# None of these marks enter campaign.cells, river.water, or the routing graph.
+# The campaign owns lake cells. Streams and peak markers remain purely visual.
 const STEP=Vector2(18.,15.588457)
 const MARKS={
 	"东岳·泰山":[56.,14.67,8.2,13.2,0],
@@ -14,16 +14,15 @@ const MARKS={
 	"沅水":[39.79,29.45],
 	"赣江":[50.67,31.26]
 }
-# Continuous strokes with variable half width. Joining the lake mouths to
-# the Yangtze is strictly a paint effect. Water transport keeps its own graph.
+# Continuous strokes with variable half width. Shipping keeps its own graph.
 const STROKES=[
 	[[42.72,26.12,1.3],[42.55,26.72,4.9],[42.4,27.12,10.1],[42.12,27.38,6.3],[41.6,27.52,1.7]],
-	[[42.41,27.13,7.4],[42.95,27.23,5.8],[43.32,27.10,1.4]],
+	[[42.41,27.13,7.4],[42.81,27.19,4.7],[43.01,27.10,1.1]],
 	[[42.36,27.09,7.5],[41.94,26.87,5.3],[41.51,27.03,1.3]],
 	[[42.1,27.08,5.9],[41.52,27.44,2.2],[41.19,27.95,1.48],[40.63,28.37,1.25],[40.38,29.01,1.16],[39.81,29.44,1.],[39.46,30.10,.77],[39.08,30.31,.1]],
 	[[43.02,27.26,2.6],[43.62,27.58,1.7],[43.93,28.02,1.45],[43.82,28.53,1.41],[43.18,29.25,1.26],[43.01,30.,1.16],[43.16,30.48,1.1],[42.65,31.34,1.],[42.15,31.45,.9],[41.65,32.16,.8],[42.18,32.73,.12]],
-	[[51.92,25.28,1.6],[51.75,26.,1.2],[51.49,26.59,1.7],[51.56,27.24,4.2],[51.73,28.06,8.2],[51.56,28.62,6.3],[51.14,29.13,1.4]],
-	[[51.68,28.10,6.8],[52.23,28.32,4.6],[52.65,28.06,1.1]],
+	[[51.49,26.56,1.6],[51.56,27.24,4.2],[51.73,28.06,8.2],[51.56,28.62,6.3],[51.14,29.13,1.4]],
+	[[51.68,28.10,6.8],[52.19,28.21,4.5],[52.43,28.06,1.1]],
 	[[51.49,28.31,5.6],[51.,28.56,3.8],[50.71,28.43,.4]],
 	[[51.73,28.18,5.4],[51.9,28.88,2.3],[51.5,29.73,1.49],[51.68,30.41,1.3],[50.64,31.26,1.16],[50.17,31.39,.93],[49.75,31.88,.15]]
 ]
@@ -42,7 +41,7 @@ func point(a):
 func stroke(a,b):
 	var begin=(point(a)-ORIGIN)/PIXEL
 	var delta=(point(b)-point(a))/PIXEL
-	var steps=ceili(delta.length())
+	var steps=maxi(1,ceili(delta.length()))
 	var normal=delta.orthogonal().normalized()
 	for j in steps+1:
 		var t=float(j)/steps
@@ -59,9 +58,39 @@ func stroke(a,b):
 				var depth=clampf(.35+d*.21,0.,1.)
 				if depth>mask.get_pixelv(loc).r:mask.set_pixelv(loc,Color(depth,0,0))
 
+# Give each impassable cell a water core. Round off the joins, but keep
+# broad lake water clear of the walking edges of adjacent shore cells.
+func lake_surface(s):
+	for cell in s.lakes:
+		var c=s.point(cell)/STEP
+		var core=[c.x,c.y,8.2]
+		stroke(core,core)
+		for n in s.links[cell]:
+			if n<=cell or n not in s.lakes:continue
+			var end=s.point(n)/STEP
+			stroke([c.x,c.y,7.1],[end.x,end.y,7.1])
+
+# Jade and Hero use an old road atlas. Repaint the affected section directly
+# from the same edges used by pathfinding, in the spare texture channel.
+func shore_roads(s):
+	for edge in s.roads:
+		var a=s.point(edge/10000)
+		var b=s.point(edge%10000)
+		if a.distance_to(point(MARKS["鄱阳湖"]))>69.:continue
+		for k in 55:
+			var center=Vector2i(((a.lerp(b,k/54.)-ORIGIN)/PIXEL).round())
+			for y in range(-4,5):
+				for x in range(-4,5):
+					var v=center+Vector2i(x,y)
+					if not Rect2i(0,0,880,448).has_point(v):continue
+					var color=mask.get_pixelv(v)
+					color.g=maxf(color.g,1.-smoothstep(.48,1.38,Vector2(x,y).length()*PIXEL))
+					mask.set_pixelv(v,color)
+
 func build(w):
 	if not mask:
-		mask=Image.create(880,448,false,Image.FORMAT_R8)
+		mask=Image.create(880,448,false,Image.FORMAT_RG8)
+		lake_surface(w.sim)
 		for path in STROKES:
 			for i in range(1,path.size()):stroke(path[i-1],path[i])
 		# Small islands break up the open water.
@@ -72,6 +101,7 @@ func build(w):
 					var loc=center+Vector2i(x,y)
 					var d=Vector2(x+y*.44,y*1.41).length()*PIXEL
 					mask.set_pixelv(loc,Color(minf(mask.get_pixelv(loc).r,smoothstep(island[2]-.9,island[2]+1.3,d)),0,0))
+		shore_roads(w.sim)
 		mask.generate_mipmaps()
 		texture=ImageTexture.create_from_image(mask)
 	for title in MARKS:

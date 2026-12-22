@@ -14,6 +14,9 @@ var cells=[]
 var ground_types=[]
 const Frontier=preload("res://game/strategy/frontier.gd")
 var frontier={}
+# Inland lakes are excluded from land routing and never enter the shipping graph.
+var lakes={}
+func lake_notice(p):return lakes[p]+" · 湖面禁行，请选择岸边或对岸陆地"
 var links=[]
 var roads={}
 var crossings={}
@@ -82,6 +85,8 @@ func _init():
 				var inset=2*(y%2)-1
 				if x+inset>=0 and x+inset<w:n.append(i+dx*w+inset)
 			links.append(n)
+	for title in map.lakes:
+		for xy in map.lakes[title]:lakes[idx(xy)]=title
 	for path in map.roads:
 		for k in range(1,path.size()):roads[edge(idx(path[k-1]),idx(path[k]))]=true
 	for site in map.sites:by_id[site.id]=idx(site.at)
@@ -91,7 +96,7 @@ func _init():
 	river.setup(self)
 	reset()
 	frontier=Frontier.new().limits(self)
-	for i in cells.size():ground_types.append(Terrain.classify(self,i))
+	for i in cells.size():ground_types.append(4 if i in lakes else Terrain.classify(self,i))
 	graph.kinds=ground_types
 	graph.roads=roads
 	for i in cells.size():
@@ -257,9 +262,9 @@ func enemy(p):
 	return -1
 func known_hostile(p):return sight.seen(p) and hostile(p)
 func hostile(p):return enemy(p)>=0 or (p in cities or p in state.fords) and river.owner(self,p)!=player and not at_peace(player,river.owner(self,p))
-func legal(p):return p>=0 and p<cells.size() and not frontier.has(p) and (cities.has(p) or cells[p] not in ["m","F","~"])
+func legal(p):return p>=0 and p<cells.size() and p not in lakes and not frontier.has(p) and (cities.has(p) or cells[p] not in ["m","F","~"])
 func terrain_at(p):return ground_types[p] if p>=0 and p<ground_types.size() else 0
-func terrain_name(p):return Terrain.NAMES[terrain_at(p)]
+func terrain_name(p):return lakes.get(p,Terrain.NAMES[terrain_at(p)])
 func march_mix(a):
 	if a.has("mix"):return a.mix
 	var v=corps.ZERO.duplicate()
@@ -356,6 +361,9 @@ func stop(a):
 	a.camp=stationed(a)
 	a.mode="驻城" if a.camp else "待命"
 func command(a,p,append=false,mode="行军",target=-1):
+	if p in lakes:
+		msg(lake_notice(p))
+		return false
 	if p in frontier:
 		msg(Frontier.NOTICE)
 		return false
@@ -1282,6 +1290,35 @@ func read_campaign(path):
 		if not c is Dictionary or c.get("side") not in starts or c.get("id")!=cities[p].id:return {}
 	return s
 
+# Resolve all old lake positions before routing. A blocked enemy still on a
+# removed node would otherwise be passed to AStar during another army's replan.
+func migrate_lakes():
+	for a in armies.values():
+		a.queue=a.queue.filter(func(order):return order[0] not in lakes)
+		if a.p in lakes and a.port<0:
+			a.p=Frontier.new().relocate(self,a)
+			a.pos=point(a.p)
+			a.erase("station")
+			if a.has("block") and a.p not in links[a.block]:war.clear(self,a)
+			if a.path:a.repath_pass=true
+		if a.get("objective",-1) in lakes:
+			a.erase("objective")
+			a.erase("relief")
+			a.erase("reinforce")
+	# Preserve an in-progress crossing. AI includes the arrival bank in its
+	# path, while a player's local ferry has already popped that step.
+	for a in armies.values():
+		if a.port<0 or not a.path.any(func(p):return p in lakes):continue
+		var bank=a.voyage.back() if a.voyage else -1
+		var dest=a.path.back()
+		a.path=([bank] if bank in graph.weights and a.side!=player else [])
+		if bank in graph.weights:a.path.append_array(path(bank,dest,a.side,march_mix(a)))
+		if a.side!=player and a.path.size()==1:
+			# A ford can be the fallback landing, never a reinforcement city.
+			a.erase("reinforce")
+			a.erase("relief")
+			a.objective=bank
+
 func load_game(path=save_path):
 	var s=read_campaign(path)
 	if not s:return false
@@ -1294,6 +1331,7 @@ func load_game(path=save_path):
 	heroes=s.heroes
 	armies=s.armies
 	river.init_owners(self)
+	migrate_lakes()
 	for i in state.buildings.keys():
 		if state.buildings[i]=="桥梁":state.buildings.erase(i)
 	for a in armies.values():
@@ -1325,6 +1363,8 @@ func load_game(path=save_path):
 			if not a.path:
 				stop(a)
 				a.erase("objective")
+				a.erase("reinforce")
+				a.erase("relief")
 	economy.restore(self)
 	for n in heroes:growth.refresh(n,heroes[n])
 	for a in armies.values():growth.reconcile(self,a)

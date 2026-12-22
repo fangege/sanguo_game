@@ -136,8 +136,19 @@ func portrait(n,x,y,d):
 	draw_texture_rect_region(sheet,Rect2(x,y,d,d),Rect2(k%cols*a+4,int(k/cols)*a+4,a-8,a-8))
 func mini_xy(p):return mapbox.position+chart(p)/atlas.size*mapbox.size
 func team(side):return Insignia.color(side,s.player)
+func draw_lakes(rect):
+	var scale=rect.size/atlas.size
+	for cell in s.lakes:
+		var center=rect.position+chart(s.point(cell))*scale
+		var tint=Color("4b9899")
+		draw_circle(center,8.8*scale.x,tint,true,-1.,true)
+		for other in s.links[cell]:
+			if other>cell and other in s.lakes:
+				draw_line(center,rect.position+chart(s.point(other))*scale,tint,15.*scale.x,true)
+
 func mini_map():
 	draw_texture_rect(scroll,mapbox,false,atlas_tint)
+	draw_lakes(mapbox)
 	g.world.fog_map.overlay(self,mapbox)
 	for c in s.cities.values():
 		if not s.sight.seen(c.p):continue
@@ -321,7 +332,8 @@ func terrain_hint(full):
 	var p=map_pick(g.mouse) if full else g.hit(g.mouse)
 	if p<0 or p>=s.cells.size():return
 	var label=s.terrain_name(p)
-	if p in s.frontier:label=s.Frontier.NOTICE
+	if p in s.lakes:label=s.lake_notice(p)
+	elif p in s.frontier:label=s.Frontier.NOTICE
 	elif s.terrain_at(p)<4:
 		label+="  ·  "+("轻骑 %d  步兵 %d"%[roundi(s.Terrain.score([0,0,0,0,1,0,0],s.terrain_at(p))),roundi(s.Terrain.score([1],s.terrain_at(p)))])
 	elif s.terrain_at(p)==4:label+=" · 水运速度180"
@@ -387,7 +399,9 @@ func natural_names(regions):
 		draw_string_outline(serif,origin,title,HORIZONTAL_ALIGNMENT_LEFT,-1,size,1,ink_color)
 		draw_string(serif,origin,title,HORIZONTAL_ALIGNMENT_LEFT,-1,size,ink_color)
 		if area.has_point(g.mouse) and not hint and not g.panel and g.hover==-1:
-			hint=title+(" · 山岳景观，通行按地块判定" if mountain else " · 景观水系，无需渡口，不通航")
+			if mountain:hint=title+" · 山岳景观，通行按地块判定"
+			elif stream:hint=title+" · 景观水系，无需渡口，不通航"
+			else:hint=s.lake_notice(s.nearest(geo.point(item)))
 			hint_target=area
 
 func ink_name(regions,pos,label,side):
@@ -1035,6 +1049,7 @@ func overview():
 	seals={}
 	layout()
 	draw_texture_rect(realm,atlas,false,atlas_tint)
+	draw_lakes(atlas)
 	g.world.fog_map.overlay(self,atlas)
 	if national:
 		var colors={}
