@@ -294,7 +294,8 @@ func run(g):
 		key(g,KEY_ENTER)
 		await draw(g)
 		assert(g.era_pick=="228")
-		click(g,Vector2(330+356*index,304))
+		hit_button(g,"诸侯/"+str(index))
+		key(g,KEY_ENTER)
 		index+=1
 		assert(s.player==side and g.panel=="" and s.armies[0].side==side)
 		await draw(g)

@@ -6,21 +6,21 @@ func build(variant,far):
 	var indices=PackedInt32Array()
 	var sides=10 if far else 18
 	var rings=7 if far else 12
-	for n in (2 if far else 3):
+	for n in (3 if far else 5):
 		var phase=variant*1.37+n*2.51
-		var shift=Vector3(.34 if n==1 else -.42 if n==2 else 0.,0.,.22*sin(phase))
-		var span=.51 if n else .84
-		var height=[.92,.61,.39][n]
+		var shift=Vector3([-.09,.34,-.43,.55,-.62][n],0.,.20*sin(phase))
+		var span=[.96,.62,.55,.39,.38][n]
+		var height=[1.,.69,.52,.33,.27][n]*(.95+.15*sin(phase))
 		var start=verts.size()
 		for j in range(rings+1):
 			var t=float(j)/rings
-			var profile=pow(maxf(0.,1.-t),.65)*(1.+.08*sin(10.*t+phase))
+			var profile=pow(maxf(0.,1.-t),.62)*(1.+.11*sin(8.*t+phase)+.17*cos(t*PI))
 			for i in sides:
 				var a=TAU*i/sides
 				var ridge=sin(5.*a+phase+t)+.57*cos(8.*a+t*.8)
 				var radius=span*profile*(1.+.092*ridge)
-				var v=Vector3(cos(a)*radius,.0,sin(a)*radius*.81)+shift
-				v.x+=.21*t*sin(phase+1.2)
+				var v=Vector3(cos(a)*radius,.0,sin(a)*radius*.74)+shift
+				v.x+=.28*t*sin(phase+1.2)+.09*sin(t*PI*1.5+phase)
 				v.z+=.07*t*t
 				if v.length()>1.:v=v.normalized()
 				v.y=height*(t+.052*ridge*sin(t*PI))-.38*pow(1.-t,4.) if j else -.91

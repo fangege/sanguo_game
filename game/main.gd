@@ -119,6 +119,7 @@ func choose_opening(index):
 		if index>=0 and index<sim.eras.YEARS.size():
 			hud.era_scroll.selected=index
 			era_pick=sim.eras.YEARS[index]
+			hud.lords.enter(era_pick)
 	else:
 		var sides=sim.eras.campaigns[era_pick].starts.keys()
 		if index<sides.size():begin(sides[index],era_pick)

@@ -40,7 +40,9 @@ func check(g):
 		assert(not g.era_pick)
 		g.choose_opening(s.eras.YEARS.find(year))
 		await draw(g)
-		click(g,Vector2(720,504) if year=="228" else Vector2(1096,550))
+		hit_button(g,"诸侯/"+str(scenarios.size()-1))
+		assert(g.panel=="选国")
+		hit_button(g,"起兵出征")
 		assert(not g.panel and s.player==scenarios.keys().back())
 		if year=="228":
 			assert(s.player=="nan" and s.armies[0].names[0]=="孟获")

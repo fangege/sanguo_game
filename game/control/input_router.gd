@@ -61,6 +61,7 @@ func _input(g, e):
 			if e.keycode==KEY_ESCAPE and g.sim.event.has("escape"):g.action("取消突围");return
 			if e.keycode==KEY_ESCAPE and g.sim.event.kind=="战报":g.action("返回地图")
 			return
+		if g.panel=="选国" and g.era_pick and not Profile.lite and g.hud.lords.navigate(g,e.keycode):return
 		if g.panel=="选国" and not g.era_pick and not Profile.lite:
 			var scroll=g.hud.era_scroll
 			if scroll.popup and e.keycode in [KEY_ESCAPE,KEY_ENTER,KEY_KP_ENTER,KEY_LEFT,KEY_RIGHT]:
@@ -91,7 +92,7 @@ func _input(g, e):
 				KEY_F6:g.open_field(3)
 				KEY_F7:g.open_field(2)
 				KEY_F8:g.open_field(true)
-				KEY_ESCAPE:g.era_pick=""
+				KEY_ESCAPE:g.action("重选时代")
 				KEY_1,KEY_2,KEY_3,KEY_4,KEY_5,KEY_6,KEY_7,KEY_8,KEY_9:g.choose_opening(e.keycode-KEY_1)
 				KEY_F9:g.action("读取")
 			return
@@ -162,6 +163,7 @@ func _input(g, e):
 		for btn in g.hud.buttons:
 			if btn[0].has_point(g.mouse):
 				g.action(btn[1])
+				if e.double_click and btn[1].begins_with("诸侯/"):g.action("起兵出征")
 				if e.double_click and btn[1].begins_with("画卷/"):g.action("出卷")
 				return
 	if g.panel!="" or g.sim.event or g.sim.state.ends!="":return

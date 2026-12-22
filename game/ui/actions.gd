@@ -51,6 +51,7 @@ func action(g, key):
 		if not g.panel and not g.sim.event and not g.turns.active and not g.sim.state.ends:g.diplomacy.open(g)
 		return
 	if g.panel=="战役档案":g.archives.action(g,key);return
+	if g.panel=="选国" and g.era_pick and not g.Profile.lite and g.hud.lords.act(g,key):return
 	if g.panel=="选国" and not g.era_pick and not g.Profile.lite and g.hud.era_scroll.handle(g,key):return
 	if g.panel=="选国" and key.begins_with("起兵/"):
 		g.choose_opening(int(key.get_slice("/",1)))
@@ -74,7 +75,7 @@ func action(g, key):
 		if side in g.sim.eras.campaigns[g.era_pick].starts:
 			g.ai_choices[side]=ids[(ids.find(g.ai_choices.get(side,"v1"))+1)%ids.size()]
 		return
-	if key=="重选时代":g.era_pick="";return
+	if key=="重选时代":g.era_pick="";g.hud.buttons.clear();return
 	if preferences.handle(g,key):return
 	if g.panel=="处置俘将":
 		g.decide_prisoner(key)

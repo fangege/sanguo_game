@@ -1,4 +1,4 @@
-"""Keep the previous Windows build's imported art intact (M5.9.11 through M5.14.1).
+"""Keep the previous Windows build's imported art intact (M5.9.11 through M5.14.2).
 python tools/repack5911.py old.exe exported.pck release.pck
 Then run tools/embed5610.py old.exe release.pck new.exe.
 """
@@ -49,6 +49,10 @@ RELEASES = {
         b"M5.14.1", ("control/input_router", "control/selection", "controls_test", "eras_test", "formation_test",
                      "hud", "main", "styles_test", "themes/scroll/peaks", "themes/scroll/renderer",
                      "ui/actions", "ui/era_scroll", "valley")),
+    "8bd57aa144bf6cb7aaa16292b0da083cec57e854a2f1e76e4f067674cb31f614": (
+        b"M5.14.2", ("control/input_router", "controls_test", "eras_test", "hud", "main",
+                     "themes/scroll/peaks", "themes/scroll/renderer", "themes/scroll/garden",
+                     "themes/scroll/precinct", "ui/actions", "ui/lords")),
 }
 
 
@@ -122,6 +126,12 @@ def build(source, exported, dest):
         updates.update({"game/ui/era_scroll.gd.remap", "game/themes/scroll/peaks.gd.remap",
                         "game/themes/scroll/peaks.gdshader", "game/themes/scroll/keep.gdshader",
                         "game/themes/scroll/wood.gdshader", "data/menu_era.bin"})
+    if version == b"M5.14.2":
+        updates.update({"game/themes/scroll/garden.gd.remap", "game/themes/scroll/precinct.gd.remap",
+                        "game/ui/lords.gd.remap", "data/menu_lords.bin", "data/menu_court.bin",
+                        "game/themes/scroll/land.gdshader", "game/themes/scroll/wood.gdshader",
+                        "game/themes/scroll/peaks.gdshader", "game/themes/scroll/keep.gdshader",
+                        "game/water.gdshader"})
     files = {k: v for k, v in old.items() if k not in removed}
     files.update({key: new[key] for key in updates})
     assert version in new["project.binary"]

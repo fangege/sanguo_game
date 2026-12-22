@@ -1089,7 +1089,12 @@ func overview():
 	button(1096,753,154,"军略  G" if national else "天下  G","切图",pale,true,44)
 	button(1268,753,150,"返回  M","全图",jade,true,44)
 var era_scroll=preload("res://game/ui/era_scroll.gd").new()
+var lords=preload("res://game/ui/lords.gd").new()
 func opening():
+	if g.era_pick and not Profile.lite:
+		g.labels={}
+		lords.draw(self)
+		return
 	if not g.era_pick and not Profile.lite:
 		g.labels={}
 		era_scroll.draw(self)

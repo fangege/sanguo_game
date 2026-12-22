@@ -1,5 +1,6 @@
 extends "res://game/themes/jade/renderer.gd"
 
+const Garden=preload("res://game/themes/scroll/garden.gd")
 const Peaks=preload("res://game/themes/scroll/peaks.gd")
 var stone=ShaderMaterial.new()
 var canopy=ShaderMaterial.new()
@@ -82,7 +83,7 @@ func terrain(base):
 	return paint
 
 func landmark(c,style,near,capital,region,dye,mode):
-	var han=preload("res://game/themes/han.gd").new()
+	var han=preload("res://game/themes/scroll/precinct.gd").new()
 	han.red="b74729"
 	han.slate="325158"
 	han.beam="683927"
@@ -98,8 +99,8 @@ func daylight_at(w,pack,light,eye,distance,weather):
 func piece(id,small):
 	var slot=id+int(small)*32
 	if not models.has(slot):
-		var model=Peaks.new().build(id-20,small) if id>=20 else Craft.new().make_piece(id,small)
-		model.surface_set_material(0,stone if id>=20 else canopy if id<=5 else masonry)
+		var model=Peaks.new().build(id-20,small) if id>=20 else Garden.new().specimen(id,small) if id<=8 else Craft.new().make_piece(id,small)
+		model.surface_set_material(0,stone if id>=20 else canopy if id<=8 else masonry)
 		models[slot]=model
 	return models[slot]
 
@@ -115,7 +116,65 @@ func footprint(id):
 		radii[id]=radius
 	return radii[id]
 
+# Deterministic groves, small shore outcrops and farmsteads. Placement is
+# computed in map space, but separation and road width are world-space.
+func scatter(w,bins,used,p,id,f,angle):
+	if w.staging_area(p):return false
+	var pos=w.at(p)
+	if pos.y<.04 or (id!=6 and w.sim.terrain_at(w.sim.nearest(p))==3):return false
+	if id>=10 and (pos.y>2.2 or absf(w.ground(p+Vector2(2.,1.))-pos.y)>.42):return false
+	var ground=Vector2(pos.x,pos.z)
+	var room=clearance(ground)-1.58
+	var size=minf(f,room/footprint(id))
+	if size<f*.72:return false
+	var bucket=Vector3i(floori(p.x/2.7),floori(p.y/2.7),4)
+	if used.has(bucket):return false
+	used[bucket]=true
+	if not bins.has(id):bins[id]=[]
+	bins[id].append(Transform3D(Basis(Vector3.UP,angle).scaled_local(Vector3.ONE*size),pos))
+	return true
+
+func decorate(w,key,small,bins,used):
+	for i in w.zones.get(key,[]):
+		var center=w.sim.point(i)
+		var town=w.sim.cities.get(i)
+		var phase=2.39996*i
+		if town and town.type=="city":
+			for j in (4 if small else 8):
+				var a=phase+j*2.4
+				var p=center+Vector2.from_angle(a)*(15.8+float((j*7+i)%8))
+				if j%3==0:scatter(w,bins,used,p,10+i%3,.85,a)
+				else:scatter(w,bins,used,p,2 if j%4==1 else 0,.96,a)
+		if w.ground(center)<-5.:continue
+		for j in (2 if small else 5):
+			var a=phase+2.4*j
+			var p=center+Vector2.from_angle(a)*(5.+(i+j)%4)
+			var height=w.ground(p)
+			if height<.05:continue
+			var shore=false
+			for dir in [Vector2.UP,Vector2.RIGHT,Vector2.DOWN,Vector2.LEFT]:
+				if w.ground(p+dir*3.3)<0.:
+					shore=true
+					break
+			if shore:
+				scatter(w,bins,used,p,5 if j%2==0 else 7,.9,a)
+				if not small:
+					for n in 4:
+						var q=p+Vector2.from_angle(a+n*2.4)*2.8
+						if w.ground(q)<1.:scatter(w,bins,used,q,6 if n%2 else 7,.86,a)
+				continue
+			if j==0 or j==1 and not small:
+				var kind=3 if height>2. else 2 if i%13==0 else 4 if i%9==0 else i%2
+				scatter(w,bins,used,p,kind,.83+.16*sin(a),a)
+				for n in (1 if small else 3):
+					var q=p+Vector2.from_angle(a+2.4*n)*3.1
+					scatter(w,bins,used,q,3 if height>2. else (i+n)%2,.63+.1*cos(n+a),a+n)
+			elif not small and j==2:
+				scatter(w,bins,used,p,7 if height>2. else 8,.88,a)
+
 func forests(w,key,group,far_zone):
+	# Flush ramparts and facilities into the sector that owns them.
+	w.flush(group)
 	var small=far_zone or w.light_mode
 	var bins={}
 	var used={}
@@ -128,13 +187,13 @@ func forests(w,key,group,far_zone):
 		if pos.y<.08:continue
 		var room=clearance(Vector2(pos.x,pos.z))-1.55
 		var f=clampf(entry[2],.67,1.45)
-		var id=k
+		var id=3 if k==4 else k
 		var scale=Vector3.ONE
 		if k==6:
 			if pos.y<2. or room<1.75:continue
 			id=20+absi(roundi(p.x*17.+p.y*31.))%4
 			var radius=minf(room,clampf((2.6+.27*pos.y)*f,2.,6.8))
-			scale=Vector3(radius,radius*(.76+.15*(id-20)),radius)
+			scale=Vector3(radius,radius*(.68+.16*(id-20)),radius*.83)
 		else:
 			if room<1.45 or k>=10 and pos.y<.4:continue
 			if small and k<6 and f<.86:continue
@@ -146,6 +205,9 @@ func forests(w,key,group,far_zone):
 		used[tag]=true
 		if not bins.has(id):bins[id]=[]
 		bins[id].append(Transform3D(Basis(Vector3.UP,entry[3]).scaled_local(scale),pos))
+		if k<=5 and not small:
+			scatter(w,bins,used,p+Vector2.from_angle(entry[3])*2.54,id,.68,entry[3]+.9)
+	decorate(w,key,small,bins,used)
 	for id in bins:
 		var mm=MultiMesh.new()
 		mm.transform_format=MultiMesh.TRANSFORM_3D
@@ -155,6 +217,7 @@ func forests(w,key,group,far_zone):
 		var stand=MultiMeshInstance3D.new()
 		stand.multimesh=mm
 		stand.name="Scroll_"+str(id)
+		if id in [6,7,8]:stand.visibility_range_end=166.
 		if small:stand.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if DisplayServer.get_name()=="headless":stand.set_meta("placements",bins[id])
 		group.add_child(stand)

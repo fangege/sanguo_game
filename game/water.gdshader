@@ -33,10 +33,11 @@ void fragment(){
   EMISSION=vec3(.34,.45,.43)*foam+vec3(.46,.51,.5)*glint;
  }
  if(style_id==5){
-  deep=vec3(.105,.351,.413);pale=vec3(.32,.561,.497);
+  deep=vec3(.092,.387,.446);pale=vec3(.39,.667,.553);
   foam=smoothstep(.412,.511,bed)*smoothstep(.27,.99,sin(72.*bed+a.x*3.-TIME));
   glint=smoothstep(.89,1.,sin(13.*p.y+5.*a.x+p.x*.45-TIME*.48))*smoothstep(.44,.64,b.y);
-  EMISSION=vec3(.052,.115,.142)+vec3(.18,.15,.11)*glint;
+  float curl=sin(61.*bed+wave*4.2-.71*TIME);
+  EMISSION=vec3(.057,.139,.151)+vec3(.25,.235,.20)*glint+vec3(.27,.235,.17)*smoothstep(.82,1.,curl)*smoothstep(.29,.51,bed);
  }
  if(style_id==1){deep=vec3(.06,.18,.18);pale=vec3(.39,.55,.46);}
  if(style_id==2){deep=vec3(.016,.032,.078);pale=vec3(.08,.18,.27);}

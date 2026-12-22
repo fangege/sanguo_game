@@ -21,10 +21,13 @@ void fragment(){
  float paper=texture(grain,(p.xz+vec2(.44,.72)*p.y)*.7).r;
  float stripe=sin(dot(p.xz,vec2(4.3,3.1))+1.65*p.y+9.*wash);
  float h=height+.17*(wash-.5)+.016*stripe;
- vec3 low=mix(vec3(.22,.405,.40),vec3(.26,.51,.395),smoothstep(-.21,.21,h));
- vec3 pigment=mix(low,vec3(.07,.32,.43),smoothstep(.14,.63,h));
- pigment=mix(pigment,vec3(.066,.27,.439),smoothstep(.55,1.,h));
+ vec3 low=mix(vec3(.68,.51,.30),vec3(.35,.56,.435),smoothstep(-.22,.27,h));
+ vec3 pigment=mix(low,vec3(.14,.43,.46),smoothstep(.24,.70,h));
+ pigment=mix(pigment,vec3(.09,.29,.435),smoothstep(.55,1.,h));
  float rim=smoothstep(.0,.31,abs(dot(normalize(NORMAL),normalize(VERTEX))));
  float lit=.90+.32*dot(normalize(n),normalize(vec3(-.7,.72,.45)));
- ALBEDO=pigment*lit*(.87+.13*rim+.26*(paper-.5)+.115*stripe)+.07*wash;
+ float dry=smoothstep(.77,.98,stripe)*smoothstep(.21,.67,wash);
+ vec3 tone=pigment*lit*(.70+.30*rim+.31*(paper-.5)-.28*dry)+.075*wash;
+ float haze=smoothstep(73.,215.,-VERTEX.z)*.29;
+ ALBEDO=mix(tone,vec3(.91,.86,.66),haze);
 }

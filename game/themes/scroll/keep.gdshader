@@ -22,8 +22,11 @@ void fragment(){
  }
  float foot=.66+.34*smoothstep(-.1,1.1,pos.y);
  float ink=texture(grain,(pos.xz+pos.y*.31)*.49).g;
- float light=.81+.21*axis.y+.12*axis.z;
- if(slate)paint=mix(paint,vec3(.13,.31,.33),.31);
+ float light=.77+.28*axis.y+.14*axis.z;
+ if(brick<.024)paint=mix(paint,vec3(.76,.596,.397),.54);
+ if(COLOR.g>COLOR.r*1.04 && COLOR.g>COLOR.b*1.14)paint=COLOR.rgb;
+ light*=.88+.12*smoothstep(.1,.42,abs(dot(normalize(NORMAL),normalize(VERTEX))));
+ if(slate && COLOR.g<COLOR.b*1.15)paint=mix(paint,vec3(.085,.225,.25),.38);
  ALBEDO=(paint*light*foot+vec3(.10,.073,.04))*(.89+.23*ink);
  ROUGHNESS=slate ? .52 : .87;
 }
