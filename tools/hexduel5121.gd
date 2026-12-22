@@ -1,5 +1,5 @@
 extends SceneTree
-# godot --headless --main-pack build/SanGuo-M5.12.2.exe -s <absolute path to this file>
+# godot --headless --main-pack build/SanGuo-M5.12.3.exe -s <absolute path to this file>
 var checks=0
 var failures=0
 
@@ -51,10 +51,11 @@ func run():
 	ui.input(e,[])
 	check(u.skill=="斩将" and b.target(u,z)=="斩将","E 选择斩将，两格过桥")
 	check(b.preview(u,v.p).is_empty() and b.preview(u,b.units[16].p).is_empty(),"不可攻击纯兵种或友将")
+	enemy.war=75
 	u.war=50
-	check(b.cover(enemy)==0 and b.preview(u,z)[1]==60,"落单时承受全部伤害")
+	check(b.cover(enemy)==0 and b.preview(u,z)[1]==43 and b.preview(u,z)[2]==0,"落单只计自身防御，无反击")
 	u.war=100
-	check(b.preview(u,z)[1]==100,"武力影响斩将伤害")
+	check(b.preview(u,z)[1]==71,"武力影响斩将伤害")
 	b.land[mid]="山峰"
 	check(not b.attack(u,z) and not u.done,"山峰阻挡")
 	b.land[mid]="浅河"
@@ -74,32 +75,32 @@ func run():
 	shield.p=z
 	b.bind_at(enemy)
 	var full=b.preview(u,z)[1]
-	check(full==36 and b.cover(enemy)==64,"900 盾兵减伤 64%")
+	check(full==26 and b.cover(enemy)==64,"900 盾兵减伤 64%")
 	b.army.count[8]=300
 	var reduced=b.preview(u,z)[1]
-	check(reduced==63 and reduced>full,"残兵掩护变弱")
+	check(reduced==45 and reduced>full,"残兵掩护变弱")
 	shield.p=b.at(10,4)
 	v.p=z
 	b.bind_at(enemy)
-	check(b.preview(u,z)[1]==73 and b.preview(u,z)[1]>reduced,"同为 300 人，民兵掩护弱于盾兵")
+	check(b.preview(u,z)[1]==52 and b.preview(u,z)[1]>reduced,"同为 300 人，民兵掩护弱于盾兵")
 	v.p=b.at(10,3)
 	shield.p=z
 	b.bind_at(enemy)
 	b.army.count[8]=900
 	check(b.morale(1)==old_spirit,"同格不重复加全军士气")
 	var panel=ui.display_state(u,z,true)
-	check("64%" in panel.label and "36" in panel.hint,"预览生命、掩护与伤害")
+	check("64%" in panel.label and "26" in panel.hint and "12" in panel.risk,"预览生命、掩护与伤害")
 	var army=b.army.count.duplicate()
 	click(ui,z,MOUSE_BUTTON_RIGHT)
-	check(enemy.hp==64 and army==b.army.count and u.done and u.p==a,"直击武将不扣士兵，回到原格并结束行动")
+	check(enemy.hp==74 and u.hp==88 and army==b.army.count and u.done and u.p==a,"直击武将不扣士兵，回到原格并结束行动")
 	check(ui.scene.action=="斩将" and ui.scene.before[18].hp==100,"动画保留命中前快照")
 	ui.advance(.48,Vector2.ZERO)
 	ui.command("战场换肤")
 	ui.advance(1.5,Vector2.ZERO)
-	check(enemy.hp==64 and ui.themes.current=="ink","换肤不重算战损")
+	check(enemy.hp==74 and u.hp==88 and ui.themes.current=="ink","换肤不重算战损")
 	check(not b.attack(u,z),"不能重复发动")
 	b.begin()
-	check(enemy.hp==64 and u.skill=="","跨轮保留生命，技能复位")
+	check(enemy.hp==74 and u.hp==88 and u.skill=="","跨轮保留生命，技能复位")
 	ui.select(17)
 	ui.command("斩将")
 	ui.command("将技")

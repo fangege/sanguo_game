@@ -355,18 +355,22 @@ func panel(h,ui,state):
 	var hint=state.hint
 	if state.combat:
 		var pos=ui.point(state.hover)
-		var y=pos.y-120 if pos.y>203 else pos.y+55
+		var height=84 if state.risk else 56
+		var y=pos.y-height-64 if pos.y>147+height else pos.y+55
 		var x=clampf(pos.x,160,1280)
-		plaque(h,Rect2(x-128,y,256,56),backing)
+		plaque(h,Rect2(x-150,y,300,height),backing)
 		h.center(x,y+3,label,15,LIGHT)
 		h.center(x,y+26,hint,18,GOLD)
+		if state.risk:
+			h.center(x,y+54,state.risk,17,Color("ff7968") if state.lethal else Color("ffcfb2"))
+			hint+="  ·  "+state.risk
 	if not label:label=("破墙后近战占城" if b.spec.siege else "击溃对方主力")+"  ·  到期攻方败"
 	if ui.paused:label="战斗暂停"
 	if not hint and u and (u.k>=7 or u.skill):hint=ui.unit_detail(u)
 	if not hint:hint=b.note if b.note else "蓝罩加攻防 · 金环额外加攻"
 
 	h.text(864,744,label,17,LIGHT,414)
-	h.text(864,772,hint,15,GOLD,414)
+	h.text(864,772,hint,15,Color("ff7968") if state.lethal else GOLD,414)
 	var center=Vector2(1365,744)
 	var r=Rect2(1307,686,116,116)
 	var enabled=state.ready

@@ -156,7 +156,7 @@ func halo_instance(mesh,color):
 	node.visible=false
 	return node
 
-func setup(board,pack=null):
+func setup(board,pack=null,roster=null):
 	style=pack if pack else preload("res://game/hex/themes/jade.gd").new()
 	region=style.region
 	screen_center=region.get_center()
@@ -209,7 +209,8 @@ func setup(board,pack=null):
 	bodies.resize(24)
 	var dome=halo_mesh(true)
 	var ring=halo_mesh(false)
-	for u in b.units.values():
+	if roster==null:roster=b.units
+	for u in roster.values():
 		if u.k==8:continue
 		var root=Node3D.new()
 		add_child(root)

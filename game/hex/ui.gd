@@ -51,7 +51,9 @@ func build_view(preserve):
 	view.size=Vector2i(style.region.size*1.5)
 	var next=Stage.new()
 	view.add_child(next)
-	next.setup(b,style)
+	# During a lethal strike the live board no longer contains both riders.
+	var roster=scene.before if preserve and scene.active() else b.units
+	next.setup(b,style,roster)
 	if preserve and old:
 		next.cinematic=old.cinematic
 		next.shift=old.shift
@@ -278,6 +280,8 @@ func display_state(u,hover,ok):
 	var label=""
 	var hint=""
 	var combat=false
+	var risk=""
+	var lethal=false
 	var shown=u
 	if shown==null and hover!=b.VOID:
 		shown=b.units.get(b.occupant(hover))
@@ -292,7 +296,13 @@ func display_state(u,hover,ok):
 			var hero=b.units[b.occupant(hover,true)]
 			label="%s  生命 %d  掩护 %d%%"%[hero.title,hero.hp,b.cover(hero)]
 			hint="%s −%d  "%[row[0],row[1]]+("可击败" if row[1]>=hero.hp else "剩余 %d"%(hero.hp-row[1]))
-			if row[0]=="斩将":label+="  路耗 %d"%area[hover]
+			if row[0]=="斩将":
+				label="%s  防御 %d  掩护 %d%%  路耗 %d"%[hero.title,b.duel_defense(hero),b.cover(hero),area[hover]]
+				hint="斩将 −%d  "%row[1]+("敌将败退" if row[1]>=hero.hp else "敌将 %d → %d"%[hero.hp,hero.hp-row[1]])
+				lethal=row[2]>=u.hp
+				risk="无护卫反击"
+				if row[2]:
+					risk="护卫反击 −%d  "%row[2]+("我将败退" if lethal else "我将 %d → %d"%[u.hp,u.hp-row[2]])
 			combat=true
 		elif row:
 			if u.k==7 and row[0]=="攻击":row[0]=b.weapon(u,hover)
@@ -317,7 +327,7 @@ func display_state(u,hover,ok):
 			label="%s  生命 %d  士气 攻+%d%% 防+%d%%"%[hero.title,hero.hp,hero.spirit.x,hero.spirit.y]
 	return {unit=u,shown=shown,ok=ok,ready=ready(),retreat=not trial and b.army.attacker==0,
 		tactic=u!=null and not u.tactic.is_empty(),guard=ok and not u.moved and u.k<7,
-		label=label,hint=hint,combat=combat,hover=hover}
+		label=label,hint=hint,combat=combat,hover=hover,risk=risk,lethal=lethal}
 
 func draw(h):
 	h.draw_rect(Rect2(0,0,1440,810),Color("142b30"))

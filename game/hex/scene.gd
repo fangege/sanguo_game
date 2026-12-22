@@ -89,7 +89,9 @@ func animate(saved):
 	var u=before[actor]
 	impact=.48
 	joining=false
-	if board.units[actor].p!=start:
+	# A lethal escort strike can remove the rider before the animation starts.
+	var resolved=board.units.get(actor)
+	if resolved!=null and resolved.p!=start:
 		action="行军"
 		escort=board.companion(u,before)
 		var other=board.occupant(start)
@@ -110,7 +112,7 @@ func animate(saved):
 		duration=.22+per_cell*(route.size()-1)+(.42 if joining else 0.)
 	else:
 		# The AI selects its skill after snapshot(), before resolving the attack.
-		action=board.weapon(board.units[actor],end)
+		action="斩将" if resolved==null else board.weapon(resolved,end)
 		duration={"冲击":.98,"盾击":.84,"短兵":.8,"长枪":.86,"射箭":1.02,"投石":1.22}.get(action,1.)
 		impact={"投石":.59,"射箭":.54,"冲击":.5}.get(action,.48)
 		if action=="斩将":
@@ -431,6 +433,23 @@ func effects(h):
 				h.draw_line(target-blade,tip,Color(1.,.25,.08,1.-k),7.,true)
 				h.draw_line(target-blade,tip,Color(1.,.98,.72,1.-k),2.5,true)
 		number(h,target-Vector2(0,36),v.title+" −"+str(lost_hp)+("  败退" if v.id not in board.units else ""),k,GOLD)
+	if action=="斩将":
+		var hp=board.units.get(actor,{}).get("hp",0)
+		var loss=before[actor].hp-hp
+		if loss>0:
+			var rider=target if hp<=0 else stage.terrain.project(stage.bodies[actor][0].position)
+			if k<.4:
+				h.draw_arc(rider,13.+k*44.,0,TAU,30,Color(1.,.3,.14,1.-k*2.5),3.,true)
+			# Keep the loss clear of the formation's strength plate at every zoom.
+			var at=stage.canvas(rider)
+			var below=at.y+46.*stage.zoom
+			var y=below if below<696. else at.y-116.*stage.zoom
+			var x=clampf(at.x,105.,1310.)
+			y=clampf(y,87.,696.)
+			h.draw_set_transform(Vector2.ZERO,0.,Vector2.ONE)
+			stage.style.plaque(h,Rect2(x-94,y,188,29),Color("541e20ed"),Color("efa681"),7.)
+			h.center(x,y+2,"反击  %s −%d"%[before[actor].title,loss]+(" 败退" if hp<=0 else ""),17,LIGHT)
+			h.draw_set_transform(stage.screen_center-stage.shift*stage.zoom,0.,Vector2.ONE*stage.zoom)
 	if wall and wall!=board.forts[cell]:
 		number(h,target,"城破" if collapse else "-"+str(wall-board.forts[cell]),k,GOLD)
 	for id in 14:

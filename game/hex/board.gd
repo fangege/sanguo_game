@@ -347,16 +347,41 @@ func morale(side,roster=null):
 		if v.k==7 and v.s==side and v.hp>0:total+=v.spirit
 	return total
 
+func escort_of(hero):
+	var troop=units.get(hero.bound)
+	if troop==null or companion(troop)!=hero.id or army.count[troop.id]<=0:return null
+	return troop
+
 func cover(hero):
-	if hero.bound<0 or not units.has(hero.bound):return 0
-	var troop=units[hero.bound]
-	if companion(troop)!=hero.id:return 0
+	var troop=escort_of(hero)
+	if troop==null:return 0
 	var n=army.count[troop.id]
 	# ARMOR is incoming damage, so a smaller value gives better cover.
 	return mini(80,roundi(100.*n/(n+700.*Army.ARMOR[troop.k])))
 
+func duel_defense(hero):
+	return roundi(.4*hero.war)+morale(hero.s).y
+
 func duel_damage(u,hero):
-	return maxi(1,roundi((20.+.8*u.war)*(100-cover(hero))*.01))
+	var troop=escort_of(hero)
+	var force=(20.+.8*u.war)*(100-cover(hero))/(100.+duel_defense(hero))
+	if land[hero.p] in ["树林","丘陵"]:force*=.8
+	if troop!=null and troop.guard:force*=.72
+	return maxi(1,roundi(force))
+
+# Both sides strike at contact. Use the pre-impact guard and morale values.
+# A charging officer leaves their own troops behind.
+func escort_hit(u,hero):
+	var troop=escort_of(hero)
+	if troop==null:return 0
+	var n=army.count[troop.id]
+	var force=36.*n/(n+600.)
+	# Blend the unit's anti-cavalry matchup with a neutral attack.
+	force*=(100.+Army.MATCH[troop.k][4])/200.
+	force*=(100.+morale(hero.s).x)/(100.+duel_defense(u))
+	if troop.guard:force*=1.25
+	if troop.weak:force*=.65
+	return clampi(roundi(force),1,u.hp)
 
 func duel_block(u,p,area=null):
 	if u.k!=7 or not active(u):return "武将无法行动"
@@ -422,6 +447,7 @@ func preview(u,p,area=null):
 			var hero=units[occupant(p,true)]
 			var amount=duel_damage(u,hero) if kind=="斩将" else (30 if u.k==7 and u.skill else 20)
 			hit=mini(hero.hp,amount)
+			if kind=="斩将":back=escort_hit(u,hero)
 		"破墙":
 			var men=army.count[u.id] if u.k==6 else mini(3000,army.count[u.id])
 			var rate=[.15,.15,.2,0.,0.,0.,3.8][0 if u.k in [4,5] else u.k]
@@ -471,10 +497,17 @@ func attack(u,p):
 		"斩将","伤将":
 			var hero=units[occupant(p,true)]
 			hero.hp-=row[1]
-			note="%s %s · %s 生命 −%d"%[u.title,row[0],hero.title,row[1]]
+			if row[2]:u.hp-=row[2]
+			note="%s −%d"%[hero.title,row[1]]
 			if hero.hp<=0:
 				units.erase(hero.id)
-				note="%s 败退 · %s士气 攻−%d%% 防−%d%%"%[hero.title,"敌军" if hero.s else "我军",hero.spirit.x,hero.spirit.y]
+				note+=" 败退"
+			if row[2]:
+				note+=" · 护卫反击 %s −%d"%[u.title,row[2]]
+				if u.hp<=0:
+					units.erase(u.id)
+					note+=" 败退"
+			elif row[0]=="斩将":note+=" · 无护卫反击"
 		"攻击":
 			if u.skill=="离间":units[id].weak=true
 			hurt(id,row[1])

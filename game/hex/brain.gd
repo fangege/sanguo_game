@@ -53,6 +53,9 @@ func step(b):
 			# Do not spend the whole siege shooting at lone officers outside the walls.
 			if u.k==6 and goal!=b.VOID and b.forts[goal]>0 and row[0]!="破墙" and b.dist(u.p,goal)>3:continue
 			var score=row[1]-row[2]*.4
+			if row[0]=="斩将":
+				if row[2]>=u.hp:continue
+				score=row[1]-row[2]*(1.5 if u.hp<=40 else 1.)
 			if row[0] in ["斩将","伤将"]:
 				var hero=b.units[b.occupant(p,true)]
 				score*=2.
