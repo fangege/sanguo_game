@@ -104,7 +104,7 @@ func run():
 	ui.select(17)
 	ui.command("斩将")
 	ui.command("将技")
-	check(b.units[17].skill=="火攻","军师 Q 仍可切换计策")
+	check(b.units[17].skill=="东风","军师 Q 仍可切换计策")
 	ui.select(15)
 	ui.command("斩将")
 	ui.command("斩将")

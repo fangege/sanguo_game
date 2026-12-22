@@ -1,6 +1,7 @@
 extends RefCounted
 # Presentation only. Snapshot a single order so impacts use actual resolved losses.
 var stage
+var fx=preload("res://game/hex/tactic_fx.gd").new()
 var cells=[]
 var valley
 var sprites
@@ -115,6 +116,9 @@ func animate(saved):
 		action="斩将" if resolved==null else board.weapon(resolved,end)
 		duration={"冲击":.98,"盾击":.84,"短兵":.8,"长枪":.86,"射将":1.08,"射箭":1.02,"投石":1.22}.get(action,1.)
 		impact={"投石":.59,"射将":.65,"射箭":.54,"冲击":.5}.get(action,.48)
+		if action in board.arts.RANGE:
+			duration=2.05 if board.arts.last.blocked else 1.68
+			impact=.42
 		if action=="斩将":
 			cells=board.charge_path.duplicate()
 			duration=.78+.23*(cells.size()-1)
@@ -274,7 +278,7 @@ func tokens(h,selected):
 		var playing=active() and actor==u.id
 		var alive=not u.done or u.s!=board.phase
 
-		var town=(walls if delayed else board.forts).get(u.p,0)>0 and not playing
+		var town=(walls if delayed else board.forts).get(u.p,0)>0 and (not playing or action in board.arts.RANGE)
 		var stacked=u.k==7 and (town or board.occupant(u.p)!=-1)
 		if playing and action=="斩将" and charge_step()>.12:continue
 		if playing and action=="行军":
@@ -391,52 +395,14 @@ func effects(h):
 				h.draw_line(spark,spark+Vector2(0,6),gold,1.8,true)
 			if pulse>0.:h.center(center.x,center.y-44.-12.*pulse,before[actor].title+" 入阵",14,gold)
 		return
-	var tint={"火攻":"ff6926","水击":"5bdeff","回血":"6bff96","瘟疫":"b3d648","雷击":"beccff","离间":"db88ff"}.get(action,"ffbf54")
-	var color=Color(tint)
-	var physical=action in ["射将","斩将","短兵","冲击","盾击","长枪","射箭","投石"]
-	if physical:
-		physical_fx(h,t)
-		if t<impact:return
-	elif s<1.:
-		match action:
-			"雷击":
-				var v=target-Vector2(0,134)
-				for i in range(1,10):
-					var a=target+Vector2(0 if i==9 else 13*sin(i*31.+clock*44),-134+134.*i/9.)
-					h.draw_line(v,a,Color("939aff88"),9.,true)
-					h.draw_line(v,a,LIGHT,2.4,true)
-					v=a
-			_:
-				for i in 18:
-					var v=origin.lerp(target,s)+Vector2.from_angle(6.*s+i*.35)*(6+9*s)
-					h.draw_circle(v,5,Color(color,.65))
+	if action in board.arts.RANGE:
+		fx.cast(h,self,t)
 		return
+	physical_fx(h,t)
+	if t<impact:return
 	var k=(t-impact)/(1.-impact)
 	var wall=walls.get(cell,0)
 	var collapse=wall and board.forts[cell]==0
-	var radius=63 if collapse else 40
-	if action in ["火攻","水击","瘟疫","回血","离间"]:
-		for i in 12:
-			var v=target+Vector2.from_angle(i*PI/6.)*(9.+22.*k)
-			var dy=fmod(k*2.+i*.11,1.)
-			v.y-=dy*39.
-			var glow=Color(color,1.-k)
-			if action=="回血":
-				h.draw_line(v-Vector2(4,0),v+Vector2(4,0),glow,2.)
-				h.draw_line(v-Vector2(0,4),v+Vector2(0,4),glow,2.)
-			else:
-				h.draw_circle(v,8.-dy*5.,Color(color,.43*(1.-k)))
-				h.draw_circle(v,4.-dy*3.,glow)
-	if not physical:
-		h.draw_arc(target,5+radius*sqrt(k),0,TAU,42,Color(color,1.-k),4.*(1.-k)+.3,true)
-		h.draw_circle(target,23*(1.-k),Color(LIGHT,.7*(1.-k)))
-		for i in (36 if collapse else 17):
-			var v=Vector2.from_angle(i*2.4)
-			var a=target+v*(8.+k*(radius-10+i%6*4))+Vector2(0,34*k*k-24*k)
-			if collapse or action in ["火攻","投石"]:
-				h.draw_circle(a,3.+7*k,Color(.18,.16,.14,.4*(1.-k)))
-			if collapse and i%2:h.draw_rect(Rect2(a,Vector2(7,5)),Color(.33,.31,.26,1.-k))
-			else:h.draw_line(a-v*6.,a,Color(color,1.-k),2.6,true)
 	for v in before.values():
 		if v.k!=7 or v.p!=cell or v.s==before[actor].s:continue
 		var lost_hp=v.hp-board.units.get(v.id,{}).get("hp",0)

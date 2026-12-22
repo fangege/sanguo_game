@@ -210,6 +210,12 @@ func tag(h,scene,u,c,nums,selected,alive):
 	h.center(x+width*.5+3,mid.y-12,nums[u.id],16,Color.WHITE if alive else Color("a5acb5"))
 	h.draw_rect(Rect2(x+6,mid.y+9,width-8,4),SHADOW)
 	h.draw_rect(Rect2(x+7,mid.y+10,(width-10)*nums[u.id]/float(scene.board.army.initial[u.id]),2.4),Color("94dd98"))
+	var marks=""
+	for key in u.effects:marks+={"离间":"乱","迷阵":"迷","水淹":"淹","瘟疫":"疫"}[key]+str(u.effects[key].left)
+	if marks:
+		var w=marks.length()*14+8
+		plaque(h,Rect2(c.x-w*.5,c.y-40,w,19),Color("451c2b"),GOLD,4.)
+		h.center(c.x,c.y-41,marks,14,LIGHT)
 	if buff:scene.buff_badge(h,mid+Vector2(61,11),scene.stage.command_fx[u.id].visible)
 	elif u.guard:h.center(mid.x+35,mid.y-10,"守",13,LIGHT)
 
@@ -273,6 +279,9 @@ func general(h,b,i,roster):
 	var bx=left+94
 	plaque(h,Rect2(bx-99,54,198,26),backing,GOLD,7.)
 	h.center(bx,55,"士气   攻 +%d%%   防 +%d%%"%[bonus.x,bonus.y],15,GOLD)
+	if b.arts.wind[s]>0:
+		plaque(h,Rect2(bx-46,78,92,23),backing,Color("83ffe7"),5.)
+		h.center(bx,78,"东风 "+str(b.arts.wind[s])+" 轮",15,Color("83ffe7"))
 	h.draw_rect(Rect2(left,40,193,6),SHADOW)
 	h.draw_rect(Rect2(left,41,193.*b.army.total(s)/maxi(1,base),3),BRIGHT[s])
 
@@ -303,18 +312,18 @@ func panel(h,ui,state):
 	button(h,Rect2(991,2,68,46),"%d 倍"%ui.pace,"倍速")
 	divider(h,1060,25,13)
 	button(h,Rect2(1061,2,71,46),"接管" if ui.auto_play else "托管","托管",true,ui.auto_play)
-	plaque(h,Rect2(-17,103,123,270 if ui.trial else 101 if state.retreat else 53),backing,Color("b89962"),12.)
+	plaque(h,Rect2(-17,103,123,348 if ui.trial else 101 if state.retreat else 53),backing,Color("b89962"),12.)
 	silk(h,Rect2(0,106,99,43),2,Color(1.4,1.48,1.6,.84))
 	button(h,Rect2(2,109,99,38),"格线 开 G" if ui.grid else "格线 关 G","网格")
 	if ui.trial:
 		var sample=ui.samples.find(b.spec)
 		fillet(h,Vector2(10,153),Vector2(94,153))
 		jewel(h,Vector2(52,153),4.5)
-		for i in 4:
+		for i in ui.TRIALS.size():
 			button(h,Rect2(3,163+i*39,96,37),ui.TRIALS[i],ui.TRIALS[i],true,i==sample)
-		fillet(h,Vector2(10,321),Vector2(94,321))
-		jewel(h,Vector2(52,321),4.5)
-		button(h,Rect2(2,328,99,38),"退出演武","退出")
+		fillet(h,Vector2(10,399),Vector2(94,399))
+		jewel(h,Vector2(52,399),4.5)
+		button(h,Rect2(2,406,99,38),"退出演武","退出")
 	elif state.retreat:button(h,Rect2(2,156,99,40),"撤退","撤退",state.ready)
 	strip(h,Rect2(0,735,1440,82))
 	for x in ([467,840] if state.unit and state.unit.k==7 else [467,604,710,840]):divider(h,x,773,23)
@@ -331,34 +340,48 @@ func panel(h,ui,state):
 		if u.k<7:title+="   %d / %d"%[b.army.count[u.id],b.army.initial[u.id]]
 		if u.k==8:title+="  耐久 %d"%b.forts[b.city]
 		if u.k==7:
-			title+="  生命 %d  武力 %d"%[u.hp,u.war]
-			if b.romance:title+="  防御 %d"%b.duel_defense(u)
+			title+="  生命%d 武%d 智%d"%[u.hp,u.war,u.wit]
+			if b.romance:title+=" 防%d"%b.duel_defense(u)
 			if u.bound>=0:title+=" · 随"+b.units[u.bound].title
 		h.text(97,742,title,20,LIGHT,361)
 		var desc="行动 %d   射程 %d"%[u.mp,b.radius(u)]
 		if u.skill=="射将" and not u.done:desc="射将  %d 点"%u.mp
 		if u.skill=="斩将" and not u.done:desc="冲锋  %d 点"%u.mp
-		if u.done:desc+="   已行动"
+		if u.skill in b.arts.RANGE and not u.done:desc="全军" if u.skill=="东风" else "施法 %d 格"%b.radius(u)
+		if u.done:desc+=" 已行动"
 		if cid>=0:
 			desc+="   攻防 +%d%%"%b.aura(u)
 			if b.command_bonus(u):desc+="   攻 +%d%%"%b.command_bonus(u)
 		elif u.k==6:desc+="   移动后无法投石"
-		elif u.k==7:desc+="  士气 攻+%d%% 防+%d%%  同格+%d%%"%[u.spirit.x,u.spirit.y,u.aura]
+		elif u.k==7:
+			desc+="  士气 攻+%d%% 防+%d%%  同格+%d%%"%[u.spirit.x,u.spirit.y,u.aura]
+			if u.wit>=80:desc+=" 识破"
 		h.text(97,773,desc,16,BRIGHT[u.s],358)
 	else:
 		h.text(36,744,b.spec.arena+"   ·   "+("破墙后近战占领主城" if b.spec.siege else "击溃对方主力"),17,LIGHT,410)
 		h.text(36,773,"左键选择   右键行动   同格再点切换武将",15,BRIGHT[0])
 	if state.unit and state.unit.k==7:
 		var skill=state.unit.skill
-		var compact=state.archer and state.tactic
-		button(h,Rect2(471,749,74 if compact else 100,46),"下队 Tab","下一队",state.ready)
-		button(h,Rect2(547 if compact else 573,749,68 if compact else 78,46),"待命","待命",state.ok)
-		button(h,Rect2(617 if compact else 653,749,72 if compact else 91,46),"斩将 E","斩将",state.ok and state.unit.mp>0,state.ok and skill=="斩将")
+		var y=736 if state.tactic else 749
+		var height=32 if state.tactic else 46
+		button(h,Rect2(471,y,100,height),"下队 Tab","下一队",state.ready)
+		button(h,Rect2(573,y,78,height),"待命","待命",state.ok)
+		button(h,Rect2(653,y,91,height),"斩将 E","斩将",state.ok and state.unit.mp>0,state.ok and skill=="斩将")
 		if state.archer:
-			button(h,Rect2(691 if compact else 746,749,72 if compact else 92,46),"射将 R","射将",state.ok and state.unit.mp>0,state.ok and skill=="射将")
-		if state.tactic:
-			var active=skill==state.unit.tactic
-			button(h,Rect2(765 if compact else 746,749,73 if compact else 92,46),("普攻" if active else state.unit.tactic)+" Q","将技",state.ok,state.ok and active)
+			button(h,Rect2(746,y,92,height),"射将 R","射将",state.ok and state.unit.mp>0,state.ok and skill=="射将")
+		for i in state.unit.plans.size():
+			var name=state.unit.plans[i]
+			var spent=name in state.unit.used
+			var r=Rect2(472+i*184,771,180,36)
+			var lit=skill==name and state.ok
+			var tint=Color(b.arts.COLORS[name]) if not spent else Color("87969a")
+			h.draw_rect(r,Color(tint,.25 if lit else .065))
+			h.draw_rect(r,Color(tint,1. if lit else .52),false,2. if lit else 1.)
+			if state.ok and not spent:h.buttons.append([r,["将技","次计"][i]])
+			if state.ok and not spent and r.has_point(ui.pointer):h.draw_rect(r,Color(tint,.16))
+			h.center(r.position.x+23,777,["Q","W"][i],16,tint)
+			h.center(r.position.x+78,775,name,18,LIGHT if not spent else tint)
+			h.center(r.position.x+148,777,"已用" if spent else "1/1",15,tint)
 	else:
 		button(h,Rect2(470,749,131,46),"下一队 Tab","下一队",state.ready)
 		button(h,Rect2(606,749,101,46),"待命","待命",state.ok)
@@ -379,6 +402,12 @@ func panel(h,ui,state):
 	if not label:label=("破墙后近战占城" if b.spec.siege else "击溃对方主力")+"  ·  到期攻方败"
 	if ui.paused:label="战斗暂停"
 	if not hint and u and (u.k>=7 or u.skill):hint=ui.unit_detail(u)
+	if not state.combat and state.unit and state.tactic and not state.unit.skill:
+		for i in state.unit.plans.size():
+			if Rect2(472+i*184,771,180,36).has_point(ui.pointer):
+				var name=state.unit.plans[i]
+				label=name+(" · 本场已用" if name in state.unit.used else " · 每场一次")
+				hint=b.arts.HELP[name]
 	if not hint:hint=b.note if b.note else "蓝罩加攻防 · 金环额外加攻"
 
 	h.text(864,744,label,17,LIGHT,414)

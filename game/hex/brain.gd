@@ -41,7 +41,9 @@ func step(b):
 	var aim=b.VOID
 	var nearest=99
 	var choice=""
-	var skills=[u.tactic,""] if u.tactic else [""]
+	var skills=[""]
+	for name in u.plans:
+		if name not in u.used:skills.append(name)
 	var zone_for_officers=null
 	if u.k==7 and u.mp>0:
 		skills.append("斩将")
@@ -51,6 +53,7 @@ func step(b):
 		u.skill=skill
 		var zone=zone_for_officers if b.officer_skill(u) else null
 		for p in (zone if zone!=null else b.land):
+			if skill=="东风" and p!=u.p:continue
 			if zone==null and b.dist(u.p,p)>b.radius(u):continue
 			var row=b.preview(u,p,zone)
 			if not row:continue
@@ -64,7 +67,9 @@ func step(b):
 				var hero=b.units[b.occupant(p,true)]
 				score*=2.
 				if row[1]>=hero.hp:score+=150+10*(hero.spirit.x+hero.spirit.y)
-			if p==goal:score+=900
+			if skill in b.arts.RANGE:
+				if score<30:continue
+			elif p==goal:score+=900
 			if row[0]=="攻击" and row[1]==b.army.count[b.occupant(p)]:score+=200
 			if score>best:
 				best=score

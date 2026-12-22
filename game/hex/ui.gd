@@ -1,6 +1,6 @@
 extends RefCounted
 const Board=preload("res://game/hex/board.gd")
-const TRIALS=["野战","援军","攻城","守城"]
+const TRIALS=["野战","援军","攻城","守城","计策一","计策二"]
 var scene=preload("res://game/hex/scene.gd").new()
 var grid=true
 signal completed(answer)
@@ -67,7 +67,7 @@ func build_view(preserve):
 	drag=null
 
 func on_map(p):
-	return style.region.has_point(p) and not style.blocks(p) and not confirm and b.winner<0
+	return style.region.has_point(p) and not style.blocks(p) and not (trial and p.x<112 and p.y<451) and not confirm and b.winner<0
 
 func select(id):
 	selected=id
@@ -75,10 +75,13 @@ func select(id):
 	paths={}
 	if id in b.units and ready() and b.active(b.units[id]):
 		var u=b.units[id]
-		area=b.movement(u,paths,b.officer_skill(u))
+		if u.skill in b.arts.RANGE:
+			for p in b.land:
+				if u.skill=="东风" or b.dist(u.p,p)<=b.radius(u):area[p]=0
+		else:area=b.movement(u,paths,b.officer_skill(u))
 
 func ready():
-	return not (scene.active() and scene.action in ["斩将","射将"]) and not paused and not auto_play and not confirm and b.phase==0 and b.winner<0
+	return not (scene.active() and (scene.action in ["斩将","射将"] or scene.action in b.arts.RANGE)) and not paused and not auto_play and not confirm and b.phase==0 and b.winner<0
 
 func advance(dt,_edge):
 	step_view(dt)
@@ -142,10 +145,15 @@ func command(key):
 					return
 				u.skill="" if u.skill==key else key
 				select(u.id)
-		"将技":
+		"将技","次计":
 			var u=b.units.get(selected)
-			if ready() and u!=null and b.active(u) and u.tactic:
-				u.skill="" if u.skill==u.tactic else u.tactic
+			var slot=0 if key=="将技" else 1
+			if ready() and u!=null and b.active(u) and slot<u.plans.size():
+				var name=u.plans[slot]
+				if name in u.used:
+					b.note=name+" 本场已用"
+					return
+				u.skill="" if u.skill==name else name
 				select(u.id)
 		"驻防","待命":
 			if ready() and selected in b.units:
@@ -208,12 +216,16 @@ func input(e,buttons):
 			KEY_E:command("斩将")
 			KEY_R:command("射将")
 			KEY_Q:command("将技")
+			KEY_W:command("次计")
 			KEY_TAB:command("下一队")
 			KEY_SPACE:command("待命")
 			KEY_P:command("暂停")
 			KEY_ESCAPE:
 				if b.winner>=0:command("完成")
 				elif confirm:confirm=false
+				elif selected in b.units and b.units[selected].skill in b.arts.RANGE:
+					b.units[selected].skill=""
+					select(selected)
 				elif selected!=-1:select(-1)
 				else:command("暂停")
 	if not e is InputEventMouseButton or not e.pressed:return
@@ -233,9 +245,10 @@ func input(e,buttons):
 	elif e.button_index==MOUSE_BUTTON_RIGHT and selected in b.units:
 		var u=b.units[selected]
 		var saved=scene.snapshot()
-		if b.attack(u,p) or (not b.officer_skill(u) and b.move(u,p)):
+		if b.attack(u,p) or (not u.skill and b.move(u,p)):
 			timer=scene.animate(saved)
 			select(-1 if u.done else u.id)
+		elif u.skill in b.arts.RANGE:b.note="请选择高亮目标 · 不消耗次数"
 		elif b.officer_skill(u):b.note=b.duel_block(u,p)
 		else:b.note=b.swap_plan(u,p).get("hint","无法执行 · 请检查射程、遮挡或行动状态")
 
@@ -265,7 +278,8 @@ func unit_detail(u):
 		if b.army.count[u.id]>3000:detail+=" · 破墙最多计3000人"
 	if u.k==6:detail="移动后不能投石"
 	if u.k==7:detail="邻格用刀 · 两格射箭 · 骑行"
-	if u.skill:detail={"射将":"原地射击可达敌将，无反击 · R 取消","斩将":"右键冲击可达敌将，原路返回 · E 取消","回血":"恢复友军，最多 90 人","离间":"目标下次行动攻击减弱","雷击":"远程单体打击"}.get(u.skill,"波及相邻敌军，最多各 25 人")
+	if u.skill in b.arts.RANGE:return b.arts.HELP[u.skill]
+	if u.skill:detail="原地射击可达敌将，无反击 · R 取消" if u.skill=="射将" else "右键冲击可达敌将，原路返回 · E 取消"
 	if b.companion(u)>=0:
 		var leader=b.units[b.companion(u)]
 		detail=leader.title+(" · 额外加攻 +%d%%"%b.command_bonus(u) if b.command_bonus(u)>0 else " · 仅同格激励")
@@ -294,7 +308,20 @@ func display_state(u,hover,ok):
 		var id=b.occupant(hover)
 		if id>=0:label+="  "+b.units[id].title
 		var row=b.preview(u,hover,area) if ok else []
-		if row and row[0] in ["斩将","射将","伤将"]:
+		if ok and u.skill in b.arts.RANGE:
+			var r=b.arts.forecast(b,u,hover)
+			if r:
+				label=r.name+" · "+b.arts.HELP[r.name].split("，")[0]
+				hint=b.arts.summary(r)
+				combat=true
+				if r.reader:
+					label="%s · %s 识破 %.1f%%"%[r.name,r.reader.title,r.odds]
+					risk="识破后  "+b.arts.summary(b.arts.forecast(b,u,hover,true))
+				else:risk="不会被识破"
+			else:
+				label="右键选择亮框目标 · Esc 取消"
+				hint=b.arts.HELP[u.skill]
+		elif row and row[0] in ["斩将","射将","伤将"]:
 			var hero=b.units[b.occupant(hover,true)]
 			label="%s  生命 %d  掩护 %d%%"%[hero.title,hero.hp,b.cover(hero)]
 			hint="%s −%d  "%[row[0],row[1]]+("可击败" if row[1]>=hero.hp else "剩余 %d"%(hero.hp-row[1]))
@@ -314,8 +341,7 @@ func display_state(u,hover,ok):
 			hint=b.duel_block(u,hover,area)+(" · R 取消" if u.skill=="射将" else " · E 取消")
 		elif ok and u.k==7 and b.hostile(hover,u.s):
 			var why="超出两格范围" if b.dist(u.p,hover)>2 else "视线受阻"
-			if u.skill=="回血":why="请选择受伤的友军"
-			elif b.protected_site(hover,u.s):why="城防未破，无法攻击驻军"
+			if b.protected_site(hover,u.s):why="城防未破，无法攻击驻军"
 			hint=why
 		elif ok and u.k<7 and id>=0:hint=b.swap_plan(u,hover).get("hint","")
 		elif ok and hover in area and u.k==7 and id>=0:
@@ -324,11 +350,11 @@ func display_state(u,hover,ok):
 			hint=effect
 		elif ok and hover in area:hint="移动消耗 %d"%area[hover]+("  到达即停" if b.stopped(u,hover) else "")
 		var officer=b.occupant(hover,true)
-		if officer>=0 and not combat and (not ok or not b.officer_skill(u)):
+		if officer>=0 and not combat and (not ok or not u.skill):
 			var hero=b.units[officer]
 			label="%s  生命 %d  士气 攻+%d%% 防+%d%%"%[hero.title,hero.hp,hero.spirit.x,hero.spirit.y]
 	return {unit=u,shown=shown,ok=ok,ready=ready(),retreat=not trial and b.army.attacker==0,
-		archer=u!=null and b.can_snipe(u),tactic=u!=null and not u.tactic.is_empty(),guard=ok and not u.moved and u.k<7,
+		archer=u!=null and b.can_snipe(u),tactic=u!=null and not u.plans.is_empty(),guard=ok and not u.moved and u.k<7,
 		label=label,hint=hint,combat=combat,hover=hover,risk=risk,lethal=lethal}
 
 func draw(h):
@@ -349,7 +375,12 @@ func draw(h):
 		if ok and p in area and p!=u.p:
 			style.movement(h,self,p)
 		if ok and b.target(u,p,area)!="":outline(h,p,44,style.target_line,4.)
-	if ok and u.skill=="射将":
+	if ok and u.skill in b.arts.RANGE and b.arts.target(b,u,hover):
+		for tile in b.arts.cells(b,u,hover):
+			var color=Color(b.arts.COLORS[u.skill])
+			h.draw_colored_polygon(shape(tile,43.),Color(color,.23))
+			outline(h,tile,43.,color,3.)
+	elif ok and u.skill=="射将":
 		if b.target(u,hover,area)=="射将":
 			h.draw_dashed_line(scene.point(u.p),scene.point(hover),Color("ffe080"),2.6,9.)
 	elif ok and hover in paths and (u.skill!="斩将" or b.target(u,hover,area)=="斩将"):
@@ -360,6 +391,7 @@ func draw(h):
 	if u!=null:
 		style.focus(h,self,u.p)
 	if hover!=b.VOID:outline(h,hover,43,h.white,1.8)
+	scene.fx.ground(h,scene)
 	scene.tokens(h,selected)
 	scene.effects(h)
 	if ok and u.k<7 and not scene.active():
@@ -369,6 +401,7 @@ func draw(h):
 				style.swap_mark(h,scene.point(p),hover==p)
 	h.draw_set_transform(Vector2.ZERO,0.,Vector2.ONE)
 	style.panel(h,self,display_state(u,hover,ok))
+	scene.fx.banner(h,scene)
 	h.hint=""
 	if confirm or (b.winner>=0 and not scene.active()):
 		h.buttons=[]

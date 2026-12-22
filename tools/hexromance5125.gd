@@ -83,7 +83,7 @@ func run():
 		v.p=z
 		check(duel==["伤将",b.officer_hit(u,v),0] and u.hp==100 and v.hp==100,"近战预览、生命 %d"%degree)
 		u.skill="雷击"
-		check(b.preview(u,z)==["伤将",30,0],"计策不随演绎放大 %d"%degree)
+		check(not b.preview(u,z),"未习得雷击不能施法 %d"%degree)
 		u.skill=""
 		if degree==0:
 			troop_hit=ordinary

@@ -342,7 +342,7 @@ func update_units(scene):
 			elif scene.action in ["射箭","射将"]:
 				hit=.62*smoothstep(0.,.12,step)*(1.-smoothstep(.18,.32,step))
 			angle=lerp_angle(angle,1.11*facing,smoothstep(.75,1.,step))
-		elif attack and scene.cell==u.p and step>=scene.impact and (scene.action not in ["斩将","射将"] or u.k==7):
+		elif attack and scene.action not in b.arts.RANGE and scene.cell==u.p and step>=scene.impact and (scene.action not in ["斩将","射将"] or u.k==7):
 			var elapsed=step-scene.impact
 			var force={"射将":.47,"斩将":.83,"冲击":.86,"投石":.7,"盾击":.58,"长枪":.43,"短兵":.39,"射箭":.21}.get(scene.action,.19)
 			recoil=force*smoothstep(0.,.06,elapsed)*(1.-smoothstep(.065,.31,elapsed))
@@ -350,7 +350,7 @@ func update_units(scene):
 			away.y=0.
 			pos+=away.normalized()*recoil*(.26 if garrison else 1.)
 		if garrison:pos+=Vector3(-1.35,1.96,2.81) if u.p==b.city else Vector3(0,1.42,.84)
-		var stacked=u.k==7 and (garrison or b.occupant(u.p)!=-1) and (not playing or scene.action=="射将") and not accompanying
+		var stacked=u.k==7 and (garrison or b.occupant(u.p)!=-1) and (not playing or scene.action=="射将" or scene.action in b.arts.RANGE) and not accompanying
 		if stacked:pos+=Vector3(1.38,0,-1.52)
 		var size_factor=.74 if garrison else .61 if stacked else (1.22 if u.k==7 else 1.57 if u.k<4 else 1.46 if u.k==6 else 1.37)
 		if walking:

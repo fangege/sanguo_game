@@ -43,6 +43,15 @@ func open(g,id,practice=false):
 				sample.heroes["黄忠"]=g.sim.encounter.officer(g.sim,"黄忠",true)
 				if typeof(practice)==TYPE_INT and practice==2:request=sample
 			ui.add_sample(sample)
+		if id=="hex":
+			for names in [["周瑜","张角","华佗"],["徐庶","贾诩","诸葛亮"]]:
+				var drill=ui.samples[0].duplicate(true)
+				drill.drill=true
+				drill.arena="计策演武"
+				drill.names[0]=names
+				drill.groups[0].names=names
+				for n in names:drill.heroes[n]=g.sim.encounter.officer(g.sim,n,true)
+				ui.add_sample(drill)
 	active_mode=id
 	g.rts=ui
 	g.styles.suspend(true)

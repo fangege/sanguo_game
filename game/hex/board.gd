@@ -24,6 +24,7 @@ var charge_path=[]
 var prev={}
 var spec
 var romance=0
+var arts=preload("res://game/hex/stratagems.gd").new()
 # Signed by the deployed officer, independent of the local formation aura.
 const SPIRIT={
 	"赵云":Vector2i(4,3),"张飞":Vector2i(6,1),"关羽":Vector2i(5,3),
@@ -86,9 +87,7 @@ func _init(req):
 				var data=req.heroes[title]
 				var id=15+s*3+n
 				spawn(id,s,at(1 if left else 11,2+n*2),7,title)
-				var magic=data.wit>data.war
-				units[id].tactic=["火攻","雷击","水击","离间","瘟疫","回血"][title.hash()%6] if magic else ""
-				units[id].tactic={"诸葛亮":"火攻","郭嘉":"离间","华佗":"回血","周瑜":"水击","司马懿":"雷击","贾诩":"瘟疫"}.get(title,units[id].tactic)
+				arts.learn(units[id],data.wit)
 				units[id].types=data.get("command_types",[])
 				units[id].war=clampi(data.war,0,100)
 				units[id].hp=100
@@ -96,6 +95,14 @@ func _init(req):
 					clampi(ceili(data.war/25.),1,4),clampi(ceili(data.wit/25.),1,4)))
 				units[id].aura=clampi(roundi(maxf(data.wit,data.war)/10.),4,12)
 				n+=1
+	if req.practice and req.get("drill",false):
+		for i in 3:
+			units[15+i].p=at(4,3+i)
+			units[7+i].p=at(7,3+i)
+		units[18].p=units[8].p
+		units[1].p=at(3,5)
+		army.count[1]-=300
+		units[16].hp=65
 	if city!=VOID:spawn(14,1-phase,city,8,"城防")
 	for u in units.values():
 		if u.k==7:bind_at(u)
@@ -122,13 +129,14 @@ func generate_ground(req):
 		for y in 9:land[at(6,y)]="桥梁" if y in [1,4,7] else "浅河"
 
 func spawn(id,s,p,k,title):
-	units[id]={id=id,s=s,p=p,k=k,title=title,mp=0,done=true,moved=false,guard=false,skill="",tactic="",aura=0,weak=false,bound=-1}
+	units[id]={id=id,s=s,p=p,k=k,title=title,mp=0,done=true,moved=false,guard=false,skill="",plans=[],used={},effects={},aura=0,weak=false,bound=-1}
 
 func begin():
 	for u in units.values():
 		if u.s!=phase:continue
 		u.skill=""
 		u.mp=MOVE[u.k] if u.k<7 else (MOVE[4] if u.k==7 else 0)
+		if u.k<8:u.mp=maxi(0,u.mp+arts.move_bonus(u))
 		u.done=u.k==8 and forts.get(city,0)<=0
 		u.guard=false
 		u.moved=false
@@ -151,6 +159,8 @@ func active(u):
 	return winner<0 and u.s==phase and not u.done and units.has(u.id)
 
 func finish():
+	if winner>=0:return
+	arts.tick(self,phase)
 	if winner>=0:return
 	if phase!=army.attacker:
 		if turn>=limit:
@@ -327,7 +337,8 @@ func hold(u,guard):
 	u.mp=0
 
 func radius(u):
-	if u.k<7:return RANGE[u.k]
+	if u.skill in arts.RANGE:return arts.reach(self,u)
+	if u.k<7:return maxi(1,RANGE[u.k]-u.effects.get("迷阵",{}).get("range_loss",0))
 	return RANGE[3]
 
 func weapon(u,p):
@@ -373,7 +384,6 @@ func duel_defense(hero):
 
 func officer_hit(u,hero):
 	if u.k==7:
-		if u.skill:return 30
 		return roundi(20.*(1.+prowess(u))*(1.-.5*prowess(hero)))
 	if u.k==8:return 20
 	return roundi(20.*(1.-.75*prowess(hero)))
@@ -396,7 +406,8 @@ func escort_hit(u,hero):
 	force*=(100.+Army.MATCH[troop.k][4])/200.
 	force*=(100.+morale(hero.s).x)/(100.+duel_defense(u))
 	if troop.guard:force*=1.25
-	if troop.weak:force*=.65
+	if "离间" in troop.effects:force*=1.-troop.effects["离间"].penalty
+	elif troop.weak:force*=.65
 	return clampi(roundi(force),1,u.hp)
 
 const ARCHERS=["黄忠","太史慈","吕布","庞德","董卓","韩当"]
@@ -419,13 +430,12 @@ func duel_block(u,p,area=null):
 
 func target(u,p,area=null):
 	if not active(u) or p not in land or land[p]=="山峰" or (u.k==6 and u.moved):return ""
+	if u.skill in arts.RANGE:return u.skill if arts.target(self,u,p) else ""
+	if u.skill and not officer_skill(u):return ""
 	if officer_skill(u):return u.skill if duel_block(u,p,area)=="" else ""
 	var d=dist(u.p,p)
 	if d>radius(u):return ""
 	var id=occupant(p)
-	if u.skill=="回血":
-		if id>=0 and units[id].s==u.s and army.count[id]<army.initial[id]:return "救治"
-		return ""
 	if d<1:return ""
 	if d==2 and u.k in [3,7,8] and not clear_shot(u.p,p):return ""
 	if protected_site(p,u.s):return "破墙" if u.k in [0,1,2,4,5,6] else ""
@@ -435,6 +445,7 @@ func target(u,p,area=null):
 
 # Use the same binding for damage, previews and the pre-impact render snapshot.
 func aura(u, roster=null):
+	if "离间" in u.effects:return 0
 	if roster==null:roster=units
 	var id=companion(u,roster)
 	return roster[id].aura if id>=0 else 0
@@ -443,6 +454,7 @@ func leads(hero,troop):
 	return hero.k==7 and troop.k<7 and hero.s==troop.s and troop.k in hero.types
 
 func command_bonus(u, roster=null):
+	if "离间" in u.effects:return 0
 	if roster==null:roster=units
 	var id=companion(u,roster)
 	return roster[id].war if id>=0 and leads(roster[id],u) else 0
@@ -458,14 +470,18 @@ func damage(u,v):
 		if weapon(u,v.p)=="射箭":factor*=Army.MATCH[3][v.k]*.01
 	if land[v.p] in ["树林","丘陵"]:factor*=.8
 	if v.guard:factor*=.72
-	if u.weak:factor*=.65
-	if u.skill=="雷击":factor*=1.35
+	if "离间" in u.effects:factor*=1.-u.effects["离间"].penalty
+	elif u.weak:factor*=.65
+	if "离间" in v.effects:factor*=1.+v.effects["离间"].penalty
 	if u.k in [4,5] and u.moved:factor*=1.2
 	return clampi(roundi(base*factor*(1.+command_bonus(u)*.01)*(100+aura(u))/(100.+aura(v))),1,army.count[v.id])
 
 func preview(u,p,area=null):
 	var kind=target(u,p,area)
 	if kind=="":return []
+	if kind in arts.RANGE:
+		var r=arts.forecast(self,u,p)
+		return [kind,roundi(r.value*(1.-r.odds*.005)),0]
 	var id=occupant(p)
 	var hit=0
 	var back=0
@@ -480,7 +496,6 @@ func preview(u,p,area=null):
 			var men=army.count[u.id] if u.k==6 else mini(3000,army.count[u.id])
 			var rate=[.15,.15,.2,0.,0.,0.,3.8][0 if u.k in [4,5] else u.k]
 			hit=mini(forts[p],ceili(men*rate*(1.+command_bonus(u)*.01)*(1.+morale(u.s).x*.01)))
-		"救治":hit=mini(90,army.initial[id]-army.count[id])
 		"攻击":
 			var v=units[id]
 			hit=damage(u,v)
@@ -496,6 +511,7 @@ func hurt(id,n):
 		units.erase(id)
 
 func attack(u,p):
+	if u.skill in arts.RANGE:return arts.cast(self,u,p)
 	var via={}
 	var area=movement(u,via,true) if officer_skill(u) else null
 	var row=preview(u,p,area)
@@ -521,7 +537,6 @@ func attack(u,p):
 				if p==city:
 					army.wall=0
 					units[14].done=true
-		"救治":army.count[id]+=row[1]
 		"斩将","射将","伤将":
 			var hero=units[occupant(p,true)]
 			hero.hp-=row[1]
@@ -538,11 +553,10 @@ func attack(u,p):
 			elif row[0]=="射将":note+=" · 射将无反击"
 			elif row[0]=="斩将":note+=" · 无护卫反击"
 		"攻击":
-			if u.skill=="离间":units[id].weak=true
 			hurt(id,row[1])
 			if row[2]:hurt(u.id,row[2])
-			if u.skill in ["火攻","水击","瘟疫"]:
-				for v in units.values():
-					if v.s!=u.s and v.k<7 and dist(p,v.p)==1 and not protected_site(v.p,u.s):hurt(v.id,mini(25,army.count[v.id]))
-	if Army.Protocol.total(army.split(1-u.s)[u.s-2])==0:end(u.s,"敌军主力溃败")
+	check_rout(1-u.s)
 	return true
+
+func check_rout(side):
+	if Army.Protocol.total(army.split(side)[-1-side])==0:end(1-side,"敌军主力溃败")

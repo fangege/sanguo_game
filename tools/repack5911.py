@@ -1,4 +1,4 @@
-"""Keep the previous Windows build's imported art intact (M5.9.11 through M5.12.5).
+"""Keep the previous Windows build's imported art intact (M5.9.11 through M5.13.1).
 python tools/repack5911.py old.exe exported.pck release.pck
 Then run tools/embed5610.py old.exe release.pck new.exe.
 """
@@ -42,6 +42,9 @@ RELEASES = {
         b"M5.12.4", ("control/battles", "hex/board", "hex/brain", "hex/scene", "hex/stage", "hex/themes/jade", "hex/ui")),
     "5a096cc2696b0da264693a52a5209a2dab29a31d83ec41a99ab8b7baebf06a5e": (
         b"M5.12.5", ("archives", "control/battles", "hex/board", "hex/themes/jade", "hud", "main", "ui/actions")),
+    "093f59033ab8aa44bf429f68cbc52b5273f4ac64675bf264883690ea6d662f8b": (
+        b"M5.13.1", ("control/battles", "hex/board", "hex/brain", "hex/stratagems", "hex/tactic_fx",
+                     "hex/ui", "hex/scene", "hex/stage", "hex/themes/jade")),
 }
 
 
@@ -109,6 +112,8 @@ def build(source, exported, dest):
         updates.update({"game/ui/territories.gd.remap", "game/strategy/frontier.gd.remap",
                         "game/earth.gdshader", "game/themes/jade/land.gdshader",
                         "game/themes/hero_land.gdshader", "game/themes/scroll/land.gdshader"})
+    if version == b"M5.13.1":
+        updates.update({"game/hex/stratagems.gd.remap", "game/hex/tactic_fx.gd.remap"})
     files = {k: v for k, v in old.items() if k not in removed}
     files.update({key: new[key] for key in updates})
     assert version in new["project.binary"]
