@@ -299,9 +299,11 @@ func panel(h,ui,state):
 		jewel(h,Vector2(x,28),5.)
 		h.draw_arc(Vector2(x,28),9,0,TAU,24,Color("ad8750"),1.,true)
 	h.center(638,12,"第 %d / %d 轮"%[b.turn,b.limit],21,LIGHT)
-	if b.romance:
-		plaque(h,Rect2(659,59,122,25),backing,GOLD,6.)
-		h.center(720,60,"演绎 %d%%"%b.romance,15,GOLD)
+	var tag="AI "+["简单","普通","困难"][b.brain.level(b)]
+	if b.romance:tag+="  ·  演绎 %d%%"%b.romance
+	var width=188 if b.romance else 94
+	plaque(h,Rect2(720-width*.5,59,width,25),backing,GOLD,6.)
+	h.center(720,60,tag,15,GOLD)
 	divider(h,718,27,18)
 	h.center(798,14,"已暂停" if ui.paused else ("我方行动" if b.phase==0 else "敌方行动"),19,BRIGHT[b.phase])
 	button(h,Rect2(308,2,115,46),"换主题 F8","战场换肤")
@@ -407,7 +409,7 @@ func panel(h,ui,state):
 			if Rect2(472+i*184,771,180,36).has_point(ui.pointer):
 				var name=state.unit.plans[i]
 				label=name+(" · 本场已用" if name in state.unit.used else " · 每场一次")
-				hint=b.arts.HELP[name]
+				hint=b.arts.detail(b,state.unit,name)
 	if not hint:hint=b.note if b.note else "蓝罩加攻防 · 金环额外加攻"
 
 	h.text(864,744,label,17,LIGHT,414)

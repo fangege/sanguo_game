@@ -1,4 +1,4 @@
-"""Keep the previous Windows build's imported art intact (M5.9.11 through M5.14.6).
+"""Keep the previous Windows build's imported art intact (M5.9.11 through M5.15.1).
 python tools/repack5911.py old.exe exported.pck release.pck
 Then run tools/embed5610.py old.exe release.pck new.exe.
 """
@@ -8,6 +8,8 @@ import struct
 import sys
 
 RELEASES = {
+    "4af952fb46654d7a30e96c0b42bb9f10645edaedb575e3ca9a6e099234c5662f": (
+        b"M5.15.1", ("control/battles", "hex/brain", "hex/stratagems", "hex/ui", "hex/themes/jade")),
     "9ba070c22ad1f6f360f5802e589c8adeff7335807b7c3d2cf52bdec80628d30a": (
         b"M5.14.6", ("hud", "registry_test", "themes/geography")),
     "928e8f293367f0a65d32c3c4a15c5a17a637c03ff7a8ea745a87063746adb37f": (
@@ -106,7 +108,13 @@ def build(source, exported, dest):
     missing = old.keys() - new.keys()
     removed = CLASSIC if version == b"M5.10.4" else set()
     assert removed <= missing
-    assert missing <= cities | linked | removed, missing - cities - linked - removed
+    if version == b"M5.15.1":
+        # A code-only export may omit art imports. The hash-pinned pack supplies them.
+        assert all((k.startswith("art/") and k.endswith(".import")) or
+                   (k.startswith(".godot/imported/") and k.endswith((".scn", ".ctex", ".fontdata")))
+                   for k in missing)
+    else:
+        assert missing <= cities | linked | removed, missing - cities - linked - removed
     assert {k for k in new if k.endswith(".gdc") and new[k] != old.get(k)} == updates - {"project.binary"}
     if version == b"M5.10.1":
         updates.update("game/" + path + ".gd.remap" for path in paths if path.startswith("hex/themes/"))

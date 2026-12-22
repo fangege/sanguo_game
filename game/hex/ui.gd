@@ -278,7 +278,7 @@ func unit_detail(u):
 		if b.army.count[u.id]>3000:detail+=" · 破墙最多计3000人"
 	if u.k==6:detail="移动后不能投石"
 	if u.k==7:detail="邻格用刀 · 两格射箭 · 骑行"
-	if u.skill in b.arts.RANGE:return b.arts.HELP[u.skill]
+	if u.skill in b.arts.RANGE:return b.arts.detail(b,u,u.skill)
 	if u.skill:detail="原地射击可达敌将，无反击 · R 取消" if u.skill=="射将" else "右键冲击可达敌将，原路返回 · E 取消"
 	if b.companion(u)>=0:
 		var leader=b.units[b.companion(u)]
@@ -311,16 +311,16 @@ func display_state(u,hover,ok):
 		if ok and u.skill in b.arts.RANGE:
 			var r=b.arts.forecast(b,u,hover)
 			if r:
-				label=r.name+" · "+b.arts.HELP[r.name].split("，")[0]
+				label=r.name+" · "+("全军" if r.name=="东风" else "覆盖 %d 格"%r.tiles.size())
 				hint=b.arts.summary(r)
 				combat=true
 				if r.reader:
-					label="%s · %s 识破 %.1f%%"%[r.name,r.reader.title,r.odds]
+					label="%s %d格 · %s识破%.1f%%"%[r.name,r.tiles.size(),r.reader.title,r.odds]
 					risk="识破后  "+b.arts.summary(b.arts.forecast(b,u,hover,true))
 				else:risk="不会被识破"
 			else:
 				label="右键选择亮框目标 · Esc 取消"
-				hint=b.arts.HELP[u.skill]
+				hint=b.arts.detail(b,u,u.skill)
 		elif row and row[0] in ["斩将","射将","伤将"]:
 			var hero=b.units[b.occupant(hover,true)]
 			label="%s  生命 %d  掩护 %d%%"%[hero.title,hero.hp,b.cover(hero)]

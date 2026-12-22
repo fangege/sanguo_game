@@ -6,14 +6,15 @@ const BOOK={
 	"庞统":["火攻","离间"],"郭嘉":["离间","迷阵"],"贾诩":["离间","瘟疫"],
 	"陆逊":["火攻","迷阵"],"徐庶":["水淹","迷阵"],"张角":["雷击","瘟疫"],
 	"华佗":["救治"],"关羽":["水淹"],"曹操":["离间"],"李儒":["瘟疫","离间"]}
-const HELP={"火攻":"七格焚军，林地更强，燃烧 2 轮","水淹":"七格减兵减速，近水加倍，可灭火",
-	"雷击":"重创一格兵将，可攻击落单武将","东风":"右键友军，全军行动 +2、火攻增强 2 轮",
-	"离间":"削弱攻防，停用同格激励 3 轮","瘟疫":"持续 3 轮，可传染相邻敌军",
-	"迷阵":"七格减行动和射程 2 轮","救治":"七格恢复兵力与生命，解除瘟疫"}
+const AREA=["火攻","水淹","迷阵","救治"]
+const HELP={"火攻":"焚军，林地更强","水淹":"减兵减速，近水加倍","雷击":"重创兵将",
+	"东风":"全军行动 +2，增强火攻","离间":"削弱攻防，禁激励","瘟疫":"伤兵，可传染",
+	"迷阵":"减行动与射程","救治":"恢复兵将，解疫"}
 const COLORS={"火攻":"ff893f","水淹":"48ceff","雷击":"b7aaff","东风":"83ffe7","离间":"fb88e5","瘟疫":"c6ed55","迷阵":"b1d5ff","救治":"72ffa9"}
 var rng=RandomNumberGenerator.new()
 var last={}
 var wind=[0,0]
+var wind_bonus=[.5,.5]
 var fires={}
 
 func _init():
@@ -43,17 +44,34 @@ func chance(u,v):
 func reach(b,u):
 	return RANGE[u.skill]+(1 if b.romance>=75 and u.skill!="东风" else 0)
 
+# Area and duration are discrete. Magnitude interpolates between the same anchors.
 func power(b,u):
-	var w=u.wit
-	var base=maxf(.4,1.+(w-80)*(.03 if w>90 else .02)-(.1 if w>90 else 0.))
+	var w=clampi(u.wit,70,95)
+	var base=.7+.015*(w-70) if w<=90 else 1.+.04*(w-90)
 	var gain=[0.,.15,.35,.6,1.][int(b.romance/25.)]
-	return base*(1.+gain*pow(w*.01,3.))/2.025
+	return base*(1.+(gain-.35)*pow(w*.01,3.))
+
+func span(w):
+	return 7 if w>=95 else 5 if w>=90 else 3 if w>=80 else 1
+
+func rounds(w):
+	return 3 if w>=95 else 2 if w>=80 else 1
+
+func detail(b,u,key):
+	var area="全军" if key=="东风" else "%d格"%(span(u.wit) if key in AREA else 1)
+	var time="" if key in ["救治","雷击"] else " %d轮"%rounds(u.wit)
+	return "%s%s · 威力%d%% · %s"%[area,time,roundi(100.*power(b,u)),HELP[key]]
 
 func cells(b,u,p):
 	var out=[p]
-	if u.skill in ["火攻","水淹","迷阵","救治"]:
-		for d in b.DIR:
-			if p+d in b.land and b.land[p+d]!="山峰":out.append(p+d)
+	if u.skill in AREA:
+		# Opposite pairs keep the pattern symmetric for both armies.
+		for i in span(u.wit)-1:
+			var tile=p+b.DIR[[0,3,1,4,2,5][i]]
+			if tile not in b.land or b.land[tile]=="山峰":continue
+			if u.skill!="救治" and b.protected_site(tile,u.s):continue
+			if u.skill=="火攻" and b.land[tile]=="浅河":continue
+			out.append(tile)
 	return out
 
 func target(b,u,p):
@@ -64,8 +82,9 @@ func target(b,u,p):
 	if b.dist(u.p,p)>reach(b,u):return false
 	if u.skill=="救治":
 		if not b.hostile(p,1-u.s):return false
+		var covered=cells(b,u,p)
 		for v in b.units.values():
-			if v.s!=u.s or b.dist(p,v.p)>1:continue
+			if v.s!=u.s or v.p not in covered:continue
 			if v.k<7 and (b.army.count[v.id]<b.army.initial[v.id] or "瘟疫" in v.effects):return true
 			if v.k==7 and v.hp<100:return true
 		return false
@@ -89,15 +108,17 @@ func forecast(b,u,p,blocked=false):
 	var tiles=cells(b,u,p)
 	var wet=name=="水淹" and near_water(b,p)
 	var r={name=name,tiles=tiles,rows=[],loss=0,hp=0,value=0.,burn={},blocked=blocked,
-		power=factor,source=u.title,reader=counter(b,u),side=u.s,at=p}
+		duration=rounds(u.wit),power=factor,source=u.title,reader=counter(b,u),side=u.s,at=p}
 	r.odds=chance(u,r.reader)
+	var movement=3 if name=="迷阵" else 2
+	r.slow=maxi(1,roundi(minf(4.,movement*power(b,u))*scale))
 	if name=="东风":
-		r.value=135. if b.turn>1 else 45.
+		r.value=45.*r.duration*factor
 		return r
 	for tile in tiles:
 		if name!="救治" and b.protected_site(tile,u.s):continue
 		if name=="火攻" and b.land[tile]!="浅河":
-			var mult=(1.5 if b.land[tile]=="树林" else 1.)*(1.5 if wind[u.s]>0 else 1.)
+			var mult=(1.5 if b.land[tile]=="树林" else 1.)*(1.+wind_bonus[u.s] if wind[u.s]>0 else 1.)
 			r.burn[tile]=factor*mult
 		for hero in [false,true]:
 			var id=b.occupant(tile,hero)
@@ -113,18 +134,18 @@ func forecast(b,u,p,blocked=false):
 					amount=roundi(n*(.30 if tile==p else .15)*r.burn[tile])
 				"水淹":
 					amount=roundi(n*(.25 if wet else .125)*factor)
-					effect={left=1,move=roundi(2*scale)}
+					effect={left=r.duration,move=r.slow}
 				"雷击":
 					amount=roundi((30. if hero else n*.4)*factor)
 				"离间":
-					effect={left=3,penalty=.5*scale}
-					r.value+=n*.32*scale
+					effect={left=r.duration,penalty=minf(.8,.5*power(b,u))*scale}
+					r.value+=n*.32*effect.penalty*2.
 				"瘟疫":
-					effect={left=3,rate=.10*factor}
-					r.value+=n*.3*factor
+					effect={left=r.duration,rate=.10*factor}
+					r.value+=n*.10*r.duration*factor
 				"迷阵":
-					effect={left=2,move=roundi(3*scale),range_loss=0 if blocked else 1}
-					r.value+=90.*scale
+					effect={left=r.duration,move=r.slow,range_loss=0 if blocked else 1}
+					r.value+=15.*r.slow*r.duration
 				"救治":
 					var missing=(100 if hero else b.army.initial[id])-n
 					if not missing and "瘟疫" not in v.effects:continue
@@ -138,33 +159,39 @@ func forecast(b,u,p,blocked=false):
 	return r
 
 func summary(r):
-	var cut=.5 if r.blocked else 1.
+	var time=" %d轮"%r.duration
 	match r.name:
-		"东风":return "全军行动 +2 · 火攻 +50%"
-		"迷阵":return "行动 −%d · 射程 −%d"%[roundi(3*cut),0 if r.blocked else 1]
-		"离间":return "攻防 −%d%% · 禁激励"%roundi(50*cut)
-		"瘟疫":return "每轮 −%.1f%% · 3 轮"%(10.*r.power)
-		"救治":return "兵 +%d · 将 +%d · 解疫"%[-r.loss,-r.hp]
-		"雷击":return "兵 −%d · 将 −%d"%[r.loss,r.hp]
-		"水淹":return "兵 −%d · 行动 −%d"%[r.loss,roundi(2*cut)] if r.rows else "扑灭火焰"
-	return "兵 −%d · 燃烧 2 轮"%r.loss
+		"东风":return "行动+2 火攻+%d%%"%roundi(50.*r.power)+time
+		"迷阵":return "行动−%d 射程−%d"%[r.slow,0 if r.blocked else 1]+time
+		"离间":return "攻防−%d%% 禁激励"%roundi(100.*r.rows[0].effect.penalty)+time
+		"瘟疫":return "每轮−%.1f%%"%(10.*r.power)+time
+		"救治":return "兵+%d 将+%d 解疫"%[-r.loss,-r.hp]
+		"雷击":return "兵−%d 将−%d"%[r.loss,r.hp]
+		"水淹":return "兵−%d 行动−%d"%[r.loss,r.slow]+time if r.rows else "扑灭火焰"
+	return "兵−%d 燃烧"%r.loss+time
 
 func cast(b,u,p):
 	var r=forecast(b,u,p)
 	if not r:return false
 	if r.odds>0 and rng.randf()*100.<r.odds:r=forecast(b,u,p,true)
+	resolve(b,u,r)
+	return true
+
+func resolve(b,u,r):
+	var p=r.at
 	u.used[r.name]=true
 	b.trace=[u.p,p]
 	b.trace_actor=u.id
 	b.charge_path=[]
 	b.hold(u,false)
 	if r.name=="东风":
-		wind[u.s]=2
+		wind[u.s]=r.duration
+		wind_bonus[u.s]=.5*r.power
 		for v in b.units.values():
 			if v.s==u.s and v.k<8 and not v.done:v.mp+=2
 	if r.name=="水淹":
 		for tile in r.tiles:fires.erase(tile)
-	for tile in r.burn:fires[tile]={left=2,side=1-u.s,rate=.05*r.burn[tile]}
+	for tile in r.burn:fires[tile]={left=r.duration,side=1-u.s,rate=.05*r.burn[tile]}
 	for row in r.rows:
 		var v=b.units[row.id]
 		if r.name=="救治":v.effects.erase("瘟疫")
@@ -177,7 +204,6 @@ func cast(b,u,p):
 	b.note=u.title+" · "+r.name+"  "+summary(r)
 	if r.blocked:b.note+=" · "+r.reader.title+"识破"
 	b.check_rout(1-u.s)
-	return true
 
 func move_bonus(u):
 	var change=2 if wind[u.s] else 0
