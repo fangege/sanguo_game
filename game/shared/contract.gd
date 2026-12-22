@@ -31,9 +31,29 @@ static func valid(spec,r):
 		for j in 7:
 			if not v[j] is int or v[j]<0 or v[j]>group.mix[j]:return false
 		if group.slot<0 and total(group.mix)-total(v)!=(r.lost if group.side==0 else r.kill):return false
-	if total(r.survivors[-1 if r.win else -2])==0:return false
+	var zero=total(r.survivors[-1 if r.win else -2])==0
+	if r.has("wall_held"):
+		if not zero or not r.wall_held is bool or not r.wall_held:return false
+		if r.mode!="hex" or not spec.get("siege",false) or spec.gate_hp<=0 or r.win!=spec.defending:return false
+	elif zero:return false
 	if r.win and not spec.defending and total(r.survivors[-2])>0:return false
 	if spec.defending and not r.win and total(r.survivors[-1])>0:return false
+	if r.has("captured"):
+		if r.mode!="hex" or r.withdraw or not r.captured is Dictionary:return false
+		var loser=int(r.win)
+		var count=0
+		var groups=0
+		for group in spec.groups:
+			if group.side!=loser:continue
+			groups+=1
+			if group.slot<0 and not group.names:return false
+			if total(r.survivors[group.slot])!=0:return false
+			var taken=r.captured.get(group.slot)
+			if not taken is Array or taken.size()!=7:return false
+			for j in 7:
+				if not taken[j] is int or taken[j]<0 or taken[j]>group.mix[j]:return false
+			count+=total(taken)
+		if count==0 or groups!=r.captured.size():return false
 	if not r.get("officers") is Dictionary:return false
 	for n in r.officers:
 		var h=r.officers[n]

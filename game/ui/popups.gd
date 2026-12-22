@@ -56,8 +56,14 @@ func meet(h):
 		if e.get("impact",""):
 			h.box(390,700,660,42)
 			h.center(720,710,e.impact,16,h.gold)
-		h.center(279,530,e.get("escape_result",e.get("manual",{}).get("reason","兵损含伤亡与溃散")),14,h.gold if e.has("escape_result") else h.muted)
-		if e.has("waves"):
+		if e.has("surrender"):
+			var row=e.surrender
+			h.center(279,529,("我军" if e.win else "敌军")+"俘兵 %d  补队 %d"%[row.total,row.joined],15,h.gold)
+			h.center(279,557,"预备 %d  解散 %d"%[row.reserve,row.dismissed],15,h.white)
+			h.explain(Rect2(178,524,202,60),"俘兵含参战援军余兵。兵损含被俘人数，无法统领的兵种解散。")
+		else:
+			h.center(279,530,e.get("escape_result",e.get("manual",{}).get("reason","兵损含伤亡与溃散")),14,h.gold if e.has("escape_result") else h.muted)
+		if e.has("waves") and not e.has("surrender"):
 			h.center(279,561,"%d 轮 · 城防 −%d"%[e.waves,e.wall_loss],16,h.gold)
 			h.explain(Rect2(178,553,202,36),e.detail.left(64) if e.detail else "空城接管")
 		h.button(178,634,202,"继续结算" if h.g.turns.active and not h.s.state.ends else "返回地图","返回地图",h.jade,true,46)

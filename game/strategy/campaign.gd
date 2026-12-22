@@ -1063,6 +1063,9 @@ func chronicle(e,side,other_side):
 		e.totals.append(counts)
 	var loc=cities[e.p].title if e.p in cities else state.fords[e.p].title if e.p in state.fords else "野战"
 	e.note="%s · %s胜   %s损%d  %s损%d"%[loc,e.sides[0 if e.win else 1],e.sides[0],e.lost,e.sides[1],e.kill]
+	if e.has("surrender"):
+		var row=e.surrender
+		e.note+="  俘兵%d  补队%d  预备%d  解散%d"%[row.total,row.joined,row.reserve,row.dismissed]
 	if e.has("escape_result"):e.note+="  "+e.escape_result
 	if e.get("impact",""):e.note+="  "+e.impact
 	bulletin(e.p,"战报",e.note,e.get("id",-1))

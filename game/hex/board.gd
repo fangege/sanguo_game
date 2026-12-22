@@ -16,6 +16,8 @@ var limit=40
 var turn=1
 var note=""
 var winner=-1
+var deployed=[false,false]
+var surrendered=false
 var reason=""
 var penalty=0
 var trace=[]
@@ -87,6 +89,7 @@ func _init(req):
 				var data=req.heroes[title]
 				var id=15+s*3+n
 				spawn(id,s,at(1 if left else 11,2+n*2),7,title)
+				deployed[s]=true
 				arts.learn(units[id],data.wit)
 				units[id].types=data.get("command_types",[])
 				units[id].war=clampi(data.war,0,100)
@@ -195,7 +198,21 @@ func result():
 	var r=army.result()
 	r.mode="hex"
 	r.reason="六角战场 %d 轮 · "%turn+reason
-	if winner==army.attacker:
+	# An intact keep can still win on time even after the last defender falls.
+	if winner!=army.attacker and forts.get(city,0)>0 and Army.Protocol.total(r.survivors[-1-winner])==0:
+		r.wall_held=true
+	if surrendered:
+		# Include only the deployed part of each relief force. Returning these same
+		# soldiers via survivors would duplicate them at the source.
+		r.captured={}
+		for g in spec.groups:
+			if g.side==winner:continue
+			r.captured[g.slot]=r.survivors[g.slot].duplicate()
+			r.survivors[g.slot].fill(0)
+			if g.slot<0:
+				if winner==0:r.kill=Army.Protocol.total(g.mix)
+				else:r.lost=Army.Protocol.total(g.mix)
+	elif winner==army.attacker:
 		var slot=-1-(1-winner)
 		var routed=Army.Protocol.total(r.survivors[slot])
 		r.survivors[slot].fill(0)
@@ -570,5 +587,27 @@ func attack(u,p):
 	check_rout(1-u.s)
 	return true
 
+func unled(side):
+	if not deployed[side]:return false
+	for u in units.values():
+		if u.s==side and u.k==7 and u.hp>0:return false
+	return true
+
 func check_rout(side):
-	if Army.Protocol.total(army.split(side)[-1-side])==0:end(1-side,"敌军主力溃败")
+	if winner>=0:return
+	# Check both sides after a single impact, including a lethal escort reply.
+	# Simultaneous loss of both commands leaves the ordinary objectives in play.
+	var fallen=[unled(0),unled(1)]
+	var breached=forts.get(city,0)<=0
+	for loser in [side,1-side]:
+		var routed=Army.Protocol.total(army.split(loser)[-1-loser])==0
+		var yield_army=fallen[loser] and not fallen[1-loser]
+		if not routed and not yield_army:continue
+		if loser!=army.attacker and not breached:
+			note="守将已全部败退，仍须破墙" if yield_army else "守军已溃败，仍须破墙"
+			continue
+		if yield_army and army.total(loser)>0:
+			surrendered=true
+			end(1-loser,("我方" if loser==0 else "敌方")+"武将全退，余兵 %d 人投降"%army.total(loser))
+		else:end(1-loser,"主力溃败")
+		return

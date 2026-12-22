@@ -1,5 +1,41 @@
 extends RefCounted
 
+# Only a hex command collapse carries a per-detachment prisoner manifest.
+# The winning field army has first claim. Never convert a rejected type.
+func absorb(s,e,army=null,town=null):
+	var result=e.get("manual",{})
+	if not result.has("captured") or e.has("surrender"):return
+	var corps=s.corps
+	var stock=corps.ZERO.duplicate()
+	for part in result.captured.values():stock=corps.add(stock,part)
+	var total=corps.total(stock)
+	var names=army.names if army!=null else (e.left if e.win else e.right)
+	var allowed=corps.cap(s,names)
+	var joined=corps.ZERO.duplicate()
+	var reserve=corps.ZERO.duplicate()
+	for j in 7:
+		if allowed[j]<=0:stock[j]=0
+	if army!=null and army.men<s.capacity(names):
+		var original=corps.sync(army)
+		var mix=corps.allocate(s,names,original,s.capacity(names),stock)
+		joined=corps.add(mix,original,-1)
+		army.mix=mix
+		army.men=corps.total(mix)
+		stock=corps.add(stock,joined,-1)
+	if town!=null:
+		var local=corps.sync(town)
+		var limits=corps.limits(town)
+		var beds=s.economy.free_beds(town)
+		for j in 7:
+			reserve[j]=mini(stock[j],mini(beds,maxi(0,limits[j]-local[j])))
+			beds-=reserve[j]
+		town.mix=corps.add(local,reserve)
+		town.guard+=corps.total(reserve)
+	var added=corps.total(joined)
+	var stored=corps.total(reserve)
+	e.surrender={total=total,joined=added,reserve=stored,dismissed=total-added-stored,
+		army_mix=joined,reserve_mix=reserve}
+
 func apply(s,manual):
 	if s.event.get("kind")!="提示":return
 	var e=s.event
@@ -80,6 +116,9 @@ func resolve_sortie(s,e,a,c,manual):
 		s.regent.resettle(s,a.side,a.names,0,a.grain,a.p)
 		s.armies.erase(a.id)
 	else:s.war.after_sortie(s,a,c,relieved)
+	# A sortie is a field action. The city contingent returns to its garrison.
+	if relieved:absorb(s,e,null,c)
+	else:absorb(s,e,a)
 	e.impact="围城解除" if not s.war.current(s,c) else "守军退城，围城继续"
 	s.chronicle(e,s.player,e.opponent)
 	s.msg(e.impact)
@@ -121,6 +160,10 @@ func finish_battle(s,e,a,win):
 		s.corps.sync(enemy_army)
 		if enemy_army.has("block") and enemy_army.men<s.war.minimum(s.cities[enemy_army.block]):s.war.cancel(s,enemy_army)
 	if e.f==-1:s.corps.sync(s.cities[e.p])
+	if win:absorb(s,e,a,s.cities[e.p] if e.f==-1 else null)
+	elif e.f>=0:absorb(s,e,s.armies[e.f])
+	elif e.f==-1:absorb(s,e,null,s.cities[e.p])
+	else:absorb(s,e)
 	s.chronicle(e,s.player,e.opponent)
 	s.msg(("攻克" if win else "失利于")+e.title)
 	s.outcomes()
@@ -138,7 +181,8 @@ func siege(s,a,c,manual={}):
 	var attackers=a.names.duplicate()
 	var attack={}
 	if manual:
-		attack={win=not manual.win,lost=manual.kill,kill=manual.lost,rounds=manual.rounds,aids=manual.get("aids",[])}
+		attack={win=not manual.win,lost=manual.kill,kill=manual.lost,rounds=manual.rounds,
+			aids=manual.get("aids",[]),captured_total=manual.get("captured_total",0),wall_held=manual.get("wall_held",false)}
 	if not notice and not manual:
 		attack=s.muster.bots(s,a,c,c.p)
 	var battle=s.economy.assault(s,c,a,atk,attack)
@@ -170,6 +214,8 @@ func siege(s,a,c,manual={}):
 		report.manual=manual.duplicate()
 		if not won and manual.has("survivors"):c.mix=manual.survivors[-1].duplicate()
 	s.corps.sync(c)
+	# In a defensive encounter the victors always end up stationed in town.
+	absorb(s,report,null,c)
 	s.chronicle(report,old,a.side)
 	if notice:s.event=report
 	s.outcomes()
@@ -194,7 +240,10 @@ func secure(s,a,p,manual={}):
 		report.kill=manual.kill if manual else ceili(post.men*.35)
 		a.men-=report.kill
 		s.river.capture(s,p,a.side)
-	if manual:report.manual=manual.duplicate()
+	if manual:
+		report.manual=manual.duplicate()
+		a.mix=manual.survivors[-2].duplicate()
+	absorb(s,report,a if won else null)
 	s.chronicle(report,side,a.side)
 	if side==s.player:s.event=report
 	return won

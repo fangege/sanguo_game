@@ -60,7 +60,7 @@ func cap(s,names):
 	for n in names:z=add(z,rating(s,n))
 	return z
 # Residual paths can move a generalist's assignment to a specialist.
-func allocate(s,names,stock,goal):
+func allocate(s,names,stock,goal,reinforce=[]):
 	var end=8+names.size()
 	var graph=[]
 	for i in end+1:
@@ -73,7 +73,20 @@ func allocate(s,names,stock,goal):
 		var z=rating(s,names[i])
 		for j in 7:graph[j+1][8+i]=z[j]
 		graph[8+i][end]=s.heroes[names[i]].command
+	# Assign survivors first. Extra paths can reroute an officer's assignments
+	# but cannot evict a soldier who was already in the formation.
 	var left=goal
+	if reinforce:
+		var existing=total(stock)
+		if existing>goal or augment(graph,end,existing)>0:return stock.duplicate()
+		left-=existing
+		for j in 7:graph[0][1+j]+=reinforce[j]
+	augment(graph,end,left)
+	var result=ZERO.duplicate()
+	for j in 7:result[j]=graph[j+1][0]
+	return result
+
+func augment(graph,end,left):
 	while left>0:
 		var prev={0:-1}
 		var q=[0]
@@ -95,9 +108,8 @@ func allocate(s,names,stock,goal):
 			graph[k][prev[k]]+=f
 			k=prev[k]
 		left-=f
-	var result=ZERO.duplicate()
-	for j in 7:result[j]=graph[j+1][0]
-	return result
+	return left
+
 func issue(s,names,v,stock):
 	if not names:return "请选择武将"
 	if total(v)>s.capacity(names):return "超过总统军额度"

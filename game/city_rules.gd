@@ -434,7 +434,7 @@ func assault(s,c,a,plan,manual={}):
 			a.morale=maxi(20,a.morale-4)
 		if rounds>=12 and not manual:break
 	c.pool.assign(original_pool)
-	var won=c.guard==0
+	var won=c.guard==0 and not manual.get("wall_held",false)
 	s.growth.battle(s,names,not won)
 	s.growth.battle(s,a.names,won)
 	for n in a.names:s.heroes[n].energy=maxi(mini(10,s.heroes[n].energy),s.heroes[n].energy-16*maxi(1,rounds))
@@ -445,6 +445,8 @@ func assault(s,c,a,plan,manual={}):
 	if modern and before:
 		var deaths=total-a.men+before-c.guard
 		for row in manual.get("aids",[]):deaths+=row.get("loss",0)
-		impact=war.damage(s,c,a,won,deaths)
+		# Captured soldiers leave the loser but do not count as deaths.
+		deaths-=manual.get("captured_total",0)
+		impact=war.damage(s,c,a,won,maxi(0,deaths))
 	a.erase("rush")
 	return {impact=impact,win=won,own=total,other=before,lost=total-a.men,kill=before-c.guard,foes=names,waves=rounds,wall_loss=wall-c.wall,detail="  /  ".join(notes),reserve=before-first.men}

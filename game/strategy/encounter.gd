@@ -123,6 +123,11 @@ func checked_result(request,answer,expected):
 	if not Protocol.valid(request,answer) or (expected and answer.mode!=expected):return {}
 	var clean={}
 	for key in Protocol.result(request,"",false,0,0):clean[key]=answer[key]
+	if answer.has("wall_held"):clean.wall_held=true
+	if answer.has("captured"):
+		clean.captured=answer.captured
+		clean.captured_total=0
+		for part in clean.captured.values():clean.captured_total+=Protocol.total(part)
 	clean.automatic=clean.mode=="auto"
 	return clean.duplicate(true)
 
