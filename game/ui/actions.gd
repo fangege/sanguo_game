@@ -54,6 +54,9 @@ func action(g, key):
 	if g.panel=="选国" and key.begins_with("起兵/"):
 		g.choose_opening(int(key.get_slice("/",1)))
 		return
+	if g.panel=="选国" and g.era_pick and key=="演绎程度" and not g.Profile.lite:
+		g.romance_choice=(g.romance_choice+25)%125
+		return
 	if g.panel=="选国" and g.era_pick and key=="战争迷雾":
 		g.fog_choice=not g.fog_choice
 		return

@@ -1,4 +1,4 @@
-"""Keep the previous Windows build's imported art intact (M5.9.11 through M5.12.4).
+"""Keep the previous Windows build's imported art intact (M5.9.11 through M5.12.5).
 python tools/repack5911.py old.exe exported.pck release.pck
 Then run tools/embed5610.py old.exe release.pck new.exe.
 """
@@ -40,6 +40,8 @@ RELEASES = {
         b"M5.12.3", ("hex/board", "hex/brain", "hex/scene", "hex/stage", "hex/themes/jade", "hex/ui")),
     "485270cefb11705ed0164ebfed66c573e3da285160d3ebb88d669215299a7c78": (
         b"M5.12.4", ("control/battles", "hex/board", "hex/brain", "hex/scene", "hex/stage", "hex/themes/jade", "hex/ui")),
+    "5a096cc2696b0da264693a52a5209a2dab29a31d83ec41a99ab8b7baebf06a5e": (
+        b"M5.12.5", ("archives", "control/battles", "hex/board", "hex/themes/jade", "hud", "main", "ui/actions")),
 }
 
 

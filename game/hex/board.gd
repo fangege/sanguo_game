@@ -23,6 +23,7 @@ var trace_actor=-1
 var charge_path=[]
 var prev={}
 var spec
+var romance=0
 # Signed by the deployed officer, independent of the local formation aura.
 const SPIRIT={
 	"赵云":Vector2i(4,3),"张飞":Vector2i(6,1),"关羽":Vector2i(5,3),
@@ -41,6 +42,8 @@ static func dist(a,b):
 
 func _init(req):
 	spec=req
+	var degree=req.get("hex_romance",0)
+	romance=degree if typeof(degree)==TYPE_INT and degree in [0,25,50,75,100] else 0
 	var battle_request=req.duplicate(true)
 	for group in battle_request.groups:
 		group.power=group.get("hex_power",group.power)
@@ -359,12 +362,25 @@ func cover(hero):
 	# ARMOR is incoming damage, so a smaller value gives better cover.
 	return mini(80,roundi(100.*n/(n+700.*Army.ARMOR[troop.k])))
 
+# Only personal attacks and personal defence scale. Keep the army's
+# original command, morale, matchups and campaign attributes untouched.
+func prowess(hero):
+	var war=hero.war*.01
+	return romance*.01*(.2+.8*war*war*war)
+
 func duel_defense(hero):
-	return roundi(.4*hero.war)+morale(hero.s).y
+	return roundi(.4*hero.war+80.*prowess(hero))+morale(hero.s).y
+
+func officer_hit(u,hero):
+	if u.k==7:
+		if u.skill:return 30
+		return roundi(20.*(1.+prowess(u))*(1.-.5*prowess(hero)))
+	if u.k==8:return 20
+	return roundi(20.*(1.-.75*prowess(hero)))
 
 func duel_damage(u,hero):
 	var troop=escort_of(hero)
-	var force=(20.+.8*u.war)*(100-cover(hero))/(100.+duel_defense(hero))
+	var force=(20.+.8*u.war)*(1.+prowess(u))*(100-cover(hero))/(100.+duel_defense(hero))
 	if land[hero.p] in ["树林","丘陵"]:force*=.8
 	if troop!=null and troop.guard:force*=.72
 	return maxi(1,roundi(force))
@@ -437,7 +453,9 @@ func damage(u,v):
 	factor/=1.+morale(v.s).y*.01
 	if u.k<7:factor*=1.+morale(u.s).x*.01
 	if u.k<7:factor*=Army.MATCH[u.k][v.k]*.01
-	elif u.k==7 and not u.skill and weapon(u,v.p)=="射箭":factor*=Army.MATCH[3][v.k]*.01
+	elif u.k==7 and not u.skill:
+		factor*=1.+2.*prowess(u)
+		if weapon(u,v.p)=="射箭":factor*=Army.MATCH[3][v.k]*.01
 	if land[v.p] in ["树林","丘陵"]:factor*=.8
 	if v.guard:factor*=.72
 	if u.weak:factor*=.65
@@ -454,7 +472,7 @@ func preview(u,p,area=null):
 	match kind:
 		"斩将","射将","伤将":
 			var hero=units[occupant(p,true)]
-			var amount=duel_damage(u,hero) if kind!="伤将" else (30 if u.k==7 and u.skill else 20)
+			var amount=duel_damage(u,hero) if kind!="伤将" else officer_hit(u,hero)
 			if kind=="射将":amount=maxi(1,floori(amount*.65))
 			hit=mini(hero.hp,amount)
 			if kind=="斩将":back=escort_hit(u,hero)

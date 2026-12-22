@@ -1123,9 +1123,16 @@ func opening():
 		explain(Rect2(175,104,234,38),"点击切换    简单 / 普通 / 困难 / 极难")
 		button(175,157,234,"AI 策略 · "+s.ai.MODES[g.ai_mode],"策略",jade)
 		explain(Rect2(175,157,234,38),"点击切换    原版 / 君主性格 / 随机 / 自定义")
-		button(1090,104,175,"战争迷雾 · "+("开" if g.fog_choice else "关"),"战争迷雾",jade if g.fog_choice else pale)
-		explain(Rect2(1090,104,175,38),"开启后，据点看四格，部队看三格。盟友共享视野，解盟即停止。")
-		button(1090,157,175,"返回选时代","重选时代")
+		var fog_x=1090 if Profile.lite else 1031
+		var fog_w=175 if Profile.lite else 124
+		button(fog_x,104,fog_w,"战争迷雾 · "+("开" if g.fog_choice else "关"),"战争迷雾",jade if g.fog_choice else pale)
+		explain(Rect2(fog_x,104,fog_w,38),"开启后，据点看四格，部队看三格。盟友共享视野，解盟即停止。")
+		if Profile.lite:button(1090,157,175,"返回选时代","重选时代")
+		else:
+			button(1163,104,102,"重选时代","重选时代")
+			var degree=str(g.romance_choice)+"%"+("（原版）" if not g.romance_choice else "")
+			button(1031,157,234,"演绎程度 · "+degree,"演绎程度",jade if g.romance_choice else blue)
+			explain(Rect2(1031,157,234,38),"六角战场 · 点击切换 0% / 25% / 50% / 75% / 100%\n越高，武将攻防差距越大，单将对士兵越强。双方同效，随战役存档。")
 		var compact=cfg.starts.size()>6
 		var cols=4 if compact else 3
 		var width=270 if compact else 356

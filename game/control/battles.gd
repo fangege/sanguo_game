@@ -29,9 +29,12 @@ func open(g,id,practice=false):
 		if ui.get("field") is Node:ui.field.free()
 		return false
 	var request=g.sim.encounter.build(g.sim,practice)
+	# Practice follows the opening screen. Campaigns always use the saved setting.
+	if id=="hex":request.hex_romance=g.romance_choice if practice else g.sim.state.get("hex_romance",0)
 	if practice and ui.has_method("add_sample"):
 		for i in [1,2,3,4]:
 			var sample=g.sim.encounter.build(g.sim,i)
+			if id=="hex":sample.hex_romance=request.hex_romance
 			if id=="hex" and i==2:
 				# Offer an archer in reinforcement practice without changing the campaign.
 				sample.names[0][1]="黄忠"

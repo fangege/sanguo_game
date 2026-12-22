@@ -290,6 +290,9 @@ func panel(h,ui,state):
 		jewel(h,Vector2(x,28),5.)
 		h.draw_arc(Vector2(x,28),9,0,TAU,24,Color("ad8750"),1.,true)
 	h.center(638,12,"第 %d / %d 轮"%[b.turn,b.limit],21,LIGHT)
+	if b.romance:
+		plaque(h,Rect2(659,59,122,25),backing,GOLD,6.)
+		h.center(720,60,"演绎 %d%%"%b.romance,15,GOLD)
 	divider(h,718,27,18)
 	h.center(798,14,"已暂停" if ui.paused else ("我方行动" if b.phase==0 else "敌方行动"),19,BRIGHT[b.phase])
 	button(h,Rect2(308,2,115,46),"换主题 F8","战场换肤")
@@ -329,6 +332,7 @@ func panel(h,ui,state):
 		if u.k==8:title+="  耐久 %d"%b.forts[b.city]
 		if u.k==7:
 			title+="  生命 %d  武力 %d"%[u.hp,u.war]
+			if b.romance:title+="  防御 %d"%b.duel_defense(u)
 			if u.bound>=0:title+=" · 随"+b.units[u.bound].title
 		h.text(97,742,title,20,LIGHT,361)
 		var desc="行动 %d   射程 %d"%[u.mp,b.radius(u)]

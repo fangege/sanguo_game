@@ -29,6 +29,7 @@ var archives=preload("res://game/archives.gd").new()
 var panel="选国"
 var difficulty=1
 var fog_choice=false
+var romance_choice=0
 var ai_mode=0
 var ai_choices={}
 var era_pick=""
@@ -132,6 +133,7 @@ func begin(side,year="legacy"):
 	sim.reset(side,year,false,fog_choice)
 	sim.ai.configure(sim,ai_mode,ai_choices,Time.get_ticks_usec())
 	sim.state.difficulty=difficulty
+	sim.state.hex_romance=romance_choice
 	squad_page=0
 	selected=[0]
 	panel=""

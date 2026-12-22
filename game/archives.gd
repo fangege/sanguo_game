@@ -42,7 +42,7 @@ func refresh(s):
 			if info.get("fog",false):description+=" · 迷雾"
 			var offset=Time.get_time_zone_from_system().bias*60
 			stamp=Time.get_datetime_string_from_unix_time(FileAccess.get_modified_time(path)+offset,true).left(16)
-		slots.append({present=present,valid=not info.is_empty(),description=description,stamp=stamp})
+		slots.append({romance=info.get("hex_romance",0),present=present,valid=not info.is_empty(),description=description,stamp=stamp})
 
 func open(g):
 	origin=g.panel
@@ -102,7 +102,10 @@ func draw(h):
 		h.skin("quiet",180,y,1078,56)
 		h.text(205,y+16,label(i),18,h.gold)
 		h.text(314,y+16,row.description,16,h.white if row.valid else h.dim)
-		h.text(706,y+16,row.stamp,16,h.muted)
+		if not h.g.Profile.lite and row.valid:
+			h.text(706,y+5,row.stamp,15,h.muted)
+			h.text(706,y+27,"演绎程度 %d%%"%row.romance,15,h.gold if row.romance else h.muted)
+		else:h.text(706,y+16,row.stamp,16,h.muted)
 		if i==AUTO:h.center(999,y+16,"每回合更新",16,h.muted)
 		elif not menu:h.button(931,y+9,137,"覆盖存档" if row.present else "保存至此","写档/"+str(i),h.pale)
 		h.button(1084,y+9,148,"加载档案","读档/"+str(i),h.jade,row.valid)
