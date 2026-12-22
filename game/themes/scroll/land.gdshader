@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded,cull_disabled;
+#include "res://game/themes/waterscape.gdshaderinc"
 uniform sampler2D ground_types : filter_linear_mipmap,repeat_disable;
 uniform sampler2D details : filter_linear_mipmap,repeat_enable;
 uniform sampler2D roads : filter_linear_mipmap,repeat_disable;
@@ -42,6 +43,7 @@ void fragment(){
  float coast=1.-smoothstep(.16,1.17,h+.31*(broad.g-.5));
  land=mix(land,vec3(.81,.666,.435),.46*coast*(1.-lane));
  ALBEDO=land*(.88+.23*tip.g+.12*(broad.b-.5))*(1.-.17*zone.r);
+ ALBEDO=wash_water(ALBEDO,UV,p,tip.g,lane,false);
  float fringe=1.-smoothstep(.18,.85,texture(ground_types,UV).a);
  ALBEDO=mix(ALBEDO,vec3(.61,.68,.72)*dot(ALBEDO,vec3(.28,.59,.13)),fringe*.81);
 }

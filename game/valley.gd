@@ -19,6 +19,7 @@ func refresh_display():
 	mounts.clear()
 	restyle(style_pack)
 
+var geography=preload("res://game/themes/geography.gd").new()
 var ground_paint
 var ground_node
 var classic_ground
@@ -41,6 +42,7 @@ func restyle(pack):
 	light_mode=renderer.detailed and (Profile.lite or Insignia.economy)
 	materials.clear()
 	renderer.setup(self,pack)
+	geography.apply(self)
 	river_paint.set_shader_parameter("jade",pack.get("renderer","")=="jade")
 	ground_node.material_override=ground_paint
 	for mat in [classic_ground,river_paint]:mat.set_shader_parameter("style_id",int(pack.mode))
@@ -407,6 +409,7 @@ func stream():
 			pod.setup(spot[0],spot[1],light_mode)
 		forests(key,group,span>2)
 func staging_area(b):
+	if geography.reserve(b):return true
 	# A formation deployed at a city stands nine units to either side.
 	if produce.reserved(self,b):return true
 	var tile=chunk(b)
@@ -560,6 +563,16 @@ func build(s):
 	add_child(towns)
 	add_child(moving)
 	shape_map()
+	# Level the displaced city foundations without modifying navigable water.
+	for id in sim.OLD_SEATS:
+		var center=sim.point(sim.by_id[id])
+		var base=(center/2.25).round()
+		for j in range(-6,7):
+			for i in range(-7,8):
+				var v=base+Vector2(i,j)
+				var k=int(v.y+6)*648+int(v.x+6)
+				var d=(v*2.25-center).abs()-Vector2(9.4,7.2)
+				if height[k]>.03:height[k]=lerpf(.72,height[k],smoothstep(0.,4.,maxf(d.x,d.y)))
 	clear_passes()
 	for i in sim.river.docks:
 		landings[i]=Landing.locate(self,i)
@@ -573,6 +586,7 @@ func build(s):
 	for i in landings:
 		landings[i].mesh=Landing.new().build(self,i,landings[i])
 	shoals=Shoal.plan(self)
+	geography.build(self)
 	land()
 	for i in sim.cells.size():
 		var key=chunk(sim.point(i))
@@ -638,6 +652,7 @@ func update(t,eye):
 			nodes[2].visible=not nodes[1].visible
 	var light=sin((sim.state.day+sim.state.clock/sim.cfg.initial.daySeconds)*.785+1.2)
 	life.step(t)
+	geography.material.set_shader_parameter("focus_depth",get_parent().distance)
 	renderer.daylight_at(self,style_pack,light,eye,get_parent().distance,sim.state.weather)
 	for uid in mounts.keys():
 		if not sim.armies.has(uid) or not sim.sight.army(sim,sim.armies[uid]) or mounts[uid].get_meta("group")!=sim.armies[uid].names or mounts[uid].get_meta("side")!=sim.armies[uid].side:

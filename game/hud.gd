@@ -355,6 +355,41 @@ func scroll_names():
 				offset=maxf(32.,pt.y-g.screen(top).y)
 		ink_name(regions,Vector2(pt.x-31,maxf(87.,pt.y-offset-18.)),c.title,c.side)
 
+	natural_names(regions)
+
+# The place names are purely visual. Never add an entry to g.labels/buttons.
+func natural_names(regions):
+	if g.distance>300.:return
+	var geo=g.world.geography
+	for title in geo.anchors:
+		var item=geo.MARKS[title]
+		if not s.sight.seen(s.nearest(geo.point(item))):continue
+		var mountain=item.size()>2
+		var stream=not mountain and title.length()==2
+		if stream and g.distance>153.:continue
+		var p=g.screen(geo.anchors[title]).round()
+		var size=18 if stream else 21
+		var width=ceilf(serif.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x)+22
+		var area=Rect2(p-Vector2(width*.5,36 if mountain else 14),Vector2(width,28))
+		if not Rect2(5,68,1430,575).encloses(area):continue
+		if regions.any(func(r):return area.intersects(r)):continue
+		regions.append(area.grow(4))
+		var ink_color=Color("423020" if mountain else "07414a")
+		var paper=Color("fff0c8" if mountain else "dcfff3")
+		var origin=area.position+Vector2(11,21)
+		if mountain:
+			draw_line(p+Vector2.UP*9,p,Color("ffebbc"),1.6,true)
+			draw_circle(p,2.4,Color("ffc36c"))
+		for j in 10:
+			draw_rect(Rect2(area.position+Vector2(j,1),Vector2(width-j*2,27)),Color(paper,.21))
+		draw_line(area.position+Vector2(8,1),area.position+Vector2(width-8,1),Color(ink_color,.73),1.)
+		draw_line(area.end-Vector2(8,1),area.end-Vector2(width-8,1),Color(ink_color,.73),1.)
+		draw_string_outline(serif,origin,title,HORIZONTAL_ALIGNMENT_LEFT,-1,size,1,ink_color)
+		draw_string(serif,origin,title,HORIZONTAL_ALIGNMENT_LEFT,-1,size,ink_color)
+		if area.has_point(g.mouse) and not hint and not g.panel and g.hover==-1:
+			hint=title+(" · 山岳景观，通行按地块判定" if mountain else " · 景观水系，无需渡口，不通航")
+			hint_target=area
+
 func ink_name(regions,pos,label,side):
 	var w=font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x+31
 	var r=Rect2(pos-Vector2(w*.5,14),Vector2(w,28))
@@ -424,6 +459,11 @@ func tags():
 			var rect=g.labels[id]
 			gauge(rect.position.x+6,rect.end.y-4,rect.size.x-12,4,mini(siege.elapsed,siege.need),siege.need,coral)
 	if g.styles.current=="scroll":scroll_names()
+	elif not Profile.lite:
+		var avoid=g.labels.values()
+		if not menu.fold:avoid.append(menu.side_rect)
+		if g.selected:avoid.append(Rect2(432,65,576,50))
+		natural_names(avoid)
 	if g.distance<95:
 		for i in s.state.buildings:
 			var pos=g.screen(g.world.place(i)+Vector3.UP*2)

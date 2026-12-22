@@ -1197,6 +1197,47 @@ func migrate_pass(saved):
 			if a.path.back()==old:a.path[-1]=gate
 			a.repath_pass=true
 
+# Saves index cities by cell. Move the old garrison with its city, exchange
+# the vacated field and its facilities, and recalculate affected land orders.
+const OLD_SEATS={"n7":[42,17],"cd":[26,26],"jy":[56,25],"n10":[50,17]}
+func migrate_seats(saved):
+	var swaps={}
+	for id in OLD_SEATS:
+		var old=idx(OLD_SEATS[id])
+		var dst=by_id[id]
+		var seat=saved.cities.get(old)
+		if not seat is Dictionary or seat.get("id")!=id or dst in saved.cities:continue
+		saved.cities.erase(old)
+		seat.p=dst
+		saved.cities[dst]=seat
+		swaps[old]=dst
+		swaps[dst]=old
+		if dst in saved.buildings:
+			saved.buildings[old]=saved.buildings[dst]
+			saved.buildings.erase(dst)
+	if not swaps:return
+	if not saved.get("bulletins",[]) is Array:return
+	for row in saved.get("bulletins",[]):
+		if row is Dictionary and row.get("p") in swaps:row.p=swaps[row.p]
+	for a in saved.armies.values():
+		if not a is Dictionary or not a.has_all(["p","path","queue"]):continue
+		if not a.queue is Array or not a.path is Array:continue
+		var moved=a.p in swaps
+		if moved:
+			a.p=swaps[a.p]
+			a.pos=point(a.p)
+		for k in ["station","block","origin","objective"]:
+			if a.get(k) in swaps:a[k]=swaps[a[k]]
+		if a.has("block") and not a.get("landing_siege",false) and a.block in swaps and a.p not in links[a.block]:
+			# The vacated city square is always one step from its new gate.
+			a.p=swaps[a.block]
+			a.pos=point(a.p)
+		for order in a.queue:
+			if order is Array and order.size() and order[0] in swaps:order[0]=swaps[order[0]]
+		if a.path and (moved or a.path.any(func(p):return p in swaps)):
+			if a.path.back() in swaps:a.path[-1]=swaps[a.path.back()]
+			a.repath_pass=true
+
 func read_campaign(path):
 	if not FileAccess.file_exists(path):return {}
 	var f=FileAccess.open(path,FileAccess.READ)
@@ -1224,6 +1265,7 @@ func read_campaign(path):
 	if not recruits.valid(s,starts):return {}
 	if not alliance.valid(s,starts) or not peace.valid_fronts(s,starts):return {}
 	migrate_pass(s)
+	migrate_seats(s)
 	if not s.has("seed_state") or not extend_hetao(s,year):return {}
 	for a in s.armies.values():
 		if a is Dictionary and a.has("block"):

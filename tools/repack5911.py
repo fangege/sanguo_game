@@ -1,4 +1,4 @@
-"""Keep the previous Windows build's imported art intact (M5.9.11 through M5.14.2).
+"""Keep the previous Windows build's imported art intact (M5.9.11 through M5.14.3).
 python tools/repack5911.py old.exe exported.pck release.pck
 Then run tools/embed5610.py old.exe release.pck new.exe.
 """
@@ -53,6 +53,8 @@ RELEASES = {
         b"M5.14.2", ("control/input_router", "controls_test", "eras_test", "hud", "main",
                      "themes/scroll/peaks", "themes/scroll/renderer", "themes/scroll/garden",
                      "themes/scroll/precinct", "ui/actions", "ui/lords")),
+    "a9afd9f820659c5000c47c6c5c9842030a0f85a4539546d314314638f0667ce8": (
+        b"M5.14.3", ("hud", "strategy/campaign", "themes/geography", "themes/scroll/peaks", "valley")),
 }
 
 
@@ -132,6 +134,10 @@ def build(source, exported, dest):
                         "game/themes/scroll/land.gdshader", "game/themes/scroll/wood.gdshader",
                         "game/themes/scroll/peaks.gdshader", "game/themes/scroll/keep.gdshader",
                         "game/water.gdshader"})
+    if version == b"M5.14.3":
+        updates.update({"data/world.json", "data/campaign.json", "game/themes/geography.gd.remap",
+                        "game/themes/waterscape.gdshaderinc", "game/themes/hero_land.gdshader",
+                        "game/themes/jade/land.gdshader", "game/themes/scroll/land.gdshader"})
     files = {k: v for k, v in old.items() if k not in removed}
     files.update({key: new[key] for key in updates})
     assert version in new["project.binary"]

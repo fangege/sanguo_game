@@ -1,0 +1,109 @@
+extends RefCounted
+# Coordinates follow the staggered map. A half column is nine map units.
+# None of these marks enter campaign.cells, river.water, or the routing graph.
+const STEP=Vector2(18.,15.588457)
+const MARKS={
+	"东岳·泰山":[56.,14.67,8.2,13.2,0],
+	"西岳·华山":[37.72,18.38,9.8,17.,1],
+	"中岳·嵩山":[44.56,18.30,7.65,14.5,2],
+	"北岳·恒山":[45.27,8.62,10.2,16.8,3],
+	"南岳·衡山":[44.,30.65,7.7,10.5,4],
+	"洞庭湖":[42.42,27.12],
+	"鄱阳湖":[51.73,28.18],
+	"湘江":[43.14,29.28],
+	"沅水":[39.79,29.45],
+	"赣江":[50.67,31.26]
+}
+# Continuous strokes with variable half width. Joining the lake mouths to
+# the Yangtze is strictly a paint effect. Water transport keeps its own graph.
+const STROKES=[
+	[[42.72,26.12,1.3],[42.55,26.72,4.9],[42.4,27.12,10.1],[42.12,27.38,6.3],[41.6,27.52,1.7]],
+	[[42.41,27.13,7.4],[42.95,27.23,5.8],[43.32,27.10,1.4]],
+	[[42.36,27.09,7.5],[41.94,26.87,5.3],[41.51,27.03,1.3]],
+	[[42.1,27.08,5.9],[41.52,27.44,2.2],[41.19,27.95,1.48],[40.63,28.37,1.25],[40.38,29.01,1.16],[39.81,29.44,1.],[39.46,30.10,.77],[39.08,30.31,.1]],
+	[[43.02,27.26,2.6],[43.62,27.58,1.7],[43.93,28.02,1.45],[43.82,28.53,1.41],[43.18,29.25,1.26],[43.01,30.,1.16],[43.16,30.48,1.1],[42.65,31.34,1.],[42.15,31.45,.9],[41.65,32.16,.8],[42.18,32.73,.12]],
+	[[51.92,25.28,1.6],[51.75,26.,1.2],[51.49,26.59,1.7],[51.56,27.24,4.2],[51.73,28.06,8.2],[51.56,28.62,6.3],[51.14,29.13,1.4]],
+	[[51.68,28.10,6.8],[52.23,28.32,4.6],[52.65,28.06,1.1]],
+	[[51.49,28.31,5.6],[51.,28.56,3.8],[50.71,28.43,.4]],
+	[[51.73,28.18,5.4],[51.9,28.88,2.3],[51.5,29.73,1.49],[51.68,30.41,1.3],[50.64,31.26,1.16],[50.17,31.39,.93],[49.75,31.88,.15]]
+]
+const ORIGIN=Vector2(660,372)
+const PIXEL=.375
+static var mask
+static var texture
+var anchors={}
+var summits=[]
+var ranges=[]
+var material=ShaderMaterial.new()
+
+func point(a):
+	return Vector2(a[0],a[1])*STEP
+
+func stroke(a,b):
+	var begin=(point(a)-ORIGIN)/PIXEL
+	var delta=(point(b)-point(a))/PIXEL
+	var steps=ceili(delta.length())
+	var normal=delta.orthogonal().normalized()
+	for j in steps+1:
+		var t=float(j)/steps
+		var width=lerpf(a[2],b[2],t)
+		var center=begin+t*delta+normal*sin(t*PI)*minf(width,1.05)*1.8
+		var extent=ceili((width+1.5)/PIXEL)
+		for y in range(-extent,extent+1):
+			var limit=floori(sqrt(maxi(0,extent*extent-y*y)))
+			for x in range(-limit,limit+1):
+				var loc=Vector2i(center)+Vector2i(x,y)
+				var d=width-Vector2(x,y).length()*PIXEL
+				if width>3. and absf(d)<3.:
+					d+=.56*sin(.29*loc.x+.14*loc.y)+.37*sin(.42*loc.y-.08*loc.x)
+				var depth=clampf(.35+d*.21,0.,1.)
+				if depth>mask.get_pixelv(loc).r:mask.set_pixelv(loc,Color(depth,0,0))
+
+func build(w):
+	if not mask:
+		mask=Image.create(880,448,false,Image.FORMAT_R8)
+		for path in STROKES:
+			for i in range(1,path.size()):stroke(path[i-1],path[i])
+		# Small islands break up the open water.
+		for island in [[42.23,27.05,2.25],[42.71,27.2,1.34],[51.67,27.86,1.61],[51.77,28.38,2.05]]:
+			var center=Vector2i((point(island)-ORIGIN)/PIXEL)
+			for y in range(-8,9):
+				for x in range(-8,9):
+					var loc=center+Vector2i(x,y)
+					var d=Vector2(x+y*.44,y*1.41).length()*PIXEL
+					mask.set_pixelv(loc,Color(minf(mask.get_pixelv(loc).r,smoothstep(island[2]-.9,island[2]+1.3,d)),0,0))
+		mask.generate_mipmaps()
+		texture=ImageTexture.create_from_image(mask)
+	for title in MARKS:
+		var a=MARKS[title]
+		var p=point(a)
+		anchors[title]=w.at(p)
+		if a.size()<3:continue
+		var summit=MeshInstance3D.new()
+		var model=preload("res://game/themes/scroll/peaks.gd").new().build(a[4],false,true)
+		summit.mesh=model
+		summit.material_override=material
+		summit.position=w.at(p)
+		summit.scale=Vector3(a[2],a[3],a[2]*.91)
+		summit.name=title
+		summit.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		summit.visibility_range_end=410.
+		w.add_child(summit)
+		summits.append(summit)
+		ranges.append(Vector3(p.x,p.y,(a[2]+2.4)*(a[2]+2.4)))
+		anchors[title]+=Vector3.UP*model.get_aabb().end.y*a[3]
+	material.shader=preload("res://game/themes/scroll/peaks.gdshader")
+
+func apply(w):
+	material.set_shader_parameter("grain",w.classic_ground.get_shader_parameter("detail_map"))
+	w.ground_paint.set_shader_parameter("decor_water",texture)
+
+func water(p):
+	var v=Vector2i((p-ORIGIN)/PIXEL)
+	return mask and v.x>=0 and v.x<880 and v.y>=0 and v.y<448 and mask.get_pixelv(v).r>.21
+
+func reserve(p):
+	if water(p):return true
+	for peak in ranges:
+		if absf(peak.x-p.x)<=13. and p.distance_squared_to(Vector2(peak.x,peak.y))<peak.z:return true
+	return false

@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled;
+#include "res://game/themes/waterscape.gdshaderinc"
 uniform sampler2D ground_types : filter_linear_mipmap,repeat_disable;
 uniform sampler2D atlas : source_color,filter_linear_mipmap_anisotropic,repeat_disable;
 uniform sampler2D paths : filter_linear_mipmap,repeat_disable;
@@ -91,6 +92,8 @@ void fragment(){
  NORMAL=normalize(NORMAL+vec3(mid.r-.5,speck-.5,mid.b-.5)*(.11+cliff*.36));
  ROUGHNESS=mix(.95,.46,wet);
  ROUGHNESS=mix(ROUGHNESS,.29,puddle);
+ ALBEDO=seat_paths(ALBEDO,UV,mid.g);
+ ALBEDO=wash_water(ALBEDO,UV,p,mid.g,trail,true);
  float fringe=1.-smoothstep(.18,.85,texture(ground_types,UV).a);
  ALBEDO=mix(ALBEDO,vec3(.61,.68,.72)*dot(ALBEDO,vec3(.28,.59,.13)),fringe*.81);
 }
