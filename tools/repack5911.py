@@ -1,4 +1,4 @@
-"""Keep the previous Windows build's imported art intact (M5.9.11 through M5.15.2).
+"""Keep the previous Windows build's imported art intact (M5.9.11 through M5.15.3).
 python tools/repack5911.py old.exe exported.pck release.pck
 Then run tools/embed5610.py old.exe release.pck new.exe.
 """
@@ -8,6 +8,8 @@ import struct
 import sys
 
 RELEASES = {
+    "9553cbe9003cc3b36c551662ea5e481593242ce7006971ec95a790fc012eef64": (
+        b"M5.15.3", ("hex/board", "hex/brain", "hex/stratagems")),
     "2ecf10f75c955ecd9869ec88262ee3c29b0d36131192699c82939fa5d6653d15": (
         b"M5.15.2", ("hex/ui", "hex/themes/jade")),
     "4af952fb46654d7a30e96c0b42bb9f10645edaedb575e3ca9a6e099234c5662f": (
@@ -110,7 +112,7 @@ def build(source, exported, dest):
     missing = old.keys() - new.keys()
     removed = CLASSIC if version == b"M5.10.4" else set()
     assert removed <= missing
-    if version in (b"M5.15.1", b"M5.15.2"):
+    if version in (b"M5.15.1", b"M5.15.2", b"M5.15.3"):
         # A code-only export may omit art imports. The hash-pinned pack supplies them.
         assert all((k.startswith("art/") and k.endswith(".import")) or
                    (k.startswith(".godot/imported/") and k.endswith((".scn", ".ctex", ".fontdata")))

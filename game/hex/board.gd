@@ -27,10 +27,10 @@ var romance=0
 var arts=preload("res://game/hex/stratagems.gd").new()
 # Signed by the deployed officer, independent of the local formation aura.
 const SPIRIT={
-	"赵云":Vector2i(4,3),"张飞":Vector2i(6,1),"关羽":Vector2i(5,3),
-	"诸葛亮":Vector2i(2,6),"刘备":Vector2i(3,5),"吕布":Vector2i(7,1),
+	"赵云":Vector2i(9,9),"张飞":Vector2i(5,2),"关羽":Vector2i(11,9),
+	"诸葛亮":Vector2i(6,17),"刘备":Vector2i(3,5),"吕布":Vector2i(18,11),"黄忠":Vector2i(6,3),
 	"曹操":Vector2i(4,4),"张辽":Vector2i(5,2),"郭嘉":Vector2i(3,4),
-	"司马懿":Vector2i(2,5),"孙权":Vector2i(2,4),"周瑜":Vector2i(4,4)
+	"司马懿":Vector2i(2,5),"孙权":Vector2i(2,4),"周瑜":Vector2i(6,6),"庞统":Vector2i(5,5)
 }
 var brain=preload("res://game/hex/brain.gd").new()
 
@@ -92,7 +92,7 @@ func _init(req):
 				units[id].war=clampi(data.war,0,100)
 				units[id].hp=100
 				units[id].spirit=SPIRIT.get(title,Vector2i(
-					clampi(ceili(data.war/25.),1,4),clampi(ceili(data.wit/25.),1,4)))
+					clampi(ceili((data.war-70)/6.),1,4),clampi(ceili((data.wit-70)/6.),1,4)))
 				units[id].aura=clampi(roundi(maxf(data.wit,data.war)/10.),4,12)
 				n+=1
 	if req.practice and req.get("drill",false):
@@ -373,24 +373,32 @@ func cover(hero):
 	# ARMOR is incoming damage, so a smaller value gives better cover.
 	return mini(80,roundi(100.*n/(n+700.*Army.ARMOR[troop.k])))
 
-# Only personal attacks and personal defence scale. Keep the army's
+# Martial training is separate from the optional romance multiplier.
+func martial(hero):
+	return clampf((hero.war-90)*.1,0.,1.)
+
+# Romance scales personal attacks and defence separately. Keep the army's
 # original command, morale, matchups and campaign attributes untouched.
 func prowess(hero):
 	var war=hero.war*.01
 	return romance*.01*(.2+.8*war*war*war)
 
+func personal_attack(hero):
+	var ability=clampi(maxi(hero.war,hero.wit),65,85)
+	return (1.-.03*(85-ability)+.85*martial(hero))*(1.+2.*prowess(hero))
+
 func duel_defense(hero):
-	return roundi(.4*hero.war+80.*prowess(hero))+morale(hero.s).y
+	return roundi(.4*hero.war+12.*martial(hero)+80.*prowess(hero))+morale(hero.s).y
 
 func officer_hit(u,hero):
 	if u.k==7:
-		return roundi(20.*(1.+prowess(u))*(1.-.5*prowess(hero)))
+		return roundi(20.*(1.+prowess(u))*(1.-.5*prowess(hero))*(1.+.25*martial(u))/(1.+.2*martial(hero)))
 	if u.k==8:return 20
-	return roundi(20.*(1.-.75*prowess(hero)))
+	return roundi(20.*(1.-.75*prowess(hero))/(1.+.2*martial(hero)))
 
 func duel_damage(u,hero):
 	var troop=escort_of(hero)
-	var force=(20.+.8*u.war)*(1.+prowess(u))*(100-cover(hero))/(100.+duel_defense(hero))
+	var force=(20.+.8*u.war+25.*martial(u))*(1.+prowess(u))*(100-cover(hero))/(100.+duel_defense(hero))
 	if land[hero.p] in ["树林","丘陵"]:force*=.8
 	if troop!=null and troop.guard:force*=.72
 	return maxi(1,roundi(force))
@@ -406,8 +414,7 @@ func escort_hit(u,hero):
 	force*=(100.+Army.MATCH[troop.k][4])/200.
 	force*=(100.+morale(hero.s).x)/(100.+duel_defense(u))
 	if troop.guard:force*=1.25
-	if "离间" in troop.effects:force*=1.-troop.effects["离间"].penalty
-	elif troop.weak:force*=.65
+	force*=1.-disruption(troop)
 	return clampi(roundi(force),1,u.hp)
 
 const ARCHERS=["黄忠","太史慈","吕布","庞德","董卓","韩当"]
@@ -459,6 +466,12 @@ func command_bonus(u, roster=null):
 	var id=companion(u,roster)
 	return roster[id].war if id>=0 and leads(roster[id],u) else 0
 
+# Overlapping orders use the stronger penalty, never multiply two vulnerabilities.
+func disruption(u):
+	var penalty=u.effects["离间"].penalty if "离间" in u.effects else (.35 if u.weak else 0.)
+	if "迷阵" in u.effects:penalty=maxf(penalty,u.effects["迷阵"].penalty)
+	return penalty
+
 func damage(u,v):
 	var base=army.count[u.id]*[.28,.32,.38,.32,.38,.44,.49][u.k] if u.k<7 else (145. if u.k==8 else 45.+u.aura*4.)
 	var factor=Army.ARMOR[v.k]*army.power[u.s]/army.power[v.s]
@@ -466,13 +479,12 @@ func damage(u,v):
 	if u.k<7:factor*=1.+morale(u.s).x*.01
 	if u.k<7:factor*=Army.MATCH[u.k][v.k]*.01
 	elif u.k==7 and not u.skill:
-		factor*=1.+2.*prowess(u)
+		factor*=personal_attack(u)
 		if weapon(u,v.p)=="射箭":factor*=Army.MATCH[3][v.k]*.01
 	if land[v.p] in ["树林","丘陵"]:factor*=.8
 	if v.guard:factor*=.72
-	if "离间" in u.effects:factor*=1.-u.effects["离间"].penalty
-	elif u.weak:factor*=.65
-	if "离间" in v.effects:factor*=1.+v.effects["离间"].penalty
+	factor*=1.-disruption(u)
+	if v.effects:factor*=1.+disruption(v)
 	if u.k in [4,5] and u.moved:factor*=1.2
 	return clampi(roundi(base*factor*(1.+command_bonus(u)*.01)*(100+aura(u))/(100.+aura(v))),1,army.count[v.id])
 

@@ -9,7 +9,7 @@ const BOOK={
 const AREA=["火攻","水淹","迷阵","救治"]
 const HELP={"火攻":"焚军，林地更强","水淹":"减兵减速，近水加倍","雷击":"重创兵将",
 	"东风":"全军行动 +2，增强火攻","离间":"削弱攻防，禁激励","瘟疫":"伤兵，可传染",
-	"迷阵":"减行动与射程","救治":"恢复兵将，解疫"}
+	"迷阵":"减行动、射程和攻防","救治":"恢复兵将，解疫"}
 const COLORS={"火攻":"ff893f","水淹":"48ceff","雷击":"b7aaff","东风":"83ffe7","离间":"fb88e5","瘟疫":"c6ed55","迷阵":"b1d5ff","救治":"72ffa9"}
 var rng=RandomNumberGenerator.new()
 var last={}
@@ -144,8 +144,8 @@ func forecast(b,u,p,blocked=false):
 					effect={left=r.duration,rate=.10*factor}
 					r.value+=n*.10*r.duration*factor
 				"迷阵":
-					effect={left=r.duration,move=r.slow,range_loss=0 if blocked else 1}
-					r.value+=15.*r.slow*r.duration
+					effect={left=r.duration,move=r.slow,range_loss=0 if blocked else 1,penalty=minf(.8,.75*power(b,u))*scale}
+					r.value+=(5.*r.slow+n*.32*effect.penalty)*r.duration
 				"救治":
 					var missing=(100 if hero else b.army.initial[id])-n
 					if not missing and "瘟疫" not in v.effects:continue
@@ -162,7 +162,7 @@ func summary(r):
 	var time=" %d轮"%r.duration
 	match r.name:
 		"东风":return "行动+2 火攻+%d%%"%roundi(50.*r.power)+time
-		"迷阵":return "行动−%d 射程−%d"%[r.slow,0 if r.blocked else 1]+time
+		"迷阵":return "攻防−%d%% 行动−%d 射程−%d"%[roundi(100.*r.rows[0].effect.penalty),r.slow,0 if r.blocked else 1]+time
 		"离间":return "攻防−%d%% 禁激励"%roundi(100.*r.rows[0].effect.penalty)+time
 		"瘟疫":return "每轮−%.1f%%"%(10.*r.power)+time
 		"救治":return "兵+%d 将+%d 解疫"%[-r.loss,-r.hp]

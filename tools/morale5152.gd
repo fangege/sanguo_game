@@ -22,7 +22,7 @@ func run():
 	check(g.battles.open(g,"hex",true),"open trial")
 	var ui=g.rts
 	var font=g.hud.font
-	for label in ["攻+21%","防+18%","攻+0%","防+0%"]:
+	for label in ["攻+38%","防+37%","攻+0%","防+0%"]:
 		check(font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x<=65,"stat fits")
 	check(font.get_string_size("我方士气",HORIZONTAL_ALIGNMENT_LEFT,-1,18).x<=80,"title fits")
 	check(font.get_string_size("AI 困难  ·  演绎 100%",HORIZONTAL_ALIGNMENT_LEFT,-1,16).x<177,"AI fits")
@@ -41,7 +41,7 @@ func run():
 				var expected=left if i==0 else 1-left
 				check(item.side==expected,"attacker left")
 				check(item.title==("我方士气" if expected==0 else "敌方士气"),"perspective")
-				check(item.bonus==Vector2i(12,10),"starting team")
+				check(item.bonus==([Vector2i(20,28),Vector2i(12,10)][expected]),"starting team")
 				check(not item.rect.intersects(ui.AI_TAG) and item.rect.end.y<88 and item.rect.position.y>=50,"banner clearance")
 				ui.pointer=item.rect.get_center()
 				check(not ui.on_map(ui.pointer) and ui.pick()==b.VOID,"no orders through morale")
@@ -59,9 +59,9 @@ func run():
 		sc.impact=.48
 		sc.age=.2
 		b.units.erase(16)
-		check(ui.morale_state().sides[left].bonus==Vector2i(12,10),"before Zhang Fei leaves")
+		check(ui.morale_state().sides[left].bonus==Vector2i(20,28),"before Zhang Fei leaves")
 		sc.age=.5
-		check(ui.morale_state().sides[left].bonus==Vector2i(6,9),"after Zhang Fei leaves")
+		check(ui.morale_state().sides[left].bonus==Vector2i(15,26),"after Zhang Fei leaves")
 		check(ui.morale_state().sides[1-left].bonus==Vector2i(12,10),"other side unchanged")
 		sc.actor=-1
 		b.units.erase(15)

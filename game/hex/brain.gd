@@ -128,6 +128,11 @@ func combo(b,u,r):
 				if fire:best=maxf(best,fire.loss*(1.-fire.odds*.005))
 			extra+=best*(1.+.5*r.power)
 		if extra==0. and r.duration==1:return -r.value
+	elif r.name=="迷阵":
+		# Prioritize a cluster allies can actually hit during the debuff.
+		for row in r.rows:
+			var victim=b.units[row.id]
+			extra+=minf(b.army.count[row.id],follow(b,u,victim.p))*row.effect.penalty*(1.-r.odds*.005)
 	elif r.name=="离间":
 		extra=minf(follow(b,u,r.at),b.army.count[b.occupant(r.at)])*.5*r.power*(1.-r.odds*.005)
 	elif r.name=="火攻":
