@@ -23,6 +23,8 @@ func hit(g, pos):
 	for j in 3:
 		var alt=g.world.ground(g.world.logical_map(Vector2(p.x,p.z)))
 		p=origin+ray*((alt-origin.y)/ray.y)
+	var summit=g.world.geography.summit_at(origin,p)
+	if summit>=0:return summit
 	var v=g.world.logical_map(Vector2(p.x,p.z))
 	var n=g.sim.nearest(v)
 	return n if g.sim.point(n).distance_to(v)<12 else -1

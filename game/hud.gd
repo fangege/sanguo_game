@@ -136,8 +136,14 @@ func portrait(n,x,y,d):
 	draw_texture_rect_region(sheet,Rect2(x,y,d,d),Rect2(k%cols*a+4,int(k/cols)*a+4,a-8,a-8))
 func mini_xy(p):return mapbox.position+chart(p)/atlas.size*mapbox.size
 func team(side):return Insignia.color(side,s.player)
-func draw_lakes(rect):
+func draw_landmarks(rect):
 	var scale=rect.size/atlas.size
+	for cell in s.summits:
+		var spot=rect.position+chart(s.point(cell))*scale
+		var r=maxf(2.3,8.*scale.x)
+		var ridge=PackedVector2Array([spot+Vector2(-r,.66*r),spot+Vector2(0,-r),spot+Vector2(r,.66*r)])
+		draw_colored_polygon(ridge,Color("485c55"))
+		if r>4.:draw_line(ridge[1],spot+Vector2(.27*r,.57*r),Color("e0d5ae"),1.4,true)
 	for cell in s.lakes:
 		var center=rect.position+chart(s.point(cell))*scale
 		var tint=Color("4b9899")
@@ -148,7 +154,7 @@ func draw_lakes(rect):
 
 func mini_map():
 	draw_texture_rect(scroll,mapbox,false,atlas_tint)
-	draw_lakes(mapbox)
+	draw_landmarks(mapbox)
 	g.world.fog_map.overlay(self,mapbox)
 	for c in s.cities.values():
 		if not s.sight.seen(c.p):continue
@@ -332,7 +338,7 @@ func terrain_hint(full):
 	var p=map_pick(g.mouse) if full else g.hit(g.mouse)
 	if p<0 or p>=s.cells.size():return
 	var label=s.terrain_name(p)
-	if p in s.lakes:label=s.lake_notice(p)
+	if p in s.barriers:label=s.barrier_notice(p)
 	elif p in s.frontier:label=s.Frontier.NOTICE
 	elif s.terrain_at(p)<4:
 		label+="  ·  "+("轻骑 %d  步兵 %d"%[roundi(s.Terrain.score([0,0,0,0,1,0,0],s.terrain_at(p))),roundi(s.Terrain.score([1],s.terrain_at(p)))])
@@ -399,9 +405,8 @@ func natural_names(regions):
 		draw_string_outline(serif,origin,title,HORIZONTAL_ALIGNMENT_LEFT,-1,size,1,ink_color)
 		draw_string(serif,origin,title,HORIZONTAL_ALIGNMENT_LEFT,-1,size,ink_color)
 		if area.has_point(g.mouse) and not hint and not g.panel and g.hover==-1:
-			if mountain:hint=title+" · 山岳景观，通行按地块判定"
-			elif stream:hint=title+" · 景观水系，无需渡口，不通航"
-			else:hint=s.lake_notice(s.nearest(geo.point(item)))
+			if stream:hint=title+" · 景观水系，无需渡口，不通航"
+			else:hint=s.barrier_notice(s.nearest(geo.point(item)))
 			hint_target=area
 
 func ink_name(regions,pos,label,side):
@@ -1049,7 +1054,7 @@ func overview():
 	seals={}
 	layout()
 	draw_texture_rect(realm,atlas,false,atlas_tint)
-	draw_lakes(atlas)
+	draw_landmarks(atlas)
 	g.world.fog_map.overlay(self,atlas)
 	if national:
 		var colors={}

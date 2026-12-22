@@ -1,13 +1,16 @@
 extends RefCounted
 # Coordinates follow the staggered map. A half column is nine map units.
-# The campaign owns lake cells. Streams and peak markers remain purely visual.
+# Place each summit on the same campaign cell that blocks land movement.
 const STEP=Vector2(18.,15.588457)
-const MARKS={
-	"东岳·泰山":[56.,14.67,8.2,13.2,0],
-	"西岳·华山":[37.72,18.38,9.8,17.,1],
-	"中岳·嵩山":[44.56,18.30,7.65,14.5,2],
-	"北岳·恒山":[45.27,8.62,10.2,16.8,3],
-	"南岳·衡山":[44.,30.65,7.7,10.5,4],
+const PEAK_SHAPES={
+	"东岳·泰山":[8.2,13.2,0],
+	"西岳·华山":[8.8,17.,1],
+	"中岳·嵩山":[7.65,14.5,2],
+	"北岳·恒山":[8.8,16.8,3],
+	"南岳·衡山":[7.7,10.5,4]
+}
+var summit_hits={}
+var MARKS={
 	"洞庭湖":[42.42,27.12],
 	"鄱阳湖":[51.73,28.18],
 	"湘江":[43.14,29.28],
@@ -104,6 +107,10 @@ func build(w):
 		shore_roads(w.sim)
 		mask.generate_mipmaps()
 		texture=ImageTexture.create_from_image(mask)
+	for cell in w.sim.summits:
+		var title=w.sim.summits[cell]
+		var xy=w.sim.point(cell)/STEP
+		MARKS[title]=[xy.x,xy.y]+PEAK_SHAPES[title]
 	for title in MARKS:
 		var a=MARKS[title]
 		var p=point(a)
@@ -120,9 +127,28 @@ func build(w):
 		summit.visibility_range_end=410.
 		w.add_child(summit)
 		summits.append(summit)
+		summit_hits[w.sim.nearest(p)]=[summit,model.generate_triangle_mesh()]
 		ranges.append(Vector3(p.x,p.y,(a[2]+2.4)*(a[2]+2.4)))
 		anchors[title]+=Vector3.UP*model.get_aabb().end.y*a[3]
 	material.shader=preload("res://game/themes/scroll/peaks.gdshader")
+
+# A click on a tall summit otherwise lands on the ground behind it.
+# Only test the part of the camera ray in front of the ground.
+func summit_at(origin,ground):
+	var hit=-1
+	var closest=origin.distance_squared_to(ground)
+	for cell in summit_hits:
+		var entry=summit_hits[cell]
+		var node=entry[0]
+		if not node.is_visible_in_tree() or node.global_position.distance_to(origin)>=node.visibility_range_end:continue
+		var local=node.global_transform.affine_inverse()
+		var result=entry[1].intersect_segment(local*origin,local*ground)
+		if not result:continue
+		var distance=origin.distance_squared_to(node.global_transform*result.position)
+		if distance<closest:
+			hit=cell
+			closest=distance
+	return hit
 
 func apply(w):
 	material.set_shader_parameter("grain",w.classic_ground.get_shader_parameter("detail_map"))

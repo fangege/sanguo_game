@@ -73,8 +73,8 @@ var pending={}
 
 func travel(g,p,shift=false,mode="行军",target=-1,origin=-1):
 	var s=g.sim
-	if p in s.lakes:
-		s.msg(s.lake_notice(p))
+	if p in s.barriers:
+		s.msg(s.barrier_notice(p))
 		return
 	if p in s.frontier:
 		s.msg(s.Frontier.NOTICE)

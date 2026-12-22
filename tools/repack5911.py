@@ -1,4 +1,4 @@
-"""Keep the previous Windows build's imported art intact (M5.9.11 through M5.14.4).
+"""Keep the previous Windows build's imported art intact (M5.9.11 through M5.14.5).
 python tools/repack5911.py old.exe exported.pck release.pck
 Then run tools/embed5610.py old.exe release.pck new.exe.
 """
@@ -8,6 +8,9 @@ import struct
 import sys
 
 RELEASES = {
+    "928e8f293367f0a65d32c3c4a15c5a17a637c03ff7a8ea745a87063746adb37f": (
+        b"M5.14.5", ("atlas_test", "control/orders", "control/selection", "hud", "strategy/campaign",
+                     "strategy/frontier", "themes/geography")),
     "800628e4c27fe60b7f4859d2ddeca7802867f6d2114900ceb13d98e0a5f941eb": (
         b"M5.14.4", ("atlas_test", "control/orders", "hud", "strategy/campaign", "strategy/frontier", "themes/geography")),
     "ee7ff9ca775bd94463fdcde4fb588fc836a5bd3cc315845d60cb48d5796ee7f7": (
@@ -136,6 +139,8 @@ def build(source, exported, dest):
                         "game/themes/scroll/land.gdshader", "game/themes/scroll/wood.gdshader",
                         "game/themes/scroll/peaks.gdshader", "game/themes/scroll/keep.gdshader",
                         "game/water.gdshader"})
+    if version == b"M5.14.5":
+        updates.add("data/world.json")
     if version == b"M5.14.4":
         updates.update({"data/world.json", "game/themes/waterscape.gdshaderinc",
                         "game/themes/hero_land.gdshader", "game/themes/jade/land.gdshader"})
