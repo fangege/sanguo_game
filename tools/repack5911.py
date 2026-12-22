@@ -1,4 +1,4 @@
-"""Keep the previous Windows build's imported art intact (M5.9.11 through M5.11.2).
+"""Keep the previous Windows build's imported art intact (M5.9.11 through M5.11.3).
 python tools/repack5911.py old.exe exported.pck release.pck
 Then run tools/embed5610.py old.exe release.pck new.exe.
 """
@@ -30,6 +30,8 @@ RELEASES = {
     "5694f6684b7824e00fdc768b3889c4471d7d97004136421cd7835bbb4226da78": (
         b"M5.11.2", ("atlas_test", "control/orders", "hud", "rankings", "shared/terrain",
                      "strategy/campaign", "strategy/frontier", "ui/territories")),
+    "447785ddd350e448ca150c3cb4837e494f53f5985067981a80929d0d38cd2570": (
+        b"M5.11.3", ("hex/board", "hex/scene", "hex/stage", "hex/themes/jade", "hex/ui")),
 }
 
 

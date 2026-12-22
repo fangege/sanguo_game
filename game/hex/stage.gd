@@ -288,8 +288,9 @@ func update_units(scene):
 		if not root.visible:continue
 		var u=list[id]
 		var playing=active and scene.actor==id
-		var accompanying=active and scene.action=="行军" and scene.escort==id
-		var walking=(playing or accompanying) and scene.action=="行军"
+		var reverse=active and (scene.partner==id or scene.partner_escort==id)
+		var accompanying=active and scene.action=="行军" and (scene.escort==id or scene.partner_escort==id)
+		var walking=(playing or accompanying or reverse) and scene.action=="行军"
 		var pos=terrain.place(u.p)
 		var garrison=hp.get(u.p,0)>0 and not walking
 		var facing=1. if u.s==b.army.attacker else -1.
@@ -302,7 +303,13 @@ func update_units(scene):
 			var j=mini(floori(f),scene.cells.size()-2)
 			var a=terrain.place(scene.cells[j])
 			var end=terrain.place(scene.cells[j+1])
+			if reverse:
+				end=a
+				a=terrain.place(scene.cells[1])
 			pos=a.lerp(end,f-j)
+			if scene.partner>=0:
+				# Pass on opposite sides of the shared edge.
+				pos+=Vector3(end.z-a.z,0,a.x-end.x)*(.31*sin(PI*f))
 			angle=atan2(end.x-a.x,end.z-a.z)
 			pos.y=maxf(pos.y,terrain.level(pos.x,pos.z))
 		elif playing:
@@ -334,7 +341,7 @@ func update_units(scene):
 		if stacked:pos+=Vector3(1.38,0,-1.52)
 		var size_factor=.74 if garrison else .61 if stacked else (1.22 if u.k==7 else 1.57 if u.k<4 else 1.46 if u.k==6 else 1.37)
 		if walking:
-			var depart=scene.cells[0]
+			var depart=scene.cells[1 if reverse else 0]
 			var from_fort=hp.get(depart,0)>0
 			var from_stack=u.k==7 and (from_fort or scene.before.get(u.id,{}).get("bound",-1)>=0)
 			var leave=1.-smoothstep(0.,.55,(scene.travel()*(scene.cells.size()-1)))

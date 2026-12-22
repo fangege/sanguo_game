@@ -202,6 +202,13 @@ func stopped(u,p):
 		if not mounted(u) or v.k in [2,4,5]:return true
 	return false
 
+func can_enter(u,p):
+	if not land.has(p) or land[p]=="山峰" or protected_site(p,u.s) or hostile(p,u.s):return false
+	return not (p==city and u.s==army.attacker and u.k in [3,6,7])
+
+func step_cost(u,p):
+	return Terrain.tactical(u.k,"平地" if spec.has("ground") and land[p]=="树林" else land[p])
+
 func reach(u):
 	prev={}
 	var costs={u.p:0}
@@ -213,42 +220,75 @@ func reach(u):
 		if a!=u.p and stopped(u,a):continue
 		for d in DIR:
 			var b=a+d
-			if not land.has(b) or land[b]=="山峰" or protected_site(b,u.s) or hostile(b,u.s):continue
+			if not can_enter(u,b):continue
 			if occupant(b,u.k==7)>=0:continue
 			# A carried officer cannot share a cell with another officer.
 			if carrying and occupant(b,true)>=0:continue
-			if b==city and u.s==army.attacker and u.k in [3,6,7]:continue
-			var cost=Terrain.tactical(u.k,"平地" if spec.has("ground") and land[b]=="树林" else land[b])
-			var value=costs[a]+cost
+			var value=costs[a]+step_cost(u,b)
 			if value>u.mp or value>=costs.get(b,99):continue
 			costs[b]=value
 			prev[b]=a
 			q.append(b)
 	return costs
 
+# Occupied cells never enter reach() or become shortcuts through the line.
+func swap_plan(u,p):
+	if u.k>=7 or dist(u.p,p)!=1:return {}
+	var id=occupant(p)
+	if id<0 or units[id].s!=u.s:return {}
+	var v=units[id]
+	if not active(u) or not active(v):return {hint="无法换位 · 有部队已结束行动"}
+	if not can_enter(u,p) or not can_enter(v,u.p):return {hint="无法换位 · 地形或城防限制"}
+	var first=companion(u)
+	var second=companion(v)
+	if first!=occupant(u.p,true) or second!=occupant(p,true):return {hint="无法换位 · 武将占位"}
+	var cost=step_cost(u,p)
+	var back=step_cost(v,u.p)
+	if u.mp<cost:return {hint="无法换位 · %s 需 %d 点行动力"%[u.title,cost]}
+	if v.mp<back:return {hint="无法换位 · %s 需 %d 点行动力"%[v.title,back]}
+	var hint="右键换位 · 本队 %d 点，友军 %d 点"%[cost,back]
+	if stopped(u,p) or stopped(v,u.p):hint+=" · 有部队到达即停"
+	return {other=id,first=first,second=second,cost=cost,back=back,hint=hint}
+
+func relocate(u,p,spent,carried):
+	var halt=stopped(u,p)
+	u.mp=0 if halt else u.mp-spent
+	u.p=p
+	u.moved=true
+	if carried>=0:
+		var hero=units[carried]
+		hero.p=p
+		hero.moved=true
+		hero.mp=0 if halt else maxi(0,hero.mp-spent)
+
 func move(u,p):
 	if not active(u) or p==u.p:return false
+	var plan=swap_plan(u,p)
+	if plan:
+		if not plan.has("other"):return false
+		var v=units[plan.other]
+		var start=u.p
+		trace=[start,p]
+		trace_actor=u.id
+		prev={p:start}
+		# Both escorts were resolved before either position changes.
+		relocate(u,p,plan.cost,plan.first)
+		relocate(v,start,plan.back,plan.second)
+		note=u.title+" 与 "+v.title+" 已换位"
+		if city in trace and u.s==army.attacker:end(u.s,"占领主城")
+		return true
 	var area=reach(u)
 	if not area.has(p):return false
 	trace=[u.p,p]
 	trace_actor=u.id
 	var carried=companion(u)
-	var spent=area[p]
-	u.mp=0 if stopped(u,p) else u.mp-spent
-	u.p=p
-	u.moved=true
+	relocate(u,p,area[p],carried)
 	note=u.title+" 进至"+land[p]
 	if u.k==7:
 		bind_at(u)
 		if u.bound>=0:note+=" · 随"+units[u.bound].title
 	elif carried>=0:
-		var hero=units[carried]
-		hero.p=p
-		hero.moved=true
-		# No extra independent travel points from riding with a formation.
-		hero.mp=maxi(0,hero.mp-spent)
-		if stopped(u,p):hero.mp=0
-		note+=" · "+hero.title+" 随军"
+		note+=" · "+units[carried].title+" 随军"
 	elif u.k<7:
 		var id=occupant(p,true)
 		if id>=0:bind_at(units[id])

@@ -13,6 +13,8 @@ var walls={}
 var joining=false
 var actor=-1
 var escort=-1
+var partner=-1
+var partner_escort=-1
 var route=[]
 var action=""
 var impact=.51
@@ -77,6 +79,8 @@ func animate(saved):
 	target=point(end)
 	actor=board.trace_actor
 	escort=-1
+	partner=-1
+	partner_escort=-1
 	route=[]
 	if actor<0:
 		duration=0.
@@ -88,6 +92,10 @@ func animate(saved):
 	if board.units[actor].p!=start:
 		action="行军"
 		escort=board.companion(u,before)
+		var other=board.occupant(start)
+		if u.k<7 and other>=0 and before[other].p==end:
+			partner=other
+			partner_escort=board.companion(before[other],before)
 		cells=[]
 		var pos=end
 		while pos!=start and board.prev.has(pos):
@@ -98,6 +106,7 @@ func animate(saved):
 		route.push_front(origin)
 		joining=u.k==7 and board.occupant(end)>=0
 		var per_cell=.205 if board.mounted(u) else .34 if u.k==6 else .29
+		if partner>=0:per_cell=.48
 		duration=.22+per_cell*(route.size()-1)+(.42 if joining else 0.)
 	else:
 		action=board.weapon(u,end)
@@ -127,9 +136,11 @@ func position(u):
 	var c=point(u.p)
 	if not active():return c
 	var t=time()
-	if u.id==actor or (action=="行军" and u.id==escort):
+	var reverse=u.id==partner or u.id==partner_escort
+	if u.id==actor or (action=="行军" and (u.id==escort or reverse)):
 		if action=="行军":
-			if stage:return stage.terrain.project(stage.bodies[actor][0].position)
+			if stage:return stage.terrain.project(stage.bodies[partner if reverse else actor][0].position)
+			if reverse:return target.lerp(origin,travel())
 			var f=travel()*(route.size()-1)
 			var j=mini(floori(f),route.size()-2)
 			return route[j].lerp(route[j+1],f-j)-Vector2(0,absf(sin(f*TAU))*3)

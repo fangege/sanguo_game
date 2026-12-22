@@ -354,3 +354,15 @@ func panel(h,ui,state):
 		var v=center+Vector2(i*13.-10.,-14.)
 		h.draw_polyline(PackedVector2Array([v-Vector2(6,10),v+Vector2(6,0),v+Vector2(-6,10)]),GOLD,4.,true)
 	h.center(center.x,center.y+3,"结束回合",17,LIGHT if enabled else h.muted)
+
+# Paired arrows mark a direct exchange, distinct from open movement cells.
+func swap_mark(h,center,focused):
+	var c=center+Vector2(0,-27)
+	var ink=Color("112c35")
+	var tone=Color.WHITE if focused else GOLD
+	h.draw_circle(c,11.,ink)
+	h.draw_arc(c,11.,0.,TAU,24,tone,1.6,true)
+	for direction in [-1.,1.]:
+		var tip=c+Vector2(6,-2.5)*direction
+		h.draw_line(c+Vector2(-6,-2.5)*direction,tip,tone,2.,true)
+		h.draw_line(tip,tip+Vector2(-4,-4)*direction,tone,2.,true)

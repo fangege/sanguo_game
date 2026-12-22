@@ -222,7 +222,7 @@ func input(e,buttons):
 		if b.attack(u,p) or b.move(u,p):
 			timer=scene.animate(saved)
 			select(-1 if u.done else u.id)
-		else:b.note="无法执行 · 请检查射程、遮挡或行动状态"
+		else:b.note=b.swap_plan(u,p).get("hint","无法执行 · 请检查射程、遮挡或行动状态")
 
 func hex_flat(center,r):
 	var poly=PackedVector2Array()
@@ -286,6 +286,7 @@ func display_state(u,hover,ok):
 			if u.skill=="回血":why="请选择受伤的友军"
 			elif b.protected_site(hover,u.s):why="城防未破，无法攻击驻军"
 			hint=why
+		elif ok and u.k<7 and id>=0:hint=b.swap_plan(u,hover).get("hint","")
 		elif ok and hover in area and u.k==7 and id>=0:
 			var effect="同格攻防 +%d%%"%u.aura
 			if b.leads(u,b.units[id]) and u.war>0:effect+=" · 加攻 +%d%%"%u.war
@@ -323,6 +324,11 @@ func draw(h):
 	if hover!=b.VOID:outline(h,hover,43,h.white,1.8)
 	scene.tokens(h,selected)
 	scene.effects(h)
+	if ok and u.k<7 and not scene.active():
+		for d in b.DIR:
+			var p=u.p+d
+			if b.swap_plan(u,p).has("other"):
+				style.swap_mark(h,scene.point(p),hover==p)
 	h.draw_set_transform(Vector2.ZERO,0.,Vector2.ONE)
 	style.panel(h,self,display_state(u,hover,ok))
 	h.hint=""
