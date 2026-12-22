@@ -111,8 +111,12 @@ func animate(saved):
 	else:
 		# The AI selects its skill after snapshot(), before resolving the attack.
 		action=board.weapon(board.units[actor],end)
-		duration={"斩将":1.24,"冲击":.98,"盾击":.84,"短兵":.8,"长枪":.86,"射箭":1.02,"投石":1.22}.get(action,1.)
+		duration={"冲击":.98,"盾击":.84,"短兵":.8,"长枪":.86,"射箭":1.02,"投石":1.22}.get(action,1.)
 		impact={"投石":.59,"射箭":.54,"冲击":.5}.get(action,.48)
+		if action=="斩将":
+			cells=board.charge_path.duplicate()
+			duration=.78+.23*(cells.size()-1)
+			impact=.5
 		if walls.get(end,0)>0 and board.forts[end]==0:duration=1.35
 	return duration
 
@@ -125,6 +129,12 @@ func time():
 func travel():
 	var t=clampf(age/maxf(.001,duration-(.42 if joining else 0.)),0.,1.)
 	return t+.48*t*(1.-t)*(2.*t-1.)
+
+# The impact holds briefly. Both legs use exactly the same hexes.
+func charge_step():
+	var t=time()
+	var progress=clampf((minf(t,1.-t)-.025)/.455,0.,1.)
+	return progress*(1.-.65*(1.-progress))*(cells.size()-1)
 
 func refresh_projection():
 	if not active():return
@@ -264,9 +274,7 @@ func tokens(h,selected):
 
 		var town=(walls if delayed else board.forts).get(u.p,0)>0 and not playing
 		var stacked=u.k==7 and (town or board.occupant(u.p)!=-1)
-		if playing and action=="斩将":
-			if time()>.14 and time()<.86:continue
-			stacked=false
+		if playing and action=="斩将" and charge_step()>.12:continue
 		if playing and action=="行军":
 			stacked=joining and travel()>=1.
 			if stacked:c+=Vector2(-12,10)
@@ -288,6 +296,9 @@ func physical_fx(h,t):
 	var wall=walls.get(cell,0)>0
 	var rock=action=="投石"
 	var charge=action in ["冲击","斩将"]
+	if action=="斩将":
+		var i=mini(floori(charge_step()),cells.size()-2)
+		dir=point(cells[i]).direction_to(point(cells[i+1]))
 	if charge and t<impact+.12:
 		var head=stage.terrain.project(stage.bodies[actor][0].position)
 		var strength=smoothstep(.12,.32,t)*(1.-smoothstep(impact,impact+.12,t))

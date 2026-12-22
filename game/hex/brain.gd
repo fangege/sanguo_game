@@ -42,12 +42,13 @@ func step(b):
 	var nearest=99
 	var choice=""
 	var skills=[u.tactic,""] if u.tactic else [""]
-	if u.k==7:skills.append("斩将")
+	if u.k==7 and u.mp>0:skills.append("斩将")
 	for skill in skills:
 		u.skill=skill
-		for p in b.land:
-			if b.dist(u.p,p)>b.radius(u):continue
-			var row=b.preview(u,p)
+		var zone=b.movement(u,{},true) if skill=="斩将" else null
+		for p in (zone if zone!=null else b.land):
+			if zone==null and b.dist(u.p,p)>b.radius(u):continue
+			var row=b.preview(u,p,zone)
 			if not row:continue
 			# Do not spend the whole siege shooting at lone officers outside the walls.
 			if u.k==6 and goal!=b.VOID and b.forts[goal]>0 and row[0]!="破墙" and b.dist(u.p,goal)>3:continue

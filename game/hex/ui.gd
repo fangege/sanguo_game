@@ -72,11 +72,11 @@ func select(id):
 	area={}
 	paths={}
 	if id in b.units and ready() and b.active(b.units[id]):
-		area=b.reach(b.units[id])
-		paths=b.prev.duplicate()
+		var u=b.units[id]
+		area=b.movement(u,paths,u.skill=="斩将")
 
 func ready():
-	return not paused and not auto_play and not confirm and b.phase==0 and b.winner<0
+	return not (scene.active() and scene.action=="斩将") and not paused and not auto_play and not confirm and b.phase==0 and b.winner<0
 
 func advance(dt,_edge):
 	step_view(dt)
@@ -134,11 +134,16 @@ func command(key):
 		"斩将":
 			var u=b.units.get(selected)
 			if ready() and u!=null and u.k==7 and b.active(u):
+				if u.mp<=0:
+					b.note="行动力已耗尽，无法斩将"
+					return
 				u.skill="" if u.skill=="斩将" else "斩将"
+				select(u.id)
 		"将技":
 			var u=b.units.get(selected)
 			if ready() and u!=null and b.active(u) and u.tactic:
 				u.skill="" if u.skill==u.tactic else u.tactic
+				select(u.id)
 		"驻防","待命":
 			if ready() and selected in b.units:
 				b.hold(b.units[selected],key=="驻防")
@@ -224,12 +229,10 @@ func input(e,buttons):
 	elif e.button_index==MOUSE_BUTTON_RIGHT and selected in b.units:
 		var u=b.units[selected]
 		var saved=scene.snapshot()
-		if u.skill=="斩将" and b.duel_block(u,p):
-			b.note=b.duel_block(u,p)
-			return
-		if b.attack(u,p) or b.move(u,p):
+		if b.attack(u,p) or (u.skill!="斩将" and b.move(u,p)):
 			timer=scene.animate(saved)
 			select(-1 if u.done else u.id)
+		elif u.skill=="斩将":b.note=b.duel_block(u,p)
 		else:b.note=b.swap_plan(u,p).get("hint","无法执行 · 请检查射程、遮挡或行动状态")
 
 func hex_flat(center,r):
@@ -258,7 +261,7 @@ func unit_detail(u):
 		if b.army.count[u.id]>3000:detail+=" · 破墙最多计3000人"
 	if u.k==6:detail="移动后不能投石"
 	if u.k==7:detail="邻格用刀 · 两格射箭 · 骑行"
-	if u.skill:detail={"斩将":"右键冲击 1–2 格内敌将 · 再按 E 取消","回血":"恢复友军，最多 90 人","离间":"目标下次行动攻击减弱","雷击":"远程单体打击"}.get(u.skill,"波及相邻敌军，最多各 25 人")
+	if u.skill:detail={"斩将":"右键冲击可达敌将，原路返回 · E 取消","回血":"恢复友军，最多 90 人","离间":"目标下次行动攻击减弱","雷击":"远程单体打击"}.get(u.skill,"波及相邻敌军，最多各 25 人")
 	if b.companion(u)>=0:
 		var leader=b.units[b.companion(u)]
 		detail=leader.title+(" · 额外加攻 +%d%%"%b.command_bonus(u) if b.command_bonus(u)>0 else " · 仅同格激励")
@@ -284,18 +287,19 @@ func display_state(u,hover,ok):
 		if hover in b.forts:label+="  耐久 "+str(b.forts[hover])
 		var id=b.occupant(hover)
 		if id>=0:label+="  "+b.units[id].title
-		var row=b.preview(u,hover) if ok else []
+		var row=b.preview(u,hover,area) if ok else []
 		if row and row[0] in ["斩将","伤将"]:
 			var hero=b.units[b.occupant(hover,true)]
 			label="%s  生命 %d  掩护 %d%%"%[hero.title,hero.hp,b.cover(hero)]
 			hint="%s −%d  "%[row[0],row[1]]+("可击败" if row[1]>=hero.hp else "剩余 %d"%(hero.hp-row[1]))
+			if row[0]=="斩将":label+="  路耗 %d"%area[hover]
 			combat=true
 		elif row:
 			if u.k==7 and row[0]=="攻击":row[0]=b.weapon(u,hover)
 			hint="%s %d   反击 %d"%row
 			combat=true
 		elif ok and u.skill=="斩将":
-			hint=b.duel_block(u,hover)+" · E 取消"
+			hint=b.duel_block(u,hover,area)+" · E 取消"
 		elif ok and u.k==7 and b.hostile(hover,u.s):
 			var why="超出两格范围" if b.dist(u.p,hover)>2 else "视线受阻"
 			if u.skill=="回血":why="请选择受伤的友军"
@@ -330,10 +334,10 @@ func draw(h):
 	scene.refresh_projection()
 	scene.buildings(h)
 	for p in b.land:
-		if ok and u.skill!="斩将" and p in area and p!=u.p:
+		if ok and p in area and p!=u.p:
 			style.movement(h,self,p)
-		if ok and b.target(u,p)!="":outline(h,p,44,style.target_line,4.)
-	if ok and u.skill!="斩将" and hover in paths:
+		if ok and b.target(u,p,area)!="":outline(h,p,44,style.target_line,4.)
+	if ok and hover in paths and (u.skill!="斩将" or b.target(u,hover,area)=="斩将"):
 		var a=hover
 		while a in paths:
 			style.path_segment(h,scene.point(paths[a]),scene.point(a))

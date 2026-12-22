@@ -328,6 +328,7 @@ func panel(h,ui,state):
 			if u.bound>=0:title+=" · 随"+b.units[u.bound].title
 		h.text(97,742,title,20,LIGHT,361)
 		var desc="行动 %d   射程 %d"%[u.mp,b.radius(u)]
+		if u.skill=="斩将" and not u.done:desc="冲锋  %d 点"%u.mp
 		if u.done:desc+="   已行动"
 		if cid>=0:
 			desc+="   攻防 +%d%%"%b.aura(u)
@@ -342,7 +343,7 @@ func panel(h,ui,state):
 		var skill=state.unit.skill
 		button(h,Rect2(471,749,100,46),"下队 Tab","下一队",state.ready)
 		button(h,Rect2(573,749,78,46),"待命","待命",state.ok)
-		button(h,Rect2(653,749,91,46),"斩将 E","斩将",state.ok,state.ok and skill=="斩将")
+		button(h,Rect2(653,749,91,46),"斩将 E","斩将",state.ok and state.unit.mp>0,state.ok and skill=="斩将")
 		if state.tactic:
 			var active=skill==state.unit.tactic
 			button(h,Rect2(746,749,92,46),("普攻" if active else state.unit.tactic)+" Q","将技",state.ok,state.ok and active)

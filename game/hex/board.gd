@@ -20,6 +20,7 @@ var reason=""
 var penalty=0
 var trace=[]
 var trace_actor=-1
+var charge_path=[]
 var prev={}
 var spec
 # Signed by the deployed officer, independent of the local formation aura.
@@ -221,6 +222,14 @@ func step_cost(u,p):
 
 func reach(u):
 	prev={}
+	return movement(u,prev)
+
+func stronghold(p):
+	return p==city or p in forts or land.get(p,"") in ["主城","城市","军营","碉堡"]
+
+# Normal movement and a sortie share terrain prices, interception and stops.
+# An enemy officer is a terminal destination only, never a stepping stone.
+func movement(u,via,charge=false):
 	var costs={u.p:0}
 	if not active(u) or u.mp<=0:return costs
 	var q=[u.p]
@@ -230,15 +239,18 @@ func reach(u):
 		if a!=u.p and stopped(u,a):continue
 		for d in DIR:
 			var b=a+d
-			if not can_enter(u,b):continue
-			if occupant(b,u.k==7)>=0:continue
-			# A carried officer cannot share a cell with another officer.
-			if carrying and occupant(b,true)>=0:continue
+			if b==u.p or b not in land or land[b]=="山峰":continue
+			if charge and stronghold(b):continue
 			var value=costs[a]+step_cost(u,b)
 			if value>u.mp or value>=costs.get(b,99):continue
+			var officer=occupant(b,true) if charge else -1
+			var terminal=officer>=0 and units[officer].s!=u.s
+			if not terminal:
+				if not can_enter(u,b) or occupant(b,u.k==7)>=0:continue
+				if carrying and occupant(b,true)>=0:continue
 			costs[b]=value
-			prev[b]=a
-			q.append(b)
+			via[b]=a
+			if not terminal:q.append(b)
 	return costs
 
 # Occupied cells never enter reach() or become shortcuts through the line.
@@ -346,23 +358,18 @@ func cover(hero):
 func duel_damage(u,hero):
 	return maxi(1,roundi((20.+.8*u.war)*(100-cover(hero))*.01))
 
-func duel_block(u,p):
+func duel_block(u,p,area=null):
 	if u.k!=7 or not active(u):return "武将无法行动"
+	if u.mp<=0:return "行动力已耗尽"
+	if stronghold(p):return "主城、军营不可冲击"
 	var id=occupant(p,true)
-	if id<0 or units[id].s==u.s:return "请选择敌方武将"
-	if protected_site(p,u.s):return "城防未破，无法斩将"
-	var d=dist(u.p,p)
-	if d==1:return ""
-	if d!=2:return "斩将范围为 1 至 2 格"
-	for direction in DIR:
-		var m=u.p+direction
-		if dist(m,p)!=1 or land.get(m,"山峰") in ["山峰","浅河"]:continue
-		if forts.get(m,0)<=0 and occupant(m)<0 and occupant(m,true)<0:return ""
-	return "冲锋路线受阻"
+	if id<0 or units[id].s==u.s:return "请选择可达的敌将"
+	if area==null:area=movement(u,{},true)
+	return "" if p in area else "本次行动无法到达"
 
-func target(u,p):
+func target(u,p,area=null):
 	if not active(u) or p not in land or land[p]=="山峰" or (u.k==6 and u.moved):return ""
-	if u.skill=="斩将":return "斩将" if duel_block(u,p)=="" else ""
+	if u.skill=="斩将":return "斩将" if duel_block(u,p,area)=="" else ""
 	var d=dist(u.p,p)
 	if d>radius(u):return ""
 	var id=occupant(p)
@@ -404,8 +411,8 @@ func damage(u,v):
 	if u.k in [4,5] and u.moved:factor*=1.2
 	return clampi(roundi(base*factor*(1.+command_bonus(u)*.01)*(100+aura(u))/(100.+aura(v))),1,army.count[v.id])
 
-func preview(u,p):
-	var kind=target(u,p)
+func preview(u,p,area=null):
+	var kind=target(u,p,area)
 	if kind=="":return []
 	var id=occupant(p)
 	var hit=0
@@ -435,8 +442,18 @@ func hurt(id,n):
 		units.erase(id)
 
 func attack(u,p):
-	var row=preview(u,p)
+	var via={}
+	var area=movement(u,via,true) if u.skill=="斩将" else null
+	var row=preview(u,p,area)
 	if not row:return false
+	charge_path=[]
+	if row[0]=="斩将":
+		# Freeze the path before hold() consumes movement and the target may fall.
+		var cell=p
+		while cell!=u.p:
+			charge_path.push_front(cell)
+			cell=via[cell]
+		charge_path.push_front(u.p)
 	var id=occupant(p)
 	trace=[u.p,p]
 	trace_actor=u.id

@@ -1,5 +1,5 @@
 extends SceneTree
-# godot --headless --main-pack build/SanGuo-M5.12.1.exe -s <absolute path to this file>
+# godot --headless --main-pack build/SanGuo-M5.12.2.exe -s <absolute path to this file>
 var checks=0
 var failures=0
 
@@ -69,7 +69,7 @@ func run():
 	click(ui,mid,MOUSE_BUTTON_RIGHT)
 	check(u.p==a and not u.done,"斩将模式点空格不误移动")
 	enemy.p=b.at(8,4)
-	check(b.preview(u,enemy.p).is_empty(),"三格不可斩将")
+	check(b.preview(u,enemy.p)[0]=="斩将","三格且行动力足够可斩将")
 	enemy.p=z
 	shield.p=z
 	b.bind_at(enemy)

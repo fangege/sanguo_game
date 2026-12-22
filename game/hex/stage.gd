@@ -292,7 +292,8 @@ func update_units(scene):
 		var accompanying=active and scene.action=="行军" and (scene.escort==id or scene.partner_escort==id)
 		var walking=(playing or accompanying or reverse) and scene.action=="行军"
 		var pos=terrain.place(u.p)
-		var garrison=hp.get(u.p,0)>0 and not walking
+		var charging=playing and scene.action=="斩将"
+		var garrison=hp.get(u.p,0)>0 and not walking and not charging
 		var facing=1. if u.s==b.army.attacker else -1.
 		var angle=1.11*facing
 		var hit=0.
@@ -312,6 +313,17 @@ func update_units(scene):
 				pos+=Vector3(end.z-a.z,0,a.x-end.x)*(.31*sin(PI*f))
 			angle=atan2(end.x-a.x,end.z-a.z)
 			pos.y=maxf(pos.y,terrain.level(pos.x,pos.z))
+		elif charging:
+			var f=scene.charge_step()
+			var j=mini(floori(f),scene.cells.size()-2)
+			var a=charge_point(scene,j)
+			var end=charge_point(scene,j+1)
+			pos=a.lerp(end,f-j)
+			pos.y=maxf(pos.y,terrain.level(pos.x,pos.z))
+			angle=atan2(end.x-a.x,end.z-a.z)
+			angle+=PI*smoothstep(.49,.54,step)
+			angle=lerp_angle(1.11*facing,angle,smoothstep(0.,.055,step)*(1.-smoothstep(.93,1.,step)))
+			hit=smoothstep(.4,.5,step)*(1.-smoothstep(.5,.58,step))
 		elif playing:
 			var end=terrain.place(scene.cell)
 			angle=atan2(end.x-pos.x,end.z-pos.z)
@@ -319,8 +331,8 @@ func update_units(scene):
 			var recover=1.-smoothstep(scene.impact+.055,.94,step)
 			var strike=smoothstep(scene.impact-.15,scene.impact,step)*recover
 			hit=strike-.28*wind
-			if scene.action in ["斩将","冲击","长枪","盾击","短兵"]:
-				var depth={"斩将":.78,"冲击":.61,"长枪":.37,"盾击":.46,"短兵":.49}[scene.action]
+			if scene.action in ["冲击","长枪","盾击","短兵"]:
+				var depth={"冲击":.61,"长枪":.37,"盾击":.46,"短兵":.49}[scene.action]
 				var drive=pow(clampf((step-.1)/(scene.impact-.1),0.,1.),1.65) if rush else smoothstep(.16,scene.impact,step)
 				pos=pos.lerp(end,depth*drive*recover-.048*wind)
 				pos.y=maxf(pos.y,terrain.level(pos.x,pos.z))
@@ -361,6 +373,11 @@ func update_units(scene):
 				size_factor=.61
 			angle=lerp_angle(angle,1.11*facing,settle)
 			walking=scene.travel()<1.
+		if charging:
+			var from_fort=hp.get(u.p,0)>0
+			if from_fort or u.bound>=0:
+				size_factor=lerpf(.74 if from_fort else .61,1.22,smoothstep(0.,.55,scene.charge_step()))
+			walking=step>.025 and step<.975
 		root.position=pos
 		root.rotation.y=angle
 		root.scale=Vector3.ONE*size_factor*style.unit_scale
@@ -425,12 +442,27 @@ func update_units(scene):
 			node.position=dst+Vector3(cos(j*2.4),0,sin(j*2.4))*k*(2.+j%5)+Vector3.UP*(k*(6+j%8)-16*k*k)
 			node.rotation=Vector3(k*j,k*6,0)
 
+func charge_point(scene,i):
+	var p=scene.cells[i]
+	var pos=terrain.place(p)
+	if i==0:
+		var fort=scene.walls.get(p,0)>0
+		if fort:pos+=Vector3(-1.35,1.96,2.81) if p==b.city else Vector3(0,1.42,.84)
+		if fort or scene.before[scene.actor].bound>=0:pos+=Vector3(1.38,0,-1.52)
+	if i==scene.cells.size()-1:
+		if b.occupant(p)>=0:pos+=Vector3(1.38,0,-1.52)
+		var toward=terrain.place(scene.cells[i-1])-pos
+		toward.y=0.
+		pos+=toward.normalized()*1.45
+	return pos
+
 func impact_point(scene):
+	if scene.action=="斩将":return charge_point(scene,scene.cells.size()-1)+Vector3.UP*1.38
 	var dst=terrain.place(scene.cell)
 	var dir=terrain.place(scene.before[scene.actor].p)-dst
 	dir.y=0.
 	var wall=scene.walls.get(scene.cell,0)>0
-	return dst+dir.normalized()*(2.5 if wall else 1.86 if scene.action in ["斩将","短兵","冲击","长枪","盾击"] else 0.)+Vector3.UP*(2. if wall else 1.38)
+	return dst+dir.normalized()*(2.5 if wall else 1.86 if scene.action in ["短兵","冲击","长枪","盾击"] else 0.)+Vector3.UP*(2. if wall else 1.38)
 
 func flight(scene,i):
 	var launch=.18 if scene.action=="投石" else .12+i*.009
