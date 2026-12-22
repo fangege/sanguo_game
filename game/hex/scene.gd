@@ -113,8 +113,8 @@ func animate(saved):
 	else:
 		# The AI selects its skill after snapshot(), before resolving the attack.
 		action="斩将" if resolved==null else board.weapon(resolved,end)
-		duration={"冲击":.98,"盾击":.84,"短兵":.8,"长枪":.86,"射箭":1.02,"投石":1.22}.get(action,1.)
-		impact={"投石":.59,"射箭":.54,"冲击":.5}.get(action,.48)
+		duration={"冲击":.98,"盾击":.84,"短兵":.8,"长枪":.86,"射将":1.08,"射箭":1.02,"投石":1.22}.get(action,1.)
+		impact={"投石":.59,"射将":.65,"射箭":.54,"冲击":.5}.get(action,.48)
 		if action=="斩将":
 			cells=board.charge_path.duplicate()
 			duration=.78+.23*(cells.size()-1)
@@ -308,13 +308,22 @@ func physical_fx(h,t):
 			var p=fposmod(i*.381+t*3.,1.)
 			var dust=head-dir*(8.+27.*p)+dir.orthogonal()*sin(i*2.4)*(14.+p*6.)
 			h.draw_circle(dust,2.+5.*p,Color(.87,.75,.53,.42*(1.-p)*strength))
-	if action=="射箭" or rock:
+	if action in ["射箭","射将"] or rock:
 		for i in (1 if rock or before[actor].k>=7 else 9):
 			var q=stage.flight(self,i)
 			if q<0.:continue
 			if q<1.:
 				var tail=stage.terrain.project(stage.arc_point(self,i,maxf(0.,q-.11)))
 				var tip=stage.terrain.project(stage.arc_point(self,i,q))
+				if action=="射将":
+					for j in 5:
+						var next=stage.terrain.project(stage.arc_point(self,i,maxf(0.,q-.04*(j+1))))
+						h.draw_line(next,tip,Color(1.,.48,.05,.6-.11*j),9.-j,true)
+						h.draw_line(next,tip,Color(1.,.98,.67,1.-.18*j),3.,true)
+						tip=next
+					var head=stage.terrain.project(stage.arc_point(self,i,q))
+					h.draw_circle(head,4.,Color("fff9d0"))
+					continue
 				h.draw_line(tail,tip,Color(1.,.89,.63,.36 if rock else .64),2. if rock else 1.15,true)
 			elif not rock and q<1.24:
 				var tip=stage.terrain.project(stage.arc_point(self,i,1.))
@@ -332,6 +341,12 @@ func physical_fx(h,t):
 			var color=Color("afa28e") if wall else Color("d6b77f")
 			h.draw_circle(at,(2.+(i%4)+k*8.)*(1.38 if broken else 1.),Color(color,.52*(1.-k)))
 	if action=="射箭":return
+	if action=="射将":
+		h.draw_arc(contact,6.+24.*sqrt(k),0.,TAU,36,Color(1.,.83,.28,1.-k),3.,true)
+		for i in 8:
+			var ray=Vector2.from_angle(i*PI/4.)
+			h.draw_line(contact+ray*k*33.,contact+ray*(14.+24.*k),Color(1.,.93,.64,1.-k),2.,true)
+		return
 	var p=clampf(k*3.4,0.,1.)
 	if p>=1.:return
 	for i in (5 if heavy else 3):
@@ -378,7 +393,7 @@ func effects(h):
 		return
 	var tint={"火攻":"ff6926","水击":"5bdeff","回血":"6bff96","瘟疫":"b3d648","雷击":"beccff","离间":"db88ff"}.get(action,"ffbf54")
 	var color=Color(tint)
-	var physical=action in ["斩将","短兵","冲击","盾击","长枪","射箭","投石"]
+	var physical=action in ["射将","斩将","短兵","冲击","盾击","长枪","射箭","投石"]
 	if physical:
 		physical_fx(h,t)
 		if t<impact:return

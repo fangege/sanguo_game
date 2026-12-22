@@ -383,10 +383,19 @@ func escort_hit(u,hero):
 	if troop.weak:force*=.65
 	return clampi(roundi(force),1,u.hp)
 
+const ARCHERS=["黄忠","太史慈","吕布","庞德","董卓","韩当"]
+
+func can_snipe(u):
+	return u.k==7 and u.title in ARCHERS
+
+func officer_skill(u):
+	return u.skill in ["斩将","射将"]
+
 func duel_block(u,p,area=null):
+	if u.skill=="射将" and not can_snipe(u):return "该武将无法射将"
 	if u.k!=7 or not active(u):return "武将无法行动"
 	if u.mp<=0:return "行动力已耗尽"
-	if stronghold(p):return "主城、军营不可冲击"
+	if stronghold(p):return "主城、军营不可射将" if u.skill=="射将" else "主城、军营不可冲击"
 	var id=occupant(p,true)
 	if id<0 or units[id].s==u.s:return "请选择可达的敌将"
 	if area==null:area=movement(u,{},true)
@@ -394,7 +403,7 @@ func duel_block(u,p,area=null):
 
 func target(u,p,area=null):
 	if not active(u) or p not in land or land[p]=="山峰" or (u.k==6 and u.moved):return ""
-	if u.skill=="斩将":return "斩将" if duel_block(u,p,area)=="" else ""
+	if officer_skill(u):return u.skill if duel_block(u,p,area)=="" else ""
 	var d=dist(u.p,p)
 	if d>radius(u):return ""
 	var id=occupant(p)
@@ -443,9 +452,10 @@ func preview(u,p,area=null):
 	var hit=0
 	var back=0
 	match kind:
-		"斩将","伤将":
+		"斩将","射将","伤将":
 			var hero=units[occupant(p,true)]
-			var amount=duel_damage(u,hero) if kind=="斩将" else (30 if u.k==7 and u.skill else 20)
+			var amount=duel_damage(u,hero) if kind!="伤将" else (30 if u.k==7 and u.skill else 20)
+			if kind=="射将":amount=maxi(1,floori(amount*.65))
 			hit=mini(hero.hp,amount)
 			if kind=="斩将":back=escort_hit(u,hero)
 		"破墙":
@@ -469,7 +479,7 @@ func hurt(id,n):
 
 func attack(u,p):
 	var via={}
-	var area=movement(u,via,true) if u.skill=="斩将" else null
+	var area=movement(u,via,true) if officer_skill(u) else null
 	var row=preview(u,p,area)
 	if not row:return false
 	charge_path=[]
@@ -494,7 +504,7 @@ func attack(u,p):
 					army.wall=0
 					units[14].done=true
 		"救治":army.count[id]+=row[1]
-		"斩将","伤将":
+		"斩将","射将","伤将":
 			var hero=units[occupant(p,true)]
 			hero.hp-=row[1]
 			if row[2]:u.hp-=row[2]
@@ -507,6 +517,7 @@ func attack(u,p):
 				if u.hp<=0:
 					units.erase(u.id)
 					note+=" 败退"
+			elif row[0]=="射将":note+=" · 射将无反击"
 			elif row[0]=="斩将":note+=" · 无护卫反击"
 		"攻击":
 			if u.skill=="离间":units[id].weak=true

@@ -220,7 +220,7 @@ func button(h,r,title,key,enabled=true,lit=false):
 	if hot or lit:
 		band(h,r.grow(-2),Color("286467") if lit else Color("2f5361"))
 		h.draw_rect(r.grow(-2),GOLD,false,1.)
-	if r.position.y>700:
+	if r.position.y>700 and r.size.x>=76:
 		var p=Vector2(r.position.x+20,c.y)
 		var ink=GOLD if enabled else Color("828782")
 		coin(h,p,14,BLUE if enabled else backing,ink)
@@ -229,6 +229,10 @@ func button(h,r,title,key,enabled=true,lit=false):
 				for i in 2:
 					var a=p+Vector2(i*5-4,0)
 					h.draw_polyline(PackedVector2Array([a+Vector2(0,-5),a+Vector2(5,0),a+Vector2(0,5)]),ink,2.,true)
+			"射将":
+				h.draw_arc(p+Vector2(-6,6),12.,-PI*.5,0.,15,ink,1.8,true)
+				h.draw_line(p+Vector2(-6,-6),p+Vector2(6,6),ink,1.,true)
+				h.draw_line(p+Vector2(-6,6),p+Vector2(7,-7),ink,2.,true)
 			"斩将":
 				for d in [-1.,1.]:
 					h.draw_line(p+Vector2(-6*d,6),p+Vector2(6*d,-6),ink,2.3,true)
@@ -328,6 +332,7 @@ func panel(h,ui,state):
 			if u.bound>=0:title+=" · 随"+b.units[u.bound].title
 		h.text(97,742,title,20,LIGHT,361)
 		var desc="行动 %d   射程 %d"%[u.mp,b.radius(u)]
+		if u.skill=="射将" and not u.done:desc="射将  %d 点"%u.mp
 		if u.skill=="斩将" and not u.done:desc="冲锋  %d 点"%u.mp
 		if u.done:desc+="   已行动"
 		if cid>=0:
@@ -341,12 +346,15 @@ func panel(h,ui,state):
 		h.text(36,773,"左键选择   右键行动   同格再点切换武将",15,BRIGHT[0])
 	if state.unit and state.unit.k==7:
 		var skill=state.unit.skill
-		button(h,Rect2(471,749,100,46),"下队 Tab","下一队",state.ready)
-		button(h,Rect2(573,749,78,46),"待命","待命",state.ok)
-		button(h,Rect2(653,749,91,46),"斩将 E","斩将",state.ok and state.unit.mp>0,state.ok and skill=="斩将")
+		var compact=state.archer and state.tactic
+		button(h,Rect2(471,749,74 if compact else 100,46),"下队 Tab","下一队",state.ready)
+		button(h,Rect2(547 if compact else 573,749,68 if compact else 78,46),"待命","待命",state.ok)
+		button(h,Rect2(617 if compact else 653,749,72 if compact else 91,46),"斩将 E","斩将",state.ok and state.unit.mp>0,state.ok and skill=="斩将")
+		if state.archer:
+			button(h,Rect2(691 if compact else 746,749,72 if compact else 92,46),"射将 R","射将",state.ok and state.unit.mp>0,state.ok and skill=="射将")
 		if state.tactic:
 			var active=skill==state.unit.tactic
-			button(h,Rect2(746,749,92,46),("普攻" if active else state.unit.tactic)+" Q","将技",state.ok,state.ok and active)
+			button(h,Rect2(765 if compact else 746,749,73 if compact else 92,46),("普攻" if active else state.unit.tactic)+" Q","将技",state.ok,state.ok and active)
 	else:
 		button(h,Rect2(470,749,131,46),"下一队 Tab","下一队",state.ready)
 		button(h,Rect2(606,749,101,46),"待命","待命",state.ok)

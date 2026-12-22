@@ -148,7 +148,8 @@ func run():
 	for trial in [2,3,4]:
 		var spec=ui.samples[trial-1]
 		var field=ui.Board.new(spec)
-		check(field.morale(0)==Vector2i(12,10) and field.morale(1)==old_spirit,"援军、攻守方不额外叠加士气 %d"%trial)
+		var expected=Vector2i(10,12) if trial==2 else Vector2i(12,10) # 黄忠代替张飞参加援军演武
+		check(field.morale(0)==expected and field.morale(1)==old_spirit,"援军、攻守方不额外叠加士气 %d"%trial)
 		var off=field.units[18]
 		var guard=field.units[8]
 		off.p=guard.p

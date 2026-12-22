@@ -339,18 +339,18 @@ func update_units(scene):
 				pos.y=maxf(pos.y,terrain.level(pos.x,pos.z))
 			elif scene.action=="投石":
 				hit=(smoothstep(.07,.18,step)-.16*wind)*(1.-smoothstep(.23,.72,step))
-			elif scene.action=="射箭":
+			elif scene.action in ["射箭","射将"]:
 				hit=.62*smoothstep(0.,.12,step)*(1.-smoothstep(.18,.32,step))
 			angle=lerp_angle(angle,1.11*facing,smoothstep(.75,1.,step))
-		elif attack and scene.cell==u.p and step>=scene.impact and (scene.action!="斩将" or u.k==7):
+		elif attack and scene.cell==u.p and step>=scene.impact and (scene.action not in ["斩将","射将"] or u.k==7):
 			var elapsed=step-scene.impact
-			var force={"斩将":.83,"冲击":.86,"投石":.7,"盾击":.58,"长枪":.43,"短兵":.39,"射箭":.21}.get(scene.action,.19)
+			var force={"射将":.47,"斩将":.83,"冲击":.86,"投石":.7,"盾击":.58,"长枪":.43,"短兵":.39,"射箭":.21}.get(scene.action,.19)
 			recoil=force*smoothstep(0.,.06,elapsed)*(1.-smoothstep(.065,.31,elapsed))
 			var away=pos-terrain.place(scene.before[scene.actor].p)
 			away.y=0.
 			pos+=away.normalized()*recoil*(.26 if garrison else 1.)
 		if garrison:pos+=Vector3(-1.35,1.96,2.81) if u.p==b.city else Vector3(0,1.42,.84)
-		var stacked=u.k==7 and (garrison or b.occupant(u.p)!=-1) and not playing and not accompanying
+		var stacked=u.k==7 and (garrison or b.occupant(u.p)!=-1) and (not playing or scene.action=="射将") and not accompanying
 		if stacked:pos+=Vector3(1.38,0,-1.52)
 		var size_factor=.74 if garrison else .61 if stacked else (1.22 if u.k==7 else 1.57 if u.k<4 else 1.46 if u.k==6 else 1.37)
 		if walking:
@@ -383,7 +383,7 @@ func update_units(scene):
 		root.rotation.y=angle
 		root.scale=Vector3.ONE*size_factor*style.unit_scale
 		if u.k==7:
-			nodes[1].animate(scene.clock,walking or hit>.15)
+			nodes[1].animate(scene.clock,walking or (hit>.15 and scene.action!="射将"))
 			nodes[1].rotation.x=-.19*hit+.18*recoil
 			continue
 		# Auras follow the animated formation, not the destination hex.
@@ -418,7 +418,7 @@ func update_units(scene):
 	for node in debris:node.visible=false
 	if not attack:return
 	var dst=impact_point(scene)
-	if scene.action in ["投石","射箭"]:
+	if scene.action in ["投石","射箭","射将"]:
 		var stone=scene.action=="投石"
 		var count=1 if stone or scene.before[scene.actor].k>=7 else 9
 		for i in count:
@@ -460,6 +460,8 @@ func charge_point(scene,i):
 func impact_point(scene):
 	if scene.action=="斩将":return charge_point(scene,scene.cells.size()-1)+Vector3.UP*1.38
 	var dst=terrain.place(scene.cell)
+	if scene.action=="射将":
+		return dst+(Vector3(1.38,1.4,-1.52) if b.occupant(scene.cell)>=0 else Vector3.UP*2.6)
 	var dir=terrain.place(scene.before[scene.actor].p)-dst
 	dir.y=0.
 	var wall=scene.walls.get(scene.cell,0)>0
@@ -473,9 +475,13 @@ func arc_point(scene,i,q):
 	var unit=scene.before[scene.actor]
 	var stone=scene.action=="投石"
 	var src=terrain.place(unit.p)+Vector3.UP*(4.4 if stone else 5. if unit.k==8 else 2.7)
+	if scene.action=="射将":
+		var rider=bodies[scene.actor][0]
+		src=rider.position+Vector3.UP*2.4*rider.scale.y
 	var dst=impact_point(scene)
 	var side=Vector3.UP.cross(dst-src).normalized()
 	var height=10. if stone else 3.1+(i%3)*.51
+	if scene.action=="射将":height=clampf(src.distance_to(dst)*.2,1.5,6.)
 	if not stone and unit.k<7:
 		src+=side*(i%3-1)*1.44+src.direction_to(dst)*(floori(i/3.)-1)*1.45
 		dst+=side*sin(i*2.4)*1.85+Vector3.UP*.43*cos(i*1.6)

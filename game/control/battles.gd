@@ -30,7 +30,16 @@ func open(g,id,practice=false):
 		return false
 	var request=g.sim.encounter.build(g.sim,practice)
 	if practice and ui.has_method("add_sample"):
-		for i in [1,2,3,4]:ui.add_sample(g.sim.encounter.build(g.sim,i))
+		for i in [1,2,3,4]:
+			var sample=g.sim.encounter.build(g.sim,i)
+			if id=="hex" and i==2:
+				# Offer an archer in reinforcement practice without changing the campaign.
+				sample.names[0][1]="黄忠"
+				sample.groups[0].names[1]="黄忠"
+				sample.heroes.erase("张飞")
+				sample.heroes["黄忠"]=g.sim.encounter.officer(g.sim,"黄忠",true)
+				if typeof(practice)==TYPE_INT and practice==2:request=sample
+			ui.add_sample(sample)
 	active_mode=id
 	g.rts=ui
 	g.styles.suspend(true)
