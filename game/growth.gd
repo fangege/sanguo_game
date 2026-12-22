@@ -1,8 +1,6 @@
 extends RefCounted
 const MAX_LEVEL=30
-const KIT=["无","兵书","战马","印绶"]
-const EFFECT=["无加成","智力 +5","武力 +5","政治 +5"]
-const UNLOCK=[1,1,3,5]
+const Gear=preload("res://game/strategy/armory.gd")
 const SKILL={"骁勇":"武力","统御":"统率","筹谋":"智力","治政":"政治"}
 const INDEX={"骁勇":0,"统御":1,"筹谋":2,"治政":3}
 const PLANS=["正攻","奇袭","坚守","奇正"]
@@ -20,24 +18,15 @@ func refresh(n,u):
 	if not u.has("talent_seed"):u.talent_seed=randi()
 	u.level=clampi(u.get("level",1),1,MAX_LEVEL)
 	u.xp=u.get("xp",0)
-	u.kit=u.get("kit",0)
+	u.loadout=u.get("loadout",{})
+	var bonus=Gear.bonus(u)
 	for j in data.fields.size():
 		var v=roundi(p.base[j]+(u.level-1)*p.growth[j])
 		if INDEX[p.skill]==j:v+=passive(u)
-		if j==[-1,2,0,3][u.kit]:v+=5
+		v+=bonus.get(data.fields[j],0)
 		u[data.fields[j]]=v
 	u.command=mini(10000,u.command)
 	u.energy=clampi(u.energy+(u.max_energy-100 if initial else 0),0,u.max_energy)
-func equip(s,n,k):
-	if not s.heroes.has(n) or k<0 or k>=KIT.size():return false
-	var u=s.heroes[n]
-	if u.level<UNLOCK[k] or u.status in ["阵亡","被俘"]:return false
-	if not s.armies.values().any(func(a):return a.side==s.player and n in a.names) and not s.cities.values().any(func(c):return c.side==s.player and n in c.pool):return false
-	if u.get("kit_day",-1)==s.state.day or k==u.kit:return false
-	u.kit=k
-	u.kit_day=s.state.day
-	refresh(n,u)
-	return true
 func award(s,n,amount):
 	var u=s.heroes[n]
 	if u.status in ["阵亡","被俘"] or u.level>=MAX_LEVEL:return

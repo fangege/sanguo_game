@@ -21,7 +21,7 @@ func _init():
 	rng.randomize()
 
 func learn(u,wit):
-	u.wit=clampi(wit,0,100)
+	u.wit=clampi(wit,0,110)
 	if u.title in BOOK:
 		u.plans=BOOK[u.title].duplicate()
 	elif u.wit>=70:
@@ -35,11 +35,11 @@ func counter(b,u):
 	var best=null
 	for v in b.units.values():
 		if v.s==u.s or v.k!=7 or v.hp<=0 or v.wit<80:continue
-		if best==null or v.wit>best.wit:best=v
+		if best==null or chance(u,v)>chance(u,best) or (chance(u,v)==chance(u,best) and v.wit>best.wit):best=v
 	return best
 
 func chance(u,v):
-	return clampf(30.+1.5*(v.wit-u.wit),5.,80.) if v!=null else 0.
+	return clampf(30.+1.5*(v.wit-u.wit)+v.get("gear",{}).get("read",0),5.,80.) if v!=null else 0.
 
 func reach(b,u):
 	return RANGE[u.skill]+(1 if b.romance>=75 and u.skill!="东风" else 0)
@@ -49,6 +49,8 @@ func power(b,u):
 	var w=clampi(u.wit,70,95)
 	var base=.7+.015*(w-70) if w<=90 else 1.+.04*(w-90)
 	var gain=[0.,.15,.35,.6,1.][int(b.romance/25.)]
+	var gear=u.get("gear",{})
+	base*=1.+.01*(gear.get("plan",0)+mini(gear.get("wit",0),maxi(0,u.wit-95)))
 	return base*(1.+(gain-.35)*pow(w*.01,3.))
 
 func span(w):
@@ -89,7 +91,10 @@ func target(b,u,p):
 			if v.k==7 and v.hp<100:return true
 		return false
 	if b.protected_site(p,u.s):return false
-	if u.skill=="火攻" and b.land[p]=="浅河":return false
+	if u.skill=="火攻":
+		if b.land[p]=="浅河":return false
+		var officer=b.occupant(p,true)
+		if officer>=0 and b.units[officer].s!=u.s and b.units[officer].get("gear",{}).has("flammable"):return true
 	if u.skill=="水淹" and p in fires:return true
 	if u.skill=="雷击":return b.hostile(p,u.s)
 	var id=b.occupant(p)
@@ -124,7 +129,8 @@ func forecast(b,u,p,blocked=false):
 			var id=b.occupant(tile,hero)
 			if id<0:continue
 			var v=b.units[id]
-			if (v.s==u.s)!=(name=="救治") or (hero and name not in ["雷击","救治"]):continue
+			if (v.s==u.s)!=(name=="救治"):continue
+			if hero and name not in ["雷击","救治"] and not (name=="火攻" and v.get("gear",{}).has("flammable")):continue
 			var n=v.hp if hero else b.army.count[id]
 			var amount=0
 			var effect={}
@@ -168,7 +174,7 @@ func summary(r):
 		"救治":return "兵+%d 将+%d 解疫"%[-r.loss,-r.hp]
 		"雷击":return "兵−%d 将−%d"%[r.loss,r.hp]
 		"水淹":return "兵−%d 行动−%d"%[r.loss,r.slow]+time if r.rows else "扑灭火焰"
-	return "兵−%d 燃烧"%r.loss+time
+	return ("兵−%d 将−%d 燃烧"%[r.loss,r.hp] if r.hp else "兵−%d 燃烧"%r.loss)+time
 
 func cast(b,u,p):
 	var r=forecast(b,u,p)

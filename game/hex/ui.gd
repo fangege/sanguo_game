@@ -302,7 +302,7 @@ func unit_detail(u):
 	if u.k==7 and not u.skill:
 		var names=[]
 		for k in u.types:names.append(["民","盾","枪","弓","轻","重","投"][k])
-		detail="同格攻 +%d%% · "%u.war+" ".join(names)
+		detail="同格攻 +%d%% · "%u.get("lead_war",u.war)+" ".join(names)
 		if u.bound>=0:detail="随 "+b.units[u.bound].title+" · 手动移出解绑"
 	if u.k==8:detail="城防独立射击，破墙后停用"
 	return detail
@@ -362,7 +362,7 @@ func display_state(u,hover,ok):
 		elif ok and u.k<7 and id>=0:hint=b.swap_plan(u,hover).get("hint","")
 		elif ok and hover in area and u.k==7 and id>=0:
 			var effect="同格攻防 +%d%%"%u.aura
-			if b.leads(u,b.units[id]) and u.war>0:effect+=" · 加攻 +%d%%"%u.war
+			if b.leads(u,b.units[id]) and u.war>0:effect+=" · 加攻 +%d%%"%u.get("lead_war",u.war)
 			hint=effect
 		elif ok and hover in area:hint="移动消耗 %d"%area[hover]+("  到达即停" if b.stopped(u,hover) else "")
 		var officer=b.occupant(hover,true)

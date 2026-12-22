@@ -5,6 +5,7 @@ const DZ=15.588457
 var save_path="user://test30.save" if "--test" in OS.get_cmdline_user_args() else "user://campaign30.save"
 var map=JSON.parse_string(FileAccess.get_file_as_string("res://data/world.json"))
 var sight=preload("res://game/strategy/visibility.gd").new()
+var armory=preload("res://game/strategy/armory.gd").new()
 var growth=preload("res://game/growth.gd").new()
 var cfg=JSON.parse_string(FileAccess.get_file_as_string("res://data/campaign.json"))
 var rows=map.grid.rows
@@ -193,6 +194,7 @@ func reset(side="wei",year="legacy",observe=false,fog=false):
 	for k in state:
 		if k not in ["grain","fords","era","fog"]:save_types[k]=typeof(state[k])
 	recruits.init(self)
+	armory.init(self)
 	for a in armies.values():
 		a.mix=corps.plan(self,cities[a.p],null,a.names,mini(a.men,cities[a.p].guard))
 		a.mix=corps.allocate(self,a.names,corps.add(a.mix,[a.men,0,0,0,0,0,0]),a.men)
@@ -686,6 +688,7 @@ func daily():
 		economy.appoint(self,c)
 	bulletin(home(),"内政","全国净收 %+d 金 %+d 粮 · 预备兵补充 %d 人"%[net_gold,net_food,added])
 	recruits.refresh(self)
+	armory.daily(self)
 	alliance.daily(self)
 	if economy.modern:
 		feed_armies()
@@ -997,7 +1000,7 @@ func fate(n,roll,defeat,removed,can_die):
 	var risk=rate.deathLoss if defeat else rate.deathWin
 	if defeat and n in economy.rules.renowned:risk=mini(1,risk)
 	if can_die and roll<risk:return "阵亡"
-	if removed:return "逃脱" if roll>=100-rate.escape else "被俘"
+	if removed:return "逃脱" if roll>=100-rate.escape-armory.bonus(heroes.get(n,{})).get("escape",0) else "被俘"
 	return "负伤" if roll<23 else "平安"
 
 func casualties(ns,defeat,removed,side,victor,p,fates):
@@ -1040,6 +1043,7 @@ func casualties(ns,defeat,removed,side,victor,p,fates):
 
 # Archive the final roster before another day, transfer or persuasion changes it.
 func chronicle(e,side,other_side):
+	armory.settle(self,e,side,other_side)
 	peace.record(self,side,other_side,e)
 	sight.refresh(self)
 	if player not in [side,other_side] and not sight.seen(e.p):return
@@ -1281,7 +1285,7 @@ func read_campaign(path):
 		var sides=pair.split("|")
 		if sides.size()!=2 or sides[0] not in starts or sides[1] not in starts or sides[0]>=sides[1]:return {}
 		if s.truces[pair]<=s.day or s.truces[pair]>s.day+peace.LENGTH:return {}
-	if not recruits.valid(s,starts):return {}
+	if not armory.valid(s,starts) or not recruits.valid(s,starts):return {}
 	if not alliance.valid(s,starts) or not peace.valid_fronts(s,starts):return {}
 	migrate_pass(s)
 	migrate_seats(s)
@@ -1381,6 +1385,7 @@ func load_game(path=save_path):
 	for a in armies.values():growth.reconcile(self,a)
 	rng.state=s.seed_state
 	recruits.init(self)
+	armory.init(self)
 	sight.refresh(self)
 	revision+=1
 	event={}

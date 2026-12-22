@@ -45,6 +45,7 @@ func action(g, key):
 	if g.dialogs.handle_action(g,key):return
 	if g.hud.menu.action(g,key):return
 	if g.hud.hiring.handle(g,key):return
+	if g.hud.vault.handle(g,key):return
 	if key in ["确认出征","待命队","本营","结束回合","连行","前线","告急","重新出征"] or key.begins_with("队/"):g.hud.menu.city=-1
 	if g.panel=="外交":g.diplomacy.action(g,key);return
 	if key=="外交":
@@ -196,9 +197,6 @@ func action(g, key):
 	if key=="下一页":g.page+=1;return
 	if key=="成长" and g.panel=="武将":g.panel="成长";return
 	if key=="返回武将":g.panel="武将";return
-	if key.begins_with("佩戴/") and g.panel=="成长":
-		g.sim.growth.equip(g.sim,g.hero,int(key.get_slice("/",1)))
-		return
 	if key.begins_with("选像/"):
 		g.hero=key.get_slice("/",1)
 		return

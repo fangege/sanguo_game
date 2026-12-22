@@ -53,6 +53,14 @@ func meet(h):
 			h.center(279,y+46,"兵力  %d"%total,17)
 			h.center(279,y+79,"%d 名武将"%(e.left.size() if i==0 else e.right.size()),16,h.muted)
 	if result:
+		var gear=e.get("gear_result",{})
+		if gear and (gear.taken or gear.broken or gear.inherited):
+			var labels=[]
+			for key in ["taken","inherited","broken"]:
+				if gear[key]:
+					labels.append({"taken":"缴获","inherited":"接收","broken":"战损"}[key]+" "+gear[key][0]+(" 等%d件"%gear[key].size() if gear[key].size()>1 else ""))
+			h.box(390,746,660,38)
+			h.center(720,754,"    ".join(labels),16,h.gold)
 		if e.get("impact",""):
 			h.box(390,700,660,42)
 			h.center(720,710,e.impact,16,h.gold)
@@ -148,6 +156,7 @@ func popup(h):
 		"军报":
 			h.window("军报    ·    最近军情")
 			for i in mini(9,h.s.state.log.size()):h.text(306,204+i*47,h.s.state.log[i],17)
+		"宝库":h.vault.draw(h)
 		"成长":h.career()
 		"武将","军情":
 			h.officer_book()

@@ -1558,6 +1558,7 @@ func sort_head(mode,col,x,w):
 		draw_line(Vector2(a+4,210-sign*2),Vector2(a,210+sign*3),gold,2)
 		draw_rect(Rect2(r.position.x,225,w,2),gold)
 
+var vault=preload("res://game/ui/vault.gd").new()
 var talent_book=preload("res://game/shared/talents.gd").new()
 func career():
 	var n=g.hero
@@ -1594,14 +1595,14 @@ func career():
 		center(x+61,617,("被动 " if i==2 else "")+"◆".repeat(rank) if rank else "%d 级解锁"%[1,2,3,6][i],14,mist)
 		explain(rect,talent_book.DESC[fighter.effects[i]]+" · 自动加点，名将大招优先")
 	title(1000,208,"随身装备",22)
-	var locked=u.get("kit_day",-1)==s.state.day or u.status in ["阵亡","被俘"]
+	var own=n in s.armory.roster(s,s.player)
 	for i in 4:
 		var y=253+i*73
-		var available=u.level>=sys.UNLOCK[i]
-		var suffix="已选 · "+sys.EFFECT[i] if i==u.kit else "%d 级开放"%sys.UNLOCK[i] if not available else sys.EFFECT[i]
-		button(998,y,246,sys.KIT[i]+"     "+suffix,"佩戴/"+str(i),jade if i==u.kit else pale,not locked and available and i!=u.kit,46)
-		if i==u.kit:draw_rect(Rect2(999,y+5,3,36),amber)
-	text(1000,550,"本回合不可更换" if locked else "每回合可换一次，仅选一件",16,muted)
+		var item=u.loadout.get(i)
+		var name_text=s.armory.title(item) if item else "空位"
+		button(998,y,246,s.armory.SLOTS[i]+"   "+name_text,"宝库/"+str(i),jade if item else pale,own,39)
+		if item:text(1000,y+42,vault.life(item)+"  "+s.armory.detail(item),13,Color(s.armory.COLORS[item.q]))
+	button(998,544,246,"进入宝库","宝库",jade,own,36)
 	text(1000,591,"、".join(sys.PLANS.slice(0,1+sys.rank(s,[n]))),15,amber)
 	text(1000,621,"太守加成  +%.1f%%"%(s.economy.governor_bonus(u.wit)*100.),16,amber)
 

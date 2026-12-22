@@ -1,4 +1,4 @@
-"""Keep the previous Windows build's imported art intact (M5.9.11 through M5.15.4).
+"""Keep the previous Windows build's imported art intact (M5.9.11 through M5.16.1).
 python tools/repack5911.py old.exe exported.pck release.pck
 Then run tools/embed5610.py old.exe release.pck new.exe.
 """
@@ -8,6 +8,10 @@ import struct
 import sys
 
 RELEASES = {
+    "d85dc5f54106ed7356ce0769577837cac8cee2af1c1b4648f705fbde3def12c3": (
+        b"M5.16.1", ("controls_test", "growth", "guide", "hex/board", "hex/stratagems", "hex/ui",
+                     "hud", "strategy/armory", "strategy/campaign", "strategy/encounter",
+                     "strategy/recruitment", "ui/actions", "ui/menu", "ui/popups", "ui/vault")),
     "a6c56efa76a6ac380ca14faf0679742981d0820762f2122dc8c99beba78a7946": (
         b"M5.15.4", ("city_rules", "corps", "hex/board", "shared/contract", "strategy/campaign",
                      "strategy/encounter", "strategy/settlement", "ui/popups")),
@@ -115,7 +119,7 @@ def build(source, exported, dest):
     missing = old.keys() - new.keys()
     removed = CLASSIC if version == b"M5.10.4" else set()
     assert removed <= missing
-    if version in (b"M5.15.1", b"M5.15.2", b"M5.15.3", b"M5.15.4"):
+    if version in (b"M5.15.1", b"M5.15.2", b"M5.15.3", b"M5.15.4", b"M5.16.1"):
         # A code-only export may omit art imports. The hash-pinned pack supplies them.
         assert all((k.startswith("art/") and k.endswith(".import")) or
                    (k.startswith(".godot/imported/") and k.endswith((".scn", ".ctex", ".fontdata")))
@@ -123,6 +127,8 @@ def build(source, exported, dest):
     else:
         assert missing <= cities | linked | removed, missing - cities - linked - removed
     assert {k for k in new if k.endswith(".gdc") and new[k] != old.get(k)} == updates - {"project.binary"}
+    if version == b"M5.16.1":
+        updates.update({"game/strategy/armory.gd.remap", "game/ui/vault.gd.remap"})
     if version == b"M5.10.1":
         updates.update("game/" + path + ".gd.remap" for path in paths if path.startswith("hex/themes/"))
     if version in (b"M5.10.1", b"M5.10.2"):

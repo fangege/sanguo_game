@@ -90,13 +90,18 @@ func _init(req):
 				var id=15+s*3+n
 				spawn(id,s,at(1 if left else 11,2+n*2),7,title)
 				deployed[s]=true
-				arts.learn(units[id],data.wit)
+				var gear=data.get("gear",{})
+				var natural=data.get("raw_war",data.war)
+				var mind=data.get("raw_wit",data.wit)
+				units[id].gear=gear
+				arts.learn(units[id],mini(100,mind)+gear.get("wit",0))
 				units[id].types=data.get("command_types",[])
-				units[id].war=clampi(data.war,0,100)
+				units[id].lead_war=clampi(natural,0,100)
+				units[id].war=clampi(units[id].lead_war+gear.get("war",0),0,110)
 				units[id].hp=100
 				units[id].spirit=SPIRIT.get(title,Vector2i(
-					clampi(ceili((data.war-70)/6.),1,4),clampi(ceili((data.wit-70)/6.),1,4)))
-				units[id].aura=clampi(roundi(maxf(data.wit,data.war)/10.),4,12)
+					clampi(ceili((natural-70)/6.),1,4),clampi(ceili((mind-70)/6.),1,4)))
+				units[id].aura=clampi(roundi(maxf(mind,natural)/10.),4,12)
 				n+=1
 	if req.practice and req.get("drill",false):
 		for i in 3:
@@ -139,7 +144,7 @@ func begin():
 		if u.s!=phase:continue
 		u.skill=""
 		u.mp=MOVE[u.k] if u.k<7 else (MOVE[4] if u.k==7 else 0)
-		if u.k<8:u.mp=maxi(0,u.mp+arts.move_bonus(u))
+		if u.k<8:u.mp=maxi(0,u.mp+arts.move_bonus(u)+u.get("gear",{}).get("move",0))
 		u.done=u.k==8 and forts.get(city,0)<=0
 		u.guard=false
 		u.moved=false
@@ -397,7 +402,7 @@ func martial(hero):
 # Romance scales personal attacks and defence separately. Keep the army's
 # original command, morale, matchups and campaign attributes untouched.
 func prowess(hero):
-	var war=hero.war*.01
+	var war=mini(100,hero.war)*.01
 	return romance*.01*(.2+.8*war*war*war)
 
 func personal_attack(hero):
@@ -405,9 +410,16 @@ func personal_attack(hero):
 	return (1.-.03*(85-ability)+.85*martial(hero))*(1.+2.*prowess(hero))
 
 func duel_defense(hero):
-	return roundi(.4*hero.war+12.*martial(hero)+80.*prowess(hero))+morale(hero.s).y
+	return roundi(.4*hero.war+12.*martial(hero)+80.*prowess(hero))+morale(hero.s).y+hero.get("gear",{}).get("def",0)
+
+func protected_hit(amount,hero,pierce=0):
+	var armor=hero.get("gear",{}).get("armor",0)
+	return maxi(1,roundi(amount*(1.-.01*armor*(1.-.01*pierce))))
 
 func officer_hit(u,hero):
+	return protected_hit(raw_hit(u,hero),hero,u.get("gear",{}).get("pierce",0))
+
+func raw_hit(u,hero):
 	if u.k==7:
 		return roundi(20.*(1.+prowess(u))*(1.-.5*prowess(hero))*(1.+.25*martial(u))/(1.+.2*martial(hero)))
 	if u.k==8:return 20
@@ -418,7 +430,9 @@ func duel_damage(u,hero):
 	var force=(20.+.8*u.war+25.*martial(u))*(1.+prowess(u))*(100-cover(hero))/(100.+duel_defense(hero))
 	if land[hero.p] in ["树林","丘陵"]:force*=.8
 	if troop!=null and troop.guard:force*=.72
-	return maxi(1,roundi(force))
+	var gear=u.get("gear",{})
+	if u.skill=="斩将":force*=1.+gear.get("charge",0)*.01
+	return protected_hit(force,hero,gear.get("pierce",0))
 
 # Both sides strike at contact. Use the pre-impact guard and morale values.
 # A charging officer leaves their own troops behind.
@@ -432,12 +446,13 @@ func escort_hit(u,hero):
 	force*=(100.+morale(hero.s).x)/(100.+duel_defense(u))
 	if troop.guard:force*=1.25
 	force*=1.-disruption(troop)
-	return clampi(roundi(force),1,u.hp)
+	force*=1.-u.get("gear",{}).get("guard",0)*.01
+	return mini(protected_hit(force,u),u.hp)
 
 const ARCHERS=["黄忠","太史慈","吕布","庞德","董卓","韩当"]
 
 func can_snipe(u):
-	return u.k==7 and u.title in ARCHERS
+	return u.k==7 and (u.title in ARCHERS or u.get("gear",{}).has("shot"))
 
 func officer_skill(u):
 	return u.skill in ["斩将","射将"]
@@ -481,7 +496,7 @@ func command_bonus(u, roster=null):
 	if "离间" in u.effects:return 0
 	if roster==null:roster=units
 	var id=companion(u,roster)
-	return roster[id].war if id>=0 and leads(roster[id],u) else 0
+	return roster[id].get("lead_war",roster[id].war) if id>=0 and leads(roster[id],u) else 0
 
 # Overlapping orders use the stronger penalty, never multiply two vulnerabilities.
 func disruption(u):
@@ -518,7 +533,11 @@ func preview(u,p,area=null):
 		"斩将","射将","伤将":
 			var hero=units[occupant(p,true)]
 			var amount=duel_damage(u,hero) if kind!="伤将" else officer_hit(u,hero)
-			if kind=="射将":amount=maxi(1,floori(amount*.65))
+			if kind=="射将":
+				var rate=.65 if u.title in ARCHERS else .45
+				rate*=1.+u.get("gear",{}).get("shot",0)*.01
+				rate*=1.-hero.get("gear",{}).get("evade",0)*.01
+				amount=maxi(1,floori(amount*rate))
 			hit=mini(hero.hp,amount)
 			if kind=="斩将":back=escort_hit(u,hero)
 		"破墙":

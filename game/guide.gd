@@ -111,9 +111,9 @@ static func describe(g,k,enabled):
 	if k=="成长":return "查看基础值与成长，管理随身装备"
 	if k=="返回武将":return "返回武将录，保留选中武将"
 	if k=="战术":return "点击切换战术，最高有效智力达到 75 / 85 / 95 依次解锁奇袭、坚守、奇正"
-	if k.begins_with("佩戴/"):
-		var i=int(k.get_slice("/",1))
-		return g.sim.growth.EFFECT[i]+"  ·  %d 级开放，每回合可更换一次"%g.sim.growth.UNLOCK[i]
+	if k=="宝库" or k.begins_with("宝库/"):return "查看宝库，赏赐、替换或卸下装备"
+	if k=="自动赏赐":return "为己方武将补空位，保留珍稀和传世装备"
+	if k.begins_with("赏赐/"):return "赏赐给当前武将，同栏旧装备自动归库"
 	if k.ends_with("上一页"):return "查看上一页" if enabled else "已在第一页"
 	if k.ends_with("下一页"):return "查看下一页" if enabled else "已在最后一页"
 	if not enabled:

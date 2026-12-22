@@ -147,6 +147,8 @@ func refresh(s,opening=false):
 		s.state.pending_debuts.erase(n)
 		if n in s.heroes or n in s.state.fallen:continue
 		s.heroes[n]=hero
+		s.growth.refresh(n,hero)
+		s.armory.debut(s,n)
 		s.state.ready.append(n)
 		var city=schedule[n].city
 		var picks=[towns.get(city,"")]
