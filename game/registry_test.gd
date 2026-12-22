@@ -41,7 +41,7 @@ func check(g):
 
 func check_water():
 	var s=preload("res://game/strategy/campaign.gd").new()
-	assert(s.piers.size()==18 and s.crossings.size()==18+s.map.walk.sea_links.size() and "桥梁" not in s.state.buildings.values())
+	assert(s.piers.size()==19 and s.crossings.size()==19+s.map.walk.sea_links.size() and "桥梁" not in s.state.buildings.values())
 	for river in s.map.rivers:
 		for pt in river:assert(not s.graph.has_point(s.idx(pt)))
 	for p in s.graph.weights:
@@ -112,7 +112,7 @@ func check_water():
 	assert(s.save_game() and s.load_game())
 	assert(s.legal(s.armies[0].p) and not s.state.buildings.has(water))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(s.save_path))
-	print("PASS ferries 18 crossings, river barriers, contested landing, return, AI and migration")
+	print("PASS ferries 19 crossings, river barriers, contested landing, return, AI and migration")
 
 func check_boat():
 	var s=preload("res://game/strategy/campaign.gd").new()

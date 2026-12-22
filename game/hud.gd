@@ -383,7 +383,7 @@ func natural_names(regions):
 		var item=geo.MARKS[title]
 		if not s.sight.seen(s.nearest(geo.point(item))):continue
 		var mountain=item.size()>2
-		var stream=not mountain and title.length()==2
+		var stream=not mountain and title not in s.map.lakes
 		if stream and g.distance>153.:continue
 		var p=g.screen(geo.anchors[title]).round()
 		var size=18 if stream else 21

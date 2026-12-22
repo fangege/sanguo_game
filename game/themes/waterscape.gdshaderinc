@@ -1,12 +1,16 @@
 // Lake and stream ink follows the same triangles as fields and roads.
 uniform sampler2D decor_water : filter_linear_mipmap,repeat_disable;
+uniform vec4 decor_bounds;
+vec2 decor_uv(vec2 q){
+ return (q-decor_bounds.xy)/decor_bounds.zw;
+}
 float shore_paths(float baked,vec2 uv){
  vec2 q=uv*vec2(1458.,792.)-vec2(13.5);
- float lane=texture(decor_water,(q-vec2(660.,372.))/vec2(330.,168.)).g;
+ float lane=texture(decor_water,decor_uv(q)).g;
  return mix(lane,baked,smoothstep(33.,43.,distance(q,vec2(931.14,439.40))));
 }
 vec3 wash_water(vec3 base,vec2 uv,vec2 p,float noise,float road,bool lit){
- vec2 map=(uv*vec2(1458.,792.)-vec2(673.5,385.5))/vec2(330.,168.);
+ vec2 map=decor_uv(uv*vec2(1458.,792.)-vec2(13.5));
  float d=texture(decor_water,map).r;
  float fade=smoothstep(.02,.33,d);
  d+=.11*(noise-.5)+.024*sin(p.x*2.4+p.y*3.);

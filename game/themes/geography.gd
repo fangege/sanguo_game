@@ -29,7 +29,21 @@ const STROKES=[
 	[[51.49,28.31,5.6],[51.,28.56,3.8],[50.71,28.43,.4]],
 	[[51.73,28.18,5.4],[51.9,28.88,2.3],[51.5,29.73,1.49],[51.68,30.41,1.3],[50.64,31.26,1.16],[50.17,31.39,.93],[49.75,31.88,.15]]
 ]
-const ORIGIN=Vector2(660,372)
+# Map-space strokes only. The indexed waypoint is also the label anchor.
+# Keep these out of world.rivers, docks and all movement graphs.
+const STREAMS={
+	"无定河":[4,[[31.9,9.64,.1],[32.38,10.03,.5],[33.12,10.28,.79],[34.15,10.01,.88],[35.04,10.28,1.03],[35.74,10.76,1.08],[36.55,10.73,1.14],[37.28,11.19,1.25],[38.06,11.2,1.33],[38.66,11.65,1.43],[39.1,11.97,1.55]]],
+	"汾水":[5,[[42.22,7.04,.12],[41.76,7.86,.75],[41.92,8.6,.94],[41.67,9.24,1.06],[41.98,10.04,1.17],[41.55,10.85,1.27],[41.74,11.55,1.31],[41.21,12.04,1.41],[41.05,12.86,1.45],[40.42,13.52,1.57],[39.6,13.49,1.61],[39.13,13.81,1.7]]],
+	"渭水":[7,[[24.9,16.35,.1],[25.95,16.6,.77],[26.84,17.09,1.03],[27.96,17.32,1.22],[29.15,16.89,1.37],[30.32,16.79,1.45],[31.48,16.26,1.49],[32.93,16.33,1.52],[34.08,16.01,1.6],[35.17,16.29,1.57],[36.34,16.09,1.65],[37.47,15.72,1.68],[38.28,15.46,1.73],[39.4,15.,1.8]]],
+	"洛水":[3,[[39.27,18.72,.1],[39.79,18.34,.57],[40.49,18.39,.86],[41.12,17.91,1.02],[41.81,17.65,1.13],[42.17,17.,1.24],[42.87,16.72,1.33],[43.3,16.03,1.47]]],
+	"漳水":[5,[[45.77,11.78,.08],[46.4,12.33,.51],[47.12,12.09,.8],[47.89,12.36,1.],[48.7,12.05,1.17],[49.43,12.42,1.25],[50.35,12.27,1.33],[51.31,12.69,1.38],[52.51,13.,1.48]]],
+	"沂水":[3,[[57.12,13.64,.08],[57.66,14.21,.67],[57.43,14.89,.93],[57.81,15.56,1.04],[57.52,16.28,1.13],[57.68,16.94,1.21],[57.36,17.58,1.34],[57.25,18.02,1.4]]],
+	"颍水":[3,[[45.64,17.29,.11],[46.24,17.4,.52],[46.9,17.8,.89],[47.62,18.03,1.02],[48.17,18.34,1.11],[48.72,18.24,1.23],[49.54,19.,1.38]]],
+	"岷江":[3,[[24.36,21.94,.11],[24.65,22.76,.64],[24.43,23.43,.96],[24.88,24.02,1.17],[24.51,24.85,1.26],[24.26,25.65,1.39],[24.57,26.44,1.43],[25.16,26.94,1.54],[25.42,27.95,1.62]]],
+	"嘉陵江":[5,[[30.57,21.47,.11],[31.08,22.17,.59],[30.87,22.78,.83],[31.41,23.49,1.08],[31.11,24.19,1.2],[31.52,24.98,1.38],[31.25,25.83,1.44],[30.82,26.46,1.5],[30.76,27.22,1.6],[31.14,28.06,1.73]]]
+}
+const ORIGIN=Vector2(396,96)
+const SIZE=Vector2i(1824,1184)
 const PIXEL=.375
 static var mask
 static var texture
@@ -85,15 +99,18 @@ func shore_roads(s):
 			for y in range(-4,5):
 				for x in range(-4,5):
 					var v=center+Vector2i(x,y)
-					if not Rect2i(0,0,880,448).has_point(v):continue
+					if not Rect2i(Vector2i.ZERO,SIZE).has_point(v):continue
 					var color=mask.get_pixelv(v)
 					color.g=maxf(color.g,1.-smoothstep(.48,1.38,Vector2(x,y).length()*PIXEL))
 					mask.set_pixelv(v,color)
 
 func build(w):
 	if not mask:
-		mask=Image.create(880,448,false,Image.FORMAT_RG8)
+		mask=Image.create(SIZE.x,SIZE.y,false,Image.FORMAT_RG8)
 		lake_surface(w.sim)
+		for spec in STREAMS.values():
+			var course=spec[1]
+			for i in range(1,course.size()):stroke(course[i-1],course[i])
 		for path in STROKES:
 			for i in range(1,path.size()):stroke(path[i-1],path[i])
 		# Small islands break up the open water.
@@ -107,6 +124,9 @@ func build(w):
 		shore_roads(w.sim)
 		mask.generate_mipmaps()
 		texture=ImageTexture.create_from_image(mask)
+	for title in STREAMS:
+		var spec=STREAMS[title]
+		MARKS[title]=spec[1][spec[0]].slice(0,2)
 	for cell in w.sim.summits:
 		var title=w.sim.summits[cell]
 		var xy=w.sim.point(cell)/STEP
@@ -153,10 +173,11 @@ func summit_at(origin,ground):
 func apply(w):
 	material.set_shader_parameter("grain",w.classic_ground.get_shader_parameter("detail_map"))
 	w.ground_paint.set_shader_parameter("decor_water",texture)
+	w.ground_paint.set_shader_parameter("decor_bounds",Vector4(ORIGIN.x,ORIGIN.y,SIZE.x*PIXEL,SIZE.y*PIXEL))
 
 func water(p):
 	var v=Vector2i((p-ORIGIN)/PIXEL)
-	return mask and v.x>=0 and v.x<880 and v.y>=0 and v.y<448 and mask.get_pixelv(v).r>.21
+	return mask and v.x>=0 and v.x<SIZE.x and v.y>=0 and v.y<SIZE.y and mask.get_pixelv(v).r>.21
 
 func reserve(p):
 	if water(p):return true

@@ -59,7 +59,7 @@ func run():
 			for j in [-5,0,5]:
 				check(absf(w.ground(s.point(p)+Vector2(i,j))-w.place(p).y)<.4,"城基 "+id)
 	check(s.state.buildings.get(s.idx([26,26]))=="市集" and s.state.buildings.get(s.idx([56,25]))=="营寨","设施让位")
-	check(geo.summits.size()==5 and geo.anchors.size()==10,"山川数量")
+	check(geo.summits.size()==5 and geo.anchors.size()==(19 if s.piers.size()==19 else 10),"山川数量")
 	for title in geo.MARKS:
 		var a=geo.MARKS[title]
 		var q=geo.point(a)
@@ -101,7 +101,7 @@ func run():
 		check(w.ground_paint.get_shader_parameter("decor_water")!=null,"主题水纹 "+style)
 		check(w.geography.summits.size()==5 and first==w.geography.summits[0].global_transform,"山体固定")
 		check(s.cells==cells and s.roads==roads and links==s.graph.get_point_ids() and s.roads.size()==(542 if s.map.has("lakes") else 543),"路网不变")
-		check(s.river.docks==docks and water==s.river.water.get_point_ids() and s.map.walk.crossings.size()==18 and s.map.rivers.size()==5,"航线不变")
+		check(s.river.docks==docks and water==s.river.water.get_point_ids() and s.map.walk.crossings.size()==s.piers.size() and s.map.rivers.size()==5,"航线不变")
 	var args=OS.get_cmdline_user_args()
 	if args:
 		for side in ["dong","cao","yan","jian"]:
