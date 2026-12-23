@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
+import {makePalette} from './palette.js'
 import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js'
 export function viewer(el,cam){
  const scene=new T.Scene(),camera=new T.OrthographicCamera(-7,7,7,-7,.1,160)
@@ -35,7 +36,7 @@ export function viewer(el,cam){
  for(let j=-5;j<=5;j++)for(let i=-5;i<=5;i++){
   const o=new T.LineLoop(ring,line);o.position.set(5.7*Math.sqrt(3)*(i+.5*(j%2)),.02,j*8.55);hex.add(o)
  }
- let model,frame,last=0,stage=0,disposed=false
+ let palette,model,frame,last=0,stage=0,disposed=false
  const loader=new GLTFLoader()
  let generation=0, targetY=4.05, fit=1
  function draw(){if(disposed)return;renderer.render(scene,camera);cam.angle=Math.round(ctl.getAzimuthalAngle()*180/Math.PI);cam.zoom=Math.round(camera.zoom*100)}
@@ -58,7 +59,7 @@ export function viewer(el,cam){
  function zoom(d){camera.zoom=T.MathUtils.clamp(camera.zoom*d,fit*.42,fit*4);camera.updateProjectionMatrix();redraw()}
  function mode(i){stage=i;env.visible=i!==0;floor.visible=!env.visible;hex.visible=i===3;look()}
  function spin(){ctl.autoRotate=!ctl.autoRotate;redraw();return ctl.autoRotate}
- function edges(){cam.wire=!cam.wire;model?.traverse(o=>{if(o.isMesh)o.material.wireframe=cam.wire});redraw()}
+ function edges(){cam.wire=!cam.wire;model?.traverse(o=>{if(o.isMesh)[].concat(o.material||[]).forEach(m=>m.wireframe=cam.wire)});redraw()}
  async function show(it){
   const request=++generation
   let buf
@@ -79,9 +80,9 @@ export function viewer(el,cam){
   targetY=d.y/2;fit=12/Math.max(d.x,d.y,d.z,1)
   ctl.minZoom=.42*fit;ctl.maxZoom=4*fit
   let count=0
-  obj.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;o.material.wireframe=!!cam.wire;count+=(o.geometry.index?.count||o.geometry.attributes.position.count)/3}})
+  obj.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;[].concat(o.material||[]).forEach(m=>m.wireframe=!!cam.wire);count+=(o.geometry.index?.count||o.geometry.attributes.position.count)/3}})
   if(model){scene.remove(model);dispose(model)}
-  model=obj;scene.add(model);look()
+  model=obj;palette=makePalette(model,redraw);scene.add(model);look()
   const thumb=document.createElement('canvas'),len=Math.min(canvas.width,canvas.height)
   thumb.width=336;thumb.height=288
   thumb.getContext('2d').drawImage(canvas,(canvas.width-len)/2,(canvas.height-len*.86)/2,len,len*.86,0,0,336,288)
@@ -94,7 +95,7 @@ export function viewer(el,cam){
  function snapshot(){return {direction:camera.position.clone().sub(ctl.target).normalize().toArray(),zoom:camera.zoom/fit,stage,wire:!!cam.wire,spin:!!ctl.autoRotate,light:sun.position.x}}
  function restore(state,viewOnly=false){
   if(!state||disposed)return
-  if(!viewOnly){mode(state.stage||0);cam.wire=!!state.wire;model?.traverse(o=>{if(o.isMesh)o.material.wireframe=cam.wire});ctl.autoRotate=!!state.spin;cam.spin=ctl.autoRotate;sun.position.x=state.light}
+  if(!viewOnly){mode(state.stage||0);cam.wire=!!state.wire;model?.traverse(o=>{if(o.isMesh)[].concat(o.material||[]).forEach(m=>m.wireframe=cam.wire)});ctl.autoRotate=!!state.spin;cam.spin=ctl.autoRotate;sun.position.x=state.light}
   camera.position.copy(ctl.target).add(new T.Vector3(...state.direction).multiplyScalar(36))
   camera.zoom=T.MathUtils.clamp(fit*state.zoom,fit*.42,fit*4);camera.updateProjectionMatrix();ctl.update();redraw()
  }
@@ -109,5 +110,6 @@ export function viewer(el,cam){
   sun.shadow.map?.dispose();renderer.dispose();renderer.forceContextLoss();canvas.remove()
  }
 
- return {init,show,look,zoom,mode,spin,edges,snapshot,restore,reset,destroy,light(){sun.position.x*=-1;redraw()}}
+ return {init,show,look,zoom,mode,spin,edges,snapshot,restore,reset,destroy,paletteRows:()=>palette?.rows||[],applyPalette:colors=>palette?.apply(colors)||{},light(){sun.position.x*=-1;redraw()}}
 }
+
