@@ -81,7 +81,7 @@ func execute(s,side,r,budget,choices,status,paired=false):
 			var need=s.corps.total(mix)
 			if not relief and need<s.war.minimum(d):continue
 			var cost=s.war.equipment(mix)
-			var rounds=0 if relief else s.war.days(d,mix,need)
+			var rounds=0 if relief else s.war.days(d,mix,need)+int(s.muster.strength_at(s,d)>0)
 			if not relief and s.armies.values().any(func(b):return b.side==d.side and s.point(b.p).distance_to(s.point(d.p))<40 and b.men>need and not b.has("block")):continue
 			path=s.path(c.p,option.goal,side,mix)
 			if not path:continue
@@ -191,7 +191,7 @@ func siege(s,a,c,manual={}):
 func secure(s,a,p,manual={}):
 	return s.encounter.settlement.secure(s,a,p,manual)
 
-func move(s,a,dt):
+func move(s,a,dt,after_tick=false):
 	if a.get("landed",-1)==s.state.day or a.has("block"):return
 	if a.get("reinforce",false) and s.cities[a.objective].side!=a.side:
 		s.peace.cancel(s,a)
@@ -264,7 +264,7 @@ func move(s,a,dt):
 				a.mode="支援"
 				a.pos=s.point(a.p)
 				return
-			s.war.start(s,a,s.cities[p])
+			s.war.start(s,a,s.cities[p],false,after_tick)
 		elif not offer(s,a,p):siege(s,a,s.cities[p])
 		return
 	var q=s.point(p)

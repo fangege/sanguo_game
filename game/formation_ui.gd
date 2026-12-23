@@ -27,10 +27,6 @@ func slide(x):
 	mix[sliding]=clampi(roundi((x-632)/347.*n/100.)*100,0,n) if x<978 else n
 func issue(g):
 	var s=g.sim
-	var n=s.corps.total(mix)
-	if g.panel=="驻城调配":
-		var a=s.armies[g.transfer.uid]
-		if a.men-n>s.economy.free_beds(s.cities[a.p]):return "城中没有足够的预备兵空位"
 	return s.corps.issue(s,g.draft,mix,stock)
 func action(g,k):
 	var s=g.sim
@@ -115,7 +111,11 @@ func draw(h):
 			h.center(1090,y+8,"—" if not z[i] else "已满" if stock[i]>=z[i] else forecast.reason if forecast.reason else "+%d"%forecast.additions[i],16)
 	if edit:
 		var reason=issue(g)
-		h.text(186,596,"已配 %d / %d   "%[lib.total(mix),s.capacity(g.draft)]+(reason if reason else "应用后仍需确认出征或调配"),16,h.coral if reason else h.gold)
+		var tip="应用后仍需确认出征或调配"
+		if g.panel=="驻城调配":
+			var plan=g.transfer.returns(s,lib.total(mix))
+			if plan.retired:tip=g.transfer.summary(plan)+" · 确认调配后生效"
+		h.text(186,596,"已配 %d / %d   "%[lib.total(mix),s.capacity(g.draft)]+(reason if reason else tip),16,h.coral if reason else h.gold)
 		if lib.total(mix):h.center(778,646,"行军速度 %d  ·  取队中最慢兵种"%lib.pace(mix),17,h.gold)
 		h.button(189,638,135,"清空")
 		h.button(349,638,178,"一键推荐","推荐",h.jade)

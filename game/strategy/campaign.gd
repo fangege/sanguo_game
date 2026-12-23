@@ -568,7 +568,7 @@ func run(dt,phase="all"):
 		if not event.is_empty() or state.ends:break
 		if not armies.has(a.id):continue
 		if a.side!=player:
-			if a.side not in expiring and phase!="player" and a.get("landed",-1)!=initial_day and a.get("departure",-1)<=initial_day:regent.move(self,a,dt)
+			if a.side not in expiring and phase!="player" and a.get("landed",-1)!=initial_day and a.get("departure",-1)<=initial_day:regent.move(self,a,dt,state.day!=initial_day)
 			continue
 		if phase=="ai":continue
 		if phase=="player" and points(a)<=0:continue
@@ -1349,6 +1349,7 @@ func read_campaign(path):
 		if a is Dictionary and a.has("block"):
 			if not a.has_all(["need","elapsed","landing_siege"]) or a.block not in s.cities or not s.cities[a.block] is Dictionary or s.cities[a.block].get("besieger")!=a.get("id"):return {}
 			if typeof(a.need)!=TYPE_INT or typeof(a.elapsed)!=TYPE_INT or a.need<1 or a.need>5 or a.elapsed<0:return {}
+			if typeof(a.get("arrival",false))!=TYPE_BOOL or (a.get("arrival",false) and a.elapsed!=0):return {}
 			if typeof(a.get("siege_notice",false))!=TYPE_BOOL or (a.get("siege_notice",false) and a.elapsed<a.need):return {}
 		if not a is Dictionary or not a.has_all(["p","id","names","pos","path","queue","mode","men"]):return {}
 		if a.get("side") not in starts:return {}

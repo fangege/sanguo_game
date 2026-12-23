@@ -359,7 +359,7 @@ func scroll_names():
 		var pos=g.screen(g.world.at(g.location(a)))
 		ink_name(regions,pos+Vector2.DOWN*42.,a.names[0]+"  "+str(a.men),a.side)
 	for c in s.cities.values():
-		if g.hover==10000+c.p or not s.sight.seen(c.p):continue
+		if g.hover==10000+c.p or 10000+c.p in g.labels or not s.sight.seen(c.p):continue
 		if g.distance>225. and c.type!="city":continue
 		var at=g.world.place(c.p)
 		var pt=g.screen(at)
@@ -467,14 +467,18 @@ func tags():
 	var posted={}
 	for a in s.my_units():
 		if s.stationed(a):posted[a.p]=posted.get(a.p,0)+1
+	var passive=[]
 	for c in s.cities.values():
-		if g.hover!=10000+c.p or not s.sight.seen(c.p):continue
-		var suffix=" · %d队"%posted[c.p] if c.p in posted else ""
+		if not s.sight.seen(c.p):continue
 		var siege=s.war.current(s,c)
-		if siege:suffix=" 围 %d 轮"%siege.elapsed
+		if siege and not s.sight.army(s,siege):siege=null
+		if g.hover!=10000+c.p and not siege:continue
+		var suffix=" · %d队"%posted[c.p] if c.p in posted else ""
+		if siege:suffix=" · "+s.war.countdown(siege)
 		var id=10000+c.p
 		tag(g.city_xy(c),c.title+suffix,team(c.side),id,c.side)
 		if siege and id in g.labels:
+			if g.hover!=id:passive.append(id)
 			var rect=g.labels[id]
 			gauge(rect.position.x+6,rect.end.y-4,rect.size.x-12,4,mini(siege.elapsed,siege.need),siege.need,coral)
 	if g.styles.current=="scroll":scroll_names()
@@ -483,6 +487,8 @@ func tags():
 		if not menu.fold:avoid.append(menu.side_rect)
 		if g.selected:avoid.append(Rect2(432,65,576,50))
 		natural_names(avoid)
+	# Visible labels reserve space but must not redirect map orders.
+	for id in passive:g.labels.erase(id)
 	if g.distance<95:
 		for i in s.state.buildings:
 			var pos=g.screen(g.world.place(i)+Vector3.UP*2)
@@ -671,7 +677,7 @@ func city():
 	var front=ec.line(s,post)
 	var status="Lv.%d %s  首阵 %d  预备 %d"%[c.level-int(c.type=="city" and c.level>=4 and ec.modern),s.war.LABEL[s.war.tier(c)],front.men,c.guard-front.men]
 	if post.has("roster"):status="守城 %d 将 · 驻军 %d · 队伍 %d"%[guards.size(),c.guard,post.guard-c.guard]
-	if s.war.current(s,c):status="被围 · "+s.war.supply(s,s.war.current(s,c),c)
+	if s.war.current(s,c):status=s.war.countdown(s.war.current(s,c))+" · "+s.war.supply(s,s.war.current(s,c),c)
 	elif ec.siege(s,c):status+="   ·   遭围城"
 	if own and g.prison:status="本城关押 %d 人 · 每回合 %d 金"%[c.captives.size(),l.custody]
 	text(181,637,status,14,gold,198 if own and g.chosen in c.pool else 328)

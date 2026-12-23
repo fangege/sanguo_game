@@ -52,8 +52,6 @@ func issue(s,names):
 	if soldiers<0:return "兵力不能为负"
 	if soldiers>a.men+c.guard:return "城内兵力不足"
 	if soldiers>s.capacity(names):return "统军不足，请退回 %d 兵或增派武将"%(soldiers-s.capacity(names))
-	extra=a.men-soldiers-s.economy.free_beds(c)
-	if extra>0:return "驻军容量不足，还差 %d 人"%extra
 	if food<0 or food>a.grain+s.economy.grain[c.side]:return "粮草数量不足"
 	if fee(s,a,c,names)>s.economy.funds[c.side]:return "换装还差 %d 金"%(fee(s,a,c,names)-s.economy.funds[c.side])
 	var picked=desired(s,a,c,names)
@@ -63,6 +61,23 @@ func issue(s,names):
 	if names==a.names and soldiers==a.men and food==a.grain and picked==a.mix:return "点击武将行换将，或用下方按钮调兵、调粮"
 	return ""
 
+# Only the net reduction can retire. Use the capacity before the order:
+# extra slots from new residents are available on the following order.
+func returns(s,count):
+	var a=s.armies[uid]
+	var c=s.cities[city]
+	var limits=s.economy.limits(c)
+	var change=a.men-count
+	var kept=mini(change,maxi(0,limits.guard-c.guard))
+	var retired=change-kept
+	var gain=mini(retired,maxi(0,limits.pop-c.pop))
+	return {guard=c.guard+kept,retired=retired,gain=gain,overflow=retired-gain}
+
+func summary(plan):
+	var line="驻军 %d · 归田 %d · 人口 +%d"%[plan.guard,plan.retired,plan.gain]
+	if plan.overflow:line+=" · 人口上限，%d 人未计入"%plan.overflow
+	return line
+
 func commit(s,names):
 	if issue(s,names):return false
 	var a=s.armies[uid]
@@ -70,13 +85,25 @@ func commit(s,names):
 	var remaining=mini(s.points(a),s.points({names=names}))
 	var delta=soldiers-a.men
 	var chosen=desired(s,a,c,names)
-	c.mix=s.corps.add(s.corps.stock(s,c,a),chosen,-1)
+	var plan=returns(s,soldiers)
+	var stock=s.corps.stock(s,c,a)
+	var reserves=s.corps.add(stock,chosen,-1)
+	if plan.retired:
+		# Never retire pre-existing city soldiers when also exchanging types.
+		var back=s.corps.add(a.mix,chosen,-1)
+		for i in back.size():back[i]=maxi(0,back[i])
+		reserves=s.corps.add(reserves,s.corps.portion(back,plan.retired),-1)
+	if reserves.min()<0 or s.corps.total(reserves)!=plan.guard:return false
 	s.economy.funds[c.side]-=fee(s,a,c,names)
+	c.mix=reserves
 	a.mix=chosen.duplicate()
 	if delta>0:s.economy.take(c,a.kind,delta)
 	else:
-		c.guard-=delta
-		if a.kind in c.gear:c.gear[a.kind]-=delta
+		if a.kind in c.gear:c.gear[a.kind]+=plan.guard-c.guard
+		c.guard=plan.guard
+		if plan.gain:
+			c.pop+=plan.gain
+			if s.economy.modern and c.type=="city":s.war.update(c)
 	s.economy.grain[c.side]+=a.grain-food
 	for n in a.names:
 		if n not in names:c.pool.append(n)
@@ -90,17 +117,16 @@ func commit(s,names):
 	a.men=soldiers
 	a.grain=food
 	s.revision+=1
-	s.msg("%s · %s队调配完成，%d 将、%d 兵、%d 粮"%[c.title,a.names[0],a.names.size(),soldiers,food])
+	if plan.retired:s.msg(c.title+" · "+summary(plan))
+	else:s.msg("%s · %s队调配完成，%d 将、%d 兵、%d 粮"%[c.title,a.names[0],a.names.size(),soldiers,food])
 	return true
 
 # Bounds include the original quantities so a pending change can always be undone.
 func bounds(s,names,troop):
 	var a=s.armies[uid]
 	var c=s.cities[city]
-	var z=s.economy.limits(c)
 	if not troop:return [0,a.grain+s.economy.grain[c.side]]
-	var low=maxi(0,a.men-s.economy.free_beds(c))
-	return [low,mini(a.men+c.guard,s.capacity(names))]
+	return [0,mini(a.men+c.guard,s.capacity(names))]
 
 func action(g,k):
 	var s=g.sim
@@ -141,11 +167,16 @@ func draw(h):
 	g.page=clampi(g.page,0,pages-1)
 	h.window(c.title+"  ·  驻城调配",112)
 	h.text(529,142,"高亮为队中武将，点行调入或调回，首位领军",16,h.mist)
-	h.button(1020,133,208,"分兵调配","分兵",h.jade,true,38)
+	h.button(948,133,196,"分兵调配","分兵",h.jade,true,38)
 	h.officer_table(pool.slice(g.page*5,g.page*5+5),{},"transfer")
 	h.skin("quiet",178,198,202,414)
 	h.center(279,211,"调配后 · "+c.title,18,h.gold)
-	var stats=[["驻军",c.guard+a.men-soldiers,z.guard],["驻将",c.pool.size()+a.names.size()-g.draft.size(),z.staff],["全国粮",s.economy.grain[c.side]+a.grain-food,0]]
+	var plan=returns(s,soldiers)
+	var after=c.duplicate(true)
+	after.pop+=plan.gain
+	after.guard=plan.guard
+	if s.economy.modern and c.type=="city":s.war.update(after)
+	var stats=[["驻军",plan.guard,s.economy.limits(after).guard],["驻将",c.pool.size()+a.names.size()-g.draft.size(),z.staff],["全国粮",s.economy.grain[c.side]+a.grain-food,0]]
 	for i in 3:
 		var item=stats[i]
 		if i==2:
@@ -188,10 +219,11 @@ func draw(h):
 		h.center(826,y+20,"变动 %+d"%(amount-original),12,h.mist)
 	var reason=issue(s,g.draft)
 	var tip="确认后生效 · 城内余 %d 兵、全国余 %d 粮"%[stats[0][1],stats[2][1]]
+	if plan.retired:tip=summary(plan)
 	if c.gov and c.gov in g.draft:tip+=" · 将更换太守"
 	if c.leaders.any(func(n):return n in g.draft):tip+=" · 将撤下守将"
-	h.center(830,584,reason if reason else tip,16,h.amber if reason else h.white)
-	var net=s.recruits.preview(s,c,g.draft,a.names,soldiers,a,desired(s,a,c,g.draft))
+	h.center(830,584,reason if reason else tip,15 if tip.length()>40 else 16,h.amber if reason or plan.retired else h.white)
+	var net=s.recruits.preview(s,c,g.draft,a.names,soldiers,a,desired(s,a,c,g.draft),after)
 	h.center(830,607,"装备 %d 金  调配后每回合净金 %+d"%[fee(s,a,c,g.draft),net],15,h.coral if net<0 else h.gold)
 	h.officer_footer(pages)
 	h.button(180,640,174,"取消","取消调配")

@@ -159,11 +159,22 @@ func advance(g,dt):
 				g.archives.autosave(g)
 			var todo=pending(s)
 			var dangers=threats(s)
+			var besieged=[]
+			for city in s.cities.values():
+				if city.side!=s.player:continue
+				var attacker=s.war.current(s,city)
+				if attacker and attacker.elapsed==0:besieged.append(city)
+			if besieged:
+				var first=besieged[0]
+				var warning=first.title+"遭围攻 · "+s.war.countdown(s.war.current(s,first))
+				if besieged.size()>1:warning+=" · 共 %d 处新围城"%besieged.size()
+				s.msg(warning)
+				if auto_focus:focus_at(g,first.p)
 			var hungry=s.armies.values().filter(func(a):return a.side==s.player and s.supply_alarm(a))
 			var wages=s.economy.payroll(s,s.player)
 			var captives=s.prisoners()
 			check_sieges=not s.war.notices(s).is_empty()
-			if not check_sieges and not s.alliance.pending(s) and not captives and s.state.day<until_day and not wages.days and not todo and not hungry and not dangers and not s.state.ends and not reports:
+			if not check_sieges and not s.alliance.pending(s) and not captives and s.state.day<until_day and not wages.days and not todo and not hungry and not besieged and not dangers and not s.state.ends and not reports:
 				observe(s)
 				remaining=s.cfg.initial.daySeconds
 				finishing=s.marching()
@@ -182,7 +193,7 @@ func advance(g,dt):
 				g.page=0
 				return
 			if offer_siege(g):return
-			if not s.state.ends and auto_focus:
+			if not s.state.ends and auto_focus and not besieged:
 				if dangers:focus_at(g,dangers[0]);s.msg(s.cities[dangers[0]].title+" 周边敌情  ·  K 查看")
 				elif hungry:focus_at(g,hungry[0].p,hungry[0].id);s.msg(hungry[0].names[0]+"部缺粮，请就近补给")
 				elif wages.days:s.msg(s.economy.payroll_summary(wages))
@@ -207,6 +218,10 @@ func tasks(s):
 	var wages=s.economy.payroll(s,s.player)
 	if wages.days:rows.append({category="欠饷",body=s.economy.payroll_summary(wages),p=s.home(),id=-1})
 	for p in threats(s):
+		var block=s.war.current(s,s.cities[p])
+		if block:
+			rows.append({category="告急",body=s.cities[p].title+" · "+s.war.countdown(block),p=p,id=-1})
+			continue
 		var direct=s.armies.values().any(func(a):return s.sight.army(s,a) and a.side!=s.player and a.get("objective",-1)==p)
 		rows.append({category="告急" if direct else "邻近",body=s.cities[p].title+(" 正遭敌军进攻" if direct else " 周边出现敌军"),p=p,id=-1})
 	for a in s.armies.values():

@@ -51,7 +51,7 @@ func clear(s,a):
 			c.store_limit=c.siege_food
 			s.economy.deposit(c,0,c.siege_food)
 			c.erase("siege_food")
-	for key in ["block","need","elapsed","siege_notice","ready","counter","landing_siege"]:a.erase(key)
+	for key in ["block","need","elapsed","siege_notice","ready","counter","landing_siege","arrival"]:a.erase(key)
 	a.mode="待命"
 
 func cancel(s,a):
@@ -64,7 +64,7 @@ func cancel(s,a):
 	elif a.side!=s.player:s.peace.cancel(s,a)
 	else:s.stop(a)
 
-func start(s,a,c,landing=false):
+func start(s,a,c,landing=false,after_tick=false):
 	if is_same(current(s,c),a):return
 	if current(s,c) or a.men<minimum(c) or a.grain<=0:
 		if a.side==s.player:s.msg("已有围城部队，请先撤围再派新军" if current(s,c) else "围城至少需 %d 兵并携带军粮"%minimum(c))
@@ -80,18 +80,27 @@ func start(s,a,c,landing=false):
 	s.peace.engage(s,a.side,c.side)
 	a.block=c.p
 	a.elapsed=0
+	# Ordinary arrivals skip the upcoming settlement. An AI movement on
+	# the very last step runs after settlement and already skipped it.
+	if not after_tick:a.arrival=true
 	a.need=days(c,s.corps.sync(a),a.men)
 	if a.need<DAYS[tier(c)]:s.state.reduced=s.state.get("reduced",0)+1
 	a.mode="围城"
 	a.landing_siege=landing
 	c.besieger=a.id
 	reserve(s,c)
-	if s.player in [a.side,c.side]:s.bulletin(c.p,"围城","%s围攻%s，准备 %d 回合"%[a.names[0],c.title,a.need],a.id)
+	if s.player in [a.side,c.side]:
+		var note="%s部围攻%s，抵达当回合不计，需围城 %d 回合"%[a.names[0],c.title,a.need]
+		s.bulletin(c.p,"围城",note,a.id)
+		s.msg(note)
 	s.revision+=1
 	s.state.sieges=s.state.get("sieges",0)+1
-	if not c.siege_food and not s.event:sortie(s,c)
 
 func remaining(a):return maxi(0,a.need-a.elapsed)
+
+func countdown(a):
+	var left=remaining(a)
+	return "围城剩 %d 回合"%left if left else "可攻城"
 
 # The notice travels with the siege in autosaves. "ready" orders a mandatory attack.
 func notices(s):
@@ -152,7 +161,7 @@ func lift_if_starved(s,a,c):
 	return true
 
 func supply_rule(a):
-	return "本轮攻粮尽则撤围" if remaining(a)>1 else "本轮攻粮尽则攻城"
+	return "本轮攻粮尽则撤围" if a.get("arrival",false) or remaining(a)>1 else "本轮攻粮尽则攻城"
 
 func launch(s,a):
 	if not a.has("block") or s.event:return
@@ -162,7 +171,7 @@ func launch(s,a):
 		return
 	if lift_if_starved(s,a,c):return
 	var forced=a.grain<=0
-	if remaining(a)>0 and s.muster.strength_at(s,c):
+	if remaining(a)>0 and (a.elapsed==0 or s.muster.strength_at(s,c)):
 		if a.side==s.player:s.msg("还需围城 %d 回合才能攻城"%remaining(a))
 		return
 	var landing=a.landing_siege
@@ -183,6 +192,9 @@ func process_ready(s):
 			cancel(s,a)
 			continue
 		if lift_if_starved(s,a,c):continue
+		# Do not force a sortie/attack before the first full response turn.
+		# Voluntary sorties still use sortie() directly.
+		if a.elapsed==0:continue
 		if c.guard and (c.get("siege_food",1)<=0 or a.get("counter",false)) and c.get("sortie_day",-1)!=s.state.day:
 			sortie(s,c)
 		elif a.get("ready",false) or not a.grain or not s.muster.strength_at(s,c):
@@ -200,10 +212,14 @@ func tick(s):
 			cancel(s,a)
 			continue
 		reserve(s,c)
+		# Rations are still paid on arrival. No wall damage or progress yet.
+		c.siege_food=maxi(0,c.siege_food-consumption(s,c))
+		if a.erase("arrival") and a.elapsed==0:
+			lift_if_starved(s,a,c)
+			continue
 		a.elapsed+=1
 		if a.side==s.player and a.elapsed==a.need:a.siege_notice=true
 		c.wall=maxi(0,c.wall-2)
-		c.siege_food=maxi(0,c.siege_food-consumption(s,c))
 		a.erase("ready")
 		if lift_if_starved(s,a,c):continue
 		if not c.siege_food or not a.grain or not s.muster.strength_at(s,c):continue

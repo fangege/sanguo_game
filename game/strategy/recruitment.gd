@@ -316,15 +316,16 @@ func plan(s,side):
 			s.state.next_ai_hire[side]=s.state.day+AI_HIRE_GAP
 	return maxi(0,room)
 
-func preview(s,c,remove,add,men=0,previous=null,mix=[]):
+func preview(s,c,remove,add,men=0,previous=null,mix=[],projected=null):
 	var e=s.economy
-	var after=c.duplicate(true)
+	var after=projected if projected!=null else c.duplicate(true)
 	for n in remove:after.pool.erase(n)
 	for n in add:
 		if n not in after.pool:after.pool.append(n)
 	e.appoint(s,after)
 	var current=balance(s,c.side)
-	var change=balance(s,c.side,after).gross-current.gross
+	var projected_balance=balance(s,c.side,after)
+	var change=projected_balance.gross-current.gross if projected==null else projected_balance.net-current.net+projected_balance.salary-current.salary
 	var location=e.rate(s,previous) if previous else (90 if e.modern else 60)
 	var old=e.wage(previous.men,previous.mix,location) if previous else 0
 	return current.net+change-e.wage(men,mix,location)+old

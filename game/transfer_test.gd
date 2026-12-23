@@ -68,12 +68,12 @@ func check(g):
 	t.begin(g,0)
 	c.guard=z.guard
 	s.economy.grain[c.side]=10000
-	assert(t.bounds(s,g.draft,true)[0]==a.men and t.bounds(s,g.draft,false)[0]==0)
+	assert(t.bounds(s,g.draft,true)[0]==0 and t.bounds(s,g.draft,false)[0]==0)
 	var preview=s.disband_plan(c,a)
 	assert(preview.retired>0 and preview.kept+preview.retired==a.men)
 	assert(c.guard+preview.kept<=s.corps.total(s.corps.limits_at(c.id,c.pop+preview.gain)))
 	t.soldiers-=1
-	assert(not t.commit(s,g.draft) and c.guard==z.guard)
+	assert(t.returns(s,t.soldiers).retired==1 and not t.issue(s,g.draft) and c.guard==z.guard)
 	t.soldiers=a.men
 	t.food=-1
 	assert(not t.commit(s,g.draft) and s.economy.grain[c.side]==10000)
@@ -81,9 +81,11 @@ func check(g):
 	assert(not t.commit(s,[]) and not t.commit(s,[a.names[0],a.names[0]]))
 	c.guard-=17
 	s.economy.grain[c.side]-=23
+	var before_pop=c.pop
 	g.action("拨/兵/-100")
 	g.action("拨/粮/-100")
 	assert(t.commit(s,g.draft) and s.economy.grain[c.side]==10077 and c.guard==z.guard)
+	assert(c.pop==mini(before_pop+83,z.pop) and s.corps.total(c.mix)==c.guard)
 	t.leave(g)
 	t.begin(g,0)
 	t.soldiers=s.capacity(g.draft)+1

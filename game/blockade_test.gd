@@ -49,6 +49,8 @@ func check(g):
 	var pop=c.pop
 	var wall=c.wall
 	w.tick(s)
+	assert(a.elapsed==0 and c.wall==wall and not s.event)
+	w.tick(s)
 	assert(a.elapsed==1 and c.wall==wall-2 and c.pop==pop)
 	var path="user://war4610.test"
 	assert(s.save_game(path) and s.load_game(path))
@@ -94,7 +96,7 @@ func check(g):
 	s.state.truces.clear()
 	s.contact(a,p)
 	var count=a.need
-	for i in count:w.tick(s)
+	for i in count+1:w.tick(s)
 	assert(not s.event and not w.remaining(a))
 	w.launch(s,a)
 	assert(s.event.kind=="提示" and a.rush==0)
