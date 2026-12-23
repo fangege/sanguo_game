@@ -1,0 +1,114 @@
+import {ref,computed,onMounted,onUnmounted,watch} from 'vue'
+const clean=s=>s.normalize('NFKC').trim().toUpperCase().replace(/[\s_‐‑–—-]/g,'')
+const endpoint='/_gallery/folders',storage='sanguo.gallery.folders.v1'
+export const findId=(items,hash)=>items.findIndex(m=>clean(m.id)===clean(hash))
+export function useCatalog({items,cur,offline,ready,busy,pick}){
+ const search=ref(''),folder=ref(''),editing=ref(false),path=ref(''),folderError=ref(''),notice=ref(''),loaded=ref(false)
+ let timer
+ const folders=computed(()=>{
+  const all=new Map()
+  for(const it of items){
+   const parts=it.folder.split('/')
+   parts.forEach((_,k)=>{
+    const p=parts.slice(0,k+1).join('/')
+    all.set(p,(all.get(p)||0)+1)
+   })
+  }
+  return [...all].sort(([a],[b])=>a.localeCompare(b,'zh-CN')).map(([name,n])=>({name,n}))
+ })
+ const shown=computed(()=>{
+  const q=clean(search.value)
+  return items.filter(m=>{
+   if(q)return [m.name,m.id,m.folder].some(s=>clean(s).includes(q))
+   return !folder.value||m.folder===folder.value||m.folder.startsWith(folder.value+'/')
+  })
+ })
+ function syncPick(){
+  if(!shown.value.includes(cur.value)&&shown.value.length)pick(shown.value[0].index,false)
+ }
+ function filter(by){
+  if(by==='folder')search.value=''
+  else folder.value=''
+  syncPick()
+  history.replaceState(null,'','#'+cur.value.id)
+ }
+ function reset(){search.value='';folder.value=''}
+ function follow(){
+  const idx=findId(items,location.hash.slice(1))
+  if(idx<0){if(location.hash)notify('找不到这个模型 ID');return}
+  if(idx===cur.value.index)return
+  if(busy.value){history.replaceState(null,'','#'+cur.value.id);return}
+  reset();pick(idx,false)
+ }
+ function notify(message){
+  clearTimeout(timer);notice.value=message
+  timer=setTimeout(()=>notice.value='',2400)
+ }
+ async function copyId(){
+  const id=cur.value.id
+  try{await navigator.clipboard.writeText(id);notify('已复制 '+id)}
+  catch{
+   const node=document.querySelector('#model-id')
+   if(!node||node.textContent!==id)return
+   const sel=getSelection();sel.selectAllChildren(node)
+   let ok=false
+   try{ok=document.execCommand('copy')}catch{}
+   notify(ok?'已复制 '+id:'已选中 ID，请手动复制')
+  }
+ }
+ function localEntries(){return JSON.parse(localStorage.getItem(storage)||'[]')}
+ async function loadFolders(){
+  try{
+   let rows
+   if(offline)rows=localEntries()
+   else{
+    const response=await fetch(endpoint,{cache:'no-store',signal:AbortSignal.timeout(12000)})
+    if(!response.ok)throw Error()
+    rows=(await response.json()).entries
+   }
+   if(!Array.isArray(rows)||rows.some(r=>!r||typeof r.folder!=='string'||!r.folder||!Number.isSafeInteger(r.revision)))throw Error()
+   for(const it of items){
+    const entry=rows.find(r=>r.model_id===it.id)
+    if(entry){it.folder=entry.folder;it.revision=entry.revision}
+   }
+   loaded.value=true;folderError.value=''
+   if(folder.value&&!folders.value.some(f=>f.name===folder.value))folder.value=''
+   syncPick()
+  }catch{folderError.value='文件夹未同步，请重试'}
+ }
+ function edit(){
+  if(!loaded.value)return loadFolders()
+  path.value=cur.value.folder;folderError.value='';editing.value=true
+ }
+ async function move(){
+  const it=cur.value,folderName=path.value.trim().split('/').map(s=>s.trim()).join('/')
+  if(busy.value||!loaded.value)return
+  if(folderName.length>80||folderName.split('/').some(s=>!s||s==='.'||s==='..'||/[\\\x00-\x1f]/.test(s))){
+   folderError.value='请输入有效的文件夹名，用 / 分层';return
+  }
+  if(folderName===it.folder){editing.value=false;folderError.value='';return}
+  busy.value=true
+  const base=it.revision||0
+  try{
+   const entry={model_id:it.id,folder:folderName,revision:base+1}
+   if(offline){
+    const old=localEntries()
+    if((old.find(r=>r.model_id===it.id)?.revision||0)!==base)throw Error()
+    localStorage.setItem(storage,JSON.stringify([...old.filter(r=>r.model_id!==it.id),entry]))
+   }else{
+    const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:it.id,folder:folderName,base}),signal:AbortSignal.timeout(12000)})
+    if(!response.ok)throw Error()
+    const saved=await response.json()
+    if(saved.model_id!==it.id||saved.folder!==folderName||saved.revision!==base+1)throw Error()
+   }
+   it.folder=folderName;it.revision=base+1;reset();editing.value=false
+   folderError.value='';notify('已移动 '+it.id)
+  }catch{
+   loaded.value=false;editing.value=false;folderError.value='移动未确认，请重新读取'
+  }finally{busy.value=false}
+ }
+ watch(()=>cur.value.id,()=>{editing.value=false;if(loaded.value)folderError.value='';notice.value=''})
+ onMounted(()=>{window.addEventListener('hashchange',follow);follow();loadFolders()})
+ onUnmounted(()=>{window.removeEventListener('hashchange',follow);clearTimeout(timer)})
+ return {folders,shown,folder,search,editing,path,notice,loaded,folderError,filter,reset,syncPick,edit,move,copyId}
+}
