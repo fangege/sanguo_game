@@ -12,6 +12,6 @@ for(const id of ['CITY-001','CITY-002','CITY-003']){
  write('out/'+id+'.glb.gz',bytes)
 }
 const header='<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>三国美术馆 · 城防建筑</title><style>'+read('src/style.css')+'</style><div id="app"></div>'
-write('out/index.html',header+'<script src="/gallery.js"></script></html>')
+write('out/index.html',header+'<script src="/gallery.js?v=1.0.1"></script></html>')
 for(const f of ['index.html','gallery.js'])write('out/'+f+'.gz',gzipSync(read('out/'+f),{level:9}))
 write('out/Sanguo-Gallery-V1.html',header+'<script>window.pack='+JSON.stringify(pack)+'</script><script>'+read('out/gallery.js','utf8').replaceAll(/<\/script/gi,'<\\/script')+'</script></html>')
