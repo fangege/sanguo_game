@@ -59,7 +59,7 @@ async function test(){
   await find.fill('CITY-999')
   await p.getByText('清除筛选').click()
   assert.equal(await p.locator('.cards button').count(),require('./catalog.json').length)
-  await find.fill('城门')
+  await find.fill('城门');await p.locator('.cards button').filter({has:p.getByText('CITY-001',{exact:true})}).click()
   assert.equal(await modelId(),'CITY-001')
   await find.fill('')
   await p.goto(url+'#CITY-002')

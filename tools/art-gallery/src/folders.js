@@ -3,7 +3,8 @@ const clean=s=>s.normalize('NFKC').trim().toUpperCase().replace(/[\s_‐‑–�
 const endpoint='/_gallery/folders',storage='sanguo.gallery.folders.v1'
 export const findId=(items,hash)=>items.findIndex(m=>clean(m.id)===clean(hash)||m.references?.some(r=>clean(r.id)===clean(hash)||clean(r.source)===clean(hash)))
 export function useCatalog({items,cur,offline,ready,busy,pick}){
- const search=ref(''),folder=ref(''),editing=ref(false),path=ref(''),folderError=ref(''),notice=ref(''),loaded=ref(false)
+ const themeNames={classic:'青绿沙盘',hero:'英雄战纪',scroll:'千里江山'}
+ const theme=ref(''),search=ref(''),folder=ref(''),editing=ref(false),path=ref(''),folderError=ref(''),notice=ref(''),loaded=ref(false)
  let timer
  const folders=computed(()=>{
   const all=new Map()
@@ -19,7 +20,10 @@ export function useCatalog({items,cur,offline,ready,busy,pick}){
  const shown=computed(()=>{
   const q=clean(search.value)
   return items.filter(m=>{
-   if(q)return [m.name,m.id,m.folder,...(m.references||[]).flatMap(r=>[r.name,r.id,r.source,r.folder])].some(s=>clean(s).includes(q))
+   if(theme.value==='shared'&&m.themes.length<2)return false
+   if(theme.value==='archive'&&m.themes.length)return false
+   if(themeNames[theme.value]&&!m.themes.includes(theme.value))return false
+   if(q)return [m.name,m.id,m.folder,...m.themes.map(t=>themeNames[t]),...(m.references||[]).flatMap(r=>[r.name,r.id,r.source,r.folder]),...m.usage.flatMap(u=>[u.context,u.source,...(u.entities||[]).flatMap(r=>[r.name,r.source])])].some(s=>clean(s||'').includes(q))
    return !folder.value||m.folder===folder.value||m.folder.startsWith(folder.value+'/')
   })
  })
@@ -28,11 +32,11 @@ export function useCatalog({items,cur,offline,ready,busy,pick}){
  }
  function filter(by){
   if(by==='folder')search.value=''
-  else folder.value=''
+  else if(by==='search')folder.value=''
   if(by!=='search'||shown.value.length===1)syncPick()
   if(cur.value)history.replaceState(null,'','#'+cur.value.id)
  }
- function reset(){search.value='';folder.value=''}
+ function reset(){search.value='';folder.value='';theme.value=''}
  function follow(){
   const idx=findId(items,location.hash.slice(1))
   if(idx<0){if(location.hash)notify('找不到这个模型 ID');return}
@@ -111,5 +115,5 @@ export function useCatalog({items,cur,offline,ready,busy,pick}){
  watch(()=>cur.value?.id,()=>{editing.value=false;if(loaded.value)folderError.value='';notice.value=''})
  onMounted(()=>{window.addEventListener('hashchange',follow);follow();loadFolders()})
  onUnmounted(()=>{window.removeEventListener('hashchange',follow);clearTimeout(timer)})
- return {folders,shown,folder,search,editing,path,notice,loaded,folderError,filter,reset,syncPick,edit,move,copyId}
+ return {theme,themeNames,folders,shown,folder,search,editing,path,notice,loaded,folderError,filter,reset,syncPick,edit,move,copyId}
 }
