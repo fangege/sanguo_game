@@ -4,12 +4,13 @@ const hex=c=>'#'+c.getHexString()
 const lum=c=>.2126*c.r+.7152*c.g+.0722*c.b
 const rgb=(r,g,b)=>new Color().setRGB(r,g,b)
 const baseGroups=[
- [/^blue(?:\d|_|$)|^roof/i,'roof','屋顶 / 蓝瓦'],[/^flag/i,'flag','旗帜'],
+ [/^blue(?:\d|_|$)|^roof/i,'roof','屋顶 / 瓦面'],[/^flag/i,'flag','旗帜'],
  [/^stone|^mortar|^trim|^base$/i,'stone','石材 / 城墙'],
  [/^wood/i,'wood','木材'],[/^iron|^metal/i,'metal','金属'],[/^gold|^bronze/i,'ornament','金属装饰'],
  [/^grass|^leaf/i,'plants','植被']
 ]
-const materialKey=(m,i)=>baseGroups.find(([r])=>r.test(m.name||''))?.slice(1)||['mat-'+i,m.name||'材质 '+(i+1)]
+const names={beam:'梁柱',window:'窗灯',black:'窗洞',plaster:'粉墙',ground:'夯土',earth:'地基',dirt:'道路',rope:'绳索',ivory:'角饰',ivory2:'角饰根部',water:'河水',foam:'水纹',silk:'棚布',cloth:'船帆',lantern:'灯笼',grain:'货物',path:'道路'}
+const materialKey=(m,i)=>baseGroups.find(([r])=>r.test(m.name||''))?.slice(1)||['mat-'+i,names[m.name]||m.name||'材质 '+(i+1)]
 function textureColor(m){
  const image=m.map?.image
  if(!image)return m.color.clone()
