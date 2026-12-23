@@ -22,3 +22,26 @@ aside{padding:clamp(21px,2vw,36px) clamp(16px,1.65vw,32px)}h1{font:bold 29px var
 @media(max-width:870px){header{height:58px;gap:9px}.sub,.private:before{display:none}header strong{font-size:18px;letter-spacing:1px}.private,header button{font-size:11px}header button{padding:5px}.layout{display:flex;flex-direction:column;height:auto}nav{display:flex;gap:6px}nav .section,.num{display:none}nav button{margin:0}nav img{height:64px}.caption{font-size:12px;justify-content:center;padding:4px;flex-wrap:wrap;gap:4px}.caption span{font-size:10px}main{height:60dvh;min-height:390px}.top{top:8px}.hud{top:55px}.side{right:1%}.side button{font-size:16px;width:25px;padding:5px 0}.foot{bottom:7px}.tools button{font-size:12px;padding:6px 5px}.tools i{margin:0 2px}aside{overflow:visible}aside h1{font-size:23px;margin:5px 0}.foot small{margin:3px}}
 
 .warn{padding:10px 12px;border-left:3px solid #ab6837;background:#faeed8;color:#674521;margin:10px 0;font-size:13px}.warn button{font-weight:700;text-decoration:underline}.id .error,nav .error{color:#9c3f26}button:disabled,textarea:disabled{cursor:not-allowed}.id .loading,nav .loading{position:static;width:auto;font-size:12px}
+.finder{display:grid;gap:8px;margin-bottom:16px;min-width:0}
+.folder{display:flex;align-items:center;gap:7px;min-width:0}
+.folder svg,.copy svg{width:18px;height:18px;flex-shrink:0;stroke:currentColor;fill:none;stroke-width:1.65}
+.finder select,.finder input,.move input{width:100%;min-width:0;color:inherit;font:inherit}
+.finder select{border:0;cursor:pointer;background:transparent;font-weight:600;padding:5px 0;text-overflow:ellipsis}
+.finder input,.move input{border:1px solid #d3d9cd;border-radius:6px;padding:8px 10px;background:#fff;font-size:13px;outline-color:#306453}
+nav img{height:clamp(86px,13.4vh,160px)}
+.num{top:7px;left:7px;letter-spacing:.5px;font-size:11px;color:#515e4d;background:#fffcf0db;padding:2px 5px;border-radius:3px}
+.empty{text-align:center;padding:18px 0}.empty button{margin-top:12px;padding:7px}
+.path{display:flex;justify-content:space-between;gap:8px;font-size:13px;align-items:center;color:#67796e;margin-bottom:15px;overflow-wrap:anywhere}
+.path button{flex-shrink:0;color:#855a20;text-decoration:underline;text-underline-offset:4px}
+.move{margin-bottom:16px}.move input{margin:8px 0}.move small{color:#6f756c}.move .actions button{padding:6px}
+.id{gap:9px;justify-content:start}.id>span{margin-left:auto;white-space:nowrap}
+.copy{display:flex;align-items:center;gap:6px;font-size:14px;background:#e4efe7;color:#1b5346;padding:7px 9px;border-radius:4px}
+.copy:hover{background:#c9e4d6}.copy svg{width:15px;height:15px}#model-id{user-select:all}
+.toast{position:fixed;left:50%;bottom:9%;transform:translateX(-50%);border-radius:6px;padding:10px 15px;z-index:10;color:white;background:#123a35;white-space:nowrap;pointer-events:none}
+@media(max-width:870px){
+ nav{display:block;overflow:visible}.finder{grid-template-columns:1fr 1fr;margin:0 0 8px}
+ .cards{display:flex;gap:6px;overflow-x:auto}.cards>button{flex:1 0 104px}
+ .num{display:block;position:static;background:transparent;font-size:10px;padding-bottom:0}
+ nav img{height:54px}.empty{width:100%;padding:0}.empty button{width:auto;display:inline-block;margin:0}
+ .path{margin-bottom:8px}main{min-height:356px;height:53dvh}
+}
