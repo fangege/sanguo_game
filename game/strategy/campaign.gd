@@ -340,26 +340,45 @@ func unit_place(a):
 	if a.path:return "前往"+cities[a.path.back()].title if a.path.back() in cities else a.mode
 	return cities[a.p].title+"附近" if a.p in cities else a.mode
 
+# Take capacity before settlement. Returning civilians may raise next action's
+# garrison limit, but must never be counted again in this action.
+func disband_plan(c,a):
+	var z=economy.limits(c)
+	var kept=mini(a.men,maxi(0,z.guard-c.guard))
+	var retired=a.men-kept
+	var gain=mini(retired,maxi(0,z.pop-c.pop))
+	return {kept=kept,retired=retired,gain=gain,overflow=retired-gain,
+		pop_limit=z.pop,staff_over=maxi(0,c.pool.size()+a.names.size()-z.staff)}
+
 func disband(uid):
 	var a=armies.get(uid)
 	if not a or event or a.side!=player or not stationed(a) or hostile(a.p):return false
 	var c=cities[a.p]
-	var z=economy.limits(c)
-	if a.men>economy.free_beds(c) or c.pool.size()+a.names.size()>z.staff:
-		msg("城内容量不足，无法解散")
+	var plan=disband_plan(c,a)
+	if plan.staff_over:
+		msg("驻将超额，请先腾出 %d 个驻将名额"%plan.staff_over)
 		return false
 	for n in a.names:
 		if n in c.pool:return false
 	c.pool.append_array(a.names)
-	c.mix=corps.stock(self,c,a)
-	c.guard+=a.men
-	if a.kind in c.gear:c.gear[a.kind]+=a.men
+	if plan.kept:
+		var incoming=corps.portion(corps.sync(a),plan.kept)
+		c.mix=corps.add(corps.sync(c),incoming)
+		c.guard+=plan.kept
+		if a.kind in c.gear:c.gear[a.kind]+=plan.kept
+	if plan.gain:
+		c.pop+=plan.gain
+		if economy.modern and c.type=="city":war.update(c)
 	economy.appoint(self,c)
-	var returned=a.grain
-	economy.deposit(c,0,returned)
+	economy.deposit(c,0,a.grain)
 	armies.erase(uid)
 	revision+=1
-	msg("%s队已解散，%d 将、%d 兵、%d 粮归入%s"%[a.names.front(),a.names.size(),a.men,returned,c.title])
+	if plan.retired:
+		var line="%s队解散 · 驻军 +%d · 归田 %d · 人口 +%d"%[a.names.front(),plan.kept,plan.retired,plan.gain]
+		if plan.overflow:line+=" · 人口满，%d 人未计入"%plan.overflow
+		msg(line)
+	else:
+		msg("%s队已解散，%d 将、%d 兵、%d 粮归入%s"%[a.names.front(),a.names.size(),plan.kept,a.grain,c.title])
 	return true
 
 func stop(a):

@@ -69,7 +69,7 @@ func check(g):
 	c.guard=z.guard
 	s.economy.grain[c.side]=10000
 	assert(t.bounds(s,g.draft,true)[0]==a.men and t.bounds(s,g.draft,false)[0]==0)
-	assert(not s.disband(0))
+	assert(s.disband_plan(c,a).retired==a.men)
 	t.soldiers-=1
 	assert(not t.commit(s,g.draft) and c.guard==z.guard)
 	t.soldiers=a.men

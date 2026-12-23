@@ -540,21 +540,24 @@ func confirm_dismiss():
 	window("解散队伍")
 	if not a or not s.stationed(a):return
 	var c=s.cities[a.p]
-	var limit=s.economy.limits(c)
-	var stored=a.grain
+	var plan=s.disband_plan(c,a)
 	center(720,214,a.names[0]+"队    ·    "+c.title,24,gold)
 	for j in a.names.size():
 		var x=720+(j-(a.names.size()-1)*.5)*143
 		portrait(a.names[j],x-45,263,90)
 		center(x,363,a.names[j],18,white)
-	center(720,412,"%d 名武将转为驻将，%d 兵转为驻军，%d 粮入库。"%[a.names.size(),a.men,stored],19,white)
-	center(720,454,"解散后需重新编队出征，武将剩余行动力不变。",17,mist)
-	var warnings=[]
-	if c.guard+a.men>limit.guard:warnings.append("驻军超编")
-	if c.pool.size()+a.names.size()>limit.staff:warnings.append("驻将超额")
-	center(720,493,"    ·    ".join(warnings),16,coral)
+	center(720,400,"%d 名武将回城，%d 粮入库，武将行动力不变。"%[a.names.size(),a.grain],17,mist)
+	center(720,433,"转为驻军 %d 人　 ·　 解甲归田 %d 人"%[plan.kept,plan.retired],20,gold if plan.retired else white)
+	if plan.retired:
+		center(720,468,"城市人口  %d → %d / %d　（+%d）"%[c.pop,c.pop+plan.gain,plan.pop_limit,plan.gain],18,white)
+		if plan.overflow:
+			center(720,497,"人口达到上限，归田士兵中有 %d 人无法计入本城人口。"%plan.overflow,17,coral)
+	else:
+		center(720,468,"解散后需重新编队出征。",17,mist)
+	if plan.staff_over:
+		center(720,526,"驻将超额，请先腾出 %d 个驻将名额。"%plan.staff_over,17,coral)
 	button(432,561,240,"取消","取消解散",pale,true,46)
-	button(768,561,240,"确认解散","确认解散",red,warnings.is_empty(),46)
+	button(768,561,240,"确认解散","确认解散",red,plan.staff_over==0,46)
 
 func window(heading,extra=0):
 	draw_rect(Rect2(0,0,1440,810),Color(0.02,.06,.08,.46))
