@@ -1,5 +1,5 @@
 import {readFileSync as read,writeFileSync as write,mkdirSync} from 'node:fs'
-import {gzipSync} from 'node:zlib'
+import {gzipSync,gunzipSync} from 'node:zlib'
 import {compile} from '@vue/compiler-dom'
 import {build} from 'esbuild'
 mkdirSync('out',{recursive:true})
@@ -29,11 +29,13 @@ for(const [i,m] of catalog.entries()){
 write('out/worker.mjs',read('worker.mjs','utf8').replace('// @catalog',imports.join('\n')+'\nconst models=new Map(['+records.join(',')+'])'))
 
 for(const id of assets.keys()){
- const bytes=gzipSync(read('assets/'+id+'.glb'),{level:9})
+ const bytes=process.env.REUSE_MODELS==='1'?read('out/'+id+'.glb.gz'):gzipSync(read('assets/'+id+'.glb'),{level:9})
+ const raw=gunzipSync(bytes);if(raw.readUInt32LE(0)!==0x46546c67||raw.readUInt32LE(8)!==raw.length)throw Error('Invalid GLB: '+id)
  pack[id]=bytes.toString('base64')
- write('out/'+id+'.glb.gz',bytes)
+ if(process.env.REUSE_MODELS!=='1')write('out/'+id+'.glb.gz',bytes)
 }
 const header='<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>三国美术馆 · 模型库</title><style>'+read('src/style.css')+'</style><div id="app"></div>'
-write('out/index.html',header+'<script src="/gallery.js?v=1.7.0"></script></html>')
+write('out/index.html',header+'<script src="/gallery.js?v=1.8.0"></script></html>')
 for(const f of ['index.html','gallery.js'])write('out/'+f+'.gz',gzipSync(read('out/'+f),{level:9}))
 write('out/Sanguo-Gallery-V1.html',header+'<script>window.pack='+JSON.stringify(pack)+'</script><script>'+read('out/gallery.js','utf8').replaceAll(/<\/script/gi,'<\\/script')+'</script></html>')
+
