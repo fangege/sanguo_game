@@ -22,6 +22,9 @@ async function readResponse(r){
 let view
 createApp({render,setup(){
  const ix=ref(Math.max(0,findId(items,location.hash.slice(1)))),cur=computed(()=>items[ix.value])
+ const allRows=ref([]),showRefs=ref(false),showArchived=ref(false)
+ const archived=computed(()=>allRows.value.filter(r=>cur.value.references?.some(a=>a.id!==cur.value.id&&r.asset===a.id+'@v'+a.version)))
+ function refName(r){return cur.value.references?.find(a=>r.asset===a.id+'@v'+a.version)?.name||r.asset}
  const mode=ref(0),err=ref(''),ready=ref(false),cam=reactive({angle:0,zoom:100}),msg=ref(''),busy=ref(false),log=ref(false)
  function apply(it,h){it.history=h;it.state=h[0]?.state||'pending';it.note=h[0]?.note||''}
  const library=useCatalog({items,cur,offline,ready,busy,pick})
@@ -32,6 +35,7 @@ createApp({render,setup(){
   try{
    const rows=offline?unpack(JSON.parse(localStorage.getItem(localKey)??'[]')):
      await readResponse(await fetch(endpoint,{cache:'no-store',signal:AbortSignal.timeout(12000)}))
+   allRows.value=rows
    items.forEach(it=>{
     const draft=it.note,edited=draft!==(it.history[0]?.note??'')
     apply(it,rows.filter(r=>r.asset===it.key))
@@ -63,7 +67,7 @@ createApp({render,setup(){
   ix.value=i
   if(push)location.hash=cur.value.id
   loadModel()
-  msg.value='';log.value=false
+  msg.value='';log.value=false;showRefs.value=false;showArchived.value=false
  }
  async function save(state){
   if(!ready.value||busy.value||status.value!=='ok')return
@@ -75,7 +79,8 @@ createApp({render,setup(){
    const row={asset:o.key,state,note,base:o.history[0]?.seq||0}
    if(offline){
     apply(o,[{...row,updated:new Date().toISOString(),seq:Date.now()},...o.history])
-    try{localStorage.setItem(localKey,JSON.stringify(items.flatMap(i=>i.history)));msg.value='已在本机保存'}catch{msg.value='本机禁用存储，请导出记录'}
+    allRows.value=[...o.history,...allRows.value.filter(r=>r.asset!==o.key)]
+    try{localStorage.setItem(localKey,JSON.stringify(allRows.value));msg.value='已在本机保存'}catch{msg.value='本机禁用存储，请导出记录'}
    }else{
     const r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(row)})
     if(r.status===409)throw Error('其他设备已更新记录，请重试并核对')
@@ -83,7 +88,7 @@ createApp({render,setup(){
     const latest=history[0]
     if(!latest||history.some(r=>r.asset!==o.key)||latest.seq<=row.base||latest.state!==state||latest.note!==note)
      throw Error('无法确认保存结果')
-    apply(o,history);msg.value='审核已记录'
+    apply(o,history);allRows.value=[...history,...allRows.value.filter(r=>r.asset!==o.key)];msg.value='审核已记录'
    }
   }catch(e){
    status.value='error'
@@ -91,9 +96,9 @@ createApp({render,setup(){
   }finally{busy.value=false}
  }
  function download(){
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(items.flatMap(i=>i.history),null,2)],{type:'application/json'}));a.download='sanguo-reviews.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(allRows.value,null,2)],{type:'application/json'}));a.download='sanguo-reviews.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
  }
  function time(str){return new Date(str.includes('T')?str:str.replace(' ','T')+'Z').toLocaleString('zh-CN',{hour12:false})}
- return {...library,items,cur,ix,labels,status,refresh,warning,badge,mode,cam,err,ready,busy,msg,log,offline,pick,save,download,time,
+ return {...library,archived,showArchived,showRefs,refName,items,cur,ix,labels,status,refresh,warning,badge,mode,cam,err,ready,busy,msg,log,offline,pick,save,download,time,
  change:i=>{mode.value=i;view.mode(i)},look:i=>view.look(i),zoom:v=>view.zoom(v),spin:()=>cam.spin=view.spin(),wire:()=>view.edges(),light:()=>view.light(),full:()=>document.fullscreenElement?document.exitFullscreen():document.querySelector('main').requestFullscreen?.()}
 }}).mount('#app')

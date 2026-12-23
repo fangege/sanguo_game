@@ -18,6 +18,13 @@ for(const [i,m] of catalog.entries()){
   imports.push("import model"+i+" from './"+asset+".glb.gz'")
  }
  records.push("[ '"+m.id+"', {key:'"+m.id+"@v"+m.version+"',data:"+assets.get(asset)+"} ]")
+ for(const ref of m.references||[]){
+  if(ref.id===m.id)continue
+  if(!/^[A-Z]{2,12}-[0-9]{3,}$/.test(ref.id)||ids.has(ref.id))throw Error('Invalid legacy ID '+ref.id)
+  ids.add(ref.id)
+  records.push("[ '"+ref.id+"', {key:null,data:"+assets.get(asset)+"} ]")
+ }
+
 }
 write('out/worker.mjs',read('worker.mjs','utf8').replace('// @catalog',imports.join('\n')+'\nconst models=new Map(['+records.join(',')+'])'))
 
@@ -27,6 +34,6 @@ for(const id of assets.keys()){
  write('out/'+id+'.glb.gz',bytes)
 }
 const header='<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>三国美术馆 · 模型库</title><style>'+read('src/style.css')+'</style><div id="app"></div>'
-write('out/index.html',header+'<script src="/gallery.js?v=1.2.0"></script></html>')
+write('out/index.html',header+'<script src="/gallery.js?v=1.3.0"></script></html>')
 for(const f of ['index.html','gallery.js'])write('out/'+f+'.gz',gzipSync(read('out/'+f),{level:9}))
 write('out/Sanguo-Gallery-V1.html',header+'<script>window.pack='+JSON.stringify(pack)+'</script><script>'+read('out/gallery.js','utf8').replaceAll(/<\/script/gi,'<\\/script')+'</script></html>')

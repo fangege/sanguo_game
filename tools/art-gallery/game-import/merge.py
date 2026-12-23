@@ -4,7 +4,7 @@ from pathlib import Path
 exported=Path(sys.argv[1])
 catalog=json.loads(Path('catalog.json').read_text())
 original=json.loads(Path('game-import/entries.json').read_text())
-by_id={x['id']:x for x in catalog}
+by_id={r['id']:{'model':x['id']} for x in catalog for r in x.get('references',[])}
 for record in original:
     asset=by_id[record['id']]['model']
     source=exported/(record['model']+'.glb')

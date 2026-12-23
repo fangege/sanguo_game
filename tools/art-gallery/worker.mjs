@@ -8,7 +8,7 @@ const files=new Map([
 const reviewKeys=new Set()
 for(const [id,m] of models){
  files.set('/models/'+id+'.glb',['model/gltf-binary',m.data])
- reviewKeys.add(m.key)
+ if(m.key)reviewKeys.add(m.key)
 }
 const headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data: blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}
 const respond=(body,status=200,extra={})=>new Response(body,{status,headers:{...headers,...extra}})
@@ -55,7 +55,7 @@ export default {
    if(get)return json({entries:(await DB.prepare('SELECT model_id, folder, revision FROM gallery_folders').all()).results})
    const {row,status}=await readReview(request)
    if(status)return respond('',status)
-   if(!models.has(row?.id)||!Number.isSafeInteger(row.base)||row.base<0||typeof row.folder!=='string'||row.folder.length>80||row.folder.split('/').some(s=>!s.trim()||s!==s.trim()||s==='.'||s==='..'||/[\\\x00-\x1f]/.test(s)))return respond('',400)
+   if(!models.get(row?.id)?.key||!Number.isSafeInteger(row.base)||row.base<0||typeof row.folder!=='string'||row.folder.length>80||row.folder.split('/').some(s=>!s.trim()||s!==s.trim()||s==='.'||s==='..'||/[\\\x00-\x1f]/.test(s)))return respond('',400)
    const stmt=row.base===0
     ?DB.prepare('INSERT OR IGNORE INTO gallery_folders(model_id,folder,revision) VALUES(?,?,1)').bind(row.id,row.folder)
     :DB.prepare('UPDATE gallery_folders SET folder=?, revision=revision+1 WHERE model_id=? AND revision=?').bind(row.folder,row.id,row.base)

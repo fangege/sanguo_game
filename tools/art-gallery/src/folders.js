@@ -1,7 +1,7 @@
 import {ref,computed,onMounted,onUnmounted,watch} from 'vue'
 const clean=s=>s.normalize('NFKC').trim().toUpperCase().replace(/[\s_‐‑–—-]/g,'')
 const endpoint='/_gallery/folders',storage='sanguo.gallery.folders.v1'
-export const findId=(items,hash)=>items.findIndex(m=>clean(m.id)===clean(hash))
+export const findId=(items,hash)=>items.findIndex(m=>clean(m.id)===clean(hash)||m.references?.some(r=>clean(r.id)===clean(hash)||clean(r.source)===clean(hash)))
 export function useCatalog({items,cur,offline,ready,busy,pick}){
  const search=ref(''),folder=ref(''),editing=ref(false),path=ref(''),folderError=ref(''),notice=ref(''),loaded=ref(false)
  let timer
@@ -19,7 +19,7 @@ export function useCatalog({items,cur,offline,ready,busy,pick}){
  const shown=computed(()=>{
   const q=clean(search.value)
   return items.filter(m=>{
-   if(q)return [m.name,m.id,m.folder].some(s=>clean(s).includes(q))
+   if(q)return [m.name,m.id,m.folder,...(m.references||[]).flatMap(r=>[r.name,r.id,r.source,r.folder])].some(s=>clean(s).includes(q))
    return !folder.value||m.folder===folder.value||m.folder.startsWith(folder.value+'/')
   })
  })
@@ -36,6 +36,7 @@ export function useCatalog({items,cur,offline,ready,busy,pick}){
  function follow(){
   const idx=findId(items,location.hash.slice(1))
   if(idx<0){if(location.hash)notify('找不到这个模型 ID');return}
+  if(location.hash.slice(1)!==items[idx].id)history.replaceState(null,'','#'+items[idx].id)
   if(idx===cur.value.index)return
   if(busy.value){history.replaceState(null,'','#'+cur.value.id);return}
   reset();pick(idx,false)
