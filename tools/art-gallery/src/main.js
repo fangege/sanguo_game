@@ -2,11 +2,9 @@ import {createApp,reactive,computed,ref,onMounted} from 'vue'
 import {viewer} from './view.js'
 import {render} from './template.js'
 const offline=!!window.pack
-const items=reactive([
- {id:'CITY-001',name:'重檐城门',desc:'石砌拱券托起两层飞檐，朱栏与双旗标出城门主轴。',check:'检查门洞通行宽度、屋脊线和门扇开合角度。'},
- {id:'CITY-002',name:'雉堞城墙',desc:'青灰长墙配连续垛口，端部设一座小型值守楼。',check:'检查墙体两端的拼接、箭孔间隔和垛口高度。'},
- {id:'CITY-003',name:'烽火瞭望塔',desc:'赭色台身向上收分，四面设望窗，外侧搭木梯。',check:'检查木梯与平台衔接、远景旗帜和塔身比例。'}
-].map(o=>({...o,key:o.id+'@v1',note:'',history:[],state:'pending'})))
+import catalog from '../catalog.json'
+import {useCatalog,findId} from './folders.js'
+const items=reactive(catalog.map((o,index)=>({...o,index,key:o.id+'@v'+o.version,note:'',history:[],state:'pending'})))
 const labels={pending:'待审核',revise:'需修改',approved:'已通过'}
 const endpoint='/_gallery/history-v2'
 function unpack(payload){
@@ -23,9 +21,10 @@ async function readResponse(r){
 }
 let view
 createApp({render,setup(){
- const ix=ref(Math.max(0,items.findIndex(o=>o.id===location.hash.slice(1)))),cur=computed(()=>items[ix.value])
+ const ix=ref(Math.max(0,findId(items,location.hash.slice(1)))),cur=computed(()=>items[ix.value])
  const mode=ref(0),err=ref(''),ready=ref(false),cam=reactive({angle:0,zoom:100}),msg=ref(''),busy=ref(false),log=ref(false)
  function apply(it,h){it.history=h;it.state=h[0]?.state||'pending';it.note=h[0]?.note||''}
+ const library=useCatalog({items,cur,offline,ready,busy,pick})
  const localKey='sg-art-offline-v1'
  const status=ref('loading'),warning=ref('')
  async function refresh(){
@@ -48,17 +47,23 @@ createApp({render,setup(){
   try{
    view=viewer(document.querySelector('#view'),cam)
    await view.init(items)
-   view.show(ix.value);ready.value=true
+   view.show(ix.value);ready.value=true;library.syncPick()
   }catch(e){err.value='模型加载失败 · '+e.message;console.error(e);return}
   await refresh()
  })
  function badge(it){return status.value==='ok'?labels[it.state]:status.value==='error'?'未同步':'读取中'}
- function pick(i){if(!ready.value||busy.value)return;ix.value=i;location.hash=cur.value.id;view.show(i);msg.value='';log.value=false}
+ function pick(i,push=true){
+  if(busy.value||!items[i])return
+  ix.value=i
+  if(push)location.hash=cur.value.id
+  if(ready.value)view.show(i)
+  msg.value='';log.value=false
+ }
  async function save(state){
   if(!ready.value||busy.value||status.value!=='ok')return
   const o=cur.value,note=o.note.trim()
   if(state==='revise'&&!note){msg.value='请先填写修改意见';return}
-  if(!confirm('将「'+o.name+'」V1 标记为「'+labels[state]+'」？'))return
+  if(!confirm('将「'+o.name+'」V'+o.version+' 标记为「'+labels[state]+'」？'))return
   busy.value=true
   try{
    const row={asset:o.key,state,note,base:o.history[0]?.seq||0}
@@ -83,6 +88,6 @@ createApp({render,setup(){
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(items.flatMap(i=>i.history),null,2)],{type:'application/json'}));a.download='sanguo-reviews.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
  }
  function time(str){return new Date(str.includes('T')?str:str.replace(' ','T')+'Z').toLocaleString('zh-CN',{hour12:false})}
- return {items,cur,ix,labels,status,refresh,warning,badge,mode,cam,err,ready,busy,msg,log,offline,pick,save,download,time,
+ return {...library,items,cur,ix,labels,status,refresh,warning,badge,mode,cam,err,ready,busy,msg,log,offline,pick,save,download,time,
  change:i=>{mode.value=i;view.mode(i)},look:i=>view.look(i),zoom:v=>view.zoom(v),spin:()=>cam.spin=view.spin(),wire:()=>view.edges(),light:()=>view.light(),full:()=>document.fullscreenElement?document.exitFullscreen():document.querySelector('main').requestFullscreen?.()}
 }}).mount('#app')
