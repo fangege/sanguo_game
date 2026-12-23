@@ -5,13 +5,23 @@ import {build} from 'esbuild'
 mkdirSync('out',{recursive:true})
 write('src/template.js',compile(read('src/ui.html','utf8'),{mode:'module'}).code)
 await build({entryPoints:['src/main.js'],bundle:true,minify:true,legalComments:'inline',outfile:'out/gallery.js',define:{'process.env.NODE_ENV':'"production"',__VUE_OPTIONS_API__:'false',__VUE_PROD_DEVTOOLS__:'false',__VUE_PROD_HYDRATION_MISMATCH_DETAILS__:'false'}})
+const catalog=JSON.parse(read('catalog.json','utf8'))
 const pack={}
-for(const id of ['CITY-001','CITY-002','CITY-003']){
+const ids=new Set(),imports=[],records=[]
+for(const [i,m] of catalog.entries()){
+ if(!/^[A-Z]{2,12}-[0-9]{3,}$/.test(m.id)||ids.has(m.id)||!m.name?.trim()||!m.folder?.trim()||!Number.isSafeInteger(m.version)||m.version<1)throw Error('Invalid or duplicate catalog entry: '+m.id)
+ ids.add(m.id)
+ imports.push("import model"+i+" from './"+m.id+".glb.gz'")
+ records.push("[ '"+m.id+"', {key:'"+m.id+"@v"+m.version+"',data:model"+i+"} ]")
+}
+write('out/worker.mjs',read('worker.mjs','utf8').replace('// @catalog',imports.join('\n')+'\nconst models=new Map(['+records.join(',')+'])'))
+
+for(const id of ids){
  const bytes=gzipSync(read('assets/'+id+'.glb'),{level:9})
  pack[id]=bytes.toString('base64')
  write('out/'+id+'.glb.gz',bytes)
 }
-const header='<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>三国美术馆 · 城防建筑</title><style>'+read('src/style.css')+'</style><div id="app"></div>'
-write('out/index.html',header+'<script src="/gallery.js?v=1.0.1"></script></html>')
+const header='<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>三国美术馆 · 模型库</title><style>'+read('src/style.css')+'</style><div id="app"></div>'
+write('out/index.html',header+'<script src="/gallery.js?v=1.1.0"></script></html>')
 for(const f of ['index.html','gallery.js'])write('out/'+f+'.gz',gzipSync(read('out/'+f),{level:9}))
 write('out/Sanguo-Gallery-V1.html',header+'<script>window.pack='+JSON.stringify(pack)+'</script><script>'+read('out/gallery.js','utf8').replaceAll(/<\/script/gi,'<\\/script')+'</script></html>')
