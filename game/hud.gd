@@ -636,10 +636,12 @@ func city():
 	button(813,133,100,"俘虏 %d"%c.captives.size(),"俘虏",jade if g.prison else pale,not c.captives.is_empty())
 	if own:button(922,133,125,"城池总览","郡府",jade)
 	var places={}
-	var guards=ec.defenders(s,c)
+	var post=s.muster.defense(s,c)
+	var guards=ec.defenders(s,post)
 	for n in rows:
 		var role="囚" if g.prison else "太守" if n==c.gov else c.title
-		if n in guards:role+=" · "+("主守" if n==guards[0] else "副守")+("定" if n in c.leaders else "")
+		if n in guards and n==c.gov and post.has("roster"):role="太守 · 参战"
+		elif n in guards:role+=" · "+("主守" if n==guards[0] else "副守")+("定" if n in c.leaders else "")
 		places[n]=role
 	if g.team_tab:city_squads(posted.slice(g.pool_page*6,g.pool_page*6+6),own)
 	else:
@@ -659,17 +661,19 @@ func city():
 	for i in lines.size():center(279,207+i*gap,lines[i],15,gold if i in [0,5,6,7] else white)
 	explain(Rect2(178,202,202,90),"太守智力提高金粮与人口增长，100 智力加成 50%%。产金%d 贪污−%d 支出%d，产粮%d 贪污−%d 消耗%d"%[l.coin+l.coin_loss,l.coin_loss,l.coin-l.gold,l.crop+l.crop_loss,l.crop_loss,l.crop-l.food])
 	explain(Rect2(178,326,202,66 if lines.size()>7 else 94),"农牧增粮，商业增税，五项影响人口。战马对应轻骑，铁矿对应盾兵，重骑取两者较低值，木材对应投石兵")
-	var front=ec.line(s,c)
+	var front=ec.line(s,post)
 	var status="Lv.%d %s  首阵 %d  预备 %d"%[c.level-int(c.type=="city" and c.level>=4 and ec.modern),s.war.LABEL[s.war.tier(c)],front.men,c.guard-front.men]
+	if post.has("roster"):status="守城 %d 将 · 驻军 %d · 队伍 %d"%[guards.size(),c.guard,post.guard-c.guard]
 	if s.war.current(s,c):status="被围 · "+s.war.supply(s,s.war.current(s,c),c)
 	elif ec.siege(s,c):status+="   ·   遭围城"
 	text(181,637,status,14,gold,198 if own and g.chosen in c.pool else 328)
-	explain(Rect2(181,637,328,32),status)
+	explain(Rect2(181,637,328,32),status+(" · "+"、".join(guards) if post.has("roster") and guards else ""))
 	if own:
 		var valid=g.chosen in c.pool and not g.prison and not g.team_tab
 		if valid:button(387,639,110,"遣散","遣散",pale,g.chosen!=s.recruits.lord(s,s.player))
 		var appointed=valid and g.chosen in c.leaders
-		button(949,640,148,"撤下守将" if appointed else "指定守将","守将",jade,valid and (appointed or (not s.heroes[g.chosen].injury and c.leaders.size()<3)))
+		var automatic=valid and post.has("roster") and g.chosen==c.gov and not appointed
+		button(949,640,148,"撤下守将" if appointed else "太守随军" if automatic else "指定守将","守将",jade,valid and not automatic and (appointed or (not s.heroes[g.chosen].injury and c.leaders.size()<3)))
 		button(1107,640,146,"自动守城","自动守城",pale,not c.leaders.is_empty())
 	draw_line(Vector2(191,426),Vector2(367,426),brass)
 	if c.type=="port" and own:

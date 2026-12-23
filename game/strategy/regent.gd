@@ -77,7 +77,7 @@ func execute(s,side,r,budget,choices,status,paired=false):
 		if not path:continue
 		if s.economy.modern:
 			var relief=reinforcing or option.goal!=d.p
-			if not relief and d.guard>0 and d.wall>0:mix=difficulty.prepare_siege(s,c,group,mix)
+			if not relief and s.muster.strength_at(s,d)>0 and d.wall>0:mix=difficulty.prepare_siege(s,c,group,mix)
 			var need=s.corps.total(mix)
 			if not relief and need<s.war.minimum(d):continue
 			var cost=s.war.equipment(mix)
@@ -171,6 +171,7 @@ func offer(s,a,p):
 	var ferry=p in s.state.fords
 	var c=s.state.fords[p] if ferry else s.cities[p]
 	if s.at_peace(a.side,c.side) or c.side!=s.player:return false
+	if not ferry:c=s.muster.defense(s,c)
 	if (c.men if ferry else c.guard)<=0:
 		s.notify_attack(a.side,p,a.id,true)
 		return not s.event.is_empty()
@@ -234,6 +235,7 @@ func move(s,a,dt):
 	for b in s.armies.values():
 		if b.side==a.side or s.at_peace(a.side,b.side) or b.port>=0:continue
 		if b.p!=p and b.p!=a.p and b.p not in s.links[a.p]:continue
+		if s.muster.posted(s,b):continue
 		if b.side==s.player:
 			if b.p!=p and not s.peace.fighting(s,a.side,b.side) and s.river.owner(s,a.objective)!=b.side:continue
 			if b.retreat or (a.p==b.p and not landed):continue
@@ -251,7 +253,7 @@ func move(s,a,dt):
 		s.encounter.settlement.field(s,a,b,p)
 		return
 	if p in s.cities and s.cities[p].side!=a.side and not s.borrowed(a.side,p):
-		if s.economy.modern and s.cities[p].guard>0:
+		if s.economy.modern and s.muster.strength_at(s,s.cities[p])>0:
 			if landed:
 				a.p=a.get("bank",a.p)
 				a.pos=s.point(a.p)

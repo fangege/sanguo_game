@@ -59,7 +59,7 @@ func propose(s,side,r,budget):
 			if land in [1,2,3]:steps*=60./s.Terrain.score(c.mix,land)
 			if c.p in s.river.seaports and d.p in s.river.seaports:steps*=.65
 
-			var ratio=men/float(maxi(d.guard,350))
+			var ratio=men/float(maxi(s.muster.strength_at(s,d),350))
 			if modern and men<s.war.minimum(d):continue
 			if small and ratio<1.05:continue
 			if modern and not small and ratio<.65 and not s.peace.fighting(s,side,d.side):continue

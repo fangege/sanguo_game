@@ -103,7 +103,7 @@ static func describe(g,k,enabled):
 	if k.begins_with("解编/"):return "解散后武将和兵力归还本城" if enabled else "请先入驻己方据点"
 	if k=="确认解散":return "撤销这支编队，武将回城，行动力不重置"
 	if k=="取消解散":return "保留编队，返回队伍列表"
-	if k=="守将":return "先点驻将，再依次指定主守和两名副守。空位自动补齐，伤员暂不参战"
+	if k=="守将":return "守城时太守参战，另选三将。驻城队伍优先，指定守将补位，伤员不参战"
 	if k=="自动守城":return "清除手动指派，按统军能力自动选出三名健康驻将"
 	if k=="造船":return "由本港地域决定造价，购买一艘渡船"
 	if k=="兵种":return "选择出征兵种，已备装备优先抵扣，不足部分按本城价格购置"

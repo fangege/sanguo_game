@@ -127,6 +127,7 @@ func action(g, key):
 				return
 			"守将":
 				if g.chosen in c.leaders:c.leaders.erase(g.chosen)
+				elif g.chosen==c.gov and c.type=="city" and g.sim.economy.modern:return
 				elif g.chosen in c.pool and not g.sim.heroes[g.chosen].injury and c.leaders.size()<3:c.leaders.append(g.chosen)
 				return
 			"自动守城":c.leaders=[];return

@@ -66,7 +66,7 @@ func draw_siege(h):
 	var c=s.cities[a.block]
 	h.center(720,252,c.title+"  ·  已可攻城",30,h.gold)
 	h.center(720,304,"%s部已完成 %d 回合围城准备"%[a.names[0],a.need],22,h.white)
-	h.center(720,349,"我军 %d 人    守军 %d 人    城防 %d"%[a.men,c.guard,c.wall],19,h.white)
+	h.center(720,349,"我军 %d 人    守军 %d 人    城防 %d"%[a.men,s.muster.strength_at(s,c),c.wall],19,h.white)
 	h.center(720,386,s.war.supply(s,a,c),19,h.amber)
 	h.center(720,431,"继续围困不会结束本回合"+("    ·    另有 %d 处可攻城"%(ids.size()-1) if ids.size()>1 else ""),17,h.pale)
 	h.button(468,496,232,"继续围困  Esc","继续围困",h.pale,true,50)

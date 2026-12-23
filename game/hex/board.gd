@@ -85,10 +85,14 @@ func _init(req):
 		var n=0
 		for g in req.groups:
 			if g.side!=s or g.slot>=0:continue
-			for title in g.names.slice(0,3):
+			var defending_city=req.siege and not left and req.get("city_kind","city")=="city"
+			for title in g.names.slice(0,4 if defending_city else 3):
 				var data=req.heroes[title]
-				var id=15+s*3+n
-				spawn(id,s,at(1 if left else 11,2+n*2),7,title)
+				# Keep the six existing IDs stable, including when the player defends.
+				var id=21 if n==3 else 15+s*3+n
+				var at_keep=defending_city and (n==3 or title==req.get("governor",""))
+				var pos=city if at_keep else at(1 if left else 11,2+n*2)
+				spawn(id,s,pos,7,title)
 				deployed[s]=true
 				var gear=data.get("gear",{})
 				var natural=data.get("raw_war",data.war)

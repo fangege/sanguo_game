@@ -99,8 +99,8 @@ func notices(s):
 		if a.side!=s.player or not a.get("siege_notice",false) or not a.has("block"):continue
 		var c=s.cities[a.block]
 		if not is_same(current(s,c),a) or remaining(a) or a.men<minimum(c):continue
-		if not c.guard or a.grain<=0 or a.get("ready",false):continue
-		if (not c.get("siege_food",1) or a.get("counter",false)) and c.get("sortie_day",-1)!=s.state.day:continue
+		if not s.muster.strength_at(s,c) or a.grain<=0 or a.get("ready",false):continue
+		if c.guard and (not c.get("siege_food",1) or a.get("counter",false)) and c.get("sortie_day",-1)!=s.state.day:continue
 		ids.append(a.id)
 	return ids
 
@@ -128,6 +128,7 @@ func supply(s,a,c):
 	return "攻粮 %d 轮 · 守粮 %d 轮"%[own,other]
 
 func estimate(s,a,c,early=false):
+	c=s.muster.defense(s,c)
 	var line=s.economy.line(s,c)
 	var atk=s.economy.army_force(s,a,c)*s.growth.factor(s.growth.best(s,a.names))
 	var defense=line.power*s.growth.factor(line.plan)*c.guard/maxi(1,line.men)
@@ -159,7 +160,7 @@ func launch(s,a):
 		return
 	if lift_if_starved(s,a,c):return
 	var forced=a.grain<=0
-	if remaining(a)>0 and c.guard:
+	if remaining(a)>0 and s.muster.strength_at(s,c):
 		if a.side==s.player:s.msg("还需围城 %d 回合才能攻城"%remaining(a))
 		return
 	var landing=a.landing_siege
@@ -182,7 +183,10 @@ func process_ready(s):
 		if lift_if_starved(s,a,c):continue
 		if c.guard and (c.get("siege_food",1)<=0 or a.get("counter",false)) and c.get("sortie_day",-1)!=s.state.day:
 			sortie(s,c)
-		elif a.get("ready",false) or not a.grain or not c.guard:
+		elif a.get("ready",false) or not a.grain or not s.muster.strength_at(s,c):
+			launch(s,a)
+		elif not c.guard and not c.get("siege_food",1) and not remaining(a):
+			# Only posted teams remain. They defend inside instead of sending an empty sortie.
 			launch(s,a)
 		if s.event or s.state.ends:return
 
@@ -200,7 +204,7 @@ func tick(s):
 		c.siege_food=maxi(0,c.siege_food-consumption(s,c))
 		a.erase("ready")
 		if lift_if_starved(s,a,c):continue
-		if not c.siege_food or not a.grain or not c.guard:continue
+		if not c.siege_food or not a.grain or not s.muster.strength_at(s,c):continue
 		if a.side!=s.player and not remaining(a):
 			var odds=estimate(s,a,c)
 			var low=a.grain<=s.economy.ration(a,s)
@@ -247,7 +251,7 @@ func after_sortie(s,a,c,win):
 	if win or a.men<minimum(c) or a.men<=0:
 		s.state.breakouts=s.state.get("breakouts",0)+1
 		cancel(s,a)
-	elif not c.guard or not a.grain:a.ready=true
+	elif not s.muster.strength_at(s,c) or not a.grain:a.ready=true
 
 func damage(s,c,a,won,deaths):
 	var pop=c.pop

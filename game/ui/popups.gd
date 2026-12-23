@@ -30,6 +30,10 @@ func meet(h):
 	for n in e.left:places[n]="我军"
 	for n in e.right:places[n]="敌军"
 	for n in e.get("bench",[]):places[n]="预备"
+	var siege=not result and site and site.type=="city" and h.s.economy.modern and not e.get("sortie",false) and (e.f==-1 or e.get("protect",false))
+	var defender=0 if e.get("protect",false) else 1
+	if siege and site.gov in (e.left if defender==0 else e.right):
+		places[site.gov]="我军 · 太守" if defender==0 else "敌军 · 太守"
 	if result:
 		for n in participants:
 			var dest=e.get("fates",{}).get(n,{}).get("where","")
@@ -50,7 +54,14 @@ func meet(h):
 			h.center(279,y+125,"被俘 %d    投降 %d"%[counts["被俘"],counts["投降"]],15,h.amber)
 		else:
 			h.center(279,y+10,"我军" if i==0 else e.title,20,h.gold)
-			h.center(279,y+46,"兵力  %d"%total,17)
+			if siege and i==defender:
+				var main=h.s.muster.strength_at(h.s,site)
+				var relief=0
+				for r in e.aids:
+					if r.on and r.side==i:relief+=r.n
+				h.center(279,y+43,"守城合计  %d"%(main+relief),17)
+				h.explain(Rect2(178,y+35,202,70),"驻军 %d  ·  驻城队伍 %d  ·  援军 %d"%[site.guard,main-site.guard,relief])
+			else:h.center(279,y+46,"兵力  %d"%total,17)
 			h.center(279,y+79,"%d 名武将"%(e.left.size() if i==0 else e.right.size()),16,h.muted)
 	if result:
 		var gear=e.get("gear_result",{})
@@ -79,7 +90,7 @@ func meet(h):
 		var estimate=h.s.encounter.estimate(h.s,e)
 		var sure=estimate>=h.s.encounter.WIN_THRESHOLD
 		h.center(279,469,"预估胜率  %d%%"%estimate,20,h.gold)
-		if e.has("reserve"):h.center(1095,685 if not Profile.lite and e.get("aids",[]) else 647,"预备 %d 兵 · 手动合战"%e.reserve,16,h.amber)
+		if e.has("reserve") and not siege:h.center(1095,685 if not Profile.lite and e.get("aids",[]) else 647,"预备 %d 兵 · 手动合战"%e.reserve,16,h.amber)
 		h.button(178,510,202,"自动战斗 · 100%胜" if sure else "自动战斗","自动战斗",h.jade if sure else h.red,true,44)
 		h.explain(Rect2(178,510,202,44),"预估达到 80% 时整场自动战斗必胜，仍有战损。手动战斗按实际战况结算。")
 		if not Profile.lite:

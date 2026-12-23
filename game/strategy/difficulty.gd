@@ -32,8 +32,8 @@ func rank(s,side,choices,r,budget):
 		else:
 			var reinforcements=0
 			for a in s.armies.values():
-				if a.side==d.side and a.port<0 and s.point(a.p).distance_to(s.point(d.p))<s.STEP*(3 if level==2 else 5):reinforcements+=a.men
-			var expected=d.guard+reinforcements*.6
+				if a.side==d.side and a.port<0 and not (a.p==d.p and s.muster.posted(s,a)) and s.point(a.p).distance_to(s.point(d.p))<s.STEP*(3 if level==2 else 5):reinforcements+=a.men
+			var expected=s.muster.strength_at(s,d)+reinforcements*.6
 			v.score+=minf(4.,v.men/maxf(500.,expected))-s.war.bonus(d)
 			if d.type=="gate" or d.type=="port":v.score+=1.2
 			if counts.get(d.side,0)==1:v.score+=3.

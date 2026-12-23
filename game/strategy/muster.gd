@@ -1,7 +1,81 @@
 extends RefCounted
+# Build a temporary main force. The campaign keeps each unit's own men and mix.
+func posted(s,a):
+	return s.economy.modern and s.stationed(a) and s.cities[a.p].type=="city"
+
+func teams(s,c):
+	var out=[]
+	for a in s.armies.values():
+		if a.p==c.p and posted(s,a):out.append(a)
+	out.sort_custom(func(a,b):return a.id<b.id)
+	return out
+
+func strength_at(s,c):
+	var total=c.guard
+	if c.has("squads"):return total
+	for a in s.armies.values():
+		if a.p==c.p and posted(s,a):total+=a.men
+	return total
+
+func defense(s,c):
+	if not s.economy.modern or c.type!="city" or c.has("roster"):return c
+	var post=c.duplicate(true)
+	var governor=c.gov if s.economy.governed(s,c) else ""
+	var candidates=[]
+	post.squads=[]
+	post.mix=s.corps.sync(post)
+	for a in teams(s,c):
+		post.squads.append(a.id)
+		post.guard+=a.men
+		post.mix=s.corps.add(post.mix,troop(s,a))
+		for n in a.names:
+			if n not in post.pool:post.pool.append(n)
+			if a.men>0:candidates.append(n)
+	post.roster=[]
+	for n in candidates+s.economy.defenders(s,c,governor):
+		if n==governor or n in post.roster or not s.heroes.has(n):continue
+		var u=s.heroes[n]
+		if u.injury or u.status in ["阵亡","被俘","流亡"]:continue
+		post.roster.append(n)
+		if post.roster.size()==3:break
+	if governor:post.roster.append(governor)
+	return post
+
+# Assign survivors proportionally within each troop type. Carry the remainder
+# forward so a soldier is never duplicated or lost to per-source rounding.
+func restore_defense(s,c,post,survivors,fallen):
+	if not post.has("squads"):
+		if survivors and not fallen:c.mix=survivors.duplicate()
+		return
+	for key in ["pop","level","wall","leaders","spirit"]:c[key]=post[key]
+	var base=post.mix.duplicate()
+	var left=survivors.duplicate() if survivors else s.corps.portion(base,post.guard)
+	for id in post.squads:
+		var a=s.armies[id]
+		var mix=troop(s,a)
+		for k in 7:
+			var n=roundi(float(left[k])*mix[k]/maxi(1,base[k]))
+			base[k]-=mix[k]
+			left[k]-=n
+			mix[k]=n
+		var count=s.corps.total(mix)
+		if fallen or (not count and a.men>0):
+			for n in a.names:
+				if n not in c.pool:c.pool.append(n)
+			if not fallen:s.economy.deposit(c,0,a.grain)
+			s.armies.erase(id)
+		else:
+			a.mix=mix
+			a.men=count
+			a.aided=s.state.day
+	c.mix=left
+	c.guard=s.corps.total(left)
+
 func primary(s,e):
 	var def=e.get("protect",false)
 	var post=s.state.fords.get(e.p,s.cities.get(e.p))
+	if post and post.has("guard") and (def or e.f==-1) and not e.get("sortie",false):
+		post=defense(s,post)
 	var left=post if def else s.armies[e.id]
 	var right=s.armies[e.f] if e.f>=0 else post
 	return [left,right]
@@ -13,6 +87,7 @@ func scan(s,e):
 	e.aids=[]
 	if e.other<=0:return
 	var core=primary(s,e)
+	var siege=not e.get("sortie",false) and (e.f==-1 or e.get("protect",false)) and e.p in s.cities
 	for side in 2:
 		var main=core[side]
 		var center=e.p if not main.has("names") else main.p
@@ -20,6 +95,7 @@ func scan(s,e):
 		area.append(center)
 		for o in s.armies.values()+s.cities.values():
 			var town=o.has("guard")
+			if siege and o.p==e.p and (town or posted(s,o)):continue
 			var allied=o.side!=main.side
 			if allied and (not s.alliance.linked(s,o.side,main.side) or not s.peace.fighting(s,o.side,core[1-side].side) or not s.peace.fighting(s,main.side,core[1-side].side)):continue
 			if o.p not in area or o.get("aided",-1)==s.state.day:continue
@@ -70,7 +146,9 @@ func odds(s,e):
 	return clampi(roundi(100.*power[0]/maxf(1,power[0]+power[1])),1,99)
 func prepare(s,e,manual):
 	scan(s,e)
-	for o in primary(s,e):o.aided=s.state.day
+	for o in primary(s,e):
+		if o.has("squads"):s.cities[o.p].aided=s.state.day
+		else:o.aided=s.state.day
 	if not e.aids.any(func(r):return r.on):return manual
 	for i in e.aids.size():
 		var r=e.aids[i]

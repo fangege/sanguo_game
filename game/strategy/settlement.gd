@@ -55,8 +55,9 @@ func apply(s,manual):
 	if e.f>=0:b.mix=manual.survivors[-2].duplicate()
 	e.manual=manual.duplicate()
 	if e.f==-1:
-		var result=s.economy.assault(s,b,a,e.plan,manual)
-		b.mix=manual.survivors[-2].duplicate()
+		var post=s.muster.defense(s,b)
+		var result=s.economy.assault(s,post,a,e.plan,manual)
+		s.muster.restore_defense(s,b,post,manual.survivors[-2],result.win)
 		e.merge(result,true)
 		e.bench=e.bench.filter(func(n):return n not in result.foes)
 		e.right=result.foes
@@ -172,11 +173,12 @@ func finish_battle(s,e,a,win):
 func siege(s,a,c,manual={}):
 	if s.at_peace(a.side,c.side):return
 	var atk=s.growth.best(s,a.names)
-	var def=s.economy.line(s,c).plan
+	var post=s.muster.defense(s,c)
+	var def=s.economy.line(s,post).plan
 	var source=s.side_name(a.side)+"军"+a.names[0]
 	var notice=c.side==s.player
 	var old=c.side
-	var garrison=c.pool.duplicate()
+	var garrison=post.pool.duplicate()
 	var fates={}
 	var attackers=a.names.duplicate()
 	var attack={}
@@ -184,8 +186,10 @@ func siege(s,a,c,manual={}):
 		attack={win=not manual.win,lost=manual.kill,kill=manual.lost,rounds=manual.rounds,
 			aids=manual.get("aids",[]),captured_total=manual.get("captured_total",0),wall_held=manual.get("wall_held",false)}
 	if not notice and not manual:
-		attack=s.muster.bots(s,a,c,c.p)
-	var battle=s.economy.assault(s,c,a,atk,attack)
+		attack=s.muster.bots(s,a,post,c.p)
+	var battle=s.economy.assault(s,post,a,atk,attack)
+	var survivors=manual.survivors[-1] if manual.has("survivors") else attack.get("survivors",{}).get(-2,[])
+	s.muster.restore_defense(s,c,post,survivors,battle.win)
 	if manual:a.mix=manual.survivors[-2].duplicate()
 	var won=battle.win
 	if battle.other:
@@ -212,7 +216,6 @@ func siege(s,a,c,manual={}):
 		for r in report.aids:r.side=1-r.side
 	if manual:
 		report.manual=manual.duplicate()
-		if not won and manual.has("survivors"):c.mix=manual.survivors[-1].duplicate()
 	s.corps.sync(c)
 	# In a defensive encounter the victors always end up stationed in town.
 	absorb(s,report,null,c)

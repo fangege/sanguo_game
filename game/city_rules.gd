@@ -356,16 +356,18 @@ func collect(s,c,l):
 		corps.sync(c)
 	elif not l.unpaid:c.spirit=mini(90,c.spirit+3)
 
-func defenders(s,c):
+func defenders(s,c,exclude=""):
+	if c.has("roster"):return c.roster.duplicate()
 	var ready=c.pool.filter(func(n):return not s.heroes[n].injury and s.heroes[n].status not in ["阵亡","被俘"])
 	ready.sort_custom(func(a,b):return s.heroes[a].command>s.heroes[b].command)
 	var names=[]
 	for n in c.leaders+ready:
-		if n in ready and n not in names and names.size()<3:names.append(n)
+		if n!=exclude and n in ready and n not in names and names.size()<3:names.append(n)
 	return names
 func line(s,c):
 	var ns=defenders(s,c)
 	var men=mini(c.guard,s.capacity(ns) if ns else 500)
+	if c.get("squads",[]):men=c.guard
 	var k=s.growth.best(s,ns)
 	var force=s.power(ns,men,c.spirit)*corps.weight(c,self,"power")*((1.+war.bonus(c)) if modern else (1.+c.wall*.004)*(1.+perk(c,"城防")*.01))
 	return {names=ns,men=men,plan=k,power=force}

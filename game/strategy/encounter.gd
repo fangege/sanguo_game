@@ -86,6 +86,7 @@ func build(s,trial=false):
 	if siege:
 		spec.city_level=3 if trial else s.cities[e.p].level
 		spec.city_kind="city" if trial else s.cities[e.p].type
+		if not trial and spec.city_kind=="city" and s.economy.modern:spec.governor=s.cities[e.p].gov
 	if not trial:
 		serial+=1
 		spec.ticket=serial
