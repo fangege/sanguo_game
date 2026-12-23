@@ -8,7 +8,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict')
  await p.waitForSelector('.model-pane.active .side',{timeout:45000})
  const active=()=>p.locator('.model-pane.active'),tab=(name)=>p.getByRole('tab',{name,exact:true})
  const selected=()=>p.locator('#model-id').textContent()
- const open=async name=>{await p.getByRole('searchbox').fill(name);await p.waitForSelector('.model-pane.active .side',{timeout:45000})}
+ const open=async name=>{await p.getByRole('searchbox').fill(name);await p.locator('.cards button').first().click();await p.waitForSelector('.model-pane.active .side',{timeout:45000})}
  assert.equal(await selected(),'HERO-025')
  await active().getByText('正面',{exact:true}).click()
  await active().getByTitle('放大',{exact:true}).click()

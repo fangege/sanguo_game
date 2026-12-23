@@ -8,11 +8,12 @@
 <option value="">全部模型（{{items.length}}）</option>
 <option v-for="f in folders" :key="f.name" :value="f.name">{{f.name}}（{{f.n}}）</option>
 </select></label>
+<label class="theme-filter"><select aria-label="使用主题" v-model="theme" :disabled="busy" @change="filter('theme')"><option value="">全部主题</option><option v-for="(label,key) in themeNames" :value="key" :key="key">{{label}}</option><option value="shared">跨主题共用</option><option value="archive">未确认使用 / 旧馆藏</option></select></label>
 <input type="search" aria-label="搜索模型" placeholder="搜索模型、城市、关隘或武将" :disabled="busy" v-model="search" @input="filter('search')" @keydown.enter="syncPick()" @keydown.esc="reset">
 </div>
 <div class="cards">
 <button type="button" v-for="it in shown" :key="it.id" :class="{chosen:it.index===ix}" :disabled="busy" @click="pick(it.index)">
- <span class="num">{{it.id}}</span><img v-if="it.img" :src="it.img" :alt="it.name"><div class="caption">{{it.name}}<small v-if="it.references?.length" class="refcount">{{it.references.length}} 引用</small><span :class="status==='ok'?it.state:status">{{badge(it)}}</span></div>
+ <span class="num">{{it.id}}</span><img v-if="it.img" :src="it.img" :alt="it.name"><div class="caption">{{it.name}}<small class="theme-summary">{{it.themes.length===3?'全部主题':it.themes.length===2?'跨主题共用':it.themes.length?themeNames[it.themes[0]]:'旧馆藏'}}</small><small v-if="it.references?.length" class="refcount">{{it.references.length}} 引用</small><span :class="status==='ok'?it.state:status">{{badge(it)}}</span></div>
 </button>
 <div class="empty" v-if="!shown.length">未找到模型 <button @click="reset">清除筛选</button></div>
 </div></nav>
@@ -71,12 +72,15 @@
 <div v-if="folderError" class="warn">{{folderError}}</div>
 <div class="id"><button class="copy" title="复制模型 ID" aria-label="复制模型 ID" @click="copyId"><b id="model-id">{{cur.id}}</b><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M5 16H3V3H16V5"/></svg></button> V{{cur.version}}<span :class="status==='ok'?cur.state:status">{{badge(cur)}}</span></div>
 <h1>{{cur.name}}</h1><p>{{cur.desc}}</p>
+<div class="usage-section"><div class="section">使用主题 <span v-if="cur.themes.length>1" class="shared-tag">共用模型</span></div>
+<div class="reference-chips theme-chips"><span v-for="t in cur.themes" :key="t" :class="'theme-'+t">{{themeNames[t]}}</span><span v-if="!cur.themes.length">当前无已验证使用关系</span></div>
+<div v-if="cur.usage.length" class="usage-details"><details v-for="t in cur.themes" :key="t"><summary>{{themeNames[t]}} · {{[...new Set(cur.usage.filter(u=>u.theme===t).map(u=>u.context))].join(' / ')}}</summary><div v-for="(u,i) in cur.usage.filter(u=>u.theme===t)" :key="i" class="usage-row"><small>{{u.context}} · {{u.source}}</small><div v-if="u.entities?.length" class="reference-chips"><span v-for="e in u.entities" :key="e.source" :title="e.source">{{e.name}}</span></div><small v-else-if="u.level">等级 {{u.level}} 可用变体</small></div></details></div></div>
 <dl><dt>模型格式</dt><dd>GLB　{{cur.mb ? cur.mb+' MB' : '加载后显示'}}</dd><dt>三角面</dt><dd>{{cur.tris}}</dd><dt>宽 × 深 × 高</dt><dd>{{cur.dim}}</dd></dl>
 <div role="alert" class="warn" v-if="warning">{{warning}} <button @click="refresh">重试</button></div>
 <div v-if="cur.references?.length" class="reference-list">
- <div class="section">游戏引用（{{cur.references.length}}）<button @click="showRefs=!showRefs">{{showRefs?'收起':'查看全部'}}</button></div>
+ <div class="section">原实体索引（{{cur.references.length}}）<button @click="showRefs=!showRefs">{{showRefs?'收起':'查看全部'}}</button></div>
  <div class="reference-chips"><span v-for="r in (showRefs?cur.references:cur.references.slice(0,8))" :key="r.id" :title="'旧条目 ID '+r.id+' · 游戏标识 '+r.source">{{r.name}}</span><span v-if="!showRefs&&cur.references.length>8">+{{cur.references.length-8}}</span></div>
- <div class="tip">修改此模型将涉及以上引用；可为单个实体建立独立模型。</div>
+ <div class="tip">旧 ID 及审核记录保留；当前使用关系见上方。</div>
  <div v-if="archived.length" class="archived"><button @click="showArchived=!showArchived">旧实体审核记录（{{archived.length}}）{{showArchived?'收起':'查看'}}</button>
  <div class="log" v-if="showArchived"><div v-for="r in archived" :key="r.seq"><b>{{refName(r)}} · {{labels[r.state]}}</b> {{time(r.updated)}}<br>{{r.note}}<small>{{r.asset}}</small></div></div></div>
 </div>
