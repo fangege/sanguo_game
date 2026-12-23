@@ -4,8 +4,8 @@ const assert=require('node:assert/strict')
 const fs=require('node:fs')
 async function test(){
  const mf=new Miniflare({compatibilityDate:'2026-08-06',d1Databases:['DB'],modules:[
-  {type:'ESModule',path:'worker.mjs'},
-  ...['index.html.gz','gallery.js.gz','CITY-001.glb.gz','CITY-002.glb.gz','CITY-003.glb.gz'].map(path=>({type:'Data',path,contents:fs.readFileSync('out/'+path)}))
+  {type:'ESModule',path:'worker.mjs',contents:fs.readFileSync('out/worker.mjs','utf8')},
+  ...['index.html.gz','gallery.js.gz',...require('./catalog.json').map(m=>m.id+'.glb.gz')].map(path=>({type:'Data',path,contents:fs.readFileSync('out/'+path)}))
  ]})
  let browser
  try{
@@ -45,12 +45,41 @@ async function test(){
    console.log('Reproduced:',await p.innerText('.loading'));return
   }
   await p.waitForSelector('.side')
+  await p.context().grantPermissions(['clipboard-read','clipboard-write'])
+  const find=p.getByLabel('搜索模型'),folder=p.getByLabel('文件夹',{exact:true})
+  const modelId=()=>p.innerText('#model-id')
+  await p.getByText('移动',{exact:true}).waitFor()
+  await folder.selectOption('城市建筑/城墙')
+  assert.equal(await modelId(),'CITY-002')
+  assert.equal(await p.locator('.cards button').count(),1)
+  await find.fill('city003')
+  assert.equal(await modelId(),'CITY-003')
+  await p.getByLabel('复制模型 ID').click()
+  assert.equal(await p.evaluate(()=>navigator.clipboard.readText()),'CITY-003')
+  await find.fill('CITY-999')
+  await p.getByText('清除筛选').click()
+  assert.equal(await p.locator('.cards button').count(),3)
+  await find.fill('城门')
+  assert.equal(await modelId(),'CITY-001')
+  await find.fill('')
+  await p.goto(url+'#CITY-002')
+  await p.waitForFunction(()=>document.querySelector('#model-id').textContent==='CITY-002')
+  await p.goto(url+'#CITY-001')
+  await p.waitForFunction(()=>document.querySelector('#model-id').textContent==='CITY-001')
+  console.log('PASS folders, copy, ID and Chinese lookup, direct links')
   const approve=p.getByRole('button',{name:'审核通过'})
   await p.waitForSelector('.id .pending')
   await p.fill('textarea','测试意见')
   await p.getByRole('button',{name:'需修改'}).click()
   await p.waitForSelector('.id .revise')
+  await p.getByText('移动',{exact:true}).click()
+  await p.locator('.move input').fill('测试/城防')
+  await p.getByRole('button',{name:'确认移动'}).click()
+  await p.getByText('测试 / 城防',{exact:true}).waitFor()
   await p.reload()
+  await p.getByText('测试 / 城防',{exact:true}).waitFor()
+  assert.equal(await modelId(),'CITY-001')
+  console.log('PASS new path persisted with same ID')
   await p.waitForSelector('.id .revise')
   assert.equal(await p.inputValue('textarea'),'测试意见')
   await approve.click();await p.waitForSelector('.id .approved')
@@ -70,6 +99,8 @@ async function test(){
    await p.locator('nav button').first().click()
    if(!failure)await p.waitForSelector('.id .approved')
   }
+  const dbFolder=await db.prepare('SELECT revision FROM gallery_folders WHERE model_id=?').bind('CITY-001').first()
+  assert.equal(dbFolder.revision,1)
   assert.deepEqual(errors,[])
   console.log('PASS invalid JSON shape, HTTP 503, switching, retry, wrapped response, real history restored')
  }finally{await browser?.close();await mf.dispose()}
