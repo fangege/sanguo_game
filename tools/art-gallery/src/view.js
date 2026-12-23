@@ -1,0 +1,90 @@
+import * as T from 'three'
+import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
+import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js'
+export function viewer(el,cam){
+ const scene=new T.Scene(),camera=new T.OrthographicCamera(-7,7,7,-7,.1,160)
+ const renderer=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true})
+ const canvas=renderer.domElement
+ el.append(canvas);renderer.setPixelRatio(Math.min(2,devicePixelRatio))
+ renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
+ const ctl=new OrbitControls(camera,canvas)
+ Object.assign(ctl,{minZoom:.42,maxZoom:4,enablePan:false,maxPolarAngle:Math.PI*.4999,autoRotateSpeed:1.8})
+ const sun=new T.DirectionalLight(0xfff0d7,2.7),rim=new T.DirectionalLight(0xddeeff,1.15)
+ sun.position.set(-7,13,8);rim.position.set(3,6,-7)
+ sun.castShadow=true;sun.shadow.mapSize.set(2048,2048)
+ Object.assign(sun.shadow.camera,{left:-11,right:11,bottom:-11,top:11,near:.1,far:55})
+ Object.assign(sun.shadow,{normalBias:.018,bias:-.00035,radius:3})
+ const floor=new T.Mesh(new T.PlaneGeometry(100,100),new T.ShadowMaterial({color:0x45351a,opacity:.24}))
+ floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;floor.position.y=-.015
+ const env=new T.Group(),hex=new T.Group()
+ scene.add(sun,rim,new T.HemisphereLight(0xfff7e9,0xe1d9d3,1.75),floor,env)
+ function put(g,color,x,y,z){
+  const o=new T.Mesh(g,new T.MeshStandardMaterial({color,flatShading:true}))
+  o.position.set(x,y,z);o.receiveShadow=true;o.castShadow=y>0;env.add(o);return o
+ }
+ put(new T.PlaneGeometry(200,200),0x94a571,0,-.05,0).rotation.x=-Math.PI/2
+ put(new T.PlaneGeometry(3.3,90),0xd9b882,0,-.03,0).rotation.x=-Math.PI/2
+ for(let i=0;i<42;i++){
+  const x=(i%2?1:-1)*(6.5+(i*19%31)/2),z=(i*37%45)-24,h=1.1+(i%6)*.32
+  put(new T.CylinderGeometry(.12,.2,h,6),0x664c35,x,h/2,z)
+  put(new T.DodecahedronGeometry(h*.54),[0x4b7661,0x386158,0x96a34f,0x50745a][i%4],x,h,z)
+ }
+ env.add(hex);env.visible=false
+ const ring=new T.BufferGeometry().setFromPoints(Array.from({length:6},(_,n)=>new T.Vector3(5.7*Math.sin(n*Math.PI/3),0,5.7*Math.cos(n*Math.PI/3))))
+ const line=new T.LineBasicMaterial({color:0xfff4d6,transparent:true,opacity:.7})
+ for(let j=-5;j<=5;j++)for(let i=-5;i<=5;i++){
+  const o=new T.LineLoop(ring,line);o.position.set(5.7*Math.sqrt(3)*(i+.5*(j%2)),.02,j*8.55);hex.add(o)
+ }
+ let model,frame,last=0,stage=0
+ const models=[],loader=new GLTFLoader()
+ function draw(){renderer.render(scene,camera);cam.angle=Math.round(ctl.getAzimuthalAngle()*180/Math.PI);cam.zoom=Math.round(camera.zoom*100)}
+ function redraw(){if(!frame)frame=requestAnimationFrame(t=>{frame=0;if(ctl.autoRotate){ctl.update(Math.min((t-last)/1000,.05));redraw()}last=t;draw()})}
+ ctl.addEventListener('change',redraw)
+ function size(){
+  const w=el.clientWidth||1,h=el.clientHeight||1,a=w/h,r=Math.max(7.08,7.25/a)
+  renderer.setSize(w,h)
+  Object.assign(camera,{left:-r*a,right:r*a,top:r,bottom:-r})
+  camera.updateProjectionMatrix();redraw()
+ }
+ new ResizeObserver(size).observe(el)
+ function look(i=0){
+  const p=[[.61,.48,1],[0,.001,1],[1,.001,0],[0,1,.001],[-.72,.52,-1]][i]
+  ctl.target.set(0,stage===2?2:4.05,0)
+  camera.position.copy(ctl.target).add(new T.Vector3(...p).normalize().multiplyScalar(36))
+  camera.zoom=[1,.89,.46,.73][stage];camera.updateProjectionMatrix();ctl.update();draw()
+ }
+ function zoom(d){camera.zoom=T.MathUtils.clamp(camera.zoom*d,.42,4);camera.updateProjectionMatrix();redraw()}
+ function mode(i){stage=i;env.visible=i!==0;floor.visible=!env.visible;hex.visible=i===3;look()}
+ function spin(){ctl.autoRotate=!ctl.autoRotate;redraw();return ctl.autoRotate}
+ function edges(){cam.wire=!cam.wire;model.traverse(o=>{if(o.isMesh)o.material.wireframe=cam.wire});redraw()}
+ function show(i){
+  if(model)scene.remove(model)
+  model=models[i];scene.add(model);model.traverse(o=>{if(o.isMesh)o.material.wireframe=!!cam.wire});look()
+ }
+ async function init(items){
+  size()
+  for(const it of items){
+   let buf
+   if(window.pack){
+    const bytes=Uint8Array.from(atob(window.pack[it.id]),c=>c.charCodeAt(0))
+    buf=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+   }else{
+    const r=await fetch('/models/'+it.id+'.glb')
+    if(!r.ok)throw Error('无法读取模型，请刷新登录')
+    buf=await r.arrayBuffer()
+   }
+   const obj=(await loader.parseAsync(buf,'')).scene,b=new T.Box3().setFromObject(obj)
+   obj.position.set(-b.getCenter(new T.Vector3()).x,-b.min.y,0)
+   let count=0
+   obj.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;count+=(o.geometry.index?.count||o.geometry.attributes.position.count)/3}})
+   models.push(obj);show(models.length-1)
+   const thumb=document.createElement('canvas'),len=Math.min(canvas.width,canvas.height)
+   thumb.width=336;thumb.height=288
+   thumb.getContext('2d').drawImage(canvas,(canvas.width-len)/2,(canvas.height-len*.86)/2,len,len*.86,0,0,336,288)
+   it.img=thumb.toDataURL('image/webp',.94)
+   it.tris=count.toLocaleString('en-US');it.mb=(buf.byteLength/1048576).toFixed(2)
+   const d=b.getSize(new T.Vector3());it.dim=[d.x,d.z,d.y].map(v=>v.toFixed(1)).join(' × ')
+  }
+ }
+ return {init,show,look,zoom,mode,spin,edges,light(){sun.position.x*=-1;redraw()}}
+}
