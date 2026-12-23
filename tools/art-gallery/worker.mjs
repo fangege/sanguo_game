@@ -1,15 +1,15 @@
 import app from './gallery.js.gz'
 import html from './index.html.gz'
-import gate from './CITY-001.glb.gz'
-import wall from './CITY-002.glb.gz'
-import tower from './CITY-003.glb.gz'
+// @catalog
 const files=new Map([
  ['/',['text/html; charset=utf-8',html]],
- ['/gallery.js',['text/javascript; charset=utf-8',app]],
- ['/models/CITY-001.glb',['model/gltf-binary',gate]],
- ['/models/CITY-002.glb',['model/gltf-binary',wall]],
- ['/models/CITY-003.glb',['model/gltf-binary',tower]]
+ ['/gallery.js',['text/javascript; charset=utf-8',app]]
 ])
+const reviewKeys=new Set()
+for(const [id,m] of models){
+ files.set('/models/'+id+'.glb',['model/gltf-binary',m.data])
+ reviewKeys.add(m.key)
+}
 const headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data: blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}
 const respond=(body,status=200,extra={})=>new Response(body,{status,headers:{...headers,...extra}})
 const json=(o,status)=>respond(JSON.stringify(o),status,{'Content-Type':'application/json'})
@@ -37,9 +37,10 @@ export default {
   const url=new URL(request.url),path=url.pathname
   if(url.hostname!=='art.huashuogrp.com'||url.protocol!=='https:')return respond('',404)
   const get=request.method==='GET'
+  const folders=path==='/_gallery/folders'
   const v2=path==='/_gallery/history-v2'
   const history=v2||path==='/api/reviews'
-  if(!get&&(request.method!=='POST'||!history||request.headers.get('Origin')!==url.origin||request.headers.get('Content-Type')!=='application/json'))return respond('',403)
+  if(!get&&(request.method!=='POST'||(!history&&!folders)||request.headers.get('Origin')!==url.origin||request.headers.get('Content-Type')!=='application/json'))return respond('',403)
   const cookie=request.headers.get('Cookie')?.match(/(?:^|; *)__Host-gallery=([a-f0-9]{64})(?:;|$)/)?.[1]
   if(!cookie&&path!=='/')return respond('',401)
   const token=cookie||hex(crypto.getRandomValues(new Uint8Array(32)))
@@ -50,6 +51,17 @@ export default {
    const login='<!doctype html><html lang="zh-CN"><meta name="viewport" content="width=device-width,initial-scale=1"><title>三国美术馆 · 设备配对</title><style>body{background:#143c35;color:#f6ecd6;display:grid;place-items:center;min-height:95vh;font:16px/1.9 system-ui}main{max-width:400px;padding:26px}h1{font-family:serif;letter-spacing:5px}code{display:block;background:#0a2c27;text-align:center;padding:15px;font-size:clamp(15px,4.4vw,21px);color:#efd496;user-select:all}a{display:inline-block;color:#153e33;background:#e9d3a2;padding:9px 24px;text-decoration:none;border-radius:5px}</style><main>私人馆藏<h1>三国美术馆</h1><p>首次访问，请将下方设备编号发回项目对话。馆主确认后，使用当前浏览器刷新页面。</p><code>'+code+'</code><p>仅配对自己的浏览器。清除 Cookie 或更换设备后需重新配对。</p><a href="/">已配对，进入馆藏</a></main></html>'
    return respond(login,200,{'Content-Type':'text/html; charset=utf-8','Set-Cookie':'__Host-gallery='+token+'; Path=/; Max-Age=7776000; HttpOnly; Secure; SameSite=Lax'})
   }
+  if(folders){
+   if(get)return json({entries:(await DB.prepare('SELECT model_id, folder, revision FROM gallery_folders').all()).results})
+   const {row,status}=await readReview(request)
+   if(status)return respond('',status)
+   if(!models.has(row?.id)||!Number.isSafeInteger(row.base)||row.base<0||typeof row.folder!=='string'||row.folder.length>80||row.folder.split('/').some(s=>!s.trim()||s!==s.trim()||s==='.'||s==='..'||/[\\\x00-\x1f]/.test(s)))return respond('',400)
+   const stmt=row.base===0
+    ?DB.prepare('INSERT OR IGNORE INTO gallery_folders(model_id,folder,revision) VALUES(?,?,1)').bind(row.id,row.folder)
+    :DB.prepare('UPDATE gallery_folders SET folder=?, revision=revision+1 WHERE model_id=? AND revision=?').bind(row.folder,row.id,row.base)
+   const saved=await stmt.run()
+   return saved.meta.changes?json({model_id:row.id,folder:row.folder,revision:row.base+1}):respond('',409)
+  }
   if(history){
    function send(rows){
     if(!Array.isArray(rows))return json({error:'history_unavailable'},503)
@@ -58,7 +70,7 @@ export default {
    if(get)return send((await DB.prepare('SELECT * FROM reviews ORDER BY seq DESC').all()).results)
    const {row,status}=await readReview(request)
    if(status)return respond('',status)
-   if(!row||!['CITY-001@v1','CITY-002@v1','CITY-003@v1'].includes(row.asset)||!['revise','approved'].includes(row.state)||typeof row.note!=='string'||row.note.length>500||(!row.note.trim()&&row.state==='revise')||!Number.isSafeInteger(row.base))return respond('',400)
+   if(!row||!reviewKeys.has(row.asset)||!['revise','approved'].includes(row.state)||typeof row.note!=='string'||row.note.length>500||(!row.note.trim()&&row.state==='revise')||!Number.isSafeInteger(row.base))return respond('',400)
    const [result,h]=await DB.batch([
     DB.prepare('INSERT INTO reviews(asset,state,note) SELECT ?,?,? WHERE COALESCE((SELECT MAX(seq) FROM reviews WHERE asset=?),0)=?').bind(row.asset,row.state,row.note,row.asset,row.base),
     DB.prepare('SELECT * FROM reviews WHERE asset=? ORDER BY seq DESC').bind(row.asset)])
