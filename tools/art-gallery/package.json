@@ -3,8 +3,8 @@
   "version": "1.2.0",
   "private": true,
   "scripts": {
-    "build": "node build.mjs",
-    "test": "node worker-test.mjs && node test.cjs && node online-test.cjs"
+    "build": "node build.mjs && node build-static.mjs",
+    "test": "node worker-test.mjs && node static-worker-test.mjs && node test.cjs && node online-test.cjs && node expansion-test.cjs"
   },
   "dependencies": {
     "vue": "3.5.48",

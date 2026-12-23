@@ -1,0 +1,10 @@
+import {readFileSync as read,writeFileSync as write} from 'node:fs'
+const catalog=JSON.parse(read('catalog.json','utf8'))
+let s=read('worker.mjs','utf8')
+s=s.replace("import app from './gallery.js.gz'\nimport html from './index.html.gz'\n// @catalog","const models=new Map("+JSON.stringify(catalog.map(m=>[m.id,{key:m.id+'@v'+m.version,data:(m.model||m.id)+'.glb.gz'}]))+")")
+ .replace("charset=utf-8',html]","charset=utf-8','index.html.gz']")
+ .replace("charset=utf-8',app]","charset=utf-8','gallery.js.gz']")
+ .replace('async fetch(request,{DB})','async fetch(request,{DB,ASSETS})')
+ .replace("return respond(new Blob([entry[1]]).stream().pipeThrough(new DecompressionStream('gzip')),200,{'Content-Type':entry[0]})","const asset=await ASSETS.fetch(new Request(new URL('/_private/'+entry[1],url.origin)))\n  if(!asset.ok||!asset.body)return respond('',503)\n  return respond(asset.body.pipeThrough(new DecompressionStream('gzip')),200,{'Content-Type':entry[0]})")
+if(!s.includes('ASSETS.fetch')||s.includes('// @catalog')||s.includes('import app'))throw Error('Static Worker template mismatch')
+write('out/static-worker.mjs',s)

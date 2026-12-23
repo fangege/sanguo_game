@@ -1,0 +1,25 @@
+import {DatabaseSync} from 'node:sqlite'
+import {readFileSync as read} from 'node:fs'
+import {strict as assert} from 'node:assert'
+import {default as worker} from './out/static-worker.mjs'
+const db=new DatabaseSync(':memory:');db.exec(read('schema.sql','utf8'))
+const DB={prepare(sql){return {bind(...args){return {first:()=>db.prepare(sql).get(...args),stmt:()=>sql.startsWith('SELECT')?{results:db.prepare(sql).all(...args)}:{meta:db.prepare(sql).run(...args)}}},all:()=>({results:db.prepare(sql).all()})}},batch(list){return list.map(item=>item.stmt())}}
+let accesses=0
+const ASSETS={fetch(request){accesses++;const p=new URL(request.url).pathname;assert.match(p,/^\/_private\/[A-Z0-9a-z.-]+\.gz$/);return new Response(read('out/'+p.split('/').pop()))}}
+const host='https://art.huashuogrp.com';let cookie=''
+const get=(path,origin=host)=>worker.fetch(new Request(origin+path,{headers:cookie?{Cookie:cookie}:{}}),{DB,ASSETS})
+const catalog=JSON.parse(read('catalog.json','utf8'))
+const login=await get('/')
+assert.equal(login.status,200);const code=(await login.text()).match(/<code>([0-9a-f]+)<\/code>/)[1];cookie=login.headers.get('set-cookie').split(';')[0]
+for(const path of ['/gallery.js','/models/HERO-025.glb','/_private/HERO-025.glb.gz','/_gallery/history-v2'])assert.equal((await get(path)).status,401)
+assert.equal(accesses,0)
+db.prepare("INSERT INTO devices VALUES('test',?,unixepoch()+60,1)").run(code)
+assert.match(await (await get('/')).text(),/gallery.js\?v=1.2.0/)
+assert.equal((await get('/gallery.js')).status,200)
+for(const m of catalog){const res=await get('/models/'+m.id+'.glb');assert.equal(res.status,200);assert.deepEqual(Buffer.from(await res.arrayBuffer()),read('assets/'+(m.model||m.id)+'.glb'))}
+assert.equal((await get('/_private/HERO-025.glb.gz')).status,404)
+assert.equal((await get('/models/HERO-025.glb','https://wrong.example')).status,404)
+assert.equal((await get('/models/NOT-001.glb')).status,404)
+db.exec('UPDATE devices SET active=0')
+assert.equal((await get('/models/HERO-025.glb')).status,401)
+console.log('PASS 470 private model routes byte equality, rejection of unauthenticated/direct asset requests, domain and revoked device checks')

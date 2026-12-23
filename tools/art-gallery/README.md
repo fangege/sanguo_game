@@ -9,7 +9,7 @@
 - 前端按选择加载模型，释放上一份 WebGL 几何，快速切换时忽略过期请求。点击已加载模型生成缩略图。搜索及分类仍可浏览完整清单。
 - game-import/entries.json 与 jobs.json 是本版本固定快照。prepare.py 复现提取规则，禁止将其重新排序结果直接覆盖现有编号。export.gd 放在完整的游戏 M5.17.2 源码根目录，连同 jobs.json 一起运行 godot --headless -s export.gd。然后在美术馆目录运行 python game-import/merge.py /path/to/game/exported。原 CITY 三个 GLB 从私有模型档案保留。
 - 运行 npm run build 生成离线 HTML 和 Worker 模块。模型素材不上传公开 GitHub。
-- 当前生产线上版本未变更，模型上传自动审核拒绝了 Cloudflare 传输。待授权后部署。
+- V1.2.0 已上线至 art.huashuogrp.com，保持原私有设备授权。部署使用 build-static.mjs 生成的 Worker 和私有静态资源绑定，详见 cloudflare-deployment.md。
 
 
 ---
