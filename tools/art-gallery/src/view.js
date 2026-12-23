@@ -36,7 +36,8 @@ export function viewer(el,cam){
   const o=new T.LineLoop(ring,line);o.position.set(5.7*Math.sqrt(3)*(i+.5*(j%2)),.02,j*8.55);hex.add(o)
  }
  let model,frame,last=0,stage=0
- const models=[],loader=new GLTFLoader()
+ const loader=new GLTFLoader()
+ let generation=0, targetY=4.05, fit=1
  function draw(){renderer.render(scene,camera);cam.angle=Math.round(ctl.getAzimuthalAngle()*180/Math.PI);cam.zoom=Math.round(camera.zoom*100)}
  function redraw(){if(!frame)frame=requestAnimationFrame(t=>{frame=0;if(ctl.autoRotate){ctl.update(Math.min((t-last)/1000,.05));redraw()}last=t;draw()})}
  ctl.addEventListener('change',redraw)
@@ -49,42 +50,45 @@ export function viewer(el,cam){
  new ResizeObserver(size).observe(el)
  function look(i=0){
   const p=[[.61,.48,1],[0,.001,1],[1,.001,0],[0,1,.001],[-.72,.52,-1]][i]
-  ctl.target.set(0,stage===2?2:4.05,0)
+  ctl.target.set(0,stage===2?targetY*.5:targetY,0)
   camera.position.copy(ctl.target).add(new T.Vector3(...p).normalize().multiplyScalar(36))
-  camera.zoom=[1,.89,.46,.73][stage];camera.updateProjectionMatrix();ctl.update();draw()
+  camera.zoom=fit*[1,.89,.46,.73][stage];camera.updateProjectionMatrix();ctl.update();draw()
  }
- function zoom(d){camera.zoom=T.MathUtils.clamp(camera.zoom*d,.42,4);camera.updateProjectionMatrix();redraw()}
+ function zoom(d){camera.zoom=T.MathUtils.clamp(camera.zoom*d,fit*.42,fit*4);camera.updateProjectionMatrix();redraw()}
  function mode(i){stage=i;env.visible=i!==0;floor.visible=!env.visible;hex.visible=i===3;look()}
  function spin(){ctl.autoRotate=!ctl.autoRotate;redraw();return ctl.autoRotate}
- function edges(){cam.wire=!cam.wire;model.traverse(o=>{if(o.isMesh)o.material.wireframe=cam.wire});redraw()}
- function show(i){
-  if(model)scene.remove(model)
-  model=models[i];scene.add(model);model.traverse(o=>{if(o.isMesh)o.material.wireframe=!!cam.wire});look()
- }
- async function init(items){
-  size()
-  for(const it of items){
-   let buf
-   if(window.pack){
-    const bytes=Uint8Array.from(atob(window.pack[it.id]),c=>c.charCodeAt(0))
-    buf=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
-   }else{
-    const r=await fetch('/models/'+it.id+'.glb')
-    if(!r.ok)throw Error('无法读取模型，请刷新登录')
-    buf=await r.arrayBuffer()
-   }
-   const obj=(await loader.parseAsync(buf,'')).scene,b=new T.Box3().setFromObject(obj)
-   obj.position.set(-b.getCenter(new T.Vector3()).x,-b.min.y,0)
-   let count=0
-   obj.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;count+=(o.geometry.index?.count||o.geometry.attributes.position.count)/3}})
-   models.push(obj);show(models.length-1)
-   const thumb=document.createElement('canvas'),len=Math.min(canvas.width,canvas.height)
-   thumb.width=336;thumb.height=288
-   thumb.getContext('2d').drawImage(canvas,(canvas.width-len)/2,(canvas.height-len*.86)/2,len,len*.86,0,0,336,288)
-   it.img=thumb.toDataURL('image/webp',.94)
-   it.tris=count.toLocaleString('en-US');it.mb=(buf.byteLength/1048576).toFixed(2)
-   const d=b.getSize(new T.Vector3());it.dim=[d.x,d.z,d.y].map(v=>v.toFixed(1)).join(' × ')
+ function edges(){cam.wire=!cam.wire;model?.traverse(o=>{if(o.isMesh)o.material.wireframe=cam.wire});redraw()}
+ async function show(it){
+  const request=++generation
+  let buf
+  if(window.pack){
+   const bytes=Uint8Array.from(atob(window.pack[it.model||it.id]),c=>c.charCodeAt(0))
+   buf=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+  }else{
+   const r=await fetch('/models/'+it.id+'.glb')
+   if(!r.ok)throw Error('无法读取模型，请刷新登录')
+   buf=await r.arrayBuffer()
   }
+  if(request!==generation)return false
+  const obj=(await loader.parseAsync(buf,'')).scene,b=new T.Box3().setFromObject(obj)
+  function dispose(o){o.traverse(n=>{if(n.isMesh){n.geometry.dispose();for(const m of [].concat(n.material||[]))m.dispose()}})}
+  if(request!==generation){dispose(obj);return false}
+  const center=b.getCenter(new T.Vector3()),d=b.getSize(new T.Vector3())
+  obj.position.set(-center.x,-b.min.y,-center.z)
+  targetY=d.y/2;fit=12/Math.max(d.x,d.y,d.z,1)
+  ctl.minZoom=.42*fit;ctl.maxZoom=4*fit
+  let count=0
+  obj.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;o.material.wireframe=!!cam.wire;count+=(o.geometry.index?.count||o.geometry.attributes.position.count)/3}})
+  if(model){scene.remove(model);dispose(model)}
+  model=obj;scene.add(model);look()
+  const thumb=document.createElement('canvas'),len=Math.min(canvas.width,canvas.height)
+  thumb.width=336;thumb.height=288
+  thumb.getContext('2d').drawImage(canvas,(canvas.width-len)/2,(canvas.height-len*.86)/2,len,len*.86,0,0,336,288)
+  it.img=thumb.toDataURL('image/webp',.85)
+  it.tris=count.toLocaleString('en-US');it.mb=(buf.byteLength/1048576).toFixed(2)
+  it.dim=[d.x,d.z,d.y].map(v=>v.toFixed(1)).join(' × ')
+  return true
  }
+ function init(){size()}
  return {init,show,look,zoom,mode,spin,edges,light(){sun.position.x*=-1;redraw()}}
 }

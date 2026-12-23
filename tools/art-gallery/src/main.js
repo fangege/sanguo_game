@@ -46,17 +46,23 @@ createApp({render,setup(){
  onMounted(async()=>{
   try{
    view=viewer(document.querySelector('#view'),cam)
-   await view.init(items)
-   view.show(ix.value);ready.value=true;library.syncPick()
+   view.init();await loadModel();library.syncPick()
   }catch(e){err.value='模型加载失败 · '+e.message;console.error(e);return}
   await refresh()
  })
+ let modelRequest=0
+ async function loadModel(){
+  if(!view)return
+  const request=++modelRequest;ready.value=false;err.value=''
+  try{if(await view.show(cur.value)&&request===modelRequest)ready.value=true}
+  catch(e){if(request===modelRequest)err.value='模型加载失败 · '+e.message}
+ }
  function badge(it){return status.value==='ok'?labels[it.state]:status.value==='error'?'未同步':'读取中'}
  function pick(i,push=true){
   if(busy.value||!items[i])return
   ix.value=i
   if(push)location.hash=cur.value.id
-  if(ready.value)view.show(i)
+  loadModel()
   msg.value='';log.value=false
  }
  async function save(state){

@@ -5,7 +5,7 @@ const fs=require('node:fs')
 async function test(){
  const mf=new Miniflare({compatibilityDate:'2026-08-06',d1Databases:['DB'],modules:[
   {type:'ESModule',path:'worker.mjs',contents:fs.readFileSync('out/worker.mjs','utf8')},
-  ...['index.html.gz','gallery.js.gz',...require('./catalog.json').map(m=>m.id+'.glb.gz')].map(path=>({type:'Data',path,contents:fs.readFileSync('out/'+path)}))
+  ...['index.html.gz','gallery.js.gz',...new Set(require('./catalog.json').map(m=>(m.model||m.id)+'.glb.gz'))].map(path=>({type:'Data',path,contents:fs.readFileSync('out/'+path)}))
  ]})
  let browser
  try{
@@ -58,7 +58,7 @@ async function test(){
   assert.equal(await p.evaluate(()=>navigator.clipboard.readText()),'CITY-003')
   await find.fill('CITY-999')
   await p.getByText('清除筛选').click()
-  assert.equal(await p.locator('.cards button').count(),3)
+  assert.equal(await p.locator('.cards button').count(),require('./catalog.json').length)
   await find.fill('城门')
   assert.equal(await modelId(),'CITY-001')
   await find.fill('')
@@ -68,10 +68,13 @@ async function test(){
   await p.waitForFunction(()=>document.querySelector('#model-id').textContent==='CITY-001')
   console.log('PASS folders, copy, ID and Chinese lookup, direct links')
   const approve=p.getByRole('button',{name:'审核通过'})
+  await p.waitForSelector('.side')
   await p.waitForSelector('.id .pending')
+  await p.waitForSelector('.side')
   await p.fill('textarea','测试意见')
   await p.getByRole('button',{name:'需修改'}).click()
   await p.waitForSelector('.id .revise')
+  await p.waitForSelector('.side')
   await p.getByText('移动',{exact:true}).click()
   await p.locator('.move input').fill('测试/城防')
   await p.getByRole('button',{name:'确认移动'}).click()
@@ -81,9 +84,12 @@ async function test(){
   assert.equal(await modelId(),'CITY-001')
   console.log('PASS new path persisted with same ID')
   await p.waitForSelector('.id .revise')
+  await p.waitForSelector('.side')
   assert.equal(await p.inputValue('textarea'),'测试意见')
   await approve.click();await p.waitForSelector('.id .approved')
+  await p.waitForSelector('.side')
   await p.reload();await p.waitForSelector('.id .approved')
+  await p.waitForSelector('.side')
   console.log('PASS empty history, save, reload and approve')
   for(const fault of ['invalid','unavailable']){
    failure=fault;await p.reload()
@@ -95,9 +101,11 @@ async function test(){
    failure=fault==='invalid'?'wrapper':null
    await p.getByText('重试',{exact:true}).click()
    await p.waitForSelector('.id .pending')
+  await p.waitForSelector('.side')
    assert.equal(await approve.isEnabled(),true)
    await p.locator('nav button').first().click()
    if(!failure)await p.waitForSelector('.id .approved')
+  await p.waitForSelector('.side')
   }
   const dbFolder=await db.prepare('SELECT revision FROM gallery_folders WHERE model_id=?').bind('CITY-001').first()
   assert.equal(dbFolder.revision,1)

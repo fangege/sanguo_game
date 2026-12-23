@@ -45,3 +45,7 @@ nav img{height:clamp(86px,13.4vh,160px)}
  nav img{height:54px}.empty{width:100%;padding:0}.empty button{width:auto;display:inline-block;margin:0}
  .path{margin-bottom:8px}main{min-height:356px;height:53dvh}
 }
+/* Unloaded records remain readable in the large catalog. */
+.cards>button:not(:has(img)) .num{position:static;display:block;background:transparent;text-align:left;padding:7px 10px 0}
+.cards>button:not(:has(img)) .caption{padding:5px 10px 8px;text-align:left;min-height:30px}
+.cards>button:not(:has(img)) .caption span{font-size:10px;white-space:nowrap}

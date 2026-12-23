@@ -1,0 +1,2450 @@
+{
+  "MAPMODEL-CD": {
+    "kind": "binary",
+    "path": "data/city_cd.bin"
+  },
+  "MAPMODEL-CITY-2-0-GEN": {
+    "kind": "city",
+    "level": 2,
+    "capital": false,
+    "region": ""
+  },
+  "MAPMODEL-CITY-4-0-GEN": {
+    "kind": "city",
+    "level": 4,
+    "capital": false,
+    "region": ""
+  },
+  "MAPMODEL-GATE-0-0-GEN": {
+    "kind": "gate",
+    "level": 2,
+    "capital": false,
+    "region": ""
+  },
+  "MAPMODEL-CITY-3-0-GEN": {
+    "kind": "city",
+    "level": 3,
+    "capital": false,
+    "region": ""
+  },
+  "MAPMODEL-CITY-1-0-GEN": {
+    "kind": "city",
+    "level": 1,
+    "capital": false,
+    "region": ""
+  },
+  "MAPMODEL-CITY-5-1-JY": {
+    "kind": "city",
+    "level": 5,
+    "capital": true,
+    "region": "jy"
+  },
+  "MAPMODEL-N7": {
+    "kind": "binary",
+    "path": "data/city_n7.bin"
+  },
+  "MAPMODEL-N8": {
+    "kind": "binary",
+    "path": "data/city_n8.bin"
+  },
+  "RIDER-001": {
+    "kind": "rider",
+    "hero": "丁奉",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-002": {
+    "kind": "rider",
+    "hero": "严畯",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-003": {
+    "kind": "rider",
+    "hero": "严白虎",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-004": {
+    "kind": "rider",
+    "hero": "严纲",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-005": {
+    "kind": "rider",
+    "hero": "严舆",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-006": {
+    "kind": "rider",
+    "hero": "严颜",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-007": {
+    "kind": "rider",
+    "hero": "乐进",
+    "side": "wei",
+    "chief": false
+  },
+  "RIDER-008": {
+    "kind": "rider",
+    "hero": "于禁",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-009": {
+    "kind": "rider",
+    "hero": "侯成",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-010": {
+    "kind": "rider",
+    "hero": "侯选",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-011": {
+    "kind": "rider",
+    "hero": "俞涉",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-012": {
+    "kind": "rider",
+    "hero": "傅佥",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-013": {
+    "kind": "rider",
+    "hero": "傅士仁",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-014": {
+    "kind": "rider",
+    "hero": "傅肜",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-015": {
+    "kind": "rider",
+    "hero": "全怿",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-016": {
+    "kind": "rider",
+    "hero": "全琮",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-017": {
+    "kind": "rider",
+    "hero": "公孙度",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-018": {
+    "kind": "rider",
+    "hero": "公孙康",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-019": {
+    "kind": "rider",
+    "hero": "公孙渊",
+    "side": "none",
+    "chief": true
+  },
+  "RIDER-020": {
+    "kind": "rider",
+    "hero": "公孙瓒",
+    "side": "none",
+    "chief": true
+  },
+  "RIDER-021": {
+    "kind": "rider",
+    "hero": "公孙越",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-022": {
+    "kind": "rider",
+    "hero": "关兴",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-023": {
+    "kind": "rider",
+    "hero": "关平",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-024": {
+    "kind": "rider",
+    "hero": "关索",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-025": {
+    "kind": "rider",
+    "hero": "关羽",
+    "side": "shu",
+    "chief": false
+  },
+  "RIDER-026": {
+    "kind": "rider",
+    "hero": "典韦",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-027": {
+    "kind": "rider",
+    "hero": "冯习",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-028": {
+    "kind": "rider",
+    "hero": "凌操",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-029": {
+    "kind": "rider",
+    "hero": "凌统",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-030": {
+    "kind": "rider",
+    "hero": "刘先",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-031": {
+    "kind": "rider",
+    "hero": "刘勋",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-032": {
+    "kind": "rider",
+    "hero": "刘备",
+    "side": "shu",
+    "chief": true
+  },
+  "RIDER-033": {
+    "kind": "rider",
+    "hero": "刘封",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-034": {
+    "kind": "rider",
+    "hero": "刘巴",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-035": {
+    "kind": "rider",
+    "hero": "刘度",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-036": {
+    "kind": "rider",
+    "hero": "刘晔",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-037": {
+    "kind": "rider",
+    "hero": "刘焉",
+    "side": "none",
+    "chief": true
+  },
+  "RIDER-038": {
+    "kind": "rider",
+    "hero": "刘璋",
+    "side": "none",
+    "chief": true
+  },
+  "RIDER-039": {
+    "kind": "rider",
+    "hero": "刘磐",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-040": {
+    "kind": "rider",
+    "hero": "刘虞",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-041": {
+    "kind": "rider",
+    "hero": "刘表",
+    "side": "none",
+    "chief": true
+  },
+  "RIDER-042": {
+    "kind": "rider",
+    "hero": "刘辟",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-043": {
+    "kind": "rider",
+    "hero": "刘馥",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-044": {
+    "kind": "rider",
+    "hero": "华核",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-045": {
+    "kind": "rider",
+    "hero": "华歆",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-046": {
+    "kind": "rider",
+    "hero": "华雄",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-047": {
+    "kind": "rider",
+    "hero": "卑衍",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-048": {
+    "kind": "rider",
+    "hero": "单经",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-049": {
+    "kind": "rider",
+    "hero": "卞喜",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-050": {
+    "kind": "rider",
+    "hero": "卫瓘",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-051": {
+    "kind": "rider",
+    "hero": "句扶",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-052": {
+    "kind": "rider",
+    "hero": "司马师",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-053": {
+    "kind": "rider",
+    "hero": "司马懿",
+    "side": "wei",
+    "chief": false
+  },
+  "RIDER-054": {
+    "kind": "rider",
+    "hero": "司马攸",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-055": {
+    "kind": "rider",
+    "hero": "司马昭",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-056": {
+    "kind": "rider",
+    "hero": "司马炎",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-057": {
+    "kind": "rider",
+    "hero": "向朗",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-058": {
+    "kind": "rider",
+    "hero": "吕凯",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-059": {
+    "kind": "rider",
+    "hero": "吕布",
+    "side": "none",
+    "chief": true
+  },
+  "RIDER-060": {
+    "kind": "rider",
+    "hero": "吕旷",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-061": {
+    "kind": "rider",
+    "hero": "吕翔",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-062": {
+    "kind": "rider",
+    "hero": "吕范",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-063": {
+    "kind": "rider",
+    "hero": "吕蒙",
+    "side": "wu",
+    "chief": false
+  },
+  "RIDER-064": {
+    "kind": "rider",
+    "hero": "吴兰",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-065": {
+    "kind": "rider",
+    "hero": "吴懿",
+    "side": "shu",
+    "chief": false
+  },
+  "RIDER-066": {
+    "kind": "rider",
+    "hero": "吴景",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-067": {
+    "kind": "rider",
+    "hero": "吴班",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-068": {
+    "kind": "rider",
+    "hero": "吴质",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-069": {
+    "kind": "rider",
+    "hero": "吾彦",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-070": {
+    "kind": "rider",
+    "hero": "周仓",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-071": {
+    "kind": "rider",
+    "hero": "周昕",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-072": {
+    "kind": "rider",
+    "hero": "周泰",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-073": {
+    "kind": "rider",
+    "hero": "周瑜",
+    "side": "wu",
+    "chief": false
+  },
+  "RIDER-074": {
+    "kind": "rider",
+    "hero": "士壹",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-075": {
+    "kind": "rider",
+    "hero": "士徽",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-076": {
+    "kind": "rider",
+    "hero": "士武",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-077": {
+    "kind": "rider",
+    "hero": "士燮",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-078": {
+    "kind": "rider",
+    "hero": "夏侯尚",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-079": {
+    "kind": "rider",
+    "hero": "夏侯恩",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-080": {
+    "kind": "rider",
+    "hero": "夏侯惇",
+    "side": "wei",
+    "chief": false
+  },
+  "RIDER-081": {
+    "kind": "rider",
+    "hero": "夏侯渊",
+    "side": "wei",
+    "chief": false
+  },
+  "RIDER-082": {
+    "kind": "rider",
+    "hero": "夏侯霸",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-083": {
+    "kind": "rider",
+    "hero": "太史慈",
+    "side": "wu",
+    "chief": false
+  },
+  "RIDER-084": {
+    "kind": "rider",
+    "hero": "姜维",
+    "side": "shu",
+    "chief": false
+  },
+  "RIDER-085": {
+    "kind": "rider",
+    "hero": "孔融",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-086": {
+    "kind": "rider",
+    "hero": "孙乾",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-087": {
+    "kind": "rider",
+    "hero": "孙休",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-088": {
+    "kind": "rider",
+    "hero": "孙坚",
+    "side": "wu",
+    "chief": true
+  },
+  "RIDER-089": {
+    "kind": "rider",
+    "hero": "孙尚香",
+    "side": "wu",
+    "chief": false
+  },
+  "RIDER-090": {
+    "kind": "rider",
+    "hero": "孙峻",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-091": {
+    "kind": "rider",
+    "hero": "孙权",
+    "side": "wu",
+    "chief": true
+  },
+  "RIDER-092": {
+    "kind": "rider",
+    "hero": "孙桓",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-093": {
+    "kind": "rider",
+    "hero": "孙河",
+    "side": "wu",
+    "chief": false
+  },
+  "RIDER-094": {
+    "kind": "rider",
+    "hero": "孙瑜",
+    "side": "wu",
+    "chief": false
+  },
+  "RIDER-095": {
+    "kind": "rider",
+    "hero": "孙皓",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-096": {
+    "kind": "rider",
+    "hero": "孙礼",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-097": {
+    "kind": "rider",
+    "hero": "孙秀",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-098": {
+    "kind": "rider",
+    "hero": "孙策",
+    "side": "wu",
+    "chief": true
+  },
+  "RIDER-099": {
+    "kind": "rider",
+    "hero": "孙綝",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-100": {
+    "kind": "rider",
+    "hero": "孙翊",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-101": {
+    "kind": "rider",
+    "hero": "孙贲",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-102": {
+    "kind": "rider",
+    "hero": "孙辅",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-103": {
+    "kind": "rider",
+    "hero": "孙邵",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-104": {
+    "kind": "rider",
+    "hero": "孙静",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-105": {
+    "kind": "rider",
+    "hero": "孙韶",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-106": {
+    "kind": "rider",
+    "hero": "孟优",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-107": {
+    "kind": "rider",
+    "hero": "孟获",
+    "side": "none",
+    "chief": true
+  },
+  "RIDER-108": {
+    "kind": "rider",
+    "hero": "孟达",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-109": {
+    "kind": "rider",
+    "hero": "宋宪",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-110": {
+    "kind": "rider",
+    "hero": "审配",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-111": {
+    "kind": "rider",
+    "hero": "山简",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-112": {
+    "kind": "rider",
+    "hero": "崔琰",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-113": {
+    "kind": "rider",
+    "hero": "庞德",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-114": {
+    "kind": "rider",
+    "hero": "庞统",
+    "side": "shu",
+    "chief": false
+  },
+  "RIDER-115": {
+    "kind": "rider",
+    "hero": "廖化",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-116": {
+    "kind": "rider",
+    "hero": "张任",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-117": {
+    "kind": "rider",
+    "hero": "张休",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-118": {
+    "kind": "rider",
+    "hero": "张允",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-119": {
+    "kind": "rider",
+    "hero": "张勋",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-120": {
+    "kind": "rider",
+    "hero": "张南",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-121": {
+    "kind": "rider",
+    "hero": "张卫",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-122": {
+    "kind": "rider",
+    "hero": "张嶷",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-123": {
+    "kind": "rider",
+    "hero": "张悌",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-124": {
+    "kind": "rider",
+    "hero": "张承",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-125": {
+    "kind": "rider",
+    "hero": "张既",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-126": {
+    "kind": "rider",
+    "hero": "张昭",
+    "side": "wu",
+    "chief": false
+  },
+  "RIDER-127": {
+    "kind": "rider",
+    "hero": "张松",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-128": {
+    "kind": "rider",
+    "hero": "张横",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-129": {
+    "kind": "rider",
+    "hero": "张济",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-130": {
+    "kind": "rider",
+    "hero": "张温",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-131": {
+    "kind": "rider",
+    "hero": "张燕",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-132": {
+    "kind": "rider",
+    "hero": "张纮",
+    "side": "wu",
+    "chief": false
+  },
+  "RIDER-133": {
+    "kind": "rider",
+    "hero": "张绣",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-134": {
+    "kind": "rider",
+    "hero": "张翼",
+    "side": "shu",
+    "chief": false
+  },
+  "RIDER-135": {
+    "kind": "rider",
+    "hero": "张苞",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-136": {
+    "kind": "rider",
+    "hero": "张著",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-137": {
+    "kind": "rider",
+    "hero": "张虎",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-138": {
+    "kind": "rider",
+    "hero": "张超",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-139": {
+    "kind": "rider",
+    "hero": "张辽",
+    "side": "wei",
+    "chief": false
+  },
+  "RIDER-140": {
+    "kind": "rider",
+    "hero": "张遵",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-141": {
+    "kind": "rider",
+    "hero": "张邈",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-142": {
+    "kind": "rider",
+    "hero": "张郃",
+    "side": "wei",
+    "chief": false
+  },
+  "RIDER-143": {
+    "kind": "rider",
+    "hero": "张闿",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-144": {
+    "kind": "rider",
+    "hero": "张飞",
+    "side": "shu",
+    "chief": false
+  },
+  "RIDER-145": {
+    "kind": "rider",
+    "hero": "张鲁",
+    "side": "none",
+    "chief": true
+  },
+  "RIDER-146": {
+    "kind": "rider",
+    "hero": "徐商",
+    "side": "wei",
+    "chief": false
+  },
+  "RIDER-147": {
+    "kind": "rider",
+    "hero": "徐庶",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-148": {
+    "kind": "rider",
+    "hero": "徐晃",
+    "side": "wei",
+    "chief": false
+  },
+  "RIDER-149": {
+    "kind": "rider",
+    "hero": "徐盛",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-150": {
+    "kind": "rider",
+    "hero": "徐荣",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-151": {
+    "kind": "rider",
+    "hero": "徐质",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-152": {
+    "kind": "rider",
+    "hero": "成宜",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-153": {
+    "kind": "rider",
+    "hero": "成廉",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-154": {
+    "kind": "rider",
+    "hero": "戴陵",
+    "side": "wei",
+    "chief": false
+  },
+  "RIDER-155": {
+    "kind": "rider",
+    "hero": "文丑",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-156": {
+    "kind": "rider",
+    "hero": "文聘",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-157": {
+    "kind": "rider",
+    "hero": "文钦",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-158": {
+    "kind": "rider",
+    "hero": "文鸯",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-159": {
+    "kind": "rider",
+    "hero": "是仪",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-160": {
+    "kind": "rider",
+    "hero": "曹丕",
+    "side": "wei",
+    "chief": true
+  },
+  "RIDER-161": {
+    "kind": "rider",
+    "hero": "曹仁",
+    "side": "wei",
+    "chief": false
+  },
+  "RIDER-162": {
+    "kind": "rider",
+    "hero": "曹休",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-163": {
+    "kind": "rider",
+    "hero": "曹彰",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-164": {
+    "kind": "rider",
+    "hero": "曹性",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-165": {
+    "kind": "rider",
+    "hero": "曹操",
+    "side": "wei",
+    "chief": true
+  },
+  "RIDER-166": {
+    "kind": "rider",
+    "hero": "曹植",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-167": {
+    "kind": "rider",
+    "hero": "曹洪",
+    "side": "wei",
+    "chief": false
+  },
+  "RIDER-168": {
+    "kind": "rider",
+    "hero": "曹爽",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-169": {
+    "kind": "rider",
+    "hero": "曹真",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-170": {
+    "kind": "rider",
+    "hero": "曹纯",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-171": {
+    "kind": "rider",
+    "hero": "曹豹",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-172": {
+    "kind": "rider",
+    "hero": "朱异",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-173": {
+    "kind": "rider",
+    "hero": "朱治",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-174": {
+    "kind": "rider",
+    "hero": "朱灵",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-175": {
+    "kind": "rider",
+    "hero": "朱然",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-176": {
+    "kind": "rider",
+    "hero": "朵思大王",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-177": {
+    "kind": "rider",
+    "hero": "李严",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-178": {
+    "kind": "rider",
+    "hero": "李丰",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-179": {
+    "kind": "rider",
+    "hero": "李傕",
+    "side": "none",
+    "chief": true
+  },
+  "RIDER-180": {
+    "kind": "rider",
+    "hero": "李儒",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-181": {
+    "kind": "rider",
+    "hero": "李典",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-182": {
+    "kind": "rider",
+    "hero": "李堪",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-183": {
+    "kind": "rider",
+    "hero": "李恢",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-184": {
+    "kind": "rider",
+    "hero": "李福",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-185": {
+    "kind": "rider",
+    "hero": "李蒙",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-186": {
+    "kind": "rider",
+    "hero": "李通",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-187": {
+    "kind": "rider",
+    "hero": "杜琼",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-188": {
+    "kind": "rider",
+    "hero": "杜袭",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-189": {
+    "kind": "rider",
+    "hero": "杜预",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-190": {
+    "kind": "rider",
+    "hero": "杨仪",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-191": {
+    "kind": "rider",
+    "hero": "杨任",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-192": {
+    "kind": "rider",
+    "hero": "杨奉",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-193": {
+    "kind": "rider",
+    "hero": "杨昂",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-194": {
+    "kind": "rider",
+    "hero": "杨松",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-195": {
+    "kind": "rider",
+    "hero": "杨欣",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-196": {
+    "kind": "rider",
+    "hero": "杨祚",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-197": {
+    "kind": "rider",
+    "hero": "杨秋",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-198": {
+    "kind": "rider",
+    "hero": "桓范",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-199": {
+    "kind": "rider",
+    "hero": "桥蕤",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-200": {
+    "kind": "rider",
+    "hero": "梁兴",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-201": {
+    "kind": "rider",
+    "hero": "樊建",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-202": {
+    "kind": "rider",
+    "hero": "樊稠",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-203": {
+    "kind": "rider",
+    "hero": "步协",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-204": {
+    "kind": "rider",
+    "hero": "步骘",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-205": {
+    "kind": "rider",
+    "hero": "武安国",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-206": {
+    "kind": "rider",
+    "hero": "毛玠",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-207": {
+    "kind": "rider",
+    "hero": "沈莹",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-208": {
+    "kind": "rider",
+    "hero": "沮授",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-209": {
+    "kind": "rider",
+    "hero": "法正",
+    "side": "shu",
+    "chief": false
+  },
+  "RIDER-210": {
+    "kind": "rider",
+    "hero": "满奋",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-211": {
+    "kind": "rider",
+    "hero": "满宠",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-212": {
+    "kind": "rider",
+    "hero": "潘凤",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-213": {
+    "kind": "rider",
+    "hero": "潘濬",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-214": {
+    "kind": "rider",
+    "hero": "潘璋",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-215": {
+    "kind": "rider",
+    "hero": "焦触",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-216": {
+    "kind": "rider",
+    "hero": "牛辅",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-217": {
+    "kind": "rider",
+    "hero": "牛金",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-218": {
+    "kind": "rider",
+    "hero": "牵弘",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-219": {
+    "kind": "rider",
+    "hero": "牵招",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-220": {
+    "kind": "rider",
+    "hero": "王伉",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-221": {
+    "kind": "rider",
+    "hero": "王修",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-222": {
+    "kind": "rider",
+    "hero": "王双",
+    "side": "wei",
+    "chief": false
+  },
+  "RIDER-223": {
+    "kind": "rider",
+    "hero": "王基",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-224": {
+    "kind": "rider",
+    "hero": "王平",
+    "side": "shu",
+    "chief": false
+  },
+  "RIDER-225": {
+    "kind": "rider",
+    "hero": "王建",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-226": {
+    "kind": "rider",
+    "hero": "王恺",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-227": {
+    "kind": "rider",
+    "hero": "王戎",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-228": {
+    "kind": "rider",
+    "hero": "王晟",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-229": {
+    "kind": "rider",
+    "hero": "王朗",
+    "side": "none",
+    "chief": true
+  },
+  "RIDER-230": {
+    "kind": "rider",
+    "hero": "王济",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-231": {
+    "kind": "rider",
+    "hero": "王浑",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-232": {
+    "kind": "rider",
+    "hero": "王濬",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-233": {
+    "kind": "rider",
+    "hero": "王粲",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-234": {
+    "kind": "rider",
+    "hero": "王累",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-235": {
+    "kind": "rider",
+    "hero": "王肃",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-236": {
+    "kind": "rider",
+    "hero": "王连",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-237": {
+    "kind": "rider",
+    "hero": "甘宁",
+    "side": "wu",
+    "chief": false
+  },
+  "RIDER-238": {
+    "kind": "rider",
+    "hero": "田丰",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-239": {
+    "kind": "rider",
+    "hero": "田楷",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-240": {
+    "kind": "rider",
+    "hero": "田豫",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-241": {
+    "kind": "rider",
+    "hero": "眭固",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-242": {
+    "kind": "rider",
+    "hero": "祖茂",
+    "side": "wu",
+    "chief": false
+  },
+  "RIDER-243": {
+    "kind": "rider",
+    "hero": "祝融",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-244": {
+    "kind": "rider",
+    "hero": "秦宓",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-245": {
+    "kind": "rider",
+    "hero": "程昱",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-246": {
+    "kind": "rider",
+    "hero": "程普",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-247": {
+    "kind": "rider",
+    "hero": "程秉",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-248": {
+    "kind": "rider",
+    "hero": "简雍",
+    "side": "shu",
+    "chief": false
+  },
+  "RIDER-249": {
+    "kind": "rider",
+    "hero": "管亥",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-250": {
+    "kind": "rider",
+    "hero": "糜竺",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-251": {
+    "kind": "rider",
+    "hero": "糜芳",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-252": {
+    "kind": "rider",
+    "hero": "纪灵",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-253": {
+    "kind": "rider",
+    "hero": "罗宪",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-254": {
+    "kind": "rider",
+    "hero": "罗尚",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-255": {
+    "kind": "rider",
+    "hero": "羊祜",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-256": {
+    "kind": "rider",
+    "hero": "胡奋",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-257": {
+    "kind": "rider",
+    "hero": "胡济",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-258": {
+    "kind": "rider",
+    "hero": "胡烈",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-259": {
+    "kind": "rider",
+    "hero": "胡班",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-260": {
+    "kind": "rider",
+    "hero": "胡车儿",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-261": {
+    "kind": "rider",
+    "hero": "胡轸",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-262": {
+    "kind": "rider",
+    "hero": "臧霸",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-263": {
+    "kind": "rider",
+    "hero": "苏飞",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-264": {
+    "kind": "rider",
+    "hero": "荀勖",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-265": {
+    "kind": "rider",
+    "hero": "荀彧",
+    "side": "wei",
+    "chief": false
+  },
+  "RIDER-266": {
+    "kind": "rider",
+    "hero": "荀攸",
+    "side": "wei",
+    "chief": false
+  },
+  "RIDER-267": {
+    "kind": "rider",
+    "hero": "荀谌",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-268": {
+    "kind": "rider",
+    "hero": "荀顗",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-269": {
+    "kind": "rider",
+    "hero": "董允",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-270": {
+    "kind": "rider",
+    "hero": "董卓",
+    "side": "none",
+    "chief": true
+  },
+  "RIDER-271": {
+    "kind": "rider",
+    "hero": "董厥",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-272": {
+    "kind": "rider",
+    "hero": "董和",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-273": {
+    "kind": "rider",
+    "hero": "董扶",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-274": {
+    "kind": "rider",
+    "hero": "董旻",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-275": {
+    "kind": "rider",
+    "hero": "董昭",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-276": {
+    "kind": "rider",
+    "hero": "董袭",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-277": {
+    "kind": "rider",
+    "hero": "蒋义渠",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-278": {
+    "kind": "rider",
+    "hero": "蒋斌",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-279": {
+    "kind": "rider",
+    "hero": "蒋济",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-280": {
+    "kind": "rider",
+    "hero": "蒋琬",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-281": {
+    "kind": "rider",
+    "hero": "蒋钦",
+    "side": "wu",
+    "chief": false
+  },
+  "RIDER-282": {
+    "kind": "rider",
+    "hero": "蒯良",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-283": {
+    "kind": "rider",
+    "hero": "蒯越",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-284": {
+    "kind": "rider",
+    "hero": "蔡中",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-285": {
+    "kind": "rider",
+    "hero": "蔡和",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-286": {
+    "kind": "rider",
+    "hero": "蔡瑁",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-287": {
+    "kind": "rider",
+    "hero": "蔡阳",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-288": {
+    "kind": "rider",
+    "hero": "薛综",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-289": {
+    "kind": "rider",
+    "hero": "虞松",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-290": {
+    "kind": "rider",
+    "hero": "虞翻",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-291": {
+    "kind": "rider",
+    "hero": "袁术",
+    "side": "none",
+    "chief": true
+  },
+  "RIDER-292": {
+    "kind": "rider",
+    "hero": "袁涣",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-293": {
+    "kind": "rider",
+    "hero": "袁绍",
+    "side": "none",
+    "chief": true
+  },
+  "RIDER-294": {
+    "kind": "rider",
+    "hero": "袁胤",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-295": {
+    "kind": "rider",
+    "hero": "裴秀",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-296": {
+    "kind": "rider",
+    "hero": "裴頠",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-297": {
+    "kind": "rider",
+    "hero": "许慈",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-298": {
+    "kind": "rider",
+    "hero": "许攸",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-299": {
+    "kind": "rider",
+    "hero": "许褚",
+    "side": "wei",
+    "chief": false
+  },
+  "RIDER-300": {
+    "kind": "rider",
+    "hero": "许贡",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-301": {
+    "kind": "rider",
+    "hero": "许靖",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-302": {
+    "kind": "rider",
+    "hero": "诸葛乔",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-303": {
+    "kind": "rider",
+    "hero": "诸葛亮",
+    "side": "shu",
+    "chief": false
+  },
+  "RIDER-304": {
+    "kind": "rider",
+    "hero": "诸葛尚",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-305": {
+    "kind": "rider",
+    "hero": "诸葛恪",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-306": {
+    "kind": "rider",
+    "hero": "诸葛瑾",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-307": {
+    "kind": "rider",
+    "hero": "诸葛瞻",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-308": {
+    "kind": "rider",
+    "hero": "诸葛融",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-309": {
+    "kind": "rider",
+    "hero": "诸葛诞",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-310": {
+    "kind": "rider",
+    "hero": "谯周",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-311": {
+    "kind": "rider",
+    "hero": "费祎",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-312": {
+    "kind": "rider",
+    "hero": "费诗",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-313": {
+    "kind": "rider",
+    "hero": "贺齐",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-314": {
+    "kind": "rider",
+    "hero": "贾诩",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-315": {
+    "kind": "rider",
+    "hero": "贾逵",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-316": {
+    "kind": "rider",
+    "hero": "赵云",
+    "side": "shu",
+    "chief": false
+  },
+  "RIDER-317": {
+    "kind": "rider",
+    "hero": "赵累",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-318": {
+    "kind": "rider",
+    "hero": "赵范",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-319": {
+    "kind": "rider",
+    "hero": "辛毗",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-320": {
+    "kind": "rider",
+    "hero": "辛评",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-321": {
+    "kind": "rider",
+    "hero": "逢纪",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-322": {
+    "kind": "rider",
+    "hero": "邓艾",
+    "side": "wei",
+    "chief": false
+  },
+  "RIDER-323": {
+    "kind": "rider",
+    "hero": "邓芝",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-324": {
+    "kind": "rider",
+    "hero": "邢道荣",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-325": {
+    "kind": "rider",
+    "hero": "郝昭",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-326": {
+    "kind": "rider",
+    "hero": "郤正",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-327": {
+    "kind": "rider",
+    "hero": "郭嘉",
+    "side": "wei",
+    "chief": false
+  },
+  "RIDER-328": {
+    "kind": "rider",
+    "hero": "郭图",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-329": {
+    "kind": "rider",
+    "hero": "郭奕",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-330": {
+    "kind": "rider",
+    "hero": "郭援",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-331": {
+    "kind": "rider",
+    "hero": "郭汜",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-332": {
+    "kind": "rider",
+    "hero": "郭淮",
+    "side": "wei",
+    "chief": false
+  },
+  "RIDER-333": {
+    "kind": "rider",
+    "hero": "金旋",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-334": {
+    "kind": "rider",
+    "hero": "钟会",
+    "side": "wei",
+    "chief": false
+  },
+  "RIDER-335": {
+    "kind": "rider",
+    "hero": "钟繇",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-336": {
+    "kind": "rider",
+    "hero": "阎圃",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-337": {
+    "kind": "rider",
+    "hero": "阎象",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-338": {
+    "kind": "rider",
+    "hero": "阚泽",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-339": {
+    "kind": "rider",
+    "hero": "陆云",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-340": {
+    "kind": "rider",
+    "hero": "陆凯",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-341": {
+    "kind": "rider",
+    "hero": "陆抗",
+    "side": "wu",
+    "chief": false
+  },
+  "RIDER-342": {
+    "kind": "rider",
+    "hero": "陆景",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-343": {
+    "kind": "rider",
+    "hero": "陆机",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-344": {
+    "kind": "rider",
+    "hero": "陆瑁",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-345": {
+    "kind": "rider",
+    "hero": "陆绩",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-346": {
+    "kind": "rider",
+    "hero": "陆逊",
+    "side": "wu",
+    "chief": false
+  },
+  "RIDER-347": {
+    "kind": "rider",
+    "hero": "陈兰",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-348": {
+    "kind": "rider",
+    "hero": "陈到",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-349": {
+    "kind": "rider",
+    "hero": "陈宫",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-350": {
+    "kind": "rider",
+    "hero": "陈式",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-351": {
+    "kind": "rider",
+    "hero": "陈武",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-352": {
+    "kind": "rider",
+    "hero": "陈泰",
+    "side": "wei",
+    "chief": false
+  },
+  "RIDER-353": {
+    "kind": "rider",
+    "hero": "陈珪",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-354": {
+    "kind": "rider",
+    "hero": "陈琳",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-355": {
+    "kind": "rider",
+    "hero": "陈登",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-356": {
+    "kind": "rider",
+    "hero": "陈矫",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-357": {
+    "kind": "rider",
+    "hero": "陈群",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-358": {
+    "kind": "rider",
+    "hero": "陈震",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-359": {
+    "kind": "rider",
+    "hero": "陈骞",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-360": {
+    "kind": "rider",
+    "hero": "陶谦",
+    "side": "none",
+    "chief": true
+  },
+  "RIDER-361": {
+    "kind": "rider",
+    "hero": "雍闿",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-362": {
+    "kind": "rider",
+    "hero": "雷铜",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-363": {
+    "kind": "rider",
+    "hero": "韩嵩",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-364": {
+    "kind": "rider",
+    "hero": "韩当",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-365": {
+    "kind": "rider",
+    "hero": "韩德",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-366": {
+    "kind": "rider",
+    "hero": "韩浩",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-367": {
+    "kind": "rider",
+    "hero": "韩玄",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-368": {
+    "kind": "rider",
+    "hero": "韩遂",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-369": {
+    "kind": "rider",
+    "hero": "韩馥",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-370": {
+    "kind": "rider",
+    "hero": "顾荣",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-371": {
+    "kind": "rider",
+    "hero": "顾谭",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-372": {
+    "kind": "rider",
+    "hero": "顾雍",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-373": {
+    "kind": "rider",
+    "hero": "颜良",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-374": {
+    "kind": "rider",
+    "hero": "马休",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-375": {
+    "kind": "rider",
+    "hero": "马岱",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-376": {
+    "kind": "rider",
+    "hero": "马忠",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-377": {
+    "kind": "rider",
+    "hero": "马玩",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-378": {
+    "kind": "rider",
+    "hero": "马腾",
+    "side": "none",
+    "chief": true
+  },
+  "RIDER-379": {
+    "kind": "rider",
+    "hero": "马良",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-380": {
+    "kind": "rider",
+    "hero": "马谡",
+    "side": "shu",
+    "chief": false
+  },
+  "RIDER-381": {
+    "kind": "rider",
+    "hero": "马超",
+    "side": "shu",
+    "chief": false
+  },
+  "RIDER-382": {
+    "kind": "rider",
+    "hero": "马邈",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-383": {
+    "kind": "rider",
+    "hero": "马铁",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-384": {
+    "kind": "rider",
+    "hero": "马隆",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-385": {
+    "kind": "rider",
+    "hero": "骆统",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-386": {
+    "kind": "rider",
+    "hero": "高定",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-387": {
+    "kind": "rider",
+    "hero": "高览",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-388": {
+    "kind": "rider",
+    "hero": "高顺",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-389": {
+    "kind": "rider",
+    "hero": "魏延",
+    "side": "shu",
+    "chief": false
+  },
+  "RIDER-390": {
+    "kind": "rider",
+    "hero": "魏续",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-391": {
+    "kind": "rider",
+    "hero": "鲁肃",
+    "side": "wu",
+    "chief": false
+  },
+  "RIDER-392": {
+    "kind": "rider",
+    "hero": "鲁芝",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-393": {
+    "kind": "rider",
+    "hero": "鲍信",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-394": {
+    "kind": "rider",
+    "hero": "鲜于辅",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-395": {
+    "kind": "rider",
+    "hero": "黄崇",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-396": {
+    "kind": "rider",
+    "hero": "黄忠",
+    "side": "shu",
+    "chief": false
+  },
+  "RIDER-397": {
+    "kind": "rider",
+    "hero": "黄权",
+    "side": "wu",
+    "chief": false
+  },
+  "RIDER-398": {
+    "kind": "rider",
+    "hero": "黄盖",
+    "side": "wu",
+    "chief": false
+  },
+  "RIDER-399": {
+    "kind": "rider",
+    "hero": "黄祖",
+    "side": "none",
+    "chief": false
+  },
+  "RIDER-400": {
+    "kind": "rider",
+    "hero": "龚都",
+    "side": "none",
+    "chief": false
+  }
+}
