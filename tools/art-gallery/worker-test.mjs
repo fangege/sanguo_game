@@ -6,7 +6,7 @@ const read=f=>readFileSync(f,'utf8')
 const db=new DatabaseSync(':memory:')
 db.exec(read('schema.sql'))
 const DB={prepare(sql){return {bind(...args){return {first:()=>db.prepare(sql).get(...args),stmt:()=>sql.startsWith('SELECT')?{results:db.prepare(sql).all(...args)}:{meta:db.prepare(sql).run(...args)}}},all:()=>({results:db.prepare(sql).all()})}},batch(list){return list.map(item=>item.stmt())}}
-const source=read('worker.mjs').replace(/^import (\w+) from '\.\/(.+)'/gm,(_,name,file)=>'const '+name+'=Buffer.from("'+readFileSync('out/'+file).toString('base64')+'","base64")')
+const source=read('out/worker.mjs').replace(/^import (\w+) from '\.\/(.+)'/gm,(_,name,file)=>'const '+name+'=Buffer.from("'+readFileSync('out/'+file).toString('base64')+'","base64")')
 const {default:worker}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'))
 const root='https://art.huashuogrp.com'
 let cookie=''
@@ -18,7 +18,7 @@ const api='/api/reviews',v2='/_gallery/history-v2'
 const login=await fetchLocal('/')
 const code=(await login.text()).match(/<code>([0-9a-f]+)<\/code>/)[1]
 cookie=login.headers.get('set-cookie').split(';')[0]
-for(const file of ['/gallery.js',api,v2,'/models/CITY-001.glb','/models/CITY-002.glb','/models/CITY-003.glb'])assert.equal((await fetchLocal(file)).status,401)
+for(const file of ['/gallery.js',api,v2,'/_gallery/folders','/models/CITY-001.glb','/models/CITY-002.glb','/models/CITY-003.glb'])assert.equal((await fetchLocal(file)).status,401)
 db.prepare("INSERT INTO devices VALUES('local',?,unixepoch()+30,1)").run(code)
 for(const file of ['CITY-001.glb','CITY-002.glb','CITY-003.glb']){
  assert.deepEqual(Buffer.from(await (await fetchLocal('/models/'+file)).arrayBuffer()),readFileSync('assets/'+file))
