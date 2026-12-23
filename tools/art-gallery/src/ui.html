@@ -1,21 +1,39 @@
 <header><div class="seal">三<br>国</div><strong>三国美术馆</strong><span class="sub">模型库</span><span class="grow"></span><span class="private">{{ offline ? '离线预览 · 仅本机保存' : '私有馆藏' }}</span><button :disabled="status!=='ok'||busy" @click="download">导出审核记录</button></header>
 <div class="layout">
 <nav aria-label="模型库">
-<div class="finder">
-<label class="folder">
-<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6a2 2 0 012-2h5l2.7 3H20a2 2 0 012 2v9a2 2 0 01-2 2H4a2 2 0 01-2-2Z"/><path d="M2 10h20"/></svg>
-<select aria-label="文件夹" v-model="folder" :disabled="busy" @change="filter('folder')">
-<option value="">全部模型（{{items.length}}）</option>
-<option v-for="f in folders" :key="f.name" :value="f.name">{{f.name}}（{{f.n}}）</option>
-</select></label>
-<label class="theme-filter"><select aria-label="使用主题" v-model="theme" :disabled="busy" @change="filter('theme')"><option value="">全部主题</option><option v-for="(label,key) in themeNames" :value="key" :key="key">{{label}}</option><option value="shared">跨主题共用</option><option value="archive">未确认使用 / 旧馆藏</option></select></label>
-<input type="search" aria-label="搜索模型" placeholder="搜索模型、城市、关隘或武将" :disabled="busy" v-model="search" @input="filter('search')" @keydown.enter="syncPick()" @keydown.esc="reset">
+<div class="finder tree-finder">
+ <div class="tree-heading"><span>模型资源库 <small>{{items.length}}</small></span><div class="tree-actions">
+  <button type="button" title="定位当前模型" aria-label="定位当前模型" @click="locate" :disabled="!cur||busy"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="5"/><path d="M10 1v4M10 15v4M1 10h4M15 10h4"/></svg></button>
+  <button type="button" title="折叠全部" aria-label="折叠全部" @click="collapseAll"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="14" height="14" rx="2"/><path d="M6.5 10h7"/></svg></button>
+ </div></div>
+ <input type="search" aria-label="搜索模型" placeholder="搜索模型名称或 ID" :disabled="busy" v-model="search" @input="filter" @keydown.enter="syncPick" @keydown.esc="reset">
+ <small v-if="search.trim()" class="tree-search-result">{{shown.length}} 个不同模型</small>
 </div>
-<div class="cards">
-<button type="button" v-for="it in shown" :key="it.id" :class="{chosen:it.index===ix}" :disabled="busy" @click="pick(it.index)">
- <span class="num">{{it.id}}</span><img v-if="it.img" :src="it.img" :alt="it.name"><div class="caption">{{it.name}}<small class="theme-summary">{{it.themes.length===3?'全部主题':it.themes.length===2?'跨主题共用':it.themes.length?themeNames[it.themes[0]]:'旧馆藏'}}</small><small v-if="it.references?.length" class="refcount">{{it.references.length}} 引用</small><span :class="status==='ok'?it.state:status">{{badge(it)}}</span></div>
-</button>
-<div class="empty" v-if="!shown.length">未找到模型 <button @click="reset">清除筛选</button></div>
+<div class="model-tree" aria-label="主题分类目录">
+ <div v-for="group in tree" :key="group.id" class="tree-theme" :data-theme="group.id">
+  <button type="button" class="tree-branch tree-theme-row" :aria-expanded="isOpen(group.key)" @click="toggle(group.key)">
+   <svg class="tree-chevron" :class="{open:isOpen(group.key)}" viewBox="0 0 12 12" aria-hidden="true"><path d="m4 2.5 3.5 3.5L4 9.5"/></svg>
+   <svg class="tree-folder" viewBox="0 0 20 20" aria-hidden="true"><path :d="isOpen(group.key)?'M2 6V4h6l2 2h7v2H5l-3 9h13l3-9':'M2 4h6l2 2h8v11H2z'"/></svg>
+   <span class="tree-label">{{group.label}}</span><span class="tree-count">{{group.count}}</span>
+  </button>
+  <div v-if="isOpen(group.key)" class="tree-children">
+   <div v-for="branch in group.branches" :key="branch.key" class="tree-category" :data-category="branch.name">
+    <button type="button" class="tree-branch tree-category-row" :aria-expanded="isOpen(branch.key)" @click="toggle(branch.key)">
+     <svg class="tree-chevron" :class="{open:isOpen(branch.key)}" viewBox="0 0 12 12" aria-hidden="true"><path d="m4 2.5 3.5 3.5L4 9.5"/></svg>
+     <svg class="tree-folder" viewBox="0 0 20 20" aria-hidden="true"><path :d="isOpen(branch.key)?'M2 6V4h6l2 2h7v2H5l-3 9h13l3-9':'M2 4h6l2 2h8v11H2z'"/></svg>
+     <span class="tree-label" :title="branch.name">{{branch.name}}</span><span class="tree-count">{{branch.models.length}}</span>
+    </button>
+    <div v-if="isOpen(branch.key)" class="tree-leaves">
+     <button type="button" v-for="it in branch.models" :key="it.id" class="tree-model" :class="{chosen:it.index===ix,current:it.index===ix&&activePath===branch.key}" :aria-current="it.index===ix&&activePath===branch.key?'true':undefined" :data-model="it.id" :disabled="busy" :title="it.name+' · '+it.id+' · '+badge(it)+(it.themes.length>1?' · 共用模型':'')" @click="selectModel(it,branch)">
+      <svg class="tree-cube" viewBox="0 0 20 20" aria-hidden="true"><path d="m10 2.5 7 4v7l-7 4-7-4v-7zM3 6.5l7 4 7-4M10 10.5v7"/></svg>
+      <span class="tree-model-label"><span class="tree-model-name">{{it.name}}</span><small>{{it.id}}<span v-if="it.themes.length>1" class="tree-shared">共用</span></small></span>
+      <span class="tree-state" :class="status==='ok'?it.state:status" :title="badge(it)" :aria-label="badge(it)"></span>
+     </button>
+    </div>
+   </div>
+  </div>
+ </div>
+ <div class="empty" v-if="!shown.length">未找到模型 <button @click="reset">清除筛选</button></div>
 </div></nav>
 <main class="model-workspace" :class="{split:panes.length===2}">
 <div class="workspace-bar">

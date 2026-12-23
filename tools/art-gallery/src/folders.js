@@ -4,7 +4,7 @@ const endpoint='/_gallery/folders',storage='sanguo.gallery.folders.v1'
 export const findId=(items,hash)=>items.findIndex(m=>clean(m.id)===clean(hash)||m.references?.some(r=>clean(r.id)===clean(hash)||clean(r.source)===clean(hash)))
 export function useCatalog({items,cur,offline,ready,busy,pick}){
  const themeNames={classic:'青绿沙盘',hero:'英雄战纪',scroll:'千里江山'}
- const theme=ref(''),search=ref(''),folder=ref(''),editing=ref(false),path=ref(''),folderError=ref(''),notice=ref(''),loaded=ref(false)
+ const search=ref(''),editing=ref(false),path=ref(''),folderError=ref(''),notice=ref(''),loaded=ref(false)
  let timer
  const folders=computed(()=>{
   const all=new Map()
@@ -17,26 +17,67 @@ export function useCatalog({items,cur,offline,ready,busy,pick}){
   }
   return [...all].sort(([a],[b])=>a.localeCompare(b,'zh-CN')).map(([name,n])=>({name,n}))
  })
+ const treeKey='sanguo.gallery.tree.v1'
+ const groups=[...Object.entries(themeNames),['shared','跨主题共用'],['archive','旧馆藏']]
+ const categoryOrder=['城市','人物','关隘','港口','环境','资源设施','船只','六角战场','城市建筑']
+ function category(m){
+  const [top,sub]=m.folder.split('/')
+  if(top==='地图环境')return ['资源设施','船只'].includes(sub)?sub:'环境'
+  return ({地图城市:'城市',武将模型:'人物',地图关隘:'关隘',地图港口:'港口',六角战场:'六角战场',城市建筑:'城市建筑'})[top]||m.folder
+ }
  const shown=computed(()=>{
   const q=clean(search.value)
-  return items.filter(m=>{
-   if(theme.value==='shared'&&m.themes.length<2)return false
-   if(theme.value==='archive'&&m.themes.length)return false
-   if(themeNames[theme.value]&&!m.themes.includes(theme.value))return false
-   if(q)return [m.name,m.id,m.folder,...m.themes.map(t=>themeNames[t]),...(m.references||[]).flatMap(r=>[r.name,r.id,r.source,r.folder]),...m.usage.flatMap(u=>[u.context,u.source,...(u.entities||[]).flatMap(r=>[r.name,r.source])])].some(s=>clean(s||'').includes(q))
-   return !folder.value||m.folder===folder.value||m.folder.startsWith(folder.value+'/')
-  })
+  return items.filter(m=>!q||[m.name,m.id,m.folder,category(m),...m.themes.map(t=>themeNames[t]),m.themes.length>1?'跨主题共用':'',m.themes.length?'':'旧馆藏',...(m.references||[]).flatMap(r=>[r.name,r.id,r.source,r.folder]),...m.usage.flatMap(u=>[u.context,u.source,...(u.entities||[]).flatMap(r=>[r.name,r.source])])].some(s=>clean(s||'').includes(q)))
  })
- function syncPick(){
-  if(!shown.value.includes(cur.value)&&shown.value.length)pick(shown.value[0].index,false)
+ const tree=computed(()=>groups.map(([id,label])=>{
+  const categories=new Map()
+  for(const m of shown.value){
+   const use=id==='shared'?m.themes.length>1:id==='archive'?!m.themes.length:m.themes.includes(id)
+   if(!use)continue
+   const name=category(m)
+   if(!categories.has(name))categories.set(name,[])
+   categories.get(name).push(m)
+  }
+  const branches=[...categories].map(([name,models])=>({key:id+'/'+name,name,models})).sort((a,b)=>{
+   const rank=n=>categoryOrder.includes(n)?categoryOrder.indexOf(n):categoryOrder.length
+   return rank(a.name)-rank(b.name)||a.name.localeCompare(b.name,'zh-CN')
+  })
+  return {id,label,key:id,branches,count:branches.reduce((n,b)=>n+b.models.length,0)}
+ }).filter(g=>g.count))
+ const expanded=ref(new Set()),searchClosed=ref(new Set())
+ try{const stored=JSON.parse(sessionStorage.getItem(treeKey)||'[]');if(Array.isArray(stored))expanded.value=new Set(stored.filter(s=>typeof s==='string'))}catch{}
+ watch(expanded,values=>{try{sessionStorage.setItem(treeKey,JSON.stringify([...values]))}catch{}},{deep:true})
+ const activePath=ref('')
+ function isOpen(key){return search.value.trim()?!searchClosed.value.has(key):expanded.value.has(key)}
+ function toggle(key){
+  const set=search.value.trim()?searchClosed.value:expanded.value
+  if(set.has(key))set.delete(key);else set.add(key)
  }
- function filter(by){
-  if(by==='folder')search.value=''
-  else if(by==='search')folder.value=''
-  if(by!=='search'||shown.value.length===1)syncPick()
-  if(cur.value)history.replaceState(null,'','#'+cur.value.id)
+ function collapseAll(){
+  if(search.value.trim())searchClosed.value=new Set(tree.value.flatMap(g=>[g.key,...g.branches.map(b=>b.key)]))
+  else expanded.value=new Set()
  }
- function reset(){search.value='';folder.value='';theme.value=''}
+ function reveal(it=cur.value){
+  if(!it)return
+  const preferred=activePath.value.split('/')[0]
+  const group=tree.value.find(g=>g.id===preferred&&g.branches.some(b=>b.models.includes(it)))||tree.value.find(g=>g.branches.some(b=>b.models.includes(it)))
+  const branch=group?.branches.find(b=>b.models.includes(it))
+  if(!branch)return
+  activePath.value=branch.key
+  expanded.value.add(group.key);expanded.value.add(branch.key)
+  searchClosed.value.delete(group.key);searchClosed.value.delete(branch.key)
+ }
+ function selectModel(it,branch){
+  activePath.value=branch.key;pick(it.index)
+ }
+ function locate(){
+  search.value='';searchClosed.value=new Set();reveal()
+  requestAnimationFrame(()=>document.querySelector('.tree-model.current')?.scrollIntoView({block:'nearest'}))
+ }
+ function syncPick(){if(shown.value.length&&!shown.value.includes(cur.value))pick(shown.value[0].index,false)}
+ function filter(){searchClosed.value=new Set()}
+ function reset(){search.value='';searchClosed.value=new Set();reveal()}
+ watch(()=>[cur.value?.id,cur.value?.folder],()=>reveal(),{immediate:true})
  function follow(){
   const idx=findId(items,location.hash.slice(1))
   if(idx<0){if(location.hash)notify('找不到这个模型 ID');return}
@@ -77,8 +118,7 @@ export function useCatalog({items,cur,offline,ready,busy,pick}){
     if(entry){it.folder=entry.folder;it.revision=entry.revision}
    }
    loaded.value=true;folderError.value=''
-   if(folder.value&&!folders.value.some(f=>f.name===folder.value))folder.value=''
-   if(cur.value)syncPick()
+   reveal()
   }catch{folderError.value='文件夹未同步，请重试'}
  }
  function edit(){
@@ -115,5 +155,5 @@ export function useCatalog({items,cur,offline,ready,busy,pick}){
  watch(()=>cur.value?.id,()=>{editing.value=false;if(loaded.value)folderError.value='';notice.value=''})
  onMounted(()=>{window.addEventListener('hashchange',follow);follow();loadFolders()})
  onUnmounted(()=>{window.removeEventListener('hashchange',follow);clearTimeout(timer)})
- return {theme,themeNames,folders,shown,folder,search,editing,path,notice,loaded,folderError,filter,reset,syncPick,edit,move,copyId}
+ return {themeNames,folders,shown,search,editing,path,notice,loaded,folderError,filter,reset,syncPick,edit,move,copyId,tree,isOpen,toggle,collapseAll,activePath,selectModel,locate}
 }
