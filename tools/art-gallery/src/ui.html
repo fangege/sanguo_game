@@ -44,6 +44,7 @@
    <button :disabled="!panes.every(p=>p.ready)||busy" @click="syncCamera" title="将活动视图的方向与相对缩放复制到另一侧">同步视角</button>
    <button :disabled="busy" @click="mergePanes" title="合并两个标签组">合并分屏</button>
   </template>
+  <button type="button" :disabled="!allTabs.length||busy" @click="closeAllTabs" title="关闭所有模型标签页（包括分屏）">关闭全部</button>
   <button class="workspace-full" title="全屏" aria-label="全屏" @click="full"><svg viewBox="0 0 24 24"><path d="M4 10V4H10 M14 4H20V10 M4 14V20H10 M14 20H20V14"/></svg></button>
  </div>
 </div>
