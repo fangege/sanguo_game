@@ -1,4 +1,4 @@
-"""Keep the previous Windows build's imported art intact (M5.9.11 through M5.16.1).
+"""Keep the previous Windows build's imported art intact (M5.9.11 through M5.16.2).
 python tools/repack5911.py old.exe exported.pck release.pck
 Then run tools/embed5610.py old.exe release.pck new.exe.
 """
@@ -8,6 +8,8 @@ import struct
 import sys
 
 RELEASES = {
+    "a0bd2aeb41008fbac7af74d0a30df09a586918d671114df953bb31a9726820aa": (
+        b"M5.16.2", ("city_rules", "hud", "strategy/armory", "ui/menu", "ui/vault")),
     "d85dc5f54106ed7356ce0769577837cac8cee2af1c1b4648f705fbde3def12c3": (
         b"M5.16.1", ("controls_test", "growth", "guide", "hex/board", "hex/stratagems", "hex/ui",
                      "hud", "strategy/armory", "strategy/campaign", "strategy/encounter",
@@ -119,7 +121,7 @@ def build(source, exported, dest):
     missing = old.keys() - new.keys()
     removed = CLASSIC if version == b"M5.10.4" else set()
     assert removed <= missing
-    if version in (b"M5.15.1", b"M5.15.2", b"M5.15.3", b"M5.15.4", b"M5.16.1"):
+    if version in (b"M5.15.1", b"M5.15.2", b"M5.15.3", b"M5.15.4", b"M5.16.1", b"M5.16.2"):
         # A code-only export may omit art imports. The hash-pinned pack supplies them.
         assert all((k.startswith("art/") and k.endswith(".import")) or
                    (k.startswith(".godot/imported/") and k.endswith((".scn", ".ctex", ".fontdata")))

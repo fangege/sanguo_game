@@ -12,11 +12,19 @@ func handle(g,key):
 	var sys=s.armory
 	var op=key.get_slice("/",0)
 	var value=key.get_slice("/",1)
-	if op=="宝库":
-		if g.panel not in ["","成长"] or g.turns.active or g.rts or not sys.unlocked(s):return true
+	if op in ["宝库","太守典籍"]:
+		if g.turns.active or g.rts or not sys.unlocked(s):return true
+		var selected=g.hero if g.panel=="成长" else ""
+		if op=="太守典籍":
+			if g.panel!="城池":return true
+			var c=s.cities.get(g.city_id)
+			if not c or c.type!="city" or c.side!=s.player or not s.economy.governed(s,c):return true
+			selected=c.gov
+			value="3"
+		elif g.panel not in ["","成长"]:return true
 		origin=g.panel
 		var names=sys.roster(s,s.player)
-		hero=g.hero if origin and g.hero in names else names.front() if names else ""
+		hero=selected if selected in names else names.front() if names else ""
 		people=maxi(0,names.find(hero))/8
 		tab=int(value) if value else -1
 		page=0
@@ -24,7 +32,7 @@ func handle(g,key):
 		g.panel="宝库"
 		return true
 	if g.panel!="宝库":return false
-	if key in ["关闭","取消操作","返回成长"]:
+	if key in ["关闭","取消操作","返回成长","返回城池"]:
 		g.panel=origin
 		return true
 	if not sys.unlocked(s) or g.turns.active or g.rts:return true
@@ -63,6 +71,7 @@ func draw(h):
 	var s=h.s
 	var names=s.armory.roster(s,s.player)
 	var stock=s.state.vaults[s.player]
+	var towns=s.armory.governors(s,s.player)
 	var items=stock.filter(func(i):return tab==-1 or Gear.slot(i)==tab)
 	items.sort_custom(func(a,b):return a.q>b.q if a.q!=b.q else a.left>b.left)
 	var pages=maxi(1,ceili(items.size()/6.))
@@ -71,11 +80,12 @@ func draw(h):
 	page=clampi(page,0,pages-1)
 	h.window("势力宝库",112)
 	h.text(328,142,"城市献宝、战场缴获自动入库    ·    换装后原物归库",17,h.muted)
-	if origin:h.button(995,133,146,"返回成长","返回成长")
+	if origin:h.button(995,133,146,"返回"+origin)
 	h.title(181,205,"我方武将  %d"%names.size(),19)
 	for j in mini(8,names.size()-people*8):
 		var n=names[j+people*8]
-		h.button(179,247+43*j,204,"%s     %d / 4"%[n,s.heroes[n].loadout.size()],"库将/"+n,h.jade if n==hero else h.pale,true,38)
+		var label=n+"  "+towns[n].title+"太守" if tab==3 and n in towns else "%s     %d / 4"%[n,s.heroes[n].loadout.size()]
+		h.button(179,247+43*j,204,label,"库将/"+n,h.jade if n==hero else h.pale,true,38)
 	pager(h,179,602,204,people,groups,"将页/")
 	if hero in names:
 		var u=s.heroes[hero]
@@ -89,7 +99,10 @@ func draw(h):
 			if item:
 				h.text(465,y+8,Gear.title(item),17,Color(Gear.COLORS[item.q]))
 				h.text(575,y+10,life(item),14,h.muted)
-				h.text(420,y+46,Gear.detail(item),15,h.white)
+				var label=Gear.detail(item)
+				if item.key in Gear.CIVIC:
+					label=label.replace("太守",towns[hero].title if hero in towns else "未任太守 · 无效")
+				h.text(420,y+46,label,15,h.white if hero in towns or item.key not in Gear.CIVIC else h.coral)
 				h.explain(Rect2(410,y,249,80),Gear.hint(item))
 				h.button(660,y+7,72,"卸下","卸下/"+str(k),h.pale,true,31)
 			else:h.button(465,y+20,261,"选择"+Gear.SLOTS[k],"库类/"+str(k))
@@ -102,7 +115,9 @@ func draw(h):
 		h.skin("quiet",770,y,486,55)
 		h.text(782,y+4,Gear.QUALITY[item.q]+"  "+Gear.title(item),17,Color(Gear.COLORS[item.q]))
 		h.text(1030,y+5,life(item),14,h.coral if item.left==1 else h.muted)
-		h.text(782,y+29,Gear.detail(item),15,h.white)
+		var desc=Gear.detail(item)
+		if item.key in Gear.CIVIC and hero not in towns:desc+="  ·  当前无效"
+		h.text(782,y+29,desc,15,h.white)
 		h.explain(Rect2(770,y,358,55),Gear.hint(item))
 		var full=hero in names and Gear.slot(item) in s.heroes[hero].loadout
 		h.button(1134,y+8,112,"替换" if full else "赏赐","赏赐/"+str(item.id),h.jade,hero in names,39)

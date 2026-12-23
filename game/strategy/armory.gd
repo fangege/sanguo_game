@@ -1,11 +1,15 @@
 extends RefCounted
 # Only the item identity, grade and remaining battles travel with the item.
 const SLOTS=["武器","防具","坐骑","典籍"]
-const KIND={"刀":0,"枪":0,"剑":0,"弓":0,"木甲":1,"铁甲":1,"马":2,"兵书":3}
+const KIND={"刀":0,"枪":0,"剑":0,"弓":0,"木甲":1,"铁甲":1,"马":2,"兵书":3,"农书":3,"民书":3,"商书":3}
+const CIVIC={"农书":"产粮","民书":"人口增长","商书":"产金"}
+const CIVIC_RATE=[5,10,15]
 const QUALITY=["普通","精良","珍稀","传世"]
 const LIFE=[3,6,10,-1]
 const COLORS=["eee8d6","79cfff","e0a0ff","ffcf65"]
 const NAMES={
+	"农书":["农时录","耕作要诀","农桑经"],"民书":["编户录","安民策","养民经"],
+	"商书":["市易录","通商策","货殖经"],
 	"刀":["环首刀","百炼刀","偃月刀"],"枪":["长枪","精钢枪","虎头枪"],
 	"剑":["长剑","青锋剑","七星剑"],"弓":["木弓","角弓","雕弓"],
 	"木甲":["木甲","漆木甲","乌木甲"],"铁甲":["铁甲","鱼鳞甲","玄铁甲"],
@@ -58,7 +62,15 @@ static func bonus(u):
 		for k in add:f[k]=f.get(k,0)+add[k]
 	return f
 
+static func civic_book(u):
+	var item=u.get("loadout",{}).get(3)
+	return item if item and item.key in CIVIC else null
+
+static func multiplier(book,kind):
+	return 1.+CIVIC_RATE[book.q]*.01 if book and book.key==kind else 1.
+
 static func detail(item):
+	if item.key in CIVIC:return "太守 · %s +%d%%"%[CIVIC[item.key],CIVIC_RATE[item.q]]
 	var f=effects(item)
 	var values=[]
 	for k in f:
@@ -72,6 +84,9 @@ static func detail(item):
 static func hint(item):
 	var f=effects(item)
 	var info=detail(item)
+	if item.key in CIVIC:
+		var scope={"农书":"每回合粮食产量","商书":"每回合产金","民书":"每回合新增人口，仍受人口上限约束"}
+		return info+" · 仅提高任职城市的"+scope[item.key]+"。治理不消耗耐久"
 	if f.has("shot"):return info+" · 获得射将，非神射武将基础伤害较低"
 	if f.has("armor"):return info+" · 仅减少自身物理伤害，无法抵消计策"
 	if f.has("move"):return info+" · 只改变武将单独行动，不改变部队和水运"
@@ -91,9 +106,28 @@ func create(st,key,q):
 	st.gear_serial+=1
 	return {id=st.gear_serial,key=key,q=q,left=LIFE[q]}
 
+func governors(s,side):
+	var towns={}
+	for c in s.cities.values():
+		if c.side==side and c.type=="city" and s.economy.governed(s,c):towns[c.gov]=c
+	return towns
+
 func init(s):
 	var st=s.state
-	if st.has("vaults"):return
+	if not st.has("vaults"):init_vaults(s)
+	if s.eras.year_of(st)=="legacy" or st.get("civic_grant",false):return
+	# A single starter per surviving faction, including saves from before civic books.
+	st.civic_grant=true
+	for side in st.vaults:
+		if side in st.defeated:continue
+		var d=s.corps.db.cities[s.cfg.starts[side].capital]
+		var farm=d.get("agri",0)
+		var trade=d.get("commerce",0)
+		var kind="农书" if farm>trade else "商书" if trade>farm else "民书"
+		st.vaults[side].append(create(st,kind,0))
+
+func init_vaults(s):
+	var st=s.state
 	st.vaults={}
 	st.gear_serial=0
 	st.heirlooms={}
@@ -149,6 +183,7 @@ func debut(s,n):
 			grant(s,key,n)
 
 func valid(st,starts):
+	if not st.get("civic_grant",false) is bool:return false
 	if not st.has("vaults"):
 		if st.has("gear_serial"):return false
 		for u in st.heroes.values():
@@ -204,6 +239,7 @@ func assign(s,side):
 	var items=s.state.vaults[side]
 	var names=roster(s,side)
 	var count=0
+	var towns=governors(s,side)
 	var stock=items.duplicate()
 	stock.sort_custom(func(a,b):return a.q>b.q)
 	for item in stock:
@@ -213,8 +249,13 @@ func assign(s,side):
 		var score=-1
 		for n in names:
 			var u=s.heroes[n]
-			if k in u.loadout:continue
+			if k in u.loadout or (item.key in CIVIC and n not in towns):continue
 			var value=u.wit if k==3 else u.war
+			if item.key in CIVIC:
+				var c=towns[n]
+				var z=s.economy.limits(c)
+				if item.key=="民书" and (c.pop>=z.pop or s.economy.city_focus(s,c)=="征兵"):continue
+				value=z.crop if item.key=="农书" else z.coin if item.key=="商书" else z.pop-c.pop
 			if value>score:
 				score=value
 				best=n
@@ -227,14 +268,14 @@ func assign(s,side):
 
 const CHANCE=[0,1,2,3,5,8]
 const QUALITY_ROLL=[[0,0],[90,100],[90,100],[75,98],[60,95],[45,90]]
-const POOLS=[["刀","枪","剑","铁甲"],["弓","木甲","枪"],["马"],["兵书","剑"]]
+const POOLS=[["刀","枪","剑","铁甲"],["弓","木甲","枪"],["马"],["兵书","剑","商书"],["农书","民书"]]
 func rate(stars,idle):
 	return CHANCE[stars]*(1. if idle<=10 else .5 if idle<=20 else .2 if idle<=30 else 0.)
 
 func produce(s,c,idle,rng):
 	if c.type!="city":return {}
 	var d=s.corps.db.cities[c.id]
-	var stars=[int(d.iron),int(d.wood),int(d.horses),int(d.commerce)]
+	var stars=[int(d.iron),int(d.wood),int(d.horses),int(d.commerce),int(d.agri)]
 	var weights=PackedFloat32Array(stars)
 	weights[2]+=d.agri*.15+d.get("pasture",0)*.25
 	var ix=rng.rand_weighted(weights)

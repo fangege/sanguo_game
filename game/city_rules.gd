@@ -95,12 +95,14 @@ func raw_ledger(s,c):
 	var z=limits(c)
 	var stage=siege(s,c)
 	var pol=politics(s,c)
-	var bonus=governor_bonus(s.heroes[c.gov].wit) if governed(s,c) else 0.
+	var active=governed(s,c)
+	var bonus=governor_bonus(s.heroes[c.gov].wit) if active else 0.
+	var book=s.armory.civic_book(s.heroes[c.gov]) if active and c.type=="city" else null
 	var ratio=clampf(float(c.pop)/z.pop,0.,1.)
 	var factor=(lerpf(.7,1.,ratio/.68) if ratio<.68 else lerpf(1.,1.1,(ratio-.68)/.32))*(1.+bonus)
 	if modern and c.type=="city":factor=1.+bonus
-	var gross=roundi(z.coin*factor)
-	var harvest=roundi(z.crop*factor)
+	var gross=roundi(z.coin*factor*s.armory.multiplier(book,"商书"))
+	var harvest=roundi(z.crop*factor*s.armory.multiplier(book,"农书"))
 	var coin=roundi(gross*[1.,.7,.2][stage])
 	var crop=roundi(harvest*[1.,.6,.2][stage])
 	if modern and stage:
@@ -119,7 +121,7 @@ func raw_ledger(s,c):
 		if base and base.p==c.p:
 			field+=wage(a.men,a.get("mix",[]),rate(s,a))
 			salary+=a.names.size()*int(scale.salary)
-	return {z=z,stage=stage,coin=coin,crop=crop,mouths=mouths,army=army+posted_food,posted_food=posted_food,pay=pay,salary=salary,field=field,gold=coin-pay-salary-field,food=0 if modern and stage else crop-mouths-army-posted_food,pol=pol,bonus=bonus}
+	return {z=z,book=book,birth_factor=s.armory.multiplier(book,"民书"),stage=stage,coin=coin,crop=crop,mouths=mouths,army=army+posted_food,posted_food=posted_food,pay=pay,salary=salary,field=field,gold=coin-pay-salary-field,food=0 if modern and stage else crop-mouths-army-posted_food,pol=pol,bonus=bonus}
 # Per-turn gross city output. Each row sets the rate on the excess only.
 # Rates are in tenths of a percent, including fractional food rates.
 const GOLD_BANDS=[[0,0],[2000,100],[5000,200],[10000,350],[20000,500],[30000,650]]
@@ -233,7 +235,7 @@ func city_outlook(c,l,focus,reason,stock,caps):
 	var d=corps.db.cities[c.id]
 	var mode=["发展","均衡","征兵"].find(focus)
 	var base=c.pop*natural_rate(d)*maxf(0.,1.-float(c.pop)/l.z.pop)
-	var growth=roundi(maxf(10.,base)*(1.+l.bonus)*[1.5,1.,0.][mode])
+	var growth=roundi(maxf(10.,base)*(1.+l.bonus)*l.birth_factor*[1.5,1.,0.][mode])
 	growth=mini(maxi(0,l.z.pop-c.pop),growth)
 	if l.stage or l.get("shortage",false):growth=0
 	var trained=c.get("trained",corps.ZERO).duplicate()
@@ -249,7 +251,7 @@ func city_outlook(c,l,focus,reason,stock,caps):
 
 func outlook(s,c,l):
 	var rate=1.+l.bonus
-	var growth=mini(maxi(0,l.z.pop-c.pop),ceili(l.z.pop*.001*rate))
+	var growth=mini(maxi(0,l.z.pop-c.pop),ceili(l.z.pop*.001*rate*l.birth_factor))
 	if modern and c.type!="city":
 		var fraction=float(c.pop)/l.z.pop
 		var boost=3. if fraction<.3 else 2. if fraction<.5 else 1.5 if fraction<.7 else 1. if fraction<.9 else .5

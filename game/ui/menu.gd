@@ -30,7 +30,10 @@ func reset():
 func flow(s):
 	var key=[s.revision,s.state.day,s.player,s.economy.funds[s.player],s.economy.grain[s.player]]
 	for c in s.cities.values():
-		if c.side==s.player:key.append([c.p,c.level,c.pool.size(),c.gov,c.guard,c.pop,s.economy.politics(s,c)])
+		if c.side!=s.player:continue
+		var u=s.heroes[c.gov] if s.economy.governed(s,c) else {}
+		key.append([c.p,c.level,c.pool.size(),c.gov,c.guard,c.pop,s.economy.politics(s,c),
+			u.get("wit",-1),u.get("loadout",{}).get(3,{}).get("id",0)])
 	for a in s.armies.values():key.append([a.id,a.p,a.men,a.camp,a.port,a.retreat,a.get("block",-1),s.stationed(a)])
 	if key==stamp:return
 	stamp=key

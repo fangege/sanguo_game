@@ -650,9 +650,15 @@ func city():
 	var forecast=ec.forecast(s,c)
 	var d=s.corps.db.cities[c.id]
 	var lines=["太守 %s  +%.1f%%"%[c.gov,l.bonus*100.] if c.gov else "无太守 · 自然发展","人口 %d  +%d"%[c.pop,forecast.growth],"净金 %+d   净粮 %+d"%[l.gold,l.food],"城防 %d/%d  驻军 %d"%[c.wall,l.z.wall,c.guard],"农牧 %d   商业 %d   满仓 %d轮"%[d.agri,d.commerce,s.war.store_turns(c)] if d.has("agri") and ec.modern else "特产等级（最高五星）","战马 %d   铁矿 %d   木材 %d"%[d.horses,d.iron,d.wood],forecast.reason if forecast.reason else "下轮补兵 +%d"%forecast.men]
-	for i in lines.size():center(279,208+i*30,lines[i],15,gold if i in [0,5,6] else white)
+	if own and l.book:
+		var paused=l.stage or (l.book.key=="民书" and forecast.growth==0)
+		var effect="暂停" if paused else s.armory.CIVIC[l.book.key]+" +%d%%"%s.armory.CIVIC_RATE[l.book.q]
+		lines.append(s.armory.title(l.book)+" · "+effect)
+		explain(Rect2(178,392,202,31),s.armory.hint(l.book))
+	var gap=27 if lines.size()>7 else 30
+	for i in lines.size():center(279,207+i*gap,lines[i],15,gold if i in [0,5,6,7] else white)
 	explain(Rect2(178,202,202,90),"太守智力提高金粮与人口增长，100 智力加成 50%%。产金%d 贪污−%d 支出%d，产粮%d 贪污−%d 消耗%d"%[l.coin+l.coin_loss,l.coin_loss,l.coin-l.gold,l.crop+l.crop_loss,l.crop_loss,l.crop-l.food])
-	explain(Rect2(178,326,202,94),"农牧增粮，商业增税，五项影响人口。战马对应轻骑，铁矿对应盾兵，重骑取两者较低值，木材对应投石兵")
+	explain(Rect2(178,326,202,66 if lines.size()>7 else 94),"农牧增粮，商业增税，五项影响人口。战马对应轻骑，铁矿对应盾兵，重骑取两者较低值，木材对应投石兵")
 	var front=ec.line(s,c)
 	var status="Lv.%d %s  首阵 %d  预备 %d"%[c.level-int(c.type=="city" and c.level>=4 and ec.modern),s.war.LABEL[s.war.tier(c)],front.men,c.guard-front.men]
 	if s.war.current(s,c):status="被围 · "+s.war.supply(s,s.war.current(s,c),c)
@@ -688,7 +694,11 @@ func city():
 				if focus==label:draw_line(Vector2(x0+10,571),Vector2(x0+51,571),gold,2)
 				explain(Rect2(x0,532,61,38),tips[i])
 		elif focus:center(279,540,focus+"中",16,gold)
-		center(279,579,"驻城休整 · 体力 +12" if g.team_tab else g.chosen if g.chosen else "点选武将任命或设防",15,gold)
+		var tip="驻城休整 · 体力 +12" if g.team_tab else g.chosen if g.chosen else "点选武将任命或设防"
+		if own and c.type=="city":
+			button(184,576,189,"太守典籍","太守典籍",pale,ec.governed(s,c),32)
+			explain(Rect2(184,576,189,32),tip+" · 为本城太守赏赐或更换典籍" if ec.governed(s,c) else "先任命一名健康的太守")
+		else:center(279,579,tip,15,gold)
 	var stock=s.corps.sync(c)
 	var caps=s.corps.limits(c)
 	for i in 7:
