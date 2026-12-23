@@ -1,10 +1,10 @@
 {
   "name": "sanguo-art-gallery",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "scripts": {
     "build": "node build.mjs",
-    "test": "node worker-test.mjs && node test.cjs"
+    "test": "node worker-test.mjs && node test.cjs && node online-test.cjs"
   },
   "dependencies": {
     "vue": "3.5.48",
@@ -13,6 +13,7 @@
   "devDependencies": {
     "@vue/compiler-dom": "3.5.48",
     "esbuild": "0.28.2",
-    "playwright": "1.62.1"
+    "playwright": "1.62.1",
+    "miniflare": "4.20260730.0"
   }
 }
