@@ -17,6 +17,59 @@ func strength_at(s,c):
 		if a.p==c.p and posted(s,a):total+=a.men
 	return total
 
+# Only the three field positions can be changed. The governor is added separately.
+func can_choose(s):
+	var e=s.event
+	if e.get("kind")!="提示" or not e.get("protect",false) or e.get("sortie",false) or e.has("escape"):return false
+	var c=s.cities.get(e.p)
+	return c and c.side==s.player and c.type=="city" and s.economy.modern and s.encounter.pending.is_empty()
+
+func choices(s,c):
+	var places={}
+	for n in c.pool:places[n]="指定守将" if n in c.leaders else "城内驻将"
+	for a in teams(s,c):
+		if a.men>0:
+			for n in a.names:places[n]=a.names[0]+"队"
+	for n in places.keys():
+		var u=s.heroes.get(n)
+		if n==c.gov or not u or u.injury or u.status in ["阵亡","被俘","流亡"]:places.erase(n)
+	return places
+
+func combat_score(u):
+	return 2*u.war+u.lead
+
+func recommend(s,places):
+	var names=places.keys()
+	names.sort_custom(func(x,y):
+		var a=combat_score(s.heroes[x])
+		var b=combat_score(s.heroes[y])
+		return a>b or (a==b and x<y))
+	if names.size()<=3:return names
+	var adviser=names[0]
+	for n in names:
+		if s.heroes[n].wit>s.heroes[adviser].wit:adviser=n
+	if s.heroes[adviser].wit<70:return names.slice(0,3)
+	names.erase(adviser)
+	return names.slice(0,2)+[adviser]
+
+func choose(s,selected):
+	if not can_choose(s):return false
+	var e=s.event
+	var c=s.cities[e.p]
+	var eligible=choices(s,c)
+	if selected.size()!=mini(3,eligible.size()):return false
+	for n in selected:
+		if not eligible.has(n) or selected.count(n)!=1:return false
+	e.defense_order=selected.duplicate()
+	var post=defense(s,c)
+	var line=s.economy.line(s,post)
+	e.left=line.names
+	e.force_left=line.power*post.guard/maxf(1,line.men)
+	e.rank=s.growth.rank(s,e.left)
+	e.list_page=0
+	s.growth.forecast(e,line.plan)
+	return true
+
 func defense(s,c):
 	if not s.economy.modern or c.type!="city" or c.has("roster"):return c
 	var post=c.duplicate(true)
@@ -31,6 +84,13 @@ func defense(s,c):
 		for n in a.names:
 			if n not in post.pool:post.pool.append(n)
 			if a.men>0:candidates.append(n)
+	# A confirmed order lives only on this encounter, including its settlement.
+	var e=s.event
+	if e.get("kind")=="提示" and e.get("p")==c.p and e.get("protect",false) and e.has("defense_order"):
+		candidates=e.defense_order
+	elif c.side!=s.player:
+		var eligible=choices(s,c)
+		if eligible.size()>3:candidates=recommend(s,eligible)
 	post.roster=[]
 	for n in candidates+s.economy.defenders(s,c,governor):
 		if n==governor or n in post.roster or not s.heroes.has(n):continue

@@ -180,6 +180,7 @@ func offer(s,a,p):
 	var atk=s.growth.best(s,a.names)
 	var enemy=s.economy.army_force(s,a,null if ferry else c)*s.growth.factor(atk)
 	s.event={kind="提示",protect=true,id=a.id,f=a.id,p=p,left=d.names.duplicate(),right=a.names.duplicate(),title=a.names[0]+"军",own=count,other=a.men,force_left=d.power*count/maxf(1,d.men),force_right=enemy,enemy_plan=atk,rank=0}
+	if not ferry and c.has("roster"):s.event.rank=s.growth.rank(s,d.names)
 	s.growth.forecast(s.event,d.plan)
 	s.notify_attack(a.side,p,a.id)
 	return true

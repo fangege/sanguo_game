@@ -1,12 +1,94 @@
 extends RefCounted
 const Profile=preload("res://game/shared/profile.gd")
 
+const Tactics=preload("res://game/hex/stratagems.gd")
+const PAGE_SIZE=8
+var tactics=Tactics.new()
+
+func pick_action(s,key):
+	if not s.muster.can_choose(s):return
+	var e=s.event
+	var c=s.cities[e.p]
+	if not e.has("defense_picker"):
+		if key=="守城选将":
+			var slots=e.left.duplicate()
+			slots.erase(c.gov)
+			e.defense_picker={slots=slots,index=0,page=0,places=s.muster.choices(s,c)}
+		elif key=="推荐守将":s.muster.choose(s,s.muster.recommend(s,s.muster.choices(s,c)))
+		return
+	var d=e.defense_picker
+	match key:
+		"取消选将":e.erase("defense_picker")
+		"确认选将":
+			if s.muster.choose(s,d.slots):e.erase("defense_picker")
+		"推荐守将":
+			d.slots=s.muster.recommend(s,d.places)
+			d.index=0
+		"选将上一页":d.page=maxi(0,d.page-1)
+		"选将下一页":d.page=mini(maxi(0,ceili(d.places.size()/float(PAGE_SIZE))-1),d.page+1)
+		_:
+			if key.begins_with("守位/"):
+				var i=int(key.get_slice("/",1))
+				if i>=0 and i<d.slots.size():d.index=i
+			elif key.begins_with("替将/"):
+				var n=key.get_slice("/",1)
+				if n not in d.places or not d.slots:return
+				if n in d.slots:d.index=d.slots.find(n)
+				else:
+					d.slots[d.index]=n
+					d.index=(d.index+1)%d.slots.size()
+
+func pick_view(h,c,d):
+	h.window(c.title+"  ·  守城选将",112)
+	h.text(507,140,"先点上方要替换的武将，再点下方人选。仅本场生效。",17,h.mist)
+	h.button(1096,130,158,"推荐","推荐守将",h.jade,not d.places.is_empty(),42)
+	var gov=c.gov if h.s.economy.governed(h.s,c) else ""
+	for j in 4:
+		var x=179+j*273
+		var n=gov if j==0 else d.slots[j-1] if j<=d.slots.size() else ""
+		var chosen=j>0 and j-1==d.index and not n.is_empty()
+		var r=Rect2(x,201,259,90)
+		if j and n:h.buttons.append([r,"守位/"+str(j-1)])
+		h.box(x,201,259,90,h.jade if chosen else h.pale if n and j and r.has_point(h.g.mouse) else h.ink,h.gold if chosen else h.brass if not j else h.hair)
+		if not n:
+			h.center(x+129,233,"太守缺席" if not j else "无可用武将",17,h.dim)
+			continue
+		h.portrait(n,x+14,215,62)
+		h.text(x+91,215,n,21,h.gold if not j or chosen else h.white)
+		h.text(x+91,252,"太守 · 固定" if not j else "当前替换位" if chosen else d.places[n],15,h.mist)
+	var pool=d.places.keys()
+	var pages=maxi(1,ceili(pool.size()/float(PAGE_SIZE)))
+	h.text(181,304,"可选武将  %d"%pool.size(),17,h.gold)
+	h.text(852,304,"驻军、驻城队伍和援军的兵力保持不变",16,h.muted)
+	if not pool:h.center(720,459,"城内暂无其他可出战武将",20,h.mist)
+	for i in range(d.page*PAGE_SIZE,mini(pool.size(),(d.page+1)*PAGE_SIZE)):
+		var x=179+(i%2)*546
+		var y=338+int((i%PAGE_SIZE)/2)*69
+		var n=pool[i]
+		var u=h.s.heroes[n]
+		var picked=n in d.slots
+		var r=Rect2(x,y,532,64)
+		h.buttons.append([r,"替将/"+n])
+		h.draw_rect(r,h.pale if r.has_point(h.g.mouse) else Color("244e4e") if picked else Color("162e39"))
+		h.portrait(n,x+10,y+10,44)
+		h.text(x+68,y+6,n,18,h.gold if picked else h.white)
+		h.text(x+68,y+33,d.places[n],14,h.muted,122)
+		h.text(x+195,y+6,"武 %d     统 %d     智 %d"%[u.war,u.lead,u.wit],16,h.white)
+		var plans={title=n,plans=[]}
+		tactics.learn(plans,u.wit)
+		h.text(x+195,y+33," · ".join(plans.plans) if plans.plans else "体力 %d"%u.energy,15,h.amber if plans.plans else h.mist)
+		h.center(x+474,y+20,"已上阵" if picked else "换入",16,h.gold if picked else h.white)
+	h.officer_footer(pages,d.page,"选将")
+	h.button(179,638,170,"取消","取消选将",h.pale,true,40)
+	h.button(1064,638,192,"确认上阵","确认选将",h.jade,true,40)
+
 func meet(h):
 	var e=h.s.event
 	var result=e.kind=="战报"
 	var site=h.s.cities.get(e.p)
 	var loc=site.title if site else "野外 %d，%d"%[e.p%h.s.w,int(e.p/h.s.w)]
 	if e.p in h.s.state.fords:loc=h.s.state.fords[e.p].title
+	if e.has("defense_picker"):pick_view(h,site,e.defense_picker);return
 	if e.has("escape"):breakout(h,e.escape,loc);return
 	if e.kind=="宣战":h.g.dialogs.draw(h,e,loc);return
 	if result:
@@ -15,6 +97,9 @@ func meet(h):
 		if e.has("plan"):h.text(1000,140,h.s.growth.PLANS[e.plan]+" 对 "+h.s.growth.PLANS[e.enemy_plan],16,h.white)
 	else:
 		h.window(("守粮耗尽 · 野战" if e.get("starved",false) else "出城野战" if e.get("sortie",false) else "攻粮耗尽 · 攻城" if e.get("forced_assault",false) else "据点遇袭" if e.get("protect",false) else "两军相遇" if e.f>=0 else "兵临城下")+"    /    "+loc,112)
+		if h.s.muster.can_choose(h.s):
+			h.button(464,132,138,"守城选将","守城选将",h.jade,true,42)
+			h.button(611,132,98,"推荐","推荐守将",h.pale,true,42)
 		if e.has("plan"):
 			h.text(726,140,"我方 "+h.s.growth.PLANS[e.plan]+"   ·   敌方 "+h.s.growth.PLANS[e.enemy_plan],16,h.amber)
 			h.button(974,132,279,"战术  "+h.s.growth.RULE[e.plan]+"  ›","战术",h.jade,e.rank>0,42)
