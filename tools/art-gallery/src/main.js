@@ -128,6 +128,14 @@ createApp({render,setup(){
   else if(panes.length>1){disposePane(p);panes.splice(panes.indexOf(p),1);updateFocus(panes[0])}
   else{p.selected=-1;disposePane(p);updateFocus(p)}
  }
+ function closeAllTabs(){
+  if(busy.value||!allTabs.value.length)return
+  const keep=panes[0]
+  for(const p of panes)disposePane(p)
+  keep.tabs=[];keep.selected=-1;keep.err='';keep.mode=0
+  panes.splice(1);drag.value=null;updateFocus(keep)
+  msg.value='';log.value=false;showRefs.value=false;showArchived.value=false
+ }
  function splitActive(){
   if(busy.value||panes.length>1||ix.value<0)return
   const left=panes[0],i=left.selected
@@ -189,7 +197,7 @@ createApp({render,setup(){
  }
  function time(str){return new Date(str.includes('T')?str:str.replace(' ','T')+'Z').toLocaleString('zh-CN',{hour12:false})}
  return {...library,archived,showArchived,showRefs,refName,items,cur,ix,labels,status,refresh,warning,badge,ready,busy,msg,log,offline,pick,save,download,time,
- panes,activeId,activePane,allTabs,drag,updateFocus,selectTab,closeTab,splitActive,mergePanes,syncCamera,beginDrag,dropTab,loadPanel,change,invoke,
+ panes,activeId,activePane,allTabs,drag,updateFocus,selectTab,closeTab,closeAllTabs,splitActive,mergePanes,syncCamera,beginDrag,dropTab,loadPanel,change,invoke,
  full:()=>document.fullscreenElement?document.exitFullscreen():document.querySelector('main').requestFullscreen?.()}
 
 }}).mount('#app')
