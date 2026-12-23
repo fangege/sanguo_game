@@ -67,6 +67,7 @@ func apply(s,manual):
 			var displaced=b.pool.duplicate()
 			b.pool.clear()
 			s.state.conquests+=1
+			b.erase("steward")
 			b.side=s.player
 			s.casualties(displaced,true,true,e.opponent,s.player,e.p,e.fates)
 			b.gov=""
@@ -281,6 +282,7 @@ func occupy(s,a,c,garrison,fates,source):
 	var old=c.side
 	c.erase("focus")
 	c.erase("trained")
+	c.erase("steward")
 	c.side=a.side
 	c.pool=a.names.duplicate()
 	c.gov=c.pool[0]

@@ -1,4 +1,5 @@
 extends RefCounted
+const Works=preload("res://game/strategy/construction.gd")
 const K=["民兵","盾兵","枪兵","弓箭兵","轻骑兵","重骑兵","投石兵"]
 const ZERO=[0,0,0,0,0,0,0]
 var db=JSON.parse_string(FileAccess.get_file_as_string("res://data/legions.json"))
@@ -20,15 +21,16 @@ func portion(v,n):
 # Per-thousand shares. Resources set ceilings only, never the refill rate.
 const SHARE=[0,1,3,6,12,25]
 func limits(c):
-	return limits_at(c.id,c.pop)
+	return limits_at(c.id,c.pop,c)
 
-func limits_at(id,pop):
+func limits_at(id,pop,town=null):
 	var d=db.cities[id]
 	var ordinary=int(pop/50)
 	var iron=int(pop*SHARE[int(d.iron)]/1000)
 	var horse=int(pop*SHARE[int(d.horses)]/1000)
 	var wood=int(pop*SHARE[int(d.wood)]/1000)
-	return [ordinary,iron,ordinary,ordinary,horse,mini(horse,iron),wood]
+	var boost=Works.factor(town,"马厩",pop) if town!=null else 1.
+	return [ordinary,iron,ordinary,ordinary,roundi(horse*boost),roundi(mini(horse,iron)*boost),wood]
 const PACE=[60,60,60,60,100,90,40]
 func pace(mix):
 	var slow=101

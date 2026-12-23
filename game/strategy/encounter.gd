@@ -1,4 +1,5 @@
 extends RefCounted
+const Works=preload("res://game/strategy/construction.gd")
 # Owns the only pending settlement ticket. No references to campaign objects cross the boundary.
 const Protocol=preload("res://game/shared/contract.gd")
 const Auto=preload("res://game/battle/automatic.gd")
@@ -84,6 +85,9 @@ func build(s,trial=false):
 		spec.ground_seed=e.p
 		spec.waterway=e.p in s.state.fords
 	if siege:
+		if not trial:
+			spec.outpost_hp=spec.gate_hp*.45
+			spec.gate_hp*=Works.factor(s.cities[e.p],"城墙")
 		spec.city_level=3 if trial else s.cities[e.p].level
 		spec.city_kind="city" if trial else s.cities[e.p].type
 		if not trial and spec.city_kind=="city" and s.economy.modern:spec.governor=s.cities[e.p].gov

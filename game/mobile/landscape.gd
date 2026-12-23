@@ -138,6 +138,7 @@ func city(h):
 	var siege=s.war.current(s,c)
 	h.plate(80,58,1280,694)
 	h.text(139,116,c.title+"   ·   "+s.side_name(c.side)+"军",44,h.gold)
+	if own and c.type=="city":btn(h,815,92,250,"城市建设","城市建设","select")
 	btn(h,1090,92,217,"返回","关闭")
 	h.box(136,216,1167,184,Color("0c1c2499"))
 	var info=[["人口",c.pop],["城防",c.wall],["驻军",c.guard],["武将",c.pool.size()],["太守",c.gov if c.gov else "—"]]

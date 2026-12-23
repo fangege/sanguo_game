@@ -1,4 +1,5 @@
 extends RefCounted
+const Works=preload("res://game/strategy/construction.gd")
 const Terrain=preload("res://game/shared/terrain.gd")
 const STEP=18.0
 const DZ=15.588457
@@ -351,7 +352,7 @@ func disband_plan(c,a):
 	while kept<high:
 		var n=(kept+high+1)>>1
 		var population=c.pop+mini(a.men-n,space)
-		if c.guard+n<=corps.total(corps.limits_at(c.id,population)):
+		if c.guard+n<=corps.total(corps.limits_at(c.id,population,c)):
 			kept=n
 		else:
 			high=n-1
@@ -699,7 +700,7 @@ func daily():
 	for c in cities.values():
 		economy.appoint(self,c)
 		for n in c.pool:
-			if not heroes[n].injury:growth.award(self,n,8 if c.gov==n else 2)
+			if not heroes[n].injury:Works.teach(self,c,n,8 if c.gov==n else 2)
 	var books=economy.close_books(self)
 	var net_gold=0
 	var net_food=0
@@ -717,6 +718,7 @@ func daily():
 	recruits.refresh(self)
 	armory.daily(self)
 	alliance.daily(self)
+	Works.tick(self)
 	if economy.modern:
 		feed_armies()
 		war.tick(self)
@@ -724,6 +726,8 @@ func daily():
 	else:
 		regent.plan(self)
 		feed_armies()
+
+	if not state.ends:Works.automate(self,books)
 
 func grain_base(a):
 	if a.men==0:return 0
@@ -786,7 +790,9 @@ func feed_armies():
 		a.morale=clampi(a.morale+(-9 if hungry else 4 if a.camp and not economy.payroll(self,a.side).days else 0),10,100)
 		for n in a.names:
 			var u=heroes[n]
-			if not u.injury and not hungry:growth.award(self,n,5)
+			if not u.injury and not hungry:
+				if inside:Works.teach(self,cities[a.p],n,5)
+				else:growth.award(self,n,5)
 			if inside:recover_in_city(cities[a.p],u)
 func pay(c,g,f=0):
 	if c==null or g<0 or f<0:return false
@@ -1330,7 +1336,7 @@ func read_campaign(path):
 			if not s.heroes.has(n):return {}
 	for p in cities:
 		var c=s.cities.get(p)
-		if not c is Dictionary or c.get("side") not in starts or c.get("id")!=cities[p].id:return {}
+		if not c is Dictionary or c.get("side") not in starts or c.get("id")!=cities[p].id or not Works.valid(c):return {}
 	return s
 
 # Resolve all newly blocked positions before routing. A blocked enemy still on a

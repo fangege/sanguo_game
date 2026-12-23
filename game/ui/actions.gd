@@ -31,6 +31,10 @@ func decide_prisoner(g, key):
 				if not g.sim.prisoners():g.panel=""
 
 func action(g, key):
+	if g.panel=="城市建设" or key=="城市建设":
+		g.builder.action(g,key)
+		g.hud.queue_redraw()
+		return
 	if g.sim.event.has("defense_picker") or key in ["守城选将","推荐守将"]:
 		g.hud.popups.pick_action(g.sim,key)
 		g.hud.buttons.clear()

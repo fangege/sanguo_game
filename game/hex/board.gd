@@ -74,7 +74,7 @@ func _init(req):
 		for p in city_cells:land[p]="主城" if p==city else "城墙"
 		var flank=8 if size>=5 else 9
 		for p in [at(flank,3),at(flank,5),at(10,2),at(10,6)].slice(0,level-1):
-			forts[p]=roundi(req.gate_hp*.45)
+			forts[p]=roundi(req.get("outpost_hp",req.gate_hp*.45))
 			land[p]="碉堡"
 	for s in 2:
 		var left=s==phase

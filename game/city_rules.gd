@@ -1,4 +1,5 @@
 extends RefCounted
+const Works=preload("res://game/strategy/construction.gd")
 var sites=JSON.parse_string(FileAccess.get_file_as_string("res://data/cities.json"))
 var scale=JSON.parse_string(FileAccess.get_file_as_string("res://data/city_rules.json"))
 var rules=JSON.parse_string(FileAccess.get_file_as_string("res://data/rules.json"))
@@ -101,8 +102,8 @@ func raw_ledger(s,c):
 	var ratio=clampf(float(c.pop)/z.pop,0.,1.)
 	var factor=(lerpf(.7,1.,ratio/.68) if ratio<.68 else lerpf(1.,1.1,(ratio-.68)/.32))*(1.+bonus)
 	if modern and c.type=="city":factor=1.+bonus
-	var gross=roundi(z.coin*factor*s.armory.multiplier(book,"商书"))
-	var harvest=roundi(z.crop*factor*s.armory.multiplier(book,"农书"))
+	var gross=roundi(z.coin*factor*Works.factor(c,"集市")*s.armory.multiplier(book,"商书"))
+	var harvest=roundi(z.crop*factor*Works.factor(c,"水利")*s.armory.multiplier(book,"农书"))
 	var coin=roundi(gross*[1.,.7,.2][stage])
 	var crop=roundi(harvest*[1.,.6,.2][stage])
 	if modern and stage:
@@ -121,7 +122,7 @@ func raw_ledger(s,c):
 		if base and base.p==c.p:
 			field+=wage(a.men,a.get("mix",[]),rate(s,a))
 			salary+=a.names.size()*int(scale.salary)
-	return {z=z,book=book,birth_factor=s.armory.multiplier(book,"民书"),stage=stage,coin=coin,crop=crop,mouths=mouths,army=army+posted_food,posted_food=posted_food,pay=pay,salary=salary,field=field,gold=coin-pay-salary-field,food=0 if modern and stage else crop-mouths-army-posted_food,pol=pol,bonus=bonus}
+	return {z=z,book=book,birth_factor=Works.factor(c,"民居")*s.armory.multiplier(book,"民书"),stage=stage,coin=coin,crop=crop,mouths=mouths,army=army+posted_food,posted_food=posted_food,pay=pay,salary=salary,field=field,gold=coin-pay-salary-field,food=0 if modern and stage else crop-mouths-army-posted_food,pol=pol,bonus=bonus}
 # Per-turn gross city output. Each row sets the rate on the excess only.
 # Rates are in tenths of a percent, including fractional food rates.
 const GOLD_BANDS=[[0,0],[2000,100],[5000,200],[10000,350],[20000,500],[30000,650]]
@@ -164,6 +165,7 @@ func accounts(s,side=null,replacement=null):
 		l.crop_loss=0
 		l.storage=0
 		l.spoilage=0
+		l.capacity=Works.storage(c)
 		books[c.p]=l
 		if not territories.has(c.side):territories[c.side]=[]
 		territories[c.side].append(c.p)
@@ -179,7 +181,25 @@ func accounts(s,side=null,replacement=null):
 			var plots=territories[owner]
 			plots.sort()
 			trim_surplus(books,plots,funds.get(owner,0),"coin","gold","storage",15000,12)
-			trim_surplus(books,plots,grain.get(owner,0),"crop","food","spoilage",60000,24)
+	for owner in territories:
+		var plots=territories[owner]
+		var capacity=0
+		var harvest=0
+		var net=0
+		for p in plots:
+			capacity+=books[p].capacity
+			harvest+=books[p].crop
+			net+=books[p].food
+		# Cap only new surplus, never existing supplies or returning army stores.
+		var excess=net-maxi(0,capacity-grain.get(owner,0))
+		if excess<=0 or harvest<=0:continue
+		var carry=0
+		for p in plots:
+			var row=books[p]
+			carry+=excess*row.crop
+			row.spoilage=int(carry/harvest)
+			row.food-=row.spoilage
+			carry%=harvest
 	return books
 
 # Administrative losses only absorb new surplus. Never confiscate existing savings.
@@ -241,7 +261,7 @@ func enlist(c,l,stock,available,target,growth,reason):
 	var eligible=corps.ZERO.duplicate()
 	while lo<hi:
 		var n=(lo+hi+1)>>1
-		var limits_after=corps.limits_at(c.id,population-n)
+		var limits_after=corps.limits_at(c.id,population-n,c)
 		var room=corps.ZERO.duplicate()
 		for i in 7:
 			room[i]=mini(available[i],maxi(0,limits_after[i]-stock[i]))
@@ -263,10 +283,11 @@ func city_outlook(c,l,focus,reason,stock,caps):
 	if l.stage or l.get("shortage",false):growth=0
 	var trained=c.get("trained",corps.ZERO).duplicate()
 	var room=corps.ZERO.duplicate()
-	var target=roundi(c.pop*.0015*[0.,1.,2.][mode])
+	var drill=Works.factor(c,"校场")
+	var target=roundi(c.pop*.0015*[0.,1.,2.][mode]*drill)
 	for i in 7:
 		room[i]=maxi(0,caps[i]-stock[i])
-		var gain=roundi(caps[i]*.025*[.5,1.,1.5][mode])
+		var gain=roundi(caps[i]*.025*[.5,1.,1.5][mode]*drill)
 		if not reason:trained[i]=mini(room[i],trained[i]+gain)
 	var result=enlist(c,l,stock,trained,0 if reason else target,growth,reason)
 	result.rate=target
@@ -280,7 +301,7 @@ func outlook(s,c,l):
 		var fraction=float(c.pop)/l.z.pop
 		var boost=3. if fraction<.3 else 2. if fraction<.5 else 1.5 if fraction<.7 else 1. if fraction<.9 else .5
 		growth=mini(maxi(0,l.z.pop-c.pop),ceili(growth*boost))
-	var refill=roundi(c.pop*.0005*rate)
+	var refill=roundi(c.pop*.0005*rate*Works.factor(c,"校场"))
 	var additions=corps.ZERO.duplicate()
 	var caps=corps.limits(c)
 	var stock=corps.sync(c)

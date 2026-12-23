@@ -1,10 +1,11 @@
 extends RefCounted
+const Works=preload("res://game/strategy/construction.gd")
 
 # Retain artwork and siege tiers 4 and 5 for large cities and metropolises.
 const POP=[0,30000,60000,100000]
 func store_turns(c):
 	if c.type!="city" or not c.has("agri"):return 7+DAYS[tier(c)]
-	return 5+c.level-int(c.level>=4)+c.agri
+	return roundi((5+c.level-int(c.level>=4)+c.agri)*Works.factor(c,"粮仓"))
 const LABEL=["村寨","小城","郡城","大城","都市","港口","关隘"]
 const WALL=[40,60,75,90,100,50,100]
 const DEF=[15,25,35,45,50,15,60]
@@ -21,7 +22,7 @@ func update(c,_initial=false):
 
 func bonus(c):
 	var t=tier(c)
-	return DEF[t]*.01*c.wall/WALL[t]
+	return DEF[t]*.01*c.wall/WALL[t]*Works.factor(c,"城墙")
 
 func days(c,mix,men):
 	var pct=mix[6]*100/maxi(men,1)

@@ -24,6 +24,7 @@ const Turns=preload("res://game/turns.gd")
 var turns=Turns.new()
 var t=0.0
 var selected=[0]
+var builder=preload("res://game/ui/construction.gd").new()
 var diplomacy=preload("res://game/diplomacy.gd").new()
 var archives=preload("res://game/archives.gd").new()
 var panel="选国"

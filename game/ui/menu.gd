@@ -65,7 +65,10 @@ func flow(s):
 		for band in bands:
 			if taxable[j]>=band[0]:marginal=band[1]
 		fiscal.append("%s%d  贪污−%d（%.1f%%）  实收%d  · 城市合计%d，新增部分按%.1f%%起扣"%["产粮" if j else "税收",raw,losses[j],rate,receipts[j],taxable[j],marginal*.1])
-		if storage[j]:fiscal[j]+="\n库存较高，本轮盈余扣除保管损耗 %d"%storage[j]
+		if j==1:
+			fiscal[j]+="\n全国储粮 %d / %d"%[s.economy.grain[s.player],s.Works.capacity(s,s.player)]
+			if storage[j]:fiscal[j]+="  ·  仓满未入库 %d"%storage[j]
+		elif storage[j]:fiscal[j]+="\n库存较高，本轮盈余扣除保管损耗 %d"%storage[j]
 
 func top(h):
 	var s=h.s

@@ -194,7 +194,7 @@ func buildings(h):
 			for d in [Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN]:
 				h.draw_line(c+d*23.,c+d*32.,GOLD,3.,true)
 		if hp:
-			var fill=clampf(float(hp)/(board.spec.gate_hp*(1. if city else .45)),0.,1.)
+			var fill=clampf(float(hp)/(board.spec.gate_hp if city else board.spec.get("outpost_hp",board.spec.gate_hp*.45)),0.,1.)
 			h.draw_rect(Rect2(c.x-23,c.y-35,46,6),INK)
 			h.draw_rect(Rect2(c.x-22,c.y-34,44*fill,4),GOLD)
 			if fill>.6:continue

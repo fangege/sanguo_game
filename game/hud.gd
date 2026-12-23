@@ -705,7 +705,12 @@ func city():
 				if focus==label:draw_line(Vector2(x0+10,571),Vector2(x0+51,571),gold,2)
 				explain(Rect2(x0,532,61,38),tips[i])
 		elif focus:center(279,540,focus+"中",16,gold)
-		center(279,579,"驻城休整 · 体力 +12" if g.team_tab else g.chosen if g.chosen else "点选武将任命或设防",15,gold)
+		if own and c.type=="city":
+			var building=c.get("project",{})
+			var label="建设  ·  %d / %d"%[s.Works.occupied(c),s.Works.slots(c)]
+			if building:label="%s · %s"%[building.kind,"停工" if s.Works.paused(s,c) else "还需 %d 回合"%building.left]
+			button(184,576,190,label,"城市建设",jade,true,36)
+		else:center(279,579,"驻城休整 · 体力 +12" if g.team_tab else g.chosen if g.chosen else "点选武将任命或设防",15,gold)
 	var stock=s.corps.sync(c)
 	var caps=s.corps.limits(c)
 	for i in 7:
@@ -929,6 +934,10 @@ func draw_game():
 		return
 	if g.layout.mode:
 		g.layout.draw(self)
+		paint_hint()
+		return
+	if g.panel=="城市建设":
+		g.builder.draw(self)
 		paint_hint()
 		return
 	if g.panel=="出城粮草":
