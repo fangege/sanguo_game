@@ -12,19 +12,11 @@ func handle(g,key):
 	var sys=s.armory
 	var op=key.get_slice("/",0)
 	var value=key.get_slice("/",1)
-	if op in ["宝库","太守典籍"]:
-		if g.turns.active or g.rts or not sys.unlocked(s):return true
-		var selected=g.hero if g.panel=="成长" else ""
-		if op=="太守典籍":
-			if g.panel!="城池":return true
-			var c=s.cities.get(g.city_id)
-			if not c or c.type!="city" or c.side!=s.player or not s.economy.governed(s,c):return true
-			selected=c.gov
-			value="3"
-		elif g.panel not in ["","成长"]:return true
+	if op=="宝库":
+		if g.panel not in ["","成长"] or g.turns.active or g.rts or not sys.unlocked(s):return true
 		origin=g.panel
 		var names=sys.roster(s,s.player)
-		hero=selected if selected in names else names.front() if names else ""
+		hero=g.hero if origin and g.hero in names else names.front() if names else ""
 		people=maxi(0,names.find(hero))/8
 		tab=int(value) if value else -1
 		page=0
@@ -32,7 +24,7 @@ func handle(g,key):
 		g.panel="宝库"
 		return true
 	if g.panel!="宝库":return false
-	if key in ["关闭","取消操作","返回成长","返回城池"]:
+	if key in ["关闭","取消操作","返回成长"]:
 		g.panel=origin
 		return true
 	if not sys.unlocked(s) or g.turns.active or g.rts:return true
@@ -59,6 +51,11 @@ func handle(g,key):
 			notice="已为全势力补齐 %d 件普通、精良装备"%count if count else "没有适合空位的普通、精良装备"
 	return true
 
+func worn_detail(item,n,towns):
+	if item.key not in Gear.CIVIC:return Gear.detail(item)
+	var location=towns[n].title if n in towns else "未生效"
+	return location+" · "+Gear.CIVIC[item.key]+" +%d%%"%Gear.CIVIC_RATE[item.q]
+
 func life(item):
 	return "永久" if item.q==3 else "余%d战"%item.left
 
@@ -80,7 +77,7 @@ func draw(h):
 	page=clampi(page,0,pages-1)
 	h.window("势力宝库",112)
 	h.text(328,142,"城市献宝、战场缴获自动入库    ·    换装后原物归库",17,h.muted)
-	if origin:h.button(995,133,146,"返回"+origin)
+	if origin:h.button(995,133,146,"返回成长","返回成长")
 	h.title(181,205,"我方武将  %d"%names.size(),19)
 	for j in mini(8,names.size()-people*8):
 		var n=names[j+people*8]
@@ -99,9 +96,7 @@ func draw(h):
 			if item:
 				h.text(465,y+8,Gear.title(item),17,Color(Gear.COLORS[item.q]))
 				h.text(575,y+10,life(item),14,h.muted)
-				var label=Gear.detail(item)
-				if item.key in Gear.CIVIC:
-					label=label.replace("太守",towns[hero].title if hero in towns else "未任太守 · 无效")
+				var label=worn_detail(item,hero,towns)
 				h.text(420,y+46,label,15,h.white if hero in towns or item.key not in Gear.CIVIC else h.coral)
 				h.explain(Rect2(410,y,249,80),Gear.hint(item))
 				h.button(660,y+7,72,"卸下","卸下/"+str(k),h.pale,true,31)
@@ -115,8 +110,8 @@ func draw(h):
 		h.skin("quiet",770,y,486,55)
 		h.text(782,y+4,Gear.QUALITY[item.q]+"  "+Gear.title(item),17,Color(Gear.COLORS[item.q]))
 		h.text(1030,y+5,life(item),14,h.coral if item.left==1 else h.muted)
-		var desc=Gear.detail(item)
-		if item.key in Gear.CIVIC and hero not in towns:desc+="  ·  当前无效"
+		var desc=Gear.detail(item).replace("太守 · ","任太守时 ")
+		if item.key in Gear.CIVIC and hero not in towns:desc+="  ·  可先佩戴"
 		h.text(782,y+29,desc,15,h.white)
 		h.explain(Rect2(770,y,358,55),Gear.hint(item))
 		var full=hero in names and Gear.slot(item) in s.heroes[hero].loadout
