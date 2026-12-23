@@ -1,19 +1,22 @@
 {
   "name": "sanguo-art-gallery",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "private": true,
   "scripts": {
     "build": "node build.mjs && node build-static.mjs",
-    "test": "node worker-test.mjs && node static-worker-test.mjs && node test.cjs && node online-test.cjs && node expansion-test.cjs && node tabs-test.cjs && node theme-test.cjs"
+    "test": "node worker-test.mjs && node static-worker-test.mjs && node test.cjs && node online-test.cjs && node expansion-test.cjs && node tabs-test.cjs && node theme-test.cjs",
+    "test:palette": "node palette-test.mjs",
+    "test:palette:browser": "node palette-browser-test.cjs",
+    "test:palette:worker": "node palette-worker-test.mjs"
   },
   "dependencies": {
-    "vue": "3.5.48",
-    "three": "0.188.0"
+    "three": "0.188.0",
+    "vue": "3.5.48"
   },
   "devDependencies": {
     "@vue/compiler-dom": "3.5.48",
     "esbuild": "0.28.2",
-    "playwright": "1.62.1",
-    "miniflare": "4.20260730.0"
+    "miniflare": "4.20260730.0",
+    "playwright": "1.62.1"
   }
 }
