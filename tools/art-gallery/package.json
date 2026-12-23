@@ -1,13 +1,14 @@
 {
   "name": "sanguo-art-gallery",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "private": true,
   "scripts": {
     "build": "node build.mjs && node build-static.mjs",
     "test": "node worker-test.mjs && node static-worker-test.mjs && node test.cjs && node online-test.cjs && node expansion-test.cjs && node tabs-test.cjs && node theme-test.cjs",
     "test:palette": "node palette-test.mjs",
     "test:palette:browser": "node palette-browser-test.cjs",
-    "test:palette:worker": "node palette-worker-test.mjs"
+    "test:palette:worker": "node hero-cities-worker-test.mjs",
+    "test:hero-cities": "node hero-cities-worker-test.mjs && node palette-test.mjs && node hero-cities-browser-test.cjs"
   },
   "dependencies": {
     "three": "0.188.0",
