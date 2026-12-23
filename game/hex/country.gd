@@ -165,6 +165,39 @@ func fort(city):
 	q.hall(Vector3(0,2.34,-1.23),1.14,.91,1,true)
 	return q.mesh()
 
+# Match the stretched hex grid: adjoining districts omit their shared edges.
+# The western approach has one gate; the keep alone carries the command flag.
+func district(b,p):
+	var q=Town.new()
+	q.detail=false
+	var corners=[Vector3(4.15,0,-10./3.),Vector3(4.15,0,10./3.),Vector3(0,0,20./3.),
+		Vector3(-4.15,0,10./3.),Vector3(-4.15,0,-10./3.),Vector3(0,0,-20./3.)]
+	for i in 6:
+		var a=corners[i]
+		var z=corners[(i+1)%6]
+		q.quad(Vector3(0,.16,0),z+Vector3.UP*.16,(z+a)*.5+Vector3.UP*.16,a+Vector3.UP*.16,"bca27a")
+		if p+b.DIR[i] in b.city_cells:continue
+		var axis=a.direction_to(z)
+		q.frame=Transform3D(Basis(axis,Vector3.UP,axis.cross(Vector3.UP)),(a+z)*.5)
+		var gate=i==3 and p.y==b.city.y
+		q.wall(a.distance_to(z)*.5,1.95,gate)
+		q.frame=Transform3D.IDENTITY
+		if p+b.DIR[(i+5)%6] not in b.city_cells:
+			q.block(a+Vector3.UP*.93,Vector3(1.32,2.6,1.32),q.BASE,.86)
+			if i in [0,2,3,5]:q.hall(a+Vector3.UP*2.23,.56,.5,1)
+	if p==b.city:
+		q.block(Vector3(0,.54,-1.65),Vector3(4.86,.8,3.32),q.STONE,.9)
+		q.hall(Vector3(0,.94,-1.65),1.76,1.12,3,true)
+		q.block(Vector3(-.3,1.,2.55),Vector3(4.55,1.85,2.24),q.BASE,.96)
+		q.block(Vector3(-.3,1.88,2.55),Vector3(4.64,.15,2.32),q.STONE)
+	else:
+		for x in [-1.72,1.72]:
+			q.hall(Vector3(x,.16,-2.64),.86,.68,1+int(x>0 and p.y!=b.city.y))
+			q.hall(Vector3(x,.16,3.22),.64,.5,1)
+		q.block(Vector3(0,.76,.45),Vector3(4.6,1.22,2.88),q.BASE,.95)
+		q.block(Vector3(0,1.34,.45),Vector3(4.63,.16,2.92),q.STONE)
+	return q.mesh("masonry",preload("res://game/masonry.gdshader"))
+
 func debris():
 	var q=Form.new()
 	for i in 72:

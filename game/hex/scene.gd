@@ -123,7 +123,7 @@ func animate(saved):
 			cells=board.charge_path.duplicate()
 			duration=.78+.23*(cells.size()-1)
 			impact=.5
-		if walls.get(end,0)>0 and board.forts[end]==0:duration=1.35
+		if board.wall_hp(end,walls)>0 and board.wall_hp(end)==0:duration=1.35
 	return duration
 
 func active():
@@ -164,7 +164,7 @@ func position(u):
 		if action in ["斩将","冲击","长枪","盾击","短兵"]:
 			return stage.terrain.project(stage.bodies[actor][0].position)
 	if c==target and t>impact and action!="行军":
-		if u.k<8 and not walls.get(cell,0):return stage.terrain.project(stage.bodies[u.id][0].position)
+		if u.k<8 and not board.wall_hp(cell,walls):return stage.terrain.project(stage.bodies[u.id][0].position)
 	return c
 
 func sprite(h,k,s,f,c,scale_=1.,tint=Color.WHITE):
@@ -189,6 +189,10 @@ func buildings(h):
 		var c=point(p)
 		var hp=forts[p]
 
+		if city and board.city_cells.size()>1 and not hp:
+			h.draw_arc(c,27.,0.,TAU,48,GOLD,2.5,true)
+			for d in [Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN]:
+				h.draw_line(c+d*23.,c+d*32.,GOLD,3.,true)
 		if hp:
 			var fill=clampf(float(hp)/(board.spec.gate_hp*(1. if city else .45)),0.,1.)
 			h.draw_rect(Rect2(c.x-23,c.y-35,46,6),INK)
@@ -278,7 +282,7 @@ func tokens(h,selected):
 		var playing=active() and actor==u.id
 		var alive=not u.done or u.s!=board.phase
 
-		var town=(walls if delayed else board.forts).get(u.p,0)>0 and (not playing or action in board.arts.RANGE)
+		var town=board.wall_hp(u.p,walls if delayed else null)>0 and (not playing or action in board.arts.RANGE)
 		var stacked=u.k==7 and (town or board.occupant(u.p)!=-1)
 		if playing and action=="斩将" and charge_step()>.12:continue
 		if playing and action=="行军":
@@ -299,7 +303,7 @@ func tokens(h,selected):
 func physical_fx(h,t):
 	var contact=stage.terrain.project(stage.impact_point(self))
 	var dir=origin.direction_to(target)
-	var wall=walls.get(cell,0)>0
+	var wall=board.wall_hp(cell,walls)>0
 	var rock=action=="投石"
 	var charge=action in ["冲击","斩将"]
 	if action=="斩将":
@@ -336,7 +340,7 @@ func physical_fx(h,t):
 	if t<impact:return
 	var k=(t-impact)/(1.-impact)
 	var heavy=rock or charge or wall
-	var broken=wall and not board.forts[cell]
+	var broken=wall and not board.wall_hp(cell)
 	if heavy:
 		for i in (18 if broken else 10):
 			var angle=i*2.4
@@ -401,8 +405,8 @@ func effects(h):
 	physical_fx(h,t)
 	if t<impact:return
 	var k=(t-impact)/(1.-impact)
-	var wall=walls.get(cell,0)
-	var collapse=wall and board.forts[cell]==0
+	var wall=board.wall_hp(cell,walls)
+	var collapse=wall and board.wall_hp(cell)==0
 	for v in before.values():
 		if v.k!=7 or v.p!=cell or v.s==before[actor].s:continue
 		var lost_hp=v.hp-board.units.get(v.id,{}).get("hp",0)
@@ -431,8 +435,8 @@ func effects(h):
 			stage.style.plaque(h,Rect2(x-94,y,188,29),Color("541e20ed"),Color("efa681"),7.)
 			h.center(x,y+2,"反击  %s −%d"%[before[actor].title,loss]+(" 败退" if hp<=0 else ""),17,LIGHT)
 			h.draw_set_transform(stage.screen_center-stage.shift*stage.zoom,0.,Vector2.ONE*stage.zoom)
-	if wall and wall!=board.forts[cell]:
-		number(h,target,"城破" if collapse else "-"+str(wall-board.forts[cell]),k,GOLD)
+	if wall and wall!=board.wall_hp(cell):
+		number(h,target,"城破" if collapse else "-"+str(wall-board.wall_hp(cell)),k,GOLD)
 	for id in 14:
 		var lost=counts[id]-board.army.count[id]
 		if not lost:continue

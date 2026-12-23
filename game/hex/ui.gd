@@ -83,7 +83,7 @@ func morale_state():
 
 func on_map(p):
 	if AI_TAG.has_point(p) or MORALE[0].has_point(p) or MORALE[1].has_point(p):return false
-	return style.region.has_point(p) and not style.blocks(p) and not (trial and p.x<112 and p.y<451) and not confirm and b.winner<0
+	return style.region.has_point(p) and not style.blocks(p) and not (trial and p.x<112 and p.y<(490 if b.spec.siege else 451)) and not confirm and b.winner<0
 
 func select(id):
 	selected=id
@@ -129,6 +129,11 @@ func command(key):
 	if confirm:
 		if key=="确认撤退":b.lose(0,"主动撤退")
 		confirm=false
+		return
+	if trial and key=="换城重开" and b.spec.siege:
+		var sample=b.spec.duplicate(true)
+		sample.city_level={1:2,2:4,3:4,4:5,5:1}[sample.get("city_level",3)]
+		start(sample,pointer)
 		return
 	if trial and key in TRIALS:
 		start(samples[TRIALS.find(key)],pointer)
@@ -320,7 +325,10 @@ func display_state(u,hover,ok):
 		if shown==null:shown=b.units.get(b.occupant(hover,true))
 	if hover!=b.VOID:
 		label=b.land[hover]
-		if hover in b.forts:label+="  耐久 "+str(b.forts[hover])
+		if hover in b.city_cells and b.city_cells.size()>1:
+			if b.wall_hp(hover)>0:label+=" · %d格共用耐久 %d"%[b.city_cells.size(),b.wall_hp(hover)]
+			else:label="主城中心 · 近战占领" if hover==b.city else "破口 · 进占主城中心"
+		elif hover in b.forts:label+="  耐久 "+str(b.forts[hover])
 		var id=b.occupant(hover)
 		if id>=0:label+="  "+b.units[id].title
 		var row=b.preview(u,hover,area) if ok else []

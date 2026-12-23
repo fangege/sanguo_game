@@ -197,12 +197,16 @@ func setup(board,pack=null,roster=null):
 	terrain.build(self,b)
 	var banners=[terrain.flag(0),terrain.flag(1)]
 	var rubble=terrain.debris()
-	var city=terrain.fort(true) if b.spec.siege else null
+	var city=terrain.fort(true) if b.city_cells.size()==1 else null
 	var keep=terrain.fort(false) if b.spec.siege else null
-	for p in b.forts:
+	for p in b.structure_tiles():
 		var v=terrain.place(p)
 		var capital=p==b.city
-		var shell=terrain.add_mesh(city if capital else keep,v,.72 if capital else 1.,-.66)
+		var shell
+		if p in b.city_cells and b.city_cells.size()>1:
+			v.y=terrain.place(b.city).y
+			shell=terrain.add_mesh(terrain.district(b,p),v)
+		else:shell=terrain.add_mesh(city if capital else keep,v,.72 if capital else 1.,-.66)
 		var pole=terrain.add_mesh(banners[1-b.army.attacker],v+Vector3(2.16,2.,-.8))
 		var breach=terrain.add_mesh(rubble,v)
 		forts[p]=[shell,pole,breach]
@@ -275,12 +279,13 @@ func update_units(scene):
 	if terrain.river:terrain.river.set_shader_parameter("flow",scene.clock)
 	for p in forts:
 		var pieces=forts[p]
-		var fall=attack and scene.cell==p and scene.walls.get(p,0)>0 and not b.forts[p]
+		var fall=attack and b.wall_key(scene.cell)==b.wall_key(p) and b.wall_hp(p,scene.walls)>0 and not b.wall_hp(p)
 		var drop=smoothstep(scene.impact,.88,step) if fall else 0.
-		pieces[0].visible=hp[p]>0 or (fall and drop<.99)
-		pieces[0].position.y=terrain.place(p).y-7.*drop
-		pieces[1].visible=hp[p]>0
-		pieces[2].visible=not hp[p]
+		var standing=b.wall_hp(p,hp)>0
+		pieces[0].visible=standing or (fall and drop<.99)
+		pieces[0].position.y=terrain.place(b.wall_key(p)).y-7.*drop
+		pieces[1].visible=standing and (p==b.city or p not in b.city_cells)
+		pieces[2].visible=not standing
 	for id in bodies.size():
 		if not bodies[id]:continue
 		var nodes=bodies[id]
@@ -294,7 +299,7 @@ func update_units(scene):
 		var walking=(playing or accompanying or reverse) and scene.action=="行军"
 		var pos=terrain.place(u.p)
 		var charging=playing and scene.action=="斩将"
-		var garrison=hp.get(u.p,0)>0 and not walking and not charging
+		var garrison=b.wall_hp(u.p,hp)>0 and not walking and not charging
 		var facing=1. if u.s==b.army.attacker else -1.
 		var angle=1.11*facing
 		var hit=0.
@@ -355,7 +360,7 @@ func update_units(scene):
 		var size_factor=.74 if garrison else .61 if stacked else (1.22 if u.k==7 else 1.57 if u.k<4 else 1.46 if u.k==6 else 1.37)
 		if walking:
 			var depart=scene.cells[1 if reverse else 0]
-			var from_fort=hp.get(depart,0)>0
+			var from_fort=b.wall_hp(depart,hp)>0
 			var from_stack=u.k==7 and (from_fort or scene.before.get(u.id,{}).get("bound",-1)>=0)
 			var leave=1.-smoothstep(0.,.55,(scene.travel()*(scene.cells.size()-1)))
 			var settle=smoothstep(float(scene.cells.size())-1.65,float(scene.cells.size()-1),(scene.travel()*(scene.cells.size()-1)))
@@ -363,7 +368,7 @@ func update_units(scene):
 				pos+=(Vector3(-1.35,1.96,2.81) if depart==b.city else Vector3(0,1.42,.84))*leave
 			if from_stack and not accompanying:pos+=Vector3(1.38,0,-1.52)*leave
 			if from_fort or from_stack:size_factor=lerpf(size_factor,.74 if from_fort else .61,leave)
-			var to_fort=hp.get(u.p,0)>0
+			var to_fort=b.wall_hp(u.p,hp)>0
 			if to_fort:pos+=(Vector3(-1.35,1.96,2.81) if u.p==b.city else Vector3(0,1.42,.84))*settle
 			if u.k==7 and (to_fort or scene.joining or accompanying):
 				pos+=Vector3(1.38,0,-1.52)*settle
@@ -375,7 +380,7 @@ func update_units(scene):
 			angle=lerp_angle(angle,1.11*facing,settle)
 			walking=scene.travel()<1.
 		if charging:
-			var from_fort=hp.get(u.p,0)>0
+			var from_fort=b.wall_hp(u.p,hp)>0
 			if from_fort or u.bound>=0:
 				size_factor=lerpf(.74 if from_fort else .61,1.22,smoothstep(0.,.55,scene.charge_step()))
 			walking=step>.025 and step<.975
@@ -432,9 +437,9 @@ func update_units(scene):
 				var tip=arc_point(scene,i,q+.01)
 				var axis=Vector3.RIGHT if absf(node.position.direction_to(tip).y)>.98 else Vector3.UP
 				node.look_at(tip,axis,true)
-	if step>=scene.impact and scene.walls.get(scene.cell,0):
+	if step>=scene.impact and b.wall_hp(scene.cell,scene.walls):
 		var k=(step-scene.impact)/(1.-scene.impact)
-		var broken=not b.forts[scene.cell]
+		var broken=not b.wall_hp(scene.cell)
 		var count=22 if broken else 7 if scene.action=="投石" else 3
 		for j in count:
 			var node=debris[j]
@@ -447,7 +452,7 @@ func charge_point(scene,i):
 	var p=scene.cells[i]
 	var pos=terrain.place(p)
 	if i==0:
-		var fort=scene.walls.get(p,0)>0
+		var fort=b.wall_hp(p,scene.walls)>0
 		if fort:pos+=Vector3(-1.35,1.96,2.81) if p==b.city else Vector3(0,1.42,.84)
 		if fort or scene.before[scene.actor].bound>=0:pos+=Vector3(1.38,0,-1.52)
 	if i==scene.cells.size()-1:
@@ -464,7 +469,7 @@ func impact_point(scene):
 		return dst+(Vector3(1.38,1.4,-1.52) if b.occupant(scene.cell)>=0 else Vector3.UP*2.6)
 	var dir=terrain.place(scene.before[scene.actor].p)-dst
 	dir.y=0.
-	var wall=scene.walls.get(scene.cell,0)>0
+	var wall=b.wall_hp(scene.cell,scene.walls)>0
 	return dst+dir.normalized()*(2.5 if wall else 1.86 if scene.action in ["短兵","冲击","长枪","盾击"] else 0.)+Vector3.UP*(2. if wall else 1.38)
 
 func flight(scene,i):

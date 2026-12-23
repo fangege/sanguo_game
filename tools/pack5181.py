@@ -1,0 +1,54 @@
+"""Rebuild M5.18.1 with the validated Windows runtime and original imported art.
+python tools/pack5181.py SanGuo-M5.5.10.exe fresh.pck release.pck
+python tools/embed5610.py SanGuo-M5.5.10.exe release.pck SanGuo-M5.18.1.exe
+"""
+from hashlib import md5, sha256
+from pathlib import Path
+import struct
+import sys
+from repack5911 import entries
+
+
+def pack(source, exported, destination):
+    runner = source.read_bytes()
+    assert sha256(runner).hexdigest() == "ba453db71e73ece1320005d95a66ff937b312fd51bb6ac0b29d680443e19d6e2"
+    size, magic = struct.unpack_from("<Q4s", runner, len(runner) - 12)
+    previous = runner[-12-size:-12]
+    fresh = exported.read_bytes()
+    assert magic == b"GDPC" and previous[:32] == fresh[:32]
+    old, files = entries(previous), entries(fresh)
+    assert b"M5.18.1" in files["project.binary"]
+    for key in ("board", "brain", "scene", "stage", "country", "ui", "themes/jade"):
+        assert f"game/hex/{key}.gdc" in files
+    for key in ("game/hex/scroll", "game/hex/pasture", "game/hex/brocade",
+                "data/menu_realm", "data/menu_scroll_cards", "data/menu_era",
+                "data/menu_lords", "data/menu_court"):
+        assert files[key + ".bin"]
+    # Keep the asset set intact, including two unreferenced legacy shaders.
+    # Every script, scene, strategy table and project setting must come from the new export.
+    for key in old.keys() - files.keys():
+        assert key.startswith(("art/", ".godot/imported/")) or key in {
+            "game/hex/soil.gdshader", "game/hex/stream.gdshader"}, key
+        files[key] = old[key]
+    for key in old:
+        if key.startswith(("art/", ".godot/imported/")):
+            assert old[key] == files[key]
+    offset, = struct.unpack_from("<Q", fresh, 24)
+    result = bytearray(fresh[:offset])
+    table = bytearray(struct.pack("<I", len(files)))
+    for key, data in sorted(files.items()):
+        name = key.encode()
+        name += bytes(-len(name) % 4)
+        table += struct.pack("<I", len(name)) + name
+        table += struct.pack("<QQ16sI", len(result)-offset, len(data), md5(data).digest(), 0)
+        result += data
+        result += bytes(-len(result) % 16)
+    struct.pack_into("<Q", result, 32, len(result))
+    result += table
+    assert entries(bytes(result)) == files
+    destination.write_bytes(result)
+    print("PASS", len(files), "entries", sha256(result).hexdigest())
+
+
+if __name__ == "__main__":
+    pack(*map(Path, sys.argv[1:]))

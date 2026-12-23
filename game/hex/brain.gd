@@ -44,7 +44,7 @@ func attacks(b,tier):
 	var targets={}
 	for v in b.units.values():
 		if v.s!=b.phase and v.k<8:targets[v.p]=true
-	for p in b.forts:
+	for p in b.structure_tiles():
 		if b.protected_site(p,b.phase):targets[p]=true
 	for u in b.units.values():
 		if not b.active(u):continue
@@ -78,7 +78,7 @@ func attacks(b,tier):
 					if r:row=[skill,r.value*(1.-r.odds*.005),0]
 				else:row=b.preview(u,p,zone)
 				if not row:continue
-				if u.k==6 and goal!=b.VOID and b.forts[goal]>0 and row[0]!="破墙" and b.dist(u.p,goal)>3:continue
+				if u.k==6 and goal!=b.VOID and b.forts[goal]>0 and row[0]!="破墙" and b.objective_distance(u.p,goal)>3:continue
 				var score=float(row[1])
 				if row[0]=="斩将" and row[2]>=u.hp:continue
 				if skill in b.arts.RANGE:
@@ -98,7 +98,7 @@ func attacks(b,tier):
 						var id=b.occupant(p)
 						if row[1]>=b.army.count[id]:score+=200
 						elif row[1]+follow(b,u,p)>=b.army.count[id]:score+=70
-					if p==goal:score+=900
+					if p==goal or (row[0]=="破墙" and b.wall_key(p)==goal):score+=900
 				if score>0:options.append({id=u.id,p=p,skill=skill,score=score})
 		u.skill=original
 	return options
@@ -225,7 +225,7 @@ func advance(b,u,tier):
 					ready=true
 					break
 			if ally.k in [0,1,2,4,5,6]:
-				for p in b.forts:
+				for p in b.structure_tiles():
 					if b.protected_site(p,ally.s) and b.dist(ally.p,p)<=b.radius(ally):ready=true
 			if not ready:continue
 			if ally.p==u.p:weight*=1.25
@@ -238,7 +238,7 @@ func advance(b,u,tier):
 		b.hold(u,true)
 		return
 	var home=b.city!=b.VOID and b.phase!=b.army.attacker
-	if home and b.forts.get(u.p,0)>0:
+	if home and b.wall_hp(u.p)>0:
 		b.hold(u,true)
 		return
 	var chase=goal==b.VOID or u.k in [3,7] and b.forts.get(goal,0)>0
@@ -254,17 +254,17 @@ func advance(b,u,tier):
 		return
 	# Keep the approach clear for infantry when only a fortified garrison remains.
 	var yield_front=not home and b.city!=b.VOID and b.forts[b.city]>0 and u.k==3 and nearest==99
-	if yield_front and b.dist(u.p,b.city)>1:
+	if yield_front and b.objective_distance(u.p,b.city)>1:
 		b.hold(u,true)
 		return
 	var area=b.reach(u)
 	var options=[]
 	for p in area:
 		if home and b.dist(p,b.city)>4:continue
-		var score=b.dist(p,goal)*10.+area[p]*.3
-		if yield_front and b.dist(p,b.city)<=1:score+=100
+		var score=b.objective_distance(p,goal)*10.+area[p]*.3
+		if yield_front and b.objective_distance(p,b.city)<=1:score+=100
 		if b.land[p]=="浅河":score+=2
 		if p==b.city and not home:score-=500
-		if tier>0 and u.k<6 and p!=u.p and b.dist(p,goal)<=b.radius(u):score-=3.
+		if tier>0 and u.k<6 and p!=u.p and b.objective_distance(p,goal)<=b.radius(u):score-=3.
 		options.append({id=u.id,p=p,move=true,skill="",score=-score*12.})
 	if not options or not b.move(u,choose(b,options,tier).p):b.hold(u,true)

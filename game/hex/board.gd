@@ -10,6 +10,8 @@ var army
 var land={}
 var forts={}
 var city=VOID
+# One entry per HP pool in forts. The outer wards resolve to the same keep.
+var city_cells=[]
 var units={}
 var phase
 var limit=40
@@ -66,9 +68,14 @@ func _init(req):
 			"port":level=1
 			"gate":level=3
 		limit=16+4*level
-		for p in [city,at(9,3),at(9,5),at(10,2),at(10,6)].slice(0,level):
-			forts[p]=roundi(req.gate_hp*(1. if p==city else .45))
-			land[p]="主城" if p==city else "碉堡"
+		var size=[1,3,3,5,7][level-1] if req.get("city_kind","city")=="city" else 1
+		city_cells=[city,at(9,4),at(11,4),at(9,3),at(9,5),at(10,3),at(10,5)].slice(0,size)
+		forts[city]=roundi(req.gate_hp)
+		for p in city_cells:land[p]="主城" if p==city else "城墙"
+		var flank=8 if size>=5 else 9
+		for p in [at(flank,3),at(flank,5),at(10,2),at(10,6)].slice(0,level-1):
+			forts[p]=roundi(req.gate_hp*.45)
+			land[p]="碉堡"
 	for s in 2:
 		var left=s==phase
 		for k in 7:
@@ -239,8 +246,23 @@ func hostile(p,s):
 		if u.p==p and u.s!=s and u.k<8:return true
 	return false
 
+func wall_key(p):
+	return city if p in city_cells else p
+
+func wall_hp(p,snapshot=null):
+	return (forts if snapshot==null else snapshot).get(wall_key(p),0)
+
+func structure_tiles():
+	return forts.keys()+city_cells.slice(1)
+
+func objective_distance(p,goal):
+	var steps=dist(p,goal)
+	if goal==city and forts.get(city,0)>0:
+		for q in city_cells:steps=mini(steps,dist(p,q))
+	return steps
+
 func protected_site(p,s):
-	return s==army.attacker and forts.get(p,0)>0
+	return s==army.attacker and wall_hp(p)>0
 
 func mounted(u):
 	return u.k in [4,5,7]
@@ -264,7 +286,7 @@ func reach(u):
 	return movement(u,prev)
 
 func stronghold(p):
-	return p==city or p in forts or land.get(p,"") in ["主城","城市","军营","碉堡"]
+	return p in city_cells or p in forts or land.get(p,"") in ["主城","城市","军营","碉堡"]
 
 # Normal movement and a sortie share terrain prices, interception and stops.
 # An enemy officer is a terminal destination only, never a stepping stone.
@@ -373,7 +395,7 @@ func weapon(u,p):
 	return ["短兵","盾击","长枪","射箭","冲击","冲击","投石","","射箭"][u.k]
 
 func clear_shot(a,p):
-	if land[a] in ["丘陵","山地","碉堡","主城"]:return true
+	if land[a] in ["丘陵","山地","碉堡","主城","城墙"]:return true
 	for v in DIR:
 		var m=a+v
 		if dist(m,p)==1 and land.get(m,"山峰") not in ["山峰","树林","丘陵","山地"]:return true
@@ -547,7 +569,7 @@ func preview(u,p,area=null):
 		"破墙":
 			var men=army.count[u.id] if u.k==6 else mini(3000,army.count[u.id])
 			var rate=[.15,.15,.2,0.,0.,0.,3.8][0 if u.k in [4,5] else u.k]
-			hit=mini(forts[p],ceili(men*rate*(1.+command_bonus(u)*.01)*(1.+morale(u.s).x*.01)))
+			hit=mini(wall_hp(p),ceili(men*rate*(1.+command_bonus(u)*.01)*(1.+morale(u.s).x*.01)))
 		"攻击":
 			var v=units[id]
 			hit=damage(u,v)
@@ -583,11 +605,13 @@ func attack(u,p):
 	note=u.title+" · "+(weapon(u,p) if u.k==7 else row[0])+" %d  反击 %d"%[row[1],row[2]]
 	match row[0]:
 		"破墙":
-			forts[p]-=row[1]
-			if not forts[p]:
+			var key=wall_key(p)
+			forts[key]-=row[1]
+			if key==city:army.wall=forts[key]
+			if not forts[key]:
 				note=land[p]+"已破"
-				if p==city:
-					army.wall=0
+				if key==city:
+					if city_cells.size()>1:note="城墙已破 · 占领主城中心"
 					units[14].done=true
 		"斩将","射将","伤将":
 			var hero=units[occupant(p,true)]
