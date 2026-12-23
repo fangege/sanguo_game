@@ -1,0 +1,8 @@
+node_modules/
+assets/
+out/
+src/template.js
+*.blend*
+*.glb
+.dev.vars
+.env*
