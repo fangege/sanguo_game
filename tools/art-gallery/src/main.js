@@ -22,7 +22,7 @@ async function readResponse(r){
 createApp({render,setup(){
  const initial=Math.max(0,findId(items,location.hash.slice(1)))
  let sequence=1
- function makePane(id,tab=-1){return {id,tabs:tab<0?[]:[tab],selected:tab,ready:false,err:'',mode:0,cam:{angle:0,zoom:100,spin:false,wire:false},request:0}}
+ function makePane(id,tab=-1){return {id,tabs:tab<0?[]:[tab],selected:tab,ready:false,err:'',mode:0,cam:{angle:0,zoom:100,spin:false,wire:false},request:0,colors:{},paletteRows:[],paletteOpen:false,paletteTarget:'',schemeName:'',schemeChoice:''}}
  const workspaceKey='sanguo.gallery.workspace.v1'
  const panes=reactive([makePane('panel-1',initial)]),activeId=ref('panel-1')
  try{
@@ -34,18 +34,19 @@ createApp({render,setup(){
     p.tabs=[...new Set(g.tabs.map(id=>findId(items,id)).filter(i=>i>=0))]
     const selected=findId(items,g.selected||'')
     p.selected=p.tabs.includes(selected)?selected:p.tabs[0]??-1
+    if(g.colors&&typeof g.colors==='object')for(const i of p.tabs){const id=items[i].id;const v=g.colors[id];if(v&&typeof v==='object')p.colors[id]=Object.fromEntries(Object.entries(v).filter(([k,c])=>k.length<100&&typeof c==='string'&&/^#[a-f0-9]{6}$/i.test(c)).slice(0,512))}
     return p
    })
    if(groups.every(g=>g.tabs.length)||groups.length===1){
     panes.splice(0,1,...groups);sequence=groups.length
     const requested=findId(items,location.hash.slice(1))
     let focus=panes[Math.max(0,Math.min(panes.length-1,Number(saved.active)||0))]
-    if(requested>=0){focus=panes.find(p=>p.tabs.includes(requested))||focus;if(!focus.tabs.includes(requested))focus.tabs.push(requested);focus.selected=requested}
+    if(requested>=0){focus=focus.tabs.includes(requested)?focus:panes.find(p=>p.tabs.includes(requested))||focus;if(!focus.tabs.includes(requested))focus.tabs.push(requested);focus.selected=requested}
     activeId.value=focus.id
    }
   }
  }catch{}
- watch(()=>({active:panes.findIndex(p=>p.id===activeId.value),groups:panes.map(p=>({tabs:p.tabs.map(i=>items[i].id),selected:items[p.selected]?.id||''}))}),data=>{
+ watch(()=>({active:panes.findIndex(p=>p.id===activeId.value),groups:panes.map(p=>({tabs:p.tabs.map(i=>items[i].id),selected:items[p.selected]?.id||'',colors:p.colors}))}),data=>{
   try{sessionStorage.setItem(workspaceKey,JSON.stringify(data))}catch{}
  },{deep:true,flush:'post'})
 
@@ -95,7 +96,7 @@ createApp({render,setup(){
  }
  async function loadPanel(p){
   const request=++p.request,index=p.selected
-  p.ready=false;p.err=''
+  p.ready=false;p.err='';p.paletteRows=[]
   if(index<0){disposePane(p);return}
   await nextTick()
   if(p.request!==request||!panes.includes(p))return
@@ -104,7 +105,7 @@ createApp({render,setup(){
    if(!v){const el=document.getElementById('view-'+p.id);if(!el)return;v=viewer(el,p.cam);views.set(p.id,v);v.init()}
    v.reset();p.mode=0
    const shown=await v.show(items[index])
-   if(shown&&request===p.request){const state=cache(p).get(index);if(state){v.restore(state.view);p.mode=state.mode}p.ready=true}
+   if(shown&&request===p.request){const state=cache(p).get(index);if(state){v.restore(state.view);p.mode=state.mode}p.paletteRows=v.paletteRows();p.paletteTarget=p.paletteRows.find(x=>x.id==='roof')?.id||p.paletteRows[0]?.id||'';p.schemeChoice='';p.schemeName='';v.applyPalette(p.colors[items[index].id]||{});p.ready=true}
   }catch(e){if(request===p.request)p.err='模型加载失败 · '+e.message}
  }
  function badge(it){return status.value==='ok'?labels[it.state]:status.value==='error'?'未同步':'读取中'}
@@ -122,7 +123,7 @@ createApp({render,setup(){
   if(busy.value)return
   let at=p.tabs.indexOf(i);if(at<0)return
   const current=p.selected===i;if(current)stash(p)
-  p.tabs.splice(at,1);cache(p).delete(i)
+  p.tabs.splice(at,1);cache(p).delete(i);delete p.colors[items[i].id]
   if(!current)return
   if(p.tabs.length){p.selected=p.tabs[Math.min(at,p.tabs.length-1)];loadPanel(p);updateFocus(p);msg.value='';log.value=false;showRefs.value=false;showArchived.value=false}
   else if(panes.length>1){disposePane(p);panes.splice(panes.indexOf(p),1);updateFocus(panes[0])}
@@ -132,7 +133,7 @@ createApp({render,setup(){
   if(busy.value||!allTabs.value.length)return
   const keep=panes[0]
   for(const p of panes)disposePane(p)
-  keep.tabs=[];keep.selected=-1;keep.err='';keep.mode=0
+  keep.tabs=[];keep.colors={};keep.paletteRows=[];keep.selected=-1;keep.err='';keep.mode=0
   panes.splice(1);drag.value=null;updateFocus(keep)
   msg.value='';log.value=false;showRefs.value=false;showArchived.value=false
  }
@@ -141,14 +142,15 @@ createApp({render,setup(){
   const left=panes[0],i=left.selected
   stash(left);const state=cache(left).get(i)
   panes.push(makePane('panel-'+(++sequence),i));const right=panes[1]
-  if(state)cache(right).set(i,state)
-  if(left.tabs.length>1){const at=left.tabs.indexOf(i);left.tabs.splice(at,1);left.selected=left.tabs[Math.max(0,at-1)];loadPanel(left)}
+  if(state)cache(right).set(i,state);right.colors[items[i].id]={...(left.colors[items[i].id]||{})}
+  if(left.tabs.length>1){const at=left.tabs.indexOf(i);left.tabs.splice(at,1);delete left.colors[items[i].id];left.selected=left.tabs[Math.max(0,at-1)];loadPanel(left)}
   updateFocus(right);loadPanel(right)
  }
  function mergePanes(){
   if(busy.value||panes.length!==2)return
   const keep=activePane.value,other=panes.find(p=>p!==keep)
-  stash(other);for(const i of other.tabs){if(!keep.tabs.includes(i))keep.tabs.push(i);if(!cache(keep).has(i)&&cache(other).has(i))cache(keep).set(i,cache(other).get(i))}
+  if(other.tabs.some(i=>keep.tabs.includes(i)&&JSON.stringify(keep.colors[items[i].id]||{})!==JSON.stringify(other.colors[items[i].id]||{}))&&!confirm('合并将保留活动侧配色；另一侧不同配色请先保存为方案。确定合并？'))return
+  stash(other);for(const i of other.tabs){if(!keep.tabs.includes(i)){keep.tabs.push(i);keep.colors[items[i].id]={...(other.colors[items[i].id]||{})}};if(!cache(keep).has(i)&&cache(other).has(i))cache(keep).set(i,cache(other).get(i))}
   disposePane(other);panes.splice(panes.indexOf(other),1);updateFocus(keep)
  }
  function syncCamera(){
@@ -161,8 +163,45 @@ createApp({render,setup(){
   if(!d||busy.value)return
   const source=panes.find(x=>x.id===d.pane);if(!source)return
   if(source===p){const from=p.tabs.indexOf(d.index),to=p.tabs.indexOf(i);if(from<0||from===to)return;p.tabs.splice(from,1);p.tabs.splice(to<0?p.tabs.length:to,0,d.index);return}
-  stash(source);const state=cache(source).get(d.index);if(state)cache(p).set(d.index,state)
-  selectTab(p,d.index);closeTab(source,d.index);updateFocus(p)
+  if(p.tabs.includes(d.index)&&!confirm('目标标签已有同款模型，是否以拖入侧配色覆盖？'))return
+  stash(source);const state=cache(source).get(d.index);if(state)cache(p).set(d.index,state);p.colors[items[d.index].id]={...(source.colors[items[d.index].id]||{})}
+  selectTab(p,d.index);if(p.selected===d.index&&p.ready)views.get(p.id)?.applyPalette(p.colors[items[d.index].id]);closeTab(source,d.index);updateFocus(p)
+ }
+ const presets=[['蓝','#2854c3'],['红','#ab3736'],['绿','#48834d'],['金','#c99b42'],['紫','#8056a5'],['黑','#343a44']]
+ const schemeKey='sanguo.gallery.color-schemes.v1'
+ const schemes=ref({})
+ const schemeNotice=ref('')
+ try{const data=JSON.parse(localStorage.getItem(schemeKey)||'{}');if(data&&typeof data==='object')schemes.value=data}catch{}
+ function paletteColors(p){return p.colors[items[p.selected]?.id]||{}}
+ function setColor(p,id,color){if(!p.ready||!p.paletteRows.some(x=>x.id===id)||!/^#[0-9a-f]{6}$/i.test(color))return
+  const next={...paletteColors(p)},row=p.paletteRows.find(x=>x.id===id)
+  if(color.toLowerCase()===row.original.toLowerCase())delete next[id];else next[id]=color.toLowerCase()
+  p.colors[items[p.selected].id]=views.get(p.id).applyPalette(next);p.schemeChoice=''
+ }
+ function resetColors(p){if(!p.ready)return;p.colors[items[p.selected].id]=views.get(p.id).applyPalette({});p.schemeChoice=''}
+ function preset(p,color){if(!p.ready)return;const keys=p.paletteTarget==='roof'?['roof','flag'].filter(k=>p.paletteRows.some(r=>r.id===k)):[p.paletteTarget];for(const k of keys)setColor(p,k,color)}
+ function compareColors(p){
+  if(busy.value||!p.ready)return
+  const index=p.selected,id=items[index].id;stash(p);const state=cache(p).get(index)
+  let target=panes.find(x=>x!==p)
+  if(!target){target=makePane('panel-'+(++sequence),index);panes.push(target);target=panes[panes.length-1]}
+  else if(target.tabs.includes(index)&&JSON.stringify(target.colors[id]||{})!==JSON.stringify(p.colors[id]||{})&&!confirm('另一侧已有此模型的不同配色。是否以当前配色覆盖？'))return
+  if(state)cache(target).set(index,state)
+  target.colors[id]={...paletteColors(p)};target.paletteOpen=true;p.paletteOpen=true
+  selectTab(target,index);if(target.ready)views.get(target.id)?.applyPalette(target.colors[id]);else if(!target.request)loadPanel(target)
+  updateFocus(target)
+ }
+ function schemeNames(p){return Object.keys(schemes.value[items[p.selected]?.id]||{}).sort()}
+ function saveScheme(p){const name=p.schemeName.trim();if(!name||name.length>40||['__proto__','constructor','prototype'].includes(name)||!p.ready)return
+  const id=items[p.selected].id,old=schemes.value[id]||{}
+  if(Object.hasOwn(old,name)&&!confirm('覆盖同名配色方案？'))return
+  const next={...schemes.value,[id]:{...old,[name]:{...paletteColors(p)}}}
+  try{localStorage.setItem(schemeKey,JSON.stringify(next));schemes.value=next;p.schemeChoice=name;schemeNotice.value='已保存至本浏览器'}catch{schemeNotice.value='保存失败：本地存储不可用'}
+ }
+ function loadScheme(p){const value=schemes.value[items[p.selected]?.id]?.[p.schemeChoice];if(!value||!p.ready)return;p.colors[items[p.selected].id]=views.get(p.id).applyPalette(value)}
+ function deleteScheme(p){const id=items[p.selected]?.id,name=p.schemeChoice;if(!name||!Object.hasOwn(schemes.value[id]||{},name)||!confirm('删除配色方案「'+name+'」？'))return
+  const list={...schemes.value[id]};delete list[name];const next={...schemes.value,[id]:list}
+  try{localStorage.setItem(schemeKey,JSON.stringify(next));schemes.value=next;p.schemeChoice='';schemeNotice.value='已删除本地方案'}catch{schemeNotice.value='删除失败：本地存储不可用'}
  }
  function change(p,i){if(!p.ready)return;p.mode=i;views.get(p.id)?.mode(i)}
  function invoke(p,method,...args){if(p.ready)return views.get(p.id)?.[method](...args)}
@@ -197,7 +236,8 @@ createApp({render,setup(){
  }
  function time(str){return new Date(str.includes('T')?str:str.replace(' ','T')+'Z').toLocaleString('zh-CN',{hour12:false})}
  return {...library,archived,showArchived,showRefs,refName,items,cur,ix,labels,status,refresh,warning,badge,ready,busy,msg,log,offline,pick,save,download,time,
- panes,activeId,activePane,allTabs,drag,updateFocus,selectTab,closeTab,closeAllTabs,splitActive,mergePanes,syncCamera,beginDrag,dropTab,loadPanel,change,invoke,
+ panes,activeId,activePane,allTabs,drag,updateFocus,selectTab,closeTab,closeAllTabs,splitActive,mergePanes,syncCamera,beginDrag,dropTab,loadPanel,change,invoke,presets,paletteColors,setColor,resetColors,preset,compareColors,schemeNames,saveScheme,loadScheme,deleteScheme,schemeNotice,
  full:()=>document.fullscreenElement?document.exitFullscreen():document.querySelector('main').requestFullscreen?.()}
 
 }}).mount('#app')
+
