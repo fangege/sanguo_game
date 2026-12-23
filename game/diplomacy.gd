@@ -117,7 +117,7 @@ func draw(h):
 	h.text(578,466,("愿意签约" if result.accept else "不愿签约")+"  ·  "+result.reason,18,h.gold)
 	var terms="无偿" if not mode else ("支付 " if mode>0 else "索要 ")+str(amount)+" 金"
 	h.button(578,526,646,"提出议和    ·    "+terms,"提出议和",h.jade,not result.block)
-	h.text(578,603,notice if notice else "签约后立即结算，撤销冲突军令。被拒不扣钱。",18,h.gold if notice else h.muted)
+	h.text(578,603,notice if notice else "直接交战持续至议和。签约后撤销冲突军令，停战 10 回合。",18,h.gold if notice else h.muted)
 
 func risk_text(s,y):
 	var names=s.alliance.risks(s,s.player,y)

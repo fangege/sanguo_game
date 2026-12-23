@@ -136,7 +136,8 @@ func check(g):
 	s.peace.record(s,"wei","shu",{win=true,kill=300,lost=100})
 	s.state.day+=5
 	s.peace.expire(s)
-	assert(not s.peace.fighting(s,"wei","shu"))
+	assert(s.peace.fighting(s,"wei","shu") and not s.new_conflict("shu"))
+	assert(s.peace.restriction(s,"shu",-100) and not s.at_peace("wei","shu"))
 	g.begin("wei")
 	print("PASS fronts 29 neutral starts, no remote payments, verified victory, reach, save and reset")
 	print("PASS peace UI, AI, treasury, orders, save, third parties and expiry")

@@ -224,6 +224,7 @@ func outcomes():
 	for faction in cfg.starts:
 		if faction in state.defeated or total(faction)>0:continue
 		state.defeated.append(faction)
+		peace.eliminate(self,faction)
 		alliance.eliminate(self,faction)
 		for uid in armies.keys():
 			if armies[uid].side==faction:
@@ -510,9 +511,7 @@ func new_conflict(side):
 	return side in cfg.starts and side!=player and not at_peace(player,side) and not peace.fighting(self,player,side)
 
 func declare(side,p,incoming):
-	if not state.has("fronts"):state.fronts={}
-	state.fronts[peace.key(player,side)]={day=state.day,victory=-peace.RECENT,loss=0}
-	revision+=1
+	if not peace.engage(self,player,side):return
 	bulletin(p,"外交",side_name(side)+"向我方宣战" if incoming else "我方向"+side_name(side)+"宣战")
 
 func notify_attack(side,p,id=-1,empty=false):
@@ -1374,6 +1373,10 @@ func load_game(path=save_path):
 	cities=s.cities
 	heroes=s.heroes
 	armies=s.armies
+	# Old saves may still list a defeated faction, or only have a live siege.
+	for side in state.defeated:peace.eliminate(self,side)
+	for a in armies.values():
+		if a.has("block"):peace.engage(self,a.side,cities[a.block].side)
 	river.init_owners(self)
 	migrate_barriers()
 	for i in state.buildings.keys():

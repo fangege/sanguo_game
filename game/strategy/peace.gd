@@ -4,13 +4,28 @@ const LENGTH=10
 const RECENT=5
 var march=preload("res://game/march.gd").new()
 
-# Only a settled battle can open a diplomatic front. Keys cover AI pairs too.
-func record(s,x,y,e):
-	if x==y or x not in s.cfg.starts or y not in s.cfg.starts or s.at_peace(x,y):return
-	if e.lost+e.kill<=0:return
+# Declarations, actual sieges and battles share a persistent bilateral war.
+# Opening a siege must never refresh an old victory or create a claim.
+func engage(s,x,y):
+	if x==y or x not in s.cfg.starts or y not in s.cfg.starts or s.at_peace(x,y):return {}
+	if x in s.state.defeated or y in s.state.defeated:return {}
 	if not s.state.has("fronts"):s.state.fronts={}
 	var pair=key(x,y)
-	var front=s.state.fronts.get(pair,{victory=-RECENT,loss=0})
+	if pair not in s.state.fronts:
+		s.state.fronts[pair]={day=s.state.day,victory=-RECENT,loss=0}
+		s.revision+=1
+	return s.state.fronts[pair]
+
+func eliminate(s,side):
+	for pair in s.state.get("fronts",{}).keys():
+		if side in pair.split("|"):
+			s.state.fronts.erase(pair)
+			s.revision+=1
+
+func record(s,x,y,e):
+	if e.lost+e.kill<=0:return
+	var front=engage(s,x,y)
+	if not front:return
 	front.day=s.state.day
 	if s.player in [x,y]:
 		if (x if e.win else y)==s.player:
@@ -18,7 +33,6 @@ func record(s,x,y,e):
 			front.loss=e.kill if x==s.player else e.lost
 		else:
 			front.loss=0
-	s.state.fronts[pair]=front
 	s.revision+=1
 
 func fighting(s,x,y):
@@ -34,7 +48,7 @@ func valid_fronts(state,starts):
 		if not f is Dictionary:return false
 		for field in ["day","victory","loss"]:
 			if typeof(f.get(field))!=TYPE_INT:return false
-		if f.day>state.day or state.day-f.day>=RECENT or f.victory>f.day or f.loss<0:return false
+		if f.day<0 or f.day>state.day or f.victory>f.day or f.loss<0:return false
 	return true
 
 # Check the actual route, including blocked terrain, occupied cells and ferries.
@@ -79,7 +93,7 @@ func restriction(s,side,gold):
 	var f=s.state.get("fronts",{}).get(key(me,side),{})
 	if gold<0:
 		if not f:return "盟友战果不能用于索款"
-		if s.state.day-f.victory>=RECENT or not f.loss:return "索款需要近期打赢对方并造成损失"
+		if s.state.day-f.victory>=RECENT or not f.loss:return "索款需在近 %d 回合内击败对方并造成损失"%RECENT
 		if not reach(s,me,side,true):return "索款需要我军能在一回合内打到对方"
 		if -gold>f.loss:return "本次战果最多支持索要 %d 金"%f.loss
 	elif not reach(s,me,side,false) and not reach(s,side,me,false):return "双方前线已脱离，不能议和"
@@ -94,10 +108,7 @@ func remaining(s,x,y):
 	return maxi(0,s.state.truces.get(key(x,y),0)-s.state.day)
 
 func expire(s):
-	for pair in s.state.get("fronts",{}).keys():
-		if s.state.day-s.state.fronts[pair].day>=RECENT:
-			s.state.fronts.erase(pair)
-			s.revision+=1
+	# RECENT applies only to the demand for gold in restriction().
 	for pair in s.state.get("truces",{}).keys():
 		if s.state.truces[pair]>s.state.day:continue
 		s.state.truces.erase(pair)

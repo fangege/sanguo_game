@@ -61,6 +61,8 @@ func check(g):
 	s.muster.scan(s,s.event)
 	assert(s.event.aids.any(func(r):return r.allied and r.on and r.key==uid))
 	s.event={}
+	# A real siege created a direct war. Simulate a signed bilateral truce.
+	assert(s.state.fronts.erase(s.peace.key("shu","wei")))
 	s.state.truces={s.peace.key("shu","wei"):s.state.day+1}
 	assert(not s.peace.fighting(s,"shu","wei") and s.peace.fighting(s,"wu","wei"))
 	s.daily()

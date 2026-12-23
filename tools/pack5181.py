@@ -1,6 +1,6 @@
-"""Rebuild M5.18.1, M5.18.3 or M5.18.5 with the validated Windows runtime and original imported art.
+"""Rebuild M5.18.1, M5.18.3, M5.18.5 or M5.18.6 with the validated Windows runtime and original imported art.
 python tools/pack5181.py SanGuo-M5.5.10.exe fresh.pck release.pck
-python tools/embed5610.py SanGuo-M5.5.10.exe release.pck SanGuo-M5.18.3.exe
+python tools/embed5610.py SanGuo-M5.5.10.exe release.pck SanGuo-M5.18.6.exe
 """
 from hashlib import md5, sha256
 from pathlib import Path
@@ -11,13 +11,16 @@ from repack5911 import entries
 
 def pack(source, exported, destination):
     runner = source.read_bytes()
-    assert sha256(runner).hexdigest() == "ba453db71e73ece1320005d95a66ff937b312fd51bb6ac0b29d680443e19d6e2"
+    assert sha256(runner).hexdigest() in {
+        "ba453db71e73ece1320005d95a66ff937b312fd51bb6ac0b29d680443e19d6e2",
+        "4fd4f81c856e131d5ff882901617f412815db9f4da098284d4ea09bce5335984",
+    }
     size, magic = struct.unpack_from("<Q4s", runner, len(runner) - 12)
     previous = runner[-12-size:-12]
     fresh = exported.read_bytes()
     assert magic == b"GDPC" and previous[:32] == fresh[:32]
     old, files = entries(previous), entries(fresh)
-    assert any(v in files["project.binary"] for v in (b"M5.18.1", b"M5.18.3", b"M5.18.5"))
+    assert any(v in files["project.binary"] for v in (b"M5.18.1", b"M5.18.3", b"M5.18.5", b"M5.18.6"))
     for key in ("board", "brain", "scene", "stage", "country", "ui", "themes/jade"):
         assert f"game/hex/{key}.gdc" in files
     for key in ("game/hex/scroll", "game/hex/pasture", "game/hex/brocade",

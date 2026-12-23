@@ -86,6 +86,7 @@ func check(g):
 	a.men=3000
 	s.contact(a,p)
 	assert(a.has("block"))
+	assert(s.state.fronts.erase(s.peace.key(a.side,c.side)))
 	s.state.truces={s.peace.key(a.side,c.side):s.state.day+10}
 	assert(s.peace.conflicts(s,a))
 	s.peace.cancel(s,a)
