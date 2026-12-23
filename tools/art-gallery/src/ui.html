@@ -1,8 +1,8 @@
-<header><div class="seal">三<br>国</div><strong>三国美术馆</strong><span class="sub">建筑藏品</span><span class="grow"></span><span class="private">{{ offline ? '离线预览 · 仅本机保存' : '私有馆藏' }}</span><button @click="download">导出审核记录</button></header>
+<header><div class="seal">三<br>国</div><strong>三国美术馆</strong><span class="sub">建筑藏品</span><span class="grow"></span><span class="private">{{ offline ? '离线预览 · 仅本机保存' : '私有馆藏' }}</span><button :disabled="status!=='ok'||busy" @click="download">导出审核记录</button></header>
 <div class="layout">
 <nav><div class="section">城防建筑 <small>03</small></div>
 <button v-for="(it,i) in items" :key="it.id" :class="{chosen:i===ix}" @click="pick(i)">
- <span class="num">0{{ i+1 }}</span><img v-if="it.img" :src="it.img" :alt="it.name"><div class="caption">{{it.name}}<span :class="it.state">{{labels[it.state]}}</span></div>
+ <span class="num">0{{ i+1 }}</span><img v-if="it.img" :src="it.img" :alt="it.name"><div class="caption">{{it.name}}<span :class="status==='ok'?it.state:status">{{badge(it)}}</span></div>
 </button></nav>
 <main>
 <div id="view"></div>
@@ -17,13 +17,14 @@
 <button @click="spin" :class="{on:cam.spin}">{{cam.spin?'暂停':'旋转'}}</button><button @click="light">光向</button><button @click="wire" :class="{on:cam.wire}">线框</button></div>
 <small>拖动旋转　·　滚轮缩放　·　双指捏合</small></div>
 </main>
-<aside><div class="id">{{cur.id}}　/　V1<span :class="cur.state">{{labels[cur.state]}}</span></div>
+<aside><div class="id">{{cur.id}}　/　V1<span :class="status==='ok'?cur.state:status">{{badge(cur)}}</span></div>
 <h1>{{cur.name}}</h1><p>{{cur.desc}}</p>
 <dl><dt>模型格式</dt><dd>GLB　{{cur.mb}} MB</dd><dt>三角面</dt><dd>{{cur.tris}}</dd><dt>宽 × 深 × 高</dt><dd>{{cur.dim}}</dd></dl>
-<div class="section">审核意见<button @click="log=!log">{{log?'收起':'记录 ('+cur.history.length+')'}}</button></div>
-<div class="log" v-if="log"><div v-if="!cur.history.length">暂无审核记录</div><div v-for="r in cur.history"><b>{{labels[r.state]}}</b> {{time(r.updated)}}<br>{{r.note}}</div></div>
+<div role="alert" class="warn" v-if="warning">{{warning}} <button @click="refresh">重试</button></div>
+<div class="section">审核意见<button :disabled="status!=='ok'" @click="log=!log">{{log?'收起':'记录 ('+cur.history.length+')'}}</button></div>
+<div class="log" v-if="log&&status==='ok'"><div v-if="!cur.history.length">暂无审核记录</div><div v-for="r in cur.history"><b>{{labels[r.state]}}</b> {{time(r.updated)}}<br>{{r.note}}</div></div>
 <p class="tip">{{cur.check}}</p>
-<textarea v-model="cur.note" @input="msg=''" maxlength="500" placeholder="填写修改意见或通过理由…"></textarea>
-<div class="actions"><button :disabled="!ready||busy" @click="save('revise')">需修改</button><button :disabled="!ready||busy" @click="save('approved')">审核通过</button></div>
+<textarea :disabled="busy||status!=='ok'" v-model="cur.note" @input="msg=''" maxlength="500" placeholder="填写修改意见或通过理由…"></textarea>
+<div class="actions"><button :disabled="!ready||busy||status!=='ok'" @click="save('revise')">需修改</button><button :disabled="!ready||busy||status!=='ok'" @click="save('approved')">审核通过</button></div>
 <p class="msg" role="status">{{msg||'审核后仍需单独接入游戏'}}</p>
 </aside></div>
