@@ -35,19 +35,20 @@ export function viewer(el,cam){
  for(let j=-5;j<=5;j++)for(let i=-5;i<=5;i++){
   const o=new T.LineLoop(ring,line);o.position.set(5.7*Math.sqrt(3)*(i+.5*(j%2)),.02,j*8.55);hex.add(o)
  }
- let model,frame,last=0,stage=0
+ let model,frame,last=0,stage=0,disposed=false
  const loader=new GLTFLoader()
  let generation=0, targetY=4.05, fit=1
- function draw(){renderer.render(scene,camera);cam.angle=Math.round(ctl.getAzimuthalAngle()*180/Math.PI);cam.zoom=Math.round(camera.zoom*100)}
- function redraw(){if(!frame)frame=requestAnimationFrame(t=>{frame=0;if(ctl.autoRotate){ctl.update(Math.min((t-last)/1000,.05));redraw()}last=t;draw()})}
+ function draw(){if(disposed)return;renderer.render(scene,camera);cam.angle=Math.round(ctl.getAzimuthalAngle()*180/Math.PI);cam.zoom=Math.round(camera.zoom*100)}
+ function redraw(){if(disposed)return;if(!frame)frame=requestAnimationFrame(t=>{frame=0;if(ctl.autoRotate){ctl.update(Math.min((t-last)/1000,.05));redraw()}last=t;draw()})}
  ctl.addEventListener('change',redraw)
  function size(){
+  if(disposed)return
   const w=el.clientWidth||1,h=el.clientHeight||1,a=w/h,r=Math.max(7.08,7.25/a)
   renderer.setSize(w,h)
   Object.assign(camera,{left:-r*a,right:r*a,top:r,bottom:-r})
   camera.updateProjectionMatrix();redraw()
  }
- new ResizeObserver(size).observe(el)
+ const observer=new ResizeObserver(size);observer.observe(el)
  function look(i=0){
   const p=[[.61,.48,1],[0,.001,1],[1,.001,0],[0,1,.001],[-.72,.52,-1]][i]
   ctl.target.set(0,stage===2?targetY*.5:targetY,0)
@@ -69,10 +70,10 @@ export function viewer(el,cam){
    if(!r.ok)throw Error('无法读取模型，请刷新登录')
    buf=await r.arrayBuffer()
   }
-  if(request!==generation)return false
+  if(disposed||request!==generation)return false
   const obj=(await loader.parseAsync(buf,'')).scene,b=new T.Box3().setFromObject(obj)
-  function dispose(o){o.traverse(n=>{if(n.isMesh){n.geometry.dispose();for(const m of [].concat(n.material||[]))m.dispose()}})}
-  if(request!==generation){dispose(obj);return false}
+  function dispose(o){const gs=new Set(),ms=new Set(),ts=new Set();o.traverse(n=>{if(n.geometry)gs.add(n.geometry);for(const m of [].concat(n.material||[])){ms.add(m);for(const v of Object.values(m))if(v?.isTexture)ts.add(v)}});gs.forEach(g=>g.dispose());ms.forEach(m=>m.dispose());ts.forEach(t=>t.dispose())}
+  if(disposed||request!==generation){dispose(obj);return false}
   const center=b.getCenter(new T.Vector3()),d=b.getSize(new T.Vector3())
   obj.position.set(-center.x,-b.min.y,-center.z)
   targetY=d.y/2;fit=12/Math.max(d.x,d.y,d.z,1)
@@ -90,5 +91,23 @@ export function viewer(el,cam){
   return true
  }
  function init(){size()}
- return {init,show,look,zoom,mode,spin,edges,light(){sun.position.x*=-1;redraw()}}
+ function snapshot(){return {direction:camera.position.clone().sub(ctl.target).normalize().toArray(),zoom:camera.zoom/fit,stage,wire:!!cam.wire,spin:!!ctl.autoRotate,light:sun.position.x}}
+ function restore(state,viewOnly=false){
+  if(!state||disposed)return
+  if(!viewOnly){mode(state.stage||0);cam.wire=!!state.wire;model?.traverse(o=>{if(o.isMesh)o.material.wireframe=cam.wire});ctl.autoRotate=!!state.spin;cam.spin=ctl.autoRotate;sun.position.x=state.light}
+  camera.position.copy(ctl.target).add(new T.Vector3(...state.direction).multiplyScalar(36))
+  camera.zoom=T.MathUtils.clamp(fit*state.zoom,fit*.42,fit*4);camera.updateProjectionMatrix();ctl.update();redraw()
+ }
+ function reset(){ctl.autoRotate=false;cam.spin=false;cam.wire=false;sun.position.x=-7;mode(0)}
+ function destroy(){
+  if(disposed)return
+  disposed=true;generation++;observer.disconnect();ctl.dispose()
+  if(frame)cancelAnimationFrame(frame)
+  const geometries=new Set(),materials=new Set(),textures=new Set()
+  scene.traverse(o=>{if(o.geometry)geometries.add(o.geometry);for(const m of [].concat(o.material||[])){materials.add(m);for(const v of Object.values(m))if(v?.isTexture)textures.add(v)}})
+  geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose())
+  sun.shadow.map?.dispose();renderer.dispose();renderer.forceContextLoss();canvas.remove()
+ }
+
+ return {init,show,look,zoom,mode,spin,edges,snapshot,restore,reset,destroy,light(){sun.position.x*=-1;redraw()}}
 }

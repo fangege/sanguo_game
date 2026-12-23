@@ -29,16 +29,16 @@ export function useCatalog({items,cur,offline,ready,busy,pick}){
  function filter(by){
   if(by==='folder')search.value=''
   else folder.value=''
-  syncPick()
-  history.replaceState(null,'','#'+cur.value.id)
+  if(by!=='search'||shown.value.length===1)syncPick()
+  if(cur.value)history.replaceState(null,'','#'+cur.value.id)
  }
  function reset(){search.value='';folder.value=''}
  function follow(){
   const idx=findId(items,location.hash.slice(1))
   if(idx<0){if(location.hash)notify('找不到这个模型 ID');return}
   if(location.hash.slice(1)!==items[idx].id)history.replaceState(null,'','#'+items[idx].id)
-  if(idx===cur.value.index)return
-  if(busy.value){history.replaceState(null,'','#'+cur.value.id);return}
+  if(idx===cur.value?.index)return
+  if(busy.value){history.replaceState(null,'','#'+cur.value?.id);return}
   reset();pick(idx,false)
  }
  function notify(message){
@@ -46,7 +46,7 @@ export function useCatalog({items,cur,offline,ready,busy,pick}){
   timer=setTimeout(()=>notice.value='',2400)
  }
  async function copyId(){
-  const id=cur.value.id
+  const id=cur.value?.id
   try{await navigator.clipboard.writeText(id);notify('已复制 '+id)}
   catch{
    const node=document.querySelector('#model-id')
@@ -74,7 +74,7 @@ export function useCatalog({items,cur,offline,ready,busy,pick}){
    }
    loaded.value=true;folderError.value=''
    if(folder.value&&!folders.value.some(f=>f.name===folder.value))folder.value=''
-   syncPick()
+   if(cur.value)syncPick()
   }catch{folderError.value='文件夹未同步，请重试'}
  }
  function edit(){
@@ -108,7 +108,7 @@ export function useCatalog({items,cur,offline,ready,busy,pick}){
    loaded.value=false;editing.value=false;folderError.value='移动未确认，请重新读取'
   }finally{busy.value=false}
  }
- watch(()=>cur.value.id,()=>{editing.value=false;if(loaded.value)folderError.value='';notice.value=''})
+ watch(()=>cur.value?.id,()=>{editing.value=false;if(loaded.value)folderError.value='';notice.value=''})
  onMounted(()=>{window.addEventListener('hashchange',follow);follow();loadFolders()})
  onUnmounted(()=>{window.removeEventListener('hashchange',follow);clearTimeout(timer)})
  return {folders,shown,folder,search,editing,path,notice,loaded,folderError,filter,reset,syncPick,edit,move,copyId}

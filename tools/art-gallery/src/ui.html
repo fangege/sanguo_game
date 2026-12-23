@@ -16,20 +16,50 @@
 </button>
 <div class="empty" v-if="!shown.length">未找到模型 <button @click="reset">清除筛选</button></div>
 </div></nav>
-<main>
-<div id="view"></div>
-<div class="top"><div class="tabs"><button v-for="(v,i) in ['单体','近景','远景','六角']" :disabled="!ready" :class="{on:mode===i}" @click="change(i)">{{v}}</button></div>
-<button class="icon" title="全屏" @click="full"><svg viewBox="0 0 24 24"><path d="M4 10V4H10 M14 4H20V10 M4 14V20H10 M14 20H20V14"/></svg></button></div>
-<div v-if="!ready" class="loading">{{err||'正在加载模型…'}} <button v-if="err" @click="pick(ix)">重试</button></div>
-<div class="side" v-if="ready">
-<button title="放大" @click="zoom(1.18)">＋</button><button title="缩小" @click="zoom(.85)">−</button><button title="复位" @click="look(0)">⟲</button></div>
-<div class="hud">{{cam.zoom}}%　{{cam.angle}}° <span v-if="mode"> · 比例示意</span></div>
-<div class="foot" v-if="ready"><div class="tools">
-<button v-for="(t,i) in ['斜视','正面','侧面','俯视','背面']" @click="look(i)">{{t}}</button><i></i>
-<button @click="spin" :class="{on:cam.spin}">{{cam.spin?'暂停':'旋转'}}</button><button @click="light">光向</button><button @click="wire" :class="{on:cam.wire}">线框</button></div>
-<small>拖动旋转　·　滚轮缩放　·　双指捏合</small></div>
+<main class="model-workspace" :class="{split:panes.length===2}">
+<div class="workspace-bar">
+ <div class="workspace-label">模型工作区 <span>{{allTabs.length}} 个标签页</span></div>
+ <div class="workspace-actions">
+  <button v-if="panes.length===1" :disabled="ix<0||busy" @click="splitActive" title="向右拆分当前标签页">▥ 左右对比</button>
+  <template v-else>
+   <button :disabled="!panes.every(p=>p.ready)||busy" @click="syncCamera" title="将活动视图的方向与相对缩放复制到另一侧">同步视角</button>
+   <button :disabled="busy" @click="mergePanes" title="合并两个标签组">合并分屏</button>
+  </template>
+  <button class="workspace-full" title="全屏" aria-label="全屏" @click="full"><svg viewBox="0 0 24 24"><path d="M4 10V4H10 M14 4H20V10 M4 14V20H10 M14 20H20V14"/></svg></button>
+ </div>
+</div>
+<div class="pane-grid">
+ <section v-for="pane in panes" :key="pane.id" class="model-pane" :class="{active:pane.id===activeId}" :data-pane="pane.id" @pointerdown="updateFocus(pane)">
+  <div class="editor-tabs" role="tablist" :aria-label="'模型标签组 '+pane.id" @dragover.prevent @drop.stop="dropTab(pane,-1,$event)">
+   <div v-for="i in pane.tabs" :key="i" class="editor-tab" :class="{selected:pane.selected===i}" :draggable="!busy" @dragstart="beginDrag(pane,i,$event)" @dragend="drag=null" @dragover.prevent @drop.stop="dropTab(pane,i,$event)">
+    <button type="button" role="tab" :aria-selected="pane.selected===i" :title="items[i].name+' · '+items[i].id" :disabled="busy" @click.stop="selectTab(pane,i)"><span class="tab-dot"></span><span class="tab-name">{{items[i].name}}</span></button>
+    <button class="tab-close" :aria-label="'关闭 '+items[i].name" :disabled="busy" @click.stop="closeTab(pane,i)">×</button>
+   </div>
+   <span v-if="!pane.tabs.length" class="no-tabs">未打开模型</span>
+  </div>
+  <div class="pane-viewport">
+   <div class="view-surface" :id="'view-'+pane.id"></div>
+   <template v-if="pane.selected>=0">
+    <div class="top"><div class="tabs"><button v-for="(v,i) in ['单体','近景','远景','六角']" :disabled="!pane.ready" :class="{on:pane.mode===i}" @click="change(pane,i)">{{v}}</button></div></div>
+    <div v-if="!pane.ready" class="loading">{{pane.err||'正在加载模型…'}} <button v-if="pane.err" @click="loadPanel(pane)">重试</button></div>
+    <div class="side" v-if="pane.ready">
+     <button title="放大" @click="invoke(pane,'zoom',1.18)">＋</button><button title="缩小" @click="invoke(pane,'zoom',.85)">−</button><button title="复位" @click="invoke(pane,'look',0)">⟲</button>
+    </div>
+    <div class="hud"><span>{{items[pane.selected].id}}</span>　{{pane.cam.zoom}}%　{{pane.cam.angle}}° <span v-if="pane.mode"> · 比例示意</span></div>
+    <div v-if="pane.ready" class="pane-metrics">{{items[pane.selected].dim}} · {{items[pane.selected].tris}} 面</div>
+    <div class="foot" v-if="pane.ready"><div class="tools">
+     <button v-for="(t,i) in ['斜视','正面','侧面','俯视','背面']" @click="invoke(pane,'look',i)">{{t}}</button><i></i>
+     <button @click="pane.cam.spin=invoke(pane,'spin')" :class="{on:pane.cam.spin}">{{pane.cam.spin?'暂停':'旋转'}}</button><button @click="invoke(pane,'light')">光向</button><button @click="invoke(pane,'edges')" :class="{on:pane.cam.wire}">线框</button>
+    </div>
+    <small>拖动旋转 · 滚轮缩放</small></div>
+   </template>
+   <div v-else class="empty-editor">从左侧模型库选择模型打开标签页</div>
+  </div>
+ </section>
+</div>
 </main>
-<aside>
+<aside v-if="cur">
+<div v-if="panes.length===2" class="inspector-focus">正在审核 · {{panes[0].id===activeId?'左侧':'右侧'}}模型</div>
 <div class="path"><span>{{cur.folder.split('/').join(' / ')}}</span>
 <button :disabled="busy" @click="edit">{{loaded?'移动':'重试读取'}}</button></div>
 <form v-if="editing" @submit.prevent="move" class="move">
@@ -56,4 +86,4 @@
 <textarea :disabled="busy||status!=='ok'" v-model="cur.note" @input="msg=''" maxlength="500" placeholder="填写修改意见或通过理由…"></textarea>
 <div class="actions"><button :disabled="!ready||busy||status!=='ok'" @click="save('revise')">需修改</button><button :disabled="!ready||busy||status!=='ok'" @click="save('approved')">审核通过</button></div>
 <p class="msg" role="status">{{msg||'审核后仍需单独接入游戏'}}</p>
-</aside></div><div class="toast" role="status" v-if="notice">{{notice}}</div>
+</aside><aside v-else class="empty-inspector">打开模型后查看详情与审核记录。</aside></div><div class="toast" role="status" v-if="notice">{{notice}}</div>
