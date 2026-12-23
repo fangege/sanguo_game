@@ -654,16 +654,20 @@ func city():
 	var l=ec.ledger(s,c)
 	var forecast=ec.forecast(s,c)
 	var d=s.corps.db.cities[c.id]
-	var lines=["太守 %s  +%.1f%%"%[c.gov,l.bonus*100.] if c.gov else "无太守 · 自然发展","人口 %d  +%d"%[c.pop,forecast.growth],"净金 %+d   净粮 %+d"%[l.gold,l.food],"城防 %d/%d  驻军 %d"%[c.wall,l.z.wall,c.guard],"农牧 %d   商业 %d   满仓 %d轮"%[d.agri,d.commerce,s.war.store_turns(c)] if d.has("agri") and ec.modern else "特产等级（最高五星）","战马 %d   铁矿 %d   木材 %d"%[d.horses,d.iron,d.wood],forecast.reason if forecast.reason else "下轮补兵 +%d"%forecast.men]
+	var lines=["太守 %s  +%.1f%%"%[c.gov,l.bonus*100.] if c.gov else "无太守 · 自然发展","人口 %d（%+d）"%[c.pop,forecast.net],"自然 +%d   征兵 −%d"%[forecast.growth,forecast.men],"净金 %+d   净粮 %+d"%[l.gold,l.food],"城防 %d/%d  驻军 %d"%[c.wall,l.z.wall,c.guard],"农牧 %d   商业 %d   满仓 %d轮"%[d.agri,d.commerce,s.war.store_turns(c)] if d.has("agri") and ec.modern else "特产等级（最高五星）","战马 %d   铁矿 %d   木材 %d"%[d.horses,d.iron,d.wood],forecast.reason if forecast.reason else "下轮补兵 +%d"%forecast.men]
 	if own and l.book:
 		var paused=l.stage or (l.book.key=="民书" and forecast.growth==0)
 		var effect=s.armory.CIVIC[l.book.key]+(" 暂停" if paused else " +%d%%"%s.armory.CIVIC_RATE[l.book.q])
 		lines.append("太守加成 · "+effect)
-		explain(Rect2(178,392,202,31),c.gov+"佩戴《"+s.armory.title(l.book)+"》 · "+s.armory.hint(l.book))
-	var gap=27 if lines.size()>7 else 30
-	for i in lines.size():center(279,207+i*gap,lines[i],15,gold if i in [0,5,6,7] else white)
+		explain(Rect2(178,397,202,26),c.gov+"佩戴《"+s.armory.title(l.book)+"》 · "+s.armory.hint(l.book))
+	var gap=24 if lines.size()>8 else 27
+	for i in lines.size():
+		var color=gold if i in [0,6,7,8] else white
+		if i==1 and forecast.net<0:color=coral
+		center(279,207+i*gap,lines[i],15,color)
 	explain(Rect2(178,202,202,90),"太守智力提高金粮与人口增长，100 智力加成 50%%。产金%d 贪污−%d 支出%d，产粮%d 贪污−%d 消耗%d"%[l.coin+l.coin_loss,l.coin_loss,l.coin-l.gold,l.crop+l.crop_loss,l.crop_loss,l.crop-l.food])
-	explain(Rect2(178,326,202,66 if lines.size()>7 else 94),"农牧增粮，商业增税，五项影响人口。战马对应轻骑，铁矿对应盾兵，重骑取两者较低值，木材对应投石兵")
+	explain(Rect2(178,207+5*gap,202,3*gap),"农牧增粮，商业增税，五项影响人口。战马对应轻骑，铁矿对应盾兵，重骑取两者较低值，木材对应投石兵")
+	explain(Rect2(178,207+gap,202,2*gap),"下轮人口净变化 %+d。自然增长 +%d，每补入 1 兵消耗 1 人，预计征兵消耗 %d 人。训练和调兵不扣人口。"%[forecast.net,forecast.growth,forecast.men])
 	var front=ec.line(s,post)
 	var status="Lv.%d %s  首阵 %d  预备 %d"%[c.level-int(c.type=="city" and c.level>=4 and ec.modern),s.war.LABEL[s.war.tier(c)],front.men,c.guard-front.men]
 	if post.has("roster"):status="守城 %d 将 · 驻军 %d · 队伍 %d"%[guards.size(),c.guard,post.guard-c.guard]
@@ -693,7 +697,7 @@ func city():
 		center(279,494,"驻军容量  %d"%z.guard,16)
 		var focus=ec.city_focus(s,c)
 		if focus and own:
-			var tips=["人口增长 150%，暂停驻兵补充，预备兵训练 50%","人口与驻兵均按正常速度增长","驻兵补充 200%，预备兵训练 150%，人口停止增长"]
+			var tips=["人口增长 150%，暂停驻兵补充，预备兵训练 50%","正常增长与补兵，每补 1 兵消耗 1 人","补兵 200%，训练 150%，暂停自然增长，每补 1 兵消耗 1 人"]
 			for i in 3:
 				var label=["发展","均衡","征兵"][i]
 				var x0=184+i*64

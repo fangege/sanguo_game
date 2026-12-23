@@ -230,6 +230,29 @@ func city_focus(s,c):
 	if c.guard<z.guard*(.9 if fighting else .35):return "征兵"
 	return "发展" if not fighting and c.pop<z.pop else "均衡"
 
+# Training leaves people in the civilian population. Only enlistment moves them.
+# More enlistment can only shrink available slots, including per-type limits.
+func enlist(c,l,stock,available,target,growth,reason):
+	var population=c.pop+growth
+	var floor_pop=c.get("population_floor",ceili(l.z.pop*.2))
+	var wanted=mini(target,corps.total(available))
+	var hi=mini(wanted,maxi(0,population-floor_pop))
+	var lo=0
+	var eligible=corps.ZERO.duplicate()
+	while lo<hi:
+		var n=(lo+hi+1)>>1
+		var limits_after=corps.limits_at(c.id,population-n)
+		var room=corps.ZERO.duplicate()
+		for i in 7:
+			room[i]=mini(available[i],maxi(0,limits_after[i]-stock[i]))
+		if c.guard+n<=corps.total(limits_after) and n<=corps.total(room):
+			lo=n
+			eligible=room
+		else:
+			hi=n-1
+	if not reason and wanted and population<=floor_pop:reason="人口已达下限"
+	return {growth=growth,net=growth-lo,men=lo,additions=corps.portion(eligible,lo),reason=reason}
+
 # Trained reserves wait for garrison openings. Only deployed recruits count as soldiers.
 func city_outlook(c,l,focus,reason,stock,caps):
 	var d=corps.db.cities[c.id]
@@ -245,9 +268,10 @@ func city_outlook(c,l,focus,reason,stock,caps):
 		room[i]=maxi(0,caps[i]-stock[i])
 		var gain=roundi(caps[i]*.025*[.5,1.,1.5][mode])
 		if not reason:trained[i]=mini(room[i],trained[i]+gain)
-	var count=0 if reason else mini(target,mini(corps.total(trained),maxi(0,l.z.guard-c.guard)))
-	var additions=corps.portion(trained,count)
-	return {growth=growth,rate=target,additions=additions,men=count,trained=corps.add(trained,additions,-1),reason=reason}
+	var result=enlist(c,l,stock,trained,0 if reason else target,growth,reason)
+	result.rate=target
+	result.trained=corps.add(trained,result.additions,-1)
+	return result
 
 func outlook(s,c,l):
 	var rate=1.+l.bonus
@@ -265,7 +289,10 @@ func outlook(s,c,l):
 	if focus:return city_outlook(c,l,focus,reason,stock,caps)
 	if not reason:
 		for i in 7:additions[i]=mini(refill,maxi(0,caps[i]-stock[i]))
-	return {growth=0 if l.stage or l.get("shortage",false) else growth,rate=refill,additions=additions,men=corps.total(additions),reason=reason}
+	if l.stage or l.get("shortage",false):growth=0
+	var result=enlist(c,l,stock,additions,corps.total(additions),growth,reason)
+	result.rate=refill
+	return result
 
 func forecast(s,c):
 	var books=accounts(s,c.side,c)
@@ -340,7 +367,7 @@ func collect(s,c,l):
 	if modern:war.replenish(c,l)
 	var forecast=outlook(s,c,l)
 	if forecast.has("trained"):c.trained=forecast.trained
-	c.pop+=forecast.growth
+	c.pop+=forecast.net
 	c.mix=corps.add(c.mix,forecast.additions)
 	c.guard+=forecast.men
 	if modern:

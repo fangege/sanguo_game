@@ -23,7 +23,7 @@ func check(g):
 	var expected=ec.forecast(s,c)
 	var books=ec.close_books(s)
 	ec.collect(s,c,books[c.p])
-	assert(c.mix==expected.additions and c.pop==100000+expected.growth)
+	assert(c.mix==expected.additions and c.pop==100000+expected.growth-expected.men)
 	print("PASS development natural growth, governor and resource-independent replenishment")
 	c.mix[4]=99
 	c.guard=s.corps.total(c.mix)

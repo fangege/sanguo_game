@@ -1,4 +1,4 @@
-"""Rebuild M5.18.1 or M5.18.3 with the validated Windows runtime and original imported art.
+"""Rebuild M5.18.1, M5.18.3 or M5.18.5 with the validated Windows runtime and original imported art.
 python tools/pack5181.py SanGuo-M5.5.10.exe fresh.pck release.pck
 python tools/embed5610.py SanGuo-M5.5.10.exe release.pck SanGuo-M5.18.3.exe
 """
@@ -17,7 +17,7 @@ def pack(source, exported, destination):
     fresh = exported.read_bytes()
     assert magic == b"GDPC" and previous[:32] == fresh[:32]
     old, files = entries(previous), entries(fresh)
-    assert any(v in files["project.binary"] for v in (b"M5.18.1", b"M5.18.3"))
+    assert any(v in files["project.binary"] for v in (b"M5.18.1", b"M5.18.3", b"M5.18.5"))
     for key in ("board", "brain", "scene", "stage", "country", "ui", "themes/jade"):
         assert f"game/hex/{key}.gdc" in files
     for key in ("game/hex/scroll", "game/hex/pasture", "game/hex/brocade",

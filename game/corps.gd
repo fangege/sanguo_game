@@ -20,11 +20,14 @@ func portion(v,n):
 # Per-thousand shares. Resources set ceilings only, never the refill rate.
 const SHARE=[0,1,3,6,12,25]
 func limits(c):
-	var d=db.cities[c.id]
-	var ordinary=int(c.pop/50)
-	var iron=int(c.pop*SHARE[int(d.iron)]/1000)
-	var horse=int(c.pop*SHARE[int(d.horses)]/1000)
-	var wood=int(c.pop*SHARE[int(d.wood)]/1000)
+	return limits_at(c.id,c.pop)
+
+func limits_at(id,pop):
+	var d=db.cities[id]
+	var ordinary=int(pop/50)
+	var iron=int(pop*SHARE[int(d.iron)]/1000)
+	var horse=int(pop*SHARE[int(d.horses)]/1000)
+	var wood=int(pop*SHARE[int(d.wood)]/1000)
 	return [ordinary,iron,ordinary,ordinary,horse,mini(horse,iron),wood]
 const PACE=[60,60,60,60,100,90,40]
 func pace(mix):

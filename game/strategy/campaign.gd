@@ -340,13 +340,22 @@ func unit_place(a):
 	if a.path:return "前往"+cities[a.path.back()].title if a.path.back() in cities else a.mode
 	return cities[a.p].title+"附近" if a.p in cities else a.mode
 
-# Take capacity before settlement. Returning civilians may raise next action's
-# garrison limit, but must never be counted again in this action.
+# The more soldiers kept, the fewer civilians return and the smaller the
+# final capacity. Use the largest legal garrison without moving existing men.
 func disband_plan(c,a):
 	var z=economy.limits(c)
+	var space=maxi(0,z.pop-c.pop)
 	var kept=mini(a.men,maxi(0,z.guard-c.guard))
+	var high=a.men
+	while kept<high:
+		var n=(kept+high+1)>>1
+		var population=c.pop+mini(a.men-n,space)
+		if c.guard+n<=corps.total(corps.limits_at(c.id,population)):
+			kept=n
+		else:
+			high=n-1
 	var retired=a.men-kept
-	var gain=mini(retired,maxi(0,z.pop-c.pop))
+	var gain=mini(retired,space)
 	return {kept=kept,retired=retired,gain=gain,overflow=retired-gain,
 		pop_limit=z.pop,staff_over=maxi(0,c.pool.size()+a.names.size()-z.staff)}
 

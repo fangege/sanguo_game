@@ -30,10 +30,22 @@ func prepare(s,slots,space):
 	a.grain=673
 	return c
 
+# Independent linear reference for the largest feasible post-return garrison.
+func expected(s,c,men):
+	var trial=c.duplicate(true)
+	var cap=s.economy.limits(c).pop
+	for kept in range(men,-1,-1):
+		var retired=men-kept
+		var gain=mini(retired,cap-c.pop)
+		trial.pop=c.pop+gain
+		if kept==0 or c.guard+kept<=s.economy.limits(trial).guard:
+			return [kept,retired,gain,retired-gain]
+
 func scenario(s,era,side,row):
 	s.reset(side,era)
 	var c=prepare(s,row[0],row[1])
 	var a=s.armies[0]
+	row=row+expected(s,c,a.men)
 	var old=c.duplicate(true)
 	var grain=s.economy.grain[side]
 	var p=s.disband_plan(c,a)
@@ -68,14 +80,16 @@ func promotion(s):
 	s.corps.sync(c)
 	var before=c.guard
 	check(c.level==2 and s.economy.limits(c).pop>=60990,"level boundary fixture")
-	check(s.disband(0) and c.level==4 and c.pop==60990,"promotion")
-	check(c.guard==before and s.economy.free_beds(c)>0,"new slots reserved for next order")
+	var result=expected(s,c,1000)
+	check(s.disband(0) and c.level==4 and c.pop==59990+result[2],"promotion")
+	check(c.guard==before+result[0] and c.guard<=s.economy.limits(c).guard,"final capacity")
 
 func panel(g):
 	g.begin("cao","190")
 	var s=g.sim
 	var c=prepare(s,230,100)
 	var a=s.armies[0]
+	var result=expected(s,c,1000)
 	var guard=c.guard
 	var pop=c.pop
 	var old_grain=s.economy.grain[s.player]
@@ -93,8 +107,8 @@ func panel(g):
 	await driver.draw(g)
 	driver.hit_button(g,"确认解散")
 	await driver.draw(g)
-	check(g.panel=="部队列表" and c.pop==pop+100 and c.guard==guard+230,"list confirmation")
-	check("670 人未计入" in s.note and s.points(a)==remaining,"limit notification and action points")
+	check(g.panel=="部队列表" and c.pop==pop+100 and c.guard==guard+result[0],"list confirmation")
+	check(("%d 人未计入"%result[3]) in s.note and s.points(a)==remaining,"limit notification and action points")
 	g.begin("cao","190")
 	c=prepare(s,0,0)
 	a=s.armies[0]
@@ -119,9 +133,7 @@ func run():
 	var s=Campaign.new()
 	for era in ["legacy","190","196","228"]:
 		var side="wu" if era=="legacy" else s.eras.campaigns[era].starts.keys()[0]
-		for row in [[1200,0,1000,0,0,0],[1000,1800,1000,0,0,0],[250,1000,250,750,750,0],
-			[250,750,250,750,750,0],[250,120,250,750,120,630],[0,0,0,1000,0,1000],
-			[0,1000,0,1000,1000,0],[-7,1,0,1000,1,999]]:
+		for row in [[1200,0],[1000,1800],[250,1000],[250,750],[250,120],[0,0],[0,1000],[-7,1]]:
 			scenario(s,era,side,row)
 	promotion(s)
 	var g=load("res://game/main.tscn").instantiate()
