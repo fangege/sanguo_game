@@ -1,9 +1,21 @@
-<header><div class="seal">三<br>国</div><strong>三国美术馆</strong><span class="sub">建筑藏品</span><span class="grow"></span><span class="private">{{ offline ? '离线预览 · 仅本机保存' : '私有馆藏' }}</span><button :disabled="status!=='ok'||busy" @click="download">导出审核记录</button></header>
+<header><div class="seal">三<br>国</div><strong>三国美术馆</strong><span class="sub">模型库</span><span class="grow"></span><span class="private">{{ offline ? '离线预览 · 仅本机保存' : '私有馆藏' }}</span><button :disabled="status!=='ok'||busy" @click="download">导出审核记录</button></header>
 <div class="layout">
-<nav><div class="section">城防建筑 <small>03</small></div>
-<button v-for="(it,i) in items" :key="it.id" :class="{chosen:i===ix}" @click="pick(i)">
- <span class="num">0{{ i+1 }}</span><img v-if="it.img" :src="it.img" :alt="it.name"><div class="caption">{{it.name}}<span :class="status==='ok'?it.state:status">{{badge(it)}}</span></div>
-</button></nav>
+<nav aria-label="模型库">
+<div class="finder">
+<label class="folder">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6a2 2 0 012-2h5l2.7 3H20a2 2 0 012 2v9a2 2 0 01-2 2H4a2 2 0 01-2-2Z"/><path d="M2 10h20"/></svg>
+<select aria-label="文件夹" v-model="folder" :disabled="busy" @change="filter('folder')">
+<option value="">全部模型（{{items.length}}）</option>
+<option v-for="f in folders" :key="f.name" :value="f.name">{{f.name}}（{{f.n}}）</option>
+</select></label>
+<input type="search" aria-label="搜索模型" placeholder="搜索名称或 ID" :disabled="busy" v-model="search" @input="filter('search')" @keydown.enter="syncPick()" @keydown.esc="reset">
+</div>
+<div class="cards">
+<button type="button" v-for="it in shown" :key="it.id" :class="{chosen:it.index===ix}" :disabled="busy" @click="pick(it.index)">
+ <span class="num">{{it.id}}</span><img v-if="it.img" :src="it.img" :alt="it.name"><div class="caption">{{it.name}}<span :class="status==='ok'?it.state:status">{{badge(it)}}</span></div>
+</button>
+<div class="empty" v-if="!shown.length">未找到模型 <button @click="reset">清除筛选</button></div>
+</div></nav>
 <main>
 <div id="view"></div>
 <div class="top"><div class="tabs"><button v-for="(v,i) in ['单体','近景','远景','六角']" :disabled="!ready" :class="{on:mode===i}" @click="change(i)">{{v}}</button></div>
@@ -17,7 +29,17 @@
 <button @click="spin" :class="{on:cam.spin}">{{cam.spin?'暂停':'旋转'}}</button><button @click="light">光向</button><button @click="wire" :class="{on:cam.wire}">线框</button></div>
 <small>拖动旋转　·　滚轮缩放　·　双指捏合</small></div>
 </main>
-<aside><div class="id">{{cur.id}}　/　V1<span :class="status==='ok'?cur.state:status">{{badge(cur)}}</span></div>
+<aside>
+<div class="path"><span>{{cur.folder.split('/').join(' / ')}}</span>
+<button :disabled="busy" @click="edit">{{loaded?'移动':'重试读取'}}</button></div>
+<form v-if="editing" @submit.prevent="move" class="move">
+<label>选择或新建文件夹<input v-model="path" list="existing" maxlength="80" :disabled="busy" placeholder="如 城市建筑/城门"></label>
+<datalist id="existing"><option v-for="f in folders" :value="f.name" :key="f.name"></option></datalist>
+<small>用 / 分层，只改变馆内分类</small>
+<div class="actions"><button type="button" :disabled="busy" @click="editing=false;folderError=''">取消</button><button :disabled="busy">确认移动</button></div>
+</form>
+<div v-if="folderError" class="warn">{{folderError}}</div>
+<div class="id"><button class="copy" title="复制模型 ID" aria-label="复制模型 ID" @click="copyId"><b id="model-id">{{cur.id}}</b><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M5 16H3V3H16V5"/></svg></button> V{{cur.version}}<span :class="status==='ok'?cur.state:status">{{badge(cur)}}</span></div>
 <h1>{{cur.name}}</h1><p>{{cur.desc}}</p>
 <dl><dt>模型格式</dt><dd>GLB　{{cur.mb}} MB</dd><dt>三角面</dt><dd>{{cur.tris}}</dd><dt>宽 × 深 × 高</dt><dd>{{cur.dim}}</dd></dl>
 <div role="alert" class="warn" v-if="warning">{{warning}} <button @click="refresh">重试</button></div>
@@ -27,4 +49,4 @@
 <textarea :disabled="busy||status!=='ok'" v-model="cur.note" @input="msg=''" maxlength="500" placeholder="填写修改意见或通过理由…"></textarea>
 <div class="actions"><button :disabled="!ready||busy||status!=='ok'" @click="save('revise')">需修改</button><button :disabled="!ready||busy||status!=='ok'" @click="save('approved')">审核通过</button></div>
 <p class="msg" role="status">{{msg||'审核后仍需单独接入游戏'}}</p>
-</aside></div>
+</aside></div><div class="toast" role="status" v-if="notice">{{notice}}</div>
