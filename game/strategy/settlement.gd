@@ -69,6 +69,7 @@ func apply(s,manual):
 			s.state.conquests+=1
 			b.erase("steward")
 			b.side=s.player
+			e.rescued=s.free_compatriots(b)
 			s.casualties(displaced,true,true,e.opponent,s.player,e.p,e.fates)
 			b.gov=""
 			s.economy.appoint(s,b)
@@ -202,8 +203,9 @@ func siege(s,a,c,manual={}):
 	var lost=battle.kill
 	var kill=battle.lost
 	s.state.ai_battles+=1
+	var rescued=[]
 	if won:
-		occupy(s,a,c,garrison,fates,source)
+		rescued=occupy(s,a,c,garrison,fates,source)
 	else:
 		if a.men>0:s.regent.resettle(s,a.side,a.names,a.men,a.grain,a.p,s.corps.sync(a))
 		else:s.casualties(a.names,true,true,a.side,old,c.p,fates)
@@ -211,7 +213,7 @@ func siege(s,a,c,manual={}):
 	s.scouting[a.id]={action="攻克" if won else "攻城败退",p=c.p,men=a.men,place=c.title,own=notice}
 	s.armies.erase(a.id)
 	var bench=garrison.filter(func(n):return n not in defenders)
-	var report={impact=battle.impact,win=not won,own=own,other=other,left=defenders,left_bench=bench,right=attackers,lost=lost,kill=kill,title=source,defense=true,waves=battle.waves,detail=battle.detail,wall_loss=battle.wall_loss,p=c.p,plan=def,enemy_plan=atk,fates=fates}
+	var report={rescued=rescued,impact=battle.impact,win=not won,own=own,other=other,left=defenders,left_bench=bench,right=attackers,lost=lost,kill=kill,title=source,defense=true,waves=battle.waves,detail=battle.detail,wall_loss=battle.wall_loss,p=c.p,plan=def,enemy_plan=atk,fates=fates}
 	if attack.has("aids"):
 		report.aids=attack.aids
 		for r in report.aids:r.side=1-r.side
@@ -287,6 +289,7 @@ func occupy(s,a,c,garrison,fates,source):
 	c.pool=a.names.duplicate()
 	c.gov=c.pool[0]
 	c.leaders=[]
+	var rescued=s.free_compatriots(c)
 	s.casualties(garrison.duplicate(),true,true,old,a.side,c.p,fates)
 	c.guard=mini(s.economy.limits(c).guard,a.men)
 	c.mix=s.corps.portion(s.corps.sync(a),c.guard)
@@ -295,6 +298,7 @@ func occupy(s,a,c,garrison,fates,source):
 	s.revision+=1
 	s.state.ai_captures+=1
 	if old==s.player or s.sight.seen(c.p):s.msg(source+"攻克"+c.title)
+	return rescued
 
 # One draw for the whole column. Adjacent reinforcements stay outside the city.
 func escape_chance(own,enemy):
@@ -384,12 +388,12 @@ func escape(s):
 	s.state.assaults=s.state.get("assaults",0)+1
 	s.state.taken=s.state.get("taken",0)+1
 	s.state.ai_battles+=1
-	occupy(s,a,c,[] if success else plan.names,fates,source)
+	var rescued=occupy(s,a,c,[] if success else plan.names,fates,source)
 	s.scouting[a.id]={action="攻克",p=c.p,men=a.men,place=c.title,own=true}
 	s.armies.erase(a.id)
 	var outcome="突围成功 · 撤至"+refuge.title if success else "突围失败 · 全军溃散"
 	var report={p=c.p,win=false,defense=true,title=source,left=plan.names,right=a.names.duplicate(),
-		own=plan.own,other=plan.enemy,lost=lost,kill=0,fates=fates,impact=impact,escape_result=outcome}
+		own=plan.own,other=plan.enemy,lost=lost,kill=0,fates=fates,rescued=rescued,impact=impact,escape_result=outcome}
 	s.chronicle(report,old,a.side)
 	s.event=report
 	s.outcomes()

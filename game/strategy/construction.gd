@@ -142,7 +142,7 @@ static func automate(s,ledgers):
 		var l=ledgers[c.p]
 		if not books.has(c.side):books[c.side]={expense=0,net=0,food=0,cap=0}
 		var b=books[c.side]
-		b.expense+=l.salary+l.field+l.pay
+		b.expense+=l.salary+l.custody+l.field+l.pay
 		b.net+=l.gold
 		b.food+=l.food
 		b.cap+=storage(c)

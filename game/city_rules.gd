@@ -92,6 +92,9 @@ func siege(s,c):
 		if a.p in s.links[c.p] or a.p==c.p:force+=a.men
 	var minimum=maxi(1000,maxi(ceili(limits(c).guard*.25),ceili(c.guard*.6)))
 	return 2 if force>=minimum*2 else 1 if force>=minimum else 0
+func captive_cost():
+	return roundi(scale.salary*.5)
+
 func raw_ledger(s,c):
 	var z=limits(c)
 	var stage=siege(s,c)
@@ -113,6 +116,7 @@ func raw_ledger(s,c):
 	var army=ceili(c.guard*scale.guardFood*.001*[1.,1.3,1.5][stage])
 	var pay=ceili(c.guard*scale.guardPay*.001)
 	var salary=c.pool.size()*int(scale.salary)
+	var custody=c.get("captives",[]).size()*captive_cost()
 	var field=0
 	var posted_food=0
 	for a in s.armies.values():
@@ -122,7 +126,7 @@ func raw_ledger(s,c):
 		if base and base.p==c.p:
 			field+=wage(a.men,a.get("mix",[]),rate(s,a))
 			salary+=a.names.size()*int(scale.salary)
-	return {z=z,book=book,birth_factor=Works.factor(c,"民居")*s.armory.multiplier(book,"民书"),stage=stage,coin=coin,crop=crop,mouths=mouths,army=army+posted_food,posted_food=posted_food,pay=pay,salary=salary,field=field,gold=coin-pay-salary-field,food=0 if modern and stage else crop-mouths-army-posted_food,pol=pol,bonus=bonus}
+	return {z=z,book=book,birth_factor=Works.factor(c,"民居")*s.armory.multiplier(book,"民书"),stage=stage,coin=coin,crop=crop,mouths=mouths,army=army+posted_food,posted_food=posted_food,pay=pay,salary=salary,custody=custody,field=field,gold=coin-pay-salary-field-custody,food=0 if modern and stage else crop-mouths-army-posted_food,pol=pol,bonus=bonus}
 # Per-turn gross city output. Each row sets the rate on the excess only.
 # Rates are in tenths of a percent, including fractional food rates.
 const GOLD_BANDS=[[0,0],[2000,100],[5000,200],[10000,350],[20000,500],[30000,650]]
@@ -209,7 +213,8 @@ func trim_surplus(books,plots,balance,source,net,loss,minimum,turns):
 	var surplus=0
 	for p in plots:
 		income+=books[p][source]
-		surplus+=books[p][net]
+		# Calculate storage losses before charging custody, even with a full treasury.
+		surplus+=books[p][net]+(books[p].custody if net=="gold" else 0)
 	var charge=mini(surplus,int((balance-maxi(minimum,turns*income))/10.))
 	if charge<=0 or not income:return
 	var carry=0

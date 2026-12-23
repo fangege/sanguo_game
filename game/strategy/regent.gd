@@ -19,7 +19,7 @@ func plan(s):
 		s.state.ai_status[side]=launch(s,side,r,budget)
 		if s.ai.level(s)>0 and s.eras.year_of(s.state)!="legacy" and s.total(side)>=10 and s.state.ai_status[side]=="已出征":
 			var b=s.recruits.balance(s,side)
-			if b.net>0 and s.economy.funds[side]>=20*(b.field+b.salary):
+			if b.net>0 and s.economy.funds[side]>=20*(b.field+b.salary+b.custody):
 				for front in mini(4,int(s.total(side)/7)):
 					if launch(s,side,r,int(b.net)+600)!="已出征":break
 
@@ -94,7 +94,7 @@ func execute(s,side,r,budget,choices,status,paired=false):
 			if level>=2 and not relief:
 				reserve=e.wage(need,mix,120)*(1 if level==2 else 2)
 			if not relief and s.total(side)<=6:
-				reserve+=4*e.wage(need,mix,180)+6*e.scale.salary*c.pool.size()
+				reserve+=4*e.wage(need,mix,180)+6*(e.scale.salary*c.pool.size()+e.captive_cost()*c.captives.size())
 			if e.funds[side]<reserve+cost+rounds*e.wage(need,mix,180)+travel*e.wage(need,mix,120):continue
 			var supply=rounds*e.upkeep(need,mix,e.FOOD,180)+travel*e.upkeep(need,mix,e.FOOD,120)
 			if mini(e.grain[side],e.provisions(need,mix))<supply:continue

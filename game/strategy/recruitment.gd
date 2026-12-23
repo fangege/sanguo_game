@@ -226,13 +226,14 @@ func dismiss(s,c,n):
 	return true
 
 func balance(s,side,replacement=null):
-	var b={coin_loss=0,crop_loss=0,guard_pay=0,gross=0,salary=0,field=0,food=0,crop=0,men=0,mix=s.corps.ZERO.duplicate(),net=0,count=0}
+	var b={coin_loss=0,crop_loss=0,guard_pay=0,gross=0,salary=0,custody=0,field=0,food=0,crop=0,men=0,mix=s.corps.ZERO.duplicate(),net=0,count=0}
 	for l in s.economy.accounts(s,side,replacement).values():
 		b.coin_loss+=l.coin_loss
 		b.crop_loss+=l.crop_loss
 		b.guard_pay+=l.pay
 		b.gross+=l.coin
 		b.salary+=l.salary
+		b.custody+=l.custody
 		b.field+=l.field
 		b.net+=l.gold
 		b.crop+=l.crop
@@ -304,7 +305,7 @@ func plan(s,side):
 		if c.pool.size()>=e.limits(c).staff or c.pool.size()>=4:continue
 		for n in available(s,side):
 			var fee=price(s,n)
-			if cash-fee<maxi(400,b.salary+b.field) or reason(s,c,n):continue
+			if cash-fee<maxi(400,b.salary+b.custody+b.field) or reason(s,c,n):continue
 			var u=s.heroes[n]
 			var value=policy.value(u,c,fee)
 			if value>score:score=value;pick=n;host=c
@@ -354,4 +355,5 @@ func describe(s):
 	if b.net<0:tail="赤字 · 库金可撑%d轮"%int(e.funds[s.player]/-b.net)
 	if b.food<0 and b.net<0:tail+=" · 每轮缺粮%d"%-b.food
 	if b.food<0 and b.net>=0:tail="每轮缺粮%d · 暂缓扩军"%-b.food
-	return "收入%d  %d将俸禄−%d  %d兵军饷−%d  净金%+d  |  %s"%[b.gross,b.count,b.salary,b.men,b.field,b.net,tail]
+	var cost="  关押−%d"%b.custody if b.custody else ""
+	return "收入%d  %d将俸禄−%d  %d兵军饷−%d%s  净金%+d  |  %s"%[b.gross,b.count,b.salary,b.men,b.field,cost,b.net,tail]

@@ -4,7 +4,7 @@ func _init(kind="v1"):
 	style=kind
 
 func budget(cash,totals,budget):
-	var runway=cash/float(maxi(1,totals.salary+totals.field))
+	var runway=cash/float(maxi(1,totals.salary+totals.custody+totals.field))
 	if runway<3:budget=0
 	elif runway<6:budget=int(budget*.5)
 	elif runway>=12:budget+=mini(int(cash/20),900)
@@ -24,7 +24,7 @@ func value(u,c,fee):
 	return (200+u.politics if not c.gov else u.command/50.+u.lead*.3)-fee*.012-c.pool.size()*15+bonus
 
 func recruit(s,towns,cash,b):
-	return not (not towns.any(func(t):return not t.gov) and (b.count>=towns.size()*(3 if cash>20*(b.salary+b.field) else 2)+2 or (b.count>=towns.size()+2 and s.state.day%3!=0)))
+	return not (not towns.any(func(t):return not t.gov) and (b.count>=towns.size()*(3 if cash>20*(b.salary+b.custody+b.field) else 2)+2 or (b.count>=towns.size()+2 and s.state.day%3!=0)))
 
 func margin(s,side,b):
 	var cash=s.economy.funds[side]

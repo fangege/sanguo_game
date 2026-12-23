@@ -149,6 +149,12 @@ func meet(h):
 			else:h.center(279,y+46,"兵力  %d"%total,17)
 			h.center(279,y+79,"%d 名武将"%(e.left.size() if i==0 else e.right.size()),16,h.muted)
 	if result:
+		if e.get("rescued",[]):
+			var names="、".join(e.rescued)
+			var short=names if names.length()<=7 else e.rescued[0]+"等%d人"%e.rescued.size()
+			h.box(130,701,250,41)
+			h.center(255,710,"解救 · "+short,16,h.gold)
+			h.explain(Rect2(130,701,250,41),"归队武将 · "+names)
 		var gear=e.get("gear_result",{})
 		if gear and (gear.taken or gear.broken or gear.inherited):
 			var labels=[]

@@ -642,7 +642,7 @@ func city():
 	var post=s.muster.defense(s,c)
 	var guards=ec.defenders(s,post)
 	for n in rows:
-		var role="囚" if g.prison else "太守" if n==c.gov else c.title
+		var role="囚 · %d金/轮"%ec.captive_cost() if g.prison else "太守" if n==c.gov else c.title
 		if n in guards and n==c.gov and post.has("roster"):role="太守 · 参战"
 		elif n in guards:role+=" · "+("主守" if n==guards[0] else "副守")+("定" if n in c.leaders else "")
 		places[n]=role
@@ -673,6 +673,7 @@ func city():
 	if post.has("roster"):status="守城 %d 将 · 驻军 %d · 队伍 %d"%[guards.size(),c.guard,post.guard-c.guard]
 	if s.war.current(s,c):status="被围 · "+s.war.supply(s,s.war.current(s,c),c)
 	elif ec.siege(s,c):status+="   ·   遭围城"
+	if own and g.prison:status="本城关押 %d 人 · 每回合 %d 金"%[c.captives.size(),l.custody]
 	text(181,637,status,14,gold,198 if own and g.chosen in c.pool else 328)
 	explain(Rect2(181,637,328,32),status+(" · "+"、".join(guards) if post.has("roster") and guards else ""))
 	if own:
@@ -1655,6 +1656,8 @@ func captive_places(hosts):
 func prisoner_panel():
 	var hosts=s.prisoners()
 	window("回合末  ·  俘将处置    %d 人"%hosts.size(),150)
+	var fee=s.economy.captive_cost()
+	text(625,140,"继续关押每人每回合 %d 金   ·   合计 %d 金 / 回合"%[fee,fee*hosts.size()],18,amber)
 	var places=captive_places(hosts)
 	var names=sorted_names(hosts.keys(),"captives",places)
 	var pages=maxi(1,ceili(names.size()/7.0))

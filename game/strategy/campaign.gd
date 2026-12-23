@@ -802,6 +802,24 @@ func pay(c,g,f=0):
 	economy.funds[c.side]-=g
 	economy.grain[c.side]-=f
 	return true
+# Only current prisoners held here may return. A surrender ends captivity.
+func free_compatriots(c):
+	var rescued=[]
+	for n in c.captives.duplicate():
+		var u=heroes.get(n)
+		if not u or u.get("captured_from","")!=c.side or u.get("status","")!="被俘":continue
+		if n in state.fallen or n in rescued:continue
+		c.captives.erase(n)
+		u.erase("captured_from")
+		u.erase("appeal_day")
+		u.status="负伤" if u.injury>0 else "在役"
+		if n not in c.pool:c.pool.append(n)
+		rescued.append(n)
+	if rescued:
+		revision+=1
+		if c.side==player:bulletin(c.p,"内政",c.title+"解救俘将，"+"、".join(rescued)+"已归队")
+	return rescued
+
 func prisoners():
 	var hosts={}
 	for c in cities.values():
@@ -890,6 +908,7 @@ func manage(c,act,prisoner="",batch=false):
 			c.captives.erase(n)
 			u.erase("captured_from")
 			u.erase("appeal_day")
+			revision+=1
 			economy.appoint(self,c)
 			if batch:return true
 			bulletin(c.p,act,result)
@@ -1064,6 +1083,7 @@ func casualties(ns,defeat,removed,side,victor,p,fates):
 					hero.status="被俘"
 					hero.captured_from=side
 					host.captives.append(n)
+				revision+=1
 				fates[n]={status=hero.status,where=host.title}
 			else:
 				hero.status="逃脱"
@@ -1104,6 +1124,7 @@ func chronicle(e,side,other_side):
 	if e.has("surrender"):
 		var row=e.surrender
 		e.note+="  俘兵%d  补队%d  预备%d  解散%d"%[row.total,row.joined,row.reserve,row.dismissed]
+	if e.get("rescued",[]):e.note+="  解救俘将 "+"、".join(e.rescued)
 	if e.has("escape_result"):e.note+="  "+e.escape_result
 	if e.get("impact",""):e.note+="  "+e.impact
 	bulletin(e.p,"战报",e.note,e.get("id",-1))
@@ -1418,6 +1439,8 @@ func load_game(path=save_path):
 				a.erase("objective")
 				a.erase("reinforce")
 				a.erase("relief")
+	# Earlier versions could leave friendly prisoners behind after recapture.
+	for town in cities.values():free_compatriots(town)
 	economy.restore(self)
 	for n in heroes:growth.refresh(n,heroes[n])
 	for a in armies.values():growth.reconcile(self,a)

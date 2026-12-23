@@ -9,7 +9,7 @@ func check(g):
 		var z=ec.limits(c)
 		assert(c.title==p.name and z.pop>=c.pop and not c.has("food") and not c.has("policy"))
 		var l=ec.ledger(s,c)
-		assert(l.gold==l.coin-l.pay-l.salary-l.field and l.food==l.crop-l.mouths-l.army)
+		assert(l.gold==l.coin-l.pay-l.salary-l.field-l.custody and l.food==l.crop-l.mouths-l.army)
 		var d=s.corps.db.cities[c.id]
 		for v in [d.iron,d.wood,d.horses]:assert(v>=0 and v<=5)
 		assert(c.guard==s.corps.total(c.mix) and c.guard<=z.guard)
