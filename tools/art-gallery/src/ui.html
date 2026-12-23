@@ -39,6 +39,7 @@
 <div class="workspace-bar">
  <div class="workspace-label">模型工作区 <span>{{allTabs.length}} 个标签页</span></div>
  <div class="workspace-actions">
+  <button :disabled="!ready||busy" @click="compareColors(activePane)" title="复制当前模型到另一侧，独立调整配色">配色对比</button>
   <button v-if="panes.length===1" :disabled="ix<0||busy" @click="splitActive" title="向右拆分当前标签页">▥ 左右对比</button>
   <template v-else>
    <button :disabled="!panes.every(p=>p.ready)||busy" @click="syncCamera" title="将活动视图的方向与相对缩放复制到另一侧">同步视角</button>
@@ -52,7 +53,7 @@
  <section v-for="pane in panes" :key="pane.id" class="model-pane" :class="{active:pane.id===activeId}" :data-pane="pane.id" @pointerdown="updateFocus(pane)">
   <div class="editor-tabs" role="tablist" :aria-label="'模型标签组 '+pane.id" @dragover.prevent @drop.stop="dropTab(pane,-1,$event)">
    <div v-for="i in pane.tabs" :key="i" class="editor-tab" :class="{selected:pane.selected===i}" :draggable="!busy" @dragstart="beginDrag(pane,i,$event)" @dragend="drag=null" @dragover.prevent @drop.stop="dropTab(pane,i,$event)">
-    <button type="button" role="tab" :aria-selected="pane.selected===i" :title="items[i].name+' · '+items[i].id" :disabled="busy" @click.stop="selectTab(pane,i)"><span class="tab-dot"></span><span class="tab-name">{{items[i].name}}</span></button>
+    <button type="button" role="tab" :aria-selected="pane.selected===i" :title="items[i].name+' · '+items[i].id" :disabled="busy" @click.stop="selectTab(pane,i)"><span class="tab-dot"></span><span class="tab-name">{{items[i].name}}<small v-if="Object.keys(pane.colors[items[i].id]||{}).length" class="color-tab-tag"> · 自定义</small></span></button>
     <button class="tab-close" :aria-label="'关闭 '+items[i].name" :disabled="busy" @click.stop="closeTab(pane,i)">×</button>
    </div>
    <span v-if="!pane.tabs.length" class="no-tabs">未打开模型</span>
@@ -63,6 +64,7 @@
     <div class="top"><div class="tabs"><button v-for="(v,i) in ['单体','近景','远景','六角']" :disabled="!pane.ready" :class="{on:pane.mode===i}" @click="change(pane,i)">{{v}}</button></div></div>
     <div v-if="!pane.ready" class="loading">{{pane.err||'正在加载模型…'}} <button v-if="pane.err" @click="loadPanel(pane)">重试</button></div>
     <div class="side" v-if="pane.ready">
+     <button class="palette-toggle" title="打开当前侧配色" aria-label="打开当前侧配色" @click="pane.paletteOpen=!pane.paletteOpen;updateFocus(pane)">🎨</button>
      <button title="放大" @click="invoke(pane,'zoom',1.18)">＋</button><button title="缩小" @click="invoke(pane,'zoom',.85)">−</button><button title="复位" @click="invoke(pane,'look',0)">⟲</button>
     </div>
     <div class="hud"><span>{{items[pane.selected].id}}</span>　{{pane.cam.zoom}}%　{{pane.cam.angle}}° <span v-if="pane.mode"> · 比例示意</span></div>
@@ -91,6 +93,25 @@
 <div v-if="folderError" class="warn">{{folderError}}</div>
 <div class="id"><button class="copy" title="复制模型 ID" aria-label="复制模型 ID" @click="copyId"><b id="model-id">{{cur.id}}</b><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M5 16H3V3H16V5"/></svg></button> V{{cur.version}}<span :class="status==='ok'?cur.state:status">{{badge(cur)}}</span></div>
 <h1>{{cur.name}}</h1><p>{{cur.desc}}</p>
+<section class="palette-panel" aria-label="模型自定义配色">
+ <div class="section"><span>模型配色</span><button :disabled="!ready" @click="activePane.paletteOpen=!activePane.paletteOpen">{{activePane.paletteOpen?'收起':'展开'}}</button></div>
+ <div v-if="activePane.paletteOpen&&ready" class="palette-body">
+  <div class="palette-caption">{{panes.length===2?(panes[0].id===activeId?'左侧独立配色':'右侧独立配色'):'当前标签页配色'}} · {{activePane.paletteRows.length}} 个可调色组</div>
+  <div class="palette-actions"><button @click="compareColors(activePane)">复制配色并列查看</button><button @click="resetColors(activePane)">恢复原色</button></div>
+  <label class="palette-target">预设应用到<select v-model="activePane.paletteTarget"><option v-for="r in activePane.paletteRows" :key="r.id" :value="r.id">{{r.label}}{{r.id==='roof'&&activePane.paletteRows.some(x=>x.id==='flag')?' + 旗帜':''}}</option></select></label>
+  <div class="palette-presets"><button v-for="[name,value] in presets" :key="value" :title="name" :aria-label="'应用'+name+'色预设'" :style="{background:value}" @click="preset(activePane,value)"></button></div>
+  <div class="palette-materials">
+   <div v-for="r in activePane.paletteRows" :key="r.id" class="palette-row" :data-color-key="r.id">
+    <span class="palette-original" :style="{background:r.original}" :title="'原色 '+r.original"></span><label :for="'palette-'+r.id">{{r.label}}</label>
+    <input :id="'palette-'+r.id" type="color" :aria-label="r.label+' 自定义颜色'" :value="paletteColors(activePane)[r.id]||r.original" @input="setColor(activePane,r.id,$event.target.value)">
+    <button :disabled="!paletteColors(activePane)[r.id]" :title="'恢复'+r.label+'原色'" @click="setColor(activePane,r.id,r.original)">↺</button>
+   </div>
+  </div>
+  <div class="palette-scheme"><label>保存配色方案<input v-model="activePane.schemeName" maxlength="40" placeholder="方案名称"></label><button :disabled="!activePane.schemeName.trim()" @click="saveScheme(activePane)">保存</button></div>
+  <div class="palette-scheme" v-if="schemeNames(activePane).length"><select aria-label="已保存配色方案" v-model="activePane.schemeChoice" @change="loadScheme(activePane)"><option value="">选择已保存方案</option><option v-for="n in schemeNames(activePane)" :key="n" :value="n">{{n}}</option></select><button :disabled="!activePane.schemeChoice" @click="deleteScheme(activePane)">删除</button></div>
+  <div class="palette-caption">配色仅保存在当前浏览器，不修改原模型或游戏资源。{{schemeNotice}}</div>
+ </div><div v-else class="palette-caption">按材质或原色块自定义，不改变模型 ID。</div>
+</section>
 <div class="usage-section"><div class="section">使用主题 <span v-if="cur.themes.length>1" class="shared-tag">共用模型</span></div>
 <div class="reference-chips theme-chips"><span v-for="t in cur.themes" :key="t" :class="'theme-'+t">{{themeNames[t]}}</span><span v-if="!cur.themes.length">当前无已验证使用关系</span></div>
 <div v-if="cur.usage.length" class="usage-details"><details v-for="t in cur.themes" :key="t"><summary>{{themeNames[t]}} · {{[...new Set(cur.usage.filter(u=>u.theme===t).map(u=>u.context))].join(' / ')}}</summary><div v-for="(u,i) in cur.usage.filter(u=>u.theme===t)" :key="i" class="usage-row"><small>{{u.context}} · {{u.source}}</small><div v-if="u.entities?.length" class="reference-chips"><span v-for="e in u.entities" :key="e.source" :title="e.source">{{e.name}}</span></div><small v-else-if="u.level">等级 {{u.level}} 可用变体</small></div></details></div></div>
@@ -110,3 +131,4 @@
 <div class="actions"><button :disabled="!ready||busy||status!=='ok'" @click="save('revise')">需修改</button><button :disabled="!ready||busy||status!=='ok'" @click="save('approved')">审核通过</button></div>
 <p class="msg" role="status">{{msg||'审核后仍需单独接入游戏'}}</p>
 </aside><aside v-else class="empty-inspector">打开模型后查看详情与审核记录。</aside></div><div class="toast" role="status" v-if="notice">{{notice}}</div>
+
