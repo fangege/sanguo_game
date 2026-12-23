@@ -3,7 +3,7 @@ const clean=s=>s.normalize('NFKC').trim().toUpperCase().replace(/[\s_‐‑–�
 const endpoint='/_gallery/folders',storage='sanguo.gallery.folders.v1'
 export const findId=(items,hash)=>items.findIndex(m=>clean(m.id)===clean(hash)||m.references?.some(r=>clean(r.id)===clean(hash)||clean(r.source)===clean(hash)))
 export function useCatalog({items,cur,offline,ready,busy,pick}){
- const themeNames={classic:'青绿沙盘',hero:'英雄战纪',scroll:'千里江山'}
+ const themeNames={classic:'青绿沙盘',hero:'英雄纪元',scroll:'千里江山'}
  const search=ref(''),editing=ref(false),path=ref(''),folderError=ref(''),notice=ref(''),loaded=ref(false)
  let timer
  const folders=computed(()=>{
@@ -27,7 +27,7 @@ export function useCatalog({items,cur,offline,ready,busy,pick}){
  }
  const shown=computed(()=>{
   const q=clean(search.value)
-  return items.filter(m=>!q||[m.name,m.id,m.folder,category(m),...m.themes.map(t=>themeNames[t]),m.themes.length>1?'跨主题共用':'',m.themes.length?'':'旧馆藏',...(m.references||[]).flatMap(r=>[r.name,r.id,r.source,r.folder]),...m.usage.flatMap(u=>[u.context,u.source,...(u.entities||[]).flatMap(r=>[r.name,r.source])])].some(s=>clean(s||'').includes(q)))
+  return items.filter(m=>!q||[m.name,m.id,m.folder,category(m),...m.themes.map(t=>themeNames[t]),m.themes.includes('hero')?'英雄战纪':'',m.themes.length>1?'跨主题共用':'',m.themes.length?'':'旧馆藏',...(m.references||[]).flatMap(r=>[r.name,r.id,r.source,r.folder]),...m.usage.flatMap(u=>[u.context,u.source,...(u.entities||[]).flatMap(r=>[r.name,r.source])])].some(s=>clean(s||'').includes(q)))
  })
  const tree=computed(()=>groups.map(([id,label])=>{
   const categories=new Map()
@@ -157,3 +157,4 @@ export function useCatalog({items,cur,offline,ready,busy,pick}){
  onUnmounted(()=>{window.removeEventListener('hashchange',follow);clearTimeout(timer)})
  return {themeNames,folders,shown,search,editing,path,notice,loaded,folderError,filter,reset,syncPick,edit,move,copyId,tree,isOpen,toggle,collapseAll,activePath,selectModel,locate}
 }
+
