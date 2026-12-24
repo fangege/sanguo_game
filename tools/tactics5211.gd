@@ -59,7 +59,10 @@ func siege(req):
 	var cavalry=b.units[7*a+4]
 	check(orders.priority(b,cavalry,0)>orders.priority(b,shield,0),"cavalry leads")
 	check(orders.priority(b,shield,1)>orders.priority(b,cavalry,1),"infantry leads")
-	check(orders.gun_goal(b,1)==b.gate and orders.gun_goal(b,2)==bow.p,"gate or platform")
+	check(orders.gun_goal(b,1)==b.gate and orders.gun_goal(b,2)==b.gate,"coordinate with archers")
+	var unsupported=Board.new(req)
+	unsupported.units.erase(7*a+3)
+	check(orders.gun_goal(unsupported,2)==bow.p,"suppress when archers unavailable")
 	b.forts[b.gate]-=1
 	check(orders.gun_goal(b,2)==b.gate,"complete damaged gate")
 	shield.p=b.gate

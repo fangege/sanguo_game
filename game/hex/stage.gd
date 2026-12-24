@@ -533,6 +533,7 @@ func impact_point(scene):
 	var wall=b.wall_hp(scene.cell,scene.walls)>0
 	if wall and b.urban():
 		var h=Rampart.height(b)
+		if scene.cell in b.platforms and scene.before[scene.actor].k==3:return dst+Vector3.UP*(h+1.4)
 		if scene.cell==b.gate:return dst+Vector3(-3.55,h*.53,0)
 		if scene.cell not in b.platforms:dst.x+=2.075 if scene.cell.y%2==0 else -2.075
 		return dst+Vector3.UP*h+dir.normalized()*1.76
@@ -556,6 +557,9 @@ func arc_point(scene,i,q):
 	var dst=impact_point(scene)
 	var side=Vector3.UP.cross(dst-src).normalized()
 	var height=10. if stone else 3.1+(i%3)*.51
+	if unit.k==3 and b.urban():
+		if unit.p in b.platforms and b.wall_hp(unit.p,scene.walls)>0:src+=deck(unit.p)
+		if b.screened(unit.p,scene.cell):height+=Rampart.height(b)+1.4
 	if scene.action=="射将":height=clampf(src.distance_to(dst)*.2,1.5,6.)
 	if not stone and unit.k<7:
 		src+=side*(i%3-1)*1.44+src.direction_to(dst)*(floori(i/3.)-1)*1.45

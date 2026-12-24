@@ -82,6 +82,14 @@ func cast(h,s,t):
 	var intensity=f*(.7 if r.blocked else 1.)
 	h.draw_arc(c,18.+(98. if r.tiles.size()>1 else 49.)*sqrt(k),0,TAU,48,Color(tint,f),3.,true)
 	match r.name:
+		"火箭":
+			seal(h,c,42.*f,t,tint)
+			for i in 3:
+				var tip=c+Vector2((i-1)*18,-17.-sin(k*PI)*38.)
+				var tail=tip+Vector2(-14.,26.)
+				h.draw_line(tail,tip,Color(1.,.28,.01,.5*f),7.,true)
+				h.draw_line(tail,tip,Color(WHITE,f),2.,true)
+				if f>.02:flames(h,tip,t+i,.39*f)
 		"火攻":
 			for p in r.burn:
 				var a=s.point(p)

@@ -96,7 +96,9 @@ func select(id):
 		var u=b.units[id]
 		if u.skill in b.arts.RANGE:
 			for p in b.land:
-				if u.skill=="东风" or b.dist(u.p,p)<=b.radius(u):area[p]=0
+				if u.skill=="火箭":
+					if b.arts.target(b,u,p):area[p]=0
+				elif u.skill=="东风" or b.dist(u.p,p)<=b.radius(u):area[p]=0
 		else:area=b.movement(u,paths,b.officer_skill(u))
 
 func ready():
@@ -178,11 +180,12 @@ func command(key):
 					return
 				u.skill="" if u.skill==key else key
 				select(u.id)
-		"将技","次计":
+		"将技","次计","火箭":
 			var u=b.units.get(selected)
-			var slot=0 if key=="将技" else 1
-			if ready() and u!=null and b.active(u) and slot<u.plans.size():
+			var slot=0 if key=="将技" else 1 if key=="次计" else u.plans.find("火箭") if u!=null else -1
+			if ready() and u!=null and b.active(u) and slot>=0 and slot<u.plans.size():
 				var name=u.plans[slot]
+				if key=="次计" and name=="火箭":return
 				if name in u.used:
 					b.note=name+" 本场已用"
 					return
@@ -251,6 +254,7 @@ func input(e,buttons):
 			KEY_R:command("射将")
 			KEY_Q:command("将技")
 			KEY_W:command("次计")
+			KEY_T:command("火箭")
 			KEY_TAB:command("下一队")
 			KEY_SPACE:command("待命")
 			KEY_P:command("暂停")
@@ -335,8 +339,12 @@ func unit_detail(u):
 	if b.spec.siege and u.s==b.army.attacker and not b.breached() and u.k in [0,1,2,4,5]:
 		if u.k in [4,5]:detail="骑兵破墙较弱" if b.urban() else "骑兵破墙同民兵"
 		if b.army.count[u.id]>3000:detail+=" · 破墙最多计3000人"
+	if b.urban() and u.k==3 and u.s==b.army.attacker:
+		detail="城台驻军减伤30% · 隔墙减伤50%"
+		if "火箭" in u.effects and b.wall_hp(b.gate)>0:detail="火箭剩%d轮 · 可射城门，不能射墙"%u.effects["火箭"].left
 	if u.k==6:detail="单格投石 · 移动后不能发射" if b.urban() else "移动后不能投石"
-	if b.urban() and u.s!=b.army.attacker and u.k in [3,6]:detail="弓兵、投石可登城台"
+	if b.urban() and u.s!=b.army.attacker and u.k in [3,6]:
+		detail="城台射程 +1 · 受箭伤 −30%" if b.high_bow(u) else "弓兵、投石可登城台"
 	if u.k==7:detail="邻格用刀 · 两格射箭 · 骑行"
 	if u.skill in b.arts.RANGE:return b.arts.detail(b,u,u.skill)
 	if u.skill:detail="原地射击可达敌将，无反击 · R 取消" if u.skill=="射将" else "右键冲击可达敌将，原路返回 · E 取消"
@@ -383,6 +391,7 @@ func display_state(u,hover,ok):
 			var r=b.arts.forecast(b,u,hover)
 			if r:
 				label=r.name+" · "+("全军" if r.name=="东风" else "覆盖 %d 格"%r.tiles.size())
+				if r.name=="火箭":label="火箭 · 己方弓兵"
 				hint=b.arts.summary(r)
 				combat=true
 				if r.reader:
@@ -407,8 +416,13 @@ func display_state(u,hover,ok):
 		elif row:
 			if u.k==7 and row[0]=="攻击":row[0]=b.weapon(u,hover)
 			hint="本段破墙 %d · 剩余 %d"%[row[1],b.wall_hp(hover)-row[1]] if row[0]=="破墙" and b.urban() else "%s %d   反击 %d"%row
+			if row[0]=="攻击" and b.bow_cover(u,hover)>0:
+				var cover=b.bow_cover(u,hover)
+				label="城台驻军 · 减伤 30%" if cover==30 else "隔墙射击 · 减伤 50%"
+				hint="%s −%d"%[b.units[id].title,row[1]]
 			if b.urban() and hover==b.gate and row[0]=="破墙":
 				hint="破门 %d · 剩余 %d · 城墙耐久的 %d%%"%[row[1],b.wall_hp(hover)-row[1],b.GATE_PERCENT]
+			if u.k==3 and row[0]=="破墙":hint="火箭破门 %d · 剩余 %d"%[row[1],b.wall_hp(hover)-row[1]]
 			combat=true
 		elif ok and b.officer_skill(u):
 			hint=b.duel_block(u,hover,area)+(" · R 取消" if u.skill=="射将" else " · E 取消")
@@ -423,6 +437,8 @@ func display_state(u,hover,ok):
 			elif b.leads(u,b.units[id]) and u.get("lead_war",u.war)>0:effect+=" · 额外加攻 +%d%%"%u.get("lead_war",u.war)
 			hint=effect
 		elif ok and hover in area:hint="移动消耗 %d"%area[hover]+("  到达即停" if b.stopped(u,hover) else "")
+		if ok and u.k==3 and b.urban() and u.s==b.army.attacker and not combat and hover==b.gate and b.wall_hp(hover)>0:
+			hint="火箭已备 · 靠近城门再射击" if "火箭" in u.effects else "需军师施放火箭，弓兵才能破门"
 		var officer=b.occupant(hover,true)
 		if officer>=0 and not combat and (not ok or not u.skill):
 			var hero=b.units[officer]

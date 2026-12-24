@@ -317,6 +317,8 @@ func physical_fx(h,t):
 	var contact=stage.terrain.project(stage.impact_point(self))
 	var dir=origin.direction_to(target)
 	var wall=board.wall_hp(cell,walls)>0
+	var burning=wall and cell==board.gate and action=="射箭" and "火箭" in before[actor].effects
+	if action=="射箭" and cell in board.platforms:wall=false
 	var rock=action=="投石"
 	var charge=action in ["冲击","斩将"]
 	if action=="斩将":
@@ -336,6 +338,11 @@ func physical_fx(h,t):
 			if q<1.:
 				var tail=stage.terrain.project(stage.arc_point(self,i,maxf(0.,q-.11)))
 				var tip=stage.terrain.project(stage.arc_point(self,i,q))
+				if burning:
+					h.draw_line(tail,tip,Color(1.,.24,.01,.54),6.,true)
+					h.draw_line(tail,tip,Color("ffd462"),2.,true)
+					h.draw_circle(tip,3.,Color("fff4a0"))
+					continue
 				if action=="射将":
 					for j in 5:
 						var next=stage.terrain.project(stage.arc_point(self,i,maxf(0.,q-.04*(j+1))))
@@ -352,6 +359,7 @@ func physical_fx(h,t):
 				h.draw_line(tip,tip+Vector2(sin(i)*5.,-7.)*p,Color(LIGHT,1.-p),1.6,true)
 	if t<impact:return
 	var k=(t-impact)/(1.-impact)
+	if burning and k<.98:fx.flames(h,contact,t*1.6,1.22*(1.-k))
 	var heavy=rock or charge or wall
 	var broken=wall and not board.wall_hp(cell)
 	if heavy:

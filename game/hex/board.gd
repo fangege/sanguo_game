@@ -121,6 +121,8 @@ func _init(req):
 				var mind=data.get("raw_wit",data.wit)
 				units[id].gear=gear
 				arts.learn(units[id],mini(100,mind)+gear.get("wit",0))
+				if urban() and left and units[id].wit>=80 and army.count[s*7+3]>0 and wall_hp(gate)>0:
+					units[id].plans.append("火箭")
 				units[id].types=data.get("command_types",[])
 				units[id].lead_war=clampi(natural,0,100)
 				units[id].war=clampi(units[id].lead_war+gear.get("war",0),0,110)
@@ -454,9 +456,21 @@ func hold(u,guard):
 	u.done=true
 	u.mp=0
 
+# Only an archer stationed on a standing defender platform gains range.
+func high_bow(u):
+	return u.k==3 and urban() and u.s!=army.attacker and u.p in platforms and wall_hp(u.p)>0
+
+# Cover is local to the target and the exact flight path, not a global breach flag.
+func bow_cover(u,p):
+	if u.k!=3 or not urban() or u.s!=army.attacker:return 0
+	if p in platforms and wall_hp(p)>0:return 30
+	if column(u.p)<WALL_X and column(p)>WALL_X and screened(u.p,p):return 50
+	return 0
+
+const FIRE_ARROW_RATE=.20
 func radius(u):
 	if u.skill in arts.RANGE:return arts.reach(self,u)
-	if u.k<7:return maxi(1,RANGE[u.k]-u.effects.get("迷阵",{}).get("range_loss",0))
+	if u.k<7:return maxi(1,RANGE[u.k]+int(high_bow(u))-u.effects.get("迷阵",{}).get("range_loss",0))
 	return RANGE[3]
 
 func weapon(u,p):
@@ -575,10 +589,14 @@ func target(u,p,area=null):
 	if u.skill and not officer_skill(u):return ""
 	if officer_skill(u):return u.skill if duel_block(u,p,area)=="" else ""
 	var d=dist(u.p,p)
-	if d>radius(u) or screened(u.p,p):return ""
+	if d<1 or d>radius(u):return ""
 	var id=occupant(p)
-	if d<1:return ""
 	if d==2 and u.k in [3,7,8] and not clear_shot(u.p,p):return ""
+	if urban() and u.k==3 and u.s==army.attacker:
+		if p==gate and wall_hp(p)>0 and "火箭" in u.effects:return "破墙"
+		# Suppress a garrison without damaging its platform or targeting a sheltered officer.
+		if id>=0 and units[id].s!=u.s and units[id].k<7 and bow_cover(u,p)>0:return "攻击"
+	if screened(u.p,p):return ""
 	if protected_site(p,u.s):return "破墙" if u.k in [0,1,2,4,5,6] else ""
 	if id>=0 and units[id].s!=u.s:return "攻击"
 	if hostile(p,u.s):return "伤将"
@@ -616,6 +634,7 @@ func damage(u,v):
 		factor*=personal_attack(u)
 		if weapon(u,v.p)=="射箭":factor*=Army.MATCH[3][v.k]*.01
 	if land[v.p] in ["树林","丘陵"]:factor*=.8
+	if u.k==3:factor*=1.-bow_cover(u,v.p)*.01
 	if v.guard:factor*=.72
 	factor*=1.-disruption(u)
 	if v.effects:factor*=1.+disruption(v)
@@ -644,7 +663,7 @@ func preview(u,p,area=null):
 			if kind=="斩将":back=escort_hit(u,hero)
 		"破墙":
 			var men=army.count[u.id] if u.k==6 else mini(3000,army.count[u.id])
-			var rate=BREAK[0 if not urban() and u.k in [4,5] else u.k]
+			var rate=FIRE_ARROW_RATE if u.k==3 else BREAK[0 if not urban() and u.k in [4,5] else u.k]
 			hit=mini(wall_hp(p),ceili(men*rate*(1.+command_bonus(u)*.01)*(1.+morale(u.s).x*.01)))
 		"攻击":
 			var v=units[id]
@@ -681,6 +700,7 @@ func attack(u,p):
 	note=u.title+" · "+(weapon(u,p) if u.k==7 else row[0])+" %d  反击 %d"%[row[1],row[2]]
 	match row[0]:
 		"破墙":
+			if u.k==3:note="火箭破门 −%d"%row[1]
 			var key=wall_key(p)
 			forts[key]-=row[1]
 			if urban():

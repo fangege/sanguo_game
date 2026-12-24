@@ -99,6 +99,10 @@ func gun_goal(b,tier):
 		var bow=b.units.get((1-b.army.attacker)*7+3)
 		if bow and bow.p in b.platforms and b.wall_hp(bow.p)>0 and b.turn+4<b.limit:return bow.p
 		return b.VOID
+	# Archers can suppress the crew. Keep the engine on the shortest line to
+	# the gate rather than diverting into the extended fire of a manned tower.
+	var archers=b.units.get(7*b.army.attacker+3)
+	if not b.breached() and archers!=null:return main
 	var deck=battery(b)
 	if deck!=b.VOID:
 		# Prefer taking out the bow tower. Finish a partly broken gate first.
@@ -135,6 +139,7 @@ func attack_score(b,u,p,kind,tier):
 				if b.dist(p,b.city)<=b.MOVE[target.k] and b.column(p)>=b.WALL_X:value+=500.
 				if tier==2 and b.land[p] in [b.bridge_name(),"缺口"]:value+=260.
 			if tier==2 and target.k==6 and not b.breached():value+=420.
+		elif u.k==3 and p in b.platforms and b.wall_hp(p)>0:value+=160. if target.k==3 else 100.
 		elif p==b.city:value+=1200.
 		elif b.land[p]=="缺口":value+=380.
 	elif tier==2 and target.k in FIRE:value+=130.
@@ -147,9 +152,9 @@ func danger(b,u,p):
 	for foe in b.units.values():
 		if foe.s==u.s or foe.k>=7:continue
 		var d=b.dist(foe.p,p)
-		if d>b.radius(foe) or b.screened(foe.p,p):continue
+		if d>b.radius(foe) or (b.screened(foe.p,p) and not b.bow_cover(foe,p)):continue
 		if foe.k==3 and d==2 and not b.clear_shot(foe.p,p):continue
-		loss+=b.army.count[foe.id]*b.Army.MATCH[foe.k][u.k]*.0035*b.Army.ARMOR[u.k]
+		loss+=b.army.count[foe.id]*b.Army.MATCH[foe.k][u.k]*.0035*b.Army.ARMOR[u.k]*(1.-b.bow_cover(foe,p)*.01)
 	return minf(1.5,loss/maxi(1,b.army.count[u.id]))
 
 func description(b):

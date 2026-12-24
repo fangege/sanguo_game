@@ -77,6 +77,11 @@ func attacks(b,tier):
 			u.skill=skill
 			var points=targets.keys()
 			if skill=="东风":points=[u.p]
+			if skill=="火箭":
+				var bow=b.units.get(7*u.s+3)
+				if bow==null or b.breached() or b.arts.fire_arrow_issue(b,u)!="":continue
+				if b.dist(bow.p,b.gate)>b.radius(bow) or not b.clear_shot(bow.p,b.gate):continue
+				points=[bow.p]
 			if skill=="救治":
 				points=[]
 				for v in b.units.values():
@@ -86,7 +91,7 @@ func attacks(b,tier):
 					if tile not in points:points.append(tile)
 			var zone=area if b.officer_skill(u) else null
 			for p in points:
-				if zone==null and skill!="东风" and b.dist(u.p,p)>b.radius(u):continue
+				if zone==null and skill not in ["东风","火箭"] and b.dist(u.p,p)>b.radius(u):continue
 				var r={}
 				var row=[]
 				if skill in b.arts.RANGE:
@@ -97,7 +102,7 @@ func attacks(b,tier):
 				if b.urban() and row[0]=="破墙":
 					if u.k==6:
 						if p!=bombard:continue
-					elif b.breached() or p!=goal:continue
+					elif b.breached() or (p!=goal and u.k!=3):continue
 				if u.k==6 and goal!=b.VOID and not b.breached() and row[0]!="破墙" and b.objective_distance(u.p,goal)>3:continue
 				var score=float(row[1])
 				if row[0]=="斩将":
@@ -123,6 +128,7 @@ func attacks(b,tier):
 						if row[1]>=b.army.count[id]:score+=200
 						elif row[1]+follow(b,u,p)>=b.army.count[id]:score+=70
 					if p==goal or (row[0]=="破墙" and b.wall_key(p)==goal):score+=900
+				if skill=="火箭":score+=380.+r.duration*50.
 				if b.urban() and row[0]=="破墙":score+=500
 				if b.urban() and tier>0 and u.s!=b.army.attacker and b.land[p] in ["缺口",b.bridge_name(),"城内","主城"]:score+=150
 				score+=orders.attack_score(b,u,p,row[0],tier)
@@ -176,6 +182,7 @@ func choose(b,options,tier):
 		var pos=b.units[id].p
 		var first=options[0]
 		for action in options:
+			if b.units[id].k==3 and action.skill=="火箭":return action
 			if action.id!=id:continue
 			var d=b.dist(pos,action.p)-b.dist(pos,first.p)
 			if d<0 or (d==0 and action.score>first.score):first=action
@@ -234,7 +241,7 @@ func reply(b,order,blocked):
 		if sim.phase==sim.army.attacker and sim.city in area:return 100000.
 		var original=v.p
 		for target in sim.units.values():
-			if target.s==v.s or target.k>=7 or sim.protected_site(target.p,v.s):continue
+			if target.s==v.s or target.k>=7 or (sim.protected_site(target.p,v.s) and v.k!=3):continue
 			if sim.dist(original,target.p)>v.mp+sim.radius(v):continue
 			for p in area:
 				if p==original or sim.dist(p,target.p)>sim.radius(v):continue
@@ -329,6 +336,14 @@ func siege_move(b,u,home,passenger,tier):
 		if ranged:
 			var distance=b.dist(p,aim)
 			if distance<=b.radius(u) and not b.screened(p,aim):value=6.-distance
+			if u.k==3 and not home and not broken:
+				# Seek a clear shot from beside the crossing, leaving the bridge to melee.
+				if b.dist(p,b.gate)<=b.radius(u) and b.clear_shot(p,b.gate):
+					value-=38.
+					if "火箭" in u.effects:value-=70.
+				for top in b.platforms:
+					if b.wall_hp(top)>0 and b.occupant(top)>=0 and b.dist(p,top)<=b.radius(u) and b.clear_shot(p,top):
+						value-=26.
 			if home and p in b.platforms and b.wall_hp(p)>0:value=-80.
 			if keep_clear and b.land[p] in [b.bridge_name(),"缺口"]:value+=45. if tier else 14.
 			if not home and not broken and u.k==6 and distance<=b.radius(u):value-=45.
