@@ -1,6 +1,6 @@
 {
   "name": "sanguo-art-gallery",
-  "version": "1.9.2",
+  "version": "1.9.3",
   "private": true,
   "scripts": {
     "build": "node build.mjs && node build-static.mjs",

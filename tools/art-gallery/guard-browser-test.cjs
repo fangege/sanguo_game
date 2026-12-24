@@ -7,11 +7,11 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
  const wait=async n=>{await p.waitForFunction(count=>document.querySelectorAll('.pane-metrics').length===count,n,{timeout:45000});await p.waitForTimeout(500)}
  const pixels=()=>p.locator('.view-surface canvas').evaluateAll(a=>a.map(c=>c.toDataURL()))
  const btn=name=>p.getByRole('button',{name,exact:true})
- await p.goto(url+'#HEX-037')
+ await p.goto(url+'#HEX-042')
  await wait(1)
  const tree=p.locator('[data-theme="hero"] [data-category="兵种"]')
- assert.equal(await tree.locator('[data-model]').count(),5)
- for(const [id,title,n] of [['HEX-037','骑士',19],['HEX-038','盾兵',10],['HEX-039','长矛兵',18],['HEX-040','射手',19],['HEX-041','民兵',16]]){
+ assert.equal(await tree.locator('[data-model]').count(),6)
+ for(const [id,title,n] of [['HEX-037','骑士',19],['HEX-038','盾兵',10],['HEX-039','长矛兵',18],['HEX-040','射手',19],['HEX-041','民兵',16],['HEX-042','赤翎重骑',17]]){
    await p.getByRole('searchbox').fill(title)
    const leaf=tree.locator('[data-model="'+id+'"]')
    await leaf.click()
@@ -36,11 +36,11 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
    console.log('PASS',id,n,'palette channels, separate views, exact restoration')
  }
  await p.getByRole('searchbox').fill('兵种')
- await tree.locator('[data-model="HEX-039"]').click();await wait(1)
- await tree.locator('[data-model="HEX-040"]').click();await wait(1)
+ await tree.locator('[data-model="HEX-037"]').click();await wait(1)
+ await tree.locator('[data-model="HEX-042"]').click();await wait(1)
  await p.getByTitle('向右拆分当前标签页').click()
  await wait(2)
- for(const id of ['HEX-039','HEX-040'])assert.equal(await p.locator('.model-pane .hud span').filter({hasText:id}).count(),1)
+ for(const id of ['HEX-037','HEX-042'])assert.equal(await p.locator('.model-pane .hud span').filter({hasText:id}).count(),1)
  if(process.env.GALLERY_SHOT)await p.screenshot({path:process.env.GALLERY_SHOT})
  assert.deepEqual(errors,[])
  console.log('PASS both troops side by side')
