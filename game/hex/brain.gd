@@ -9,16 +9,25 @@ func step(b):
 	if b.winner>=0:return
 	var tier=level(b)
 	var candidates=attacks(b,tier)
+	# A finishing strike that returns to safety need not wait for an escort.
+	for option in candidates:
+		if option.skill not in ["斩将","射将"]:continue
+		var victim=b.units[b.occupant(option.p,true)]
+		if option.hit<victim.hp:continue
+		var attacker=b.units[option.id]
+		var danger=exposure(b,attacker,attacker.p,b.escort_of(attacker),victim.id)
+		if danger+option.back+reserve_hp(b,attacker)>=attacker.hp:continue
+		attacker.skill=option.skill
+		if b.attack(attacker,option.p):return
+		attacker.skill=""
+	# Seek protection before spending the officer's action. Moving the escort
+	# later in the turn must also account for its passenger.
+	for hero in b.units.values():
+		if hero.k!=7 or not b.active(hero) or hero.moved or hero.mp<=0:continue
+		if shelter(b,hero):return
 	if candidates:
 		var action=choose(b,candidates,tier)
 		var unit=b.units[action.id]
-		# Let a specialist join before their regiment attacks. Re-evaluate on the next tick.
-		if tier>0 and unit.k<7 and b.occupant(unit.p,true)<0:
-			for leader in b.units.values():
-				if leader.k!=7 or not b.active(leader) or leader.moved or leader.bound>=0:continue
-				if not b.leads(leader,unit) or unit.p not in b.reach(leader):continue
-				leader.skill=""
-				if b.move(leader,unit.p):return
 		unit.skill=action.skill
 		if not b.attack(unit,action.p):b.hold(unit,true)
 		return
@@ -53,9 +62,9 @@ func attacks(b,tier):
 		for name in u.plans:
 			if name not in u.used:skills.append(name)
 		var area=null
-		if u.k==7 and u.mp>0:
+		if u.k==7 and u.mp>0 and (b.charge_origin(u) or b.can_snipe(u)):
 			area=b.movement(u,{},true)
-			skills.append("斩将")
+			if b.charge_origin(u):skills.append("斩将")
 			if b.can_snipe(u):skills.append("射将")
 		for skill in skills:
 			u.skill=skill
@@ -80,7 +89,11 @@ func attacks(b,tier):
 				if not row:continue
 				if u.k==6 and goal!=b.VOID and b.forts[goal]>0 and row[0]!="破墙" and b.objective_distance(u.p,goal)>3:continue
 				var score=float(row[1])
-				if row[0]=="斩将" and row[2]>=u.hp:continue
+				if row[0]=="斩将":
+					if row[2]>=u.hp:continue
+					if row[2]>0 and (u.hp<=40 or u.hp-row[2]<=reserve_hp(b,u)):
+						var victim=b.units[b.occupant(p,true)]
+						if row[1]<victim.hp or not last_officer(b,victim):continue
 				if skill in b.arts.RANGE:
 					if tier==0:
 						score=(absf(r.loss)+absf(r.hp)*3.)*(1.-r.odds*.005)
@@ -99,7 +112,7 @@ func attacks(b,tier):
 						if row[1]>=b.army.count[id]:score+=200
 						elif row[1]+follow(b,u,p)>=b.army.count[id]:score+=70
 					if p==goal or (row[0]=="破墙" and b.wall_key(p)==goal):score+=900
-				if score>0:options.append({id=u.id,p=p,skill=skill,score=score})
+				if score>0:options.append({id=u.id,p=p,skill=skill,score=score,hit=row[1],back=row[2]})
 		u.skill=original
 	return options
 
@@ -211,37 +224,16 @@ func reply(b,order,blocked):
 func advance(b,u,tier):
 	var goal=b.city if b.city!=b.VOID and b.phase==b.army.attacker else b.VOID
 	var nearest=99
-	# Move an officer onto a compatible formation before it strikes.
-	if u.k==7 and not u.moved and u.bound<0:
-		var join=u.p
-		var value=0.
-		var cells=b.reach(u)
-		for ally in b.units.values():
-			if not b.leads(u,ally) or ally.p not in cells:continue
-			var weight=b.army.count[ally.id]*(3. if ally.k==6 and b.spec.siege else 1.)
-			var ready=false
-			for enemy in b.units.values():
-				if enemy.s!=u.s and enemy.k<7 and b.dist(ally.p,enemy.p)<=b.radius(ally):
-					ready=true
-					break
-			if ally.k in [0,1,2,4,5,6]:
-				for p in b.structure_tiles():
-					if b.protected_site(p,ally.s) and b.dist(ally.p,p)<=b.radius(ally):ready=true
-			if not ready:continue
-			if ally.p==u.p:weight*=1.25
-			if weight>value:
-				value=weight
-				join=ally.p
-		if join!=u.p and b.move(u,join):return
-	var troop=b.occupant(u.p) if u.k==7 else -1
-	if u.moved or u.k==8 or (troop>=0 and u.bound==troop):
+	# An officer without a safe escort stays behind the line, never chases.
+	if u.k==7 or u.moved or u.k==8:
 		b.hold(u,true)
 		return
+	var passenger=b.units.get(b.companion(u))
 	var home=b.city!=b.VOID and b.phase!=b.army.attacker
 	if home and b.wall_hp(u.p)>0:
 		b.hold(u,true)
 		return
-	var chase=goal==b.VOID or u.k in [3,7] and b.forts.get(goal,0)>0
+	var chase=goal==b.VOID or u.k==3 and b.forts.get(goal,0)>0
 	if chase:
 		for v in b.units.values():
 			if v.s==u.s or v.k>=7 or b.protected_site(v.p,u.s):continue
@@ -259,12 +251,106 @@ func advance(b,u,tier):
 		return
 	var area=b.reach(u)
 	var options=[]
+	var risk=exposure(b,passenger,u.p,u) if passenger else 0.
 	for p in area:
 		if home and b.dist(p,b.city)>4:continue
 		var score=b.objective_distance(p,goal)*10.+area[p]*.3
 		if yield_front and b.objective_distance(p,b.city)<=1:score+=100
 		if b.land[p]=="浅河":score+=2
 		if p==b.city and not home:score-=500
+		elif passenger:
+			var danger=exposure(b,passenger,p,u)
+			if danger>risk and danger+reserve_hp(b,passenger)>=passenger.hp:continue
+			score+=danger*(.55 if b.turn<=3 or passenger.hp<=40 else .20)
 		if tier>0 and u.k<6 and p!=u.p and b.objective_distance(p,goal)<=b.radius(u):score-=3.
 		options.append({id=u.id,p=p,move=true,skill="",score=-score*12.})
 	if not options or not b.move(u,choose(b,options,tier).p):b.hold(u,true)
+
+func last_officer(b,hero):
+	for v in b.units.values():
+		if v.k==7 and v.s==hero.s and v.id!=hero.id:return false
+	return true
+
+func reserve_hp(b,hero):
+	return 35 if last_officer(b,hero) else 18
+
+# Conservative next-turn pressure in HP units. Count multiple attackers,
+# even if they have already spent this turn. This is a positional estimate,
+# not an attack permission or a change to actual combat damage.
+func exposure(b,hero,p,troop,removed=-1):
+	if hero.s!=b.army.attacker and b.wall_hp(p)>0:return 0.
+	var strength=0.
+	if troop:
+		var n=b.army.count[troop.id]
+		strength=minf(.8,n/(n+700.*b.Army.ARMOR[troop.k]))
+	var pressure=0.
+	for v in b.units.values():
+		if v.s==hero.s or v.id==removed:continue
+		if v.k==8 and b.wall_hp(v.p)<=0:continue
+		var d=b.dist(v.p,p)
+		var reach=b.radius(v) if v.k!=7 else 2
+		var pace=0 if v.k>=6 else maxi(0,b.MOVE[v.k]+b.arts.move_bonus(v))
+		var strike=0.
+		if d<=reach: strike=20.
+		elif d<=reach+pace: strike=10.
+		strike*=1.-strength
+		if v.k==7:
+			var ride=maxi(0,b.MOVE[4]+b.arts.move_bonus(v)+v.get("gear",{}).get("move",0))
+			if d<=ride and not b.stronghold(p) and (b.charge_origin(v) or b.can_snipe(v)):
+				strike=maxf(strike,(20.+.8*v.war+25.*b.martial(v))*(1.-strength)*100./(100.+b.duel_defense(hero)))
+			for spell in v.plans:
+				if spell in ["火攻","雷击","水淹"] and spell not in v.used and d<=b.arts.RANGE[spell]+1:
+					strike=maxf(strike,18.)
+		pressure+=strike
+	if p in b.arts.fires:pressure+=25.
+	return pressure
+
+# Once the siege closes, keep an assault unit free to advance. Otherwise
+# every surviving melee unit can be tied to a cautious officer indefinitely.
+func assault_unit(b):
+	if b.city==b.VOID or b.phase!=b.army.attacker or b.turn<3:return -1
+	var best=-1
+	var value=-INF
+	for u in b.units.values():
+		if u.s!=b.phase or u.k not in [0,1,2,4,5]:continue
+		var score=b.army.count[u.id]-100*b.dist(u.p,b.city)
+		if b.companion(u)<0:score+=100000
+		if score>value:
+			best=u.id
+			value=score
+	return best
+
+func shelter(b,hero):
+	if hero.s!=b.army.attacker and b.wall_hp(hero.p)>0:return false
+	var escort=b.escort_of(hero)
+	var point=assault_unit(b)
+	var release=escort!=null and escort.id==point
+	var risk=exposure(b,hero,hero.p,escort)
+	var margin=reserve_hp(b,hero)
+	if escort and not release and (risk==0. or (risk+margin<hero.hp and risk<40.)):return false
+	var best=hero.p
+	var value=risk+(9. if release else 0.)
+	for p in b.reach(hero):
+		if p==hero.p:continue
+		var troop=b.units.get(b.occupant(p))
+		if troop and troop.id==point:continue
+		var fort=hero.s!=b.army.attacker and b.wall_hp(p)>0
+		# Leave a regiment only if a retreat is necessary. Never use a
+		# free move just to get an unescorted officer into casting range.
+		if not troop and not fort and not release and (risk==0. or (escort and risk+margin<hero.hp)):continue
+		var danger=exposure(b,hero,p,troop)
+		if danger>0. and danger+margin>=hero.hp and danger>=risk:continue
+		var score=danger+b.dist(hero.p,p)*1.5
+		if release and not troop and not fort:
+			if danger>risk or b.dist(p,b.city)<=b.dist(hero.p,b.city):continue
+		if fort:score-=50.
+		if troop:
+			score-=12.+minf(12.,b.army.count[troop.id]*.008)
+			if b.leads(hero,troop):score-=6.
+			if troop.k in [1,2,3,6]:score-=4.
+		if score<value:
+			value=score
+			best=p
+	if best==hero.p:return false
+	hero.skill=""
+	return b.move(hero,best)

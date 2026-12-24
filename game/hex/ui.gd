@@ -160,6 +160,9 @@ func command(key):
 		"斩将","射将":
 			var u=b.units.get(selected)
 			if ready() and u!=null and u.k==7 and b.active(u):
+				if key=="斩将" and not b.charge_origin(u):
+					b.note="请先离开主城或军营再斩将"
+					return
 				if key=="射将" and not b.can_snipe(u):return
 				if u.mp<=0:
 					b.note="行动力已耗尽，无法"+key
@@ -309,6 +312,7 @@ func unit_detail(u):
 		for k in u.types:names.append(["民","盾","枪","弓","轻","重","投"][k])
 		detail="同格攻 +%d%% · "%u.get("lead_war",u.war)+" ".join(names)
 		if u.bound>=0:detail="随 "+b.units[u.bound].title+" · 手动移出解绑"
+		if not b.charge_origin(u):detail="城营内无法斩将 · 移出后可用"
 	if u.k==8:detail="城防独立射击，破墙后停用"
 	return detail
 

@@ -85,6 +85,9 @@ func execute(s,side,r,budget,choices,status,paired=false):
 			if not relief and s.armies.values().any(func(b):return b.side==d.side and s.point(b.p).distance_to(s.point(d.p))<40 and b.men>need and not b.has("block")):continue
 			path=s.path(c.p,option.goal,side,mix)
 			if not path:continue
+			# Evaluate the actual route after siege equipment changes its cost.
+			# Skip this candidate before spending anything, then try the next.
+			if not relief and difficulty.exposed_route(s,side,d,path,need):continue
 			var travel=s.travel_days(c.p,path,mix)
 			var e=s.economy
 			var allowed=budget

@@ -83,3 +83,34 @@ func coalition(s,x,y,stats):
 		if z in stats[x].near and z in stats[y].near and stats[z].men>maxi(stats[x].men,stats[y].men):
 			return 15 if level==2 else 25
 	return 0
+
+# A city beside the approach can sortie while the column is moving or
+# besieging its objective. Count each base once, even along a winding road.
+func exposed_route(s,side,target,path,men):
+	var closest={}
+	for p in path:
+		if p==target.p:continue
+		for q in s.links[p]:
+			if not s.legal(q) or s.edge(p,q) in s.crossings:continue
+			if q in s.cities:
+				closest[q]=1
+				continue
+			for t in s.links[q]:
+				if t in s.cities and t not in closest and s.edge(q,t) not in s.crossings:closest[t]=2
+	var first=0.
+	var second=0.
+	for key in closest:
+		var c=s.cities[key]
+		if key==target.p or c.side==side or s.at_peace(side,c.side):continue
+		if c.side!=target.side and not s.peace.fighting(s,side,c.side):continue
+		if s.war.current(s,c):continue
+		# Posted armies can leave in full. Keep part of the garrison at home.
+		var mobile=s.muster.strength_at(s,c)-c.guard
+		if c.pool.any(func(n):return not s.heroes[n].injury):
+			mobile+=int(c.guard*.65)
+		var threat=mobile*(1. if closest[key]==1 else .7)
+		second=maxf(second,minf(first,threat))
+		first=maxf(first,threat)
+	if first<=0.:return false
+	var defense=s.muster.strength_at(s,target)
+	return first+.5*second+.5*mini(men,defense)>=men

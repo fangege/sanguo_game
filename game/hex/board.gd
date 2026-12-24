@@ -483,10 +483,16 @@ func can_snipe(u):
 func officer_skill(u):
 	return u.skill in ["斩将","射将"]
 
+# A charge must start outside the same fort footprint that blocks its path.
+# Shooting is stationary and keeps its own eligibility check.
+func charge_origin(u):
+	return not stronghold(u.p)
+
 func duel_block(u,p,area=null):
 	if u.skill=="射将" and not can_snipe(u):return "该武将无法射将"
 	if u.k!=7 or not active(u):return "武将无法行动"
 	if u.mp<=0:return "行动力已耗尽"
+	if u.skill=="斩将" and not charge_origin(u):return "请先离开主城或军营再斩将"
 	if stronghold(p):return "主城、军营不可射将" if u.skill=="射将" else "主城、军营不可冲击"
 	var id=occupant(p,true)
 	if id<0 or units[id].s==u.s:return "请选择可达的敌将"

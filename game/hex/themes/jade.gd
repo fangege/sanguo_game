@@ -395,7 +395,7 @@ func panel(h,ui,state):
 		var height=32 if state.tactic else 46
 		button(h,Rect2(471,y,100,height),"下队 Tab","下一队",state.ready)
 		button(h,Rect2(573,y,78,height),"待命","待命",state.ok)
-		button(h,Rect2(653,y,91,height),"斩将 E","斩将",state.ok and state.unit.mp>0,state.ok and skill=="斩将")
+		button(h,Rect2(653,y,91,height),"斩将 E","斩将",state.ok and state.unit.mp>0 and b.charge_origin(state.unit),state.ok and skill=="斩将")
 		if state.archer:
 			button(h,Rect2(746,y,92,height),"射将 R","射将",state.ok and state.unit.mp>0,state.ok and skill=="射将")
 		for i in state.unit.plans.size():
