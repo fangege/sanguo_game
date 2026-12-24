@@ -121,8 +121,6 @@ func _init(req):
 				var mind=data.get("raw_wit",data.wit)
 				units[id].gear=gear
 				arts.learn(units[id],mini(100,mind)+gear.get("wit",0))
-				if urban() and left and units[id].wit>=80 and army.count[s*7+3]>0 and wall_hp(gate)>0:
-					units[id].plans.append("火箭")
 				units[id].types=data.get("command_types",[])
 				units[id].lead_war=clampi(natural,0,100)
 				units[id].war=clampi(units[id].lead_war+gear.get("war",0),0,110)
@@ -468,6 +466,23 @@ func bow_cover(u,p):
 	return 0
 
 const FIRE_ARROW_RATE=.20
+const FIRE_WIT=80
+const FIRE_ENGINE_PERCENT=30
+
+# Derive the passive from the actual escort at the moment of the order.
+# Both the simulation and the pre-impact visual snapshot use this check.
+func fire_adviser(hero):
+	return urban() and hero!=null and hero.k==7 and hero.s==army.attacker and hero.hp>0 and hero.wit>=FIRE_WIT
+
+func fire_support(troop,roster=null):
+	if not urban() or troop==null or troop.k not in [3,6] or troop.s!=army.attacker:return false
+	if roster==null:roster=units
+	if troop.id not in roster:return false
+	return fire_adviser(roster.get(companion(troop,roster)))
+
+func fire_description(k):
+	return "弓兵可射城门" if k==3 else "投石攻城 +%d%%"%FIRE_ENGINE_PERCENT
+
 func radius(u):
 	if u.skill in arts.RANGE:return arts.reach(self,u)
 	if u.k<7:return maxi(1,RANGE[u.k]+int(high_bow(u))-u.effects.get("迷阵",{}).get("range_loss",0))
@@ -593,7 +608,7 @@ func target(u,p,area=null):
 	var id=occupant(p)
 	if d==2 and u.k in [3,7,8] and not clear_shot(u.p,p):return ""
 	if urban() and u.k==3 and u.s==army.attacker:
-		if p==gate and wall_hp(p)>0 and "火箭" in u.effects:return "破墙"
+		if p==gate and wall_hp(p)>0 and fire_support(u):return "破墙"
 		# Suppress a garrison without damaging its platform or targeting a sheltered officer.
 		if id>=0 and units[id].s!=u.s and units[id].k<7 and bow_cover(u,p)>0:return "攻击"
 	if screened(u.p,p):return ""
@@ -664,6 +679,7 @@ func preview(u,p,area=null):
 		"破墙":
 			var men=army.count[u.id] if u.k==6 else mini(3000,army.count[u.id])
 			var rate=FIRE_ARROW_RATE if u.k==3 else BREAK[0 if not urban() and u.k in [4,5] else u.k]
+			if u.k==6 and fire_support(u):rate*=1.+FIRE_ENGINE_PERCENT*.01
 			hit=mini(wall_hp(p),ceili(men*rate*(1.+command_bonus(u)*.01)*(1.+morale(u.s).x*.01)))
 		"攻击":
 			var v=units[id]
@@ -700,7 +716,7 @@ func attack(u,p):
 	note=u.title+" · "+(weapon(u,p) if u.k==7 else row[0])+" %d  反击 %d"%[row[1],row[2]]
 	match row[0]:
 		"破墙":
-			if u.k==3:note="火箭破门 −%d"%row[1]
+			if fire_support(u):note=("火箭破门" if u.k==3 else "火箭投石")+" −%d"%row[1]
 			var key=wall_key(p)
 			forts[key]-=row[1]
 			if urban():

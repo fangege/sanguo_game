@@ -28,16 +28,18 @@ func run():
 		for rank_no in range(1,6):
 			request.city_level=rank_no
 			cover(request)
-			ignite(request)
+			passive(request)
 		for tier in 3:auto_fire(request,tier)
+		for tier in 3:
+			for with_engine in [true,false]:watch_support(request,tier,with_engine)
 		for kind in ["port","gate"]:
 			request.city_kind=kind
 			var other=Board.new(request)
-			check(other.units.values().all(func(u):return "火箭" not in u.plans),"legacy sites")
+			check(other.units.values().all(func(u):return "火箭" not in u.plans and not other.fire_adviser(u)),"legacy sites")
 	var plain=Board.new(ui.samples[0])
-	check(plain.units.values().all(func(u):return "火箭" not in u.plans),"field")
+	check(plain.units.values().all(func(u):return "火箭" not in u.plans and not plain.fire_adviser(u)),"field")
 	controls(ui)
-	print("ARROWS5214 checks=",checks," failures=",failures)
+	print("ARROWS5215 checks=",checks," failures=",failures)
 	g.queue_free()
 	await process_frame
 	quit(int(failures>0))
@@ -98,96 +100,143 @@ func cover(request):
 	tower.p=b.at(9,2)
 	check(b.radius(tower)==2,"move off tower")
 
-func ignite(request):
+func passive(request):
 	var b=Board.new(request)
 	var a=b.army.attacker
 	var bow=b.units[7*a+3]
+	var gun=b.units[7*a+6]
 	var u=b.units[17+3*a]
-	check("火箭" in u.plans and u.plans.size()<=3,"learn")
+	check(b.units.values().all(func(v):return "火箭" not in v.plans),"not a spell")
 	for v in b.units.values():
 		if v.k==7 and v.s!=a:
-			check("火箭" not in v.plans,"defenders")
 			v.wit=110
-	bow.p=b.at(7,4)
-	u.skill="火箭"
+			check(not b.fire_adviser(v),"defender")
 	var seed_before=b.arts.rng.state
-	check(not b.attack(u,b.gate) and not b.attack(u,b.units[7*a].p) and u.used.is_empty(),"invalid")
-	bow.done=true
-	check(not b.attack(u,bow.p) and u.used.is_empty(),"already acted")
-	bow.done=false
-	u.wit=94
-	check(b.arts.forecast(b,u,bow.p).duration==2,"two turns")
-	u.wit=95
-	var pred=b.arts.forecast(b,u,bow.p,true)
-	check(pred.duration==3 and not pred.blocked and pred.reader==null and pred.odds==0.,"immune")
-	check(b.attack(u,bow.p) and u.done and "火箭" in u.used and not bow.done,"cost")
-	check(b.arts.rng.state==seed_before and not b.arts.last.blocked,"no counter roll")
-	var other=b.units[15+3*a]
-	other.plans=["火箭"]
-	other.skill="火箭"
-	check(not b.attack(other,bow.p) and other.used.is_empty(),"no stacking")
-	check(not b.attack(bow,b.at(8,3)),"still no normal wall")
+	u.types=[]
+	u.wit=80
+	u.p=b.at(5,4)
+	bow.p=b.at(6,4)
+	check(not b.fire_support(bow) and not b.target(bow,b.gate),"adjacent")
+	check(b.move(u,bow.p) and b.fire_support(bow) and not b.fire_support(gun),"auto join")
+	check(b.move(bow,b.at(7,4)) and u.p==bow.p and b.fire_support(bow),"follow")
+	u.wit=79
+	check(not b.fire_support(bow) and not b.target(bow,b.gate),"below threshold")
+	u.wit=80
+	u.done=true
+	check(not b.attack(bow,b.at(8,3)),"no ordinary wall")
 	var base=b.forts.duplicate()
 	var hit=b.preview(bow,b.gate)
-	check(hit and hit[0]=="破墙" and hit[1]>0,"gate preview")
+	check(hit and hit[0]=="破墙" and hit[1]>0,"passive gate shot")
 	check(b.attack(bow,b.gate) and b.forts[b.gate]==base[b.gate]-hit[1],"gate loss")
 	for p in base:
 		if p!=b.gate:check(b.forts[p]==base[p],"no splash")
-	for left in [2,1,0]:
+	for i in 5:
 		b.arts.tick(b,a)
 		b.arts.tick(b,1-a)
-		check(bow.effects.get("火箭",{}).get("left",0)==left,"own phases")
+		b.begin()
+		check(b.fire_support(bow) and b.target(bow,b.gate)=="破墙","no expiry")
+	check(b.arts.rng.state==seed_before and u.used.is_empty() and bow.effects.is_empty(),"no cast or counter")
+	gun.p=b.at(6,4)
+	check(b.move(u,gun.p) and b.fire_support(gun) and not b.fire_support(bow),"transfer")
+	check(not b.target(bow,b.gate),"former escort")
+	var target=b.units[(1-a)*7+1]
+	target.p=b.at(7,3)
+	var regular=b.preview(gun,target.p)
+	u.wit=79
+	check(regular and regular[0]=="攻击" and b.preview(gun,target.p)==regular,"no anti-personnel bonus")
+	target.p=b.at(9,4)
+	b.army.count[gun.id]=50
+	for p in [b.gate,b.at(8,3),b.platforms[0]]:
+		b.begin()
+		u.wit=79
+		var low=b.preview(gun,p)
+		u.wit=80
+		var high=b.preview(gun,p)
+		check(low and high and abs(high[1]-low[1]*1.30)<1.4,"engine x1.30")
+		var hp=b.wall_hp(p)
+		check(b.attack(gun,p) and hp-b.wall_hp(p)==high[1],"engine forecast")
+		if a==0 and request.city_level==1:print("engine 50 ",b.land[p]," ",low[1]," -> ",high[1])
 	b.begin()
-	u.skill="火箭"
-	check(not b.attack(u,bow.p) and not b.attack(bow,b.gate),"expires, no recast")
-	other.skill="火箭"
-	check(b.attack(other,bow.p),"independent charges")
+	gun.moved=true
+	check(not b.target(gun,b.gate),"no move and shoot")
+	gun.moved=false
+	u.hp=0
+	check(not b.fire_support(gun),"fallen")
+	u.hp=100
+	check(b.move(u,bow.p) and not b.fire_support(gun) and b.fire_support(bow),"return")
 	b.forts[b.gate]=1
 	check(b.attack(bow,b.gate) and b.breached() and b.land[b.gate]=="缺口","open gate")
+	b.units.erase(u.id)
+	check(not b.fire_support(bow),"officer removed")
 
 func auto_fire(source,tier):
-	var req=source.duplicate(true)
-	req.difficulty=tier
-	var b=Board.new(req)
-	var a=b.army.attacker
-	var bow=b.units[7*a+3]
-	var caster=b.units[17+3*a]
-	bow.p=b.at(7,4)
-	for v in b.units.values():
-		if v.s==a and v!=bow and v!=caster:v.done=true
-	caster.plans=["火箭"]
-	var prev=b.wall_hp(b.gate)
-	for i in 5:
-		if bow.done:break
+	for k in [3,6]:
+		var req=source.duplicate(true)
+		req.difficulty=tier
+		var b=Board.new(req)
+		var a=b.army.attacker
+		var troop=b.units[7*a+k]
+		var hero=b.units[17+3*a]
+		b.units.erase(7*a+9-k)
+		for v in b.units.values():
+			if v.s==a and v!=troop and v!=hero:v.done=true
 		b.brain.step(b)
-	check("火箭" in caster.used and b.wall_hp(b.gate)<prev,"AI fire "+str([a,tier]))
+		check(b.fire_support(troop) and hero.used.is_empty(),"AI escort "+str([a,tier,k]))
+
+		# With the escort already in position, leave the shot to the AI.
+		var goal=b.gate if k==3 else b.brain.orders.gun_goal(b,tier)
+		troop.p=b.at(6 if k==3 else 5,goal.y)
+		hero.p=troop.p
+		hero.done=true
+		var expected=b.preview(troop,goal)
+		var hp=b.wall_hp(goal)
+		b.brain.step(b)
+		check(troop.done and expected and hp-b.wall_hp(goal)==expected[1],"AI shot "+str([a,tier,k]))
 
 func controls(ui):
 	ui.start(ui.samples[2],Vector2.ZERO)
 	var b=ui.b
 	var caster=b.units[17]
 	var bow=b.units[3]
+	caster.p=b.at(6,4)
+	bow.p=b.at(7,4)
 	ui.select(17)
-	check(caster.plans==["东风","迷阵","火箭"],"original plans")
+	check(caster.plans==["东风","迷阵"],"original plans")
 	var e=InputEventKey.new()
 	e.pressed=true
 	e.keycode=KEY_T
 	ui.input(e,[])
-	check(caster.skill=="火箭" and ui.area.keys()==[bow.p],"T key")
-	var info=ui.display_state(caster,bow.p,true)
-	check(info.combat and info.risk=="不会被识破","counter hint")
-	e.keycode=KEY_ESCAPE
-	ui.input(e,[])
-	check(caster.skill=="" and caster.used.is_empty(),"cancel")
-	for style in 3:
-		var r=ui.style.plan_rect(caster,2)
-		check(r.end.x<=840 and r.position.x>=ui.style.plan_rect(caster,1).end.x,"button layout")
-		ui.command("战场换肤")
-	ui.command("火箭")
-	check(b.attack(caster,bow.p),"cast")
-	bow.p=b.at(7,4)
+	check(not caster.skill and caster.used.is_empty(),"no T key")
+	check("火箭" in ui.display_state(caster,bow.p,true).hint,"hover")
+	check(b.move(caster,bow.p),"move onto archer")
 	ui.select(bow.id)
 	check("火箭破门" in ui.display_state(bow,b.gate,true).hint,"gate hint")
 	check("50%" in ui.display_state(bow,b.at(9,4),true).label,"inside hint")
 	bow.p=b.at(7,2)
+	caster.p=bow.p
 	check("30%" in ui.display_state(bow,b.platforms[0],true).label,"battery hint")
+
+# Observe natural deployments without changing evaluation or forcing an order.
+func watch_support(source,tier,with_engine):
+	var req=source.duplicate(true)
+	req.difficulty=tier
+	req.city_level=4
+	var b=Board.new(req)
+	var a=b.army.attacker
+	if not with_engine:
+		b.units.erase(a*7+6)
+		b.army.count[a*7+6]=0
+	var hits={3:0,6:0}
+	var assigned=false
+	for i in 600:
+		if b.winner>=0 or b.turn>10:break
+		var armed={}
+		for k in [3,6]:
+			var id=a*7+k
+			if b.fire_support(b.units.get(id)):armed[id]=k
+		assigned=assigned or not armed.is_empty()
+		var hp=b.forts.duplicate()
+		b.brain.step(b)
+		if b.trace_actor in armed and b.trace and hp.get(b.trace[-1],0)>b.forts.get(b.trace[-1],0):
+			hits[armed[b.trace_actor]]+=1
+	print("SUPPORT attacker=",a," tier=",tier," engine=",with_engine," assigned=",assigned," bow=",hits[3]," stone=",hits[6])

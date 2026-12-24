@@ -1,16 +1,16 @@
 extends RefCounted
 # One instance per battle. Forecasts are pure; only a committed order draws a counter roll.
-const RANGE={"火箭":0,"火攻":4,"水淹":4,"雷击":5,"东风":0,"离间":4,"瘟疫":4,"迷阵":4,"救治":3}
+const RANGE={"火攻":4,"水淹":4,"雷击":5,"东风":0,"离间":4,"瘟疫":4,"迷阵":4,"救治":3}
 const BOOK={
 	"诸葛亮":["东风","迷阵"],"司马懿":["迷阵","离间"],"周瑜":["火攻","东风"],
 	"庞统":["火攻","离间"],"郭嘉":["离间","迷阵"],"贾诩":["离间","瘟疫"],
 	"陆逊":["火攻","迷阵"],"徐庶":["水淹","迷阵"],"张角":["雷击","瘟疫"],
 	"华佗":["救治"],"关羽":["水淹"],"曹操":["离间"],"李儒":["瘟疫","离间"]}
 const AREA=["火攻","水淹","迷阵","救治"]
-const HELP={"火箭":"弓兵可射击城门，无法识破","火攻":"焚军，林地更强","水淹":"减兵减速，近水加倍","雷击":"重创兵将",
+const HELP={"火攻":"焚军，林地更强","水淹":"减兵减速，近水加倍","雷击":"重创兵将",
 	"东风":"全军行动 +2，增强火攻","离间":"削弱攻防，禁激励","瘟疫":"伤兵，可传染",
 	"迷阵":"减行动、射程和攻防","救治":"恢复兵将，解疫"}
-const COLORS={"火箭":"ffab39","火攻":"ff893f","水淹":"48ceff","雷击":"b7aaff","东风":"83ffe7","离间":"fb88e5","瘟疫":"c6ed55","迷阵":"b1d5ff","救治":"72ffa9"}
+const COLORS={"火攻":"ff893f","水淹":"48ceff","雷击":"b7aaff","东风":"83ffe7","离间":"fb88e5","瘟疫":"c6ed55","迷阵":"b1d5ff","救治":"72ffa9"}
 var rng=RandomNumberGenerator.new()
 var last={}
 var wind=[0,0]
@@ -31,7 +31,7 @@ func learn(u,wit):
 		if u.wit>=85:u.plans.append(pool[(n+2)%pool.size()])
 
 func counter(b,u):
-	if u.skill in ["东风","救治","火箭"]:return null
+	if u.skill in ["东风","救治"]:return null
 	var best=null
 	for v in b.units.values():
 		if v.s==u.s or v.k!=7 or v.hp<=0 or v.wit<80:continue
@@ -42,7 +42,7 @@ func chance(u,v):
 	return clampf(30.+1.5*(v.wit-u.wit)+v.get("gear",{}).get("read",0),5.,80.) if v!=null else 0.
 
 func reach(b,u):
-	return RANGE[u.skill]+(1 if b.romance>=75 and u.skill not in ["东风","火箭"] else 0)
+	return RANGE[u.skill]+(1 if b.romance>=75 and u.skill!="东风" else 0)
 
 # Area and duration are discrete. Magnitude interpolates between the same anchors.
 func power(b,u):
@@ -59,18 +59,7 @@ func span(w):
 func rounds(w):
 	return 3 if w>=95 else 2 if w>=80 else 1
 
-func fire_arrow_issue(b,u):
-	if not b.urban() or u.s!=b.army.attacker or b.wall_hp(b.gate)<=0:return "需要尚未攻破的城门"
-	var bow=b.units.get(7*u.s+3)
-	if bow==null or b.army.count[bow.id]<=0:return "己方已无弓兵"
-	if "火箭" in bow.effects:return "火箭生效中，不能叠加"
-	if bow.done:return "弓兵已行动，请下轮使用"
-	return ""
-
 func detail(b,u,key):
-	if key=="火箭":
-		var why=fire_arrow_issue(b,u)
-		return why if why else "右键己方弓兵 · 可射城门 %d 轮 · 免识破"%rounds(u.wit)
 	var area="全军" if key=="东风" else "%d格"%(span(u.wit) if key in AREA else 1)
 	var time="" if key in ["救治","雷击"] else " %d轮"%rounds(u.wit)
 	return "%s%s · 威力%d%% · %s"%[area,time,roundi(100.*power(b,u)),HELP[key]]
@@ -90,8 +79,6 @@ func cells(b,u,p):
 func target(b,u,p):
 	if not b.active(u) or u.k!=7 or u.skill not in u.plans or u.skill in u.used:return false
 	if p not in b.land or b.land[p] in ["山峰","护城河"]:return false
-	if u.skill=="火箭":
-		return fire_arrow_issue(b,u)=="" and p==b.units[7*u.s+3].p
 	if u.skill=="东风":
 		return wind[u.s]==0 and (p==u.p or b.hostile(p,1-u.s))
 	if b.dist(u.p,p)>reach(b,u):return false
@@ -120,7 +107,6 @@ func near_water(b,p):
 
 func forecast(b,u,p,blocked=false):
 	if not target(b,u,p):return {}
-	if u.skill=="火箭":blocked=false
 	var name=u.skill
 	var scale=.5 if blocked else 1.
 	var factor=power(b,u)*scale
@@ -131,11 +117,6 @@ func forecast(b,u,p,blocked=false):
 	r.odds=chance(u,r.reader)
 	var movement=3 if name=="迷阵" else 2
 	r.slow=maxi(1,roundi(minf(4.,movement*power(b,u))*scale))
-	if name=="火箭":
-		var bow=b.units[7*u.s+3]
-		r.rows.append({id=bow.id,amount=0,effect={left=r.duration}})
-		r.value=minf(b.wall_hp(b.gate),mini(3000,b.army.count[bow.id])*b.FIRE_ARROW_RATE*r.duration)
-		return r
 	if name=="东风":
 		r.value=45.*r.duration*factor
 		return r
@@ -186,7 +167,6 @@ func forecast(b,u,p,blocked=false):
 func summary(r):
 	var time=" %d轮"%r.duration
 	match r.name:
-		"火箭":return "弓兵可射城门"+time
 		"东风":return "行动+2 火攻+%d%%"%roundi(50.*r.power)+time
 		"迷阵":return "攻防−%d%% 行动−%d 射程−%d"%[roundi(100.*r.rows[0].effect.penalty),r.slow,0 if r.blocked else 1]+time
 		"离间":return "攻防−%d%% 禁激励"%roundi(100.*r.rows[0].effect.penalty)+time

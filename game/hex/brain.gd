@@ -24,6 +24,7 @@ func step(b):
 		attacker.skill=option.skill
 		if b.attack(attacker,option.p):return
 		attacker.skill=""
+	if b.urban() and b.phase==b.army.attacker and not b.breached() and assign_fire_support(b):return
 	# Seek protection before spending the officer's action. Moving the escort
 	# later in the turn must also account for its passenger.
 	for hero in b.units.values():
@@ -77,11 +78,6 @@ func attacks(b,tier):
 			u.skill=skill
 			var points=targets.keys()
 			if skill=="东风":points=[u.p]
-			if skill=="火箭":
-				var bow=b.units.get(7*u.s+3)
-				if bow==null or b.breached() or b.arts.fire_arrow_issue(b,u)!="":continue
-				if b.dist(bow.p,b.gate)>b.radius(bow) or not b.clear_shot(bow.p,b.gate):continue
-				points=[bow.p]
 			if skill=="救治":
 				points=[]
 				for v in b.units.values():
@@ -91,7 +87,7 @@ func attacks(b,tier):
 					if tile not in points:points.append(tile)
 			var zone=area if b.officer_skill(u) else null
 			for p in points:
-				if zone==null and skill not in ["东风","火箭"] and b.dist(u.p,p)>b.radius(u):continue
+				if zone==null and skill!="东风" and b.dist(u.p,p)>b.radius(u):continue
 				var r={}
 				var row=[]
 				if skill in b.arts.RANGE:
@@ -128,7 +124,6 @@ func attacks(b,tier):
 						if row[1]>=b.army.count[id]:score+=200
 						elif row[1]+follow(b,u,p)>=b.army.count[id]:score+=70
 					if p==goal or (row[0]=="破墙" and b.wall_key(p)==goal):score+=900
-				if skill=="火箭":score+=380.+r.duration*50.
 				if b.urban() and row[0]=="破墙":score+=500
 				if b.urban() and tier>0 and u.s!=b.army.attacker and b.land[p] in ["缺口",b.bridge_name(),"城内","主城"]:score+=150
 				score+=orders.attack_score(b,u,p,row[0],tier)
@@ -182,7 +177,6 @@ func choose(b,options,tier):
 		var pos=b.units[id].p
 		var first=options[0]
 		for action in options:
-			if b.units[id].k==3 and action.skill=="火箭":return action
 			if action.id!=id:continue
 			var d=b.dist(pos,action.p)-b.dist(pos,first.p)
 			if d<0 or (d==0 and action.score>first.score):first=action
@@ -340,7 +334,7 @@ func siege_move(b,u,home,passenger,tier):
 				# Seek a clear shot from beside the crossing, leaving the bridge to melee.
 				if b.dist(p,b.gate)<=b.radius(u) and b.clear_shot(p,b.gate):
 					value-=38.
-					if "火箭" in u.effects:value-=70.
+					if b.fire_support(u):value-=70.
 				for top in b.platforms:
 					if b.wall_hp(top)>0 and b.occupant(top)>=0 and b.dist(p,top)<=b.radius(u) and b.clear_shot(p,top):
 						value-=26.
@@ -486,6 +480,35 @@ func assault_unit(b):
 			best=u.id
 			value=score
 	return best
+
+# Move only an unassigned officer, using a legal path. No forced displacement
+# of another commander or risk to a vulnerable last officer.
+func assign_fire_support(b):
+	var best=0.
+	var leader=null
+	var dest=b.VOID
+	for hero in b.units.values():
+		if not b.fire_adviser(hero) or not b.active(hero) or hero.moved or hero.mp<=0 or hero.bound>=0:continue
+		var routes=null
+		for kind in [6,3]:
+			var troop=b.units.get(hero.s*7+kind)
+			if troop==null or b.companion(troop)>=0 or b.dist(hero.p,troop.p)>hero.mp:continue
+			if b.land[troop.p] in [b.bridge_name(),"缺口"]:continue
+			if routes==null:routes=b.reach(hero)
+			if troop.p not in routes:continue
+			var danger=exposure(b,hero,troop.p,troop)
+			if danger>=40. or danger+reserve_hp(b,hero)>=hero.hp:continue
+			var score=55. if kind==6 else 45.
+			if b.dist(troop.p,b.gate)<=b.radius(troop) and not troop.done:score+=24.
+			if b.leads(hero,troop):score+=12.
+			score-=routes[troop.p]+danger
+			if score>best:
+				best=score
+				leader=hero
+				dest=troop.p
+	if leader==null:return false
+	leader.skill=""
+	return b.move(leader,dest)
 
 func shelter(b,hero):
 	if b.urban() and hero.s!=b.army.attacker and hero.p==b.city:return false

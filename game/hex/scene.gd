@@ -317,7 +317,7 @@ func physical_fx(h,t):
 	var contact=stage.terrain.project(stage.impact_point(self))
 	var dir=origin.direction_to(target)
 	var wall=board.wall_hp(cell,walls)>0
-	var burning=wall and cell==board.gate and action=="射箭" and "火箭" in before[actor].effects
+	var burning=wall and action in ["射箭","投石"] and board.fire_support(before[actor],before)
 	if action=="射箭" and cell in board.platforms:wall=false
 	var rock=action=="投石"
 	var charge=action in ["冲击","斩将"]
@@ -342,6 +342,7 @@ func physical_fx(h,t):
 					h.draw_line(tail,tip,Color(1.,.24,.01,.54),6.,true)
 					h.draw_line(tail,tip,Color("ffd462"),2.,true)
 					h.draw_circle(tip,3.,Color("fff4a0"))
+					if rock:fx.flames(h,tip,t*2.,.34)
 					continue
 				if action=="射将":
 					for j in 5:

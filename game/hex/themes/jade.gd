@@ -210,11 +210,12 @@ func tag(h,scene,u,c,nums,selected,alive):
 	h.center(x+width*.5+3,mid.y-12,nums[u.id],16,Color.WHITE if alive else Color("a5acb5"))
 	h.draw_rect(Rect2(x+6,mid.y+9,width-8,4),SHADOW)
 	h.draw_rect(Rect2(x+7,mid.y+10,(width-10)*nums[u.id]/float(scene.board.army.initial[u.id]),2.4),Color("94dd98"))
-	var marks=""
-	for key in u.effects:marks+={"火箭":"火箭","离间":"乱","迷阵":"迷","水淹":"淹","瘟疫":"疫"}[key]+str(u.effects[key].left)
+	var fire=scene.board.fire_support(u,scene.before if scene.active() and scene.action!="行军" and scene.time()<scene.impact else null)
+	var marks="火箭" if fire else ""
+	for key in u.effects:marks+={"离间":"乱","迷阵":"迷","水淹":"淹","瘟疫":"疫"}[key]+str(u.effects[key].left)
 	if marks:
 		var w=marks.length()*14+10
-		plaque(h,Rect2(c.x-w*.5,c.y-40,w,19),Color("923615") if "火箭" in u.effects else Color("451c2b"),GOLD,4.)
+		plaque(h,Rect2(c.x-w*.5,c.y-40,w,19),Color("923615") if fire else Color("451c2b"),GOLD,4.)
 		h.center(c.x,c.y-41,marks,14,LIGHT)
 	if buff:scene.buff_badge(h,mid+Vector2(61,11),scene.stage.command_fx[u.id].visible)
 	elif u.guard:h.center(mid.x+35,mid.y-10,"守",13,LIGHT)
@@ -323,10 +324,6 @@ func command_row(h,info):
 			h.draw_rect(Rect2(x-18,783,36,21),tint)
 		h.center(x,783,info.names[i],16,backing if match_now else LIGHT)
 
-func plan_rect(u,i):
-	var pitch=122 if u.plans.size()>2 else 184
-	return Rect2(472+i*pitch,771,pitch-4,36)
-
 func panel(h,ui,state):
 	var b=ui.b
 	var u=state.shown
@@ -400,8 +397,7 @@ func panel(h,ui,state):
 		var desc=("行动%d  射程%d" if state.command else "行动 %d   射程 %d")%[u.mp,b.radius(u)]
 		if u.skill=="射将" and not u.done:desc="射将  %d 点"%u.mp
 		if u.skill=="斩将" and not u.done:desc="冲锋  %d 点"%u.mp
-		if u.skill=="火箭" and not u.done:desc="指定己方弓兵"
-		elif u.skill in b.arts.RANGE and not u.done:desc="全军" if u.skill=="东风" else "施法 %d 格"%b.radius(u)
+		if u.skill in b.arts.RANGE and not u.done:desc="全军" if u.skill=="东风" else "施法 %d 格"%b.radius(u)
 		if state.command and u.done:desc="已行动  射程%d"%b.radius(u)
 		elif u.done:desc+=" 已行动"
 		if cid>=0:
@@ -412,7 +408,7 @@ func panel(h,ui,state):
 			desc+="  同格暂停" if state.command.disabled else "  同格攻防+%d%%"%u.aura
 			if u.wit>=80:desc+=" 识破"
 		if u.k==3 and b.high_bow(u):desc+="  城台+1"
-		if u.k==3 and "火箭" in u.effects:desc+="  火箭%d轮"%u.effects["火箭"].left
+		if b.fire_support(u):desc+="  火箭 · 射门" if u.k==3 else "  火箭 · 攻城+%d%%"%b.FIRE_ENGINE_PERCENT
 		if state.command:
 			h.text(78,761,desc,15,BRIGHT[u.s],382)
 			command_row(h,state.command)
@@ -432,16 +428,16 @@ func panel(h,ui,state):
 		for i in state.unit.plans.size():
 			var name=state.unit.plans[i]
 			var spent=name in state.unit.used
-			var r=plan_rect(state.unit,i)
+			var r=Rect2(472+i*184,771,180,36)
 			var lit=skill==name and state.ok
 			var tint=Color(b.arts.COLORS[name]) if not spent else Color("87969a")
 			h.draw_rect(r,Color(tint,.25 if lit else .065))
 			h.draw_rect(r,Color(tint,1. if lit else .52),false,2. if lit else 1.)
-			if state.ok and not spent:h.buttons.append([r,"火箭" if name=="火箭" else ["将技","次计"][i]])
+			if state.ok and not spent:h.buttons.append([r,["将技","次计"][i]])
 			if state.ok and not spent and r.has_point(ui.pointer):h.draw_rect(r,Color(tint,.16))
-			h.center(r.position.x+16,777,"T" if name=="火箭" else ["Q","W"][i],16,tint)
-			h.center(r.get_center().x-6,775,name,18,LIGHT if not spent else tint)
-			h.center(r.end.x-22,777,"已用" if spent else "1/1",15,tint)
+			h.center(r.position.x+23,777,["Q","W"][i],16,tint)
+			h.center(r.position.x+78,775,name,18,LIGHT if not spent else tint)
+			h.center(r.position.x+148,777,"已用" if spent else "1/1",15,tint)
 	else:
 		button(h,Rect2(470,749,131,46),"下一队 Tab","下一队",state.ready)
 		button(h,Rect2(606,749,101,46),"待命","待命",state.ok)
@@ -464,7 +460,7 @@ func panel(h,ui,state):
 	if not hint and u and (u.k>=7 or u.skill or b.urban() and u.k in [3,4,5,6]):hint=ui.unit_detail(u)
 	if not state.combat and state.unit and state.tactic and not state.unit.skill:
 		for i in state.unit.plans.size():
-			if plan_rect(state.unit,i).has_point(ui.pointer):
+			if Rect2(472+i*184,771,180,36).has_point(ui.pointer):
 				var name=state.unit.plans[i]
 				label=name+(" · 本场已用" if name in state.unit.used else " · 每场一次")
 				hint=b.arts.detail(b,state.unit,name)
