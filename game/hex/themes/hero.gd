@@ -1,7 +1,9 @@
 extends "res://game/hex/themes/jade.gd"
-# Keep the existing terrain, formations and all gameplay data. Only two kits change.
+# Keep the existing terrain, formations and all gameplay data. Artillery crews retain their original kit.
 const METAL=preload("res://game/hex/themes/guard.gdshader")
 const ELBOW=Vector3(.419,.98,.127)
+const INFANTRY_PIVOT=Vector3(0,1.285,0)
+const KIT_NAMES={0:"militia",1:"shield",2:"spear",3:"crossbow",5:"knight"}
 var steel=ShaderMaterial.new()
 
 func _init():
@@ -9,14 +11,15 @@ func _init():
 	dyes=["245bce","db192e"]
 	flags=dyes.duplicate()
 	figure_scale[1]=.78
+	figure_scale[3]=.77
 	figure_scale[5]=.78
 
 func equip(parts,kind,side):
-	if kind not in [1,5]:
+	if not KIT_NAMES.has(kind):
 		super.equip(parts,kind,side)
 		return
-	var tag="knight" if kind==5 else "shield"
-	var kit=[null,null,null,null,ELBOW]
+	var tag=KIT_NAMES[kind]
+	var kit=[null,null,null,null,INFANTRY_PIVOT if kind in [0,2,3] else ELBOW]
 	var names=[tag+"_body",tag+"_leg","horse" if kind==5 else "",tag+"_arm"]
 	for i in names.size():
 		if names[i].is_empty():continue
@@ -40,6 +43,7 @@ func equip(parts,kind,side):
 		mesh.surface_set_material(0,steel)
 		mesh.resource_name=names[i]
 		kit[i]=mesh
+	if kind in [0,2,3]:kit[0].set_meta("infantry_rig",true)
 	if kind==1:kit[0].set_meta("shield_bash",true)
 	if kind==5:kit[0].set_meta("integrated_boots",true)
 	parts.assign(kit)

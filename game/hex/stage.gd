@@ -76,7 +76,8 @@ var uniforms={}
 func uniform_kit(role,side,branch):
 	var key=branch+10*side
 	if uniforms.has(key):return uniforms[key]
-	var parts=kit(role,side,branch).duplicate()
+	# Siege crews use the original unadorned infantry mesh, independent of militia.
+	var parts=kit(role,side,0 if branch==6 else branch).duplicate()
 	var source=Insignia.battle(battle.factions,side)
 	var dye=Color(style.dyes[side])
 	for i in 4:
@@ -91,7 +92,7 @@ func uniform_kit(role,side,branch):
 		model.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
 		model.surface_set_material(0,parts[i].surface_get_material(0))
 		parts[i]=model
-	style.equip(parts,branch,side)
+	if branch!=6:style.equip(parts,branch,side)
 	uniforms[key]=parts
 	return parts
 
@@ -244,7 +245,7 @@ func setup(board,pack=null,roster=null):
 			engines[u.id]=arm
 		var slots=style.ranks(u.k)
 		var members=[]
-		var parts=uniform_kit(2 if horse else 1 if u.k==3 else 0,u.s,0 if u.k==6 else u.k)
+		var parts=uniform_kit(2 if horse else 1 if u.k==3 else 0,u.s,u.k)
 		for slot in slots:
 			var man=soldier(root,parts,slot,horse)
 			man[0].get_parent().scale=Vector3.ONE*style.figure_scale[u.k]
@@ -416,7 +417,22 @@ func update_units(scene):
 			man[0].rotation.x=.17*hit-.24*recoil
 			man[2].rotation.x=hit*(.37 if u.k==2 else .96)-.29*stride
 			man[2].rotation.y=hit*(-.63 if u.k==0 else .0)
-			man[2].position.z=uniforms[(0 if u.k==6 else u.k)+10*u.s][4].z+(.54 if u.k==2 else .13)*hit
+			man[2].position.z=uniforms[u.k+10*u.s][4].z+(.54 if u.k==2 else .13)*hit
+			if man[0].mesh.has_meta("infantry_rig"):
+				# Both hands follow the same shoulder pivot. Keep the grip attached
+				# while lowering the spear, raising the crossbow or swinging the mace.
+				man[2].position.z=0.
+				match u.k:
+					0:
+						man[2].rotation.x=.84*hit-.26*stride
+						man[2].rotation.y=-.51*hit
+					2:
+						man[2].rotation.x=.87*hit-.09*stride
+						man[2].rotation.y=.29*hit
+					3:
+						man[2].rotation.x=.045*hit-.08*stride
+						man[2].rotation.y=.32*hit
+						man[0].rotation.x=-.10*hit-.24*recoil
 			if u.k==1 and man[0].mesh.has_meta("shield_bash"):
 				# Turn the left shoulder into the blow and keep the sword off the ground.
 				man[0].rotation.y=.47*hit
