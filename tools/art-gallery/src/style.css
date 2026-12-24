@@ -120,3 +120,17 @@ nav .tree-model.chosen{outline:none;background:#e6eee6;color:#255a44}nav .tree-m
 .palette-scheme select{flex:1}
 .color-tab-tag{font-size:10px;color:#4f785d}
 .palette-toggle{font-size:16px!important}
+
+.motion{flex:none;padding:9px 14px;background:#fcfaf4;color:#364940;border-top:1px solid #dcd7c8;font-size:13px}
+.motion-controls,.timeline,.motion-controls label{display:flex;align-items:center;gap:7px}
+.motion-controls{flex-wrap:wrap}
+.motion-controls button,.motion-controls select{border:1px solid #d6d1c3;background:#fffcf5;border-radius:5px;color:#2c443c;font:inherit;padding:5px 8px}
+.motion-controls button.play,.motion-controls button.on{background:#254c42;color:#fff;border-color:#254c42}
+.motion input{accent-color:#31695a;cursor:pointer}
+.motion-controls small{margin-left:auto;font:12px monospace;color:#776e56}
+.timeline{margin-top:6px;gap:12px}
+.timeline input{flex:1;min-width:30px}
+.timeline output{font:12px monospace;color:#685934;white-space:nowrap}
+.split .motion{padding:7px 9px;font-size:12px}
+.split .motion-controls{gap:5px}
+.split .motion-controls :is(button,select){padding:4px}

@@ -1,3 +1,4 @@
+import {useMotion} from './motion.js'
 import {createApp,reactive,computed,ref,onMounted,nextTick,onUnmounted,watch} from 'vue'
 import {viewer} from './view.js'
 import {render} from './template.js'
@@ -22,7 +23,7 @@ async function readResponse(r){
 createApp({render,setup(){
  const initial=Math.max(0,findId(items,location.hash.slice(1)))
  let sequence=1
- function makePane(id,tab=-1){return {id,tabs:tab<0?[]:[tab],selected:tab,ready:false,err:'',mode:0,cam:{angle:0,zoom:100,spin:false,wire:false},request:0,colors:{},paletteRows:[],paletteOpen:false,paletteTarget:'',schemeName:'',schemeChoice:''}}
+ function makePane(id,tab=-1){return {id,motion:null,tabs:tab<0?[]:[tab],selected:tab,ready:false,err:'',mode:0,cam:{angle:0,zoom:100,spin:false,wire:false},request:0,colors:{},paletteRows:[],paletteOpen:false,paletteTarget:'',schemeName:'',schemeChoice:''}}
  const workspaceKey='sanguo.gallery.workspace.v1'
  const panes=reactive([makePane('panel-1',initial)]),activeId=ref('panel-1')
  try{
@@ -53,10 +54,11 @@ createApp({render,setup(){
  const activePane=computed(()=>panes.find(p=>p.id===activeId.value)||panes[0])
  const ix=computed(()=>activePane.value.selected),cur=computed(()=>items[ix.value])
  const ready=computed(()=>activePane.value.ready),views=new Map(),savedViews=new Map()
+ const motion=useMotion(panes,views)
  const drag=ref(null)
  function cache(p){if(!savedViews.has(p.id))savedViews.set(p.id,new Map());return savedViews.get(p.id)}
- function stash(p){const v=views.get(p.id);if(p.ready&&v&&p.selected>=0)cache(p).set(p.selected,{view:v.snapshot(),mode:p.mode})}
- function disposePane(p){p.request++;views.get(p.id)?.destroy();views.delete(p.id);savedViews.delete(p.id);p.ready=false}
+ function stash(p){const v=views.get(p.id);if(p.ready&&v&&p.selected>=0)cache(p).set(p.selected,{view:v.snapshot(),mode:p.mode,motion:p.motion?{...p.motion}:null})}
+ function disposePane(p){motion.detach(p);motion.linked.value=false;p.request++;views.get(p.id)?.destroy();views.delete(p.id);savedViews.delete(p.id);p.ready=false}
  const allTabs=computed(()=>panes.flatMap(p=>p.tabs))
  const allRows=ref([]),showRefs=ref(false),showArchived=ref(false)
  const archived=computed(()=>allRows.value.filter(r=>cur.value?.references?.some(a=>a.id!==cur.value.id&&r.asset===a.id+'@v'+a.version)))
@@ -96,7 +98,7 @@ createApp({render,setup(){
  }
  async function loadPanel(p){
   const request=++p.request,index=p.selected
-  p.ready=false;p.err='';p.paletteRows=[]
+  motion.detach(p);p.ready=false;p.err='';p.paletteRows=[]
   if(index<0){disposePane(p);return}
   await nextTick()
   if(p.request!==request||!panes.includes(p))return
@@ -105,7 +107,7 @@ createApp({render,setup(){
    if(!v){const el=document.getElementById('view-'+p.id);if(!el)return;v=viewer(el,p.cam);views.set(p.id,v);v.init()}
    v.reset();p.mode=0
    const shown=await v.show(items[index])
-   if(shown&&request===p.request){const state=cache(p).get(index);if(state){v.restore(state.view);p.mode=state.mode}p.paletteRows=v.paletteRows();p.paletteTarget=p.paletteRows.find(x=>x.id==='roof')?.id||p.paletteRows[0]?.id||'';p.schemeChoice='';p.schemeName='';v.applyPalette(p.colors[items[index].id]||{});p.ready=true}
+   if(shown&&request===p.request){const state=cache(p).get(index);if(state){v.restore(state.view);p.mode=state.mode}p.paletteRows=v.paletteRows();p.paletteTarget=p.paletteRows.find(x=>x.id==='roof')?.id||p.paletteRows[0]?.id||'';p.schemeChoice='';p.schemeName='';v.applyPalette(p.colors[items[index].id]||{});p.ready=true;motion.attach(p,v,state?.motion)}
   }catch(e){if(request===p.request)p.err='模型加载失败 · '+e.message}
  }
  function badge(it){return status.value==='ok'?labels[it.state]:status.value==='error'?'未同步':'读取中'}
@@ -187,8 +189,10 @@ createApp({render,setup(){
   if(!target){target=makePane('panel-'+(++sequence),index);panes.push(target);target=panes[panes.length-1]}
   else if(target.tabs.includes(index)&&JSON.stringify(target.colors[id]||{})!==JSON.stringify(p.colors[id]||{})&&!confirm('另一侧已有此模型的不同配色。是否以当前配色覆盖？'))return
   if(state)cache(target).set(index,state)
+  if(p.motion)motion.linked.value=true
   target.colors[id]={...paletteColors(p)};target.paletteOpen=true;p.paletteOpen=true
   selectTab(target,index);if(target.ready)views.get(target.id)?.applyPalette(target.colors[id]);else if(!target.request)loadPanel(target)
+  if(target.ready&&p.motion){motion.linked.value=false;motion.control(p,'sync')}
   updateFocus(target)
  }
  function schemeNames(p){return Object.keys(schemes.value[items[p.selected]?.id]||{}).sort()}
@@ -235,7 +239,7 @@ createApp({render,setup(){
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(allRows.value,null,2)],{type:'application/json'}));a.download='sanguo-reviews.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
  }
  function time(str){return new Date(str.includes('T')?str:str.replace(' ','T')+'Z').toLocaleString('zh-CN',{hour12:false})}
- return {...library,archived,showArchived,showRefs,refName,items,cur,ix,labels,status,refresh,warning,badge,ready,busy,msg,log,offline,pick,save,download,time,
+ return {linked:motion.linked,control:motion.control,...library,archived,showArchived,showRefs,refName,items,cur,ix,labels,status,refresh,warning,badge,ready,busy,msg,log,offline,pick,save,download,time,
  panes,activeId,activePane,allTabs,drag,updateFocus,selectTab,closeTab,closeAllTabs,splitActive,mergePanes,syncCamera,beginDrag,dropTab,loadPanel,change,invoke,presets,paletteColors,setColor,resetColors,preset,compareColors,schemeNames,saveScheme,loadScheme,deleteScheme,schemeNotice,
  full:()=>document.fullscreenElement?document.exitFullscreen():document.querySelector('main').requestFullscreen?.()}
 

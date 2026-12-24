@@ -77,6 +77,24 @@
    </template>
    <div v-else class="empty-editor">从左侧模型库选择模型打开标签页</div>
   </div>
+  <div class="motion" v-if="pane.motion && pane.ready" @pointerdown="updateFocus(pane)">
+   <div class="motion-controls">
+    <select aria-label="动作" :value="pane.motion.clip" @change="control(pane,'clip',$event.target.value)">
+     <option v-for="(c,i) in pane.motion.clips" :value="i">{{c.name}}</option>
+    </select>
+    <button class="play" @click="control(pane,'play')">{{pane.motion.playing?'暂停动作':'播放动作'}}</button>
+    <label><input type="checkbox" :checked="pane.motion.loop" @change="control(pane,'loop',$event.target.checked)"> 循环</label>
+    <select aria-label="动作速度" :value="pane.motion.speed" @change="control(pane,'rate',$event.target.value)">
+     <option v-for="rate in [.25,.5,1,2]" :value="rate">{{rate}}×</option>
+    </select>
+    <button v-if="panes.length===2 && panes.every(p=>p.motion)" :aria-pressed="linked" :class="{on:linked}" @click="control(pane,'sync')">同步动作</button>
+    <small title="当前预览的实际刷新速率">{{pane.motion.playing?(pane.motion.fps??'–')+' FPS':'已暂停'}}</small>
+   </div>
+   <div class="timeline">
+    <input type="range" min="0" max="1000" aria-label="动作进度" :value="Math.round(pane.motion.progress*1000)" @input="control(pane,'seek',$event.target.value)">
+    <output>{{(pane.motion.progress*pane.motion.clips[pane.motion.clip].duration).toFixed(2)}} / {{pane.motion.clips[pane.motion.clip].duration.toFixed(2)}} s</output>
+   </div>
+  </div>
  </section>
 </div>
 </main>

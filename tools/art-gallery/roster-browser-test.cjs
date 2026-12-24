@@ -19,6 +19,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
    assert.equal(await p.locator('#model-id').textContent(),id)
    assert.equal(await p.locator('[data-model="'+id+'"]').count(),1)
    assert.equal(await p.locator('.theme-chips').innerText(),'英雄纪元')
+   await btn('暂停动作').click()
    await btn('配色对比').click()
    await wait(2)
    assert.equal(await p.locator('.palette-row').count(),n)

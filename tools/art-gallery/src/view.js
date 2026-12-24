@@ -36,6 +36,28 @@ export function viewer(el,cam){
  for(let j=-5;j<=5;j++)for(let i=-5;i<=5;i++){
   const o=new T.LineLoop(ring,line);o.position.set(5.7*Math.sqrt(3)*(i+.5*(j%2)),.02,j*8.55);hex.add(o)
  }
+ let mixer,action,animations=[]
+ function sample(index,progress){
+  if(!mixer||!animations[index])return
+  const clip=animations[index]
+  if(action?.getClip()!==clip){
+   mixer.stopAllAction()
+   action=mixer.clipAction(clip)
+   action.reset().setLoop(T.LoopOnce,1).play()
+   action.clampWhenFinished=true
+  }
+  action.paused=true
+  action.time=clip.duration*progress
+  mixer.update(0)
+  draw()
+ }
+ function release(){
+  if(mixer){mixer.stopAllAction();mixer.uncacheRoot(model)}
+  mixer=action=null;animations=[]
+  const skins=new Set()
+  model?.traverse(o=>{if(o.skeleton)skins.add(o.skeleton)})
+  skins.forEach(o=>o.dispose())
+ }
  let palette,model,frame,last=0,stage=0,disposed=false
  const loader=new GLTFLoader()
  let generation=0, targetY=4.05, fit=1, previewDirection
@@ -72,7 +94,7 @@ export function viewer(el,cam){
    buf=await r.arrayBuffer()
   }
   if(disposed||request!==generation)return false
-  const obj=(await loader.parseAsync(buf,'')).scene,b=new T.Box3().setFromObject(obj)
+  const gltf=await loader.parseAsync(buf,''),obj=gltf.scene;obj.updateMatrixWorld(true);const b=new T.Box3().setFromObject(obj)
   function dispose(o){const gs=new Set(),ms=new Set(),ts=new Set();o.traverse(n=>{if(n.geometry)gs.add(n.geometry);for(const m of [].concat(n.material||[])){ms.add(m);for(const v of Object.values(m))if(v?.isTexture)ts.add(v)}});gs.forEach(g=>g.dispose());ms.forEach(m=>m.dispose());ts.forEach(t=>t.dispose())}
   if(disposed||request!==generation){dispose(obj);return false}
   const center=b.getCenter(new T.Vector3()),d=b.getSize(new T.Vector3())
@@ -81,7 +103,14 @@ export function viewer(el,cam){
   ctl.minZoom=.42*fit;ctl.maxZoom=4*fit
   let count=0
   obj.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;[].concat(o.material||[]).forEach(m=>m.wireframe=!!cam.wire);count+=(o.geometry.index?.count||o.geometry.attributes.position.count)/3}})
+  release()
   if(model){scene.remove(model);dispose(model)}
+  animations=gltf.animations
+  if(animations.length){
+   mixer=new T.AnimationMixer(obj)
+   obj.traverse(o=>{if(o.isSkinnedMesh)o.frustumCulled=false})
+   fit*=.91
+  }
   previewDirection=it.previewDirection;model=obj;palette=makePalette(model,redraw,it.paletteLabels);scene.add(model);look()
   const thumb=document.createElement('canvas'),len=Math.min(canvas.width,canvas.height)
   thumb.width=336;thumb.height=288
@@ -102,7 +131,7 @@ export function viewer(el,cam){
  function reset(){ctl.autoRotate=false;cam.spin=false;cam.wire=false;sun.position.x=-7;mode(0)}
  function destroy(){
   if(disposed)return
-  disposed=true;generation++;observer.disconnect();ctl.dispose()
+  release();disposed=true;generation++;observer.disconnect();ctl.dispose()
   if(frame)cancelAnimationFrame(frame)
   const geometries=new Set(),materials=new Set(),textures=new Set()
   scene.traverse(o=>{if(o.geometry)geometries.add(o.geometry);for(const m of [].concat(o.material||[])){materials.add(m);for(const v of Object.values(m))if(v?.isTexture)textures.add(v)}})
@@ -110,6 +139,6 @@ export function viewer(el,cam){
   sun.shadow.map?.dispose();renderer.dispose();renderer.forceContextLoss();canvas.remove()
  }
 
- return {init,show,look,zoom,mode,spin,edges,snapshot,restore,reset,destroy,paletteRows:()=>palette?.rows||[],applyPalette:colors=>palette?.apply(colors)||{},light(){sun.position.x*=-1;redraw()}}
+ return {sample,clips:()=>animations.map(({name,duration})=>({name,duration})),init,show,look,zoom,mode,spin,edges,snapshot,restore,reset,destroy,paletteRows:()=>palette?.rows||[],applyPalette:colors=>palette?.apply(colors)||{},light(){sun.position.x*=-1;redraw()}}
 }
 
