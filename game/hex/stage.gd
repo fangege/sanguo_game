@@ -1,5 +1,6 @@
 extends "res://game/battle/warfield.gd"
 # Reuse the campaign's articulated cavalry, equipment and ranks. No simulation runs here.
+const Rampart=preload("res://game/hex/rampart.gd")
 const Country=preload("res://game/hex/country.gd")
 var terrain=Country.new()
 var style
@@ -30,7 +31,9 @@ func aim():
 	if cinematic:
 		cam.set_perspective(rad_to_deg(2.*atan(region.size.y*.05/(zoom*122.))),.3,320.)
 	else:cam.set_orthogonal(region.size.y*.1/zoom,.3,320.)
-	cam.position=target+Vector3(0,pitch,sqrt(1.-pitch*pitch))*(122. if cinematic else 150.)
+	var direction=Vector3(0,pitch,sqrt(1.-pitch*pitch))
+	if cinematic and b and b.urban():direction=direction.rotated(Vector3.UP,-.48)
+	cam.position=target+direction*(122. if cinematic else 150.)
 	terrain.lens=cam if cinematic else null
 	terrain.zoom=zoom
 	terrain.shift=shift
@@ -201,17 +204,16 @@ func setup(board,pack=null,roster=null):
 	terrain.build(self,b)
 	var banners=[terrain.flag(0),terrain.flag(1)]
 	var rubble=terrain.debris()
-	var city=terrain.fort(true) if b.city_cells.size()==1 else null
-	var keep=terrain.fort(false) if b.spec.siege else null
+	var city=terrain.fort(true) if not b.urban() and b.city_cells.size()==1 else null
+	var keep=terrain.fort(false) if b.spec.siege and not b.urban() else null
 	for p in b.structure_tiles():
 		var v=terrain.place(p)
 		var capital=p==b.city
 		var shell
-		if p in b.city_cells and b.city_cells.size()>1:
-			v.y=terrain.place(b.city).y
-			shell=terrain.add_mesh(terrain.district(b,p),v)
+		if b.urban():shell=terrain.add_mesh(Rampart.new().section(b,p),v)
 		else:shell=terrain.add_mesh(city if capital else keep,v,.72 if capital else 1.,-.66)
-		var pole=terrain.add_mesh(banners[1-b.army.attacker],v+Vector3(2.16,2.,-.8))
+		var post=Vector3(2.6,3.6,-3.6) if b.urban() else Vector3(2.16,2.,-.8)
+		var pole=terrain.add_mesh(banners[1-b.army.attacker],v+post)
 		var breach=terrain.add_mesh(rubble,v)
 		forts[p]=[shell,pole,breach]
 	bodies.resize(24)
@@ -294,7 +296,7 @@ func update_units(scene):
 		var standing=b.wall_hp(p,hp)>0
 		pieces[0].visible=standing or (fall and drop<.99)
 		pieces[0].position.y=terrain.place(b.wall_key(p)).y-7.*drop
-		pieces[1].visible=standing and (p==b.city or p not in b.city_cells)
+		pieces[1].visible=standing and (not b.urban() or p in b.platforms or p==b.gate)
 		pieces[2].visible=not standing
 	for id in bodies.size():
 		if not bodies[id]:continue
@@ -375,10 +377,10 @@ func update_units(scene):
 			var away=pos-terrain.place(scene.before[scene.actor].p)
 			away.y=0.
 			pos+=away.normalized()*recoil*(.26 if garrison else 1.)
-		if garrison:pos+=Vector3(-1.35,1.96,2.81) if u.p==b.city else Vector3(0,1.42,.84)
+		if garrison:pos+=deck(u.p)
 		var stacked=u.k==7 and (garrison or b.occupant(u.p)!=-1) and (not playing or scene.action=="射将" or scene.action in b.arts.RANGE) and not accompanying
 		if stacked:pos+=Vector3(1.38,0,-1.52)
-		var size_factor=.74 if garrison else .61 if stacked else (1.22 if u.k==7 else 1.57 if u.k<4 else 1.46 if u.k==6 else 1.37)
+		var size_factor=(1.04 if b.urban() else .74) if garrison else .61 if stacked else (1.22 if u.k==7 else 1.57 if u.k<4 else 1.46 if u.k==6 else 1.37)
 		if walking:
 			var depart=scene.cells[1 if reverse else 0]
 			var from_fort=b.wall_hp(depart,hp)>0
@@ -386,15 +388,15 @@ func update_units(scene):
 			var leave=1.-smoothstep(0.,.55,(scene.travel()*(scene.cells.size()-1)))
 			var settle=smoothstep(float(scene.cells.size())-1.65,float(scene.cells.size()-1),(scene.travel()*(scene.cells.size()-1)))
 			if from_fort:
-				pos+=(Vector3(-1.35,1.96,2.81) if depart==b.city else Vector3(0,1.42,.84))*leave
+				pos+=(deck(depart))*leave
 			if from_stack and not accompanying:pos+=Vector3(1.38,0,-1.52)*leave
-			if from_fort or from_stack:size_factor=lerpf(size_factor,.74 if from_fort else .61,leave)
+			if from_fort or from_stack:size_factor=lerpf(size_factor,(1.04 if b.urban() else .74) if from_fort else .61,leave)
 			var to_fort=b.wall_hp(u.p,hp)>0
-			if to_fort:pos+=(Vector3(-1.35,1.96,2.81) if u.p==b.city else Vector3(0,1.42,.84))*settle
+			if to_fort:pos+=(deck(u.p))*settle
 			if u.k==7 and (to_fort or scene.joining or accompanying):
 				pos+=Vector3(1.38,0,-1.52)*settle
 				size_factor=lerpf(size_factor,.74 if to_fort else .61,settle)
-			elif to_fort:size_factor=lerpf(size_factor,.74,settle)
+			elif to_fort:size_factor=lerpf(size_factor,1.04 if b.urban() else .74,settle)
 			if accompanying:
 				pos+=Vector3(1.38,0,-1.52)*(1.-settle)
 				size_factor=.61
@@ -511,7 +513,7 @@ func charge_point(scene,i):
 	var pos=terrain.place(p)
 	if i==0:
 		var fort=b.wall_hp(p,scene.walls)>0
-		if fort:pos+=Vector3(-1.35,1.96,2.81) if p==b.city else Vector3(0,1.42,.84)
+		if fort:pos+=deck(p)
 		if fort or scene.before[scene.actor].bound>=0:pos+=Vector3(1.38,0,-1.52)
 	if i==scene.cells.size()-1:
 		if b.occupant(p)>=0:pos+=Vector3(1.38,0,-1.52)
@@ -553,3 +555,8 @@ func arc_point(scene,i,q):
 		src+=side*(i%3-1)*1.44+src.direction_to(dst)*(floori(i/3.)-1)*1.45
 		dst+=side*sin(i*2.4)*1.85+Vector3.UP*.43*cos(i*1.6)
 	return src.lerp(dst,q)+Vector3.UP*height*4.*q*(1.-q)
+
+
+func deck(p):
+	if b.urban():return Vector3.UP*Rampart.DECK
+	return Vector3(-1.35,1.96,2.81) if p==b.city else Vector3(0,1.42,.84)

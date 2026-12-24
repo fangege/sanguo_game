@@ -347,7 +347,7 @@ func panel(h,ui,state):
 		jewel(h,Vector2(52,153),4.5)
 		for i in ui.TRIALS.size():
 			var title=ui.TRIALS[i]
-			if i==sample and b.spec.siege:title+=" · %d格"%b.city_cells.size()
+			if i==sample and b.spec.siege:title+=" · "+["村寨","小城","郡城","大城","都市"][b.spec.get("city_level",3)-1]
 			button(h,Rect2(3,163+i*39,96,37),title,ui.TRIALS[i],true,i==sample)
 		fillet(h,Vector2(10,399),Vector2(94,399))
 		jewel(h,Vector2(52,399),4.5)
@@ -430,13 +430,15 @@ func panel(h,ui,state):
 			hint+="  ·  "+state.risk
 	if not label:label=("破墙后近战占城" if b.spec.siege else "击溃对方主力")+"  ·  到期攻方败"
 	if ui.paused:label="战斗暂停"
-	if not hint and u and (u.k>=7 or u.skill):hint=ui.unit_detail(u)
+	if not hint and u and (u.k>=7 or u.skill or b.urban() and u.k in [3,4,5,6]):hint=ui.unit_detail(u)
 	if not state.combat and state.unit and state.tactic and not state.unit.skill:
 		for i in state.unit.plans.size():
 			if Rect2(472+i*184,771,180,36).has_point(ui.pointer):
 				var name=state.unit.plans[i]
 				label=name+(" · 本场已用" if name in state.unit.used else " · 每场一次")
 				hint=b.arts.detail(b,state.unit,name)
+	if b.urban() and not hint and not b.note:
+		hint="只可由石桥过河 · 逐段破墙" if b.moat else "城台可驻弓兵或投石车"
 	if not hint:hint=b.note if b.note else "蓝罩加攻防 · 金环额外加攻"
 
 	h.text(864,744,label,17,LIGHT,414)

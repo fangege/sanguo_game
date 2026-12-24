@@ -70,15 +70,15 @@ func cells(b,u,p):
 		# Opposite pairs keep the pattern symmetric for both armies.
 		for i in span(u.wit)-1:
 			var tile=p+b.DIR[[0,3,1,4,2,5][i]]
-			if tile not in b.land or b.land[tile]=="山峰":continue
-			if u.skill!="救治" and b.protected_site(tile,u.s):continue
+			if tile not in b.land or b.land[tile] in ["山峰","护城河"]:continue
+			if u.skill!="救治" and (b.protected_site(tile,u.s) or b.screened(u.p,tile)):continue
 			if u.skill=="火攻" and b.land[tile]=="浅河":continue
 			out.append(tile)
 	return out
 
 func target(b,u,p):
 	if not b.active(u) or u.k!=7 or u.skill not in u.plans or u.skill in u.used:return false
-	if p not in b.land or b.land[p]=="山峰":return false
+	if p not in b.land or b.land[p] in ["山峰","护城河"]:return false
 	if u.skill=="东风":
 		return wind[u.s]==0 and (p==u.p or b.hostile(p,1-u.s))
 	if b.dist(u.p,p)>reach(b,u):return false
@@ -90,7 +90,7 @@ func target(b,u,p):
 			if v.k<7 and (b.army.count[v.id]<b.army.initial[v.id] or "瘟疫" in v.effects):return true
 			if v.k==7 and v.hp<100:return true
 		return false
-	if b.protected_site(p,u.s):return false
+	if b.protected_site(p,u.s) or b.screened(u.p,p):return false
 	if u.skill=="火攻":
 		if b.land[p]=="浅河":return false
 		var officer=b.occupant(p,true)
@@ -102,7 +102,7 @@ func target(b,u,p):
 
 func near_water(b,p):
 	for d in [Vector2i.ZERO]+b.DIR:
-		if b.land.get(p+d,"") in ["浅河","桥梁"]:return true
+		if b.land.get(p+d,"") in ["浅河","桥梁","石桥","护城河"]:return true
 	return false
 
 func forecast(b,u,p,blocked=false):
@@ -121,7 +121,7 @@ func forecast(b,u,p,blocked=false):
 		r.value=45.*r.duration*factor
 		return r
 	for tile in tiles:
-		if name!="救治" and b.protected_site(tile,u.s):continue
+		if name!="救治" and (b.protected_site(tile,u.s) or b.screened(u.p,tile)):continue
 		if name=="火攻" and b.land[tile]!="浅河":
 			var mult=(1.5 if b.land[tile]=="树林" else 1.)*(1.+wind_bonus[u.s] if wind[u.s]>0 else 1.)
 			r.burn[tile]=factor*mult

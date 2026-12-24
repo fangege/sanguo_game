@@ -10,7 +10,14 @@ var army
 var land={}
 var forts={}
 var city=VOID
-# One entry per HP pool in forts. The outer wards resolve to the same keep.
+# City assaults have a separate capture point behind a line of independent tiles.
+var gate=VOID
+var platforms=[]
+var wall_max={}
+var moat=false
+const WALL_X=8
+const BRIDGE_X=6
+const BREAK=[.15,.15,.20,0.,.05,.06,3.8]
 var city_cells=[]
 var units={}
 var phase
@@ -68,14 +75,15 @@ func _init(req):
 			"port":level=1
 			"gate":level=3
 		limit=16+4*level
-		var size=[1,3,3,5,7][level-1] if req.get("city_kind","city")=="city" else 1
-		city_cells=[city,at(9,4),at(11,4),at(9,3),at(9,5),at(10,3),at(10,5)].slice(0,size)
-		forts[city]=roundi(req.gate_hp)
-		for p in city_cells:land[p]="主城" if p==city else "城墙"
-		var flank=8 if size>=5 else 9
-		for p in [at(flank,3),at(flank,5),at(10,2),at(10,6)].slice(0,level-1):
-			forts[p]=roundi(req.get("outpost_hp",req.gate_hp*.45))
-			land[p]="碉堡"
+		if req.get("city_kind","city")=="city":
+			build_city(level,roundi(req.gate_hp))
+		else:
+			city_cells=[city]
+			forts[city]=roundi(req.gate_hp)
+			land[city]="主城"
+			for p in [at(9,3),at(9,5)].slice(0,level-1):
+				forts[p]=roundi(req.get("outpost_hp",req.gate_hp*.45))
+				land[p]="碉堡"
 	for s in 2:
 		var left=s==phase
 		for k in 7:
@@ -83,8 +91,11 @@ func _init(req):
 			if not army.count[id]:continue
 			var x=2 if k<3 or k in [4,5] else 1
 			var p=at(x if left else 12-x,[3,4,5,3,1,7,5][k])
+			if urban() and left and k==6:p=at(3,4)
 			if req.siege and not left:
-				if k==3:p=city
+				if urban():
+					p=[at(10,3),at(9,4),at(10,5),platforms[0],at(11,1),at(11,7),platforms[1]][k]
+				elif k==3:p=city
 				elif k==1:p=at(9,4)
 				elif k==6:p=at(11,5)
 				elif k in [0,2]:p=at(9,3 if k==0 else 5)
@@ -97,8 +108,9 @@ func _init(req):
 				var data=req.heroes[title]
 				# Keep the six existing IDs stable, including when the player defends.
 				var id=21 if n==3 else 15+s*3+n
-				var at_keep=defending_city and (n==3 or title==req.get("governor",""))
+				var at_keep=defending_city and (title==req.get("governor","") or (n==3 and occupant(city,true)<0))
 				var pos=city if at_keep else at(1 if left else 11,2+n*2)
+				if defending_city and not at_keep:pos=[at(10,2),at(12,3),at(10,6),at(12,5)][n]
 				spawn(id,s,pos,7,title)
 				deployed[s]=true
 				var gear=data.get("gear",{})
@@ -122,10 +134,56 @@ func _init(req):
 		units[1].p=at(3,5)
 		army.count[1]-=300
 		units[16].hp=65
-	if city!=VOID:spawn(14,1-phase,city,8,"城防")
+	if city!=VOID and not urban():spawn(14,1-phase,city,8,"城防")
 	for u in units.values():
 		if u.k==7:bind_at(u)
 	begin()
+
+func urban():
+	return gate!=VOID
+
+static func column(p):
+	return p.x+(p.y>>1)
+
+func build_city(level,hp):
+	moat=level>=4
+	city=at(11,4)
+	city_cells=[city]
+	gate=at(WALL_X,4)
+	platforms=[at(WALL_X,2),at(WALL_X,6)]
+	for y in 9:
+		# Keep a walkable strip between the moat and the wall so every
+		# breach is reachable from the single bridge, even on mountain maps.
+		for x in range(5,13):
+			land[at(x,y)]="城内" if x>WALL_X else "平原"
+		if moat:land[at(BRIDGE_X,y)]="石桥" if y==4 else "护城河"
+		var p=at(WALL_X,y)
+		land[p]="城门" if p==gate else "城台" if p in platforms else "城墙"
+		wall_max[p]=maxi(1,roundi(hp*(.8 if p==gate else 1.)))
+		forts[p]=wall_max[p] if hp>0 else 0
+		if hp<=0:land[p]="缺口"
+	for x in [3,4]:land[at(x,4)]="平原"
+	land[city]="主城"
+
+func breached():
+	if not urban():return forts.get(city,0)<=0
+	return forts.values().has(0)
+
+# A shot crossing the curtain needs a hole along its trajectory. Archers
+# on the two raised platforms fire directly from the wall.
+func screened(a,p):
+	if not urban() or (column(a)-WALL_X)*(column(p)-WALL_X)>=0:return false
+	var n=dist(a,p)
+	for i in range(1,n):
+		var v=Vector2(a).lerp(Vector2(p),float(i)/n)
+		var r=v.round()
+		var z=-v.x-v.y
+		var delta=(v-r).abs()
+		if maxf(delta.x,delta.y)>absf(z-roundf(z)):
+			if delta.x>delta.y:r.x=-r.y-roundf(z)
+			else:r.y=-r.x-roundf(z)
+		if wall_hp(Vector2i(r))>0:return true
+	return false
 
 # Deterministic patches, preserving deployment zones and the fort footprint.
 func generate_ground(req):
@@ -215,7 +273,7 @@ func result():
 	r.mode="hex"
 	r.reason="六角战场 %d 轮 · "%turn+reason
 	# An intact keep can still win on time even after the last defender falls.
-	if winner!=army.attacker and forts.get(city,0)>0 and Army.Protocol.total(r.survivors[-1-winner])==0:
+	if winner!=army.attacker and not breached() and Army.Protocol.total(r.survivors[-1-winner])==0:
 		r.wall_held=true
 	if surrendered:
 		# Include only the deployed part of each relief force. Returning these same
@@ -275,7 +333,11 @@ func stopped(u,p):
 	return false
 
 func can_enter(u,p):
-	if not land.has(p) or land[p]=="山峰" or protected_site(p,u.s) or hostile(p,u.s):return false
+	if not land.has(p) or land[p] in ["山峰","护城河"] or protected_site(p,u.s) or hostile(p,u.s):return false
+	if urban() and wall_hp(u.p)>0 and column(p)<=WALL_X:return false
+	if urban() and wall_hp(p)>0:
+		return p in platforms and u.k in [3,6] and companion(u)<0 and column(u.p)>WALL_X
+	if urban() and p==city and u.s==army.attacker and not breached():return false
 	return not (p==city and u.s==army.attacker and u.k in [3,6,7])
 
 func step_cost(u,p):
@@ -300,7 +362,8 @@ func movement(u,via,charge=false):
 		if a!=u.p and stopped(u,a):continue
 		for d in DIR:
 			var b=a+d
-			if b==u.p or b not in land or land[b]=="山峰":continue
+			if b==u.p or b not in land or land[b] in ["山峰","护城河"]:continue
+			if urban() and wall_hp(b)>0 and column(a)<=WALL_X:continue
 			if charge and stronghold(b):continue
 			var value=costs[a]+step_cost(u,b)
 			if value>u.mp or value>=costs.get(b,99):continue
@@ -311,7 +374,7 @@ func movement(u,via,charge=false):
 				if carrying and occupant(b,true)>=0:continue
 			costs[b]=value
 			via[b]=a
-			if not terminal:q.append(b)
+			if not terminal and not (urban() and wall_hp(b)>0):q.append(b)
 	return costs
 
 # Occupied cells never enter reach() or become shortcuts through the line.
@@ -395,7 +458,7 @@ func weapon(u,p):
 	return ["短兵","盾击","长枪","射箭","冲击","冲击","投石","","射箭"][u.k]
 
 func clear_shot(a,p):
-	if land[a] in ["丘陵","山地","碉堡","主城","城墙"]:return true
+	if land[a] in ["城台","丘陵","山地","碉堡","主城","城墙"]:return true
 	for v in DIR:
 		var m=a+v
 		if dist(m,p)==1 and land.get(m,"山峰") not in ["山峰","树林","丘陵","山地"]:return true
@@ -505,7 +568,7 @@ func target(u,p,area=null):
 	if u.skill and not officer_skill(u):return ""
 	if officer_skill(u):return u.skill if duel_block(u,p,area)=="" else ""
 	var d=dist(u.p,p)
-	if d>radius(u):return ""
+	if d>radius(u) or screened(u.p,p):return ""
 	var id=occupant(p)
 	if d<1:return ""
 	if d==2 and u.k in [3,7,8] and not clear_shot(u.p,p):return ""
@@ -574,7 +637,7 @@ func preview(u,p,area=null):
 			if kind=="斩将":back=escort_hit(u,hero)
 		"破墙":
 			var men=army.count[u.id] if u.k==6 else mini(3000,army.count[u.id])
-			var rate=[.15,.15,.2,0.,0.,0.,3.8][0 if u.k in [4,5] else u.k]
+			var rate=BREAK[0 if not urban() and u.k in [4,5] else u.k]
 			hit=mini(wall_hp(p),ceili(men*rate*(1.+command_bonus(u)*.01)*(1.+morale(u.s).x*.01)))
 		"攻击":
 			var v=units[id]
@@ -613,11 +676,15 @@ func attack(u,p):
 		"破墙":
 			var key=wall_key(p)
 			forts[key]-=row[1]
-			if key==city:army.wall=forts[key]
+			if urban():
+				army.wall=mini(army.wall,ceili(spec.gate_hp*forts[key]/wall_max[key]))
+			elif key==city:army.wall=forts[key]
 			if not forts[key]:
 				note=land[p]+"已破"
-				if key==city:
-					if city_cells.size()>1:note="城墙已破 · 占领主城中心"
+				if urban():
+					land[p]="缺口"
+					note+=" · 由缺口进占主城"
+				elif key==city:
 					units[14].done=true
 		"斩将","射将","伤将":
 			var hero=units[occupant(p,true)]
@@ -651,12 +718,12 @@ func check_rout(side):
 	# Check both sides after a single impact, including a lethal escort reply.
 	# Simultaneous loss of both commands leaves the ordinary objectives in play.
 	var fallen=[unled(0),unled(1)]
-	var breached=forts.get(city,0)<=0
+	var open=breached()
 	for loser in [side,1-side]:
 		var routed=Army.Protocol.total(army.split(loser)[-1-loser])==0
 		var yield_army=fallen[loser] and not fallen[1-loser]
 		if not routed and not yield_army:continue
-		if loser!=army.attacker and not breached:
+		if loser!=army.attacker and not open:
 			note="守将已全部败退，仍须破墙" if yield_army else "守军已溃败，仍须破墙"
 			continue
 		if yield_army and army.total(loser)>0:

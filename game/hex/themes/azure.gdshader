@@ -2,18 +2,21 @@ shader_type spatial;
 render_mode cull_disabled, specular_disabled;
 uniform sampler2D detail : repeat_enable,filter_linear_mipmap;
 uniform float flow;
+uniform bool moat=false;
 varying vec2 p;
 void vertex(){p=VERTEX.xz;}
 void fragment(){
  float z=p.y;
  float center=.775-2.075*cos(z*.314159)+sin(z*.314159)*(.77*cos(z*.142)+.22*sin(z*.83));
  float radius=3.22+.36*sin(z*.271)+.17*cos(z*.737);
+ if(moat){center=.775;radius=3.74;}
  float x=p.x-center;
  vec2 a=texture(detail,vec2(x*.044,(z-flow*.43)*.014)).rg;
  vec2 b=texture(detail,vec2(x*.192,(z-flow*1.15)*.565)+a*.084).gb;
  float edge=abs(x)/radius;
  float sand=smoothstep(.25,1.04,edge+.16*(a.x-.5));
  vec3 blue=mix(vec3(.11,.338,.41),vec3(.306,.484,.435),sand);
+ if(moat){blue=mix(vec3(.022,.108,.146),vec3(.07,.296,.313),sand);}
  float foam=smoothstep(.85,1.08,edge+.1*b.x)*smoothstep(.35,.76,a.y);
  float line=sin((z-flow*.69)*13.+a.x*13.+b.y*3.5+x*.74);
  float ripple=smoothstep(.81,1.,line)*smoothstep(.46,.67,b.y*.68+a.y*.32);

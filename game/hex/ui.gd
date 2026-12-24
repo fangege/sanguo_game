@@ -135,7 +135,7 @@ func command(key):
 		return
 	if trial and key=="换城重开" and b.spec.siege:
 		var sample=b.spec.duplicate(true)
-		sample.city_level={1:2,2:4,3:4,4:5,5:1}[sample.get("city_level",3)]
+		sample.city_level={1:2,2:3,3:4,4:5,5:1}[sample.get("city_level",3)]
 		start(sample,pointer)
 		return
 	if trial and key in TRIALS:
@@ -147,6 +147,7 @@ func command(key):
 			var stage=scene.stage
 			if stage.cinematic:stage.overview()
 			elif selected in b.units:stage.close_up(stage.terrain.place(b.units[selected].p))
+			elif b.urban():stage.close_up(stage.terrain.place(b.gate))
 			elif b.city!=b.VOID:stage.close_up(stage.terrain.place(b.city)-Vector3.RIGHT*12.)
 			else:stage.close_up(stage.terrain.place(b.at(3 if b.army.attacker==0 else 9,4)))
 		"网格":grid=not grid
@@ -301,10 +302,11 @@ func outline(h,p,r,color,w):
 
 func unit_detail(u):
 	var detail="再次点击切换同格单位"
-	if b.protected_site(b.city,u.s) and u.k in [0,1,2,4,5]:
-		if u.k in [4,5]:detail="骑兵破墙同民兵"
+	if b.spec.siege and u.s==b.army.attacker and not b.breached() and u.k in [0,1,2,4,5]:
+		if u.k in [4,5]:detail="骑兵破墙较弱" if b.urban() else "骑兵破墙同民兵"
 		if b.army.count[u.id]>3000:detail+=" · 破墙最多计3000人"
-	if u.k==6:detail="移动后不能投石"
+	if u.k==6:detail="单格投石 · 移动后不能发射" if b.urban() else "移动后不能投石"
+	if b.urban() and u.s!=b.army.attacker and u.k in [3,6]:detail="弓兵、投石可登城台"
 	if u.k==7:detail="邻格用刀 · 两格射箭 · 骑行"
 	if u.skill in b.arts.RANGE:return b.arts.detail(b,u,u.skill)
 	if u.skill:detail="原地射击可达敌将，无反击 · R 取消" if u.skill=="射将" else "右键冲击可达敌将，原路返回 · E 取消"
@@ -333,9 +335,13 @@ func display_state(u,hover,ok):
 		if shown==null:shown=b.units.get(b.occupant(hover,true))
 	if hover!=b.VOID:
 		label=b.land[hover]
-		if hover in b.city_cells and b.city_cells.size()>1:
-			if b.wall_hp(hover)>0:label+=" · %d格共用耐久 %d"%[b.city_cells.size(),b.wall_hp(hover)]
-			else:label="主城中心 · 近战占领" if hover==b.city else "破口 · 进占主城中心"
+		if b.urban() and hover in b.forts:
+			if b.wall_hp(hover)>0:
+				label+="  %d / %d"%[b.forts[hover],b.wall_max[hover]]
+				if hover in b.platforms:hint="守方弓兵、投石车可驻守"
+			else:hint="可通行 · 近战进占主城"
+		elif b.urban() and hover==b.city:hint="破墙后由近战部队占领"
+		elif label=="护城河":hint="不可通行 · 请从中间石桥过河"
 		elif hover in b.forts:label+="  耐久 "+str(b.forts[hover])
 		var id=b.occupant(hover)
 		if id>=0:label+="  "+b.units[id].title
@@ -367,7 +373,7 @@ func display_state(u,hover,ok):
 			combat=true
 		elif row:
 			if u.k==7 and row[0]=="攻击":row[0]=b.weapon(u,hover)
-			hint="%s %d   反击 %d"%row
+			hint="本段破墙 %d · 剩余 %d"%[row[1],b.wall_hp(hover)-row[1]] if row[0]=="破墙" and b.urban() else "%s %d   反击 %d"%row
 			combat=true
 		elif ok and b.officer_skill(u):
 			hint=b.duel_block(u,hover,area)+(" · R 取消" if u.skill=="射将" else " · E 取消")
@@ -402,7 +408,7 @@ func draw(h):
 		for p in b.land:
 			outline(h,p,47.8,style.grid_tint,.85)
 	scene.refresh_projection()
-	scene.buildings(h)
+	scene.buildings(h,hover)
 	for p in b.land:
 		if ok and p in area and p!=u.p:
 			style.movement(h,self,p)

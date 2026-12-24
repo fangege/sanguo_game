@@ -4,6 +4,7 @@ uniform sampler2D detail : repeat_enable, filter_linear_mipmap;
 uniform sampler2D layout_map : repeat_disable, filter_linear_mipmap;
 uniform sampler2D pasture : source_color,repeat_enable,filter_linear_mipmap_anisotropic;
 uniform bool waterway=true;
+uniform bool siege=false;
 varying vec3 p;
 varying vec3 n;
 void vertex(){ p=VERTEX; n=NORMAL; }
@@ -38,6 +39,7 @@ void fragment(){
  float bend=(row<-.5?north:(row>.5?south:center))*span;
  float lane=abs(uv.y-row*30.+bend+.36*(brush.g-.5));
  float secondary=step(.5,abs(row));
+ if(siege){lane+=secondary*4.*smoothstep(-21.,-4.,uv.x);}
  float width=1.18-.44*secondary+.13*brush.b;
  vec3 earth=mix(vec3(.383,.279,.166),vec3(.763,.623,.408),.27+.48*brush.g+.24*blades.b);
  earth*=.85+.31*flick;

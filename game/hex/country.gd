@@ -10,6 +10,8 @@ var zoom
 var peaks=[]
 var wetland=[]
 var waterway=true
+var urban=false
+var moat=false
 var land_map
 var layout={}
 var groves=[]
@@ -43,6 +45,10 @@ func level(x,z):
 
 func place(p):
 	var q=flat(p)
+	if urban:
+		if layout.get(p)=="石桥":return Vector3(q.x,.8,q.y)
+		if layout.get(p)=="护城河":return Vector3(q.x,.19,q.y)
+		if q.x>=14.:return Vector3(q.x,.22,q.y)
 	return Vector3(q.x,.22 if waterway and absf(q.x-bank(q.y))<1. and p.y in [1,4,7] else maxf(-.27,level(q.x,q.y)),q.y)
 
 func project(v):
@@ -67,6 +73,7 @@ func surface(a,shader,soil=false):
 	if soil:
 		mat.set_shader_parameter("layout_map",land_map)
 		mat.set_shader_parameter("waterway",waterway)
+		mat.set_shader_parameter("siege",urban)
 		style.ground_detail(mat)
 	mesh.surface_set_material(0,mat)
 	var node=add_mesh(mesh,Vector3.ZERO)
@@ -97,11 +104,14 @@ func ground():
 	a[1]=normals
 	a[Mesh.ARRAY_INDEX]=index
 	surface(a,style.soil,true)
-	if not waterway:return
+	if not waterway and not moat:return
 	a[0]=PackedVector3Array([Vector3(-6,-.36,-124),Vector3(8,-.36,-124),Vector3(-6,-.36,84),Vector3(8,-.36,84)])
+	if moat:
+		a[0]=PackedVector3Array([Vector3(-3.15,.18,-100),Vector3(4.7,.18,-100),Vector3(-3.15,.18,100),Vector3(4.7,.18,100)])
 	a[1]=PackedVector3Array([Vector3.UP,Vector3.UP,Vector3.UP,Vector3.UP])
 	a[Mesh.ARRAY_INDEX]=PackedInt32Array([0,1,2,2,1,3])
 	river=surface(a,style.stream)
+	river.set_shader_parameter("moat",moat)
 
 func bridge():
 	var q=Form.new()
@@ -123,6 +133,8 @@ func tile_at(q):
 func build(parent,b):
 	roots=parent
 	layout=b.land
+	urban=b.urban()
+	moat=b.moat
 	waterway=b.land.values().has("浅河")
 	var mask=Image.create(156,144,false,Image.FORMAT_RGB8)
 	for y in 144:
@@ -151,6 +163,7 @@ func build(parent,b):
 			"桥梁":add_mesh(style.crossing(span,p.y),Vector3(v.x,0,v.y))
 	ground()
 	style.decorate(self,b.spec.get("ground",0))
+	if urban:preload("res://game/hex/rampart.gd").new().courtyard(self,b)
 
 func fort(city):
 	if city:return Town.new().make("city",4,0,true)
@@ -164,39 +177,6 @@ func fort(city):
 	q.block(Vector3(0,1.14,-1.23),Vector3(2.44,2.44,2.12),"693926")
 	q.hall(Vector3(0,2.34,-1.23),1.14,.91,1,true)
 	return q.mesh()
-
-# Match the stretched hex grid: adjoining districts omit their shared edges.
-# The western approach has one gate; the keep alone carries the command flag.
-func district(b,p):
-	var q=Town.new()
-	q.detail=false
-	var corners=[Vector3(4.15,0,-10./3.),Vector3(4.15,0,10./3.),Vector3(0,0,20./3.),
-		Vector3(-4.15,0,10./3.),Vector3(-4.15,0,-10./3.),Vector3(0,0,-20./3.)]
-	for i in 6:
-		var a=corners[i]
-		var z=corners[(i+1)%6]
-		q.quad(Vector3(0,.16,0),z+Vector3.UP*.16,(z+a)*.5+Vector3.UP*.16,a+Vector3.UP*.16,"bca27a")
-		if p+b.DIR[i] in b.city_cells:continue
-		var axis=a.direction_to(z)
-		q.frame=Transform3D(Basis(axis,Vector3.UP,axis.cross(Vector3.UP)),(a+z)*.5)
-		var gate=i==3 and p.y==b.city.y
-		q.wall(a.distance_to(z)*.5,1.95,gate)
-		q.frame=Transform3D.IDENTITY
-		if p+b.DIR[(i+5)%6] not in b.city_cells:
-			q.block(a+Vector3.UP*.93,Vector3(1.32,2.6,1.32),q.BASE,.86)
-			if i in [0,2,3,5]:q.hall(a+Vector3.UP*2.23,.56,.5,1)
-	if p==b.city:
-		q.block(Vector3(0,.54,-1.65),Vector3(4.86,.8,3.32),q.STONE,.9)
-		q.hall(Vector3(0,.94,-1.65),1.76,1.12,3,true)
-		q.block(Vector3(-.3,1.,2.55),Vector3(4.55,1.85,2.24),q.BASE,.96)
-		q.block(Vector3(-.3,1.88,2.55),Vector3(4.64,.15,2.32),q.STONE)
-	else:
-		for x in [-1.72,1.72]:
-			q.hall(Vector3(x,.16,-2.64),.86,.68,1+int(x>0 and p.y!=b.city.y))
-			q.hall(Vector3(x,.16,3.22),.64,.5,1)
-		q.block(Vector3(0,.76,.45),Vector3(4.6,1.22,2.88),q.BASE,.95)
-		q.block(Vector3(0,1.34,.45),Vector3(4.63,.16,2.92),q.STONE)
-	return q.mesh("masonry",preload("res://game/masonry.gdshader"))
 
 func debris():
 	var q=Form.new()
@@ -221,6 +201,7 @@ func farmland(with_camps=false):
 	var q=Form.new()
 	for s in [-1,1]:
 		for t in [-1,1]:
+			if urban and s>0:continue
 			if with_camps and s!=t:continue
 			var center=Vector3(s*44,0,t*44.85)
 			for i in 3:

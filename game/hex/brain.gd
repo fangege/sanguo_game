@@ -50,6 +50,7 @@ func step(b):
 func attacks(b,tier):
 	var options=[]
 	var goal=b.city if b.phase==b.army.attacker else b.VOID
+	if b.urban() and goal!=b.VOID and not b.breached():goal=entry(b)
 	var targets={}
 	for v in b.units.values():
 		if v.s!=b.phase and v.k<8:targets[v.p]=true
@@ -87,7 +88,8 @@ func attacks(b,tier):
 					if r:row=[skill,r.value*(1.-r.odds*.005),0]
 				else:row=b.preview(u,p,zone)
 				if not row:continue
-				if u.k==6 and goal!=b.VOID and b.forts[goal]>0 and row[0]!="破墙" and b.objective_distance(u.p,goal)>3:continue
+				if b.urban() and row[0]=="破墙" and (b.breached() or p!=goal):continue
+				if u.k==6 and goal!=b.VOID and not b.breached() and row[0]!="破墙" and b.objective_distance(u.p,goal)>3:continue
 				var score=float(row[1])
 				if row[0]=="斩将":
 					if row[2]>=u.hp:continue
@@ -112,6 +114,8 @@ func attacks(b,tier):
 						if row[1]>=b.army.count[id]:score+=200
 						elif row[1]+follow(b,u,p)>=b.army.count[id]:score+=70
 					if p==goal or (row[0]=="破墙" and b.wall_key(p)==goal):score+=900
+				if b.urban() and row[0]=="破墙":score+=500
+				if b.urban() and u.s!=b.army.attacker and b.land[p] in ["缺口","石桥","城内","主城"]:score+=150
 				if score>0:options.append({id=u.id,p=p,skill=skill,score=score,hit=row[1],back=row[2]})
 		u.skill=original
 	return options
@@ -221,6 +225,99 @@ func reply(b,order,blocked):
 					break
 	return worst
 
+# Concentrate on one section. Once a passage exists, retarget the
+# courtyard instead of grinding down the rest of the curtain.
+func entry(b):
+	var best=b.gate
+	var cost=INF
+	for p in b.forts:
+		var value=(b.wall_hp(p)+abs(p.y-b.gate.y)*.08*b.spec.gate_hp) if b.wall_hp(p)>0 else -10+abs(p.y-b.gate.y)
+		if value<cost:
+			cost=value
+			best=p
+	return best
+
+# Reverse flood ignores transient congestion but never treats a moat or
+# adjacent intact wall as a route. The chosen move still requires real MP.
+func distances(b,target):
+	var field={target:0}
+	var queue=[target]
+	while queue:
+		var p=queue.pop_front()
+		for d in b.DIR:
+			var t=p+d
+			if t in field or b.land.get(t,"山峰") in ["山峰","护城河"] or b.wall_hp(t)>0:continue
+			field[t]=field[p]+1
+			queue.append(t)
+	return field
+
+func siege_move(b,u,home,passenger,tier):
+	var broken=b.breached()
+	var gap=entry(b)
+	var aim=gap if home or not broken else b.city
+	if home:
+		# Hold the two firing positions, plug the breach, then intercept
+		# intruders closest to the command post. Never chase across the bridge.
+		var nearest=99
+		for enemy in b.units.values():
+			if enemy.s==u.s or b.column(enemy.p)<b.WALL_X:continue
+			var distance=b.dist(enemy.p,b.city)
+			if distance<nearest:
+				nearest=distance
+				aim=enemy.p
+		if not broken and u.k in [3,6]:
+			for p in b.platforms:
+				if b.occupant(p)<0 and passenger==null:
+					aim=p
+					break
+	var ranged=u.k in [3,6]
+	var keep_clear=false
+	if ranged and not home:
+		for v in b.units.values():
+			if v.s==u.s and v.k in [0,1,2,4,5] and b.column(v.p)<b.WALL_X:
+				keep_clear=true
+				break
+		if broken:
+			var nearest=INF
+			for v in b.units.values():
+				if v.s==u.s or b.wall_hp(v.p)>0:continue
+				var priority=b.dist(v.p,gap)+b.dist(u.p,v.p)
+				if priority<nearest:
+					nearest=priority
+					aim=v.p
+	var field=distances(b,aim)
+	var area=b.reach(u)
+	var best=u.p
+	var cost=INF
+	for p in area:
+		if home and b.column(p)<b.WALL_X:continue
+		var value=field.get(p,99)*12.+area[p]*.25
+		if ranged:
+			var distance=b.dist(p,aim)
+			if distance<=b.radius(u) and not b.screened(p,aim):value=6.-distance
+			if home and p in b.platforms and b.wall_hp(p)>0:value=-80.
+			if keep_clear and (b.land[p] in ["石桥","缺口"] or (not broken and b.column(p)==7)):
+				# Allow transit when a gun has no other firing lane.
+				value+=14. if broken else 32.
+			if not home and not broken and u.k==6 and distance<=b.radius(u):value-=45.
+		if home and not broken and not ranged:
+			# Shield in front of the gate, spears one step behind, cavalry in reserve.
+			var post=[b.at(9,3),b.at(9,4),b.at(9,5),null,b.at(10,2),b.at(10,6)][u.k]
+			value=b.dist(p,post)*10.+area[p]*.25
+		# Keep the one open, stationary firing position at range three for
+		# the engine. Infantry may still pass through it en route to the bridge.
+		if not home and not broken and u.k!=6 and b.units.has(7*u.s+6) and p==b.at(5,4):value+=24.
+		if p in b.arts.fires and tier>0:value+=10.
+		if passenger and p!=u.p:
+			var danger=exposure(b,passenger,p,u)
+			if danger+reserve_hp(b,passenger)>=passenger.hp and last_officer(b,passenger):continue
+			value+=danger*.08
+		if not home and p==b.city:value=-1000.
+		if value<cost:
+			best=p
+			cost=value
+	if best==u.p or not b.move(u,best):b.hold(u,true)
+
 func advance(b,u,tier):
 	var goal=b.city if b.city!=b.VOID and b.phase==b.army.attacker else b.VOID
 	var nearest=99
@@ -232,6 +329,9 @@ func advance(b,u,tier):
 	var home=b.city!=b.VOID and b.phase!=b.army.attacker
 	if home and b.wall_hp(u.p)>0:
 		b.hold(u,true)
+		return
+	if b.urban():
+		siege_move(b,u,home,passenger,tier)
 		return
 	var chase=goal==b.VOID or u.k==3 and b.forts.get(goal,0)>0
 	if chase:
@@ -321,6 +421,7 @@ func assault_unit(b):
 	return best
 
 func shelter(b,hero):
+	if b.urban() and hero.s!=b.army.attacker and hero.p==b.city:return false
 	if hero.s!=b.army.attacker and b.wall_hp(hero.p)>0:return false
 	var escort=b.escort_of(hero)
 	var point=assault_unit(b)
@@ -332,6 +433,9 @@ func shelter(b,hero):
 	var value=risk+(9. if release else 0.)
 	for p in b.reach(hero):
 		if p==hero.p:continue
+		if b.urban():
+			if hero.s!=b.army.attacker and b.column(p)<=b.WALL_X:continue
+			if b.land[p] in ["石桥","缺口"]:continue
 		var troop=b.units.get(b.occupant(p))
 		if troop and troop.id==point:continue
 		var fort=hero.s!=b.army.attacker and b.wall_hp(p)>0

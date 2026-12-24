@@ -182,21 +182,33 @@ func banner(h,c,s):
 	h.draw_polyline(poly,GOLD,1.,true)
 	h.draw_circle(c+Vector2(0,-11),2,GOLD)
 
-func buildings(h):
+func buildings(h,hover):
 	var forts=walls if active() and time()<impact else board.forts
+	if board.urban():
+		var mark=point(board.city)
+		h.draw_arc(mark,33.,0.,TAU,48,GOLD,2.5,true)
+		for d in [Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN]:
+			h.draw_line(mark+d*29.,mark+d*39.,GOLD,3.,true)
+		h.draw_rect(Rect2(mark.x+44,mark.y-9,48,20),INK)
+		h.center(mark.x+68,mark.y-8,"主城",15,GOLD)
 	for p in forts:
 		var city=p==board.city
 		var c=point(p)
 		var hp=forts[p]
-
-		if city and board.city_cells.size()>1 and not hp:
-			h.draw_arc(c,27.,0.,TAU,48,GOLD,2.5,true)
-			for d in [Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN]:
-				h.draw_line(c+d*23.,c+d*32.,GOLD,3.,true)
+		if board.urban():
+			if hp==board.wall_max[p] and hover!=p and p!=board.gate:continue
+			if p not in board.platforms and p!=board.gate:
+				c=stage.terrain.project(stage.terrain.place(p)+Vector3.RIGHT*(20.75 if p.y%2==0 else -20.75)*.1)
+			if not hp:
+				h.draw_arc(c,24.,0.,TAU,32,Color("ffe09b"),2.,true)
+				continue
 		if hp:
-			var fill=clampf(float(hp)/(board.spec.gate_hp if city else board.spec.get("outpost_hp",board.spec.gate_hp*.45)),0.,1.)
-			h.draw_rect(Rect2(c.x-23,c.y-35,46,6),INK)
-			h.draw_rect(Rect2(c.x-22,c.y-34,44*fill,4),GOLD)
+			var maximum=board.wall_max.get(p,board.spec.gate_hp if city else board.spec.get("outpost_hp",board.spec.gate_hp*.45))
+			var fill=clampf(float(hp)/maxf(1.,maximum),0.,1.)
+			var w=34 if board.urban() and p!=board.gate else 46
+			var bar=c+Vector2(-w*.5,29 if board.urban() else -35)
+			h.draw_rect(Rect2(bar,Vector2(w,6)),INK)
+			h.draw_rect(Rect2(bar+Vector2.ONE,Vector2((w-2)*fill,4)),GOLD if fill>.4 else Color("ff744e"))
 			if fill>.6:continue
 		for i in 4:
 			var a=fposmod(clock*.7+i*.25,1.)
@@ -283,6 +295,7 @@ func tokens(h,selected):
 		var alive=not u.done or u.s!=board.phase
 
 		var town=board.wall_hp(u.p,walls if delayed else null)>0 and (not playing or action in board.arts.RANGE)
+		if town and board.urban() and u.k<7:c.y-=17.
 		var stacked=u.k==7 and (town or board.occupant(u.p)!=-1)
 		if playing and action=="斩将" and charge_step()>.12:continue
 		if playing and action=="行军":
@@ -436,7 +449,7 @@ func effects(h):
 			h.center(x,y+2,"反击  %s −%d"%[before[actor].title,loss]+(" 败退" if hp<=0 else ""),17,LIGHT)
 			h.draw_set_transform(stage.screen_center-stage.shift*stage.zoom,0.,Vector2.ONE*stage.zoom)
 	if wall and wall!=board.wall_hp(cell):
-		number(h,target,"城破" if collapse else "-"+str(wall-board.wall_hp(cell)),k,GOLD)
+		number(h,target,("破口" if board.urban() else "城破") if collapse else "-"+str(wall-board.wall_hp(cell)),k,GOLD)
 	for id in 14:
 		var lost=counts[id]-board.army.count[id]
 		if not lost:continue

@@ -47,6 +47,7 @@ func open(g,id,practice=false):
 				sample.heroes["黄忠"]=g.sim.encounter.officer(g.sim,"黄忠",true)
 				if typeof(practice)==TYPE_INT and practice==2:request=sample
 			if id=="hex" and sample.siege:
+				sample.city_level=4
 				var side=1-int(sample.defending)
 				var governor="刘备" if side==0 else "荀彧"
 				sample.governor=governor

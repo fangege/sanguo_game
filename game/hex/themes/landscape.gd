@@ -200,7 +200,8 @@ func paint(t,ground):
 	flush_trees(t.roots)
 	if ground==0:
 		t.farmland(true)
-		for side in [-1,1]:encampment(t,side)
+		for side in [-1,1]:
+			if side<0 or not t.urban:encampment(t,side)
 	var q=Craft.new()
 	if t.waterway:
 		for i in 244:
@@ -218,6 +219,7 @@ func paint(t,ground):
 	for i in 2400:
 		var x=rng.randf_range(-58.,58.)
 		var z=rng.randf_range(-51.,51.)
+		if t.urban and x>-4.:continue
 		if t.waterway and absf(x-t.water_center(z))<3.34:continue
 		if absf(fposmod(z+15.,30.)-15.)<1.66:continue
 		var marsh=t.tile_at(Vector2(x,z))=="沼泽"
