@@ -1,7 +1,7 @@
 extends MultiMeshInstance3D
 # One instanced batch per rank. Both LODs share the same paint and motion groups.
 const SURFACE=preload("res://game/themes/medium.gdshader")
-const COUNTS=[17826,19516,17788,16956,23125,27279,30949]
+const COUNTS=[12968,16030,14314,13722,20777,24885,26267]
 static var cache={}
 var role=-1
 var detailed=false

@@ -98,7 +98,7 @@ def simplify(k,v,n,f,c,j):
         m.materials.append(bpy.data.materials.new(str(i)))
     m.polygons.foreach_set('material_index',np.ascontiguousarray(indices.ravel()[f[:,0]],dtype=np.int32))
     d=obj.modifiers.new('Distance','DECIMATE')
-    d.ratio=(.14 if k<4 else .19)*original[k]/len(f)
+    d.ratio=(.14 if k<4 else .19)*min(original[k],len(f))/len(f)
     d.use_collapse_triangulate=True
     bpy.ops.object.modifier_apply(modifier=d.name)
     m=obj.data
@@ -126,8 +126,9 @@ def write(target,data):
 
 original=[15836,18674,16188,15596,21355,24693,27853]
 updated=[17826,19516,17788,16956,23125,27279,30949]
-for k,total in enumerate(updated):
+masked=[12968,16030,14314,13722,20777,24885,26267]
+for k,total in enumerate(masked):
     full=read(Path(sys.argv[-1])/('HEX-%03d.glb'%(43+k)),k)
-    assert len(full[2]) in (total,original[k])
+    assert len(full[2]) in (total,original[k],updated[k])
     for level,shape in [('near',full),('far',simplify(k,*full))]:
         write(Path('game/themes')/('medium_%s_%s.bin'%(k,level)),shape)
