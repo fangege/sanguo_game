@@ -10,7 +10,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
  await p.goto(url+'#HEX-042')
  await wait(1)
  const tree=p.locator('[data-theme="hero"] [data-category="兵种"]')
- assert.equal(await tree.locator('[data-model]').count(),6)
+ assert.equal(await tree.locator('[data-model]').count(),13)
  for(const [id,title,n] of [['HEX-037','骑士',19],['HEX-038','盾兵',10],['HEX-039','长矛兵',18],['HEX-040','射手',19],['HEX-041','民兵',16],['HEX-042','赤翎重骑',17]]){
    await p.getByRole('searchbox').fill(title)
    const leaf=tree.locator('[data-model="'+id+'"]')
