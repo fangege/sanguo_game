@@ -305,6 +305,31 @@ func outline(h,p,r,color,w):
 	poly.append(poly[0])
 	h.draw_polyline(poly,color,w,true)
 
+# Keep command eligibility separate from the changing terrain / skill hint.
+const COMMAND_NAMES=["民兵","盾兵","枪兵","弓兵","轻骑","重骑","投石"]
+
+func command_info(shown):
+	if shown==null or shown.k==8:return {}
+	var hero=shown if shown.k==7 else b.units.get(b.companion(shown))
+	if hero==null:return {}
+	var troop=b.units.get(hero.bound)
+	if troop!=null and b.companion(troop)!=hero.id:troop=null
+	var rate=hero.get("lead_war",hero.war)
+	var names=[]
+	for k in COMMAND_NAMES.size():
+		if k in hero.types:names.append(COMMAND_NAMES[k])
+	var active_bonus=b.command_bonus(troop) if troop!=null else 0
+	var disabled=troop!=null and "离间" in troop.effects
+	var status="可加攻"
+	if names.is_empty() or rate<=0:
+		status="无额外加攻"
+		names.clear()
+	elif active_bonus>0:status="已加攻"
+	elif disabled:status="离间中"
+	elif troop!=null:status="未匹配"
+	return {names=names,rate=rate,status=status,applied=active_bonus,
+		current=COMMAND_NAMES[troop.k] if active_bonus>0 else "",disabled=disabled}
+
 func unit_detail(u):
 	var detail="再次点击切换同格单位"
 	if b.spec.siege and u.s==b.army.attacker and not b.breached() and u.k in [0,1,2,4,5]:
@@ -317,12 +342,14 @@ func unit_detail(u):
 	if u.skill:detail="原地射击可达敌将，无反击 · R 取消" if u.skill=="射将" else "右键冲击可达敌将，原路返回 · E 取消"
 	if b.companion(u)>=0:
 		var leader=b.units[b.companion(u)]
-		detail=leader.title+(" · 额外加攻 +%d%%"%b.command_bonus(u) if b.command_bonus(u)>0 else " · 仅同格激励")
+		if "离间" in u.effects:detail=leader.title+" · 离间中，同格加成暂停"
+		elif b.command_bonus(u)>0:detail=leader.title+" · 兵种匹配，额外加攻已生效"
+		else:detail=leader.title+" · 仅同格攻防生效"
 	if u.k==7 and not u.skill:
-		var names=[]
-		for k in u.types:names.append(["民","盾","枪","弓","轻","重","投"][k])
-		detail="同格攻 +%d%% · "%u.get("lead_war",u.war)+" ".join(names)
-		if u.bound>=0:detail="随 "+b.units[u.bound].title+" · 手动移出解绑"
+		detail="移至友军同格加攻防 · 匹配兵种再加攻"
+		if u.bound>=0:
+			detail="随 "+b.units[u.bound].title+" · 手动移出解绑"
+			if "离间" in b.units[u.bound].effects:detail="离间中，同格加成暂停"
 		if not b.charge_origin(u):detail="城营内无法斩将 · 移出后可用"
 	if u.k==8:detail="城防独立射击，破墙后停用"
 	return detail
@@ -392,14 +419,15 @@ func display_state(u,hover,ok):
 		elif ok and u.k<7 and id>=0:hint=b.swap_plan(u,hover).get("hint","")
 		elif ok and hover in area and u.k==7 and id>=0:
 			var effect="同格攻防 +%d%%"%u.aura
-			if b.leads(u,b.units[id]) and u.war>0:effect+=" · 加攻 +%d%%"%u.get("lead_war",u.war)
+			if "离间" in b.units[id].effects:effect="离间中，同格加成暂停"
+			elif b.leads(u,b.units[id]) and u.get("lead_war",u.war)>0:effect+=" · 额外加攻 +%d%%"%u.get("lead_war",u.war)
 			hint=effect
 		elif ok and hover in area:hint="移动消耗 %d"%area[hover]+("  到达即停" if b.stopped(u,hover) else "")
 		var officer=b.occupant(hover,true)
 		if officer>=0 and not combat and (not ok or not u.skill):
 			var hero=b.units[officer]
 			label="%s  生命 %d  士气 攻+%d%% 防+%d%%"%[hero.title,hero.hp,hero.spirit.x,hero.spirit.y]
-	return {unit=u,shown=shown,ok=ok,ready=ready(),retreat=not trial and b.army.attacker==0,
+	return {unit=u,shown=shown,command=command_info(shown),ok=ok,ready=ready(),retreat=not trial and b.army.attacker==0,
 		archer=u!=null and b.can_snipe(u),tactic=u!=null and not u.plans.is_empty(),guard=ok and not u.moved and u.k<7,
 		label=label,hint=hint,combat=combat,hover=hover,risk=risk,lethal=lethal}
 

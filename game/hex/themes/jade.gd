@@ -309,6 +309,20 @@ func morale_panel(h,item):
 	h.center(x+152,y-12,"攻+%d%%"%item.bonus.x,18,LIGHT)
 	h.center(x+240,y-12,"防+%d%%"%item.bonus.y,18,LIGHT)
 
+func command_row(h,info):
+	var applied=info.applied>0
+	var tint=Color("8aefca") if applied else GOLD
+	if info.disabled or info.status=="未匹配":tint=Color("ffb494")
+	var title=info.status
+	if applied or title=="可加攻":title+=" +%d%%"%info.rate
+	h.text(78,783,title,16,tint,103)
+	for i in info.names.size():
+		var x=202+i*39
+		var match_now=info.names[i]==info.current
+		if match_now:
+			h.draw_rect(Rect2(x-18,783,36,21),tint)
+		h.center(x,783,info.names[i],16,backing if match_now else LIGHT)
+
 func panel(h,ui,state):
 	var b=ui.b
 	var u=state.shown
@@ -364,7 +378,7 @@ func panel(h,ui,state):
 	if u:
 		var cid=b.companion(u) if u.k<7 else -1
 		var leader=b.units[cid].title if cid>=0 else ""
-		if u.k==7 or leader:face(h,u.title if u.k==7 else leader,Vector2(53,770),28,side_ink[u.s])
+		if u.k==7 or leader:face(h,u.title if u.k==7 else leader,Vector2(38,771),26,side_ink[u.s])
 		elif u.k<7:
 			coin(h,Vector2(53,771),32,backing,GOLD)
 			coin(h,Vector2(53,771),28,side_ink[u.s].darkened(.47),Color("987645"))
@@ -377,20 +391,25 @@ func panel(h,ui,state):
 			title+="  生命%d 武%d 智%d"%[u.hp,u.war,u.wit]
 			if b.romance:title+=" 防%d"%b.duel_defense(u)
 			if u.bound>=0:title+=" · 随"+b.units[u.bound].title
-		h.text(97,742,title,20,LIGHT,361)
-		var desc="行动 %d   射程 %d"%[u.mp,b.radius(u)]
+		if state.command:h.text(78,739,title,17,LIGHT,382)
+		else:h.text(97,742,title,20,LIGHT,361)
+		var desc=("行动%d  射程%d" if state.command else "行动 %d   射程 %d")%[u.mp,b.radius(u)]
 		if u.skill=="射将" and not u.done:desc="射将  %d 点"%u.mp
 		if u.skill=="斩将" and not u.done:desc="冲锋  %d 点"%u.mp
 		if u.skill in b.arts.RANGE and not u.done:desc="全军" if u.skill=="东风" else "施法 %d 格"%b.radius(u)
-		if u.done:desc+=" 已行动"
+		if state.command and u.done:desc="已行动  射程%d"%b.radius(u)
+		elif u.done:desc+=" 已行动"
 		if cid>=0:
-			desc+="   攻防 +%d%%"%b.aura(u)
-			if b.command_bonus(u):desc+="   攻 +%d%%"%b.command_bonus(u)
+			desc+="   离间中 · 同格加成暂停" if state.command.disabled else "   同格攻防 +%d%%"%b.aura(u)
 		elif u.k==6:desc+="   移动后无法投石"
 		elif u.k==7:
-			desc+="  士气 攻+%d%% 防+%d%%  同格+%d%%"%[u.spirit.x,u.spirit.y,u.aura]
+			desc+="  士气 攻+%d%% 防+%d%%"%[u.spirit.x,u.spirit.y]
+			desc+="  同格暂停" if state.command.disabled else "  同格攻防+%d%%"%u.aura
 			if u.wit>=80:desc+=" 识破"
-		h.text(97,773,desc,16,BRIGHT[u.s],358)
+		if state.command:
+			h.text(78,761,desc,15,BRIGHT[u.s],382)
+			command_row(h,state.command)
+		else:h.text(97,773,desc,16,BRIGHT[u.s],358)
 	else:
 		h.text(36,744,b.spec.arena+"   ·   "+("破墙后近战占领主城" if b.spec.siege else "击溃对方主力"),17,LIGHT,410)
 		h.text(36,773,"左键选择   右键行动   同格再点切换武将",15,BRIGHT[0])
