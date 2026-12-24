@@ -326,7 +326,12 @@ func panel(h,ui,state):
 	h.center(638,12,"第 %d / %d 轮"%[b.turn,b.limit],21,LIGHT)
 	var tag="AI "+["简单","普通","困难"][b.brain.level(b)]
 	if b.romance:tag+="  ·  演绎 %d%%"%b.romance
-	plaque(h,ui.AI_TAG,backing,GOLD,6.)
+	var switchable=ui.trial and b.winner<0 and not ui.confirm
+	var inspect_ai=ui.AI_TAG.has_point(ui.pointer)
+	if switchable:
+		h.buttons.append([ui.AI_TAG,"切换难度"])
+		if not b.romance:tag+="  ·  切换"
+	plaque(h,ui.AI_TAG,Color("286467") if inspect_ai else backing,GOLD,6.)
 	h.center(720,53,tag,16,GOLD)
 	divider(h,718,27,18)
 	h.center(798,14,"已暂停" if ui.paused else ("我方行动" if b.phase==0 else "敌方行动"),19,BRIGHT[b.phase])
@@ -441,6 +446,11 @@ func panel(h,ui,state):
 		hint="只可由石桥过河 · 逐段破墙" if b.moat else "城台可驻弓兵或投石车"
 	if not hint:hint=b.note if b.note else "蓝罩加攻防 · 金环额外加攻"
 
+	if inspect_ai:
+		label="点击切换难度 · 下一步生效" if switchable else "战斗 AI · "+["简单","普通","困难"][b.brain.level(b)]
+		hint=b.brain.orders.description(b)
+	elif not state.combat and (b.phase==1 or ui.auto_play) and b.note:
+		hint=b.note
 	h.text(864,744,label,17,LIGHT,414)
 	h.text(864,772,hint,15,Color("ff7968") if state.lethal else GOLD,414)
 	var center=Vector2(1365,744)

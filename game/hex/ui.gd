@@ -133,6 +133,11 @@ func command(key):
 		if key=="确认撤退":b.lose(0,"主动撤退")
 		confirm=false
 		return
+	if trial and key=="切换难度" and b.winner<0:
+		var next=(b.brain.level(b)+1)%3
+		b.spec.difficulty=next
+		for sample in samples:sample.difficulty=next
+		return
 	if trial and key=="换城重开" and b.spec.siege:
 		var sample=b.spec.duplicate(true)
 		sample.city_level={1:2,2:3,3:4,4:5,5:1}[sample.get("city_level",3)]

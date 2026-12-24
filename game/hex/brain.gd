@@ -1,4 +1,5 @@
 extends RefCounted
+var orders=preload("res://game/hex/orders.gd").new()
 
 # The strategic fourth level shares Hard. The same policy runs both sides in autoplay.
 func level(b):
@@ -8,6 +9,9 @@ func level(b):
 func step(b):
 	if b.winner>=0:return
 	var tier=level(b)
+	if b.urban() and tier>0:
+		if orders.capture(b):return
+		if tier==2 and b.breached() and orders.rotate(b):return
 	var candidates=attacks(b,tier)
 	# A finishing strike that returns to safety need not wait for an escort.
 	for option in candidates:
@@ -29,14 +33,15 @@ func step(b):
 		var action=choose(b,candidates,tier)
 		var unit=b.units[action.id]
 		unit.skill=action.skill
+		var deck=b.urban() and unit.k==6 and unit.s==b.army.attacker and action.p in b.platforms and b.wall_hp(action.p)>0
 		if not b.attack(unit,action.p):b.hold(unit,true)
+		elif deck and b.wall_hp(action.p)>0:b.note="压制城台 · 剩余耐久 %d"%b.wall_hp(action.p)
 		return
 	var u=null
 	var priority=-1
 	for v in b.units.values():
 		if not b.active(v):continue
-		var rank=[4,6,5,7,3,3,8,2,9][v.k]
-		if v.k==7 and not v.moved:rank=10
+		var rank=orders.priority(b,v,tier)
 		if rank>priority:
 			u=v
 			priority=rank
@@ -51,6 +56,7 @@ func attacks(b,tier):
 	var options=[]
 	var goal=b.city if b.phase==b.army.attacker else b.VOID
 	if b.urban() and goal!=b.VOID and not b.breached():goal=entry(b)
+	var bombard=orders.gun_goal(b,tier) if b.urban() and goal!=b.VOID else b.VOID
 	var targets={}
 	for v in b.units.values():
 		if v.s!=b.phase and v.k<8:targets[v.p]=true
@@ -88,7 +94,10 @@ func attacks(b,tier):
 					if r:row=[skill,r.value*(1.-r.odds*.005),0]
 				else:row=b.preview(u,p,zone)
 				if not row:continue
-				if b.urban() and row[0]=="破墙" and (b.breached() or p!=goal):continue
+				if b.urban() and row[0]=="破墙":
+					if u.k==6:
+						if p!=bombard:continue
+					elif b.breached() or p!=goal:continue
 				if u.k==6 and goal!=b.VOID and not b.breached() and row[0]!="破墙" and b.objective_distance(u.p,goal)>3:continue
 				var score=float(row[1])
 				if row[0]=="斩将":
@@ -115,7 +124,9 @@ func attacks(b,tier):
 						elif row[1]+follow(b,u,p)>=b.army.count[id]:score+=70
 					if p==goal or (row[0]=="破墙" and b.wall_key(p)==goal):score+=900
 				if b.urban() and row[0]=="破墙":score+=500
-				if b.urban() and u.s!=b.army.attacker and b.land[p] in ["缺口","石桥","城内","主城"]:score+=150
+				if b.urban() and tier>0 and u.s!=b.army.attacker and b.land[p] in ["缺口","石桥","城内","主城"]:score+=150
+				score+=orders.attack_score(b,u,p,row[0],tier)
+				if b.urban() and row[0]=="破墙" and u.k==6 and p==bombard:score+=900
 				if score>0:options.append({id=u.id,p=p,skill=skill,score=score,hit=row[1],back=row[2]})
 		u.skill=original
 	return options
@@ -159,8 +170,20 @@ func combo(b,u,r):
 	return extra
 
 func choose(b,options,tier):
+	# Local judgement: the first regiment with a target acts independently.
+	if tier==0 and not options[0].get("move",false):
+		var id=options[0].id
+		var pos=b.units[id].p
+		var first=options[0]
+		for action in options:
+			if action.id!=id:continue
+			var d=b.dist(pos,action.p)-b.dist(pos,first.p)
+			if d<0 or (d==0 and action.score>first.score):first=action
+		return first
 	options.sort_custom(func(a,c):return a.score>c.score)
 	if tier<2 or options.size()==1:return options[0]
+	# Do not search exchanges that cannot change the primary objective.
+	if b.urban() and options[0].score-options[1].score>400.:return options[0]
 	var best=options[0]
 	var value=-INF
 	for order in options.slice(0,4):
@@ -260,7 +283,7 @@ func siege_move(b,u,home,passenger,tier):
 		# intruders closest to the command post. Never chase across the bridge.
 		var nearest=99
 		for enemy in b.units.values():
-			if enemy.s==u.s or b.column(enemy.p)<b.WALL_X:continue
+			if enemy.s==u.s or b.column(enemy.p)<b.WALL_X-int(tier==0 and broken):continue
 			var distance=b.dist(enemy.p,b.city)
 			if distance<nearest:
 				nearest=distance
@@ -285,38 +308,65 @@ func siege_move(b,u,home,passenger,tier):
 				if priority<nearest:
 					nearest=priority
 					aim=v.p
+	if tier==0 and broken and not ranged and (home or b.column(u.p)>=b.WALL_X) and b.turn+6<b.limit:
+		aim=orders.nearest(b,u,aim)
+	var siege_gun=not home and u.k==6 and (tier!=1 or broken)
+	var fire_at=orders.gun_goal(b,tier) if siege_gun else b.VOID
+	if fire_at!=b.VOID:aim=fire_at
 	var field=distances(b,aim)
 	var area=b.reach(u)
 	var best=u.p
 	var cost=INF
+	var reserve=not home and tier>0 and u.id==orders.reserve(b,tier)
+	var post=orders.post(b,u,tier,gap) if home and not ranged else b.VOID
+	var inside=false
+	if home:
+		for foe in b.units.values():
+			if foe.s!=u.s and b.column(foe.p)>b.WALL_X:inside=true
 	for p in area:
-		if home and b.column(p)<b.WALL_X:continue
+		if home and b.column(p)<(b.BRIDGE_X if tier==0 and broken else b.WALL_X):continue
 		var value=field.get(p,99)*12.+area[p]*.25
 		if ranged:
 			var distance=b.dist(p,aim)
 			if distance<=b.radius(u) and not b.screened(p,aim):value=6.-distance
 			if home and p in b.platforms and b.wall_hp(p)>0:value=-80.
-			if keep_clear and (b.land[p] in ["石桥","缺口"] or (not broken and b.column(p)==7)):
-				# Allow transit when a gun has no other firing lane.
-				value+=14. if broken else 32.
+			if keep_clear and b.land[p] in ["石桥","缺口"]:value+=45. if tier else 14.
 			if not home and not broken and u.k==6 and distance<=b.radius(u):value-=45.
-		if home and not broken and not ranged:
-			# Shield in front of the gate, spears one step behind, cavalry in reserve.
-			var post=[b.at(9,3),b.at(9,4),b.at(9,5),null,b.at(10,2),b.at(10,6)][u.k]
-			value=b.dist(p,post)*10.+area[p]*.25
-		# Keep the one open, stationary firing position at range three for
-		# the engine. Infantry may still pass through it en route to the bridge.
+			if fire_at!=b.VOID and distance<=b.radius(u):
+				value-=90.
+				if b.dist(p,b.gate)<=b.radius(u):value-=15.
+				if b.column(p)==5:value-=8.
+		elif home:
+			if not inside and (tier>0 or not broken):
+				value=b.dist(p,post)*10.+area[p]*.25
+			elif tier==0 and not inside:
+				if p==gap:value-=2.
+				elif p==post:value-=1.
+				if b.column(p)==b.WALL_X and p!=gap:value+=8.
+			if inside and tier==2 and b.dist(aim,b.city)<=2 and p==b.city:value-=80.
+		elif reserve:
+			value=b.dist(p,b.at(4,6))*10.+area[p]*.25
+		elif tier>0:
+			if b.land[p]=="石桥":value+=5.
+			if p in b.forts and b.wall_hp(p)==0:value-=4.
+			if tier==2 and b.column(p)>=b.WALL_X:
+				value+=orders.danger(b,u,p)*5.
+				if b.column(p)>b.WALL_X:value-=12.
 		if not home and not broken and u.k!=6 and b.units.has(7*u.s+6) and p==b.at(5,4):value+=24.
 		if p in b.arts.fires and tier>0:value+=10.
 		if passenger and p!=u.p:
 			var danger=exposure(b,passenger,p,u)
 			if danger+reserve_hp(b,passenger)>=passenger.hp and last_officer(b,passenger):continue
 			value+=danger*.08
-		if not home and p==b.city:value=-1000.
+		if not home and p==b.city and (tier>0 or aim==b.city):value=-1000.
 		if value<cost:
 			best=p
 			cost=value
-	if best==u.p or not b.move(u,best):b.hold(u,true)
+	if best==u.p or not b.move(u,best):
+		b.hold(u,true)
+		if reserve and not u.moved:b.note=u.title+" 留作预备队"
+	elif home and not ranged and not inside and best==post:
+		b.note=u.title+[" 迎击敌军"," 镇守缺口" if broken else " 驻守城门"," 拱卫主城"][tier]
 
 func advance(b,u,tier):
 	var goal=b.city if b.city!=b.VOID and b.phase==b.army.attacker else b.VOID
@@ -350,6 +400,8 @@ func advance(b,u,tier):
 		b.hold(u,true)
 		return
 	var area=b.reach(u)
+	if b.city==b.VOID and tier==2 and u.k in [4,5]:
+		goal=orders.flank(b,u,area,goal)
 	var options=[]
 	var risk=exposure(b,passenger,u.p,u) if passenger else 0.
 	for p in area:
