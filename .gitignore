@@ -21,3 +21,4 @@ __pycache__/
 # Private, pre-baked Hero Era troop meshes.
 /game/hex/themes/guard_*.res
 /game/hex/guard.bin
+/game/themes/medium_*.bin

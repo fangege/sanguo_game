@@ -1,4 +1,5 @@
 extends RefCounted
+const MediumMount=preload("res://game/themes/medium_mount.gd")
 func check(g):
 	g.begin("shu")
 	g.distance=21
@@ -29,6 +30,13 @@ func check(g):
 	var riders=w.mounts[0]
 	assert(riders.get_child_count()==3)
 	for r in riders.get_children():
+		if r is MediumMount:
+			assert(r.rider.role==5 and (r.banner!=null)==(r.get_index()==0))
+			r.animate(0,false)
+			assert(r.rider.last_motion.y==0.)
+			r.animate(.31,true)
+			assert(r.rider.last_motion.y==1. and r.rider.near_mesh.surface_get_array_index_len(0)==24693*3)
+			continue
 		assert(r.bones.size()==4 and (r.banner!=null)==(r.get_index()==0))
 		r.animate(0,false)
 		var i=r.bones[0][0]

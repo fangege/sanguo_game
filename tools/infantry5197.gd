@@ -26,6 +26,11 @@ func run():
 	for side in 2:
 		for k in [0,2,3]:
 			var id=side*7+k
+			if stage.medium.has(id):
+				var batch=stage.medium[id]
+				check(batch.role==k and batch.dye==Color(ui.style.dyes[side]),"role and cloth")
+				check(batch.multimesh.instance_count==ui.style.ranks(k).size(),"formation")
+				continue
 			var rank=stage.bodies[id][1]
 			var tag={0:"militia",2:"spear",3:"crossbow"}[k]
 			check(rank.size()=={0:12,2:16,3:14}[k],"rank count")
@@ -41,6 +46,9 @@ func run():
 				check(man[0].mesh==body and man[2].mesh.resource_name==tag+"_arm","shared articulated kit")
 				check(man[1].size()==2 and man[0].get_child_count()==1,"leg count")
 				check(man[2].position==Vector3(0,1.285,0),"shoulder pivot")
+		if stage.medium.has(side*7+6):
+			check(stage.medium[side*7+6].multimesh.instance_count==1,"single siege crew")
+			continue
 		check(not stage.bodies[side*7+6][1][0][0].mesh.has_meta("infantry_rig"),"separate siege crew")
 	for k in [0,2,3]:
 		var u=b.units[k]
@@ -55,6 +63,14 @@ func run():
 		check(scene.action=={0:"短兵",2:"长枪",3:"射箭"}[k],"attack type")
 		scene.age=scene.duration*(.15 if k==3 else scene.impact)
 		stage.update_units(scene)
+		if stage.medium.has(k):
+			check(stage.medium[k].last_motion.z>.4,"impact")
+			scene.age=scene.duration
+			stage.update_units(scene)
+			check(stage.medium[k].last_motion.z==0.,"recover")
+			enemy.p=origin
+			u.p=home
+			continue
 		var man=stage.bodies[k][1][0]
 		check(man[2].rotation.y>.16 if k==3 else man[2].rotation.x>.6,"impact posture")
 		scene.age=scene.duration
@@ -68,6 +84,9 @@ func run():
 		ui.build_view(true)
 		check(ui.b==b and b.army.count==before,"no combat replay")
 		for k in [0,2,3]:
+			if scene.stage.medium.has(k):
+				check(id=="hero","theme isolation")
+				continue
 			var m=scene.stage.bodies[k][1][0][0].mesh
 			check(m.has_meta("infantry_rig")==(id=="hero"),"theme isolation")
 	print("INFANTRY5197 ",count," checks, ",failures," failures")

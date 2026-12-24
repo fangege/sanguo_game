@@ -1,6 +1,6 @@
-"""Rebuild M5.18.1, M5.18.3, M5.18.5, M5.18.6, M5.19.1, M5.19.2, M5.19.3, M5.19.4, M5.19.5, M5.19.6, M5.19.7 or M5.19.8 with the validated Windows runtime and original imported art.
-python tools/pack5181.py SanGuo-M5.19.7.exe fresh.pck release.pck
-python tools/embed5610.py SanGuo-M5.19.7.exe release.pck SanGuo-M5.19.8.exe
+"""Rebuild M5.18.1, M5.18.3, M5.18.5, M5.18.6, M5.19.1, M5.19.2, M5.19.3, M5.19.4, M5.19.5, M5.19.6, M5.19.7, M5.19.8 or M5.19.9 with the validated Windows runtime and original imported art.
+python tools/pack5181.py SanGuo-M5.19.8.exe fresh.pck release.pck
+python tools/embed5610.py SanGuo-M5.19.8.exe release.pck SanGuo-M5.19.9.exe
 """
 from hashlib import md5, sha256
 from pathlib import Path
@@ -12,6 +12,7 @@ from repack5911 import entries
 def pack(source, exported, destination):
     runner = source.read_bytes()
     assert sha256(runner).hexdigest() in {
+        "35590923c1c0bebcb5f9ce40ff76c0587cfb026aa3f980784d9e35f4f9007f9d",
         "ccb9dcda081f6b45748b4af0dddbbd3856731f68749aca8231cf1ce24f8077d1",
         "876829ae278d4d7ce930b7cee262c705f39c6ac51f385cd0da44ca3ce8c19a26",
         "8689e27733e682b99d259898b50f5bedc82154a0885673278cbfdb0d5123d3e3",
@@ -27,18 +28,24 @@ def pack(source, exported, destination):
     fresh = exported.read_bytes()
     assert magic == b"GDPC" and previous[:32] == fresh[:32]
     old, files = entries(previous), entries(fresh)
-    assert any(v in files["project.binary"] for v in (b"M5.18.1", b"M5.18.3", b"M5.18.5", b"M5.18.6", b"M5.19.1", b"M5.19.2", b"M5.19.3", b"M5.19.4", b"M5.19.5", b"M5.19.6", b"M5.19.7", b"M5.19.8"))
-    if any(v in files["project.binary"] for v in (b"M5.19.4", b"M5.19.5", b"M5.19.6", b"M5.19.7", b"M5.19.8")):
+    assert any(v in files["project.binary"] for v in (b"M5.18.1", b"M5.18.3", b"M5.18.5", b"M5.18.6", b"M5.19.1", b"M5.19.2", b"M5.19.3", b"M5.19.4", b"M5.19.5", b"M5.19.6", b"M5.19.7", b"M5.19.8", b"M5.19.9"))
+    if any(v in files["project.binary"] for v in (b"M5.19.4", b"M5.19.5", b"M5.19.6", b"M5.19.7", b"M5.19.8", b"M5.19.9")):
         for lod in ("near", "far"):
             assert files[f"game/themes/chique135_{lod}.res"]
-    if any(v in files["project.binary"] for v in (b"M5.19.5", b"M5.19.6", b"M5.19.7", b"M5.19.8")):
+    if any(v in files["project.binary"] for v in (b"M5.19.5", b"M5.19.6", b"M5.19.7", b"M5.19.8", b"M5.19.9")):
         for name in ("knight_arm", "knight_body", "knight_leg", "horse", "shield_body", "shield_arm", "shield_leg"):
             assert files[f"game/hex/themes/guard_{name}.res"]
         assert files["game/hex/themes/hero.gdc"] and files["game/hex/themes/guard.gdshader"]
-    if any(v in files["project.binary"] for v in (b"M5.19.7", b"M5.19.8")):
+    if any(v in files["project.binary"] for v in (b"M5.19.7", b"M5.19.8", b"M5.19.9")):
         for unit in ("militia", "spear", "crossbow"):
             for part in ("body", "arm", "leg"):
                 assert files[f"game/hex/themes/guard_{unit}_{part}.res"]
+    if b"M5.19.9" in files["project.binary"]:
+        for k in range(7):
+            for level in ("near", "far"):
+                assert files[f"game/themes/medium_{k}_{level}.bin"][:4] == b"ERA1"
+        for name in ("medium.gdc", "medium.gdshader", "medium_mount.gdc"):
+            assert files["game/themes/"+name]
     for key in ("board", "brain", "scene", "stage", "country", "ui", "themes/jade"):
         assert f"game/hex/{key}.gdc" in files
     for key in ("game/hex/scroll", "game/hex/pasture", "game/hex/brocade",
@@ -55,7 +62,7 @@ def pack(source, exported, destination):
         if key.startswith(("art/", ".godot/imported/")):
             # Linux imports may regenerate texture mipmaps, font data and UIDs.
             # This release changes no legacy art. Use the validated originals.
-            if any(v in files["project.binary"] for v in (b"M5.19.4", b"M5.19.5", b"M5.19.7", b"M5.19.8")):
+            if any(v in files["project.binary"] for v in (b"M5.19.4", b"M5.19.5", b"M5.19.7", b"M5.19.8", b"M5.19.9")):
                 files[key] = old[key]
             assert old[key] == files[key]
     offset, = struct.unpack_from("<Q", fresh, 24)

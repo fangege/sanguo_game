@@ -1,5 +1,5 @@
 extends "res://game/hex/themes/jade.gd"
-# Keep the existing terrain, formations and all gameplay data. Artillery crews retain their original kit.
+# Preserve the legacy kit as a per-role fallback for missing private assets.
 const METAL=preload("res://game/hex/themes/guard.gdshader")
 const ELBOW=Vector3(.419,.98,.127)
 const INFANTRY_PIVOT=Vector3(0,1.285,0)
@@ -47,3 +47,10 @@ func equip(parts,kind,side):
 	if kind==1:kit[0].set_meta("shield_bash",true)
 	if kind==5:kit[0].set_meta("integrated_boots",true)
 	parts.assign(kit)
+
+func medium_rank(k,side):
+	var rank=preload("res://game/themes/medium.gd").new()
+	var slots=[Vector3.ZERO] if k==6 else ranks(k)
+	if rank.build(k,slots,figure_scale[k],dyes[side]):return rank
+	rank.free()
+	return null

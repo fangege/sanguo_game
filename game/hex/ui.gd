@@ -17,6 +17,7 @@ var paused=false
 var confirm=false
 var auto_play=false
 var pace=1
+var stats_visible=false
 var timer=0.
 var selected=-1
 var b
@@ -233,6 +234,7 @@ func input(e,buttons):
 	if e is InputEventKey and e.pressed and not e.echo:
 		match e.keycode:
 			KEY_ENTER,KEY_KP_ENTER:command("完成" if b.winner>=0 else "结束")
+			KEY_F12:stats_visible=not stats_visible
 			KEY_F8:command("战场换肤");buttons.clear()
 			KEY_HOME:scene.stage.overview()
 			KEY_V:command("镜头")
@@ -430,6 +432,12 @@ func draw(h):
 	h.draw_set_transform(Vector2.ZERO,0.,Vector2.ONE)
 	style.panel(h,self,display_state(u,hover,ok))
 	scene.fx.banner(h,scene)
+	if stats_visible and not confirm and b.winner<0:
+		var fps=Engine.get_frames_per_second()
+		var draws=view.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME)
+		var triangles=view.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME)
+		h.plate(482,90,476,32)
+		h.center(720,96,"%.1f FPS    战场绘制 %d 次    %.1f 万图元    F12 关闭"%[fps,draws,triangles*.0001],15,h.white)
 	h.hint=""
 	if confirm or (b.winner>=0 and not scene.active()):
 		h.buttons=[]

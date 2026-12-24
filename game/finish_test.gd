@@ -30,7 +30,9 @@ func check(g):
 	assert(not w.crowns.has("tuft") and not w.crowns.has("scree"))
 	assert(w.light_mode and w.river_paint.get_shader_parameter("simple"))
 	assert(w.sun.directional_shadow_max_distance<=88.)
-	assert(w.mounts[0].get_child(0).body.get_child(0).material_override is ShaderMaterial)
+	var leader=w.mounts[0].get_child(0)
+	var figure=leader.rider if "rider" in leader else leader.body.get_child(0)
+	assert(figure.material_override is ShaderMaterial)
 	assert(w.crowns.has("flowers") or w.crowns.has("reed"))
 	var mesh_sizes=[]
 	for region in ["cd","jy","n8"]:

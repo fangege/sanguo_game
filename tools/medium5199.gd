@@ -1,0 +1,95 @@
+extends SceneTree
+var hits=0
+var failures=0
+func check(value,label):
+	hits+=1
+	if not value:
+		failures+=1
+		push_error(label)
+
+func _initialize():run.call_deferred()
+
+func run():
+	var g=load("res://game/main.gd").new()
+	root.add_child(g)
+	g.set_process(false)
+	g.tests=true
+	g.begin("liao","228")
+	var a=g.sim.armies[0]
+	for name in ["classic","scroll","hero"]:
+		g.styles.apply(name,false)
+		for distance in [44.,96.,42.]:
+			g.world.update(.4,g.world.place(a.p)+Vector3.UP*distance)
+			var squad=g.world.mounts[0]
+			check(squad.visible and squad.get_child_count()==a.names.size(),"party")
+			for mount in squad.get_children():
+				check(mount.rider.role==5 and mount.rider.detailed==(distance<70),"knight LOD")
+				check(mount.rider.dye==Color(g.world.dye(a.side)),"faction color")
+				check((mount.banner!=null)==(mount.get_index()==0),"leader flag")
+				mount.animate(.3,true)
+				check(mount.rider.last_motion.y==1.,"march")
+	print("PASS map mounts all themes")
+	g.battles.themes.path=""
+	g.battles.themes.choose("hero")
+	g.begin("wu","228")
+	g.panel="选国"
+	check(g.battles.open(g,"hex",1),"start")
+	var ui=g.rts
+	var scene=ui.scene
+	var stage=scene.stage
+	var b=ui.b
+	var controls=preload("res://game/controls_test.gd").new()
+	controls.key(g,KEY_F12)
+	check(ui.stats_visible,"show metrics")
+	g.hud.queue_redraw()
+	await process_frame
+	await process_frame
+	controls.key(g,KEY_F12)
+	check(not ui.stats_visible,"hide metrics")
+	var counts=[12,16,16,14,6,6,1]
+	check(stage.medium.size()==14 and stage.engines.is_empty(),"no duplicated catapults")
+	for side in 2:
+		for k in 7:
+			var rank=stage.medium[7*side+k]
+			check(rank.role==k and rank.multimesh.instance_count==counts[k],"role count")
+			check(rank.dye==Color(ui.style.dyes[side]),"battle colors")
+			check(rank.near_mesh==stage.medium[k].near_mesh,"shared model")
+			var full=rank.near_mesh.surface_get_array_index_len(0)/3
+			check(full==rank.COUNTS[k] and full*counts[k]<=320000,"triangle budget")
+			check(rank.far_mesh.surface_get_array_index_len(0)<full,"distant reduction")
+			check(rank.multimesh.mesh==rank.far_mesh,"overview")
+			var verts=rank.near_mesh.surface_get_arrays(0)
+			var colors=verts[Mesh.ARRAY_TEX_UV]
+			check(Array(colors).any(func(p):return p.y>.8),"paint")
+	for k in 7:
+		var u=b.units[k]
+		var enemy=b.units[7+k]
+		var home=u.p
+		var origin=enemy.p
+		u.p=b.at(4,4)
+		enemy.p=b.at(4+b.RANGE[k],4)
+		stage.close_up(stage.terrain.place(u.p))
+		var saved=scene.snapshot()
+		check(b.attack(u,enemy.p),"attack "+str(k))
+		scene.animate(saved)
+		check(scene.action==["短兵","盾击","长枪","射箭","冲击","冲击","投石"][k],"action")
+		scene.age=scene.duration*(.15 if k==3 else .20 if k==6 else scene.impact)
+		stage.update_units(scene)
+		var rank=stage.medium[k]
+		check(rank.multimesh.mesh==rank.near_mesh and rank.last_motion.z>.4,"strike "+str(k))
+		if k==6:
+			check(rank.material_override.get_shader_parameter("released") and stage.shots[0].visible,"catapult")
+		scene.age=scene.duration
+		stage.update_units(scene)
+		check(rank.last_motion.z==0.,"recover")
+		u.p=home
+		enemy.p=origin
+	var count=b.army.count.duplicate()
+	for name in ["jade","ink","hero"]:
+		ui.themes.choose(name)
+		ui.build_view(true)
+		check(ui.b==b and b.army.count==count,"no replay")
+		check(scene.stage.medium.size()==(14 if name=="hero" else 0),"theme")
+		check(scene.stage.engines.size()==(0 if name=="hero" else 2),"crew")
+	print("MEDIUM5199 ",hits," checks, ",failures," failures")
+	quit(int(failures>0))

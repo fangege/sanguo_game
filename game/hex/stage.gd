@@ -8,6 +8,7 @@ var region=Rect2(0,66,1140,694)
 var forts={}
 var flags={}
 var engines={}
+var medium={}
 var debris=[]
 var b
 
@@ -235,22 +236,28 @@ func setup(board,pack=null,roster=null):
 			continue
 		aura_fx[u.id]=halo_instance(dome,Color(.60,.95,1.,.54))
 		command_fx[u.id]=halo_instance(ring,Color(1.,.84,.28,1.))
-		var horse=u.k in [4,5]
-		if u.k==6:
-			var base=terrain.add_mesh(terrain.engine(),Vector3.ZERO)
-			base.reparent(root,false)
-			var arm=terrain.add_mesh(terrain.lever(),Vector3.ZERO)
-			arm.reparent(root,false)
-			arm.position=Vector3(0,2.26,.09)
-			engines[u.id]=arm
-		var slots=style.ranks(u.k)
-		var members=[]
-		var parts=uniform_kit(2 if horse else 1 if u.k==3 else 0,u.s,u.k)
-		for slot in slots:
-			var man=soldier(root,parts,slot,horse)
-			man[0].get_parent().scale=Vector3.ONE*style.figure_scale[u.k]
-			members.append(man)
-		bodies[u.id]=[root,members]
+		var batch=style.medium_rank(u.k,u.s) if style.has_method("medium_rank") else null
+		if batch:
+			root.add_child(batch)
+			medium[u.id]=batch
+			bodies[u.id]=[root,[]]
+		else:
+			var horse=u.k in [4,5]
+			if u.k==6:
+				var base=terrain.add_mesh(terrain.engine(),Vector3.ZERO)
+				base.reparent(root,false)
+				var arm=terrain.add_mesh(terrain.lever(),Vector3.ZERO)
+				arm.reparent(root,false)
+				arm.position=Vector3(0,2.26,.09)
+				engines[u.id]=arm
+			var slots=style.ranks(u.k)
+			var members=[]
+			var parts=uniform_kit(2 if horse else 1 if u.k==3 else 0,u.s,u.k)
+			for slot in slots:
+				var man=soldier(root,parts,slot,horse)
+				man[0].get_parent().scale=Vector3.ONE*style.figure_scale[u.k]
+				members.append(man)
+			bodies[u.id]=[root,members]
 		if u.k in style.standard_types:
 			var flag=terrain.add_mesh(banners[u.s],Vector3.ZERO,style.standard_scale)
 			flag.reparent(root,false)
@@ -409,6 +416,13 @@ func update_units(scene):
 		var envelope=sin(PI*clampf(scene.travel()*5.,0.,.5)) if walking else 0.
 		if walking:envelope*=smoothstep(0.,.13,1.-scene.travel())
 		if rush:envelope=smoothstep(.08,.2,step)*(1.-smoothstep(scene.impact,scene.impact+.08,step))
+		if medium.has(id):
+			# Keep the full mesh around the lens focus. A small hysteresis avoids flicker.
+			var focus=Vector3((shift.x-MID.x)*.1,0.,(shift.y-MID.y)*.1/Country.PITCH)
+			var batch=medium[id]
+			var close=zoom>=(1.38 if batch.detailed else 1.48) and pos.distance_to(focus)<(17. if batch.detailed else 15.)
+			var clock=scene.age if walking or rush else scene.clock
+			batch.pose(close,clock*(21. if horse else 15.),envelope,hit,recoil,playing and scene.action=="投石" and step>=.18 and step<.91)
 		for j in nodes[1].size():
 			var man=nodes[1][j]
 			var stride=sin(scene.age*(21. if horse else 15.)+j*.61)*envelope
@@ -502,6 +516,10 @@ func arc_point(scene,i,q):
 	var unit=scene.before[scene.actor]
 	var stone=scene.action=="投石"
 	var src=terrain.place(unit.p)+Vector3.UP*(4.4 if stone else 5. if unit.k==8 else 2.7)
+	if stone and medium.has(scene.actor):
+		var engine=bodies[scene.actor][0]
+		var cup=Vector3(0,.786,-.174)+Vector3(0,1.733,-1.12).rotated(Vector3.RIGHT,1.20)
+		src=engine.to_global(cup)
 	if scene.action=="射将":
 		var rider=bodies[scene.actor][0]
 		src=rider.position+Vector3.UP*2.4*rider.scale.y

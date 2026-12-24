@@ -1,4 +1,5 @@
 extends Node3D
+const MediumMount=preload("res://game/themes/medium_mount.gd")
 const Profile=preload("res://game/shared/profile.gd")
 var sim
 const Insignia=preload("res://game/shared/insignia.gd")
@@ -680,9 +681,14 @@ func update(t,eye):
 			root.set_meta("side",a.side)
 			mounts[a.id]=root
 			for j in a.names.size():
-				var m=preload("res://game/mount.gd").new()
-				root.add_child(m)
-				m.build(a.names[j],a.side,j==0,renderer.detailed,dye(a.side))
+				var m=MediumMount.new()
+				if m.build(a.names[j],j==0,dye(a.side)):
+					root.add_child(m)
+				else:
+					m.free()
+					m=preload("res://game/mount.gd").new()
+					root.add_child(m)
+					m.build(a.names[j],a.side,j==0,renderer.detailed,dye(a.side))
 		var node=mounts[a.id]
 		node.position=at(get_parent().location(a))
 		node.scale=renderer.rider_scale*clampf(get_parent().distance/51,1,2.05)
@@ -692,6 +698,8 @@ func update(t,eye):
 		if node.visible:
 			for mount in node.get_children():
 				seat_mount(node,mount)
+				if mount is MediumMount:
+					mount.detail=eye.distance_to(node.position)<(78. if mount.detail else 70.)
 				var turn=get_parent().turns
 				var running=(not turn.active or turn.finishing) and sim.moving(a) if a.side==sim.player else turn.active and not turn.finishing and not a.path.is_empty()
 				mount.animate(t,running and not sim.event and not get_parent().panel)
