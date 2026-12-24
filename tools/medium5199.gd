@@ -104,5 +104,5 @@ func run():
 		check(ui.b==b and b.army.count==count,"no replay")
 		check(scene.stage.medium.size()==(14 if name=="hero" else 0),"theme")
 		check(scene.stage.engines.size()==(0 if name=="hero" else 2),"crew")
-	print("MEDIUM5200 ",hits," checks, ",failures," failures")
+	print("MEDIUM5216 ",hits," checks, ",failures," failures")
 	quit(int(failures>0))

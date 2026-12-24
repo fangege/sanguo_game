@@ -55,7 +55,7 @@ def read(path, k):
     data=path.read_bytes()
     size=struct.unpack_from('<I', data,12)[0]
     scene=json.loads(data[20:20+size])
-    assert len(scene['meshes'])==3 and all(set(n)<= {'name','mesh'} for n in scene['nodes'])
+    assert len(scene['meshes'])==3 and sum('mesh' in n for n in scene['nodes'])==3
     def get(i):
         a=scene['accessors'][i]
         b=scene['bufferViews'][a['bufferView']]
@@ -98,7 +98,7 @@ def simplify(k,v,n,f,c,j):
         m.materials.append(bpy.data.materials.new(str(i)))
     m.polygons.foreach_set('material_index',np.ascontiguousarray(indices.ravel()[f[:,0]],dtype=np.int32))
     d=obj.modifiers.new('Distance','DECIMATE')
-    d.ratio=.14 if k<4 else .19
+    d.ratio=(.14 if k<4 else .19)*original[k]/len(f)
     d.use_collapse_triangulate=True
     bpy.ops.object.modifier_apply(modifier=d.name)
     m=obj.data
@@ -124,8 +124,10 @@ def write(target,data):
     print(target,len(f),np.unique(j,return_counts=True))
 
 
-for k,total in enumerate([15836,18674,16188,15596,21355,24693,27853]):
+original=[15836,18674,16188,15596,21355,24693,27853]
+updated=[17826,19516,17788,16956,23125,27279,30949]
+for k,total in enumerate(updated):
     full=read(Path(sys.argv[-1])/('HEX-%03d.glb'%(43+k)),k)
-    assert len(full[2])==total
+    assert len(full[2]) in (total,original[k])
     for level,shape in [('near',full),('far',simplify(k,*full))]:
         write(Path('game/themes')/('medium_%s_%s.bin'%(k,level)),shape)
