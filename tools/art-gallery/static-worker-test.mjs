@@ -14,7 +14,7 @@ assert.equal(login.status,200);const code=(await login.text()).match(/<code>([0-
 for(const path of ['/gallery.js','/models/HERO-025.glb','/_private/HERO-025.glb.gz','/_gallery/history-v2'])assert.equal((await get(path)).status,401)
 assert.equal(accesses,0)
 db.prepare("INSERT INTO devices VALUES('test',?,unixepoch()+60,1)").run(code)
-assert.match(await (await get('/')).text(),/gallery.js\?v=1.10.0/)
+assert.match(await (await get('/')).text(),/gallery.js\?v=1.11.0/)
 assert.equal((await get('/gallery.js')).status,200)
 for(const m of catalog){const res=await get('/models/'+m.id+'.glb');assert.equal(res.status,200);assert.deepEqual(Buffer.from(await res.arrayBuffer()),read('assets/'+(m.model||m.id)+'.glb'))}
 for(const m of catalog)for(const a of m.references||[]){if(a.id===m.id)continue;const res=await get('/models/'+a.id+'.glb');assert.equal(res.status,200);assert.deepEqual(Buffer.from(await res.arrayBuffer()),read('assets/'+m.id+'.glb'))}

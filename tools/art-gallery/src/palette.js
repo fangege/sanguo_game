@@ -25,7 +25,7 @@ function textureColor(m){
 // Each viewer owns a separately parsed scene. No shared mutable model, material or color attributes.
 export function makePalette(model,redraw,labels){
  const groups=new Map(),vertices=[],materials=[],seenGeometry=new Set(),seenMaterial=new Set(),vertexKeys=new Set()
- model.traverse(o=>{if(!o.isMesh)return;const a=o.geometry.getAttribute('color');if(!a||seenGeometry.has(o.geometry))return;seenGeometry.add(o.geometry)
+ model.traverse(o=>{if(!o.isMesh)return;const a=o.geometry.getAttribute('_dye')||o.geometry.getAttribute('color');if(!a||seenGeometry.has(o.geometry))return;seenGeometry.add(o.geometry)
   for(let i=0;i<a.count;i++){vertexKeys.add([a.getX(i),a.getY(i),a.getZ(i)].map(x=>Math.round(x*255)).join(','));if(vertexKeys.size>128)break}
  })
  const step=vertexKeys.size>128?64:1
@@ -37,14 +37,21 @@ export function makePalette(model,redraw,labels){
   const a=o.geometry.getAttribute('color')
   if(a&&!seenGeometry.has(o.geometry)){
    seenGeometry.add(o.geometry)
+   // _DYE holds the stable legacy channel RGB. COLOR_0 still carries the
+   // sculpted lighting. Negative keys keep the whites and glints neutral.
+   const channel=o.geometry.getAttribute('_dye')
    const values=new Float32Array(a.count*a.itemSize),keys=new Array(a.count)
    for(let i=0;i<a.count;i++){
-    const r=a.getX(i),g=a.getY(i),b=a.getZ(i),k='v:'+key(r,g,b);keys[i]=k
-    const gr=group(k,'原色块',rgb(r,g,b));gr.count++
+    const r=a.getX(i),g=a.getY(i),b=a.getZ(i)
     values.set([r,g,b],i*a.itemSize);if(a.itemSize===4)values[i*a.itemSize+3]=a.getW(i)
+    const v=channel||a
+    if(channel && v.getX(i)<0)continue
+    const cr=v.getX(i),cg=v.getY(i),cb=v.getZ(i),k='v:'+key(cr,cg,cb)
+    keys[i]=k
+    const gr=group(k,'原色块',rgb(cr,cg,cb));gr.count++
    }
    const next=new Float32BufferAttribute(values.slice(),a.itemSize);o.geometry.setAttribute('color',next)
-   vertices.push({original:values,attribute:next,keys})
+   vertices.push({original:values,attribute:next,keys,shaded:!!channel})
   }
   for(const m of [].concat(o.material||[])){
    if(!m?.color||seenMaterial.has(m))continue;seenMaterial.add(m)
@@ -73,10 +80,10 @@ export function makePalette(model,redraw,labels){
  function apply(next={}){
   choices=Object.fromEntries(Object.entries(next||{}).filter(([k,v])=>groups.has(k)&&valid(v)).map(([k,v])=>[k,v.toLowerCase()]))
   const targets=new Map(Object.entries(choices).map(([k,v])=>[k,new Color(v)]))
-  for(const {original,attribute,keys} of vertices){
+  for(const {original,attribute,keys,shaded} of vertices){
    const dst=attribute.array,size=attribute.itemSize;dst.set(original)
    for(let i=0;i<keys.length;i++){const k=keys[i],target=targets.get(k);if(!target)continue
-    const a=i*size,source=groups.get(k).base,ratio=step===1?1:Math.max(.05,Math.min(4,(.2126*original[a]+.7152*original[a+1]+.0722*original[a+2])/Math.max(.005,lum(source))))
+    const a=i*size,source=groups.get(k).base,ratio=step===1&&!shaded?1:Math.max(.05,Math.min(4,(.2126*original[a]+.7152*original[a+1]+.0722*original[a+2])/Math.max(.005,lum(source))))
     dst[a]=Math.min(1,target.r*ratio);dst[a+1]=Math.min(1,target.g*ratio);dst[a+2]=Math.min(1,target.b*ratio)
    }
    attribute.needsUpdate=true

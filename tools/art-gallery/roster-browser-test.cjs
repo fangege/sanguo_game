@@ -11,7 +11,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
  await wait(1)
  const tree=p.locator('[data-theme="hero"] [data-category="兵种"]')
  assert.equal(await tree.locator('[data-model]').count(),process.env.ROSTER_ONLY?7:13)
- for(const [id,title,n] of [["HEX-043", "民兵", 15], ["HEX-044", "盾兵", 15], ["HEX-045", "长矛兵", 15], ["HEX-046", "射手", 16], ["HEX-047", "轻骑兵", 22], ["HEX-048", "重骑兵", 17], ["HEX-049", "投石兵", 19]]){
+ for(const [id,title,n] of [["HEX-043", "民兵", 15], ["HEX-044", "盾兵", 17], ["HEX-045", "长矛兵", 15], ["HEX-046", "射手", 16], ["HEX-047", "轻骑兵", 22], ["HEX-048", "重骑兵", 19], ["HEX-049", "投石兵", 19]]){
    await p.getByRole('searchbox').fill(title)
    const leaf=tree.locator('[data-model="'+id+'"]')
    await leaf.click()
