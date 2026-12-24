@@ -1,0 +1,56 @@
+[
+  {
+    "id": "SFX-001",
+    "name": "官印落案",
+    "category": "界面",
+    "scene": "确认政令、任命太守时的落印声。",
+    "version": 1,
+    "seconds": 0.4,
+    "sha256": "dcc1b88c8cbd7863327ffd2f32c267e0a319b3b0239c23e905944d638ded0e5b"
+  },
+  {
+    "id": "SFX-002",
+    "name": "重骑疾驰",
+    "category": "兵种",
+    "scene": "重骑兵跨格冲锋，马蹄与甲胄由远及近。",
+    "version": 1,
+    "seconds": 3.5,
+    "sha256": "cef26e983d0be389fe84d809c9957a4ba69dbdd6411fc28dfbf544efdb5c33cd"
+  },
+  {
+    "id": "SFX-003",
+    "name": "弓弦齐射",
+    "category": "兵种",
+    "scene": "弓兵齐射，弓弦释放后接箭矢破空。",
+    "version": 1,
+    "seconds": 1.6,
+    "sha256": "ba6077c4c46e0a6379a076ece3f0247949973732b4a6473d002e5b216da6a125"
+  },
+  {
+    "id": "SFX-004",
+    "name": "城门破裂",
+    "category": "攻城",
+    "scene": "城门耐久归零时，门板断裂、碎木落地。",
+    "version": 1,
+    "seconds": 2.5,
+    "sha256": "e002087fe4b348ab36ba81ae0c509acbd6d7babbe0f22d1c8a2d05ccc599ce4e"
+  },
+  {
+    "id": "SFX-005",
+    "name": "雷击",
+    "category": "军师",
+    "scene": "军师计策命中，雷声短促爆发后渐远。",
+    "version": 1,
+    "seconds": 3.6,
+    "sha256": "57673aebd339e7b102732fcda67298b0504b0b65dfe647fb5f2433f4829d406b"
+  },
+  {
+    "id": "SFX-006",
+    "name": "山涧溪流",
+    "category": "环境",
+    "scene": "战略地图镜头靠近溪谷时的环境底声。",
+    "version": 1,
+    "seconds": 7,
+    "sha256": "845687e3da2d5b3f70cdefb2486f476bfbbc1b36e24f6a4882328a779678b642"
+  }
+]

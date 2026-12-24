@@ -1,3 +1,4 @@
+import {withSound} from './sound/build.mjs'
 import {readFileSync as read,writeFileSync as write,mkdirSync} from 'node:fs'
 import {gzipSync,gunzipSync} from 'node:zlib'
 import {compile} from '@vue/compiler-dom'
@@ -26,7 +27,7 @@ for(const [i,m] of catalog.entries()){
  }
 
 }
-write('out/worker.mjs',read('worker.mjs','utf8').replace('// @catalog',imports.join('\n')+'\nconst models=new Map(['+records.join(',')+'])'))
+write('out/worker.mjs',withSound(read('worker.mjs','utf8')).replace('// @catalog',imports.join('\n')+'\nconst models=new Map(['+records.join(',')+'])'))
 
 for(const id of assets.keys()){
  const bytes=process.env.REUSE_MODELS==='1'?read('out/'+id+'.glb.gz'):gzipSync(read('assets/'+id+'.glb'),{level:9})

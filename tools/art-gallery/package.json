@@ -1,9 +1,10 @@
 {
   "name": "sanguo-art-gallery",
-  "version": "1.12.1",
+  "version": "1.13.0",
   "private": true,
   "scripts": {
     "build": "node build.mjs && node build-static.mjs",
+    "test:sound": "node build-static.mjs && node sound/offline.mjs && node sound/test.mjs",
     "test": "node worker-test.mjs && node static-worker-test.mjs && node test.cjs && node online-test.cjs && node expansion-test.cjs && node tabs-test.cjs && node theme-test.cjs",
     "test:palette": "node palette-test.mjs",
     "test:palette:browser": "node palette-browser-test.cjs",

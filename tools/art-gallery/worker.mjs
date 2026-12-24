@@ -1,6 +1,8 @@
 import app from './gallery.js.gz'
 import html from './index.html.gz'
 // @catalog
+// @sound
+const soundKeys=new Set(sound.catalog.map(m=>m.id+'@v'+m.version))
 const files=new Map([
  ['/',['text/html; charset=utf-8',html]],
  ['/gallery.js',['text/javascript; charset=utf-8',app]]
@@ -38,19 +40,28 @@ export default {
   if(url.hostname!=='art.huashuogrp.com'||url.protocol!=='https:')return respond('',404)
   const get=request.method==='GET'
   const folders=path==='/_gallery/folders'
-  const v2=path==='/_gallery/history-v2'
+  const entrance=path==='/'||path==='/sounds'
+  const soundReviews=path==='/sounds/reviews'
+  const v2=soundReviews||path==='/_gallery/history-v2'
   const history=v2||path==='/api/reviews'
   if(!get&&(request.method!=='POST'||(!history&&!folders)||request.headers.get('Origin')!==url.origin||request.headers.get('Content-Type')!=='application/json'))return respond('',403)
   const cookie=request.headers.get('Cookie')?.match(/(?:^|; *)__Host-gallery=([a-f0-9]{64})(?:;|$)/)?.[1]
-  if(!cookie&&path!=='/')return respond('',401)
+  if(!cookie&&!entrance)return respond('',401)
   const token=cookie||hex(crypto.getRandomValues(new Uint8Array(32)))
   const digest=await sha(token), code=digest.slice(0,24)
   const allowed=cookie&&await DB.prepare("SELECT 1 FROM devices WHERE code=? AND active=1 AND expires>unixepoch()").bind(code).first()
   if(!allowed){
-   if(path!=='/')return respond('',401)
+   if(!entrance)return respond('',401)
    const login='<!doctype html><html lang="zh-CN"><meta name="viewport" content="width=device-width,initial-scale=1"><title>三国美术馆 · 设备配对</title><style>body{background:#143c35;color:#f6ecd6;display:grid;place-items:center;min-height:95vh;font:16px/1.9 system-ui}main{max-width:400px;padding:26px}h1{font-family:serif;letter-spacing:5px}code{display:block;background:#0a2c27;text-align:center;padding:15px;font-size:clamp(15px,4.4vw,21px);color:#efd496;user-select:all}a{display:inline-block;color:#153e33;background:#e9d3a2;padding:9px 24px;text-decoration:none;border-radius:5px}</style><main>私人馆藏<h1>三国美术馆</h1><p>首次访问，请将下方设备编号发回项目对话。馆主确认后，使用当前浏览器刷新页面。</p><code>'+code+'</code><p>仅配对自己的浏览器。清除 Cookie 或更换设备后需重新配对。</p><a href="/">已配对，进入馆藏</a></main></html>'
-   return respond(login,200,{'Content-Type':'text/html; charset=utf-8','Set-Cookie':'__Host-gallery='+token+'; Path=/; Max-Age=7776000; HttpOnly; Secure; SameSite=Lax'})
+   return respond(entrance&&path==='/sounds'?login.replace('href="/"','href="/sounds"'):login,200,{'Content-Type':'text/html; charset=utf-8','Set-Cookie':'__Host-gallery='+token+'; Path=/; Max-Age=7776000; HttpOnly; Secure; SameSite=Lax'})
   }
+  if(path==='/sounds')return respond(sound.html,200,{'Content-Type':'text/html; charset=utf-8',
+   'Content-Security-Policy':headers['Content-Security-Policy']+"; media-src blob:"})
+  if(path==='/sounds/catalog')return json(sound.catalog)
+  if(path==='/sounds/app.js'||path==='/sounds/nav.js')
+   return respond(path.endsWith('app.js')?sound.app:sound.nav,200,{'Content-Type':'text/javascript; charset=utf-8'})
+  if(Object.hasOwn(sound.clips,path))
+   return respond(Uint8Array.from(atob(sound.clips[path]),c=>c.charCodeAt(0)),200,{'Content-Type':'audio/mpeg'})
   if(folders){
    if(get)return json({entries:(await DB.prepare('SELECT model_id, folder, revision FROM gallery_folders').all()).results})
    const {row,status}=await readReview(request)
@@ -67,10 +78,12 @@ export default {
     if(!Array.isArray(rows))return json({error:'history_unavailable'},503)
     return json(v2?{reviews:rows}:rows)
    }
-   if(get)return send((await DB.prepare('SELECT * FROM reviews ORDER BY seq DESC').all()).results)
+   if(get)return send((await DB.prepare(soundReviews?
+    "SELECT * FROM reviews WHERE asset GLOB 'SFX-*' ORDER BY seq DESC":
+    "SELECT * FROM reviews WHERE asset NOT GLOB 'SFX-*' ORDER BY seq DESC").all()).results)
    const {row,status}=await readReview(request)
    if(status)return respond('',status)
-   if(!row||!reviewKeys.has(row.asset)||!['revise','approved'].includes(row.state)||typeof row.note!=='string'||row.note.length>500||(!row.note.trim()&&row.state==='revise')||!Number.isSafeInteger(row.base))return respond('',400)
+   if(!row||!(soundReviews?soundKeys:reviewKeys).has(row.asset)||!['revise','approved'].includes(row.state)||typeof row.note!=='string'||row.note.length>500||(!row.note.trim()&&row.state==='revise')||!Number.isSafeInteger(row.base))return respond('',400)
    const [result,h]=await DB.batch([
     DB.prepare('INSERT INTO reviews(asset,state,note) SELECT ?,?,? WHERE COALESCE((SELECT MAX(seq) FROM reviews WHERE asset=?),0)=?').bind(row.asset,row.state,row.note,row.asset,row.base),
     DB.prepare('SELECT * FROM reviews WHERE asset=? ORDER BY seq DESC').bind(row.asset)])
@@ -78,6 +91,8 @@ export default {
   }
   const entry=files.get(path)
   if(!entry)return respond('',404)
-  return respond(new Blob([entry[1]]).stream().pipeThrough(new DecompressionStream('gzip')),200,{'Content-Type':entry[0]})
+  const stream=new Blob([entry[1]]).stream().pipeThrough(new DecompressionStream('gzip'))
+  const body=path==='/'?(await new Response(stream).text()).replace('</html>','<script src="/sounds/nav.js"></script></html>'):stream
+  return respond(body,200,{'Content-Type':entry[0]})
  }
 }

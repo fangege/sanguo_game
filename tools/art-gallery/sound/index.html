@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>音效馆 · 三国美术馆</title>
+<style>/* @css */</style>
+<header><div class="seal">三<br>国</div><strong>三国美术馆</strong>
+<a href="/">模型库</a><a aria-current="page" href="/sounds">音效馆</a>
+<small>私有馆藏</small><button id="export" disabled>导出审核记录</button></header>
+<div id="message" role="alert">正在载入音效…</div>
+<main hidden>
+<aside>
+<div class="row"><h2>音效目录</h2><span id="count"></span></div>
+<label class="search"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input type="search" id="search" aria-label="搜索名称或编号" placeholder="搜索名称或编号"></label>
+<div class="row filters"><select id="category" aria-label="分类"><option value="">全部分类</option></select>
+<select id="status" aria-label="审核状态"><option value="">全部状态</option><option value="pending">待审核</option><option value="approved">已通过</option><option value="revise">需修改</option></select></div>
+<nav aria-label="音效列表" id="list"></nav>
+</aside>
+<section>
+<div class="player">
+<svg class="land" viewBox="0 0 840 286" preserveAspectRatio="none" aria-hidden="true">
+<circle cx="718" cy="67" r="34" fill="#e7c686"/>
+<path fill="#44756b" d="M0 143Q40 112 66 126T135 108Q174 110 201 130L385 134Q427 105 450 116Q484 86 502 97Q531 88 548 65Q563 53 594 78Q610 71 626 87Q668 60 699 73Q727 74 755 43Q768 29 786 52L840 24V286H0Z"/>
+<path fill="#285a52" d="M0 120Q36 103 96 142L335 166Q465 103 480 127Q538 88 582 107Q600 65 619 67Q648 82 660 97Q721 68 736 94Q767 50 788 60L840 40V286H0Z"/>
+<path fill="#113d38" d="M0 89Q22 100 40 136Q68 128 140 170L505 180Q582 112 614 135Q651 105 678 137Q755 88 787 100Q815 55 840 67V286H0Z"/>
+<path fill="none" stroke="#f9d99c" stroke-width="1.5" d="M604 37q6 -1 10 4q2 -6 9 -7m-40 15q5 0 8 3q2 -5 6 -5m35 -23q4 0 7 3q1 -4 6 -5"/>
+</svg>
+<div class="row meta"><span id="kind"></span><button title="复制音效编号" id="copy"></button><span id="version"></span></div>
+<h1 id="name"></h1>
+<div class="wave"><canvas></canvas><input type="range" id="seek" min="0" max="1000" value="0" aria-label="播放位置" disabled></div>
+<div class="row transport">
+<button id="prev" aria-label="上一条"><svg viewBox="0 0 24 24"><path d="M5 5v14M19 5 8 12l11 7Z"/></svg></button>
+<button id="play" aria-label="播放" disabled><svg viewBox="0 0 24 24"><path d="M7 4v16l13-8Z"/></svg></button>
+<button id="next" aria-label="下一条"><svg viewBox="0 0 24 24"><path d="M19 5v14M5 5l11 7-11 7Z"/></svg></button>
+<output id="time"></output>
+<button id="loop" aria-label="循环" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="m16 2 4 4-4 4M20 6H7q-4 0-4 5m5 11-4-4 4-4M4 18h13q4 0 4-5"/></svg>循环</button>
+<label class="volume"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Zm13-1q4 4 0 8m3-11q6 7 0 14"/></svg><input type="range" id="volume" value="70" aria-label="音量"></label>
+</div></div>
+<div class="info"><b>适用场景</b><span id="scene"></span></div>
+<div class="panel">
+<div class="row"><h2>音效审核</h2><span id="badge"></span></div>
+<textarea aria-label="审核意见" id="note" maxlength="500" placeholder="写下修改建议，例如“马蹄再重一点，缩短尾音”"></textarea>
+<div class="row actions"><span id="feedback" role="status"></span>
+<button id="revise">需修改</button><button id="approved">通过</button></div>
+<div class="history"><b>审核记录</b><div id="entries"></div></div>
+</div></section></main>
+<script src="/sounds/app.js"></script>
+</html>
