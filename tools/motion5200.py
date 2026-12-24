@@ -1,6 +1,7 @@
 """Generate skinned glTF 2.0 and the Godot crowd texture from the same tracks.
 Run after bake5199.py. Requires Python, numpy, scipy. Input: original 1.9.4 GLBs.
 """
+import os
 import argparse, hashlib, json, math, struct
 from pathlib import Path
 import numpy as np
@@ -169,12 +170,12 @@ class File:
         f=np.dtype({5126:'<f4',5121:'u1'}[a['componentType']])
         return np.ndarray((a['count'],cols),dtype=f,buffer=self.b,
             offset=view.get('byteOffset',0)+a.get('byteOffset',0),strides=(view.get('byteStride',f.itemsize*cols),f.itemsize)).copy()
-    def add(self,val,typ,byte=False):
-        a=np.asarray(val,dtype='u1' if byte else '<f4')
+    def add(self,val,typ,byte=False,index=False):
+        a=np.asarray(val,dtype='u1' if byte else '<u2' if index else '<f4')
         raw=a.tobytes()
         view={'buffer':0,'byteOffset':len(self.b),'byteLength':len(raw)}
         self.b+=raw+bytes(-len(raw)%4)
-        item={'bufferView':len(self.g['bufferViews']),'count':len(a),'componentType':5121 if byte else 5126,'type':typ}
+        item={'bufferView':len(self.g['bufferViews']),'count':len(a),'componentType':5121 if byte else 5123 if index else 5126,'type':typ}
         if typ=='SCALAR':item.update(min=[float(a.min())],max=[float(a.max())])
         self.g['bufferViews'].append(view);self.g['accessors'].append(item)
         return len(self.g['accessors'])-1
@@ -189,6 +190,20 @@ def animate(k,src,path):
     assert not g.get('skins') and len(g['nodes'])==3
     v,t=mesh(k,'near')
     names,parents,pivots,j,w=skeleton(k,v,t)
+    first=0
+    for i,model in enumerate(g['meshes']):
+        g['nodes'][i]['skin']=0
+        a=model['primitives'][0]['attributes']
+        pos=file.get(a['POSITION']);last=first+len(pos)
+        assert np.allclose(pos,v[first:last])
+        a['JOINTS_0']=file.add(np.pad(j[first:last],((0,0),(0,2))),'VEC4',True)
+        a['WEIGHTS_0']=file.add(np.column_stack((1-w,w,w*0,w*0))[first:last],'VEC4')
+        first=last
+    assert first==len(v)
+    write_tracks(file,k,path,names,parents,pivots,pose)
+
+def write_tracks(file,k,path,names,parents,pivots,sample):
+    g=file.g
     start=len(g['nodes'])
     rest=[]
     for i,name in enumerate(names):
@@ -202,22 +217,12 @@ def animate(k,src,path):
     inv=np.tile(np.eye(4),(len(names),1,1))
     inv[:,3,:3]=-pivots
     g['skins']=[{'name':'HeroEra','inverseBindMatrices':file.add(inv,'MAT4'),'skeleton':start,'joints':list(range(start,start+len(names)))}]
-    first=0
-    for i,model in enumerate(g['meshes']):
-        g['nodes'][i]['skin']=0
-        a=model['primitives'][0]['attributes']
-        pos=file.get(a['POSITION']);last=first+len(pos)
-        assert np.allclose(pos,v[first:last])
-        a['JOINTS_0']=file.add(np.pad(j[first:last],((0,0),(0,2))),'VEC4',True)
-        a['WEIGHTS_0']=file.add(np.column_stack((1-w,w,w*0,w*0))[first:last],'VEC4')
-        first=last
-    assert first==len(v)
     g['animations']=[]
     for label,duration in clips(k):
         steps=N
         anim={'name':label,'channels':[],'samplers':[]}
         times=file.add(np.linspace(0,duration,steps+1),'SCALAR')
-        trans,rot,scale=[np.stack(z) for z in zip(*(pose(k,label,u,names) for u in np.linspace(0,1,steps+1)))]
+        trans,rot,scale=[np.stack(z) for z in zip(*(sample(k,label,u,names) for u in np.linspace(0,1,steps+1)))]
         trans+=np.array(rest)[None,:,:]
         for kind,values,typ in [('rotation',rot,'VEC4'),('translation',trans,'VEC3'),('scale',scale,'VEC3')]:
             for i in range(len(names)):
@@ -274,7 +279,19 @@ def bake(k,path):
             ix=np.arange(len(pos))
         else:
             ix=np.zeros(len(pos),int)
-            tags=mesh(k,'near')[1]
+            if os.environ.get('LOD_CACHE'):
+                from scipy.sparse import coo_matrix
+                from scipy.sparse.csgraph import connected_components
+                raw_near=(MESH/f'medium_{k}_near.bin').read_bytes()
+                fidx=np.frombuffer(raw_near,'<i4',offset=12+len(v)*36).reshape(-1,3)
+                edges=(fidx.ravel(),np.roll(fidx,1,axis=1).ravel())
+                _,islands=connected_components(coo_matrix((np.ones(len(edges[0])),edges),shape=(len(v),len(v))),directed=False)
+                roots=np.load(Path(os.environ['LOD_CACHE'])/f'{k}.npy')
+                assert len(roots)==len(pos) and roots.min()>=0 and roots.max()<len(v)
+                tags=islands
+                t=islands[roots]
+            else:
+                tags=mesh(k,'near')[1]
             for tag in np.unique(t):
                 bank=np.flatnonzero(tags==tag)
                 ix[t==tag]=bank[cKDTree(v[bank]).query(pos[t==tag])[1]]

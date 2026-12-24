@@ -28,6 +28,12 @@ func run():
 				check((mount.banner!=null)==(mount.get_index()==0),"leader flag")
 				mount.animate(.3,true)
 				check(mount.rider.last_motion.y==1.,"march")
+				check(mount.rider.motion_data.joints==18 and mount.rider.clip_name=="奔跑","four independent hooves on map")
+				var phase=mount.rider.clip_phase
+				mount.animate(.46,true)
+				check(absf(phase-mount.rider.clip_phase)>.2,"map gallop advances")
+				mount.animate(.5,false)
+				check(mount.rider.clip_name=="待机","map idle")
 	print("PASS map mounts all themes")
 	g.battles.themes.path=""
 	g.battles.themes.choose("hero")
@@ -52,6 +58,8 @@ func run():
 		for k in 7:
 			var rank=stage.medium[7*side+k]
 			check(rank.role==k and rank.multimesh.instance_count==counts[k],"role count")
+			if k in [4,5]:
+				check(rank.motion_data.joints==18,"battle hoof rig")
 			check(rank.dye==Color(ui.style.dyes[side]),"battle colors")
 			check(rank.near_mesh==stage.medium[k].near_mesh,"shared model")
 			var full=rank.near_mesh.surface_get_array_index_len(0)/3
@@ -104,5 +112,5 @@ func run():
 		check(ui.b==b and b.army.count==count,"no replay")
 		check(scene.stage.medium.size()==(14 if name=="hero" else 0),"theme")
 		check(scene.stage.engines.size()==(0 if name=="hero" else 2),"crew")
-	print("MEDIUM5217 ",hits," checks, ",failures," failures")
+	print("MEDIUM5218 ",hits," checks, ",failures," failures")
 	quit(int(failures>0))

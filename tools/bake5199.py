@@ -3,6 +3,7 @@ Bake local, private HEX-043..049 files into two runtime meshes per role.
 """
 from pathlib import Path
 import json
+import os
 import struct
 import sys
 
@@ -90,6 +91,10 @@ def simplify(k,v,n,f,c,j):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     m=bpy.data.meshes.new('distant')
     m.from_pydata(v.tolist(),[],f.tolist())
+    # Propagate the connected component through simplification. Nearby
+    # independent pieces (cloak/tail, legs/cloth) cannot share weights.
+    islands=m.attributes.new('source_island','INT','POINT')
+    islands.data.foreach_set('value',np.ascontiguousarray(components(f,len(v)),dtype=np.int32))
     obj=bpy.data.objects.new('rank',m)
     bpy.context.collection.objects.link(obj)
     bpy.context.view_layer.objects.active=obj
@@ -102,7 +107,12 @@ def simplify(k,v,n,f,c,j):
     d.use_collapse_triangulate=True
     bpy.ops.object.modifier_apply(modifier=d.name)
     m=obj.data
+    if os.environ.get('LOD_CACHE'):
+        ids=np.array([item.value for item in m.attributes['source_island'].data])
+        np.save(Path(os.environ['LOD_CACHE'])/f'{k}.npy',ids)
     v=np.array([tuple(x.co) for x in m.vertices])
+    # Quadric collapse can push a sole below the original support plane.
+    v[:,1]=np.maximum(0,v[:,1])
     n=np.array([tuple(x.normal) for x in m.vertices])
     m.calc_loop_triangles()
     f=np.array([tuple(x.vertices) for x in m.loop_triangles])
@@ -127,8 +137,9 @@ def write(target,data):
 original=[15836,18674,16188,15596,21355,24693,27853]
 updated=[17826,19516,17788,16956,23125,27279,30949]
 masked=[12968,16030,14314,13722,20777,24885,26267]
-for k,total in enumerate(masked):
+gait=[12968,16030,14314,13722,21519,25365,26267]
+for k,total in enumerate(gait):
     full=read(Path(sys.argv[-1])/('HEX-%03d.glb'%(43+k)),k)
-    assert len(full[2]) in (total,original[k],updated[k])
+    assert len(full[2]) in (total,original[k],updated[k],masked[k])
     for level,shape in [('near',full),('far',simplify(k,*full))]:
         write(Path('game/themes')/('medium_%s_%s.bin'%(k,level)),shape)
