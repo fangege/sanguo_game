@@ -13,6 +13,8 @@ func leaves(tint):
 func rock():return null
 func landmark(c,style,near,capital,region,dye,mode):
 	return preload("res://game/citadel.gd").new().make(c.type,c.level,style,near,mode)
+func fit_city(c,models,_radius):
+	return Vector3(-2.61,4.27,-1.47) if c.level==1 else Vector3(0,models[1].mesh.get_aabb().end.y-.19,preload("res://game/themes/han.gd").hall_z(c.level))
 func standard(side,dye):
 	return preload("res://game/themes/hero_town.gd").new().standard(side,dye)
 

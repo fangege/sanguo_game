@@ -536,11 +536,11 @@ func build_city(c,parent):
 		node.mesh=architecture[key]
 		pivot.add_child(node)
 		models.append(node)
+	var r=([4.1,5.1,6.2,8.6,10.4][c.level-1] if c.type=="city" else 3.45+.53*c.level)
 	if c.type=="city":
-		flag_at=Vector3(-2.61,4.27,-1.47) if c.level==1 else Vector3(0,models[1].mesh.get_aabb().end.y-.19,preload("res://game/themes/han.gd").hall_z(c.level))
+		flag_at=renderer.fit_city(c,models,r)
 	standard(pivot,c,flag_at)
 	local_lod[c.id]=models
-	var r=([4.1,5.1,6.2,8.6,10.4][c.level-1] if c.type=="city" else 3.45+.53*c.level)
 	for j in c.built.size():
 		var q=sim.point(c.p)+Vector2(1,0).rotated(j*1.04)*(r+2.5)
 		facility(at(q),c.built[j])

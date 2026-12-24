@@ -1,6 +1,6 @@
-"""Rebuild M5.18.1, M5.18.3, M5.18.5, M5.18.6, M5.19.1, M5.19.2 or M5.19.3 with the validated Windows runtime and original imported art.
-python tools/pack5181.py SanGuo-M5.19.2.exe fresh.pck release.pck
-python tools/embed5610.py SanGuo-M5.19.2.exe release.pck SanGuo-M5.19.3.exe
+"""Rebuild M5.18.1, M5.18.3, M5.18.5, M5.18.6, M5.19.1, M5.19.2, M5.19.3 or M5.19.4 with the validated Windows runtime and original imported art.
+python tools/pack5181.py SanGuo-M5.19.3.exe fresh.pck release.pck
+python tools/embed5610.py SanGuo-M5.19.3.exe release.pck SanGuo-M5.19.4.exe
 """
 from hashlib import md5, sha256
 from pathlib import Path
@@ -12,6 +12,7 @@ from repack5911 import entries
 def pack(source, exported, destination):
     runner = source.read_bytes()
     assert sha256(runner).hexdigest() in {
+        "3ffca7610459dd7aed08797b177565535664d673278b15e9bb5847f9d0800fca",
         "587a2370a3f888b28f554f94c5f9b9964253fdb1b1d9438c9f18f5ef5eadf407",
         "2a7a7bc3bece3ba26b1cf0d4f796b2b23be9214e294f6b79c631006b86acb07f",
         "fd92d4853b25598dfc015bce3fad6a58141f2e2b5ed494ffbd9e58b64c0767ff",
@@ -23,7 +24,10 @@ def pack(source, exported, destination):
     fresh = exported.read_bytes()
     assert magic == b"GDPC" and previous[:32] == fresh[:32]
     old, files = entries(previous), entries(fresh)
-    assert any(v in files["project.binary"] for v in (b"M5.18.1", b"M5.18.3", b"M5.18.5", b"M5.18.6", b"M5.19.1", b"M5.19.2", b"M5.19.3"))
+    assert any(v in files["project.binary"] for v in (b"M5.18.1", b"M5.18.3", b"M5.18.5", b"M5.18.6", b"M5.19.1", b"M5.19.2", b"M5.19.3", b"M5.19.4"))
+    if b"M5.19.4" in files["project.binary"]:
+        for lod in ("near", "far"):
+            assert files[f"game/themes/chique135_{lod}.res"]
     for key in ("board", "brain", "scene", "stage", "country", "ui", "themes/jade"):
         assert f"game/hex/{key}.gdc" in files
     for key in ("game/hex/scroll", "game/hex/pasture", "game/hex/brocade",
@@ -38,6 +42,10 @@ def pack(source, exported, destination):
         files[key] = old[key]
     for key in old:
         if key.startswith(("art/", ".godot/imported/")):
+            # Linux imports may regenerate texture mipmaps, font data and UIDs.
+            # This release changes no legacy art. Use the validated originals.
+            if b"M5.19.4" in files["project.binary"]:
+                files[key] = old[key]
             assert old[key] == files[key]
     offset, = struct.unpack_from("<Q", fresh, 24)
     result = bytearray(fresh[:offset])

@@ -15,3 +15,6 @@ __pycache__/
 /art/realm.jpg.import
 /art/cities/
 /data/height30.bin
+# Private gallery model baked locally for the Windows game.
+/game/themes/chique135_*.res
+/MAP-135.glb

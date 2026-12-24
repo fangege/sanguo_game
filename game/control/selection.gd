@@ -74,6 +74,13 @@ func pick(g, pos,hover_only=false):
 		var top=g.city_xy(c)
 		var foot=g.screen(g.world.place(c.p))
 		if foot.x<0 or top.x<0:continue
+		var models=g.world.local_lod.get(c.id)
+		if models and is_instance_valid(models[0]) and models[1].mesh.has_meta("pick_bounds"):
+			var local=models[1].global_transform.affine_inverse()
+			var origin=local*g.cam.project_ray_origin(pos)
+			var direction=local.basis*g.cam.project_ray_normal(pos)
+			for box in models[1].mesh.get_meta("pick_bounds"):
+				if box.intersects_ray(origin,direction)!=null:return 10000+c.p
 		if g.styles.current=="scroll":
 			# Pick the actual oriented footprint up to the eaves, plus the
 			# central keep. Open sky beside the roof remains clickable.
