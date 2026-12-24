@@ -193,6 +193,11 @@ func tag(h,scene,u,c,nums,selected,alive):
 	if buff:rim=GOLD if scene.stage.command_fx[u.id].visible else Color("7ffaff")
 	var zoom=scene.stage.zoom
 	var mid=c+Vector2(0,26 if zoom==1. else 32)
+	if scene.board.urban() and not scene.stage.cinematic:
+		# Adjacent staggered rows project almost vertically at 26 degrees.
+		# Keep the plaque near its own feet and leave the next rider visible.
+		mid.y=c.y+(19. if u.k==7 else 20.)
+		if scene.board.wall_hp(u.p)>0:mid.y+=6.
 	if u.k==7:
 		plaque(h,Rect2(mid.x-31,mid.y-10,62,21),fill,rim,8.)
 		h.center(mid.x,mid.y-11,u.title,15,LIGHT)

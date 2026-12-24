@@ -24,17 +24,25 @@ var command_fx={}
 
 const MID=Vector2(570,413)
 
+# Ortho overview fits both diagonal corners inside the HUD. Keep the
+# board's original coordinates for dragging, orders and saved focus.
+const OVERHEAD=38.
+const OBLIQUE=26.
+const FIT=.825
+
 func aim():
 	var v=(shift-MID)
 	var target=Vector3(v.x*.1,0.,v.y*.1/Country.PITCH)
 	var pitch=(.51 if b and b.urban() else .555) if cinematic else Country.PITCH
+	var siege=b and b.urban()
+	if siege and not cinematic:pitch=sin(deg_to_rad(OVERHEAD))
 	if cinematic:
 		cam.set_perspective(rad_to_deg(2.*atan(region.size.y*.05/(zoom*122.))),.3,320.)
-	else:cam.set_orthogonal(region.size.y*.1/zoom,.3,320.)
+	else:cam.set_orthogonal(region.size.y*.1/(zoom*(FIT if siege else 1.)),.3,350. if siege else 320.)
 	var direction=Vector3(0,pitch,sqrt(1.-pitch*pitch))
-	if cinematic and b and b.urban():direction=direction.rotated(Vector3.UP,-.73)
+	if siege:direction=direction.rotated(Vector3.UP,-.73 if cinematic else -deg_to_rad(OBLIQUE))
 	cam.position=target+direction*(122. if cinematic else 150.)
-	terrain.lens=cam if cinematic else null
+	terrain.lens=cam if cinematic or siege else null
 	terrain.zoom=zoom
 	terrain.shift=shift
 	cam.look_at(target)
@@ -67,6 +75,7 @@ func set_lens(pointer,factor):
 
 func pan(delta):
 	var span=Vector2(520,289) if cinematic else Vector2(570,347)*(1.-1./zoom)
+	if b.urban() and not cinematic:span=Vector2(620,398)*(1.-1./zoom)
 	if delta!=Vector2.ZERO:
 		shift+=ground_under(screen_center-delta)-ground_under(screen_center)
 	shift=shift.clamp(MID-span,MID+span)
@@ -212,6 +221,8 @@ func setup(board,pack=null,roster=null):
 		var shell
 		if b.urban():shell=terrain.add_mesh(Rampart.new().section(b,p),v)
 		else:shell=terrain.add_mesh(city if capital else keep,v,.72 if capital else 1.,-.66)
+		if b.urban():
+			shell.material_override=shell.mesh.surface_get_material(0).duplicate()
 		var post=Vector3(2.62,Rampart.height(b),-3.61) if b.urban() else Vector3(2.16,2.,-.8)
 		if b.urban() and p==b.gate:post=Vector3(.28,shell.mesh.get_aabb().end.y-.17,0.)
 		var pole=terrain.add_mesh(banners[1-b.army.attacker],v+post)
@@ -480,6 +491,7 @@ func update_units(scene):
 			for i in man[1].size():
 				man[1][i].rotation.x=(1. if i%2 else -1.)*(1. if i<2 else -1.)*.62*stride
 		if flags.has(id):flags[id].rotation.y=PI*.5+.15*sin(scene.clock*3.+id)
+	if b.urban():reveal_garrison()
 	for node in shots:node.visible=false
 	for node in debris:node.visible=false
 	if not attack:return
@@ -570,3 +582,31 @@ func arc_point(scene,i,q):
 func deck(p):
 	if b.urban():return Vector3.UP*Rampart.height(b)
 	return Vector3(-1.35,1.96,2.81) if p==b.city else Vector3(0,1.42,.84)
+
+# Only cut a local view through the intervening stone, never through
+# the deck underneath a formation. Work from the actual animated positions.
+func reveal_garrison():
+	var view=cam.global_transform.affine_inverse()
+	var eyes=[]
+	for nodes in bodies:
+		if not nodes or not nodes[0].visible:continue
+		var v=nodes[0].position
+		if v.x<17. or v.x>36. or v.y>2.:continue
+		eyes.append(v+Vector3.UP*1.55)
+	for parts in forts.values():
+		var shell=parts[0]
+		if not shell.visible:continue
+		var bounds=shell.get_aabb()
+		bounds.position+=shell.position
+		var windows=PackedVector3Array()
+		for v in eyes:
+			var dir=(cam.position-v).normalized() if cinematic else cam.global_basis.z
+			if bounds.grow(1.65).intersects_ray(v,dir)==null:continue
+			windows.append(view*v)
+			if windows.size()==4:break
+		var mat=shell.material_override
+		mat.set_shader_parameter("cut_count",windows.size())
+		if not windows.is_empty():
+			windows.resize(4)
+			mat.set_shader_parameter("cut_centres",windows)
+			mat.set_shader_parameter("close_lens",cinematic)

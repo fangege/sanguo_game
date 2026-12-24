@@ -283,7 +283,11 @@ func tokens(h,selected):
 	for u in sorted:
 		if u.k==8:continue
 		var c=position(u)
-		if stage.zoom>1.:
+		if board.urban() and not stage.cinematic:
+			var scale_tag=clampf(.84*stage.zoom,.84,1.35)
+			h.draw_set_transform(stage.canvas(c),0.,Vector2.ONE*scale_tag)
+			c=Vector2.ZERO
+		elif stage.zoom>1.:
 			var tz=clampf(stage.zoom*.71,1.,1.62)
 			if stage.cinematic:
 				var pos=stage.terrain.place(u.p)
@@ -295,7 +299,13 @@ func tokens(h,selected):
 		var alive=not u.done or u.s!=board.phase
 
 		var town=board.wall_hp(u.p,walls if delayed else null)>0 and (not playing or action in board.arts.RANGE)
-		if town and board.urban() and u.k<7:c.y-=stage.deck(u.p).y*5.
+		if town and board.urban() and u.k<7:
+			var deck=stage.terrain.place(u.p)+stage.deck(u.p)
+			var lift=stage.canvas(stage.terrain.project(deck))-stage.canvas(point(u.p))
+			var label_scale=clampf(.84*stage.zoom,.84,1.35)
+			if stage.cinematic:
+				label_scale=clampf(stage.zoom*.71,1.,1.62)*clampf(122./maxf(1.,(deck-stage.cam.position).dot(-stage.cam.global_basis.z)),.74,1.16)
+			c+=lift/label_scale
 		var stacked=u.k==7 and (town or board.occupant(u.p)!=-1)
 		if playing and action=="斩将" and charge_step()>.12:continue
 		if playing and action=="行军":

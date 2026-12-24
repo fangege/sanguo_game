@@ -1,6 +1,10 @@
 shader_type spatial;
 render_mode cull_disabled, specular_disabled;
 uniform sampler2D detail : repeat_enable,filter_linear_mipmap;
+// Camera-space apertures preserve depth writes and the opaque shadow pass.
+uniform int cut_count = 0;
+uniform vec3 cut_centres[4];
+uniform bool close_lens = false;
 varying vec3 pos;
 varying float top;
 void vertex(){
@@ -13,6 +17,16 @@ float grain(vec2 p){
 	return fract((a.x+a.y)*a.z);
 }
 void fragment(){
+	if (cut_count>0 && !IN_SHADOW_PASS) {
+		for(int i=0;i<cut_count;i++){
+			vec3 c=cut_centres[i];
+			if(VERTEX.z<=c.z+0.15) continue;
+			vec2 plane=close_lens ? VERTEX.xy*(c.z/VERTEX.z) : VERTEX.xy;
+			float window=1.0-smoothstep(1.65,3.45,length((plane-c.xy)*vec2(0.87,1.08)));
+			// Stable screen-door fade, avoiding transparent triangle sorting.
+			if(window*.90>fract(dot(floor(FRAGCOORD.xy),vec2(.75487767,.56984029)))) discard;
+		}
+	}
 	vec3 base=COLOR.rgb;
 	vec2 uv=top>.78?pos.xz:vec2(pos.x+pos.z,pos.y);
 	float coarse=grain(floor(uv*vec2(3.,7.)));

@@ -91,8 +91,10 @@ func ground():
 	const H=281
 	for y in H:
 		var z=(y-140)*.4+minf(0.,y-17.)*4.-minf(0.,263.-y)*1.6
+		if urban:z+=maxf(0.,y-263.)*3.6+minf(0.,y-17.)*1.5
 		for x in W:
 			var u=(x-160)*.4+minf(0.,x-14.)*3.4-minf(0.,306.-x)*3.4
+			if urban:u+=maxf(0.,x-306.)*2.3+minf(0.,x-14.)*2.3
 			vertices.append(Vector3(u,level(u,z),z))
 			if x<W-1 and y<H-1:
 				var k=x+W*y
@@ -108,7 +110,7 @@ func ground():
 	if not waterway and not moat:return
 	a[0]=PackedVector3Array([Vector3(-6,-.36,-124),Vector3(8,-.36,-124),Vector3(-6,-.36,84),Vector3(8,-.36,84)])
 	if moat:
-		a[0]=PackedVector3Array([Vector3(-3.15,.18,-100),Vector3(4.7,.18,-100),Vector3(-3.15,.18,100),Vector3(4.7,.18,100)])
+		a[0]=PackedVector3Array([Vector3(-3.15,.18,-150),Vector3(4.7,.18,-150),Vector3(-3.15,.18,150),Vector3(4.7,.18,150)])
 	a[1]=PackedVector3Array([Vector3.UP,Vector3.UP,Vector3.UP,Vector3.UP])
 	a[Mesh.ARRAY_INDEX]=PackedInt32Array([0,1,2,2,1,3])
 	river=surface(a,style.stream)

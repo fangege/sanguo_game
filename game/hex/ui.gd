@@ -200,10 +200,49 @@ func command(key):
 func point(p):
 	return scene.stage.canvas(scene.point(p))
 
+# Resolve the projected footprint on the original hex lattice. The raised
+# battlements also accept hits at deck height, including an occupied tower.
+func siege_pick(stage):
+	var v=stage.ground_under(pointer)
+	var ground=b.VOID
+	var best=INF
+	var focus=b.VOID
+	var radius=14.*stage.zoom
+	for p in b.land:
+		var q=Stage.MID+stage.terrain.flat(p)*Vector2(10.,7.2)
+		var d=q.distance_squared_to(v)
+		# A hilltop or a bridge is displaced from the underlying plane.
+		if d<160.*160.:
+			var delta=point(p).distance_to(pointer)
+			if delta<radius:
+				radius=delta
+				focus=p
+		if d<best:
+			best=d
+			ground=p
+
+	var face=b.VOID
+	var distance=INF
+	for p in b.platforms+[b.gate]:
+		if not b.wall_hp(p):continue
+		var pos=stage.terrain.place(p)+stage.deck(p)
+		var y=1.1 if p!=b.gate else 1.8
+		var pixel=stage.canvas(stage.terrain.project(pos+Vector3.UP*y))
+		var d=pixel.distance_to(pointer)
+		if d<distance and d<(27. if stage.cinematic else 19.)*stage.zoom:
+			face=p
+			distance=d
+	if focus!=b.VOID and radius<=distance:return focus
+	if face!=b.VOID:return face
+	if best>49.*49.:return b.VOID
+	var center=Stage.MID+stage.terrain.flat(ground)*Vector2(10.,7.2)
+	return ground if Geometry2D.is_point_in_polygon(v,hex_flat(center,48.2)) else b.VOID
+
 func pick():
 	if not on_map(pointer):return b.VOID
 	var hit=b.VOID
 	var stage=scene.stage
+	if b.urban():return siege_pick(stage)
 	if stage.cinematic:
 		var candidate=b.VOID
 		var distance=INF
