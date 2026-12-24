@@ -5,7 +5,8 @@ const PREF="user://hex_theme.cfg"
 const DEFAULT="jade"
 const PACKS={
 	"jade":{"title":"青绿沙盘","path":"res://game/hex/themes/jade.gd"},
-	"ink":{"title":"千里江山","path":"res://game/hex/themes/ink.gd"}
+	"ink":{"title":"千里江山","path":"res://game/hex/themes/ink.gd"},
+	"hero":{"title":"英雄纪元","path":"res://game/hex/themes/hero.gd"}
 }
 var current=DEFAULT
 var path=PREF

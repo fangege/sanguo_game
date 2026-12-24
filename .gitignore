@@ -18,3 +18,6 @@ __pycache__/
 # Private gallery model baked locally for the Windows game.
 /game/themes/chique135_*.res
 /MAP-135.glb
+# Private, pre-baked Hero Era troop meshes.
+/game/hex/themes/guard_*.res
+/game/hex/guard.bin

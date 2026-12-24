@@ -88,7 +88,7 @@ func check_panels(g,ui):
 func run():
 	if FileAccess.file_exists(PREF):DirAccess.remove_absolute(PREF)
 	var themes=Catalog.new(PREF)
-	assert(themes.current=="jade" and themes.PACKS.keys()==["jade","ink"])
+	assert(themes.current=="jade" and themes.PACKS.keys()==["jade","ink","hero"])
 	assert(not ResourceLoader.exists("res://game/hex/themes/classic.gd"))
 	var cfg=ConfigFile.new()
 	for value in ["classic","old_skin",17,"jade","ink"]:
@@ -112,6 +112,9 @@ func run():
 	controls.hit_button(g,"战场主题/ink")
 	assert(themes.current=="ink" and Catalog.new(PREF).current=="ink")
 	assert(themes.preview()[0]!=jade_pic[0])
+	await redraw(g)
+	controls.hit_button(g,"战场主题/hero")
+	assert(themes.current=="hero" and Catalog.new(PREF).current=="hero")
 	await redraw(g)
 	controls.hit_button(g,"战场主题/jade")
 	assert(themes.current=="jade" and Catalog.new(PREF).current=="jade")
@@ -150,7 +153,7 @@ func run():
 	assert(unit.p==dest and unit.mp==mp-reach[dest] and ui.scene.active())
 	var wait_time=ui.timer
 	controls.key(g,KEY_F8)
-	assert(themes.current=="jade" and ui.scene.active() and ui.timer==wait_time)
+	assert(themes.current=="hero" and ui.scene.active() and ui.timer==wait_time)
 	assert(unit.p==dest and ui.selected==4 and ui.b==b)
 	ui.advance(3.,Vector2.ZERO)
 	controls.key(g,KEY_V)
@@ -207,12 +210,14 @@ func run():
 	print("PASS plain, hills, mountain, marsh projections and movement costs")
 	for i in 4:
 		var runs=[]
-		for id in ["jade","ink"]:
+		for id in themes.PACKS:
 			themes.choose(id)
 			seed(5101+i)
 			ui.start(ui.samples[i].duplicate(true),Vector2.ZERO)
 			check_hits(ui)
 			b=ui.b
+			# Counter rolls and plague use a battle-local generator, separate from seed().
+			b.arts.rng.seed=5101+i
 			var trace=[]
 			for step in 2500:
 				if b.winner>=0:break
@@ -222,7 +227,7 @@ func run():
 			runs.append([trace,b.result()])
 			controls.key(g,KEY_F8)
 			assert(themes.current==id)
-		assert(runs[0]==runs[1])
+		assert(runs[0]==runs[1] and runs[0]==runs[2])
 		print("PASS ",ui.TRIALS[i]," actions=",runs[0][0].size()," turns=",b.turn," winner=",b.winner)
 	ui.command("完成")
 	assert(g.rts==null)

@@ -105,7 +105,8 @@ func soldier(root,parts,slot,horse):
 	var legs=[]
 	if horse:
 		piece(pivot,parts[2]).position.y=.96
-		for d in [-1,1]:piece(body,parts[1]).position=Vector3(.4*d,.74,.1)
+		if not parts[0].has_meta("integrated_boots"):
+			for d in [-1,1]:piece(body,parts[1]).position=Vector3(.4*d,.74,.1)
 	for i in (4 if horse else 2):
 		var leg=piece(pivot,parts[1])
 		leg.position=Vector3((1 if i%2 else -1)*(.205 if horse else .142),.96 if horse else .698,(.56 if i<2 else -.56) if horse else 0.)
@@ -416,6 +417,11 @@ func update_units(scene):
 			man[2].rotation.x=hit*(.37 if u.k==2 else .96)-.29*stride
 			man[2].rotation.y=hit*(-.63 if u.k==0 else .0)
 			man[2].position.z=uniforms[(0 if u.k==6 else u.k)+10*u.s][4].z+(.54 if u.k==2 else .13)*hit
+			if u.k==1 and man[0].mesh.has_meta("shield_bash"):
+				# Turn the left shoulder into the blow and keep the sword off the ground.
+				man[0].rotation.y=.47*hit
+				man[2].rotation.x=-.48*hit-.2*stride
+				man[2].rotation.y=.33*hit
 			for i in man[1].size():
 				man[1][i].rotation.x=(1. if i%2 else -1.)*(1. if i<2 else -1.)*.62*stride
 		if flags.has(id):flags[id].rotation.y=PI*.5+.15*sin(scene.clock*3.+id)

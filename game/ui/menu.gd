@@ -249,9 +249,9 @@ func settings(h):
 		i=0
 		for id in themes.PACKS:
 			var chosen=themes.current==id
-			h.button(453+166*i,484,156,("◆ " if chosen else "")+themes.PACKS[id].title,"战场主题/"+id,h.jade if chosen else h.pale)
+			h.button(423+153*i,484,145,("◆ " if chosen else "")+themes.PACKS[id].title,"战场主题/"+id,h.jade if chosen else h.pale)
 			i+=1
-		h.text(803,494,"战斗中按 F8 可随时对比",16,h.amber)
+		h.text(902,494,"战斗中按 F8 切换",16,h.amber)
 		# The preview follows battle preferences only, never the world palette.
 		var rect=Rect2(763,211,378,126)
 		var preview=themes.preview()
