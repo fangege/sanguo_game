@@ -13,8 +13,15 @@ var style
 var trial=false
 var samples=[]
 var pointer=Vector2.ZERO
-var paused=false
-var confirm=false
+var sound=preload("res://game/hex/battle_sound.gd").new()
+var paused=false:
+	set(value):
+		paused=value
+		sound.suspend(paused or confirm)
+var confirm=false:
+	set(value):
+		confirm=value
+		sound.suspend(paused or confirm)
 var auto_play=false
 var pace=1
 var stats_visible=false
@@ -42,6 +49,8 @@ func start(request,mouse):
 	paused=false
 	confirm=false
 	auto_play=false
+	sound.attach(field)
+	sound.reset(b)
 	timer=0.
 	select(-1)
 
@@ -109,24 +118,35 @@ func advance(dt,_edge):
 func step_view(dt):
 	if paused or confirm:return
 	scene.tick(dt*pace)
+	sound.tick(self,dt*pace)
 	if b.winner>=0:return
 	timer=maxf(0.,timer-dt*pace)
 	if timer>0 or (not auto_play and b.phase==0):return
 	var saved=scene.snapshot()
 	b.brain.step(b)
-	timer=scene.animate(saved)
+	timer=animate_order(saved)
 	select(-1)
 
+func animate_order(saved):
+	var delay=scene.animate(saved)
+	sound.order(self)
+	return delay
+
 func command(key):
+	if key=="音效":
+		sound.cycle()
+		return
 	if key=="战场换肤":
 		if not confirm and b.winner<0:
 			themes.cycle()
 			build_view(true)
 		return
 	if key=="退出" and trial:
+		sound.stop()
 		completed.emit({})
 		return
 	if key=="完成" and b.winner>=0:
+		sound.stop()
 		completed.emit({} if trial else b.result())
 		return
 	if confirm:
@@ -161,6 +181,7 @@ func command(key):
 		"倍速":pace=1 if pace==4 else pace*2
 		"结束":
 			if ready():
+				sound.play(1,720.,-6.)
 				b.finish()
 				timer=maxf(timer,.25)
 				select(-1)
@@ -190,6 +211,7 @@ func command(key):
 				select(u.id)
 		"驻防","待命":
 			if ready() and selected in b.units:
+				sound.play(9 if key=="驻防" else 1,point(b.units[selected].p).x,-9.,1.18)
 				b.hold(b.units[selected],key=="驻防")
 				select(-1)
 		"下一队":
@@ -286,6 +308,7 @@ func input(e,buttons):
 			KEY_HOME:scene.stage.overview()
 			KEY_V:command("镜头")
 			KEY_G:command("网格")
+			KEY_M:command("音效")
 			KEY_E:command("斩将")
 			KEY_R:command("射将")
 			KEY_Q:command("将技")
@@ -319,7 +342,7 @@ func input(e,buttons):
 		var u=b.units[selected]
 		var saved=scene.snapshot()
 		if b.attack(u,p) or (not u.skill and b.move(u,p)):
-			timer=scene.animate(saved)
+			timer=animate_order(saved)
 			select(-1 if u.done else u.id)
 		elif u.skill in b.arts.RANGE:b.note="请选择高亮目标 · 不消耗次数"
 		elif b.officer_skill(u):b.note=b.duel_block(u,p)

@@ -1,0 +1,87 @@
+[
+  {
+    "id": "SFX-001",
+    "name": "官印落案",
+    "sha256": "dcc1b88c8cbd7863327ffd2f32c267e0a319b3b0239c23e905944d638ded0e5b"
+  },
+  {
+    "id": "SFX-002",
+    "name": "重骑疾驰",
+    "sha256": "cef26e983d0be389fe84d809c9957a4ba69dbdd6411fc28dfbf544efdb5c33cd"
+  },
+  {
+    "id": "SFX-003",
+    "name": "弓弦齐射",
+    "sha256": "ba6077c4c46e0a6379a076ece3f0247949973732b4a6473d002e5b216da6a125"
+  },
+  {
+    "id": "SFX-004",
+    "name": "城门破裂",
+    "sha256": "e002087fe4b348ab36ba81ae0c509acbd6d7babbe0f22d1c8a2d05ccc599ce4e"
+  },
+  {
+    "id": "SFX-005",
+    "name": "雷击",
+    "sha256": "57673aebd339e7b102732fcda67298b0504b0b65dfe647fb5f2433f4829d406b"
+  },
+  {
+    "id": "SFX-006",
+    "name": "山涧溪流",
+    "sha256": "845687e3da2d5b3f70cdefb2486f476bfbbc1b36e24f6a4882328a779678b642"
+  },
+  {
+    "id": "SFX-007",
+    "name": "兵刃相交",
+    "sha256": "4bcb3454c0de2df56dee68c7550797a36e9722e0b3d4210a8c5dd6b431df916f"
+  },
+  {
+    "id": "SFX-008",
+    "name": "披甲行军",
+    "sha256": "31b1928c9277326614a049acb2d0e4a985af12310578dd8f6a800c751856665b"
+  },
+  {
+    "id": "SFX-009",
+    "name": "盾面受击",
+    "sha256": "99054ef18043d3f6b32cf6bd36cace7351015816bf2b6c92733a137c6a65e8fa"
+  },
+  {
+    "id": "SFX-010",
+    "name": "投石机发射",
+    "sha256": "2e5fd368532502afaaf2ee81e9ed7798406d09b5b5d62af02ad290e521672321"
+  },
+  {
+    "id": "SFX-011",
+    "name": "石弹碎裂",
+    "sha256": "0f1856c685a78fb386bb85bd103b195bef7c0e6be260efbed798f7179192a50d"
+  },
+  {
+    "id": "SFX-012",
+    "name": "烈焰爆燃",
+    "sha256": "482405cfb85e8a1f69497648b564c5f419aa37ae3f98c5a3d2f962aae9d2d3f5"
+  },
+  {
+    "id": "SFX-013",
+    "name": "风起",
+    "sha256": "fd3dcb31d2bb3e061d3160edced00bd2e7de82cb30da76550f62d3815c779e31"
+  },
+  {
+    "id": "SFX-014",
+    "name": "箭矢命中",
+    "sha256": "c51fc204efd65796dea10a598dfc48f1b7a2e959222530ade58ae2dd80796198"
+  },
+  {
+    "id": "SFX-015",
+    "name": "洪浪",
+    "sha256": "4b5457ffadb7f367d3f4544cbed2dcc66019bccc1b8a3719a99268bb25e902c2"
+  },
+  {
+    "id": "SFX-016",
+    "name": "胜军欢呼",
+    "sha256": "0c02a55e9753a7521d65a9e338de0671a04c725f0f949020cc313d0085d5ed11"
+  },
+  {
+    "id": "SFX-017",
+    "name": "战旗翻卷",
+    "sha256": "4cc3f5827d1f1e24ba1bdcf2b72e5343e5524e7ed8345e8bd1de0f7222757ba6"
+  }
+]
