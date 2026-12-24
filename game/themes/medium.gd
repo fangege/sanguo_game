@@ -9,6 +9,38 @@ var near_mesh
 var far_mesh
 var last_motion=Vector4.ZERO
 var dye
+var motion_data
+var clip_name=""
+var clip_phase=0.
+static var tracks={}
+
+# One texture per role. Rows store the 3x4 skin matrices sampled from the GLB.
+static func library(k):
+	if tracks.has(k):return tracks[k]
+	var path="res://game/themes/medium_%d_motion.bin"%k
+	if not FileAccess.file_exists(path):return null
+	var raw=FileAccess.get_file_as_bytes(path)
+	if raw.size()<4:return null
+	var start=4+raw.decode_u32(0)
+	if start>raw.size():return null
+	var data=JSON.parse_string(raw.slice(4,start).get_string_from_utf8())
+	if not data is Dictionary or not data.has_all(["joints","steps","clips","source"]):return null
+	var width=int(data.joints)*3
+	var height=(int(data.steps)+1)*data.clips.size()
+	if width<3 or height<1 or start+width*height*16>raw.size():return null
+	var end=start+width*height*16
+	var atlas=Image.create_from_data(width,height,false,Image.FORMAT_RGBAF,raw.slice(start,end))
+	atlas.convert(Image.FORMAT_RGBAH)
+	data.atlas=ImageTexture.create_from_image(atlas)
+	for level in ["near","far"]:
+		if end+4>raw.size():return null
+		var n=raw.decode_u32(end)
+		end+=4
+		if end+3*n>raw.size():return null
+		data[level]=raw.slice(end,end+3*n)
+		end+=3*n
+	tracks[k]=data
+	return data
 
 static func read_mesh(k,level):
 	var path="res://game/themes/medium_%d_%s.bin"%[k,level]
@@ -20,6 +52,11 @@ static func read_mesh(k,level):
 	var m=raw.decode_u32(8)
 	if n<3 or m<3 or m%3 or raw.size()!=12+n*36+m*4:return null
 	if level=="near" and m!=COUNTS[k]*3:return null
+	var data=library(k)
+	if data==null or data[level].size()!=n*3:return null
+	var rig=data[level]
+	var joints=PackedVector2Array()
+	joints.resize(n)
 	var a=[]
 	a.resize(Mesh.ARRAY_MAX)
 	var pos=PackedVector3Array()
@@ -38,11 +75,13 @@ static func read_mesh(k,level):
 		pos[i]=Vector3(raw.decode_float(v),raw.decode_float(v+4),raw.decode_float(v+8))
 		normals[i]=Vector3(raw.decode_float(w),raw.decode_float(w+4),raw.decode_float(w+8))
 		colors[i]=Color8(raw[c],raw[c+1],raw[c+2],raw[c+3])
-		uv[i]=Vector2(raw.decode_float(u),raw.decode_float(u+4))
+		uv[i]=Vector2(rig[i*3],raw.decode_float(u+4))
+		joints[i]=Vector2(rig[i*3+1],rig[i*3+2]/255.)
 	a[Mesh.ARRAY_VERTEX]=pos
 	a[Mesh.ARRAY_NORMAL]=normals
 	a[Mesh.ARRAY_COLOR]=colors
 	a[Mesh.ARRAY_TEX_UV]=uv
+	a[Mesh.ARRAY_TEX_UV2]=joints
 	a[Mesh.ARRAY_INDEX]=raw.slice(12+36*n).to_int32_array()
 	for index in a[Mesh.ARRAY_INDEX]:
 		if index<0 or index>=n:return null
@@ -62,7 +101,8 @@ func build(k,slots,factor,cloth):
 	name="Medium_%03d"%(43+k)
 	var mat=ShaderMaterial.new()
 	mat.shader=SURFACE
-	mat.set_shader_parameter("kind",k)
+	motion_data=library(k)
+	mat.set_shader_parameter("bones",motion_data.atlas)
 	mat.set_shader_parameter("paint",Vector3(dye.r,dye.g,dye.b))
 	material_override=mat
 	var batch=MultiMesh.new()
@@ -76,13 +116,24 @@ func build(k,slots,factor,cloth):
 		batch.set_instance_color(i,Color.WHITE)
 		batch.set_instance_custom_data(i,Color(float(i)/16.,0,0,1))
 	multimesh=batch
-	extra_cull_margin=1.3
+	extra_cull_margin=2.2
+	play(0,0.)
 	return true
 
-func pose(close,t,stride,hit,recoil,unloaded=false):
+func play(index,phase):
+	var clip=motion_data.clips[index]
+	clip_name=clip[0]
+	clip_phase=clampf(phase,0.,1.)
+	var offset=index*(motion_data.steps+1.)
+	material_override.set_shader_parameter("row",offset+motion_data.steps*clip_phase)
+
+func pose(close,t,stride,hit,recoil,_unloaded=false,action=-1,phase=0.):
 	if detailed!=close:
 		detailed=close
 		multimesh.mesh=near_mesh if close else far_mesh
 	last_motion=Vector4(t,stride,hit,recoil)
-	material_override.set_shader_parameter("motion",last_motion)
-	if role==6:material_override.set_shader_parameter("released",unloaded)
+	if action>=0:
+		play(action,phase)
+	else:
+		var i=1 if stride>0. else 0
+		play(i,fposmod(t/motion_data.clips[i][1],1.))

@@ -58,6 +58,12 @@ func run():
 			check(full==rank.COUNTS[k] and full*counts[k]<=320000,"triangle budget")
 			check(rank.far_mesh.surface_get_array_index_len(0)<full,"distant reduction")
 			check(rank.multimesh.mesh==rank.far_mesh,"overview")
+			check(rank.motion_data.atlas==stage.medium[k].motion_data.atlas,"shared animation texture")
+			check(rank.motion_data.clips.size()==[5,6,6,7,6,6,6][k],"actions")
+			for i in rank.motion_data.clips.size():
+				rank.play(i,.52)
+				check(rank.clip_name==rank.motion_data.clips[i][0] and is_equal_approx(rank.material_override.get_shader_parameter("row"),51.*i+26.),"sample")
+			rank.play(0,0.)
 			var verts=rank.near_mesh.surface_get_arrays(0)
 			var colors=verts[Mesh.ARRAY_TEX_UV]
 			check(Array(colors).any(func(p):return p.y>.8),"paint")
@@ -77,8 +83,15 @@ func run():
 		stage.update_units(scene)
 		var rank=stage.medium[k]
 		check(rank.multimesh.mesh==rank.near_mesh and rank.last_motion.z>.4,"strike "+str(k))
+		check(rank.clip_name==["挥锤","盾击","突刺","射击","挥刀","冲锋","发射"][k],"attack animation")
+		scene.age=scene.duration*(scene.impact+.09)
+		stage.update_units(scene)
+		if scene.counts[k+7]>b.army.count[k+7]:
+			check(stage.medium[k+7].clip_name==("受击" if b.units.has(k+7) else ("倒地" if k!=6 else "损毁")),"damage animation")
+		scene.age=scene.duration*(.15 if k==3 else .20 if k==6 else scene.impact)
+		stage.update_units(scene)
 		if k==6:
-			check(rank.material_override.get_shader_parameter("released") and stage.shots[0].visible,"catapult")
+			check(rank.clip_name=="发射" and rank.clip_phase>=.18 and stage.shots[0].visible,"catapult")
 		scene.age=scene.duration
 		stage.update_units(scene)
 		check(rank.last_motion.z==0.,"recover")
@@ -91,5 +104,5 @@ func run():
 		check(ui.b==b and b.army.count==count,"no replay")
 		check(scene.stage.medium.size()==(14 if name=="hero" else 0),"theme")
 		check(scene.stage.engines.size()==(0 if name=="hero" else 2),"crew")
-	print("MEDIUM5199 ",hits," checks, ",failures," failures")
+	print("MEDIUM5200 ",hits," checks, ",failures," failures")
 	quit(int(failures>0))

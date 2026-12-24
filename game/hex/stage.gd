@@ -9,6 +9,7 @@ var forts={}
 var flags={}
 var engines={}
 var medium={}
+var readied=-1
 var debris=[]
 var b
 
@@ -299,6 +300,17 @@ func update_units(scene):
 		if not bodies[id]:continue
 		var nodes=bodies[id]
 		var root=nodes[0]
+		# A defeated troop finishes its fall without restoring a board occupant.
+		if attack and not delayed and not list.has(id) and scene.before.has(id) and medium.has(id):
+			var actor=medium[id]
+			root.visible=true
+			if flags.has(id):flags[id].visible=false
+			var dead=scene.before[id]
+			root.position=terrain.place(dead.p)
+			root.rotation.y=1.11 if dead.s==b.army.attacker else -1.11
+			root.scale=Vector3.ONE*style.unit_scale*(1.57 if dead.k<4 else 1.46 if dead.k==6 else 1.37)
+			actor.pose(zoom>=1.48,scene.clock,0.,0.,0.,false,4,(step-scene.impact)/(1.-scene.impact))
+			continue
 		root.visible=list.has(id)
 		if not root.visible:continue
 		var u=list[id]
@@ -421,8 +433,18 @@ func update_units(scene):
 			var focus=Vector3((shift.x-MID.x)*.1,0.,(shift.y-MID.y)*.1/Country.PITCH)
 			var batch=medium[id]
 			var close=zoom>=(1.38 if batch.detailed else 1.48) and pos.distance_to(focus)<(17. if batch.detailed else 15.)
-			var clock=scene.age if walking or rush else scene.clock
-			batch.pose(close,clock*(21. if horse else 15.),envelope,hit,recoil,playing and scene.action=="投石" and step>=.18 and step<.91)
+			var action=-1
+			var phase=0.
+			if playing and attack:
+				action=5 if u.k==4 and b.wall_hp(scene.cell,scene.walls)>0 else 2
+				phase=step
+			elif attack and not delayed and scene.before.has(id) and u.k<7 and scene.counts[id]>b.army.count[id]:
+				action=3
+				phase=minf(1.,(step-scene.impact)*scene.duration/.42)
+			elif not active and readied==id and u.k in [1,2,3,5,6]:
+				action=6 if u.k==3 and u.mp<=0 else 5
+				phase=fposmod(scene.clock/batch.motion_data.clips[action][1],1.) if u.k==6 or action==6 else .5
+			batch.pose(close,scene.clock,envelope if walking else 0.,hit,recoil,false,action,phase)
 		for j in nodes[1].size():
 			var man=nodes[1][j]
 			var stride=sin(scene.age*(21. if horse else 15.)+j*.61)*envelope

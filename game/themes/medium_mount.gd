@@ -34,5 +34,5 @@ func build(hero,chief,dye):
 	return true
 
 func animate(t,walking):
-	rider.pose(detail,t*10.+phase,1. if walking else 0.,0.,0.)
+	rider.pose(detail,t+phase,1. if walking else 0.,0.,0.)
 	if banner:banner.rotation.y=.33+.27*sin(t*4.+phase)

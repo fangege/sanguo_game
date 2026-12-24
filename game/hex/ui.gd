@@ -64,6 +64,7 @@ func build_view(preserve):
 	if old:old.free()
 	next.cam.current=true
 	scene.refresh_projection()
+	next.readied=selected
 	next.update_units(scene)
 	drag=null
 
@@ -88,6 +89,7 @@ func on_map(p):
 
 func select(id):
 	selected=id
+	if scene.stage:scene.stage.readied=id
 	area={}
 	paths={}
 	if id in b.units and ready() and b.active(b.units[id]):
