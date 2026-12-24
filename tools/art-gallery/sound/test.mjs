@@ -22,7 +22,7 @@ const DB={
 const ASSETS={fetch(request){
   const path=new URL(request.url).pathname
   assert.match(path,/^\/_private\/[\w.-]+\.gz$/)
-  const html='<html><div id="app"><header><span class="sub">模型库</span></header></div></html>'
+  const html='<html><title>三国美术馆 · 模型库</title><div id="app"><header><strong>三国美术馆</strong><span class="sub">模型库</span></header></div></html>'
   return new Response(gzipSync(path.endsWith('index.html.gz')?html:path))
 }}
 let cookie=''
@@ -30,7 +30,11 @@ const run=(path,body,origin=host)=>worker.fetch(new Request(host+path,{
   method:body?'POST':'GET',headers:{Cookie:cookie,Origin:origin,'Content-Type':'application/json'},body
 }),{DB,ASSETS})
 const login=await run('/sounds')
-const code=(await login.text()).match(/<code>([a-f0-9]{24})<\/code>/)[1]
+const loginHTML=await login.text()
+assert.match(loginHTML,/三国资源馆/)
+assert.match(loginHTML,/href="\/sounds"/)
+assert.match(await (await run('/')).text(),/三国资源馆/)
+const code=loginHTML.match(/<code>([a-f0-9]{24})<\/code>/)[1]
 const file='/sounds/file/SFX-001-v1.mp3'
 for(const path of [file,'/sounds/catalog','/sounds/app.js','/sounds/reviews','/sounds/nav.js','/_private/index.html.gz'])assert.equal((await run(path)).status,401)
 cookie=login.headers.get('set-cookie').split(';')[0]
@@ -80,7 +84,12 @@ try {
     await route.fulfill({status:res.status,headers:Object.fromEntries(res.headers),body:Buffer.from(await res.arrayBuffer())})
   })
   await page.goto(host)
+  await page.waitForSelector('a[href="/sounds"]')
+  assert.match(await page.title(),/三国资源馆/)
+  assert.equal(await page.innerText('header strong'),'三国资源馆')
   await page.click('a[href="/sounds"]')
+  assert.equal(await page.innerText('header strong'),'三国资源馆')
+  assert.match(await page.title(),/三国资源馆/)
   await page.waitForSelector('#play:enabled')
   assert.equal(await page.innerText('h1'),'重骑疾驰')
   if(process.env.CAPTURE)await page.screenshot({path:'../preview.png'})
@@ -134,7 +143,7 @@ try {
   const offline=await browser.newPage()
   offline.setDefaultTimeout(5000)
   await offline.route(/^https?:/,route=>{errors.push('Unexpected network access');return route.abort()})
-  await offline.goto(new URL('../out/Sanguo-SFX-V1.13.0.html',import.meta.url).href)
+  await offline.goto(new URL('../out/Sanguo-SFX-V1.13.1.html',import.meta.url).href)
   await offline.click('#play')
   await offline.waitForFunction(()=>audio.currentTime>0)
   await offline.click('#approved')

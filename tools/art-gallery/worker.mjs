@@ -52,8 +52,8 @@ export default {
   const allowed=cookie&&await DB.prepare("SELECT 1 FROM devices WHERE code=? AND active=1 AND expires>unixepoch()").bind(code).first()
   if(!allowed){
    if(!entrance)return respond('',401)
-   const login='<!doctype html><html lang="zh-CN"><meta name="viewport" content="width=device-width,initial-scale=1"><title>三国美术馆 · 设备配对</title><style>body{background:#143c35;color:#f6ecd6;display:grid;place-items:center;min-height:95vh;font:16px/1.9 system-ui}main{max-width:400px;padding:26px}h1{font-family:serif;letter-spacing:5px}code{display:block;background:#0a2c27;text-align:center;padding:15px;font-size:clamp(15px,4.4vw,21px);color:#efd496;user-select:all}a{display:inline-block;color:#153e33;background:#e9d3a2;padding:9px 24px;text-decoration:none;border-radius:5px}</style><main>私人馆藏<h1>三国美术馆</h1><p>首次访问，请将下方设备编号发回项目对话。馆主确认后，使用当前浏览器刷新页面。</p><code>'+code+'</code><p>仅配对自己的浏览器。清除 Cookie 或更换设备后需重新配对。</p><a href="/">已配对，进入馆藏</a></main></html>'
-   return respond(entrance&&path==='/sounds'?login.replace('href="/"','href="/sounds"'):login,200,{'Content-Type':'text/html; charset=utf-8','Set-Cookie':'__Host-gallery='+token+'; Path=/; Max-Age=7776000; HttpOnly; Secure; SameSite=Lax'})
+   const login='<!doctype html><html lang="zh-CN"><meta name="viewport" content="width=device-width,initial-scale=1"><title>三国资源馆 · 设备配对</title><style>body{background:#143c35;color:#f6ecd6;display:grid;place-items:center;min-height:95vh;font:16px/1.9 system-ui}main{max-width:400px;padding:26px}h1{font-family:serif;letter-spacing:5px}code{display:block;background:#0a2c27;text-align:center;padding:15px;font-size:clamp(15px,4.4vw,21px);color:#efd496;user-select:all}a{display:inline-block;color:#153e33;background:#e9d3a2;padding:9px 24px;text-decoration:none;border-radius:5px}</style><main>私人馆藏<h1>三国资源馆</h1><p>首次访问，请将下方设备编号发回项目对话。馆主确认后，使用当前浏览器刷新页面。</p><code>'+code+'</code><p>仅配对自己的浏览器。清除 Cookie 或更换设备后需重新配对。</p><a href="/">已配对，进入馆藏</a></main></html>'
+   return respond(path==='/sounds'?login.replace('href="/"','href="/sounds"'):login,200,{'Content-Type':'text/html; charset=utf-8','Set-Cookie':'__Host-gallery='+token+'; Path=/; Max-Age=7776000; HttpOnly; Secure; SameSite=Lax'})
   }
   if(path==='/sounds')return respond(sound.html,200,{'Content-Type':'text/html; charset=utf-8',
    'Content-Security-Policy':headers['Content-Security-Policy']+"; media-src blob:"})
@@ -92,7 +92,7 @@ export default {
   const entry=files.get(path)
   if(!entry)return respond('',404)
   const stream=new Blob([entry[1]]).stream().pipeThrough(new DecompressionStream('gzip'))
-  const body=path==='/'?(await new Response(stream).text()).replace('</html>','<script src="/sounds/nav.js"></script></html>'):stream
+  const body=path==='/'?(await new Response(stream).text()).replaceAll('三国美术馆','三国资源馆').replace('</html>','<script src="/sounds/nav.js"></script></html>'):stream
   return respond(body,200,{'Content-Type':entry[0]})
  }
 }
