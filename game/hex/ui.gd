@@ -152,7 +152,7 @@ func command(key):
 			var stage=scene.stage
 			if stage.cinematic:stage.overview()
 			elif selected in b.units:stage.close_up(stage.terrain.place(b.units[selected].p))
-			elif b.urban():stage.close_up(stage.terrain.place(b.gate))
+			elif b.urban():stage.close_up(stage.terrain.place(b.gate)+Vector3(9.,0,-3.))
 			elif b.city!=b.VOID:stage.close_up(stage.terrain.place(b.city)-Vector3.RIGHT*12.)
 			else:stage.close_up(stage.terrain.place(b.at(3 if b.army.attacker==0 else 9,4)))
 		"网格":grid=not grid
@@ -343,10 +343,11 @@ func display_state(u,hover,ok):
 		if b.urban() and hover in b.forts:
 			if b.wall_hp(hover)>0:
 				label+="  %d / %d"%[b.forts[hover],b.wall_max[hover]]
-				if hover in b.platforms:hint="守方弓兵、投石车可驻守"
+				if hover==b.gate:hint="薄弱处 · 耐久为同级城墙的 %d%%"%b.GATE_PERCENT
+				elif hover in b.platforms:hint="守方弓兵、投石车可驻守"
 			else:hint="可通行 · 近战进占主城"
 		elif b.urban() and hover==b.city:hint="破墙后由近战部队占领"
-		elif label=="护城河":hint="不可通行 · 请从中间石桥过河"
+		elif label=="护城河":hint="不可通行 · 请从"+b.bridge_name()+"过河"
 		elif hover in b.forts:label+="  耐久 "+str(b.forts[hover])
 		var id=b.occupant(hover)
 		if id>=0:label+="  "+b.units[id].title
@@ -379,6 +380,8 @@ func display_state(u,hover,ok):
 		elif row:
 			if u.k==7 and row[0]=="攻击":row[0]=b.weapon(u,hover)
 			hint="本段破墙 %d · 剩余 %d"%[row[1],b.wall_hp(hover)-row[1]] if row[0]=="破墙" and b.urban() else "%s %d   反击 %d"%row
+			if b.urban() and hover==b.gate and row[0]=="破墙":
+				hint="破门 %d · 剩余 %d · 城墙耐久的 %d%%"%[row[1],b.wall_hp(hover)-row[1],b.GATE_PERCENT]
 			combat=true
 		elif ok and b.officer_skill(u):
 			hint=b.duel_block(u,hover,area)+(" · R 取消" if u.skill=="射将" else " · E 取消")

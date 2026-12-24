@@ -1,6 +1,6 @@
-"""Build versioned releases up to M5.21.1 with the validated Windows runtime and original art.
-python tools/pack5181.py SanGuo-M5.21.0.exe fresh.pck release.pck
-python tools/embed5610.py SanGuo-M5.21.0.exe release.pck SanGuo-M5.21.1.exe
+"""Build versioned releases up to M5.21.2 with the validated Windows runtime and original art.
+python tools/pack5181.py SanGuo-M5.21.1.exe fresh.pck release.pck
+python tools/embed5610.py SanGuo-M5.21.1.exe release.pck SanGuo-M5.21.2.exe
 """
 from hashlib import md5, sha256
 from pathlib import Path
@@ -12,6 +12,7 @@ from repack5911 import entries
 def pack(source, exported, destination):
     runner = source.read_bytes()
     assert sha256(runner).hexdigest() in {
+        "09e6f7cef81b4e56278ebe365f1d6772f148ad524f0a12e9f8b8b223c641fa27",
         "fb6253320215df2c539a2e43891f5e40364d8305671e5fb8fddf92578268dc6f",
         "585332910bd937d5aa7b6ae2a943ff2389f7d59b2173fb633fb8f8841c017b81",
         "bcd4ca9cf8129fbca598347718a74e8257a02795d92b7ee7ff085ed8df484a39",
@@ -31,26 +32,28 @@ def pack(source, exported, destination):
     fresh = exported.read_bytes()
     assert magic == b"GDPC" and previous[:32] == fresh[:32]
     old, files = entries(previous), entries(fresh)
-    assert any(v in files["project.binary"] for v in (b"M5.18.1", b"M5.18.3", b"M5.18.5", b"M5.18.6", b"M5.19.1", b"M5.19.2", b"M5.19.3", b"M5.19.4", b"M5.19.5", b"M5.19.6", b"M5.19.7", b"M5.19.8", b"M5.19.9", b"M5.20.0", b"M5.21.0", b"M5.21.1"))
-    if any(v in files["project.binary"] for v in (b"M5.19.4", b"M5.19.5", b"M5.19.6", b"M5.19.7", b"M5.19.8", b"M5.19.9", b"M5.20.0", b"M5.21.0", b"M5.21.1")):
+    assert any(v in files["project.binary"] for v in (b"M5.18.1", b"M5.18.3", b"M5.18.5", b"M5.18.6", b"M5.19.1", b"M5.19.2", b"M5.19.3", b"M5.19.4", b"M5.19.5", b"M5.19.6", b"M5.19.7", b"M5.19.8", b"M5.19.9", b"M5.20.0", b"M5.21.0", b"M5.21.1", b"M5.21.2"))
+    if any(v in files["project.binary"] for v in (b"M5.19.4", b"M5.19.5", b"M5.19.6", b"M5.19.7", b"M5.19.8", b"M5.19.9", b"M5.20.0", b"M5.21.0", b"M5.21.1", b"M5.21.2")):
         for lod in ("near", "far"):
             assert files[f"game/themes/chique135_{lod}.res"]
-    if any(v in files["project.binary"] for v in (b"M5.19.5", b"M5.19.6", b"M5.19.7", b"M5.19.8", b"M5.19.9", b"M5.20.0", b"M5.21.0", b"M5.21.1")):
+    if any(v in files["project.binary"] for v in (b"M5.19.5", b"M5.19.6", b"M5.19.7", b"M5.19.8", b"M5.19.9", b"M5.20.0", b"M5.21.0", b"M5.21.1", b"M5.21.2")):
         for name in ("knight_arm", "knight_body", "knight_leg", "horse", "shield_body", "shield_arm", "shield_leg"):
             assert files[f"game/hex/themes/guard_{name}.res"]
         assert files["game/hex/themes/hero.gdc"] and files["game/hex/themes/guard.gdshader"]
-    if any(v in files["project.binary"] for v in (b"M5.19.7", b"M5.19.8", b"M5.19.9", b"M5.20.0", b"M5.21.0", b"M5.21.1")):
+    if any(v in files["project.binary"] for v in (b"M5.19.7", b"M5.19.8", b"M5.19.9", b"M5.20.0", b"M5.21.0", b"M5.21.1", b"M5.21.2")):
         for unit in ("militia", "spear", "crossbow"):
             for part in ("body", "arm", "leg"):
                 assert files[f"game/hex/themes/guard_{unit}_{part}.res"]
-    if b"M5.21.1" in files["project.binary"]:
+    if b"M5.21.2" in files["project.binary"]:
+        assert files["game/hex/precinct.gdc"] and files["game/hex/fortress.gdshader"]
+    if any(v in files["project.binary"] for v in (b"M5.21.1", b"M5.21.2")):
         assert files["game/hex/orders.gdc"]
-    if any(v in files["project.binary"] for v in (b"M5.21.0", b"M5.21.1")):
+    if any(v in files["project.binary"] for v in (b"M5.21.0", b"M5.21.1", b"M5.21.2")):
         assert files["game/hex/rampart.gdc"]
-    if any(v in files["project.binary"] for v in (b"M5.20.0", b"M5.21.0", b"M5.21.1")):
+    if any(v in files["project.binary"] for v in (b"M5.20.0", b"M5.21.0", b"M5.21.1", b"M5.21.2")):
         for k in range(7):
             assert len(files[f"game/themes/medium_{k}_motion.bin"]) > 1024
-    if any(v in files["project.binary"] for v in (b"M5.19.9", b"M5.20.0", b"M5.21.0", b"M5.21.1")):
+    if any(v in files["project.binary"] for v in (b"M5.19.9", b"M5.20.0", b"M5.21.0", b"M5.21.1", b"M5.21.2")):
         for k in range(7):
             for level in ("near", "far"):
                 assert files[f"game/themes/medium_{k}_{level}.bin"][:4] == b"ERA1"
@@ -72,7 +75,7 @@ def pack(source, exported, destination):
         if key.startswith(("art/", ".godot/imported/")):
             # Linux imports may regenerate texture mipmaps, font data and UIDs.
             # This release changes no legacy art. Use the validated originals.
-            if any(v in files["project.binary"] for v in (b"M5.19.4", b"M5.19.5", b"M5.19.7", b"M5.19.8", b"M5.19.9", b"M5.20.0", b"M5.21.0", b"M5.21.1")):
+            if any(v in files["project.binary"] for v in (b"M5.19.4", b"M5.19.5", b"M5.19.7", b"M5.19.8", b"M5.19.9", b"M5.20.0", b"M5.21.0", b"M5.21.1", b"M5.21.2")):
                 files[key] = old[key]
             assert old[key] == files[key]
     offset, = struct.unpack_from("<Q", fresh, 24)

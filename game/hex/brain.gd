@@ -124,7 +124,7 @@ func attacks(b,tier):
 						elif row[1]+follow(b,u,p)>=b.army.count[id]:score+=70
 					if p==goal or (row[0]=="破墙" and b.wall_key(p)==goal):score+=900
 				if b.urban() and row[0]=="破墙":score+=500
-				if b.urban() and tier>0 and u.s!=b.army.attacker and b.land[p] in ["缺口","石桥","城内","主城"]:score+=150
+				if b.urban() and tier>0 and u.s!=b.army.attacker and b.land[p] in ["缺口",b.bridge_name(),"城内","主城"]:score+=150
 				score+=orders.attack_score(b,u,p,row[0],tier)
 				if b.urban() and row[0]=="破墙" and u.k==6 and p==bombard:score+=900
 				if score>0:options.append({id=u.id,p=p,skill=skill,score=score,hit=row[1],back=row[2]})
@@ -330,7 +330,7 @@ func siege_move(b,u,home,passenger,tier):
 			var distance=b.dist(p,aim)
 			if distance<=b.radius(u) and not b.screened(p,aim):value=6.-distance
 			if home and p in b.platforms and b.wall_hp(p)>0:value=-80.
-			if keep_clear and b.land[p] in ["石桥","缺口"]:value+=45. if tier else 14.
+			if keep_clear and b.land[p] in [b.bridge_name(),"缺口"]:value+=45. if tier else 14.
 			if not home and not broken and u.k==6 and distance<=b.radius(u):value-=45.
 			if fire_at!=b.VOID and distance<=b.radius(u):
 				value-=90.
@@ -347,7 +347,7 @@ func siege_move(b,u,home,passenger,tier):
 		elif reserve:
 			value=b.dist(p,b.at(4,6))*10.+area[p]*.25
 		elif tier>0:
-			if b.land[p]=="石桥":value+=5.
+			if b.land[p]==b.bridge_name():value+=5.
 			if p in b.forts and b.wall_hp(p)==0:value-=4.
 			if tier==2 and b.column(p)>=b.WALL_X:
 				value+=orders.danger(b,u,p)*5.
@@ -487,7 +487,7 @@ func shelter(b,hero):
 		if p==hero.p:continue
 		if b.urban():
 			if hero.s!=b.army.attacker and b.column(p)<=b.WALL_X:continue
-			if b.land[p] in ["石桥","缺口"]:continue
+			if b.land[p] in [b.bridge_name(),"缺口"]:continue
 		var troop=b.units.get(b.occupant(p))
 		if troop and troop.id==point:continue
 		var fort=hero.s!=b.army.attacker and b.wall_hp(p)>0

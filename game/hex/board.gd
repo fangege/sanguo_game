@@ -14,6 +14,9 @@ var city=VOID
 var gate=VOID
 var platforms=[]
 var wall_max={}
+# City weapons strike one section at a time. The gate is the weak point.
+const GATE_PERCENT=65
+var city_rank=0
 var moat=false
 const WALL_X=8
 const BRIDGE_X=6
@@ -145,7 +148,11 @@ func urban():
 static func column(p):
 	return p.x+(p.y>>1)
 
+func bridge_name():
+	return "木吊桥" if city_rank==4 else "石拱桥"
+
 func build_city(level,hp):
+	city_rank=level
 	moat=level>=4
 	city=at(11,4)
 	city_cells=[city]
@@ -156,10 +163,10 @@ func build_city(level,hp):
 		# breach is reachable from the single bridge, even on mountain maps.
 		for x in range(5,13):
 			land[at(x,y)]="城内" if x>WALL_X else "平原"
-		if moat:land[at(BRIDGE_X,y)]="石桥" if y==4 else "护城河"
+		if moat:land[at(BRIDGE_X,y)]=bridge_name() if y==4 else "护城河"
 		var p=at(WALL_X,y)
 		land[p]="城门" if p==gate else "城台" if p in platforms else "城墙"
-		wall_max[p]=maxi(1,roundi(hp*(.8 if p==gate else 1.)))
+		wall_max[p]=maxi(1,roundi(hp*GATE_PERCENT*.01)) if p==gate else maxi(1,hp)
 		forts[p]=wall_max[p] if hp>0 else 0
 		if hp<=0:land[p]="缺口"
 	for x in [3,4]:land[at(x,4)]="平原"

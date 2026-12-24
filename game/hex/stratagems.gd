@@ -102,7 +102,7 @@ func target(b,u,p):
 
 func near_water(b,p):
 	for d in [Vector2i.ZERO]+b.DIR:
-		if b.land.get(p+d,"") in ["浅河","桥梁","石桥","护城河"]:return true
+		if b.land.get(p+d,"") in ["浅河","桥梁","木吊桥","石拱桥","护城河"]:return true
 	return false
 
 func forecast(b,u,p,blocked=false):

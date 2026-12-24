@@ -16,7 +16,7 @@ void fragment(){
  float edge=abs(x)/radius;
  float sand=smoothstep(.25,1.04,edge+.16*(a.x-.5));
  vec3 blue=mix(vec3(.11,.338,.41),vec3(.306,.484,.435),sand);
- if(moat){blue=mix(vec3(.022,.108,.146),vec3(.07,.296,.313),sand);}
+ if(moat){blue=mix(vec3(.065,.244,.262),vec3(.153,.40,.37),sand);}
  float foam=smoothstep(.85,1.08,edge+.1*b.x)*smoothstep(.35,.76,a.y);
  float line=sin((z-flow*.69)*13.+a.x*13.+b.y*3.5+x*.74);
  float ripple=smoothstep(.81,1.,line)*smoothstep(.46,.67,b.y*.68+a.y*.32);

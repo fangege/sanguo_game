@@ -46,7 +46,8 @@ func level(x,z):
 func place(p):
 	var q=flat(p)
 	if urban:
-		if layout.get(p)=="石桥":return Vector3(q.x,.8,q.y)
+		if layout.get(p)=="木吊桥":return Vector3(q.x,.61,q.y)
+		if layout.get(p)=="石拱桥":return Vector3(q.x,1.37,q.y)
 		if layout.get(p)=="护城河":return Vector3(q.x,.19,q.y)
 		if q.x>=14.:return Vector3(q.x,.22,q.y)
 	return Vector3(q.x,.22 if waterway and absf(q.x-bank(q.y))<1. and p.y in [1,4,7] else maxf(-.27,level(q.x,q.y)),q.y)
@@ -163,7 +164,7 @@ func build(parent,b):
 			"桥梁":add_mesh(style.crossing(span,p.y),Vector3(v.x,0,v.y))
 	ground()
 	style.decorate(self,b.spec.get("ground",0))
-	if urban:preload("res://game/hex/rampart.gd").new().courtyard(self,b)
+	if urban:preload("res://game/hex/precinct.gd").new().build(self,b)
 
 func fort(city):
 	if city:return Town.new().make("city",4,0,true)

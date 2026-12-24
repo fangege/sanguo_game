@@ -33,7 +33,7 @@ func priority(b,v,tier):
 		if v.id==reserve(b,tier):return 1
 		# Move the head of the column first so later units can follow.
 		if v.k in LINE:return 20+b.column(v.p)*4+[1,4,3,0,0,2][v.k]
-		if b.land[v.p] in ["石桥","缺口"]:return 80
+		if b.land[v.p] in [b.bridge_name(),"缺口"]:return 80
 	elif v.k in LINE:
 		return 30+[1,5,4,0,2,3][v.k]
 	return rank
@@ -50,7 +50,7 @@ func rotate(b):
 	# Both units pay MP. A moved unit cannot trigger a second rotation.
 	for front in b.units.values():
 		if not b.active(front) or front.k not in LINE or front.moved:continue
-		if b.land[front.p] not in ["缺口","石桥"] and b.dist(front.p,b.city)>2:continue
+		if b.land[front.p] not in ["缺口",b.bridge_name()] and b.dist(front.p,b.city)>2:continue
 		if b.army.count[front.id]*2>b.army.initial[front.id]:continue
 		var best=null
 		var power=0.
@@ -133,7 +133,7 @@ func attack_score(b,u,p,kind,tier):
 			if target.k in LINE:
 				value+=90.
 				if b.dist(p,b.city)<=b.MOVE[target.k] and b.column(p)>=b.WALL_X:value+=500.
-				if tier==2 and b.land[p] in ["石桥","缺口"]:value+=260.
+				if tier==2 and b.land[p] in [b.bridge_name(),"缺口"]:value+=260.
 			if tier==2 and target.k==6 and not b.breached():value+=420.
 		elif p==b.city:value+=1200.
 		elif b.land[p]=="缺口":value+=380.

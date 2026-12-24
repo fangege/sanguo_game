@@ -295,7 +295,7 @@ func tokens(h,selected):
 		var alive=not u.done or u.s!=board.phase
 
 		var town=board.wall_hp(u.p,walls if delayed else null)>0 and (not playing or action in board.arts.RANGE)
-		if town and board.urban() and u.k<7:c.y-=17.
+		if town and board.urban() and u.k<7:c.y-=stage.deck(u.p).y*5.
 		var stacked=u.k==7 and (town or board.occupant(u.p)!=-1)
 		if playing and action=="斩将" and charge_step()>.12:continue
 		if playing and action=="行军":

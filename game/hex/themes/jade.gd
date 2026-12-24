@@ -443,7 +443,7 @@ func panel(h,ui,state):
 				label=name+(" · 本场已用" if name in state.unit.used else " · 每场一次")
 				hint=b.arts.detail(b,state.unit,name)
 	if b.urban() and not hint and not b.note:
-		hint="只可由石桥过河 · 逐段破墙" if b.moat else "城台可驻弓兵或投石车"
+		hint="由"+b.bridge_name()+"过河 · 城门较弱" if b.moat else "城台可驻弓兵或投石车"
 	if not hint:hint=b.note if b.note else "蓝罩加攻防 · 金环额外加攻"
 
 	if inspect_ai:

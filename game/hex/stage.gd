@@ -27,12 +27,12 @@ const MID=Vector2(570,413)
 func aim():
 	var v=(shift-MID)
 	var target=Vector3(v.x*.1,0.,v.y*.1/Country.PITCH)
-	var pitch=.555 if cinematic else Country.PITCH
+	var pitch=(.51 if b and b.urban() else .555) if cinematic else Country.PITCH
 	if cinematic:
 		cam.set_perspective(rad_to_deg(2.*atan(region.size.y*.05/(zoom*122.))),.3,320.)
 	else:cam.set_orthogonal(region.size.y*.1/zoom,.3,320.)
 	var direction=Vector3(0,pitch,sqrt(1.-pitch*pitch))
-	if cinematic and b and b.urban():direction=direction.rotated(Vector3.UP,-.48)
+	if cinematic and b and b.urban():direction=direction.rotated(Vector3.UP,-.73)
 	cam.position=target+direction*(122. if cinematic else 150.)
 	terrain.lens=cam if cinematic else null
 	terrain.zoom=zoom
@@ -47,7 +47,7 @@ func overview():
 
 func close_up(p):
 	cinematic=true
-	zoom=1.84
+	zoom=1.67 if b.urban() else 1.84
 	shift=MID+Vector2(p.x*10.,p.z*Country.PITCH*10.)
 	pan(Vector2.ZERO)
 
@@ -203,7 +203,7 @@ func setup(board,pack=null,roster=null):
 		add_child(wash)
 	terrain.build(self,b)
 	var banners=[terrain.flag(0),terrain.flag(1)]
-	var rubble=terrain.debris()
+	var rubble=Rampart.new().wreckage(b.city_rank) if b.urban() and b.city_rank<=2 else terrain.debris()
 	var city=terrain.fort(true) if not b.urban() and b.city_cells.size()==1 else null
 	var keep=terrain.fort(false) if b.spec.siege and not b.urban() else null
 	for p in b.structure_tiles():
@@ -212,7 +212,8 @@ func setup(board,pack=null,roster=null):
 		var shell
 		if b.urban():shell=terrain.add_mesh(Rampart.new().section(b,p),v)
 		else:shell=terrain.add_mesh(city if capital else keep,v,.72 if capital else 1.,-.66)
-		var post=Vector3(2.6,3.6,-3.6) if b.urban() else Vector3(2.16,2.,-.8)
+		var post=Vector3(2.62,Rampart.height(b),-3.61) if b.urban() else Vector3(2.16,2.,-.8)
+		if b.urban() and p==b.gate:post=Vector3(.28,shell.mesh.get_aabb().end.y-.17,0.)
 		var pole=terrain.add_mesh(banners[1-b.army.attacker],v+post)
 		var breach=terrain.add_mesh(rubble,v)
 		forts[p]=[shell,pole,breach]
@@ -295,7 +296,7 @@ func update_units(scene):
 		var drop=smoothstep(scene.impact,.88,step) if fall else 0.
 		var standing=b.wall_hp(p,hp)>0
 		pieces[0].visible=standing or (fall and drop<.99)
-		pieces[0].position.y=terrain.place(b.wall_key(p)).y-7.*drop
+		pieces[0].position.y=terrain.place(b.wall_key(p)).y-(pieces[0].mesh.get_aabb().end.y+1.)*drop
 		pieces[1].visible=standing and (not b.urban() or p in b.platforms or p==b.gate)
 		pieces[2].visible=not standing
 	for id in bodies.size():
@@ -530,6 +531,11 @@ func impact_point(scene):
 	var dir=terrain.place(scene.before[scene.actor].p)-dst
 	dir.y=0.
 	var wall=b.wall_hp(scene.cell,scene.walls)>0
+	if wall and b.urban():
+		var h=Rampart.height(b)
+		if scene.cell==b.gate:return dst+Vector3(-3.55,h*.53,0)
+		if scene.cell not in b.platforms:dst.x+=2.075 if scene.cell.y%2==0 else -2.075
+		return dst+Vector3.UP*h+dir.normalized()*1.76
 	return dst+dir.normalized()*(2.5 if wall else 1.86 if scene.action in ["短兵","冲击","长枪","盾击"] else 0.)+Vector3.UP*(2. if wall else 1.38)
 
 func flight(scene,i):
@@ -558,5 +564,5 @@ func arc_point(scene,i,q):
 
 
 func deck(p):
-	if b.urban():return Vector3.UP*Rampart.DECK
+	if b.urban():return Vector3.UP*Rampart.height(b)
 	return Vector3(-1.35,1.96,2.81) if p==b.city else Vector3(0,1.42,.84)

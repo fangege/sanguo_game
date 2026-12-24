@@ -185,6 +185,7 @@ func paint(t,ground):
 		for i in 8:
 			var z=-48.+i*13.
 			var x=side*rng.randf_range(62.,69.)
+			if t.urban and side>0:x+=15.
 			if i in ([0,1,2,3,7] if side<0 else [0,4,5,6,7]):
 				put(t,hill,x,z,rng.randf_range(1.42,2.06))
 			grove(t,Vector2(x-side*2.,z),6.,21,2 if i==6 else 0)
@@ -192,8 +193,8 @@ func paint(t,ground):
 		for i in 8:
 			var x=-49.+i*14.
 			if absf(x)<7.:continue
-			grove(t,Vector2(x,side*51.),6.,15,2 if i==2 else 0)
-		if ground==0:
+			grove(t,Vector2(x,side*(58. if t.urban and x>10. else 51.)),6.,15,2 if i==2 else 0)
+		if ground==0 and (not t.urban or side<0):
 			t.add_mesh(hamlet,Vector3(side*63.,.3,-side*22.),2.2,.32*side)
 			grove(t,Vector2(side*62.,side*32.),5.,15,2)
 	if t.waterway:riverbank(t)

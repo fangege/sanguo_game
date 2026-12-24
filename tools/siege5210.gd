@@ -103,6 +103,11 @@ func assault(req):
 	check(b.forts[top]<before[top] and b.army.count[guard.id]==count,"separate garrison")
 	for p in before:
 		if p!=top:check(b.forts[p]==before[p],"no splash")
+	# A full gate is now cheaper than a single hit plus the detour to a tower.
+	check(b.brain.entry(b)==b.gate,"prefer weak gate over shallow damage")
+	b.begin()
+	b.army.count[gun.id]=50
+	check(b.attack(gun,top) and b.forts[top]>0,"second volley without a breach")
 	check(b.brain.entry(b)==top,"focus damaged segment")
 	gun.p=b.at(7,4)
 	check(b.target(gun,b.at(9,4))=="","blocked line of fire")
