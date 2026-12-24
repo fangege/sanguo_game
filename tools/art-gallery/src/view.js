@@ -38,7 +38,7 @@ export function viewer(el,cam){
  }
  let palette,model,frame,last=0,stage=0,disposed=false
  const loader=new GLTFLoader()
- let generation=0, targetY=4.05, fit=1
+ let generation=0, targetY=4.05, fit=1, previewDirection
  function draw(){if(disposed)return;renderer.render(scene,camera);cam.angle=Math.round(ctl.getAzimuthalAngle()*180/Math.PI);cam.zoom=Math.round(camera.zoom*100)}
  function redraw(){if(disposed)return;if(!frame)frame=requestAnimationFrame(t=>{frame=0;if(ctl.autoRotate){ctl.update(Math.min((t-last)/1000,.05));redraw()}last=t;draw()})}
  ctl.addEventListener('change',redraw)
@@ -51,7 +51,7 @@ export function viewer(el,cam){
  }
  const observer=new ResizeObserver(size);observer.observe(el)
  function look(i=0){
-  const p=[[.61,.48,1],[0,.001,1],[1,.001,0],[0,1,.001],[-.72,.52,-1]][i]
+  const p=[previewDirection||[.61,.48,1],[0,.001,1],[1,.001,0],[0,1,.001],[-.72,.52,-1]][i]
   ctl.target.set(0,stage===2?targetY*.5:targetY,0)
   camera.position.copy(ctl.target).add(new T.Vector3(...p).normalize().multiplyScalar(36))
   camera.zoom=fit*[1,.89,.46,.73][stage];camera.updateProjectionMatrix();ctl.update();draw()
@@ -82,7 +82,7 @@ export function viewer(el,cam){
   let count=0
   obj.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;[].concat(o.material||[]).forEach(m=>m.wireframe=!!cam.wire);count+=(o.geometry.index?.count||o.geometry.attributes.position.count)/3}})
   if(model){scene.remove(model);dispose(model)}
-  model=obj;palette=makePalette(model,redraw);scene.add(model);look()
+  previewDirection=it.previewDirection;model=obj;palette=makePalette(model,redraw,it.paletteLabels);scene.add(model);look()
   const thumb=document.createElement('canvas'),len=Math.min(canvas.width,canvas.height)
   thumb.width=336;thumb.height=288
   thumb.getContext('2d').drawImage(canvas,(canvas.width-len)/2,(canvas.height-len*.86)/2,len,len*.86,0,0,336,288)

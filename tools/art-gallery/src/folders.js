@@ -19,7 +19,7 @@ export function useCatalog({items,cur,offline,ready,busy,pick}){
  })
  const treeKey='sanguo.gallery.tree.v1'
  const groups=[...Object.entries(themeNames),['shared','跨主题共用'],['archive','旧馆藏']]
- const categoryOrder=['城市','人物','关隘','港口','环境','资源设施','船只','六角战场','城市建筑']
+ const categoryOrder=['城市','人物','兵种','关隘','港口','环境','资源设施','船只','六角战场','城市建筑']
  function category(m){
   const [top,sub]=m.folder.split('/')
   if(top==='地图环境')return ['资源设施','船只'].includes(sub)?sub:'环境'

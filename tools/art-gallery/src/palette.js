@@ -23,7 +23,7 @@ function textureColor(m){
  return m.color.clone()
 }
 // Each viewer owns a separately parsed scene. No shared mutable model, material or color attributes.
-export function makePalette(model,redraw){
+export function makePalette(model,redraw,labels){
  const groups=new Map(),vertices=[],materials=[],seenGeometry=new Set(),seenMaterial=new Set(),vertexKeys=new Set()
  model.traverse(o=>{if(!o.isMesh)return;const a=o.geometry.getAttribute('color');if(!a||seenGeometry.has(o.geometry))return;seenGeometry.add(o.geometry)
   for(let i=0;i<a.count;i++){vertexKeys.add([a.getX(i),a.getY(i),a.getZ(i)].map(x=>Math.round(x*255)).join(','));if(vertexKeys.size>128)break}
@@ -65,6 +65,11 @@ export function makePalette(model,redraw){
  let choices={}
  const rows=[...groups.values()].sort((a,b)=>{const av=a.id.startsWith('v:'),bv=b.id.startsWith('v:');return av!==bv?Number(av)-Number(bv):av?b.count-a.count||a.id.localeCompare(b.id):a.id.localeCompare(b.id)})
  let n=0;rows.forEach(x=>{if(x.id.startsWith('v:'))x.label='原色块 '+String(++n).padStart(2,'0')})
+ if(labels){
+  const rank=new Map(Object.keys(labels).map((hex,i)=>[hex,i]))
+  for(const row of rows)row.label=labels[row.original]||row.label
+  rows.sort((a,b)=>(rank.get(a.original)??Infinity)-(rank.get(b.original)??Infinity))
+ }
  function apply(next={}){
   choices=Object.fromEntries(Object.entries(next||{}).filter(([k,v])=>groups.has(k)&&valid(v)).map(([k,v])=>[k,v.toLowerCase()]))
   const targets=new Map(Object.entries(choices).map(([k,v])=>[k,new Color(v)]))
