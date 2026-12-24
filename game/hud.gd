@@ -772,7 +772,7 @@ func dispatch():
 	button(282,535,98,"全军","全军",pale,limit>0)
 	var projected=s.recruits.preview(s,c,g.draft,[],g.troops,null,mix)
 	text(180,580,"粮 %d   净金 %+d"%[food,projected],15,coral if projected<0 else muted)
-	text(180,603,"仅调将 · 不可进攻" if not g.troops else "装备 %d 金 · "%fee+("自选配兵" if manual else "自动配兵"),14,amber)
+	text(180,603,"仅武将 · 速度 %d · 不可进攻"%s.Terrain.OFFICER_PACE if not g.troops else "装备 %d 金 · "%fee+("自选配兵" if manual else "自动配兵"),14,amber)
 	explain(Rect2(178,575,205,54),"每千人装备费 · 民兵100 盾250 枪200 弓300 轻骑400 重骑600 投石800。投石占5%、10%、20%分别少等1、2、3轮")
 	if issue:center(1098,649,issue,16,gold)
 	else:button(1023,640,237,"确认调将" if not g.troops else "确认出征","确认出征",red)

@@ -117,6 +117,7 @@ func draw(h):
 			if plan.retired:tip=g.transfer.summary(plan)+" · 确认调配后生效"
 		h.text(186,596,"已配 %d / %d   "%[lib.total(mix),s.capacity(g.draft)]+(reason if reason else tip),16,h.coral if reason else h.gold)
 		if lib.total(mix):h.center(778,646,"行军速度 %d  ·  取队中最慢兵种"%lib.pace(mix),17,h.gold)
+		else:h.center(778,646,"仅武将  ·  基础速度 %d"%s.Terrain.OFFICER_PACE,17,h.gold)
 		h.button(189,638,135,"清空")
 		h.button(349,638,178,"一键推荐","推荐",h.jade)
 		h.button(1027,638,205,"应用","应用",h.jade,not reason)

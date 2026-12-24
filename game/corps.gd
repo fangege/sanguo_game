@@ -31,12 +31,9 @@ func limits_at(id,pop,town=null):
 	var wood=int(pop*SHARE[int(d.wood)]/1000)
 	var boost=Works.factor(town,"马厩",pop) if town!=null else 1.
 	return [ordinary,iron,ordinary,ordinary,roundi(horse*boost),roundi(mini(horse,iron)*boost),wood]
-const PACE=[60,60,60,60,100,90,40]
+const Terrain=preload("res://game/shared/terrain.gd")
 func pace(mix):
-	var slow=101
-	for i in 7:
-		if mix[i]>0:slow=mini(slow,PACE[i])
-	return slow if slow<=100 else 60
+	return int(Terrain.score(mix,0))
 
 func aptitude(s,n):
 	var generic={"统御":[100,60,65,50,45,25,15],"骁勇":[100,50,60,35,75,55,0],"筹谋":[100,40,55,75,25,10,40],"治政":[100,45,50,60,20,10,25]}

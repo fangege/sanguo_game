@@ -278,6 +278,7 @@ func legal(p):return p>=0 and p<cells.size() and p not in barriers and not front
 func terrain_at(p):return ground_types[p] if p>=0 and p<ground_types.size() else 0
 func terrain_name(p):return barriers.get(p,Terrain.NAMES[terrain_at(p)])
 func march_mix(a):
+	if a.get("men",-1)==0:return corps.ZERO
 	if a.has("mix"):return a.mix
 	var v=corps.ZERO.duplicate()
 	var k=corps.K.find(a.get("kind",""))
@@ -470,6 +471,7 @@ func arrive(a):
 	elif a.mode!="跟随":stop(a)
 func sailing(_a):return 8.8*Terrain.WATER/60.
 func march_score(a):
+	if a.get("men",-1)==0:return Terrain.OFFICER_PACE
 	if a.has("mix"):return corps.pace(corps.sync(a))
 	return 100 if a.kind in ["骑兵","轻骑兵"] else 90 if a.kind=="重骑兵" else 40 if a.kind in ["投石兵","炮兵"] else 60
 

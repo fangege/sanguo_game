@@ -5,6 +5,7 @@ const PACE=[60.,60.,60.,60.,100.,90.,40.]
 const FACTORS=[
  [1.,1.25,1.8,1.6],[1.,1.25,1.8,1.6],[1.,1.25,1.8,1.6],[1.,1.25,1.8,1.6],
  [1.,1.6,2.8,2.5],[1.,1.5,2.6,2.3],[1.,1.8,3.,3.2]]
+const OFFICER_PACE=120
 const WATER=180.
 const ROAD=.68
 static func classify(s,p):
@@ -27,7 +28,11 @@ static func score(mix,t):
  var v=INF
  for k in mini(mix.size(),7):
   if mix[k]>0:v=minf(v,PACE[k]/FACTORS[k][t])
- return v if v<INF else 60./FACTORS[0][t]
+ if v<INF:return v
+ # Seven empty slots represent an officer party. An unspecified route
+ # (no roster at all) still uses the ordinary terrain costs.
+ var base=OFFICER_PACE if mix.size()==PACE.size() else PACE[0]
+ return base/FACTORS[0][t]
 static func tactical(k,t):
  if t in ["平地","平原","桥梁","浅河","主城","碉堡"]:return 1
  if t=="山峰":return 999
