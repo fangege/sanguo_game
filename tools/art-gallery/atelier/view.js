@@ -49,7 +49,7 @@ async function setup(){
  }
  document.addEventListener('visibilitychange',()=>{prev=0})
  const scholar=window.heroId==='HERO-403',warrior=window.heroId==='HERO-402'
- const angles=[scholar?[.325,.068,1]:[1,.156,.68],[1,.04,0],[0,.09,1],[-.72,.22,-1],[.38,.035,1]]
+ const angles=[scholar?[-1,.148,.325]:[1,.156,.68],[1,.04,0],[0,.09,1],[-.72,.22,-1],[.38,.035,1]]
  let mode=window.heroId==='HERO-401'?4:0,frame,prev=0,color=0
  function draw(){
   if(frame)return
@@ -82,13 +82,14 @@ async function setup(){
   const w=stage.clientWidth,h=stage.clientHeight,a=w/h,dir=new V(...angles[i]).normalize()
   r.setSize(w,h)
   // Keep all hooves and the lance in frame across each clip, including the apex.
-  const rear=clip.value==='6',hit=clip.value==='5',stab=clip.value==='4'
-  const span=scholar?2.27:warrior?(rear?5:4.16):rear?4.55:hit?3.95:3.34
+  const pose=animations[Number(clip.value)].name
+  const rear=pose==='扬蹄',hit=pose==='受击',stab=pose==='突刺'
+  const span=scholar?(rear?4.05:3.12):warrior?(rear?5:4.16):rear?4.55:hit?3.95:3.34
   const ui=poster?0:document.querySelector('#playback').getBoundingClientRect().height+
    h-document.querySelector('#playback').getBoundingClientRect().bottom
   const usable=Math.max(.5,1-ui/h)
-  let height=Math.max((scholar?1.67:i===2?3.32:warrior?6.92:rear?5.76:6.39)/(.96*a),span/((poster ? .855:.88)*usable))
-  ctl.target.set(0,span/2-height*(1-usable)*.49,scholar?0:rear?0:stab ? .475:.345)
+  let height=Math.max((i===2?3.32:scholar?5.23:warrior?6.92:rear?5.76:6.39)/(.96*a),span/((poster ? .855:.88)*usable))
+  ctl.target.set(0,span/2-height*(1-usable)*.49,scholar?-.12:rear?0:stab ? .475:.345)
   document.body.classList.toggle('zoom',i===4)
   if(i===4)height=Math.max((poster ? .875 : .99)/usable,.705/a)
   const floor=50-100*ctl.target.y/height

@@ -17,7 +17,7 @@ for(const id of ['HERO-402','HERO-403']){
 }
 assert.equal(accesses,0)
 db.prepare("INSERT INTO devices VALUES('test',?,unixepoch()+60,1)").run(code)
-assert.match(await (await get('/')).text(),/gallery.js\?v=1.16.0/)
+assert.match(await (await get('/')).text(),/gallery.js\?v=1.16.1/)
 assert.equal((await get('/gallery.js')).status,200)
 for(const m of catalog){const res=await get('/models/'+m.id+'.glb');assert.equal(res.status,200);assert.deepEqual(Buffer.from(await res.arrayBuffer()),read('assets/'+(m.model||m.id)+'.glb'))}
 for(const m of catalog)for(const a of m.references||[]){if(a.id===m.id)continue;const res=await get('/models/'+a.id+'.glb');assert.equal(res.status,200);assert.deepEqual(Buffer.from(await res.arrayBuffer()),read('assets/'+m.id+'.glb'))}

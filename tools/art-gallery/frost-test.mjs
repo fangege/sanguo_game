@@ -6,12 +6,12 @@ import {finish} from './src/finish.js'
 import {makePalette} from './src/palette.js'
 globalThis.self=globalThis
 globalThis.createImageBitmap=async()=>({width:1254,height:1254,close(){}})
-for(const [model,hero,triangles] of [['HERO-401','霜锋',108494],['HERO-402','张飞',130222],['HERO-403','诸葛亮',144642]]){
-const mounted=model!=='HERO-403'
+for(const [model,hero,triangles] of [['HERO-401','霜锋',108494],['HERO-402','张飞',130222],['HERO-403','诸葛亮',162944]]){
+const lancer=model!=='HERO-403'
 const src=readFileSync('assets/'+model+'.glb')
 async function load(){
  const {scene,animations}=await new GLTFLoader().parseAsync(src.buffer.slice(src.byteOffset,src.byteOffset+src.length),'')
- assert.deepEqual(animations.map(x=>x.name),mounted?['待机','慢走','奔跑','冲锋','突刺','受击','扬蹄']:['待机','摇扇','号令','观星','颔首'])
+ assert.deepEqual(animations.map(x=>x.name),lancer?['待机','慢走','奔跑','冲锋','突刺','受击','扬蹄']:['待机','慢走','奔跑','摇扇','号令','观星','颔首','冲锋','受击','扬蹄'])
  scene.animations=animations
  scene.updateMatrixWorld()
  return scene
@@ -51,8 +51,7 @@ o.traverse(n=>{
  }
 })
 assert.equal(tris,triangles)
-assert.equal(bones.size,mounted?39:11)
-if(mounted){
+assert.equal(bones.size,lancer?39:35)
 assert.equal(feet.length,4)
 assert.deepEqual([...hoof.keys()].sort(),['Fore_L','Fore_R','Hind_L','Hind_R'])
 for(const [name,p] of hoof){
@@ -66,6 +65,7 @@ for(const [name,p] of hoof){
   }
  }
 }
+if(lancer){
 assert.equal(grip,shaft)
 assert(grip>0)
 }else{
@@ -95,7 +95,6 @@ for(const clip of o.animations){
   if(!i)first=pose
   if(i===120)assert(pose.every((x,k)=>Math.abs(x-first[k])<=1),clip.name)
   poses.add(pose.join(','))
-  if(!mounted)continue
   const boxes=feet.map(n=>new Box3().setFromObject(n,true))
   const pts=boxes.map(b=>b.getCenter(new Vector3()))
   for(let k=0;k<4;k++){
@@ -113,9 +112,9 @@ for(const clip of o.animations){
  if(clip.name==='扬蹄')assert(contacts.has(2))
  console.log(clip.name,poses.size,'poses, hoof contacts',Array.from(contacts))
 }
-if(mounted)assert(near>.30)
+assert(near>.30)
 console.log(model,samples,'samples')
-if(mounted)console.log(samples,'samples',near,'min spacing',under,'min shoe height')
+console.log(samples,'samples',near,'min spacing',under,'min shoe height')
 actor.stopAllAction()
 o.updateMatrixWorld(true)
 function palette(scene){
@@ -123,6 +122,12 @@ function palette(scene){
  return makePalette(scene,()=>{})
 }
 const a=palette(o),b=palette(await load())
+if(model==='HERO-403'){
+ const legacy=['云边 · 墨青','织金 · 缠枝','纶巾 · 深黛','外袍 · 月白绢','衣带 · 孔雀青','里衣 · 素纱','肤色','鎏金 · 卷云纹','石榴石 · 青玉','丝线 · 松石','缰绳与皮带','鹤羽 · 灰','羽轴','鹤羽 · 雪','面部阴影','须发 · 乌墨','须发 · 亮丝','纶巾 · 暗纹','唇色']
+ legacy.forEach((label,i)=>assert.equal(a.rows.find(r=>r.id==='mat-'+i)?.label,label))
+ assert(a.rows.some(r=>r.label==='战马 · 青骢'))
+ assert(a.rows.some(r=>r.label==='鞍毯 · 黛青'))
+}
 if(model==='HERO-401'){
 assert.equal(a.rows.length,23)
 for(const [id,label] of [['mat-18','肤色'],['mat-19','面部阴影'],['mat-20','唇色'],['mat-21','盔缨 · 霜白']]){
@@ -130,7 +135,7 @@ for(const [id,label] of [['mat-18','肤色'],['mat-19','面部阴影'],['mat-20'
 }
 }
 for(const slot of ['肤色','唇色'])assert(a.rows.some(r=>r.label===slot))
-const {id,original}=a.rows.find(x=>x.label.startsWith(mounted?'披风':'衣带'))
+const {id,original}=a.rows.find(x=>x.label.startsWith(lancer?'披风':'衣带'))
 assert.equal(a.apply({[id]:'#892a30'})[id],'#892a30')
 assert.deepEqual(b.get(),{})
 a.apply({})
