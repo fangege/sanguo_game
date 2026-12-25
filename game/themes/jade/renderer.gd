@@ -55,6 +55,8 @@ func rock():
 	mat.set_shader_parameter("atlas",preload("res://art/hero_atlas.webp"))
 	return mat
 
+const South=preload("res://game/themes/jade/south.gd")
+var south=South.new()
 var placements={}
 func forests(w,key,group,far_zone):
 	if w.muster.is_empty():
@@ -80,6 +82,8 @@ func forests(w,key,group,far_zone):
 	var slot=Vector3i(key.x,key.y,int(reduced))
 	if placements.has(slot):buckets=placements[slot]
 	else:
+		var valley=(key.y+1)*w.CHUNK>360 and south.ready(w)
+		if valley:south.peaks(w,key,buckets,reduced)
 		for entry in sites.get(key,[]):
 			var kind=entry[1]
 			if kind>=13:continue
@@ -89,6 +93,7 @@ func forests(w,key,group,far_zone):
 			var pos=w.at(point)
 			if pos.y<.04 or w.staging_area(point) or w.sim.terrain_at(w.sim.nearest(point))==3:continue
 			if kind>=10 and pos.y<.4:continue
+			if valley and south.replace_site(w,buckets,entry,pos,reduced):continue
 			if not buckets.has(kind):buckets[kind]=[]
 			var f=entry[2]
 			var size=Vector3.ONE*f
@@ -104,7 +109,7 @@ func forests(w,key,group,far_zone):
 	for kind in buckets:
 		var id=kind+int(reduced)*32
 		if not models.has(id):
-			models[id]=Craft.new().make_piece(kind,reduced)
+			models[id]=south.mesh(kind,reduced) if kind>=South.FIRST else Craft.new().make_piece(kind,reduced)
 			if kind==6:
 				var ridges=ShaderMaterial.new()
 				ridges.shader=preload("res://game/themes/jade/ridge.gdshader")
@@ -118,7 +123,11 @@ func forests(w,key,group,far_zone):
 		var stand=MultiMeshInstance3D.new()
 		stand.name="Jade_"+str(kind)
 		stand.multimesh=mm
+		if kind>=South.FIRST:
+			stand.name="Qingxi_"+str(kind-South.FIRST)
+			stand.material_override=south.paint
 		if DisplayServer.get_name()=="headless":stand.set_meta("placements",buckets[kind])
-		if reduced or kind in [7,8,9]:stand.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		if kind in [7,8,9]:stand.visibility_range_end=121.
+		var undergrowth=kind in [7,8,9,South.FIRST+8,South.FIRST+9]
+		if reduced or undergrowth:stand.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if undergrowth:stand.visibility_range_end=121.
 		group.add_child(stand)

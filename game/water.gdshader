@@ -24,10 +24,13 @@ void fragment(){
  vec3 deep=vec3(.022,.137,.172);
  vec3 pale=vec3(.105,.375,.327);
  if(jade){
+  float south=smoothstep(360.,405.,UV.y*792.-13.5);
   float ribbons=sin(59.*bed+wave*5.2-TIME*1.84);
   deep=mix(vec3(.016,.054,.143),vec3(.026,.174,.256),a.y);
   pale=vec3(.084,.445,.425);
-  shallows=smoothstep(.225,.52,bed);
+  deep=mix(deep,vec3(.019,.183,.291)*(.88+.32*a.y),south);
+  pale=mix(pale,vec3(.20,.465,.424),south);
+  shallows=mix(smoothstep(.225,.52,bed),smoothstep(.04,.54,bed),south);
   foam=smoothstep(.37,.5,bed)*smoothstep(.44,.99,ribbons)*(.37+.6*a.x);
   glint=smoothstep(.67,.79,wave)*(.32+.68*b.x);
   EMISSION=vec3(.34,.45,.43)*foam+vec3(.46,.51,.5)*glint;

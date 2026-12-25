@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled, specular_disabled;
 uniform sampler2D detail : repeat_enable,filter_linear_mipmap;
+uniform bool campaign=false;
 varying vec3 site;
 varying float fringe;
 varying float part;
@@ -36,7 +37,14 @@ void fragment(){
   c*=.72+.29*grain.b+.23*grain.r;
   EMISSION=c*.115;
  }
- float haze=smoothstep(62.,87.,max(abs(site.x),-site.z*1.12));
+ float haze=campaign ? .35*smoothstep(108.,242.,-VERTEX.z) : smoothstep(62.,87.,max(abs(site.x),-site.z*1.12));
+ if(campaign){
+  if(part>.4 && part<.95){
+   float glow=smoothstep(.22,.83,grain.g);
+   c*=mix(vec3(.41,.61,.72),vec3(.69,.85,.82),glow);
+   EMISSION=c*.049;
+  }else if(part<.12)c*=vec3(.86,.91,.94);
+ }
  ALBEDO=mix(c,vec3(.51,.77,.81),haze*.51);
  EMISSION+=vec3(.11,.21,.23)*haze;
  ROUGHNESS=.96;

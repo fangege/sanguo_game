@@ -1,12 +1,10 @@
 extends "res://game/hex/themes/jade.gd"
 # Southern highland variant. All terrain names and crossings come from Board.
-const KIT="res://game/hex/qingxi.bin"
-const LEAVES=preload("res://game/hex/themes/qingxi_grove.gdshader")
+const Kit=preload("res://game/themes/qingxi_kit.gd")
 const BAMBOO=6
 const ROCK=7
 const BLOOM=8
 const GRASS=9
-static var models=[]
 var rng=RandomNumberGenerator.new()
 var batches={}
 var t
@@ -22,38 +20,7 @@ func _init():
 	move_fill=Color("076e9b60")
 	move_line=Color("bcfff7")
 
-func available():
-	if not models.is_empty():return true
-	if not FileAccess.file_exists(KIT):return false
-	var f=FileAccess.open(KIT,FileAccess.READ)
-	if not f or f.get_buffer(4).get_string_from_ascii()!="QX01" or f.get_32()!=10:return false
-	var parsed=[]
-	for i in 10:
-		var nv=f.get_32()
-		var ni=f.get_32()
-		if nv<3 or ni<3 or ni%3 or f.get_position()+48*nv+4*ni>f.get_length():return false
-		var data=f.get_buffer(48*nv).to_float32_array()
-		var a=[]
-		a.resize(Mesh.ARRAY_MAX)
-		var pos=PackedVector3Array()
-		var normals=PackedVector3Array()
-		var colors=PackedColorArray()
-		var uv=PackedVector2Array()
-		for j in range(0,data.size(),12):
-			pos.append(Vector3(data[j],data[j+1],data[j+2]))
-			normals.append(Vector3(data[j+3],data[j+4],data[j+5]))
-			colors.append(Color(data[j+6],data[j+7],data[j+8],data[j+9]))
-			uv.append(Vector2(data[j+10],data[j+11]))
-		a[0]=pos
-		a[1]=normals
-		a[Mesh.ARRAY_COLOR]=colors
-		a[Mesh.ARRAY_TEX_UV]=uv
-		a[Mesh.ARRAY_INDEX]=f.get_buffer(4*ni).to_int32_array()
-		var mesh=ArrayMesh.new()
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,a)
-		parsed.append(mesh)
-	models=parsed
-	return true
+func available():return Kit.available()
 
 func put(id,p,size,y_scale=1.,base_height=null):
 	var y=t.level(p.x,p.y) if base_height==null else base_height
@@ -64,12 +31,12 @@ func put(id,p,size,y_scale=1.,base_height=null):
 
 func flush():
 	var paint=ShaderMaterial.new()
-	paint.shader=LEAVES
+	paint.shader=Kit.LEAVES
 	paint.set_shader_parameter("detail",t.noise)
 	for id in batches:
 		var mm=MultiMesh.new()
 		mm.transform_format=MultiMesh.TRANSFORM_3D
-		mm.mesh=models[id]
+		mm.mesh=Kit.models[id]
 		mm.instance_count=batches[id].size()
 		for i in mm.instance_count:mm.set_instance_transform(i,batches[id][i])
 		var node=MultiMeshInstance3D.new()
