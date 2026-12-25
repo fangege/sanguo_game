@@ -10948,5 +10948,257 @@
       "#948975": "山石",
       "#f8c64e": "野花"
     }
+  },
+  {
+    "id": "ENV-049",
+    "name": "翠屏矮丘 · 喀斯特山峰",
+    "folder": "地图环境/山地/中精度",
+    "version": 1,
+    "desc": "低矮宽阔的岩丘，林冠低伏并向山脚散开。 原创中精度静态样板；不改变现有游戏模型。",
+    "check": "旋转、俯视检查完整三维山形、岩壁断层、崖缝植被与平整山脚；可并列对比另五款山峰及独立配色。",
+    "references": [],
+    "themes": [
+      "classic",
+      "hero",
+      "scroll"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "资源馆候选 · 未在游戏使用",
+        "source": "ENV-049.glb"
+      },
+      {
+        "theme": "hero",
+        "context": "资源馆候选 · 未在游戏使用",
+        "source": "ENV-049.glb"
+      },
+      {
+        "theme": "scroll",
+        "context": "资源馆候选 · 未在游戏使用",
+        "source": "ENV-049.glb"
+      }
+    ],
+    "previewDirection": [
+      0.12,
+      0.1,
+      1
+    ],
+    "paletteLabels": {
+      "#737b80": "石灰岩壁",
+      "#328c27": "峰顶阔叶林",
+      "#3a8528": "崖缝灌木",
+      "#426d32": "山脚灌丛"
+    }
+  },
+  {
+    "id": "ENV-050",
+    "name": "叠翠宽峰 · 喀斯特山峰",
+    "folder": "地图环境/山地/中精度",
+    "version": 1,
+    "desc": "宽峰肩部逐渐下降，灰色风化岩柱与多层绿荫相间。 原创中精度静态样板；不改变现有游戏模型。",
+    "check": "旋转、俯视检查完整三维山形、岩壁断层、崖缝植被与平整山脚；可并列对比另五款山峰及独立配色。",
+    "references": [],
+    "themes": [
+      "classic",
+      "hero",
+      "scroll"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "资源馆候选 · 未在游戏使用",
+        "source": "ENV-050.glb"
+      },
+      {
+        "theme": "hero",
+        "context": "资源馆候选 · 未在游戏使用",
+        "source": "ENV-050.glb"
+      },
+      {
+        "theme": "scroll",
+        "context": "资源馆候选 · 未在游戏使用",
+        "source": "ENV-050.glb"
+      }
+    ],
+    "previewDirection": [
+      0.12,
+      0.1,
+      1
+    ],
+    "paletteLabels": {
+      "#737b80": "石灰岩壁",
+      "#328c27": "峰顶阔叶林",
+      "#3a8528": "崖缝灌木",
+      "#426d32": "山脚灌丛"
+    }
+  },
+  {
+    "id": "ENV-051",
+    "name": "云壁立峰 · 喀斯特山峰",
+    "folder": "地图环境/山地/中精度",
+    "version": 1,
+    "desc": "高耸直立的石灰岩柱，纵向裂谷与深色凹壁，森林集中峰顶。 原创中精度静态样板；不改变现有游戏模型。",
+    "check": "旋转、俯视检查完整三维山形、岩壁断层、崖缝植被与平整山脚；可并列对比另五款山峰及独立配色。",
+    "references": [],
+    "themes": [
+      "classic",
+      "hero",
+      "scroll"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "资源馆候选 · 未在游戏使用",
+        "source": "ENV-051.glb"
+      },
+      {
+        "theme": "hero",
+        "context": "资源馆候选 · 未在游戏使用",
+        "source": "ENV-051.glb"
+      },
+      {
+        "theme": "scroll",
+        "context": "资源馆候选 · 未在游戏使用",
+        "source": "ENV-051.glb"
+      }
+    ],
+    "previewDirection": [
+      0.12,
+      0.1,
+      1
+    ],
+    "paletteLabels": {
+      "#737b80": "石灰岩壁",
+      "#328c27": "峰顶阔叶林",
+      "#3a8528": "崖缝灌木",
+      "#426d32": "山脚灌丛"
+    }
+  },
+  {
+    "id": "ENV-052",
+    "name": "碧岩圆峰 · 喀斯特山峰",
+    "folder": "地图环境/山地/中精度",
+    "version": 1,
+    "desc": "圆阔山顶与陡直岩面，零散崖缝灌木与山脚林带。 原创中精度静态样板；不改变现有游戏模型。",
+    "check": "旋转、俯视检查完整三维山形、岩壁断层、崖缝植被与平整山脚；可并列对比另五款山峰及独立配色。",
+    "references": [],
+    "themes": [
+      "classic",
+      "hero",
+      "scroll"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "资源馆候选 · 未在游戏使用",
+        "source": "ENV-052.glb"
+      },
+      {
+        "theme": "hero",
+        "context": "资源馆候选 · 未在游戏使用",
+        "source": "ENV-052.glb"
+      },
+      {
+        "theme": "scroll",
+        "context": "资源馆候选 · 未在游戏使用",
+        "source": "ENV-052.glb"
+      }
+    ],
+    "previewDirection": [
+      0.12,
+      0.1,
+      1
+    ],
+    "paletteLabels": {
+      "#737b80": "石灰岩壁",
+      "#328c27": "峰顶阔叶林",
+      "#3a8528": "崖缝灌木",
+      "#426d32": "山脚灌丛"
+    }
+  },
+  {
+    "id": "ENV-053",
+    "name": "青锋尖峰 · 喀斯特山峰",
+    "folder": "地图环境/山地/中精度",
+    "version": 1,
+    "desc": "收束峭拔的尖峰，狭长断面与不规则林冠。 原创中精度静态样板；不改变现有游戏模型。",
+    "check": "旋转、俯视检查完整三维山形、岩壁断层、崖缝植被与平整山脚；可并列对比另五款山峰及独立配色。",
+    "references": [],
+    "themes": [
+      "classic",
+      "hero",
+      "scroll"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "资源馆候选 · 未在游戏使用",
+        "source": "ENV-053.glb"
+      },
+      {
+        "theme": "hero",
+        "context": "资源馆候选 · 未在游戏使用",
+        "source": "ENV-053.glb"
+      },
+      {
+        "theme": "scroll",
+        "context": "资源馆候选 · 未在游戏使用",
+        "source": "ENV-053.glb"
+      }
+    ],
+    "previewDirection": [
+      0.12,
+      0.1,
+      1
+    ],
+    "paletteLabels": {
+      "#737b80": "石灰岩壁",
+      "#328c27": "峰顶阔叶林",
+      "#3a8528": "崖缝灌木",
+      "#426d32": "山脚灌丛"
+    }
+  },
+  {
+    "id": "ENV-054",
+    "name": "斜翠屏峰 · 喀斯特山峰",
+    "folder": "地图环境/山地/中精度",
+    "version": 1,
+    "desc": "峰顶向一侧偏移，肩部林带随山势渐低，正面裸岩保留。 原创中精度静态样板；不改变现有游戏模型。",
+    "check": "旋转、俯视检查完整三维山形、岩壁断层、崖缝植被与平整山脚；可并列对比另五款山峰及独立配色。",
+    "references": [],
+    "themes": [
+      "classic",
+      "hero",
+      "scroll"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "资源馆候选 · 未在游戏使用",
+        "source": "ENV-054.glb"
+      },
+      {
+        "theme": "hero",
+        "context": "资源馆候选 · 未在游戏使用",
+        "source": "ENV-054.glb"
+      },
+      {
+        "theme": "scroll",
+        "context": "资源馆候选 · 未在游戏使用",
+        "source": "ENV-054.glb"
+      }
+    ],
+    "previewDirection": [
+      0.12,
+      0.1,
+      1
+    ],
+    "paletteLabels": {
+      "#737b80": "石灰岩壁",
+      "#328c27": "峰顶阔叶林",
+      "#3a8528": "崖缝灌木",
+      "#426d32": "山脚灌丛"
+    }
   }
 ]

@@ -12,12 +12,12 @@ const catalog=JSON.parse(read('catalog.json','utf8'))
 const login=await get('/')
 assert.equal(login.status,200);const code=(await login.text()).match(/<code>([0-9a-f]+)<\/code>/)[1];cookie=login.headers.get('set-cookie').split(';')[0]
 for(const path of ['/gallery.js','/models/HERO-025.glb','/_private/HERO-025.glb.gz','/_gallery/history-v2'])assert.equal((await get(path)).status,401)
-for(const id of ['ENV-045','ENV-046','ENV-047','ENV-048','HERO-402','HERO-403','HERO-059','HERO-515','HERO-001']){
+for(const id of ['ENV-045','ENV-046','ENV-047','ENV-048','ENV-049','ENV-050','ENV-051','ENV-052','ENV-053','ENV-054','HERO-402','HERO-403','HERO-059','HERO-515','HERO-001']){
  for(const path of ['/models/'+id+'.glb','/_private/'+id+'.glb.gz'])assert.equal((await get(path)).status,401)
 }
 assert.equal(accesses,0)
 db.prepare("INSERT INTO devices VALUES('test',?,unixepoch()+900,1)").run(code)
-assert.match(await (await get('/')).text(),/gallery.js\?v=1.18.1/)
+assert.match(await (await get('/')).text(),/gallery.js\?v=1.19.0/)
 assert.equal((await get('/gallery.js')).status,200)
 for(const m of catalog){const res=await get('/models/'+m.id+'.glb');assert.equal(res.status,200);assert.deepEqual(Buffer.from(await res.arrayBuffer()),read('assets/'+(m.model||m.id)+'.glb'))}
 for(const m of catalog)for(const a of m.references||[]){if(a.id===m.id)continue;const res=await get('/models/'+a.id+'.glb');assert.equal(res.status,200);assert.deepEqual(Buffer.from(await res.arrayBuffer()),read('assets/'+m.id+'.glb'))}
@@ -32,4 +32,4 @@ assert.equal((await get('/models/HERO-025.glb','https://wrong.example')).status,
 assert.equal((await get('/models/NOT-001.glb')).status,404)
 db.exec('UPDATE devices SET active=0')
 assert.equal((await get('/models/HERO-025.glb')).status,401)
-console.log('PASS 227 private model routes byte equality, rejection of unauthenticated/direct asset requests, domain and revoked device checks')
+console.log('PASS 233 private model routes byte equality, rejection of unauthenticated/direct asset requests, domain and revoked device checks')

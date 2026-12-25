@@ -207,6 +207,9 @@ export function finish(model,id,bounds){
   if(!o.isMesh)return
   index++
   const geo=o.geometry,m=o.material
+  // These karst meshes use neutral albedo detail with four vertex-dye channels.
+  // Avoid a second material swatch for the shared alpha/limestone atlas.
+  if(/^ENV-0(?:49|5[0-4])$/.test(id)&&geo.attributes._dye&&m.map)m.userData.vertexDyeDetail=true
   if(!m.isMeshStandardMaterial)throw Error(id+' incompatible material '+m.type)
   if(!seen.has(geo)){
    const part=/^Part(\d+)$/.exec(o.name)
