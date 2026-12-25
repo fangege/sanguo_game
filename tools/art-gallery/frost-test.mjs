@@ -6,10 +6,12 @@ import {finish} from './src/finish.js'
 import {makePalette} from './src/palette.js'
 globalThis.self=globalThis
 globalThis.createImageBitmap=async()=>({width:1254,height:1254,close(){}})
-const src=readFileSync('assets/HERO-401.glb')
+for(const [model,hero,triangles] of [['HERO-401','霜锋',108494],['HERO-402','张飞',130222],['HERO-403','诸葛亮',144642]]){
+const mounted=model!=='HERO-403'
+const src=readFileSync('assets/'+model+'.glb')
 async function load(){
  const {scene,animations}=await new GLTFLoader().parseAsync(src.buffer.slice(src.byteOffset,src.byteOffset+src.length),'')
- assert.deepEqual(animations.map(x=>x.name),['待机','慢走','奔跑','冲锋','突刺','受击','扬蹄'])
+ assert.deepEqual(animations.map(x=>x.name),mounted?['待机','慢走','奔跑','冲锋','突刺','受击','扬蹄']:['待机','摇扇','号令','观星','颔首'])
  scene.animations=animations
  scene.updateMatrixWorld()
  return scene
@@ -20,7 +22,7 @@ assert(surface)
 const atlas=surface.geometry.attributes.uv
 assert.equal(atlas.count,surface.geometry.attributes.position.count)
 assert(atlas.array.every(x=>x>=0&&x<=1))
-assert.equal(surface.material.name,'面部 · 霜锋')
+assert.equal(surface.material.name,'面部 · '+hero)
 const hoof=new Map(),feet=[],bones=new Set()
 const actor=new AnimationMixer(o)
 let grip,shaft
@@ -37,8 +39,8 @@ o.traverse(n=>{
   assert(j.getX(i)<n.skeleton.bones.length && j.getY(i)<n.skeleton.bones.length)
  }
  if(n.parent.name==='Lance_hand')grip=j.getX(0)
- if(n.parent.name==='White_dragon_lance')shaft=j.getX(0)
- if(n.material.name==='发蓝钢甲'&&/^(Fore|Hind)_/.test(n.parent.name))feet.push(n)
+ if(['White_dragon_lance','Snake_spear'].includes(n.parent.name))shaft=j.getX(0)
+ if(['发蓝钢甲','黑铁'].includes(n.material.name)&&/^(Fore|Hind)_/.test(n.parent.name))feet.push(n)
  assert(g.attributes.position.array.every(Number.isFinite))
  assert(g.attributes.normal.array.every(Number.isFinite))
  assert(g.index.array.every(i=>i<g.attributes.position.count))
@@ -48,6 +50,10 @@ o.traverse(n=>{
   hoof.set(n.parent.name,new Box3().setFromObject(n).getCenter(new Vector3()))
  }
 })
+assert.equal(tris,triangles)
+assert.equal(bones.size,mounted?39:11)
+if(mounted){
+assert.equal(feet.length,4)
 assert.deepEqual([...hoof.keys()].sort(),['Fore_L','Fore_R','Hind_L','Hind_R'])
 for(const [name,p] of hoof){
  assert.equal(p.x>0,name.endsWith('L'))
@@ -60,10 +66,20 @@ for(const [name,p] of hoof){
   }
  }
 }
-assert.equal(tris,108494)
-assert.equal(bones.size,39)
 assert.equal(grip,shaft)
 assert(grip>0)
+}else{
+ const fan=o.getObjectByName('fan')
+ assert(fan.children.some(n=>n.material?.name==='肤色'))
+ assert(fan.children.some(n=>n.material?.name==='鹤羽 · 雪'))
+ for(const n of fan.children){
+  const a=n.geometry.attributes
+  for(let i=0;i<a.skinWeight.count;i++){
+   assert.equal(a.skinWeight.getX(i),1)
+   assert.equal(n.skeleton.bones[a.skinIndex.getX(i)].name,'J_fan')
+  }
+ }
+}
 let samples=0,near=Infinity,under=0
 for(const clip of o.animations){
  actor.stopAllAction()
@@ -79,6 +95,7 @@ for(const clip of o.animations){
   if(!i)first=pose
   if(i===120)assert(pose.every((x,k)=>Math.abs(x-first[k])<=1),clip.name)
   poses.add(pose.join(','))
+  if(!mounted)continue
   const boxes=feet.map(n=>new Box3().setFromObject(n,true))
   const pts=boxes.map(b=>b.getCenter(new Vector3()))
   for(let k=0;k<4;k++){
@@ -96,23 +113,28 @@ for(const clip of o.animations){
  if(clip.name==='扬蹄')assert(contacts.has(2))
  console.log(clip.name,poses.size,'poses, hoof contacts',Array.from(contacts))
 }
-assert(near>.30)
-console.log(samples,'samples',near,'min spacing',under,'min shoe height')
+if(mounted)assert(near>.30)
+console.log(model,samples,'samples')
+if(mounted)console.log(samples,'samples',near,'min spacing',under,'min shoe height')
 actor.stopAllAction()
 o.updateMatrixWorld(true)
 function palette(scene){
- finish(scene,'HERO-401',new Box3().setFromObject(scene))
+ finish(scene,model,new Box3().setFromObject(scene))
  return makePalette(scene,()=>{})
 }
 const a=palette(o),b=palette(await load())
+if(model==='HERO-401'){
 assert.equal(a.rows.length,23)
 for(const [id,label] of [['mat-18','肤色'],['mat-19','面部阴影'],['mat-20','唇色'],['mat-21','盔缨 · 霜白']]){
  assert.equal(a.rows.find(r=>r.id===id).label,label)
 }
-const {id,original}=a.rows.find(x=>x.label.startsWith('披风'))
+}
+for(const slot of ['肤色','唇色'])assert(a.rows.some(r=>r.label===slot))
+const {id,original}=a.rows.find(x=>x.label.startsWith(mounted?'披风':'衣带'))
 assert.equal(a.apply({[id]:'#892a30'})[id],'#892a30')
 assert.deepEqual(b.get(),{})
 a.apply({})
 assert.deepEqual(a.get(),{})
 assert.equal(a.rows.find(x=>x.id===id).original,original)
 console.log('PASS',tris,verts,hoof.size,a.rows.length)
+}

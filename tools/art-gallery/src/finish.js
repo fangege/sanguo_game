@@ -7,12 +7,12 @@ function named(name){
  if(/肤色|唇色|面部/.test(m))return skin
  if(/木柄/.test(m))return wood
  if(/^战马/.test(m))return coat
- if(/鬃/.test(m))return hair
+ if(/鬃|须发|鹤羽/.test(m))return hair
  if(/蹄角|缰绳|皮带/.test(m))return leather
- if(/眼眸|石榴石|water|foam|window|black|lantern/.test(m))return original
+ if(/虎睛石|羽轴|眼眸|石榴石|water|foam|window|black|lantern/.test(m))return original
  if(/金|gold|bronze/.test(m))return gold
- if(/精钢|钢甲|锁甲|^iron/.test(m))return steel
- if(/披风|绒里|盔缨|内衬|cloth|silk|flag|crimson|rope|^red/.test(m))return cloth
+ if(/蛇矛|乌铁|黑铁|精钢|钢甲|锁甲|^iron/.test(m))return steel
+ if(/外袍|里衣|云边|衣带|纶巾|丝线|披风|绒里|盔缨|内衬|cloth|silk|flag|crimson|rope|^red/.test(m))return cloth
  if(/wood|beam|trunk/.test(m))return wood
  if(/stone|^wall/.test(m))return wall
  if(/plaster|base|cap|trim|path/.test(m))return stone

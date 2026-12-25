@@ -127,7 +127,7 @@ export function viewer(el,cam){
    obj.traverse(o=>{if(o.isSkinnedMesh)o.frustumCulled=false})
    fit*=.91
   }
-  head=it.id==='HERO-401'?obj.getObjectByName('J_gaze'):null
+  head=it.portrait?obj.getObjectByName('J_gaze'):null
   previewDirection=it.previewDirection;model=obj;palette=makePalette(model,redraw,it.paletteLabels);scene.add(model);look()
   const thumb=document.createElement('canvas'),len=Math.min(canvas.width,canvas.height)
   thumb.width=336;thumb.height=288

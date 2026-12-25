@@ -48,8 +48,9 @@ async function setup(){
   time=Number(seek.value)/1000*action.getClip().duration
  }
  document.addEventListener('visibilitychange',()=>{prev=0})
- const angles=[[1,.156,.68],[1,.04,0],[0,.09,1],[-.72,.22,-1],[.38,.035,1]]
- let mode=4,frame,prev=0,color=0
+ const scholar=window.heroId==='HERO-403',warrior=window.heroId==='HERO-402'
+ const angles=[scholar?[.325,.068,1]:[1,.156,.68],[1,.04,0],[0,.09,1],[-.72,.22,-1],[.38,.035,1]]
+ let mode=window.heroId==='HERO-401'?4:0,frame,prev=0,color=0
  function draw(){
   if(frame)return
   frame=requestAnimationFrame(t=>{
@@ -82,12 +83,12 @@ async function setup(){
   r.setSize(w,h)
   // Keep all hooves and the lance in frame across each clip, including the apex.
   const rear=clip.value==='6',hit=clip.value==='5',stab=clip.value==='4'
-  const span=rear?4.55:hit?3.95:3.34
+  const span=scholar?2.27:warrior?(rear?5:4.16):rear?4.55:hit?3.95:3.34
   const ui=poster?0:document.querySelector('#playback').getBoundingClientRect().height+
    h-document.querySelector('#playback').getBoundingClientRect().bottom
   const usable=Math.max(.5,1-ui/h)
-  let height=Math.max((i===2?3.32:rear?5.76:6.39)/(.96*a),span/((poster ? .855:.88)*usable))
-  ctl.target.set(0,span/2-height*(1-usable)*.49,rear?0:stab ? .475:.345)
+  let height=Math.max((scholar?1.67:i===2?3.32:warrior?6.92:rear?5.76:6.39)/(.96*a),span/((poster ? .855:.88)*usable))
+  ctl.target.set(0,span/2-height*(1-usable)*.49,scholar?0:rear?0:stab ? .475:.345)
   document.body.classList.toggle('zoom',i===4)
   if(i===4)height=Math.max((poster ? .875 : .99)/usable,.705/a)
   const floor=50-100*ctl.target.y/height
@@ -98,12 +99,12 @@ async function setup(){
  }
  buttons.slice(0,5).forEach((b,i)=>b.onclick=()=>select(i))
  buttons[5].onclick=()=>spin(!ctl.autoRotate)
- const sets=[['203b85','142043','416bc1'],['8b2035','410e1c','c34448'],['10686d','0e343f','28a69d']]
+ const sets=[scholar?['193545','183339','24747a']:warrior?['911619','2a161a','d63f22']:['203b85','142043','416bc1'],['8b2035','410e1c','c34448'],['10686d','0e343f','28a69d']]
  buttons[6].onclick=()=>{
   color=(color+1)%sets.length
   o.traverse(n=>{
    if(!n.isMesh)return
-   const k=['披风','内衬','绒里'].findIndex(s=>n.material.name.startsWith(s))
+   const k=(scholar?['纶巾 · 深黛','云边','衣带']:['披风','内衬','绒里']).findIndex(s=>n.material.name.startsWith(s))
    if(k!==-1)n.material.color.set('#'+sets[color][k])
   })
   draw()
