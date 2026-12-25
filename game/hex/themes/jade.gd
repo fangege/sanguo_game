@@ -75,14 +75,15 @@ const ACROSS=[Vector2i(1,-1),Vector2i(1,0),Vector2i(0,1),Vector2i(-1,1),Vector2i
 func movement(h,ui,p):
 	var ring=ui.shape(p,47.95)
 	h.draw_colored_polygon(ring,move_fill)
+	var steps=ring.size()/6
+	ring.append(ring[0])
 	for i in 6:
-		var a=ring[i]
-		var z=ring[(i+1)%6]
+		var edge=ring.slice(i*steps,(i+1)*steps+1)
 		if p+ACROSS[i] in ui.area:
-			h.draw_line(a,z,Color("87e5e551"),.82,true)
+			h.draw_polyline(edge,Color("87e5e551"),.82,true)
 		else:
-			h.draw_line(a,z,Color("04344289"),3.6,true)
-			h.draw_line(a,z,move_line,1.9,true)
+			h.draw_polyline(edge,Color("04344289"),3.6,true)
+			h.draw_polyline(edge,move_line,1.9,true)
 
 # Fade only the outer scenery. The overlay is drawn before tactical lines and units.
 func light_edges(h):
@@ -109,7 +110,8 @@ func focus(h,ui,p):
 	ui.outline(h,p,46,Color("fff2ac45"),10.)
 	ui.outline(h,p,46,Color("ffc53a"),5.)
 	ui.outline(h,p,46,Color("fff7d5"),2.)
-	for v in ui.shape(p,46):jewel(h,v,4.1)
+	var ring=ui.shape(p,46)
+	for i in 6:jewel(h,ring[i*(ring.size()/6)],4.1)
 
 func plaque(h,r,tint,rim=GOLD,cut=9.):
 	var a=r.position

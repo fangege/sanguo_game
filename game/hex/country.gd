@@ -8,6 +8,9 @@ var lens
 var shift
 var zoom
 var peaks=[]
+var rolling=false
+var edge_cache={}
+const SIDE_STEPS=4
 var wetland=[]
 var waterway=true
 var urban=false
@@ -30,9 +33,11 @@ func water_center(z):
 
 func level(x,z):
 	var d=absf(x-water_center(z)) if waterway else 999.
-	if waterway and d<5. and style:d*=style.channel_scale(z)
+	if waterway and (d<5. or rolling) and style:d*=style.channel_scale(z)
 	var h=.08*sin(x*.62)*sin(z*.42)+.055*cos(x*.93+z*.74)
 	if d<4.2:h-=1.4*(1.-smoothstep(2.32,4.2,d))
+	if rolling:
+		return h+style.elevation(x,z,d) if d>4.2 else h
 	for v in peaks:
 		var dx=(v.x-x)*.23
 		var dz=(v.z-z)*.19
@@ -51,6 +56,33 @@ func place(p):
 		if layout.get(p)=="护城河":return Vector3(q.x,.19,q.y)
 		if q.x>=14.:return Vector3(q.x,.22,q.y)
 	return Vector3(q.x,.22 if waterway and absf(q.x-bank(q.y))<1. and p.y in [1,4,7] else maxf(-.27,level(q.x,q.y)),q.y)
+
+# Visible contact plane for a marching formation, including fords and decks.
+func contact_height(x,z):
+	if waterway and absf(x-water_center(z))<5.4:
+		var row=roundi(z/30.)
+		if absi(row)<=1 and absf(z-row*30.)<=1.95 and absf(x-bank(row*30.))<4.55:
+			return .22
+	return maxf(-.27,level(x,z))
+
+# Geometry shared by fill, outline and mouse hit testing. Cache world space
+# vertices only, so zooming or switching the lens cannot stale the projection.
+func contour(p,radius):
+	var key=Vector3i(p.x,p.y,roundi(radius*100))
+	if edge_cache.has(key):return edge_cache[key]
+	var center=flat(p)
+	var ring=PackedVector3Array()
+	var ratio=radius/47.92
+	for i in 6:
+		var a=Vector2.UP.rotated(i*PI/3.)
+		var b=Vector2.UP.rotated((i+1)*PI/3.)
+		for j in SIDE_STEPS:
+			var v=center+a.lerp(b,float(j)/SIDE_STEPS)*Vector2(8.3/sqrt(3.),20./3.)*ratio
+			# Grid follows the visible water surface, not the bed underneath.
+			var y=maxf(-.36,level(v.x,v.y))
+			ring.append(Vector3(v.x,y,v.y))
+	edge_cache[key]=ring
+	return ring
 
 func project(v):
 	if lens:return shift+(lens.unproject_position(v)/1.5-style.region.size*.5)/zoom
@@ -164,7 +196,8 @@ func build(parent,b):
 			"沼泽":wetland.append(v)
 			"树林":groves.append(v)
 			"桥梁":add_mesh(style.crossing(span,p.y),Vector3(v.x,0,v.y))
-	if style.has_method("shape_relief"):style.shape_relief(peaks)
+	rolling=style.has_method("prepare_heights")
+	if rolling:style.prepare_heights(layout,b.spec.get("ground_seed",0))
 	ground()
 	style.decorate(self,b.spec.get("ground",0))
 	if urban:preload("res://game/hex/precinct.gd").new().build(self,b)

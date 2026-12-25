@@ -10,6 +10,21 @@ var forts={}
 var flags={}
 var engines={}
 var medium={}
+var grounded={}
+
+# Preserve the slot layout. Only resample when the rank moves or turns.
+func ground_rank(id,root,batch):
+	var xf=root.transform
+	if grounded.get(id)==xf:return
+	grounded[id]=xf
+	var mm=batch.multimesh
+	for i in mm.instance_count:
+		var slot=mm.get_instance_transform(i)
+		slot.origin.y=0.
+		var point=xf*slot.origin
+		slot.origin.y=(terrain.contact_height(point.x,point.z)-point.y)/xf.basis.y.length()
+		mm.set_instance_transform(i,slot)
+
 var readied=-1
 var debris=[]
 var b
@@ -35,6 +50,7 @@ func aim():
 	var target=Vector3(v.x*.1,0.,v.y*.1/Country.PITCH)
 	var pitch=(.51 if b and b.urban() else .555) if cinematic else Country.PITCH
 	var siege=b and b.urban()
+	if cinematic and terrain.rolling:pitch=.62
 	if siege and not cinematic:pitch=sin(deg_to_rad(OVERHEAD))
 	if cinematic:
 		cam.set_perspective(rad_to_deg(2.*atan(region.size.y*.05/(zoom*122.))),.3,320.)
@@ -417,6 +433,7 @@ func update_units(scene):
 			if from_fort or u.bound>=0:
 				size_factor=lerpf(.74 if from_fort else .61,1.22,smoothstep(0.,.55,scene.charge_step()))
 			walking=step>.025 and step<.975
+		if terrain.rolling:pos.y=terrain.contact_height(pos.x,pos.z)
 		root.position=pos
 		root.rotation.y=angle
 		root.scale=Vector3.ONE*size_factor*style.unit_scale
@@ -455,6 +472,7 @@ func update_units(scene):
 			# Keep the full mesh around the lens focus. A small hysteresis avoids flicker.
 			var focus=Vector3((shift.x-MID.x)*.1,0.,(shift.y-MID.y)*.1/Country.PITCH)
 			var batch=medium[id]
+			if terrain.rolling:ground_rank(id,root,batch)
 			var close=zoom>=(1.38 if batch.detailed else 1.48) and pos.distance_to(focus)<(17. if batch.detailed else 15.)
 			var action=-1
 			var phase=0.

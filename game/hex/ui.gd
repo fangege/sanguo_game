@@ -268,6 +268,14 @@ func pick():
 	var hit=b.VOID
 	var stage=scene.stage
 	if b.urban():return siege_pick(stage)
+	if stage.terrain.rolling:
+		var local=(pointer-stage.screen_center)/stage.zoom+stage.shift
+		var near=stage.ground_under(pointer)
+		for p in b.land:
+			var q=Stage.MID+stage.terrain.flat(p)*Vector2(10.,7.2)
+			if q.distance_squared_to(near)>140.*140.:continue
+			if Geometry2D.is_point_in_polygon(local,shape(p,47.92)):return p
+		return b.VOID
 	if stage.cinematic:
 		var candidate=b.VOID
 		var distance=INF
@@ -359,6 +367,9 @@ func hex_flat(center,r):
 func shape(p,r):
 	var poly=PackedVector2Array()
 	var map=scene.stage.terrain
+	if map.rolling:
+		for v in map.contour(p,r):poly.append(map.project(v))
+		return poly
 	var pos=map.flat(p)
 	for i in 6:
 		var v=Vector2.UP.rotated(i*PI/3.)*r*.1
@@ -524,7 +535,7 @@ func draw(h):
 	h.draw_set_transform(stage.screen_center-stage.shift*stage.zoom,0.,Vector2.ONE*stage.zoom)
 	if grid:
 		for p in b.land:
-			outline(h,p,47.8,style.grid_tint,.85)
+			outline(h,p,47.92 if stage.terrain.rolling else 47.8,style.grid_tint,.85)
 	scene.refresh_projection()
 	scene.buildings(h,hover)
 	for p in b.land:
