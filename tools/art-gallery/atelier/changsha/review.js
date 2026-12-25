@@ -12,6 +12,7 @@ async function start(){
   set(0)
  }
  toggle('sky',v.weather)
+ toggle('period',v.period)
  toggle('poses',v.mode)
  el('iso').onclick=()=>{v.contour();el('iso').setAttribute('aria-pressed',cam.isolines)}
  el('play').onclick=()=>{v.pause();el('play').textContent=cam.paused?'播放':'暂停'}

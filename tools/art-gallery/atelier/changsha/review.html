@@ -18,13 +18,15 @@ footer span{font-size:12px;text-shadow:0 1px 3px #000}
 @media(max-width:1050px){footer span{display:none}}
 @media(max-height:520px),(max-width:680px){header,footer{padding:10px 12px}button{padding:7px 10px;font-size:13px}b{font-size:23px}small{font-size:10px}}
 @media(max-width:550px){footer{flex-direction:column;gap:6px}small{letter-spacing:0}}
+@media(max-width:960px){header,footer{flex-wrap:wrap;gap:6px}header b{font-size:18px}button{padding:6px}}
 </style>
 <div id="land"></div>
 <header><div><b>临湘 · 长沙山水</b><small>青绿沙盘 2.0 · SCENE-002</small></div>
+<nav id="period"><button>三国临湘 · 推定</button><button>明清九门</button><button>纯山水</button></nav>
 <nav id="sky" aria-label="天气"><button>晴天</button><button>阴天</button><button>雨天</button></nav>
 </header>
 <footer>
-<nav id="poses" aria-label="视角"><button>湘江</button><button>岳麓</button><button>江汇</button><button>全图</button></nav>
+<nav id="poses" aria-label="视角"><button>城垣</button><button>城门</button><button>湘江</button><button>岳麓</button><button>江汇</button><button>全图</button></nav>
 <span>左键旋转　右键平移　滚轮缩放　H 隐藏界面</span>
 <nav><button id="iso">等高线</button><button id="rotate">环绕</button><button id="play">暂停</button><button id="reset">复位</button></nav>
 </footer>

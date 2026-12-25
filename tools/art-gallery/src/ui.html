@@ -61,12 +61,15 @@
   <div class="pane-viewport">
    <div class="view-surface" :id="'view-'+pane.id"></div>
    <template v-if="pane.selected>=0">
-    <div class="top"><div class="tabs"><button v-for="(v,i) in (items[pane.selected].id==='SCENE-002'?['湘江','岳麓','江汇','全图']:items[pane.selected].id==='SCENE-001'?['谷景','近景','战略','远景']:['单体','近景','远景','六角'])" :disabled="!pane.ready" :class="{on:pane.mode===i}" @click="change(pane,i)">{{v}}</button></div>
+    <div class="top"><div class="tabs"><button v-for="(v,i) in (items[pane.selected].id==='SCENE-002'?['城垣','城门','湘江','岳麓','江汇','全图']:items[pane.selected].id==='SCENE-001'?['谷景','近景','战略','远景']:['单体','近景','远景','六角'])" :disabled="!pane.ready" :class="{on:pane.mode===i}" @click="change(pane,i)">{{v}}</button></div>
      <div v-if="items[pane.selected].id.startsWith('SCENE-')" class="tabs valley-weather">
       <button v-for="(w,i) in ['晴天','阴天','雨天']" :disabled="!pane.ready" :class="{on:pane.cam.weather===i}" @click="invoke(pane,'weather',i)">{{w}}</button>
       <button :disabled="!pane.ready" @click="invoke(pane,'pause')">{{pane.cam.paused?'播放动态':'暂停动态'}}</button>
      </div>
     </div>
+     <div v-if="items[pane.selected].id==='SCENE-002'" class="tabs wall-eras">
+      <button v-for="(w,i) in ['三国临湘 · 推定','明清九门','纯山水']" :disabled="!pane.ready" :class="{on:pane.cam.period===i}" :aria-pressed="pane.cam.period===i" @click="invoke(pane,'period',i)">{{w}}</button>
+     </div>
     <div v-if="!pane.ready" class="loading">{{pane.err||'正在加载模型…'}} <button v-if="pane.err" @click="loadPanel(pane)">重试</button></div>
     <div class="side" v-if="pane.ready">
      <button v-if="items[pane.selected].id==='SCENE-002'" title="20 米等高线" aria-label="20 米等高线" :aria-pressed="!!pane.cam.isolines" :style="pane.cam.isolines?{color:'#fff',background:'#214f45'}:{}" @click="invoke(pane,'contour')"><span style="font-size:13px">等高</span></button>

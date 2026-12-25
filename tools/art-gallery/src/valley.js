@@ -1,3 +1,4 @@
+import {buildWalls} from './linxiang.js'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
@@ -176,7 +177,7 @@ function leafFringe(source,uniforms){
   color.needsUpdate=true
  }
  sync()
- return {mesh,sync}
+ return {mesh,sync,refs}
 }
 function rainCurtain(){
  const rand=randomSource(727),positions=[]
@@ -192,14 +193,14 @@ function rainCurtain(){
 
 export function valleyViewer(el,cam,id){
  const cs=id==='SCENE-002'
- const scene=new T.Scene(),camera=new T.PerspectiveCamera(42,1,.14,430)
+ const scene=new T.Scene(),camera=new T.PerspectiveCamera(42,1,cs?.033:.14,430)
  const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true})
  renderer.setPixelRatio(Math.min(1.6,window.devicePixelRatio))
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;renderer.shadowMap.autoUpdate=false
  const canvas=renderer.domElement
  el.append(canvas)
  const ctl=new OrbitControls(camera,canvas)
- Object.assign(ctl,{enablePan:cs,screenSpacePanning:!cs,minDistance:cs?4:11,maxDistance:cs?280:94,maxPolarAngle:1.425,minPolarAngle:.025,autoRotateSpeed:.54})
+ Object.assign(ctl,{enablePan:cs,screenSpacePanning:!cs,minDistance:cs?.84:11,maxDistance:cs?280:94,maxPolarAngle:1.425,minPolarAngle:.025,autoRotateSpeed:.54})
  const uniforms={iso:{value:0},changsha:{value:cs?1:0},time:{value:0},storm:{value:0},grain:{value:noiseTile()},haze:{value:new T.Color()}}
  const light=new T.DirectionalLight(),hemi=new T.HemisphereLight(),rain=rainCurtain()
  light.position.set(-24,30,19);if(cs)light.position.set(-43,52,27);light.castShadow=true
@@ -211,8 +212,8 @@ export function valleyViewer(el,cam,id){
  scene.add(sky,light,hemi,rain)
  if(cs)scene.background=new T.Color(0xe4e9d8)
  scene.fog=new T.Fog(0x9bd5ed,23,101)
- let dead=false,model,palette,tufts,frame=0,last=0,stage=0,weatherIndex=0,playing=true,base=1
- const poses=cs?[[1,28,30,-1,1,-1],[5,11,15,-9,2,5],[2,14,1,6,1,-17],[0,133,4,0,.4,0]]:[[0,12.4,34,0,6.51,-1],[5.65,4.38,12.5,1.7,3.54,-1],[1,37,29,0,1.6,-1.5],[1,55,44,0,2.8,-3]]
+ let walls,dead=false,model,palette,tufts,frame=0,last=0,stage=0,weatherIndex=0,playing=true,base=1
+ const poses=cs?[[0,0,0,0,0,0],[0,0,0,0,0,0],[1,28,30,-1,1,-1],[5,11,15,-9,2,5],[2,14,1,6,1,-17],[0,133,4,0,.4,0]]:[[0,12.4,34,0,6.51,-1],[5.65,4.38,12.5,1.7,3.54,-1],[1,37,29,0,1.6,-1.5],[1,55,44,0,2.8,-3]]
  function fog(){
   const d=camera.position.distanceTo(ctl.target)
   scene.fog.near=d*(weatherIndex===0?.55:.42)
@@ -223,11 +224,12 @@ export function valleyViewer(el,cam,id){
   if(dead)return
   fog()
   if(cs){
-   const overview=stage===3
+   const overview=stage===5
    sky.visible=!overview
    if(overview){scene.fog.near=270;scene.fog.far=350}
   }
   renderer.render(scene,camera)
+  walls?.annotate(el,camera,cam.period,stage===0)
   cam.angle=Math.round(ctl.getAzimuthalAngle()*180/Math.PI)
   cam.zoom=Math.round(100*base/camera.position.distanceTo(ctl.target))
  }
@@ -269,18 +271,35 @@ export function valleyViewer(el,cam,id){
   renderer.setSize(w,h)
   camera.aspect=w/h
   camera.fov=T.MathUtils.clamp(40/Math.pow(camera.aspect/1.53,.59),34,74)
-  camera.updateProjectionMatrix();if(cs&&stage===3)look();redraw()
+  camera.updateProjectionMatrix();if(cs&&stage===5)look();redraw()
  }
  const observer=new ResizeObserver(size);observer.observe(el)
  function look(i=0){
-  if(cs&&stage===3)poses[3][1]=Math.min(274,1.055*Math.max(46,48/camera.aspect)/Math.tan(camera.fov*Math.PI/360))
+  if(cs&&stage===5)poses[5][1]=Math.min(274,1.055*Math.max(46,48/camera.aspect)/Math.tan(camera.fov*Math.PI/360))
+  if(cs&&stage<2){
+   const later=cam.period===1
+   const target=later?[.38,.34,2.77]:[.15,.33,3.54]
+   const range=(later?17.45:9.4)*Math.max(1,1.08/camera.aspect)*.38/Math.tan(camera.fov*Math.PI/360)
+   poses[0]=[target[0]-range*(later?.16:.36),target[1]+range*(later?.805:.695),target[2]+range*(later?.57:.623),...target]
+   const z=later?6.95:5.45
+   const x=later?-.377:-.098
+   poses[1]=[x-.58,1.025,z+1.46,x,later?.645:.555,z]
+  }
   const coords=poses[stage]
   ctl.target.fromArray(coords,3);camera.position.fromArray(coords)
   base=camera.position.distanceTo(ctl.target)
   if(i)camera.position.copy(ctl.target).add(new T.Vector3(...[[0,cs?.53:0,1],[0,.44,1],[1,.64,0],[.01,1,.02],[0,.54,-1]][i]).normalize().multiplyScalar(base))
   ctl.update();redraw()
  }
- function mode(i){stage=i;look()}
+ function mode(i){stage=poses[i]?i:0;look()}
+ function period(i){
+  if(!cs)return
+  cam.period=i
+  walls?.select(i)
+  renderer.shadowMap.needsUpdate=true
+  if(stage<2)look()
+  redraw()
+ }
  function zoom(f){camera.position.lerp(ctl.target,1-1/f);ctl.update();redraw()}
  function contour(value=!cam.isolines){
   cam.isolines=value;uniforms.iso.value=value?1:0
@@ -288,21 +307,23 @@ export function valleyViewer(el,cam,id){
   redraw()
  }
  function reset(){
-  if(cs)contour(false)
+  if(cs){period(0);contour(false)}
   cam.wire=false;cam.spin=false;cam.paused=false;playing=true;ctl.autoRotate=false;weather(0);mode(0)
  }
- function snapshot(){return {valley:true,isolines:!!cam.isolines,focus:cs?ctl.target.toArray():null,direction:camera.position.clone().sub(ctl.target).normalize().toArray(),zoom:base/ctl.getDistance(),stage,weather:weatherIndex,paused:!playing,wire:cam.wire,spin:ctl.autoRotate,light:light.position.x}}
+ function snapshot(){return {valley:true,period:cam.period,isolines:!!cam.isolines,focus:cs?ctl.target.toArray():null,direction:camera.position.clone().sub(ctl.target).normalize().toArray(),zoom:base/ctl.getDistance(),stage,weather:weatherIndex,paused:!playing,wire:cam.wire,spin:ctl.autoRotate,light:light.position.x}}
  function restore(state,viewOnly=false){
   if(!state||(!state.valley&&!viewOnly))return
-  if(!viewOnly){mode(state.stage);if(cs)contour(!!state.isolines);weather(state.weather);playing=!state.paused;cam.paused=!playing;cam.spin=ctl.autoRotate=state.spin;light.position.x=state.light;renderer.shadowMap.needsUpdate=true;wire(state.wire)}
+  if(!viewOnly){if(cs)period(state.period??0);mode(state.stage);if(cs)contour(!!state.isolines);weather(state.weather);playing=!state.paused;cam.paused=!playing;cam.spin=ctl.autoRotate=state.spin;light.position.x=state.light;renderer.shadowMap.needsUpdate=true;wire(state.wire)}
   if(cs&&state.focus)ctl.target.fromArray(state.focus)
   camera.position.copy(ctl.target).add(new T.Vector3(...state.direction).multiplyScalar(base/state.zoom));ctl.update();redraw()
  }
  function wire(value){cam.wire=value;model?.traverse(o=>{if(o.isMesh)o.material.wireframe=value});if(tufts)tufts.mesh.visible=!value&&!(cs&&cam.isolines);redraw()}
  async function show(it){
-  const buffer=window.pack?await unpackModel(window.pack,it):await fetch('/models/'+it.id+'.glb').then(r=>{if(!r.ok)throw Error('请刷新页面确认设备授权');return r.arrayBuffer()})
-  const gltf=await new GLTFLoader().parseAsync(buffer,'')
-  if(dead){gltf.scene.traverse(o=>{o.geometry?.dispose();o.material?.dispose()});return false}
+  const load=it=>window.pack?unpackModel(window.pack,it):fetch('/models/'+it.id+'.glb').then(r=>{if(!r.ok)throw Error('请刷新页面确认设备授权');return r.arrayBuffer()})
+  const all=await Promise.all([it,...(cs?['CITY-001','CITY-002','CITY-003'].map(id=>({id})):[])].map(load))
+  const [gltf,...parts]=await Promise.all(all.map(buf=>new GLTFLoader().parseAsync(buf,'')))
+  const buffer=all[0]
+  if(dead){for(const obj of [gltf,...parts])obj.scene.traverse(o=>{o.geometry?.dispose();o.material?.dispose()});return false}
   model=gltf.scene
   let tris=0
   palette=makePalette(model,redraw,it.paletteLabels)
@@ -315,6 +336,11 @@ export function valleyViewer(el,cam,id){
    o.receiveShadow=true
    if(type==='Canopy')tufts=leafFringe(o.geometry,uniforms)
   })
+  if(cs){
+   walls=buildWalls(model,tufts,parts.map(p=>p.scene))
+   model.add(walls.group)
+   walls.select(cam.period)
+  }
   scene.add(model,tufts.mesh)
   renderer.shadowMap.needsUpdate=true
   size();draw()
@@ -324,11 +350,11 @@ export function valleyViewer(el,cam,id){
   return true
  }
  function destroy(){
-  dead=true;observer.disconnect();cancelAnimationFrame(frame);ctl.dispose()
+  dead=true;walls?.dispose();observer.disconnect();cancelAnimationFrame(frame);ctl.dispose()
   scene.traverse(o=>{o.geometry?.dispose();o.material?.dispose()})
   light.shadow.map?.dispose();uniforms.grain.value.dispose();renderer.dispose();renderer.forceContextLoss();canvas.remove()
  }
- return {isValley:true,contour,init:size,show,look,zoom,mode,reset,weather,snapshot,restore,destroy,
+ return {isValley:true,period,contour,init:size,show,look,zoom,mode,reset,weather,snapshot,restore,destroy,
   clips:()=>[],paletteRows:()=>palette?.rows||[],applyPalette(colors){const out=palette?.apply(colors)||{};tufts?.sync();return out},
   pause(){playing=!playing;cam.paused=!playing;redraw()},spin(){ctl.autoRotate=!ctl.autoRotate;redraw();return ctl.autoRotate},
   light(){light.position.x*=-1;renderer.shadowMap.needsUpdate=true;redraw()},edges(){wire(!cam.wire)}}

@@ -136,3 +136,8 @@ nav .tree-model.chosen{outline:none;background:#e6eee6;color:#255a44}nav .tree-m
 .split .motion-controls :is(button,select){padding:4px}
 
 .model-pane .top:has(.valley-weather){flex-wrap:wrap;gap:5px}.model-pane .top:has(.valley-weather) .tabs{background:#fffcf2eb;box-shadow:0 2px 9px #102f3526}
+
+.model-pane .pane-viewport:has(.wall-eras){container-type:inline-size}
+.model-pane .wall-eras{position:absolute;top:56px;left:2%;background:#fffcf2eb}
+.model-pane .wall-eras button{font-size:12px;padding:5px 9px}
+@container(max-width:550px){.model-pane .wall-eras{top:94px}.model-pane .wall-eras button,.model-pane .top:has(+.wall-eras) button{padding:4px 6px}}

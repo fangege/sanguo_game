@@ -163,7 +163,7 @@ createApp({render,setup(){
   const source=activePane.value,target=panes.find(p=>p!==source)
   if(source.ready&&target?.ready){
    const a=views.get(source.id),b=views.get(target.id)
-   if(a.isValley&&b.isValley){target.mode=source.mode;b.mode(source.mode)}
+   if(a.isValley&&b.isValley&&items[source.selected].id===items[target.selected].id){target.mode=source.mode;b.mode(source.mode)}
    b.restore(a.snapshot(),true)
   }
  }
