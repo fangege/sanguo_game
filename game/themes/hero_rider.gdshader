@@ -11,13 +11,13 @@ void fragment(){
  float brushed=sin(uv.y*430.+sin(uv.x*35.));
  float fleck=.5+.5*cos(uv.x*63.+sin(uv.y*21.));
  float stripe=sin(uv.x*210.+6.*sin(uv.y*7.+rig_pos.x*3.));
- float finish=mix(grain*.086,stripe*.076+fleck*.064,fur);
- finish=mix(finish,brushed*.065+grain*.035,metal)*view_fade;
+ float finish=mix(grain*.12,stripe*.083+fleck*.073,fur);
+ finish=mix(finish,brushed*.093+grain*.062,metal)*view_fade;
  float rim=pow(1.-clamp(abs(dot(NORMAL,VIEW)),0.,1.),3.);
  vec3 dye=pow(max(COLOR.rgb,vec3(0.)),vec3(1.65));
  ALBEDO=dye*(1.+finish)+vec3(.09,.084,.073)*rim*(.5+metal);
  METALLIC=.64*metal;
- ROUGHNESS=clamp(.77-.46*metal-.21*fur+finish,.22,.93);
+ ROUGHNESS=clamp(.9-.45*metal-.17*fur+finish,.31,.98);
  SPECULAR=.31+metal*.28;
  EMISSION=dye*rim*(.13+.2*metal);
 }

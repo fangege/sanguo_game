@@ -68,6 +68,18 @@ static func load_timber(data):
 	timber.texture=ImageTexture.create_from_image(image)
 	data.timber=timber
 
+# Classify before dyeing. The old alpha stores a binary steel mask.
+# Pigment RGB, joint attributes and the second UV set stay untouched.
+static func surface_id(k,code,metal,y):
+	if metal:return 5 if code in [0xe9b35c,0xffdc8b,0xba7446] else 4
+	if (k==4 and code==0xb87a47) or (k==5 and code==0x63372c):return 3
+	if code in [0x211921,0x282127,0x120e14,0x141522]:return 11
+	if code==0xce8859 and k in [0,6] and y<1.29:return 12
+	if code in [0x245cc1,0x142c66,0xe1d5b9,0xbd1232,0x680e23,0xeb2639,0xba061d,0x914a37,0xce8859]:return 1
+	if code in [0x6f757f,0xb8cbe4]:return 4
+	if code==0xbe8650:return 1 if k==6 else 6
+	return 2
+
 static func read_mesh(k,level):
 	var path="res://game/themes/medium_%d_%s.bin"%[k,level]
 	if cache.has(path):return cache[path]
@@ -100,7 +112,10 @@ static func read_mesh(k,level):
 		var u=12+n*28+i*8
 		pos[i]=Vector3(raw.decode_float(v),raw.decode_float(v+4),raw.decode_float(v+8))
 		normals[i]=Vector3(raw.decode_float(w),raw.decode_float(w+4),raw.decode_float(w+8))
-		colors[i]=Color8(raw[c],raw[c+1],raw[c+2],raw[c+3])
+		var code=(raw[c]<<16)|(raw[c+1]<<8)|raw[c+2]
+		var kind=surface_id(k,code,raw[c+3]>127,pos[i].y)
+		if k==5 and code==0x88412b and pos[i].x<-.34:kind=6
+		colors[i]=Color8(raw[c],raw[c+1],raw[c+2],kind)
 		uv[i]=Vector2(rig[i*3],raw.decode_float(u+4))
 		joints[i]=Vector2(rig[i*3+1],rig[i*3+2]/255.)
 	a[Mesh.ARRAY_VERTEX]=pos
@@ -133,6 +148,10 @@ func build(k,slots,factor,cloth):
 	mat.shader=SURFACE
 	motion_data=library(k)
 	mat.set_shader_parameter("bones",motion_data.atlas)
+	var grain=preload("res://game/sculpt.gd").surface_atlas()
+	if grain!=null:
+		mat.set_shader_parameter("surface_map",grain)
+		mat.set_shader_parameter("grain_scale",1.06 if k>=4 else 1.95)
 	mat.set_shader_parameter("paint",Vector3(dye.r,dye.g,dye.b))
 	if motion_data.has("timber"):
 		mat.set_shader_parameter("wood_map",motion_data.timber.texture)

@@ -1,7 +1,9 @@
 shader_type spatial;
 render_mode cull_disabled;
 // Vertex alpha stores rigid part IDs in the merged formation mesh.
+varying vec3 rest;
 void vertex(){
+	rest=VERTEX;
 	float step_cycle=INSTANCE_CUSTOM.r*2.0-1.0;
 	float hit=INSTANCE_CUSTOM.g*2.0-.8;
 	float hip=mix(.7,.96,INSTANCE_CUSTOM.a);
@@ -17,6 +19,8 @@ void vertex(){
 	VERTEX*=INSTANCE_CUSTOM.b;
 }
 void fragment(){
-	ALBEDO=COLOR.rgb;
-	ROUGHNESS=.64;
+	float fade=1.-smoothstep(.008,.044,length(fwidth(rest)));
+	float weave=sin((rest.x+.63*rest.z)*197.)*cos(rest.y*212.);
+	ALBEDO=COLOR.rgb*(.98+.1*weave*fade);
+	ROUGHNESS=.84;
 }

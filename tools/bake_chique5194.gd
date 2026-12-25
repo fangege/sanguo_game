@@ -15,6 +15,16 @@ func bake(scene,near):
 		for i in mesh.get_surface_count():
 			var a=mesh.surface_get_arrays(i)
 			var color=mesh.surface_get_material(i).albedo_color
+			var part=str(obj.name)
+			var kind=7
+			if part.begins_with("stone"):kind=14
+			elif part.begins_with("roof"):kind=8
+			elif part.begins_with("wood"):kind=6
+			elif part.begins_with("gold") or part=="bronze":kind=5
+			elif part=="iron":kind=4
+			elif part=="flag":kind=1
+			elif part in ["black","window","lantern"]:kind=0
+			color.a=kind/255.
 			var start=vertices.size()
 			vertices.append_array(a[Mesh.ARRAY_VERTEX])
 			normals.append_array(a[Mesh.ARRAY_NORMAL])
@@ -31,11 +41,11 @@ func bake(scene,near):
 	arrays[Mesh.ARRAY_INDEX]=indices
 	var result=ArrayMesh.new()
 	result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
-	var paint=StandardMaterial3D.new()
-	paint.vertex_color_use_as_albedo=true
-	paint.vertex_color_is_srgb=true
-	paint.cull_mode=BaseMaterial3D.CULL_DISABLED
-	paint.roughness=.86
+	var paint=ShaderMaterial.new()
+	paint.shader=preload("res://game/themes/chique.gdshader")
+	var atlas=preload("res://game/sculpt.gd").surface_atlas()
+	if atlas==null:return ERR_FILE_NOT_FOUND
+	paint.set_shader_parameter("surface_map",atlas)
 	result.surface_set_material(0,paint)
 	result.set_meta("model_id","MAP-135")
 	# Low walls and raised keep in local space, excluding the grass apron.

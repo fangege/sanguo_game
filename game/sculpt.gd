@@ -5,6 +5,32 @@ var normals=PackedVector3Array()
 var colors=PackedColorArray()
 var indices=PackedInt32Array()
 var frame=Transform3D.IDENTITY
+static var relief
+static var muted
+static func surface_atlas():
+	if relief!=null:return relief
+	var path="res://game/themes/medium_surface.bin"
+	if not FileAccess.file_exists(path):return null
+	var bytes=FileAccess.get_file_as_bytes(path)
+	if bytes.size()!=256*256*4:return null
+	var image=Image.create_from_data(256,256,false,Image.FORMAT_RGBA8,bytes)
+	image.generate_mipmaps()
+	relief=ImageTexture.create_from_image(image)
+	return relief
+
+# Gentle mineral grain for legacy rigid parts with no dedicated shader.
+static func patina():
+	if muted!=null:return muted
+	if surface_atlas()==null:return null
+	var bytes=FileAccess.get_file_as_bytes("res://game/themes/medium_surface.bin")
+	var gray=PackedByteArray()
+	gray.resize(256*256)
+	for i in gray.size():gray[i]=224+int(bytes[4*i]*.12)
+	var image=Image.create_from_data(256,256,false,Image.FORMAT_L8,gray)
+	image.generate_mipmaps()
+	muted=ImageTexture.create_from_image(image)
+	return muted
+
 static var paints={}
 static var cache={}
 func paint(c):
@@ -79,7 +105,11 @@ func mesh(key="standard",shader=null):
 			m.vertex_color_use_as_albedo=true
 			m.vertex_color_is_srgb=true
 			m.cull_mode=BaseMaterial3D.CULL_DISABLED
-			m.roughness=.43 if key=="metal" else .85
+			m.roughness=.46 if key=="metal" else .89
+			if patina()!=null:
+				m.albedo_texture=muted
+				m.uv1_triplanar=true
+				m.uv1_scale=Vector3.ONE*.82
 			m.metallic=.48 if key=="metal" else 0.
 			cache[key]=m
 	var arr=[]

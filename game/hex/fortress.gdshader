@@ -31,7 +31,17 @@ void fragment(){
 	vec2 uv=top>.78?pos.xz:vec2(pos.x+pos.z,pos.y);
 	float coarse=grain(floor(uv*vec2(3.,7.)));
 	float fine=grain(floor(uv*25.));
-	float patina=.915+.07*coarse+.10*fine;
+	float fade=1.-smoothstep(.028,.18,length(fwidth(pos)));
+	float patina=.995+fade*(.08*(coarse-.5)+.18*(fine-.5));
+	float mineral=1.-smoothstep(.095,.21,max(base.r,base.b)-min(base.r,base.b));
+	vec2 block=uv*vec2(1.28,2.86);
+	block.x+=.5*mod(floor(block.y),2.);
+	vec2 edge=.5-abs(fract(block)-.5);
+	float joint=min(2.*edge.x,edge.y)+.025*(fine-.5);
+	float seam=1.-smoothstep(.01,.06,joint);
+	float lip=smoothstep(.022,.063,joint)*(1.-smoothstep(.063,.114,joint));
+	float wall=mineral*fade*(1.-smoothstep(.45,.84,top));
+	patina+=wall*(.12*(grain(floor(block))-.5)-.26*seam+.09*lip);
 	// Angular paving edges, a dark foot on the walls and fine fired tile ribs.
 	float toe=mix(.73,1.,smoothstep(.0,1.75,pos.y));
 	patina*=mix(toe,1.,smoothstep(.45,.95,top));
@@ -47,5 +57,5 @@ void fragment(){
 		if(base.r-base.g>.1)patina*=.94+.18*(broad-.5);
 	}
 	ALBEDO=base*patina*mix(.99,.78,smoothstep(.58,.96,top));
-	ROUGHNESS=.9;
+	ROUGHNESS=mix(.82,.95,mineral);
 }
