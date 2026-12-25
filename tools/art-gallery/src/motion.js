@@ -56,7 +56,7 @@ export function useMotion(panes,views){
    if(key==='clip'||key==='sync'){
     const other=m.clips.findIndex(c=>c.name===clipName)
     if(other>=0)m.clip=other
-    else if(index<5)m.clip=index
+    else if(index<5&&index<m.clips.length)m.clip=index
    }
    m.speed=key==='rate'?Number(value):a.speed
    m.loop=key==='loop'?value:a.loop

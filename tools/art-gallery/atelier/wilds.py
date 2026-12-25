@@ -24,6 +24,7 @@ def lin(c):
 
 # All generators use x forward, z up. Group geometry by material to batch draw calls.
 class Model:
+    medium=False
     def __init__(self):
         self.groups = {}
         self.pose()
@@ -65,7 +66,7 @@ class Model:
             self.groups[name][2]=[np.concatenate(colors)*vis[offset:offset+count,None]**power]
             offset+=count
 
-    def write(self, key):
+    def write(self, key, rig=None):
         self.bake()
         data = bytearray()
         g = dict(asset=dict(version='2.0',generator='Sanguo / Wilds'), scene=0,
@@ -93,7 +94,7 @@ class Model:
             normals[np.linalg.norm(normals,axis=1)<1.e-12] = up
             normals = unit(np.round(unit(normals)*512)).astype('<f4')
             dye = np.broadcast_to(lin(rgb(dyes[name])) if name in dyes else V([-1]*3),p.shape)
-            if key=='ENV-045':
+            if key in ('ENV-045','ENV-047'):
                 normals=(np.round(normals*2048)/2048).astype('<f4')
                 rgba=np.column_stack((np.rint(lin(c)*255),np.full(n,255))).astype('u1')
             else:
@@ -109,6 +110,8 @@ class Model:
             g['materials'].append(dict(name=name,doubleSided=True,pbrMetallicRoughness=dict(
                 metallicFactor=0,roughnessFactor=.28 if '眼眸' in name else .81 if '战马' in name else .94)))
             count += len(f)
+        if rig is not None:
+            rig.export(self,g,put)
         g['buffers']=[dict(byteLength=len(data))]
         js=json.dumps(g,separators=(',',':'),ensure_ascii=False).encode()
         js+=b' '*(-len(js)%4)
@@ -122,6 +125,16 @@ dyes={bark:'79513a', leaf:'79a342',grass:'979e45',rock:'948975',wood:'93603b',fl
       bay:'a6512a',grey:'bcbcb8',mane:'34252a',flax:'62616a',hoof:'514137'}
 
 def surface(m, rings, colors, closed=True, caps=False, reverse=False):
+    if model.medium:
+        # Simplify the longitudinal and radial sampling together, before baking.
+        l,k,_=rings.shape
+        stop=6 if m==bark else 7
+        rows=np.rint(np.linspace(0,l-1,min(l,stop))).astype(int)
+        sides=min(k, (10 if k>24 else 6 if k>=10 else 4) if m==bark else
+                     9 if m==hoof else 7 if m==eye else 5 if m in (bay,grey,wood,rock) else 4)
+        cols=np.floor(np.arange(sides)*k/sides).astype(int)
+        colors=np.broadcast_to(colors,rings.shape)[rows][:,cols]
+        rings=rings[rows][:,cols]
     l,k,_=rings.shape
     a=np.arange((l-1)*k).reshape(-1,k)
     b=np.roll(a,-1,axis=1)
@@ -207,7 +220,7 @@ class Field:
         smooth.SetInputConnection(mc.GetOutputPort())
         smooth.SetNumberOfIterations(24);smooth.SetPassBand(.045);smooth.NormalizeCoordinatesOn()
         dec=vtk.vtkQuadricDecimation()
-        dec.SetInputConnection(smooth.GetOutputPort());dec.SetTargetReduction(.87)
+        dec.SetInputConnection(smooth.GetOutputPort());dec.SetTargetReduction(.959 if model.medium else .87)
         dec.Update()
         obj=dec.GetOutput()
         p=vtk_to_numpy(obj.GetPoints().GetData()).copy()
@@ -326,13 +339,16 @@ def horse(grazing):
         locks=curve([q-.103*up,q+V([-.02,.014*s,.027]),q+V([sweep*.4,width*.70*s,-.031]),
                      q+V([sweep*.72,width*.96*s,-.104]),q+V([sweep*k,width*1.05*s,-fall*k]),
                      q+V([sweep*k-.034,width*1.01*s,-fall*k-.047])],12)
-        tube(hair,locks,[.028,.043,.048,.049,.045,.04,.034,.029,.023,.016,.009,.001],
+        if model.medium and j%3==1:
+            r(.82,1.28)
+            continue
+        tube(hair,locks,(1.25 if model.medium else 1)*V([.028,.043,.048,.049,.045,.04,.034,.029,.023,.016,.009,.001]),
              tuft*r(.82,1.28),7,.53,unit(V([1.,0.,-1.04 if grazing else .82])))
     for j in range(8):
         s=r(-.07,.07)
         tube(hair,curve([head(-.12,s,.095),head(-.065,s,.167),head(.014,s*.92,.166),
                          head(r(.065,.147),s+.038,.141)],9),np.linspace(.026,.001,9),tuft*r(.86,1.49))
-    for j in range(23):
+    for j in range(10 if model.medium else 23):
         q=ray(j*2.4)*r(.026,.088)
         tail=curve([[-.854,0,1.506],V([-1.029,0,1.434])+q*.57,V([-1.142,.009,1.12])+q,
                     V([-1.187,-.037,.746])+q*1.17,V([-1.25,-.054,.436])+q*1.22,
@@ -340,7 +356,7 @@ def horse(grazing):
         tube(hair,tail,np.interp(np.arange(15),[0,3,8,12,14],[.021,.047,.045,.026,.001]),tuft*r(.72,1.58),7)
 
 def grasses(point, scale, count=18, bloom=False):
-    for _ in range(count):
+    for _ in range(max(4,count//2) if model.medium else count):
         a=r(0,tau)
         turn=ray(a)
         normal=ray(a+pi/2)
@@ -355,7 +371,7 @@ def grasses(point, scale, count=18, bloom=False):
         model.add(grass,[q-width,q+width,mid-width*.61,mid+width*.61,end],
                   [[0,1,2],[1,3,2],[2,3,4]],c*V([.47,.52,.93,1,1.24])[:,None])
     if bloom:
-        for j in range(4):
+        for j in range(2 if model.medium else 4):
             b=point+ray(j*2.39)*r(.03,.155)*scale
             end=b+ray(j*2.39)*.105*scale+up*r(.16,.31)*scale
             tube(grass,[b-.02*up,end],[.006*scale,.003*scale],rgb('7b8535'),4,caps=False)
@@ -398,25 +414,26 @@ def paddock():
                 tube(wood,[prev+up*h-.079*direction,mid,q+up*h+.069*direction],
                     [.05,.044,.051],rgb('966543')*r(.92,1.11),8,1.19,up,.069)
         for h in [.33,.628]:
-            for j in range(3):
+            for j in ([1] if model.medium else range(3)):
                 tube('rope',[q+axis*(h-.021+j*.021)+ray(a)*.083 for a in np.linspace(0,tau,13)],.011,rgb('bd9766'),5)
         grasses(q,1.44,27)
-    for i in range(107):
+    for i in range(68 if model.medium else 107):
         a=r(0,tau)
         k=r(.67,1)
         p=ray(a)*k*V([2.67,1.79,1])
         if i%3==0:
             stone(p,V([1,.81,.74])*r(.038,.184))
         grasses(p,r(.45,1.04),16,i%9==0)
-    for i in range(165):
+    for i in range(48 if model.medium else 165):
         grasses(V([r(-2.31,2.24),r(-1.28,1.27),0]),r(.16,.52),10)
     for i in range(7):
         grasses(V([2.57+r(-.16,.16),-.305+r(-.12,.12),0]),.79,16)
 
-def sprig(q, v, tint, length):
+def sprig(q, v, tint, length, visible=True):
     # Folded blades grow on alternate sides of the stem with a short terminal leaf.
     end=q+v
-    tube(bark,[q,end],[.010,.002],rgb('69522c'),4,caps=False)
+    if visible:
+        tube(bark,[q,end],[.010,.002],rgb('69522c'),4,caps=False)
     for i in range(7):
         side=(1 if i%2 else -1)
         f=.22+i*.128
@@ -430,6 +447,14 @@ def sprig(q, v, tint, length):
         h=base+size*(.41*d+.096*up)
         u=size*t*r(.22,.355)
         c=tint*r(.8,1.17)
+        if model.medium:
+            if visible and i in (0,2,3,5,6):
+                size_factor=1.48
+                center=base+(h-base)*size_factor
+                span=u*size_factor
+                model.add(leaf,[base,center-span,base+(tip-base)*size_factor,center+span],
+                    [[0,1,2],[0,2,3]],c*V([.64,.98,1.14,1.05])[:,None])
+            continue
         shoulder=tip*.49+h*.51
         model.add(leaf,[base,h-u,h+.061*size*up,h+u,tip,shoulder-u*.77,shoulder+u*.77],
             [[0,1,2],[2,1,5],[2,5,4],[2,4,6],[2,6,3],[0,2,3]],c*V([.62,.95,1.08,1,1.14,.98,1.05])[:,None])
@@ -454,7 +479,10 @@ def branch(points, radii, sides, shade=1, twist=.09):
             hi=random.randrange(len(p)*2//3,len(p)+1)
             if hi-lo>=3:
                 R=np.sin(np.linspace(.04,3.12,hi-lo))**.6
-                tube(bark,w[lo:hi],V(radii[lo:hi])*R*r(.08,.17),c*r(.57,1.24),5,rough=.06)
+                rad=V(radii[lo:hi])*R*r(.08,.17)
+                tone=c*r(.57,1.24)
+                if not model.medium or (sides>=24 and j%3==0):
+                    tube(bark,w[lo:hi],rad,tone,5,rough=.06)
     return p
 
 def canopy(q, radius, exposure):
@@ -467,12 +495,14 @@ def canopy(q, radius, exposure):
         h=(.68-j*.092+r(-.17,.13))*radius
         center=q+D*k+h*up
         mid=q+D*k*.5+up*(h*.53+.084)
-        tube(bark,[q,mid,center],[.024,.016,.005],rgb('5e4d2a'),5,caps=False)
+        if not model.medium or j not in (2,5):
+            tube(bark,[q,mid,center],[.024,.016,.005],rgb('5e4d2a'),5,caps=False)
         tone=np.clip(exposure+.32*h+r(-.18,.14),0,1)
         tint=(1-tone)*rgb('256348')+tone*rgb('a5bf4a')
         for l in range(6):
             v=ray(l*2.4+a)*r(.16,.345)+up*r(-.083,.31)
-            sprig(center-v*.008,v,tint*r(.82,1.15),.198*radius+.095)
+            sprig(center-v*.008,v,tint*r(.82,1.15),.198*radius+.095,
+                  not model.medium or (j not in (2,5) and l not in (1,4)))
 
 def tree():
     for j in range(11):
@@ -510,7 +540,7 @@ def tree():
             branch([b,between,end],[R*.53,R*.41,R*.35,R*.31,.024,.017],9,.86)
             canopy(end,r(.49,.78),.218+.045*i)
     canopy(trunk[-1]+up*.001,.954,.871)
-    for i in range(53):
+    for i in range(34 if model.medium else 53):
         q=ray(i*2.4)*r(.51,1.76)
         if i%3==0:
             stone(q,V([1,.77,.784])*r(.095,.39))
@@ -518,7 +548,7 @@ def tree():
     # Understory ferns have smaller, cool green leaflets.
     for i in range(12):
         p=ray(i*2.4)*r(.61,1.41)
-        for j in range(7):
+        for j in range(4 if model.medium else 7):
             sprig(p,ray(j*2.4)*r(.174,.39)+up*r(.14,.42),rgb('668034'),.138)
 
 def meadow():

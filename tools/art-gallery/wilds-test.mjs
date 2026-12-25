@@ -5,7 +5,7 @@ import {makePalette} from './src/palette.js'
 import {Box3} from 'three'
 import {finish} from './src/finish.js'
 const catalog=JSON.parse(read('catalog.json'))
-for(const id of ['ENV-045','ENV-046']){
+for(const id of ['ENV-045','ENV-046','ENV-047','ENV-048']){
  const entry=catalog.find(m=>m.id===id)
  const b=read('assets/'+id+'.glb')
  const {scene}=await new GLTFLoader().parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.length),'')
@@ -43,7 +43,8 @@ for(const id of ['ENV-045','ENV-046']){
    const counts=new Map()
    for(const i of new Set(ix))counts.set(root(i),(counts.get(root(i))||0)+1)
    const [[body,n],...details]=[...counts].sort((a,b)=>b[1]-a[1])
-   assert.ok(n>p.count*.95&&details.every(([,n])=>n<100))
+   assert.deepEqual(details.map(([,size])=>size),id==='ENV-048'?[35,35,35,35,15,15]:[84,84,63,63,30,30])
+   assert.equal(n+details.reduce((s,[,size])=>s+size,0),p.count)
    // Check the four lower legs against actual hoof locations. The grazing
    // muzzle can also intersect this section, well away from the hooves.
    const points=[]
@@ -52,7 +53,7 @@ for(const id of ['ENV-045','ENV-046']){
    bodies++
   }
  })
- if(id==='ENV-046'){assert.equal(bodies,2);assert.equal(hooves,8)
+ if(id==='ENV-046'||id==='ENV-048'){assert.equal(bodies,2);assert.equal(hooves,8)
   const close=(points,[x,z])=>points.some(([a,b])=>Math.hypot(a-x,b-z)<.077)
   for(const foot of feet)assert.equal(skins.filter(body=>close(body,foot)).length,1)
   for(const body of skins)assert.equal(feet.filter(foot=>close(body,foot)).length,4)
