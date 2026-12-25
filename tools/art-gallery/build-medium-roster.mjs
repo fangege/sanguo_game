@@ -9,6 +9,6 @@ const {outputFiles:[bundle]}=await build({
  define:{'process.env.NODE_ENV':'"production"',__VUE_OPTIONS_API__:'false',__VUE_PROD_DEVTOOLS__:'false',__VUE_PROD_HYDRATION_MISMATCH_DETAILS__:'false'},
  plugins:[{name:'seven-units',setup(b){b.onLoad({filter:/[/]catalog[.]json$/},()=>({contents:JSON.stringify(models),loader:'json'}))}}]
 })
-const header=fs.readFileSync('out/index.html','utf8').split('<script src=')[0].replace('三国美术馆 · 模型库','英雄纪元 · 中精度兵种')
+const header=fs.readFileSync('out/index.html','utf8').split('<script src=')[0].replace('三国资源馆 · 模型库','英雄纪元 · 中精度兵种')
 const source=bundle.text.replaceAll(/<\/script/gi,'<\\/script').replaceAll('sanguo.gallery.','sanguo.medium.')
 fs.writeFileSync('out/HeroEra-Medium.html',header+'<script>window.pack='+JSON.stringify(pack)+'</script><script>'+source+'</script></html>')

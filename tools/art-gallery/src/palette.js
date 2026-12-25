@@ -56,7 +56,7 @@ export function makePalette(model,redraw,labels){
   for(const m of [].concat(o.material||[])){
    if(!m?.color||seenMaterial.has(m))continue;seenMaterial.add(m)
    // Original vertex colors already supply per-color editing. Textured and plain slots get explicit material controls.
-   if(a&&!m.map&&m.color.getHex()===0xffffff)continue
+   if(a&&(!m.map||m.userData?.vertexDyeDetail)&&m.color.getHex()===0xffffff)continue
    const [id,label]=materialKey(m,seenMaterial.size-1),original=m.color.clone(),sample=textureColor(m),gr=group(id,label,sample);gr.count++
    const entry={m,original,sample,id,uniform:null}
    if(m.map){

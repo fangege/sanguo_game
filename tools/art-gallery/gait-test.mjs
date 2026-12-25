@@ -1,3 +1,5 @@
+globalThis.self=globalThis
+globalThis.createImageBitmap=async()=>({width:512,height:256,close(){}})
 // Pass the unmodified private V1.12.0 roster directory as the first argument.
 import fs from 'node:fs'
 import path from 'node:path'

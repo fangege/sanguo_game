@@ -1,3 +1,5 @@
+globalThis.self=globalThis
+globalThis.createImageBitmap=async()=>({width:512,height:256,close(){}})
 import fs from 'node:fs'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
