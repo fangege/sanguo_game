@@ -1,3 +1,4 @@
+import {finish,scenery} from './finish.js'
 import * as T from 'three'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {makePalette} from './palette.js'
@@ -96,7 +97,9 @@ export function viewer(el,cam){
   if(disposed||request!==generation)return false
   const gltf=await loader.parseAsync(buf,''),obj=gltf.scene;obj.updateMatrixWorld(true);const b=new T.Box3().setFromObject(obj)
   function dispose(o){const gs=new Set(),ms=new Set(),ts=new Set();o.traverse(n=>{if(n.geometry)gs.add(n.geometry);for(const m of [].concat(n.material||[])){ms.add(m);for(const v of Object.values(m))if(v?.isTexture)ts.add(v)}});gs.forEach(g=>g.dispose());ms.forEach(m=>m.dispose());ts.forEach(t=>t.dispose())}
+  await scenery(obj,it.model||it.id,b)
   if(disposed||request!==generation){dispose(obj);return false}
+  finish(obj,it.model||it.id,b)
   const center=b.getCenter(new T.Vector3()),d=b.getSize(new T.Vector3())
   obj.position.set(-center.x,-b.min.y,-center.z)
   targetY=d.y/2;fit=12/Math.max(d.x,d.y,d.z,1)
