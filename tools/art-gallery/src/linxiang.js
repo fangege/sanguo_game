@@ -140,8 +140,18 @@ export function buildWalls(model,tufts,parts){
   if(!labels.length)return
   const w=el.clientWidth,h=el.clientHeight,placed=[]
   labels.forEach((tag,i)=>{
-   const p=anchors[i].position.clone().project(camera),x=(p.x+1)*w/2,y=(1-p.y)*h/2
-   tag.hidden=!show||p.z>1||p.z< -1||x<30||x>w-30||y<58||y>h-50||placed.some(([u,v])=>Math.abs(u-x)<58&&Math.abs(v-y)<26)
+   const p=anchors[i].position.clone().project(camera),compact=w<556||h<461
+   let x=(p.x+1)*w/2,y=(1-p.y)*h/2
+   tag.style.fontSize=compact?'10px':'12px'
+   tag.style.padding=compact?'2px 3px':'3px 7px'
+   if(compact){
+    const shift=i<2?(i===0?-14:14):i<4?18:i===4?0:-20
+    x+=shift
+    if(i===8)y-=5
+    if(i===1)y+=3
+   }
+   const dx=compact?39:58,dy=compact?19:26
+   tag.hidden=!show||p.z>1||p.z< -1||x<22||x>w-22||y<(compact?29:58)||y>h-(compact?34:50)||placed.some(([u,v])=>Math.abs(u-x)<dx&&Math.abs(v-y)<dy)
    if(!tag.hidden){tag.style.left=x+'px';tag.style.top=y+'px';placed.push([x,y])}
   })
  }

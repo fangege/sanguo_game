@@ -137,7 +137,16 @@ nav .tree-model.chosen{outline:none;background:#e6eee6;color:#255a44}nav .tree-m
 
 .model-pane .top:has(.valley-weather){flex-wrap:wrap;gap:5px}.model-pane .top:has(.valley-weather) .tabs{background:#fffcf2eb;box-shadow:0 2px 9px #102f3526}
 
-.model-pane .pane-viewport:has(.wall-eras){container-type:inline-size}
 .model-pane .wall-eras{position:absolute;top:56px;left:2%;background:#fffcf2eb}
 .model-pane .wall-eras button{font-size:12px;padding:5px 9px}
-@container(max-width:550px){.model-pane .wall-eras{top:94px}.model-pane .wall-eras button,.model-pane .top:has(+.wall-eras) button{padding:4px 6px}}
+.model-pane .pane-viewport:has(.wall-eras){container-type:size}
+@container(max-width:555px) or (max-height:460px){
+ .model-pane .top:has(+.wall-eras){top:5px;left:1%;right:1%;gap:2px}
+ .model-pane .top:has(+.wall-eras) .tabs,.model-pane .wall-eras{padding:2px}
+ .model-pane .wall-eras{top:39px;left:1%}
+ .model-pane .top:has(+.wall-eras) button,.model-pane .wall-eras button{font-size:11px;padding:4px 3px}
+ .model-pane .wall-eras~.foot small{display:none}
+ .model-pane .wall-eras~.foot .tools button{padding:4px;font-size:11px}
+ .model-pane .wall-eras~.side button{width:26px;padding:3px 1px}
+}
+@container(max-width:330px){.model-pane .wall-eras{top:71px}}
