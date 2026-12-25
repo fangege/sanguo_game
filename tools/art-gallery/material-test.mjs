@@ -23,6 +23,6 @@ for(const entry of list){
  p.apply({})
  report.push({id,name:entry.name,stats,animations:animations.length,colors:p.rows.length})
 }
-assert.equal(new Set(report.map(x=>x.id)).size,223)
+assert.equal(new Set(report.map(x=>x.id)).size,225)
 if(process.argv[2])fs.writeFileSync(process.argv[2],JSON.stringify(report,null,2))
 console.log('PASS',report.length,'material masks, recolor isolation')

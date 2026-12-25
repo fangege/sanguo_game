@@ -10768,5 +10768,95 @@
       }
     ],
     "weapon": "长剑"
+  },
+  {
+    "id": "ENV-045",
+    "name": "风栖古樟 · 高精度",
+    "folder": "地图环境/高精度样板",
+    "version": 1,
+    "desc": "老樟树的主干向一侧扭转，根系在岩石间伸展。叶片沿细枝交错生长，树冠内侧深绿，外梢黄绿。 静态样板，未替换游戏。",
+    "check": "从侧面检查根系和枝干，从上方看树冠的疏密。可与 ENV-001、ENV-026 并列。",
+    "references": [],
+    "themes": [
+      "classic",
+      "hero",
+      "scroll"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "资源馆候选 · 未在游戏使用",
+        "source": "ENV-045.glb"
+      },
+      {
+        "theme": "hero",
+        "context": "资源馆候选 · 未在游戏使用",
+        "source": "ENV-045.glb"
+      },
+      {
+        "theme": "scroll",
+        "context": "资源馆候选 · 未在游戏使用",
+        "source": "ENV-045.glb"
+      }
+    ],
+    "previewDirection": [
+      -0.91,
+      0.39,
+      0.406
+    ],
+    "paletteLabels": {
+      "#79a342": "树冠",
+      "#79513a": "树皮与盘根",
+      "#979e45": "草丛",
+      "#948975": "山石",
+      "#f8c64e": "野花"
+    }
+  },
+  {
+    "id": "ENV-046",
+    "name": "春野牧马 · 高精度",
+    "folder": "地图环境/资源设施/高精度样板",
+    "version": 1,
+    "desc": "一匹赤骝昂首，一匹青骢低头吃草。肩颈和四肢连续成形，鬃尾分束，围栏只围三面。 静态样板，未替换游戏。",
+    "check": "旋转检查肩胛、飞节、蹄壳和鬃毛。可与 ENV-038、ENV-039 并列。",
+    "references": [],
+    "themes": [
+      "classic",
+      "hero",
+      "scroll"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "资源馆候选 · 未在游戏使用",
+        "source": "ENV-046.glb"
+      },
+      {
+        "theme": "hero",
+        "context": "资源馆候选 · 未在游戏使用",
+        "source": "ENV-046.glb"
+      },
+      {
+        "theme": "scroll",
+        "context": "资源馆候选 · 未在游戏使用",
+        "source": "ENV-046.glb"
+      }
+    ],
+    "previewDirection": [
+      -1,
+      0.52,
+      -0.148
+    ],
+    "paletteLabels": {
+      "#a6512a": "赤骝毛色",
+      "#bcbcb8": "青骢毛色",
+      "#34252a": "赤骝鬃尾",
+      "#62616a": "青骢鬃尾",
+      "#514137": "蹄壳",
+      "#93603b": "围栏",
+      "#979e45": "草丛",
+      "#948975": "山石",
+      "#f8c64e": "野花"
+    }
   }
 ]
