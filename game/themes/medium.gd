@@ -39,8 +39,34 @@ static func library(k):
 		if end+3*n>raw.size():return null
 		data[level]=raw.slice(end,end+3*n)
 		end+=3*n
+	if k==6:load_timber(data)
 	tracks[k]=data
 	return data
+
+# Optional per-vertex grain coordinates. A missing finish must not hide the unit.
+static func load_timber(data):
+	const PATH="res://game/themes/medium_timber.bin"
+	if not FileAccess.file_exists(PATH):return
+	var raw=FileAccess.get_file_as_bytes(PATH)
+	if raw.size()<8 or raw.slice(0,4).get_string_from_ascii()!="OAK1":return
+	var start=8+raw.decode_u32(4)
+	if start<=8 or start>raw.size():return
+	var timber={}
+	var cursor=start
+	for level in ["near","far"]:
+		if cursor+4>raw.size():return
+		var n=raw.decode_u32(cursor)
+		cursor+=4
+		if n*3!=data[level].size() or cursor+n*8>raw.size():return
+		timber[level]=raw.slice(cursor,cursor+n*8).to_float32_array()
+		cursor+=n*8
+	if cursor!=raw.size():return
+	var image=Image.new()
+	if image.load_png_from_buffer(raw.slice(8,start))!=OK:return
+	image.convert(Image.FORMAT_RGBA8)
+	image.generate_mipmaps()
+	timber.texture=ImageTexture.create_from_image(image)
+	data.timber=timber
 
 static func read_mesh(k,level):
 	var path="res://game/themes/medium_%d_%s.bin"%[k,level]
@@ -86,7 +112,11 @@ static func read_mesh(k,level):
 	for index in a[Mesh.ARRAY_INDEX]:
 		if index<0 or index>=n:return null
 	var model=ArrayMesh.new()
-	model.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,a)
+	var flags=0
+	if data.has("timber"):
+		a[Mesh.ARRAY_CUSTOM0]=data.timber[level]
+		flags=Mesh.ARRAY_CUSTOM_RG_FLOAT<<Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+	model.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,a,[],{},flags)
 	model.resource_name="HEX-%03d-%s"%[43+k,level]
 	cache[path]=model
 	return model
@@ -104,6 +134,9 @@ func build(k,slots,factor,cloth):
 	motion_data=library(k)
 	mat.set_shader_parameter("bones",motion_data.atlas)
 	mat.set_shader_parameter("paint",Vector3(dye.r,dye.g,dye.b))
+	if motion_data.has("timber"):
+		mat.set_shader_parameter("wood_map",motion_data.timber.texture)
+		mat.set_shader_parameter("has_timber",true)
 	material_override=mat
 	var batch=MultiMesh.new()
 	batch.transform_format=MultiMesh.TRANSFORM_3D

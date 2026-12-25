@@ -58,6 +58,15 @@ func run():
 		for k in 7:
 			var rank=stage.medium[7*side+k]
 			check(rank.role==k and rank.multimesh.instance_count==counts[k],"role count")
+			check(rank.motion_data.has("timber")==(k==6),"timber isolated to catapult")
+			if k==6 and rank.motion_data.has("timber"):
+				var mat=rank.material_override
+				check(mat.get_shader_parameter("has_timber")==true,"timber enabled")
+				check(mat.get_shader_parameter("wood_map")==stage.medium[6].motion_data.timber.texture,"shared grain")
+				for mesh in [rank.near_mesh,rank.far_mesh]:
+					var uv=mesh.surface_get_arrays(0)[Mesh.ARRAY_CUSTOM0]
+					check(uv.size()==2*mesh.surface_get_array_len(0),"timber coordinates")
+					check(uv.has(0.) and Array(uv).max()>.1 and Array(uv).max()<=1.,"wood and unpainted parts")
 			if k in [4,5]:
 				check(rank.motion_data.joints==18,"battle hoof rig")
 			check(rank.dye==Color(ui.style.dyes[side]),"battle colors")

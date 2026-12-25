@@ -2,6 +2,9 @@ shader_type spatial;
 render_mode cull_disabled;
 uniform sampler2D bones : filter_linear, repeat_disable;
 uniform float row;
+uniform sampler2D wood_map : filter_linear_mipmap, repeat_disable;
+uniform bool has_timber=false;
+varying vec2 timber_uv;
 varying vec3 pigment;
 varying float steel;
 
@@ -14,6 +17,7 @@ mat4 skin(float joint){
 }
 uniform vec3 paint;
 void vertex(){
+	timber_uv=CUSTOM0.xy;
 	pigment=UV.y>0.0?min(paint*UV.y,vec3(1.0)):COLOR.rgb;
 	steel=COLOR.a;
 	mat4 pose=skin(UV.x);
@@ -27,4 +31,11 @@ void fragment(){
 	ROUGHNESS=.78-.44*steel;
 	METALLIC=.43*steel;
 	EMISSION=.24*base+steel*vec3(.045,.055,.066);
+	if(has_timber && timber_uv.y>.05){
+		float fiber=texture(wood_map,timber_uv).r;
+		float tint=OUTPUT_IS_SRGB ? fiber : pow(fiber,2.2);
+		ALBEDO=base*tint;
+		ROUGHNESS=clamp(1.08-.18*fiber,.86,.98);
+		EMISSION=ALBEDO*.15;
+	}
 }
