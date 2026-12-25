@@ -24,3 +24,6 @@ __pycache__/
 /game/themes/medium_*.bin
 # Private gallery LODs, skin matrices, face maps and HUD previews.
 /game/gallery/
+
+# Local bake of SCENE-001 field props.
+/game/hex/qingxi.bin

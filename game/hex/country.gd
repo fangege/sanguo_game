@@ -164,6 +164,7 @@ func build(parent,b):
 			"沼泽":wetland.append(v)
 			"树林":groves.append(v)
 			"桥梁":add_mesh(style.crossing(span,p.y),Vector3(v.x,0,v.y))
+	if style.has_method("shape_relief"):style.shape_relief(peaks)
 	ground()
 	style.decorate(self,b.spec.get("ground",0))
 	if urban:preload("res://game/hex/precinct.gd").new().build(self,b)

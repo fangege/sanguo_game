@@ -363,7 +363,7 @@ func panel(h,ui,state):
 	button(h,Rect2(991,2,68,46),"%d 倍"%ui.pace,"倍速")
 	divider(h,1060,25,13)
 	button(h,Rect2(1061,2,71,46),"接管" if ui.auto_play else "托管","托管",true,ui.auto_play)
-	plaque(h,Rect2(-17,68,123,422 if ui.trial and b.spec.siege else 383 if ui.trial else 136 if state.retreat else 88),backing,Color("b89962"),12.)
+	plaque(h,Rect2(-17,68,123,461 if ui.trial and b.spec.siege else 422 if ui.trial else 136 if state.retreat else 88),backing,Color("b89962"),12.)
 	button(h,Rect2(2,71,99,36),"音效 "+ui.sound.LABELS[ui.sound.level]+" M","音效")
 	silk(h,Rect2(0,106,99,43),2,Color(1.4,1.48,1.6,.84))
 	button(h,Rect2(2,109,99,38),"格线 开 G" if ui.grid else "格线 关 G","网格")
@@ -375,10 +375,10 @@ func panel(h,ui,state):
 			var title=ui.TRIALS[i]
 			if i==sample and b.spec.siege:title+=" · "+["村寨","小城","郡城","大城","都市"][b.spec.get("city_level",3)-1]
 			button(h,Rect2(3,163+i*39,96,37),title,ui.TRIALS[i],true,i==sample)
-		fillet(h,Vector2(10,399),Vector2(94,399))
-		jewel(h,Vector2(52,399),4.5)
-		if b.spec.siege:button(h,Rect2(2,406,99,37),"换城重开","换城重开")
-		button(h,Rect2(2,445 if b.spec.siege else 406,99,38),"退出演武","退出")
+		fillet(h,Vector2(10,438),Vector2(94,438))
+		jewel(h,Vector2(52,438),4.5)
+		if b.spec.siege:button(h,Rect2(2,445,99,37),"换城重开","换城重开")
+		button(h,Rect2(2,484 if b.spec.siege else 445,99,38),"退出演武","退出")
 	elif state.retreat:button(h,Rect2(2,156,99,40),"撤退","撤退",state.ready)
 	strip(h,Rect2(0,735,1440,82))
 	for x in ([467,840] if state.unit and state.unit.k==7 else [467,604,710,840]):divider(h,x,773,23)

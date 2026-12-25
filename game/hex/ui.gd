@@ -1,6 +1,6 @@
 extends RefCounted
 const Board=preload("res://game/hex/board.gd")
-const TRIALS=["野战","援军","攻城","守城","计策一","计策二"]
+const TRIALS=["野战","援军","攻城","守城","计策一","计策二","南方山地"]
 var scene=preload("res://game/hex/scene.gd").new()
 var grid=true
 signal completed(answer)
@@ -58,6 +58,9 @@ func start(request,mouse):
 func build_view(preserve):
 	var old=scene.stage
 	style=themes.create()
+	if themes.current=="jade" and not b.spec.siege and b.spec.get("southern",false) and b.spec.get("ground",-1)==2:
+		var variant=preload("res://game/hex/themes/qingxi.gd").new()
+		if variant.available():style=variant
 	view.size=Vector2i(style.region.size*1.5)
 	var next=Stage.new()
 	view.add_child(next)
@@ -94,7 +97,7 @@ func morale_state():
 
 func on_map(p):
 	if AI_TAG.has_point(p) or MORALE[0].has_point(p) or MORALE[1].has_point(p):return false
-	return style.region.has_point(p) and not style.blocks(p) and not (trial and p.x<112 and p.y<(490 if b.spec.siege else 451)) and not confirm and b.winner<0
+	return style.region.has_point(p) and not style.blocks(p) and not (trial and p.x<112 and p.y<(529 if b.spec.siege else 490)) and not confirm and b.winner<0
 
 func select(id):
 	selected=id

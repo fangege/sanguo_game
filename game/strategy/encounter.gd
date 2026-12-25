@@ -83,6 +83,8 @@ func build(s,trial=false):
 		spec.ground=s.terrain_at(e.p)
 		if spec.ground>3:spec.ground=0
 		spec.ground_seed=e.p
+		# Use the same regional boundary as the campaign architecture.
+		spec.southern=s.point(e.p).y>360.
 		spec.waterway=e.p in s.state.fords
 	if siege:
 		if not trial:

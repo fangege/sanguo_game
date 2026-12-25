@@ -65,6 +65,10 @@ func open(g,id,practice=false):
 				drill.groups[0].names=names
 				for n in names:drill.heroes[n]=g.sim.encounter.officer(g.sim,n,true)
 				ui.add_sample(drill)
+			var valley=ui.samples[0].duplicate(true)
+			valley.merge({ "ground":2, "ground_seed":2504, "waterway":true, "southern":true },true)
+			valley.arena="青溪谷 · 南方山地"
+			ui.add_sample(valley)
 	active_mode=id
 	g.rts=ui
 	g.styles.suspend(true)
