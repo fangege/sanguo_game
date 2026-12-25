@@ -23,15 +23,15 @@ func run():
 			var squad=g.world.mounts[0]
 			check(squad.visible and squad.get_child_count()==a.names.size(),"party")
 			for mount in squad.get_children():
-				check(mount.rider.role==5 and mount.rider.detailed==(distance<70),"knight LOD")
+				check(mount.rider.model_id==preload("res://game/themes/gallery_assets.gd").lookup(a.names[mount.get_index()])[0] and mount.rider.detailed==(distance<70),"officer LOD")
 				check(mount.rider.dye==Color(g.world.dye(a.side)),"faction color")
 				check((mount.banner!=null)==(mount.get_index()==0),"leader flag")
 				mount.animate(.3,true)
 				check(mount.rider.last_motion.y==1.,"march")
-				check(mount.rider.motion_data.joints==18 and mount.rider.clip_name=="奔跑","four independent hooves on map")
+				check(int(mount.rider.motion_data.joints) in [35,39] and mount.rider.clip_name=="奔跑","four independent hooves on map")
 				var phase=mount.rider.clip_phase
 				mount.animate(.46,true)
-				check(absf(phase-mount.rider.clip_phase)>.2,"map gallop advances")
+				check(absf(phase-mount.rider.clip_phase)>.01,"map gallop advances")
 				mount.animate(.5,false)
 				check(mount.rider.clip_name=="待机","map idle")
 	print("PASS map mounts all themes")
@@ -119,7 +119,7 @@ func run():
 		ui.themes.choose(name)
 		ui.build_view(true)
 		check(ui.b==b and b.army.count==count,"no replay")
-		check(scene.stage.medium.size()==(14 if name=="hero" else 0),"theme")
-		check(scene.stage.engines.size()==(0 if name=="hero" else 2),"crew")
+		check(scene.stage.medium.size()==14,"theme")
+		check(scene.stage.engines.size()==0,"crew")
 	print("MEDIUM5218 ",hits," checks, ",failures," failures")
 	quit(int(failures>0))

@@ -1,4 +1,5 @@
 extends Node3D
+const Gallery=preload("res://game/themes/gallery_assets.gd")
 const MediumMount=preload("res://game/themes/medium_mount.gd")
 const Profile=preload("res://game/shared/profile.gd")
 var sim
@@ -529,10 +530,13 @@ func build_city(c,parent):
 	pivot.set_meta("plot",c.p)
 	pivot.set_meta("owner",c.side)
 	pivot.set_meta("tier",c.level)
+	var model_id=Gallery.site_id(style_pack.renderer,c,capital,region)
+	var close=Gallery.site(style_pack.renderer,model_id,true,renderer)
+	var distant=Gallery.site(style_pack.renderer,model_id,false,renderer) if close else null
 	for near in [true,false]:
-		var key=[c.type,c.level,c.side,near,capital,region,style,hero]
+		var key=[model_id,c.type,c.level,c.side,near,capital,region,style,hero]
 		if not architecture.has(key):
-			architecture[key]=renderer.landmark(c,style,near,capital,region,Insignia.tint(c.side).to_html(false),int(style_pack.mode))
+			architecture[key]=(close if near else distant) if close and distant else renderer.landmark(c,style,near,capital,region,Insignia.tint(c.side).to_html(false),int(style_pack.mode))
 		var node=MeshInstance3D.new()
 		node.mesh=architecture[key]
 		pivot.add_child(node)

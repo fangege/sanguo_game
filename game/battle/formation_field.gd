@@ -40,13 +40,17 @@ func arrange(m):
 		spawn(u)
 		var nodes=bodies[id]
 		nodes[0].rotation.y=direction*PI*.5
-		nodes[1].position.y=.65 if u.role==2 else 0.
+		var batch=nodes[1] is RankArt
+		if not batch:nodes[1].position.y=.65 if u.role==2 else 0.
 		var mm=nodes[3].multimesh
 		var slots=[]
 		for y in [-1,0,1]:
 			for x in ([0,-1,1] if k==6 else [0,-1,1,-2,2]):
 				if y==0 and x==0:continue
 				slots.append(Vector3(x*(1.9 if k==6 else 1.34),0,y*(2.63 if u.role==2 else 1.62)))
+		if batch:
+			slots.push_front(Vector3.ZERO)
+			if k==6:slots=[Vector3.ZERO]
 		mm.instance_count=slots.size()
 		for i in slots.size():
 			mm.set_instance_transform(i,Transform3D(Basis.IDENTITY,slots[i]))
@@ -64,14 +68,7 @@ func arrange(m):
 		var j=m.commanders[u.side].find(id)
 		var size=mini(5,m.commanders[u.side].size()-5*floori(j/5.))
 		spots[id]=Vector2(-direction*40.,(j%5-(size-1)*.5)*minf(11.,32./maxi(1,size-1))-.6)
-		var bow=Form.new()
-		var end=Vector3(.35,-.16,.27)
-		for i in 10:
-			var a=i*PI/10.
-			var b=(i+1)*PI/10.
-			bow.bar(Vector3(.35,.65-.81*cos(a),.27+.52*sin(a)),Vector3(.35,.65-.81*cos(b),.27+.52*sin(b)),.039,"c49550")
-		bow.bar(end,Vector3(.35,1.46,.27),.013,"ede9c5")
-		bows[id]=bow.add(rider.hand)
+		if rider is Mounted:continue
 		if "冲击" not in model.officers[id].skills:
 			var robe=Form.new()
 			robe.loft([[.02,.51,.49],[.66,.34,.3],[.95,.44,.29]],"ddd5ba")
@@ -81,7 +78,6 @@ func arrange(m):
 	refresh()
 
 var pages=[0,0]
-var bows={}
 var stones=[]
 var cracks=[]
 var dust=[]
@@ -155,15 +151,14 @@ func refresh():
 			root.visible=model.officers[id].hp>0 and shown(id)
 			var rider=bodies[id][1]
 			rider.animate(0.,false)
-			rider.rotate_joint(rider.hand.bone_idx,0.)
-			rider.hand.get_child(0).visible=true
-			bows[id].visible=false
+			if not rider is Mounted:rider.rotate_joint(rider.hand.bone_idx,0.)
 			continue
 		root.rotation.y=PI*.5 if model.side(id)==model.attacker else -PI*.5
 		root.visible=model.count[id]>0
 		var mm=bodies[id][3].multimesh
 		mm.visible_instance_count=ceili(mm.instance_count*float(model.count[id])/model.initial[id])
-		bodies[id][4].rotation.x=0.
+		if bodies[id][1] is RankArt:bodies[id][1].pose(false,0.,0.,0.,0.)
+		else:bodies[id][4].rotation.x=0.
 
 # Pass outside the front rank, then turn in toward the enemy archers.
 func flank_path(move,u):
@@ -204,20 +199,20 @@ func play(move,t):
 	if id>=15:
 		var rider=bodies[id][1]
 		var rush=move.skill=="冲击"
-		var shoot=move.skill=="射箭"
-		rider.animate(t*2.8,rush)
-		bows[id].visible=shoot
-		rider.hand.get_child(0).visible=not shoot
+		if rider is Mounted:rider.animate(t*2.8,rush,"冲锋" if rush else "号令",t)
+		else:rider.animate(t*2.8,rush)
 		if rush:
 			var toward=spots[id].direction_to(spots[target])
 			var z=sin(t*PI)
 			root.position=pt(spots[id].lerp(spots[target]-toward*2.7,z*z),.16*absf(sin(t*PI*9)))
 			var swings=3 if model.label(id)=="吕布" else 1
 			var slash=sin(clampf((t-.33)*3.,0.,1.)*PI*swings)
-			rider.rotate_joint(rider.hand.bone_idx,slash*1.4,Vector3.UP if model.label(id) in ["关羽","吕布"] else Vector3.RIGHT)
-		else:rider.rotate_joint(rider.hand.bone_idx,-wave*.64)
+			if not rider is Mounted:rider.rotate_joint(rider.hand.bone_idx,slash*1.4,Vector3.UP if model.label(id) in ["关羽","吕布"] else Vector3.RIGHT)
+		elif not rider is Mounted:rider.rotate_joint(rider.hand.bone_idx,-wave*.64)
 	else:
-		bodies[id][4].rotation.x=wave*.78
+		if bodies[id][1] is RankArt:
+			bodies[id][1].pose(false,t*2.,float(move.flank),wave,0.,false,2,t)
+		else:bodies[id][4].rotation.x=wave*.78
 		if move.flank:ride_around(move,t)
 		elif k not in [3,6]:
 			var toward=spots[id].direction_to(spots[target])

@@ -1,4 +1,6 @@
 extends "res://game/controls_test.gd"
+const GalleryMount=preload("res://game/themes/medium_mount.gd")
+const GalleryRank=preload("res://game/themes/medium.gd")
 const Arena=preload("res://game/battle/skirmish.gd")
 func check(g):
 	g.begin("shu")
@@ -66,6 +68,12 @@ func check(g):
 		u.stride=.8
 		f.refresh()
 		var body=f.bodies[u.id]
+		if body[1] is GalleryRank:
+			assert(body[1].multimesh.visible_instance_count>0 and body[1].clip_phase>0.)
+			f.distance=80.
+			f.refresh()
+			assert(body[1].multimesh.visible_instance_count==1)
+			continue
 		assert(body[4].mesh.get_aabb().size.length()>.32 and absf(body[4].rotation.x)>.1)
 		assert(body[3].multimesh.visible_instance_count==8)
 		assert(body[3].multimesh.get_instance_custom_data(0)!=body[3].multimesh.get_instance_custom_data(1) or DisplayServer.get_name()=="headless")
@@ -76,7 +84,9 @@ func check(g):
 	officer.casting=.3
 	f.refresh()
 	var rider=f.bodies[officer.id][1]
-	assert(absf(rider.skeleton.get_bone_pose_rotation(rider.hand.bone_idx).x)>.2)
+	if rider is GalleryMount:
+		assert(rider.rider.clip_name in ["号令","进击"])
+	else:assert(absf(rider.skeleton.get_bone_pose_rotation(rider.hand.bone_idx).x)>.2)
 	for skill in ["风暴","回春","火海","箭雨","破门","破阵"]:
 		b.pulses=[[officer.p,0,.44,4.,skill,skill]]
 		f.refresh()

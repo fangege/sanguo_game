@@ -511,3 +511,10 @@ func swap_mark(h,center,focused):
 		var tip=c+Vector2(6,-2.5)*direction
 		h.draw_line(c+Vector2(-6,-2.5)*direction,tip,tone,2.,true)
 		h.draw_line(tip,tip+Vector2(-4,-4)*direction,tone,2.,true)
+
+func medium_rank(k,side):
+	var rank=preload("res://game/themes/medium.gd").new()
+	var slots=[Vector3.ZERO] if k==6 else ranks(k)
+	if rank.build(k,slots,figure_scale[k],dyes[side]):return rank
+	rank.free()
+	return null

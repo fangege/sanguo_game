@@ -18,6 +18,6 @@ func run():
 	g.hud.queue_redraw()
 	for j in 4:await RenderingServer.frame_post_draw
 	var squad=g.world.mounts[0]
-	print("MAP ",squad.visible," ",squad.get_child_count()," ",squad.get_child(0).rider.multimesh.mesh.resource_name)
+	print("MAP ",squad.visible," ",squad.get_child_count()," ",squad.get_child(0).rider.mesh.resource_name)
 	root.get_texture().get_image().save_png(OS.get_environment("CAPTURE")+".png")
 	quit()

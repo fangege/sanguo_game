@@ -1,6 +1,7 @@
 extends Node3D
 const Form=preload("res://game/sculpt.gd")
 const Rank=preload("res://game/themes/medium.gd")
+const Officer=preload("res://game/themes/gallery_rider.gd")
 var rider
 var banner
 var phase
@@ -8,10 +9,13 @@ var detail=false
 
 func build(hero,chief,dye):
 	phase=abs(hero.hash()%570)*.01
-	rider=Rank.new()
-	if not rider.build(5,[Vector3.ZERO],1.08,dye):
+	rider=Officer.new()
+	if not rider.build(hero,dye):
 		rider.free()
-		return false
+		rider=Rank.new()
+		if not rider.build(5,[Vector3.ZERO],1.08,dye):
+			rider.free()
+			return false
 	add_child(rider)
 	if chief:
 		var pole=Form.new()
@@ -33,6 +37,9 @@ func build(hero,chief,dye):
 		silk.add(banner,"silk",preload("res://game/silk.gdshader"))
 	return true
 
-func animate(t,walking):
-	rider.pose(detail,t+phase,1. if walking else 0.,0.,0.)
+func animate(t,walking,action="",progress=0.):
+	if rider is Officer:
+		rider.pose(detail,t+phase,1. if walking else 0.,0.,0.,action,progress)
+	else:
+		rider.pose(detail,t+phase,1. if walking else 0.,0.,0.)
 	if banner:banner.rotation.y=.33+.27*sin(t*4.+phase)

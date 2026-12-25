@@ -47,10 +47,3 @@ func equip(parts,kind,side):
 	if kind==1:kit[0].set_meta("shield_bash",true)
 	if kind==5:kit[0].set_meta("integrated_boots",true)
 	parts.assign(kit)
-
-func medium_rank(k,side):
-	var rank=preload("res://game/themes/medium.gd").new()
-	var slots=[Vector3.ZERO] if k==6 else ranks(k)
-	if rank.build(k,slots,figure_scale[k],dyes[side]):return rank
-	rank.free()
-	return null

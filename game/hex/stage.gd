@@ -238,9 +238,7 @@ func setup(board,pack=null,roster=null):
 		add_child(root)
 		root.name="Rank_"+str(u.id)
 		if u.k==7:
-			var rider=preload("res://game/mount.gd").new()
-			root.add_child(rider)
-			rider.build(u.title,battle.factions[u.s],true,style.detailed_riders,style.dyes[u.s])
+			var rider=general(root,u.title,battle.factions[u.s],style.dyes[u.s],style.detailed_riders)
 			rider.scale=Vector3.ONE*style.rider_scale
 			if style.detailed_riders:
 				for cloth in rider.banner.get_children():
@@ -423,7 +421,18 @@ func update_units(scene):
 		root.rotation.y=angle
 		root.scale=Vector3.ONE*size_factor*style.unit_scale
 		if u.k==7:
-			nodes[1].animate(scene.clock,walking or (hit>.15 and scene.action!="射将"))
+			if nodes[1] is Mounted:
+				var focus=Vector3((shift.x-MID.x)*.1,0.,(shift.y-MID.y)*.1/Country.PITCH)
+				nodes[1].detail=zoom>=(1.28 if nodes[1].detail else 1.38) and pos.distance_to(focus)<20.
+				var clip=""
+				var progress=step
+				if charging:clip="冲锋"
+				elif playing and attack:clip="号令" if scene.action in b.arts.RANGE or scene.action=="射将" else "进击"
+				elif recoil>0.:
+					clip="受击"
+					progress=(step-scene.impact)/.31
+				nodes[1].animate(scene.clock,walking,clip,progress)
+			else:nodes[1].animate(scene.clock,walking or (hit>.15 and scene.action!="射将"))
 			nodes[1].rotation.x=-.19*hit+.18*recoil
 			continue
 		# Auras follow the animated formation, not the destination hex.

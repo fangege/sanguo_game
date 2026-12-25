@@ -27,7 +27,7 @@ func rock():
 	mat.set_shader_parameter("atlas",preload("res://art/hero_atlas.webp"))
 	return mat
 
-# One pair shared by every city. Private meshes are optional in a source checkout.
+# Capital pair and fallback for towns without a private tier mesh.
 const NEAR="res://game/themes/chique135_near.res"
 const FAR="res://game/themes/chique135_far.res"
 var chique=[]
@@ -43,14 +43,16 @@ func city_pair():
 	return chique
 
 func fit_city(c,models,radius):
-	if models[1].mesh!=city_pair()[0]:return super.fit_city(c,models,radius)
+	var id=models[1].mesh.get_meta("model_id","")
+	if not id.begins_with("MAP-13"):return super.fit_city(c,models,radius)
 	var bounds=models[1].mesh.get_aabb()
 	var factor=.78*radius/(bounds.size.x*.5)
 	for node in [models[1],models[2]]:
 		node.scale=Vector3.ONE*factor
 		node.position.y=.12
 	# Local +Z points out the gate. Attach the live standard to the central spire.
-	return Vector3(0,bounds.end.y-.22,-1.055)*factor+Vector3.UP*.12
+	var mast={"MAP-131":-.70,"MAP-132":-.79,"MAP-133":-.88,"MAP-134":-.96}.get(id,-1.055)
+	return Vector3(0,bounds.end.y-.22,mast)*factor+Vector3.UP*.12
 
 func landmark(c,style,near,capital,region,dye,mode):
 	if c.type=="city":

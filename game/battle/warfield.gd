@@ -2,7 +2,18 @@ extends Node3D
 const Profile=preload("res://game/shared/profile.gd")
 const Insignia=preload("res://game/shared/insignia.gd")
 const Form=preload("res://game/sculpt.gd")
+const Mounted=preload("res://game/themes/medium_mount.gd")
+const RankArt=preload("res://game/themes/medium.gd")
 var bodies=[]
+
+func general(parent,person,side,colour,detailed):
+	var rider=Mounted.new()
+	if not rider.build(person,true,colour):
+		rider.free()
+		rider=preload("res://game/mount.gd").new()
+		rider.build(person,side,true,detailed,colour)
+	parent.add_child(rider)
+	return rider
 var cache={}
 var cam=Camera3D.new()
 var center=Vector2.ZERO
@@ -218,12 +229,20 @@ func spawn(u):
 	var root=Node3D.new()
 	add_child(root)
 	if u.hero:
-		var rider=preload("res://game/mount.gd").new()
-		root.add_child(rider)
-		rider.build(u.hero,battle.factions[u.side],true,false,Insignia.battle(battle.factions,2 if u.allied else u.side).to_html(false))
+		var rider=general(root,u.hero,battle.factions[u.side],Insignia.battle(battle.factions,2 if u.allied else u.side).to_html(false),false)
 		rider.scale=Vector3.ONE*.78
 		bodies[u.id]=[root,rider,[]]
 		return
+	var rank=RankArt.new()
+	var slots=[Vector3.ZERO]
+	if u.branch!=6:
+		for j in [3,5,1,7,0,8,2,6]:
+			slots.append(Vector3((j%3-1)*1.1,0,(floori(j/3.)-1)*(2.68 if u.role==2 else 1.24)))
+	if rank.build(u.branch,slots,1.,Insignia.battle(battle.factions,2 if u.allied else u.side).to_html(false)):
+		root.add_child(rank)
+		bodies[u.id]=[root,rank,[],rank,null]
+		return
+	rank.free()
 	var set_=kit(u.role,2 if u.allied else u.side,u.branch)
 	var torso=piece(root,set_[0])
 	var arm=piece(torso,set_[3])
@@ -290,6 +309,11 @@ func refresh():
 		var phase=1.-clampf(u.swing/.39,0.,1.)
 		var strike=sin(PI*phase)*smoothstep(.15,.48,phase)-.31*sin(PI*minf(phase/.34,1.))
 		if u.hero:
+			if set_[1] is Mounted:
+				set_[1].detail=distance<48.
+				var cast=u.casting>0.
+				set_[1].animate(battle.elapsed,u.moving,"号令" if cast else "进击" if u.swing>0. else "",1.-u.casting/.62 if cast else phase)
+				continue
 			set_[1].animate(battle.elapsed,u.moving)
 			set_[1].rotation.x=strike*.19
 			var rider=set_[1]
@@ -300,10 +324,14 @@ func refresh():
 			var level=8 if distance<31. else 4 if distance<46. else 0
 			var mm=set_[3].multimesh
 			var amount=clampi(ceili(u.count*u.hp/u.cap*.09)-1,0,level)
-			mm.visible_instance_count=amount
 			var blend=smoothstep(29.,46.,distance)
 			var size=lerpf(.32 if u.role==2 else .41,.86,blend)
 			root.scale=Vector3.ONE*size
+			if set_[1] is RankArt:
+				mm.visible_instance_count=mini(mm.instance_count,amount+1)
+				set_[1].pose(distance<31.,battle.elapsed,float(u.moving),strike,0.,false,2 if u.swing>0. else -1,phase)
+				continue
+			mm.visible_instance_count=amount
 			for i in amount:
 				var gait=sin(u.stride+i*2.37) if u.moving else 0.
 				mm.set_instance_custom_data(i,Color(.5+.5*gait,.4+.5*strike,(1.-blend) if i<4 else (1.-smoothstep(23.,31.,distance)),float(u.role==2)))

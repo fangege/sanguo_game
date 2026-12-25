@@ -19,10 +19,16 @@ mat4 skin(float joint){
 		textureLod(bones,p+dx*2.,0.),vec4(0.,0.,0.,1.)));
 }
 uniform vec3 paint;
+uniform bool officer=false;
+uniform sampler2D portrait_map : source_color, filter_linear_mipmap, repeat_disable;
 void vertex(){
 	timber_uv=CUSTOM0.xy;
 	pigment=UV.y>0.0?min(paint*UV.y,vec3(1.0)):COLOR.rgb;
 	category=COLOR.a*255.;
+	if(officer && abs(category-1.)<.4){
+		// Retain the signature colours of the officer, with the army tint on textiles.
+		pigment=mix(pigment,paint*(.42+.65*max(pigment.r,max(pigment.g,pigment.b))),.29);
+	}
 	rest=VERTEX*grain_scale;
 	mat4 pose=skin(UV.x);
 	if(UV2.y>.001)pose=pose*(1.-UV2.y)+skin(UV2.x)*UV2.y;
@@ -60,6 +66,11 @@ void fragment(){
 	ROUGHNESS=clamp(rough,.29,.98);
 	METALLIC=metal;
 	EMISSION=.21*ALBEDO+metal*vec3(.085,.105,.12);
+	if(officer && kind==20.){
+		ALBEDO=texture(portrait_map,timber_uv).rgb*base;
+		EMISSION=.22*ALBEDO;
+		ROUGHNESS=.88;
+	}
 	if(has_timber && timber_uv.y>.05){
 		float fiber=texture(wood_map,timber_uv).r;
 		float tint=OUTPUT_IS_SRGB ? fiber : pow(fiber,2.2);

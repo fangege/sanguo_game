@@ -22,3 +22,5 @@ __pycache__/
 /game/hex/themes/guard_*.res
 /game/hex/guard.bin
 /game/themes/medium_*.bin
+# Private gallery LODs, skin matrices, face maps and HUD previews.
+/game/gallery/

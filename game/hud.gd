@@ -115,7 +115,11 @@ func button(x,y,w,caption,key="",color=pale,enabled=true,h=38):
 func portrait(n,x,y,d):
 	skin("chip",x-2,y-2,d+4,d+4,Color("75684e"))
 	if not portraits.has(n):
-		# Newly introduced officers use a name seal until a painted portrait is supplied.
+		var face=preload("res://game/themes/gallery_assets.gd").portrait(n)
+		if face:
+			draw_texture_rect(face,Rect2(x,y,d,d),false)
+			return
+		# Missing local art still has a readable name seal.
 		var seal=Rect2(x+1,y+1,d-2,d-2)
 		draw_rect(seal,cinnabar)
 		draw_rect(seal.grow(-2),paper,false,1.)

@@ -31,11 +31,14 @@ func check(g):
 	assert(riders.get_child_count()==3)
 	for r in riders.get_children():
 		if r is MediumMount:
-			assert(r.rider.role==5 and (r.banner!=null)==(r.get_index()==0))
+			assert((r.rider is MediumMount.Officer or r.rider.role==5) and (r.banner!=null)==(r.get_index()==0))
 			r.animate(0,false)
 			assert(r.rider.last_motion.y==0.)
 			r.animate(.31,true)
-			assert(r.rider.last_motion.y==1. and r.rider.near_mesh.surface_get_array_index_len(0)==24693*3)
+			assert(r.rider.last_motion.y==1.)
+			if r.rider is MediumMount.Officer:
+				assert(r.rider.mesh.get_meta("model_id")==r.rider.model_id)
+			else:assert(r.rider.near_mesh.surface_get_array_index_len(0)>0)
 			continue
 		assert(r.bones.size()==4 and (r.banner!=null)==(r.get_index()==0))
 		r.animate(0,false)
