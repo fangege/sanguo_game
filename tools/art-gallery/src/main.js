@@ -1,6 +1,7 @@
 import {unpackModel} from './assemble.mjs'
 import {useMotion} from './motion.js'
 import {createApp,reactive,computed,ref,onMounted,nextTick,onUnmounted,watch} from 'vue'
+import {valleyViewer} from './valley.js'
 import {viewer} from './view.js'
 import {render} from './template.js'
 const offline=!!window.pack
@@ -105,7 +106,9 @@ createApp({render,setup(){
   if(p.request!==request||!panes.includes(p))return
   try{
    let v=views.get(p.id)
-   if(!v){const el=document.getElementById('view-'+p.id);if(!el)return;v=viewer(el,p.cam);views.set(p.id,v);v.init()}
+   const valley=items[index].id==='SCENE-001'
+   if(v&&(valley||v.isValley)){v.destroy();views.delete(p.id);v=null}
+   if(!v){const el=document.getElementById('view-'+p.id);if(!el)return;v=(valley?valleyViewer:viewer)(el,p.cam);views.set(p.id,v);v.init()}
    v.reset();p.mode=0
    const shown=await v.show(items[index])
    if(shown&&request===p.request){const state=cache(p).get(index);if(state){v.restore(state.view);p.mode=state.mode}p.paletteRows=v.paletteRows();p.paletteTarget=p.paletteRows.find(x=>x.id==='roof')?.id||p.paletteRows[0]?.id||'';p.schemeChoice='';p.schemeName='';v.applyPalette(p.colors[items[index].id]||{});p.ready=true;motion.attach(p,v,state?.motion)}
@@ -158,7 +161,11 @@ createApp({render,setup(){
  }
  function syncCamera(){
   const source=activePane.value,target=panes.find(p=>p!==source)
-  if(source.ready&&target?.ready)views.get(target.id)?.restore(views.get(source.id).snapshot(),true)
+  if(source.ready&&target?.ready){
+   const a=views.get(source.id),b=views.get(target.id)
+   if(a.isValley&&b.isValley){target.mode=source.mode;b.mode(source.mode)}
+   b.restore(a.snapshot(),true)
+  }
  }
  function beginDrag(p,i,e){if(busy.value)return;drag.value={pane:p.id,index:i};e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',items[i].id)}
  function dropTab(p,i,e){

@@ -61,14 +61,19 @@
   <div class="pane-viewport">
    <div class="view-surface" :id="'view-'+pane.id"></div>
    <template v-if="pane.selected>=0">
-    <div class="top"><div class="tabs"><button v-for="(v,i) in ['单体','近景','远景','六角']" :disabled="!pane.ready" :class="{on:pane.mode===i}" @click="change(pane,i)">{{v}}</button></div></div>
+    <div class="top"><div class="tabs"><button v-for="(v,i) in (items[pane.selected].id==='SCENE-001'?['谷景','近景','战略','远景']:['单体','近景','远景','六角'])" :disabled="!pane.ready" :class="{on:pane.mode===i}" @click="change(pane,i)">{{v}}</button></div>
+     <div v-if="items[pane.selected].id==='SCENE-001'" class="tabs valley-weather">
+      <button v-for="(w,i) in ['晴天','阴天','雨天']" :disabled="!pane.ready" :class="{on:pane.cam.weather===i}" @click="invoke(pane,'weather',i)">{{w}}</button>
+      <button :disabled="!pane.ready" @click="invoke(pane,'pause')">{{pane.cam.paused?'播放动态':'暂停动态'}}</button>
+     </div>
+    </div>
     <div v-if="!pane.ready" class="loading">{{pane.err||'正在加载模型…'}} <button v-if="pane.err" @click="loadPanel(pane)">重试</button></div>
     <div class="side" v-if="pane.ready">
      <button class="palette-toggle" title="打开当前侧配色" aria-label="打开当前侧配色" @click="pane.paletteOpen=!pane.paletteOpen;updateFocus(pane)">🎨</button>
      <button title="放大" @click="invoke(pane,'zoom',1.18)">＋</button><button title="缩小" @click="invoke(pane,'zoom',.85)">−</button><button title="复位" @click="invoke(pane,'look',0)">⟲</button>
     </div>
-    <div class="hud"><span>{{items[pane.selected].id}}</span>　{{pane.cam.zoom}}%　{{pane.cam.angle}}° <span v-if="pane.mode"> · 比例示意</span></div>
-    <div v-if="pane.ready" class="pane-metrics">{{items[pane.selected].dim}} · {{items[pane.selected].tris}} 面</div>
+    <div v-if="items[pane.selected].id!=='SCENE-001'" class="hud"><span>{{items[pane.selected].id}}</span>　{{pane.cam.zoom}}%　{{pane.cam.angle}}° <span v-if="pane.mode"> · 比例示意</span></div>
+    <div v-if="pane.ready&&items[pane.selected].id!=='SCENE-001'" class="pane-metrics">{{items[pane.selected].dim}} · {{items[pane.selected].tris}} 面</div>
     <div class="foot" v-if="pane.ready"><div class="tools">
      <button v-for="(t,i) in ['斜视','正面','侧面','俯视','背面']" @click="invoke(pane,'look',i)">{{t}}</button>
      <button v-if="items[pane.selected].portrait" @click="invoke(pane,'look',5)">面部</button><i></i>
@@ -134,7 +139,7 @@
 <div class="usage-section"><div class="section">使用主题 <span v-if="cur.themes.length>1" class="shared-tag">共用模型</span></div>
 <div class="reference-chips theme-chips"><span v-for="t in cur.themes" :key="t" :class="'theme-'+t">{{themeNames[t]}}</span><span v-if="!cur.themes.length">当前无已验证使用关系</span></div>
 <div v-if="cur.usage.length" class="usage-details"><details v-for="t in cur.themes" :key="t"><summary>{{themeNames[t]}} · {{[...new Set(cur.usage.filter(u=>u.theme===t).map(u=>u.context))].join(' / ')}}</summary><div v-for="(u,i) in cur.usage.filter(u=>u.theme===t)" :key="i" class="usage-row"><small>{{u.context}} · {{u.source}}</small><div v-if="u.entities?.length" class="reference-chips"><span v-for="e in u.entities" :key="e.source" :title="e.source">{{e.name}}</span></div><small v-else-if="u.level">等级 {{u.level}} 可用变体</small></div></details></div></div>
-<dl><dt>模型格式</dt><dd>GLB　{{cur.mb ? cur.mb+' MB' : '加载后显示'}}</dd><dt>三角面</dt><dd>{{cur.tris}}</dd><dt>宽 × 深 × 高</dt><dd>{{cur.dim}}</dd></dl>
+<dl><dt>模型格式</dt><dd>GLB　{{cur.mb ? cur.mb+' MB' : '加载后显示'}}</dd><dt>三角面</dt><dd>{{cur.tris}}</dd><dt>{{cur.id==='SCENE-001'?'主题':'宽 × 深 × 高'}}</dt><dd>{{cur.dim}}</dd></dl>
 <div role="alert" class="warn" v-if="warning">{{warning}} <button @click="refresh">重试</button></div>
 <div v-if="cur.references?.length" class="reference-list">
  <div class="section">原实体索引（{{cur.references.length}}）<button @click="showRefs=!showRefs">{{showRefs?'收起':'查看全部'}}</button></div>
