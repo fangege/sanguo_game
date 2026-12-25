@@ -106,9 +106,9 @@ createApp({render,setup(){
   if(p.request!==request||!panes.includes(p))return
   try{
    let v=views.get(p.id)
-   const valley=items[index].id==='SCENE-001'
+   const valley=['SCENE-001','SCENE-002'].includes(items[index].id)
    if(v&&(valley||v.isValley)){v.destroy();views.delete(p.id);v=null}
-   if(!v){const el=document.getElementById('view-'+p.id);if(!el)return;v=(valley?valleyViewer:viewer)(el,p.cam);views.set(p.id,v);v.init()}
+   if(!v){const el=document.getElementById('view-'+p.id);if(!el)return;v=(valley?valleyViewer:viewer)(el,p.cam,items[index].id);views.set(p.id,v);v.init()}
    v.reset();p.mode=0
    const shown=await v.show(items[index])
    if(shown&&request===p.request){const state=cache(p).get(index);if(state){v.restore(state.view);p.mode=state.mode}p.paletteRows=v.paletteRows();p.paletteTarget=p.paletteRows.find(x=>x.id==='roof')?.id||p.paletteRows[0]?.id||'';p.schemeChoice='';p.schemeName='';v.applyPalette(p.colors[items[index].id]||{});p.ready=true;motion.attach(p,v,state?.motion)}

@@ -359,7 +359,7 @@ def garden():
         for j in range(6):rock(loc(x+r(-1.,1.),z+r(-1.,1.)),r(.13,.86))
 VGRASS=A([[.57],[.82],[1.19]])
 
-def export():
+def export(asset_id="SCENE-001",credit=None):
     data=bytearray()
     g=dict(asset=dict(version='2.0',generator='Qingxi valley'),scene=0,
         scenes=[dict(nodes=[])],nodes=[],meshes=[],materials=[],accessors=[],bufferViews=[])
@@ -369,6 +369,7 @@ def export():
         g['accessors'].append(dict(bufferView=idx,componentType=typ,count=len(v),type=kind,**kw))
         data.extend(v.tobytes());data.extend(bytes(-len(data)%4))
         return idx
+    if credit:g["asset"]["copyright"]=credit
     total=0
     for i,(name,(ps,fs,cs,uv,n)) in enumerate(batches.items()):
         p=(np.round(np.concatenate(ps)*512)/512).astype('<f4')
@@ -401,7 +402,7 @@ def export():
     js=json.dumps(g,separators=(',',':')).encode();js+=b' '*(-len(js)%4)
     raw=struct.pack('<4s3I4s',b'glTF',2,28+len(js)+len(data),len(js),b'JSON')+js+struct.pack('<I4s',len(data),b'BIN\0')+data
     Path('assets').mkdir(exist_ok=True)
-    Path('assets/SCENE-001.glb').write_bytes(raw)
+    Path("assets/"+asset_id+".glb").write_bytes(raw)
     print(total,'triangles',len(raw),'bytes',len(gzip.compress(raw)),'gzip')
 
 if __name__=='__main__':

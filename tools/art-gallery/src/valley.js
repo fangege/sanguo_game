@@ -64,6 +64,16 @@ const textures={
  float soil=smoothstep(.48,.72,big.g*.72+n.b*.28);
  diffuseColor.rgb*=mix(vec3(.74,1.,.89),vec3(1.23,1.01,.71),soil);
  diffuseColor.rgb*=.51+.48*n.x+.28*detail.y+.23*big.r;
+ if(changsha>.5){
+   float face=1.-clamp(vFace.y,0.,1.);
+   float stone=smoothstep(.32,.68,face+.45*(n.r-.51)+.38*(detail.b-.48))*smoothstep(.75,2.,vSite.y);
+   vec3 slab=texture2D(grain,vec2(vSite.x+vSite.z*.32,vSite.y*.43)*.67).rgb;
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.34,.365,.32)*(.23+.91*slab.g+.25*detail.g+.23*texture2D(grain,vec2(vSite.x+vSite.z*.85,vSite.y*.4)*2.1).b),stone*.81);
+   diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.64,.73,.35),vec3(.26,.46,.25),smoothstep(.0,4.8,vSite.y)),iso*.83);
+   float elev=(vSite.y/.019+27.)/20.;
+   float line=abs(fract(elev+.5)-.5)/max(fwidth(elev),.001);
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.045,.092,.032),iso*(1.-smoothstep(.36,1.22,line))*.86);
+ }
  `,
  Karst:`
  vec2 face=vec2(vSite.x+vSite.z*.76,vSite.y);
@@ -89,15 +99,22 @@ const textures={
  `,
  Mud:`diffuseColor.rgb*=.7+.51*texture2D(grain,vSite.xz*.48).r;`,
  Brook:`
- vec2 flow=vec2(vSite.x,vSite.z-time*.76);
+ vec2 flow=vec2(vSite.x,vSite.z+time*mix(-.76,.36,changsha));
  vec3 n=texture2D(grain,flow*vec2(.17,.28)).rgb;
  vec3 n2=texture2D(grain,vec2(vSite.x-time*.04,vSite.z+time*.38)*vec2(.11,.61)).rgb;
  float d=min(sUV.x,1.-sUV.x);
  float foam=(1.-smoothstep(.078,.149,d+.11*(n.g-.5)))*(.68+.32*n.r);
  float ripple=smoothstep(.58,.8,n.r*.48+n2.b*.52);
+ foam*=mix(1.,.52,changsha);ripple*=mix(1.,.38,changsha);
  diffuseColor.rgb*=.86+.44*n.g;
  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.93,.98,.85),foam);
  totalEmissiveRadiance+=vec3(.42,.79,.91)*(.99*ripple+.019+.055*n2.r);
+ if(changsha>.5){
+  vec3 sparkle=texture2D(grain,vec2(vSite.x*.41,vSite.z*3.1+time*.28)).rgb;
+  float crest=smoothstep(.64,.77,sparkle.b*.7+.30*n.r);
+  diffuseColor.rgb*=vec3(.62,.85,.96);
+  totalEmissiveRadiance+=vec3(.47,.63,.66)*crest;
+ }
  `
 }
 function scenicMaterial(type,uniforms,tufts=false){
@@ -106,7 +123,7 @@ function scenicMaterial(type,uniforms,tufts=false){
  m.customProgramCacheKey=()=>type+(tufts?'leaf':'')
  m.onBeforeCompile=shader=>{
   Object.assign(shader.uniforms,uniforms)
-  const vars='varying vec3 vSite,vFace; varying vec2 sUV; uniform float time,storm; uniform sampler2D grain;\n'
+  const vars='varying vec3 vSite,vFace; varying vec2 sUV; uniform float time,storm,iso,changsha; uniform sampler2D grain;\n'
   const wind=['Canopy','Bamboo','Grain','Meadow','Bloom'].includes(type)?
    `float wind=(sin(position.z*.78+time*1.6)+.38*cos(position.x*1.7+time*3.1))*(1.+storm*.92);
     transformed.x+=wind*${type==='Canopy'?'.051':'.023'};
@@ -136,8 +153,10 @@ function leafFringe(source,uniforms){
  const pos=[],sizes=[],norm=[],uv=[],ix=[],refs=[]
  for(let i=0;i<p.count;i++){
   const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
-  if(Math.abs(x)>28||Math.abs(z)>32)continue
-  const w=(.158+rand()*.21)*(y>4?1.28:.78)
+  const isMap=uniforms.changsha.value
+  if(!isMap&&(Math.abs(x)>28||Math.abs(z)>32))continue
+  if(isMap&&i%12===0)continue
+  const w=isMap?(.089+rand()*.132):(.158+rand()*.21)*(y>4?1.28:.78)
   const j=refs.length,t=rand()*6.28,cs=Math.cos(t)*w,sn=Math.sin(t)*w
   for(const [a,b] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
    pos.push(x,y,z);uv.push(.5+.5*a,.5+.5*b);refs.push(i)
@@ -171,33 +190,43 @@ function rainCurtain(){
  return rain
 }
 
-export function valleyViewer(el,cam){
- const scene=new T.Scene(),camera=new T.PerspectiveCamera(42,1,.14,320)
+export function valleyViewer(el,cam,id){
+ const cs=id==='SCENE-002'
+ const scene=new T.Scene(),camera=new T.PerspectiveCamera(42,1,.14,430)
  const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true})
  renderer.setPixelRatio(Math.min(1.6,window.devicePixelRatio))
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;renderer.shadowMap.autoUpdate=false
  const canvas=renderer.domElement
  el.append(canvas)
  const ctl=new OrbitControls(camera,canvas)
- Object.assign(ctl,{enablePan:false,minDistance:11,maxDistance:94,maxPolarAngle:1.425,minPolarAngle:.025,autoRotateSpeed:.54})
- const uniforms={time:{value:0},storm:{value:0},grain:{value:noiseTile()},haze:{value:new T.Color()}}
+ Object.assign(ctl,{enablePan:cs,screenSpacePanning:!cs,minDistance:cs?4:11,maxDistance:cs?280:94,maxPolarAngle:1.425,minPolarAngle:.025,autoRotateSpeed:.54})
+ const uniforms={iso:{value:0},changsha:{value:cs?1:0},time:{value:0},storm:{value:0},grain:{value:noiseTile()},haze:{value:new T.Color()}}
  const light=new T.DirectionalLight(),hemi=new T.HemisphereLight(),rain=rainCurtain()
- light.position.set(-24,30,19);light.castShadow=true
+ light.position.set(-24,30,19);if(cs)light.position.set(-43,52,27);light.castShadow=true
  light.shadow.mapSize.set(2048,2048)
  Object.assign(light.shadow.camera,{left:-27,right:27,top:26,bottom:-26,near:.4,far:90})
  Object.assign(light.shadow,{bias:-.00022,normalBias:.032,radius:2.1})
- scene.add(skyDome(uniforms),light,hemi,rain)
+ if(cs)Object.assign(light.shadow.camera,{left:-47,right:47,top:48,bottom:-48,far:170})
+ const sky=skyDome(uniforms)
+ scene.add(sky,light,hemi,rain)
+ if(cs)scene.background=new T.Color(0xe4e9d8)
  scene.fog=new T.Fog(0x9bd5ed,23,101)
  let dead=false,model,palette,tufts,frame=0,last=0,stage=0,weatherIndex=0,playing=true,base=1
- const poses=[[0,12.4,34,0,6.51,-1],[5.65,4.38,12.5,1.7,3.54,-1],[1,37,29,0,1.6,-1.5],[1,55,44,0,2.8,-3]]
+ const poses=cs?[[1,28,30,-1,1,-1],[5,11,15,-9,2,5],[2,14,1,6,1,-17],[0,133,4,0,.4,0]]:[[0,12.4,34,0,6.51,-1],[5.65,4.38,12.5,1.7,3.54,-1],[1,37,29,0,1.6,-1.5],[1,55,44,0,2.8,-3]]
  function fog(){
   const d=camera.position.distanceTo(ctl.target)
   scene.fog.near=d*(weatherIndex===0?.55:.42)
   scene.fog.far=d+[49,47,32][weatherIndex]
+  if(cs){scene.fog.near=d*(weatherIndex?.71:.79);scene.fog.far=d+[50,44,35][weatherIndex]}
  }
  function draw(){
   if(dead)return
   fog()
+  if(cs){
+   const overview=stage===3
+   sky.visible=!overview
+   if(overview){scene.fog.near=270;scene.fog.far=350}
+  }
   renderer.render(scene,camera)
   cam.angle=Math.round(ctl.getAzimuthalAngle()*180/Math.PI)
   cam.zoom=Math.round(100*base/camera.position.distanceTo(ctl.target))
@@ -240,28 +269,36 @@ export function valleyViewer(el,cam){
   renderer.setSize(w,h)
   camera.aspect=w/h
   camera.fov=T.MathUtils.clamp(40/Math.pow(camera.aspect/1.53,.59),34,74)
-  camera.updateProjectionMatrix();redraw()
+  camera.updateProjectionMatrix();if(cs&&stage===3)look();redraw()
  }
  const observer=new ResizeObserver(size);observer.observe(el)
  function look(i=0){
+  if(cs&&stage===3)poses[3][1]=Math.min(274,1.055*Math.max(46,48/camera.aspect)/Math.tan(camera.fov*Math.PI/360))
   const coords=poses[stage]
   ctl.target.fromArray(coords,3);camera.position.fromArray(coords)
   base=camera.position.distanceTo(ctl.target)
-  if(i)camera.position.copy(ctl.target).add(new T.Vector3(...[[0,0,1],[0,.44,1],[1,.64,0],[.01,1,.02],[0,.54,-1]][i]).normalize().multiplyScalar(base))
+  if(i)camera.position.copy(ctl.target).add(new T.Vector3(...[[0,cs?.53:0,1],[0,.44,1],[1,.64,0],[.01,1,.02],[0,.54,-1]][i]).normalize().multiplyScalar(base))
   ctl.update();redraw()
  }
  function mode(i){stage=i;look()}
  function zoom(f){camera.position.lerp(ctl.target,1-1/f);ctl.update();redraw()}
+ function contour(value=!cam.isolines){
+  cam.isolines=value;uniforms.iso.value=value?1:0
+  if(cs&&model){model.getObjectByName('Canopy').visible=!value;tufts.mesh.visible=!value&&!cam.wire;renderer.shadowMap.needsUpdate=true}
+  redraw()
+ }
  function reset(){
+  if(cs)contour(false)
   cam.wire=false;cam.spin=false;cam.paused=false;playing=true;ctl.autoRotate=false;weather(0);mode(0)
  }
- function snapshot(){return {valley:true,direction:camera.position.clone().sub(ctl.target).normalize().toArray(),zoom:base/ctl.getDistance(),stage,weather:weatherIndex,paused:!playing,wire:cam.wire,spin:ctl.autoRotate,light:light.position.x}}
+ function snapshot(){return {valley:true,isolines:!!cam.isolines,focus:cs?ctl.target.toArray():null,direction:camera.position.clone().sub(ctl.target).normalize().toArray(),zoom:base/ctl.getDistance(),stage,weather:weatherIndex,paused:!playing,wire:cam.wire,spin:ctl.autoRotate,light:light.position.x}}
  function restore(state,viewOnly=false){
   if(!state||(!state.valley&&!viewOnly))return
-  if(!viewOnly){mode(state.stage);weather(state.weather);playing=!state.paused;cam.paused=!playing;cam.spin=ctl.autoRotate=state.spin;light.position.x=state.light;renderer.shadowMap.needsUpdate=true;wire(state.wire)}
+  if(!viewOnly){mode(state.stage);if(cs)contour(!!state.isolines);weather(state.weather);playing=!state.paused;cam.paused=!playing;cam.spin=ctl.autoRotate=state.spin;light.position.x=state.light;renderer.shadowMap.needsUpdate=true;wire(state.wire)}
+  if(cs&&state.focus)ctl.target.fromArray(state.focus)
   camera.position.copy(ctl.target).add(new T.Vector3(...state.direction).multiplyScalar(base/state.zoom));ctl.update();redraw()
  }
- function wire(value){cam.wire=value;model?.traverse(o=>{if(o.isMesh)o.material.wireframe=value});if(tufts)tufts.mesh.visible=!value;redraw()}
+ function wire(value){cam.wire=value;model?.traverse(o=>{if(o.isMesh)o.material.wireframe=value});if(tufts)tufts.mesh.visible=!value&&!(cs&&cam.isolines);redraw()}
  async function show(it){
   const buffer=window.pack?await unpackModel(window.pack,it):await fetch('/models/'+it.id+'.glb').then(r=>{if(!r.ok)throw Error('请刷新页面确认设备授权');return r.arrayBuffer()})
   const gltf=await new GLTFLoader().parseAsync(buffer,'')
@@ -291,7 +328,7 @@ export function valleyViewer(el,cam){
   scene.traverse(o=>{o.geometry?.dispose();o.material?.dispose()})
   light.shadow.map?.dispose();uniforms.grain.value.dispose();renderer.dispose();renderer.forceContextLoss();canvas.remove()
  }
- return {isValley:true,init:size,show,look,zoom,mode,reset,weather,snapshot,restore,destroy,
+ return {isValley:true,contour,init:size,show,look,zoom,mode,reset,weather,snapshot,restore,destroy,
   clips:()=>[],paletteRows:()=>palette?.rows||[],applyPalette(colors){const out=palette?.apply(colors)||{};tufts?.sync();return out},
   pause(){playing=!playing;cam.paused=!playing;redraw()},spin(){ctl.autoRotate=!ctl.autoRotate;redraw();return ctl.autoRotate},
   light(){light.position.x*=-1;renderer.shadowMap.needsUpdate=true;redraw()},edges(){wire(!cam.wire)}}
