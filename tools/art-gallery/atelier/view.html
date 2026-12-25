@@ -15,9 +15,21 @@ button:hover{background:#ffffff12}button[aria-pressed=true]{background:#d9c59f;c
 #err{top:48%;text-align:center;width:100%;pointer-events:none}#ground{position:absolute;pointer-events:none;bottom:8%;height:10%;left:22%;right:22%;background:radial-gradient(ellipse,#070b16b0,transparent 70%)}
 body.zoom #ground,body.poster nav,body.poster footer{display:none}
 @media(max-width:1080px){footer{display:none}}@media(max-width:690px),(max-height:500px){button{font-size:12px;padding:9px 1.9vw}aside{letter-spacing:.05em}nav{bottom:2%}h1{font-size:28px}}
+#playback{position:absolute;z-index:2;bottom:calc(4% + 60px);left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:5px 10px;background:#152030e6;border:1px solid #cfd5de30;border-radius:11px;width:min(508px,94vw)}
+#playback select{font:inherit;border:none;background:#223145;color:#efe2c7;border-radius:6px;padding:7px}
+#playback input{flex:1;width:0;min-width:16px;accent-color:#ddc69c;cursor:pointer}
+#playback button{padding:7px 11px}
+body.poster #playback{display:none}
+@media(max-width:690px),(max-height:500px){#playback{font-size:12px;bottom:calc(2% + 50px);gap:5px}#playback button{padding:6px}#playback select{padding:6px 3px}}
+@media(max-height:480px) and (min-width:630px){#playback{left:auto;right:1.5%;transform:none;bottom:2%;width:44vw;height:47px}nav{left:1.5%;transform:none;width:51vw}nav button{flex:1;padding:8px 0}}
 </style>
 <body><header><small>英雄纪元　/　武将</small><h1>霜锋 <span>银甲枪将</span></h1></header>
 <aside>HERO-401</aside><footer>拖动旋转 · 滚轮缩放</footer>
 <nav aria-label="观赏角度"><button>斜前</button><button>正侧</button><button>正面</button><button>背面</button><button>特写</button><button>旋转</button><button>换色</button></nav>
+<section id="playback" aria-label="动作预览">
+<select id="clip" aria-label="动作"></select><button id="play">暂停</button>
+<input aria-label="动作进度" id="seek" type="range" min="0" max="1000" value="0">
+<select aria-label="动作速度" id="speed"><option value=".25">0.25×</option><option value=".5">0.5×</option><option selected value="1">1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
+</section>
 <div id="stage"><div id="ground"></div><div id="err">正在载入武将…</div></div>
 <!-- scene --></body></html>

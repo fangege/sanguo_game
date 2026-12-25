@@ -3,11 +3,11 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 async function setup(){
- const poster=location.hash==='#poster',buttons=[...document.querySelectorAll('button')]
+ const poster=location.hash==='#poster',buttons=[...document.querySelectorAll('nav button')]
  if(poster)document.body.classList.add('poster')
  const bytes=Uint8Array.from(atob(window.frost),c=>c.charCodeAt(0))
  const buf=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
- const s=new T.Scene(),o=(await new GLTFLoader().parseAsync(buf,'')).scene
+ const s=new T.Scene(),{scene:o,animations}=await new GLTFLoader().parseAsync(buf,'')
  const r=new T.WebGLRenderer({antialias:true,alpha:true})
  r.setPixelRatio(Math.min(devicePixelRatio,2))
  const stage=document.querySelector('#stage')
@@ -22,14 +22,51 @@ async function setup(){
  }
  const V=T.Vector3,c=new T.OrthographicCamera(-1,1,1,-1,.02,90),ctl=new OrbitControls(c,r.domElement)
  ctl.enablePan=false;ctl.minZoom=.4;ctl.maxZoom=6;ctl.autoRotateSpeed=1.6
- const angles=[[1,.183,.68],[1,.04,0],[0,.09,1],[-.72,.22,-1],[.68,.16,1]]
+ const mixer=new T.AnimationMixer(o)
+ const gaze=o.getObjectByName('J_gaze'),focus=new T.Vector3(),offset=new T.Vector3()
+ const [clip,play,seek,speed]=['clip','play','seek','speed'].map(id=>document.getElementById(id))
+ let playing=!poster,action,time=0
+ o.traverse(n=>{if(n.isSkinnedMesh)n.frustumCulled=false})
+ animations.forEach((a,i)=>clip.add(new Option(a.name,i)))
+ function setPlaying(on){
+  playing=on;play.textContent=on?'暂停':'播放';prev=0;draw()
+ }
+ function change(){
+  mixer.stopAllAction()
+  const anim=animations[Number(clip.value)]
+  action=mixer.clipAction(anim).reset().setLoop(T.LoopOnce,1).play()
+  action.clampWhenFinished=true;action.paused=true
+  time=poster ? .18*anim.duration:0
+  action.time=time;mixer.update(0)
+  setPlaying(!poster)
+  select(mode)
+ }
+ play.onclick=()=>setPlaying(!playing)
+ clip.onchange=change
+ seek.oninput=()=>{
+  setPlaying(false)
+  time=Number(seek.value)/1000*action.getClip().duration
+ }
+ document.addEventListener('visibilitychange',()=>{prev=0})
+ const angles=[[1,.156,.68],[1,.04,0],[0,.09,1],[-.72,.22,-1],[.44,.045,1]]
  let mode=0,frame,prev=0,color=0
  function draw(){
   if(frame)return
   frame=requestAnimationFrame(t=>{
-   if(ctl.autoRotate)ctl.update(Math.min(.05,(t-prev)/1000))
+   const dt=prev?Math.min(.1,(t-prev)/1000):0
+   const len=action.getClip().duration
+   if(playing)time=(time+dt*Number(speed.value))%len
+   action.time=time;mixer.update(0)
+   seek.value=Math.round(1000*time/len)
+   if(mode===4){
+    gaze.getWorldPosition(focus)
+    focus.y+=.205;focus.z+=.046
+    offset.subVectors(focus,ctl.target)
+    c.position.add(offset);ctl.target.copy(focus)
+   }
+   if(ctl.autoRotate)ctl.update(dt)
    r.render(s,c);prev=t;frame=0
-   if(ctl.autoRotate)draw()
+   if(playing||ctl.autoRotate)draw()
   })
  }
  ctl.addEventListener('change',draw)
@@ -43,25 +80,18 @@ async function setup(){
   buttons.slice(0,5).forEach((b,k)=>b.setAttribute('aria-pressed',String(i===k)))
   const w=stage.clientWidth,h=stage.clientHeight,a=w/h,dir=new V(...angles[i]).normalize()
   r.setSize(w,h)
-  const u=new V().crossVectors(c.up,dir).normalize(),v=new V().crossVectors(dir,u),p=new V()
-  let left=Infinity,right=-Infinity,top=-Infinity,bottom=Infinity
-  o.updateMatrixWorld()
-  o.traverse(n=>{
-   if(!n.isMesh)return
-   const pos=n.geometry.attributes.position
-   for(let j=0;j<pos.count;j++){
-    p.fromBufferAttribute(pos,j).applyMatrix4(n.matrixWorld)
-    const x=p.dot(u),y=p.dot(v)
-    left=Math.min(left,x);right=Math.max(right,x)
-    top=Math.max(top,y);bottom=Math.min(bottom,y)
-   }
-  })
-  let height=Math.max((right-left)/(.92*a),(top-bottom)/(poster?.82:.75))
-  ctl.target.copy(u).multiplyScalar((left+right)/2).addScaledVector(v,(top+bottom)/2)
+  // Keep all hooves and the lance in frame across each clip, including the apex.
+  const rear=clip.value==='6',hit=clip.value==='5',stab=clip.value==='4'
+  const span=rear?4.55:hit?3.95:3.34
+  const ui=poster?0:document.querySelector('#playback').getBoundingClientRect().height+
+   h-document.querySelector('#playback').getBoundingClientRect().bottom
+  const usable=Math.max(.5,1-ui/h)
+  let height=Math.max((i===2?3.32:rear?5.76:6.39)/(.96*a),span/((poster ? .855:.88)*usable))
+  ctl.target.set(0,span/2-height*(1-usable)*.49,rear?0:stab ? .475:.345)
   document.body.classList.toggle('zoom',i===4)
-  if(i===4){height=Math.max(1.12,1.33/a);ctl.target.set(0,2.34,.525)}
-  const floor=50-50*(top-bottom)/height
-  document.querySelector('#ground').style.bottom=(floor-7)+'%'
+  if(i===4)height=Math.max(1.38,1.25/a)
+  const floor=50-100*ctl.target.y/height
+  document.querySelector('#ground').style.bottom=(floor-5)+'%'
   c.position.copy(ctl.target).addScaledVector(dir,16)
   Object.assign(c,{left:-a*height/2,right:a*height/2,top:height/2,bottom:-height/2,zoom:1})
   c.updateProjectionMatrix();ctl.update();draw()
@@ -79,7 +109,8 @@ async function setup(){
   draw()
  }
  window.addEventListener('resize',()=>select(mode))
- select(0)
+ if(!poster)clip.value='2'
+ change()
  document.querySelector('#err').remove()
 }
 setup().catch(e=>{

@@ -1,22 +1,36 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
-import {Box3,Vector3} from 'three'
+import {Box3,Vector3,AnimationMixer,LoopOnce} from 'three'
 import {finish} from './src/finish.js'
 import {makePalette} from './src/palette.js'
 const src=readFileSync('assets/HERO-401.glb')
 async function load(){
  const {scene,animations}=await new GLTFLoader().parseAsync(src.buffer.slice(src.byteOffset,src.byteOffset+src.length),'')
- assert.equal(animations.length,0)
+ assert.deepEqual(animations.map(x=>x.name),['待机','慢走','奔跑','冲锋','突刺','受击','扬蹄'])
+ scene.animations=animations
  scene.updateMatrixWorld()
  return scene
 }
 const o=await load()
-const hoof=new Map()
+const hoof=new Map(),feet=[],bones=new Set()
+const actor=new AnimationMixer(o)
+let grip,shaft
 let tris=0,verts=0
 o.traverse(n=>{
  if(!n.isMesh)return
+ assert(n.isSkinnedMesh)
  const g=n.geometry
+ for(const b of n.skeleton.bones)bones.add(b)
+ const {skinWeight:w,skinIndex:j}=g.attributes
+ for(let i=0;i<w.count;i++){
+  assert.equal(w.getZ(i)+w.getW(i),0)
+  assert(Math.abs(w.getX(i)+w.getY(i)-1)<1e-6)
+  assert(j.getX(i)<n.skeleton.bones.length && j.getY(i)<n.skeleton.bones.length)
+ }
+ if(n.parent.name==='Lance_hand')grip=j.getX(0)
+ if(n.parent.name==='White_dragon_lance')shaft=j.getX(0)
+ if(n.material.name==='发蓝钢甲'&&/^(Fore|Hind)_/.test(n.parent.name))feet.push(n)
  assert(g.attributes.position.array.every(Number.isFinite))
  assert(g.attributes.normal.array.every(Number.isFinite))
  assert(g.index.array.every(i=>i<g.attributes.position.count))
@@ -38,13 +52,52 @@ for(const [name,p] of hoof){
   }
  }
 }
-assert.equal(tris,75906)
+assert.equal(tris,94860)
+assert.equal(bones.size,39)
+assert.equal(grip,shaft)
+assert(grip>0)
+let samples=0,near=Infinity,under=0
+for(const clip of o.animations){
+ actor.stopAllAction()
+ const action=actor.clipAction(clip).reset().setLoop(LoopOnce,1).play()
+ action.paused=action.clampWhenFinished=true
+ const poses=new Set(),contacts=new Set()
+ let previous,first
+ for(let i=0;i<=120;i++){
+  action.time=clip.duration*i/120
+  actor.update(0);o.updateMatrixWorld(true);samples++
+  const pose=[...bones].flatMap(b=>b.matrixWorld.elements.map(x=>Math.round(x*1e5)))
+  assert(pose.every(Number.isFinite))
+  if(!i)first=pose
+  if(i===120)assert(pose.every((x,k)=>Math.abs(x-first[k])<=1),clip.name)
+  poses.add(pose.join(','))
+  const boxes=feet.map(n=>new Box3().setFromObject(n,true))
+  const pts=boxes.map(b=>b.getCenter(new Vector3()))
+  for(let k=0;k<4;k++){
+   if(previous)assert(pts[k].distanceTo(previous[k])<.10,clip.name)
+   under=Math.min(under,boxes[k].min.y)
+   assert(boxes[k].min.y>-.006)
+   for(const q of pts.slice(k+1))near=Math.min(near,q.distanceTo(pts[k]))
+  }
+  contacts.add(boxes.filter(b=>b.min.y<.01).length)
+  previous=pts
+ }
+ assert(poses.size>100)
+ if(['奔跑','冲锋'].includes(clip.name))assert(contacts.has(0)&&contacts.has(1))
+ if(clip.name==='慢走')assert(!contacts.has(0))
+ if(clip.name==='扬蹄')assert(contacts.has(2))
+ console.log(clip.name,poses.size,'poses, hoof contacts',Array.from(contacts))
+}
+assert(near>.30)
+console.log(samples,'samples',near,'min spacing',under,'min shoe height')
+actor.stopAllAction()
+o.updateMatrixWorld(true)
 function palette(scene){
  finish(scene,'HERO-401',new Box3().setFromObject(scene))
  return makePalette(scene,()=>{})
 }
 const a=palette(o),b=palette(await load())
-assert.equal(a.rows.length,21)
+assert.equal(a.rows.length,23)
 const {id,original}=a.rows.find(x=>x.label.startsWith('披风'))
 assert.equal(a.apply({[id]:'#892a30'})[id],'#892a30')
 assert.deepEqual(b.get(),{})
