@@ -13,10 +13,10 @@ for(const path of ['/models/HEX-042.glb','/_private/HEX-042.glb.gz','/models/HEX
 for(let n=43;n<=49;n++)for(const path of ["/models/HEX-0"+n+".glb","/_private/HEX-0"+n+".glb.gz"])assert.equal((await get(path)).status,401)
 assert.equal(access,0);db.prepare('INSERT INTO devices VALUES(?,?,unixepoch()+900,1)').run('local-test',code)
 assert.match(await (await get('/',cookie)).text(),/gallery.js\?v=1.19.0/)
-const cat=JSON.parse(read('catalog.json','utf8'));assert.equal(cat.length,228)
+const cat=JSON.parse(read('catalog.json','utf8'));assert.equal(cat.length,234)
 for(const m of cat){const r=await get('/models/'+m.id+'.glb',cookie);assert.equal(r.status,200);const b=Buffer.from(await r.arrayBuffer());assert.deepEqual(b,read('assets/'+(m.model||m.id)+'.glb'));}
 assert.equal((await get('/_private/MAP-145.glb.gz',cookie)).status,404)
 const js=await (await get('/gallery.js',cookie)).text();for(const id of ['HEX-042','HEX-039','HEX-040','HEX-041','HEX-037','HEX-038','MAP-145','gallery-palette-v1','sanguo.gallery.color-schemes.v1'])assert.ok(js.includes(id))
 const history=await worker.fetch(new Request(host+'/_gallery/history-v2',{method:'POST',headers:{Cookie:cookie,'Content-Type':'application/json',Origin:host},body:JSON.stringify({asset:'MAP-145@v1',state:'approved',note:'isolated test',base:0})}),{DB,ASSETS});assert.equal(history.status,200)
 db.exec('UPDATE devices SET active=0');assert.equal((await get('/models/MAP-145.glb',cookie)).status,401)
-console.log('PASS: 228 unique model routes byte-exact, prototypes online review keys, private assets and authorization preserved')
+console.log('PASS: 234 unique model routes byte-exact, prototypes online review keys, private assets and authorization preserved')
