@@ -1,7 +1,8 @@
+import {assemble} from './src/assemble.mjs'
 import {execFileSync} from 'node:child_process'
 import {withSound} from './sound/build.mjs'
 import {readFileSync as read,writeFileSync as write,mkdirSync} from 'node:fs'
-import {gzipSync,gunzipSync} from 'node:zlib'
+import {gzipSync} from 'node:zlib'
 import {compile} from '@vue/compiler-dom'
 import {build} from 'esbuild'
 mkdirSync('out',{recursive:true})
@@ -21,25 +22,37 @@ for(const [i,m] of catalog.entries()){
   assets.set(asset,'model'+i)
   imports.push("import model"+i+" from './"+asset+".glb.gz'")
  }
- records.push("[ '"+m.id+"', {key:'"+m.id+"@v"+m.version+"',data:"+assets.get(asset)+"} ]")
+ records.push("[ '"+m.id+"', {key:'"+m.id+"@v"+m.version+"',data:"+assets.get(asset)+",base:"+JSON.stringify(m.recipeBase||null)+"} ]")
  for(const ref of m.references||[]){
   if(ref.id===m.id)continue
   if(!/^[A-Z]{2,12}-[0-9]{3,}$/.test(ref.id)||ids.has(ref.id))throw Error('Invalid legacy ID '+ref.id)
   ids.add(ref.id)
-  records.push("[ '"+ref.id+"', {key:null,data:"+assets.get(asset)+"} ]")
+  records.push("[ '"+ref.id+"', {key:null,data:"+assets.get(asset)+",base:"+JSON.stringify(m.recipeBase||null)+"} ]")
  }
 
 }
-write('out/worker.mjs',withSound(read('worker.mjs','utf8')).replace('// @catalog',imports.join('\n')+'\nconst models=new Map(['+records.join(',')+'])'))
+write('out/worker.mjs',withSound(read('worker.mjs','utf8')).replace('// @assemble',assemble.toString()).replace('// @catalog',imports.join('\n')+'\nconst models=new Map(['+records.join(',')+'])'))
 
+function packVariant(raw,baseId){
+ const base=read('assets/'+baseId+'.glb')
+ const cut=28+raw.readUInt32LE(12),offset=28+base.readUInt32LE(12)
+ const gltf=JSON.parse(base.subarray(20,offset-8))
+ const length=gltf.bufferViews[gltf.images[0].bufferView].byteOffset
+ if(!base.subarray(offset,offset+length).equals(raw.subarray(cut,cut+length)))throw Error('Different base geometry: '+baseId)
+ const header=Buffer.alloc(12)
+ header.writeUInt32LE(cut);header.writeUInt32LE(offset,4);header.writeUInt32LE(length,8)
+ return Buffer.concat([header,raw.subarray(0,cut),raw.subarray(cut+length)])
+}
 for(const id of assets.keys()){
- const bytes=process.env.REUSE_MODELS==='1'?read('out/'+id+'.glb.gz'):gzipSync(read('assets/'+id+'.glb'),{level:9})
- const raw=gunzipSync(bytes);if(raw.readUInt32LE(0)!==0x46546c67||raw.readUInt32LE(8)!==raw.length)throw Error('Invalid GLB: '+id)
+ const base=catalog.find(m=>m.id===id)?.recipeBase
+ const raw=read('assets/'+id+'.glb')
+ if(raw.readUInt32LE(0)!==0x46546c67||raw.readUInt32LE(8)!==raw.length)throw Error('Invalid GLB: '+id)
+ const bytes=gzipSync(base?packVariant(raw,base):raw,{level:base?8:9})
  pack[id]=bytes.toString('base64')
- if(process.env.REUSE_MODELS!=='1')write('out/'+id+'.glb.gz',bytes)
+ write('out/'+id+'.glb.gz',bytes)
 }
 const header='<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>三国资源馆 · 模型库</title><style>'+read('src/style.css')+'</style><div id="app"></div>'
-write('out/index.html',header+'<script src="/gallery.js?v=1.16.1"></script></html>')
+write('out/index.html',header+'<script src="/gallery.js?v=1.17.0"></script></html>')
 for(const f of ['index.html','gallery.js'])write('out/'+f+'.gz',gzipSync(read('out/'+f),{level:9}))
 write('out/Sanguo-Gallery-V1.html',header+'<script>window.pack='+JSON.stringify(pack)+'</script><script>'+read('out/gallery.js','utf8').replaceAll(/<\/script/gi,'<\\/script')+'</script></html>')
 

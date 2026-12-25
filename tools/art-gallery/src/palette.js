@@ -62,8 +62,8 @@ export function makePalette(model,redraw,labels){
    // V3 bakes brows, eyes and lip colour into one UV atlas. Retain the V2
    // skin and lip slots so an existing lipstick preset never dyes the face.
    if(m.name==='肤色')skinKey=materialKey(m,seenMaterial.size-1)[0]
-   if(m.map&&/^面部 · (霜锋|张飞|诸葛亮)$/.test(m.name)){
-    const zone={'面部 · 霜锋':'.506,.726','面部 · 张飞':'.500,.691','面部 · 诸葛亮':'.500,.711'}[m.name]
+   if(m.map&&m.name.startsWith('面部 · ')){
+    const zone={'面部 · 霜锋':'.506,.726','面部 · 张飞':'.500,.691','面部 · 诸葛亮':'.500,.711'}[m.name]||'.500,.721'
     const [id]=materialKey(m,seenMaterial.size-1)
     group(id,'唇色',new Color('#925647')).count++
     const tint={value:new Color(1,1,1)},lips={value:new Color(1,1,1)}

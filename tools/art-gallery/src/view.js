@@ -1,3 +1,4 @@
+import {unpackModel} from './assemble.mjs'
 import {finish,scenery} from './finish.js'
 import * as T from 'three'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
@@ -100,8 +101,7 @@ export function viewer(el,cam){
   const request=++generation
   let buf
   if(window.pack){
-   const bytes=Uint8Array.from(atob(window.pack[it.model||it.id]),c=>c.charCodeAt(0))
-   buf=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+   buf=await unpackModel(window.pack,it)
   }else{
    const r=await fetch('/models/'+it.id+'.glb')
    if(!r.ok)throw Error('无法读取模型，请刷新登录')

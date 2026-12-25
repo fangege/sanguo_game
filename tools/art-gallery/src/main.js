@@ -1,3 +1,4 @@
+import {unpackModel} from './assemble.mjs'
 import {useMotion} from './motion.js'
 import {createApp,reactive,computed,ref,onMounted,nextTick,onUnmounted,watch} from 'vue'
 import {viewer} from './view.js'
@@ -61,7 +62,7 @@ createApp({render,setup(){
  function disposePane(p){motion.detach(p);motion.linked.value=false;p.request++;views.get(p.id)?.destroy();views.delete(p.id);savedViews.delete(p.id);p.ready=false}
  const allTabs=computed(()=>panes.flatMap(p=>p.tabs))
  const allRows=ref([]),showRefs=ref(false),showArchived=ref(false)
- const archived=computed(()=>allRows.value.filter(r=>cur.value?.references?.some(a=>a.id!==cur.value.id&&r.asset===a.id+'@v'+a.version)))
+ const archived=computed(()=>allRows.value.filter(r=>cur.value?.references?.some(a=>r.asset!==cur.value.key&&r.asset===a.id+'@v'+a.version)))
  function refName(r){return cur.value?.references?.find(a=>r.asset===a.id+'@v'+a.version)?.name||r.asset}
  const msg=ref(''),busy=ref(false),log=ref(false)
  function apply(it,h){it.history=h;it.state=h[0]?.state||'pending';it.note=h[0]?.note||''}
@@ -239,7 +240,17 @@ createApp({render,setup(){
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(allRows.value,null,2)],{type:'application/json'}));a.download='sanguo-reviews.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
  }
  function time(str){return new Date(str.includes('T')?str:str.replace(' ','T')+'Z').toLocaleString('zh-CN',{hour12:false})}
- return {linked:motion.linked,control:motion.control,...library,archived,showArchived,showRefs,refName,items,cur,ix,labels,status,refresh,warning,badge,ready,busy,msg,log,offline,pick,save,download,time,
+ async function exportModel(){
+  const m=cur.value
+  if(!offline||!m?.portrait)return
+  try{
+   const url=URL.createObjectURL(new Blob([await unpackModel(window.pack,m)],{type:'model/gltf-binary'}))
+   const a=document.createElement('a')
+   a.href=url;a.download=m.id+'.glb';a.click()
+   setTimeout(()=>URL.revokeObjectURL(url),30000)
+  }catch{msg.value='模型导出失败，请重新打开离线包'}
+ }
+ return {exportModel,linked:motion.linked,control:motion.control,...library,archived,showArchived,showRefs,refName,items,cur,ix,labels,status,refresh,warning,badge,ready,busy,msg,log,offline,pick,save,download,time,
  panes,activeId,activePane,allTabs,drag,updateFocus,selectTab,closeTab,closeAllTabs,splitActive,mergePanes,syncCamera,beginDrag,dropTab,loadPanel,change,invoke,presets,paletteColors,setColor,resetColors,preset,compareColors,schemeNames,saveScheme,loadScheme,deleteScheme,schemeNotice,
  full:()=>document.fullscreenElement?document.exitFullscreen():document.querySelector('main').requestFullscreen?.()}
 

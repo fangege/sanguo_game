@@ -1,4 +1,4 @@
-<header><div class="seal">三<br>国</div><strong>三国资源馆</strong><span class="sub">模型库</span><span class="grow"></span><span class="private">{{ offline ? '离线预览 · 仅本机保存' : '私有馆藏' }}</span><button :disabled="status!=='ok'||busy" @click="download">导出审核记录</button></header>
+<header><div class="seal">三<br>国</div><strong>三国资源馆</strong><span class="sub">模型库</span><span class="grow"></span><span class="private">{{ offline ? '离线预览 · 仅本机保存' : '私有馆藏' }}</span><button v-if="offline&&cur?.portrait" @click="exportModel" title="导出原始配色和全部动作">导出 GLB</button><button :disabled="status!=='ok'||busy" @click="download">导出审核记录</button></header>
 <div class="layout">
 <nav aria-label="模型库">
 <div class="finder tree-finder">

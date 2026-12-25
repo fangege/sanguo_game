@@ -1,6 +1,7 @@
 import app from './gallery.js.gz'
 import html from './index.html.gz'
 // @catalog
+// @assemble
 // @sound
 const soundKeys=new Set(sound.catalog.map(m=>m.id+'@v'+m.version))
 const files=new Map([
@@ -9,7 +10,7 @@ const files=new Map([
 ])
 const reviewKeys=new Set()
 for(const [id,m] of models){
- files.set('/models/'+id+'.glb',['model/gltf-binary',m.data])
+ files.set('/models/'+id+'.glb',['model/gltf-binary',m.data,models.get(m.base)?.data])
  if(m.key)reviewKeys.add(m.key)
 }
 const headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data: blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}
@@ -91,7 +92,14 @@ export default {
   }
   const entry=files.get(path)
   if(!entry)return respond('',404)
-  const stream=new Blob([entry[1]]).stream().pipeThrough(new DecompressionStream('gzip'))
+  const load=async file=>new Blob([file]).stream().pipeThrough(new DecompressionStream('gzip'))
+  let stream=await load(entry[1])
+  if(!stream)return respond('',503)
+  if(entry[2]){
+   const core=await load(entry[2])
+   if(!core)return respond('',503)
+   stream=assemble(await new Response(core).arrayBuffer(),await new Response(stream).arrayBuffer())
+  }
   const body=path==='/'?(await new Response(stream).text()).replaceAll('三国美术馆','三国资源馆').replace('</html>','<script src="/sounds/nav.js"></script></html>'):stream
   return respond(body,200,{'Content-Type':entry[0]})
  }
