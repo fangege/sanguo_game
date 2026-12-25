@@ -4,6 +4,8 @@ export const types=['保留原材质','织物','皮革','马毛','钢铁','金�
 const [original,cloth,leather,coat,steel,gold,wood,stone,tile,soil,leaf,hair,skin,paint,wall]=types.map((_,i)=>i)
 function named(name){
  const m=name.toLowerCase().replace(/\.\d+$/,'')
+ if(/肤色|唇色|面部/.test(m))return skin
+ if(/木柄/.test(m))return wood
  if(/^战马/.test(m))return coat
  if(/鬃/.test(m))return hair
  if(/蹄角|缰绳|皮带/.test(m))return leather

@@ -1,0 +1,23 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>霜锋 · 银甲枪将 | HERO-401</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 47% 38%,#565f6f,#303849 54%,#141927);color:#f3ebda;font:14px system-ui;overflow:hidden}
+#stage{height:100dvh;position:relative}canvas{display:block;cursor:grab}canvas:active{cursor:grabbing}
+header,aside,footer,nav,#err{position:absolute;z-index:1}
+header,aside,footer{pointer-events:none}header{top:5%;left:5%}small,aside,footer{font:500 clamp(11px,1vw,19px) system-ui;letter-spacing:.22em;color:#d1bf9a}
+h1{font:700 clamp(32px,3.65vw,80px)/1.3 "Noto Serif CJK SC","Songti SC",serif;margin:.15em 0;letter-spacing:.16em}
+h1 span{font:400 .37em system-ui;color:#ded9cc;letter-spacing:.26em;vertical-align:middle}
+aside{right:5%;top:5%;color:#c6cbd6}footer{right:5%;bottom:5%;color:#adbac9;letter-spacing:.12em}
+nav{display:flex;left:50%;bottom:4%;transform:translateX(-50%);gap:2px;background:#101722c9;border-radius:12px;border:1px solid #ffffff22;padding:5px;white-space:nowrap}
+button{font:inherit;color:#d2d7df;cursor:pointer;border:0;border-radius:8px;background:none;padding:10px 17px}
+button:hover{background:#ffffff12}button[aria-pressed=true]{background:#d9c59f;color:#161e2c}
+#err{top:48%;text-align:center;width:100%;pointer-events:none}#ground{position:absolute;pointer-events:none;bottom:8%;height:10%;left:22%;right:22%;background:radial-gradient(ellipse,#070b16b0,transparent 70%)}
+body.zoom #ground,body.poster nav,body.poster footer{display:none}
+@media(max-width:1080px){footer{display:none}}@media(max-width:690px),(max-height:500px){button{font-size:12px;padding:9px 1.9vw}aside{letter-spacing:.05em}nav{bottom:2%}h1{font-size:28px}}
+</style>
+<body><header><small>英雄纪元　/　武将</small><h1>霜锋 <span>银甲枪将</span></h1></header>
+<aside>HERO-401</aside><footer>拖动旋转 · 滚轮缩放</footer>
+<nav aria-label="观赏角度"><button>斜前</button><button>正侧</button><button>正面</button><button>背面</button><button>特写</button><button>旋转</button><button>换色</button></nav>
+<div id="stage"><div id="ground"></div><div id="err">正在载入武将…</div></div>
+<!-- scene --></body></html>
