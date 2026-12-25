@@ -62,7 +62,17 @@ export function viewer(el,cam){
  let palette,model,frame,last=0,stage=0,disposed=false
  const loader=new GLTFLoader()
  let generation=0, targetY=4.05, fit=1, previewDirection
- function draw(){if(disposed)return;renderer.render(scene,camera);cam.angle=Math.round(ctl.getAzimuthalAngle()*180/Math.PI);cam.zoom=Math.round(camera.zoom*100)}
+ let portrait=false,head=null
+ const focus=new T.Vector3()
+ function draw(){
+  if(disposed)return
+  if(portrait){
+   head.localToWorld(focus.set(0,.195,.073))
+   camera.position.sub(ctl.target).add(focus)
+   ctl.target.copy(focus)
+  }
+  renderer.render(scene,camera)
+  cam.angle=Math.round(ctl.getAzimuthalAngle()*180/Math.PI);cam.zoom=Math.round(camera.zoom*100)}
  function redraw(){if(disposed)return;if(!frame)frame=requestAnimationFrame(t=>{frame=0;if(ctl.autoRotate){ctl.update(Math.min((t-last)/1000,.05));redraw()}last=t;draw()})}
  ctl.addEventListener('change',redraw)
  function size(){
@@ -74,12 +84,15 @@ export function viewer(el,cam){
  }
  const observer=new ResizeObserver(size);observer.observe(el)
  function look(i=0){
-  const p=[previewDirection||[.61,.48,1],[0,.001,1],[1,.001,0],[0,1,.001],[-.72,.52,-1]][i]
+  portrait=i===5&&!!head
+  if(i===5&&!portrait)i=0
+  ctl.maxZoom=portrait?fit*21:fit*4
+  const p=[previewDirection||[.61,.48,1],[0,.001,1],[1,.001,0],[0,1,.001],[-.72,.52,-1],[.39,.045,1]][i]
   ctl.target.set(0,stage===2?targetY*.5:targetY,0)
   camera.position.copy(ctl.target).add(new T.Vector3(...p).normalize().multiplyScalar(36))
-  camera.zoom=fit*[1,.89,.46,.73][stage];camera.updateProjectionMatrix();ctl.update();draw()
+  camera.zoom=portrait?Math.min(camera.top*2/.774,camera.right*2/.625):fit*[1,.89,.46,.73][stage];camera.updateProjectionMatrix();ctl.update();draw()
  }
- function zoom(d){camera.zoom=T.MathUtils.clamp(camera.zoom*d,fit*.42,fit*4);camera.updateProjectionMatrix();redraw()}
+ function zoom(d){camera.zoom=T.MathUtils.clamp(camera.zoom*d,fit*.42,ctl.maxZoom);camera.updateProjectionMatrix();redraw()}
  function mode(i){stage=i;env.visible=i!==0;floor.visible=!env.visible;hex.visible=i===3;look()}
  function spin(){ctl.autoRotate=!ctl.autoRotate;redraw();return ctl.autoRotate}
  function edges(){cam.wire=!cam.wire;model?.traverse(o=>{if(o.isMesh)[].concat(o.material||[]).forEach(m=>m.wireframe=cam.wire)});redraw()}
@@ -114,6 +127,7 @@ export function viewer(el,cam){
    obj.traverse(o=>{if(o.isSkinnedMesh)o.frustumCulled=false})
    fit*=.91
   }
+  head=it.id==='HERO-401'?obj.getObjectByName('J_gaze'):null
   previewDirection=it.previewDirection;model=obj;palette=makePalette(model,redraw,it.paletteLabels);scene.add(model);look()
   const thumb=document.createElement('canvas'),len=Math.min(canvas.width,canvas.height)
   thumb.width=336;thumb.height=288
@@ -124,12 +138,14 @@ export function viewer(el,cam){
   return true
  }
  function init(){size()}
- function snapshot(){return {direction:camera.position.clone().sub(ctl.target).normalize().toArray(),zoom:camera.zoom/fit,stage,wire:!!cam.wire,spin:!!ctl.autoRotate,light:sun.position.x}}
+ function snapshot(){return {portrait,direction:camera.position.clone().sub(ctl.target).normalize().toArray(),zoom:camera.zoom/fit,stage,wire:!!cam.wire,spin:!!ctl.autoRotate,light:sun.position.x}}
  function restore(state,viewOnly=false){
   if(!state||disposed)return
   if(!viewOnly){mode(state.stage||0);cam.wire=!!state.wire;model?.traverse(o=>{if(o.isMesh)[].concat(o.material||[]).forEach(m=>m.wireframe=cam.wire)});ctl.autoRotate=!!state.spin;cam.spin=ctl.autoRotate;sun.position.x=state.light}
+  if(state.portrait&&head)look(5)
+  else if(portrait)look(0)
   camera.position.copy(ctl.target).add(new T.Vector3(...state.direction).multiplyScalar(36))
-  camera.zoom=T.MathUtils.clamp(fit*state.zoom,fit*.42,fit*4);camera.updateProjectionMatrix();ctl.update();redraw()
+  camera.zoom=T.MathUtils.clamp((state.portrait&&!head)?fit:fit*state.zoom,fit*.42,ctl.maxZoom);camera.updateProjectionMatrix();ctl.update();redraw()
  }
  function reset(){ctl.autoRotate=false;cam.spin=false;cam.wire=false;sun.position.x=-7;mode(0)}
  function destroy(){

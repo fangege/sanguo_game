@@ -36,7 +36,7 @@ async function setup(){
   const anim=animations[Number(clip.value)]
   action=mixer.clipAction(anim).reset().setLoop(T.LoopOnce,1).play()
   action.clampWhenFinished=true;action.paused=true
-  time=poster ? .18*anim.duration:0
+  time=0
   action.time=time;mixer.update(0)
   setPlaying(!poster)
   select(mode)
@@ -48,8 +48,8 @@ async function setup(){
   time=Number(seek.value)/1000*action.getClip().duration
  }
  document.addEventListener('visibilitychange',()=>{prev=0})
- const angles=[[1,.156,.68],[1,.04,0],[0,.09,1],[-.72,.22,-1],[.44,.045,1]]
- let mode=0,frame,prev=0,color=0
+ const angles=[[1,.156,.68],[1,.04,0],[0,.09,1],[-.72,.22,-1],[.38,.035,1]]
+ let mode=4,frame,prev=0,color=0
  function draw(){
   if(frame)return
   frame=requestAnimationFrame(t=>{
@@ -60,7 +60,7 @@ async function setup(){
    seek.value=Math.round(1000*time/len)
    if(mode===4){
     gaze.getWorldPosition(focus)
-    focus.y+=.205;focus.z+=.046
+    focus.y+=.225;focus.z+=.048
     offset.subVectors(focus,ctl.target)
     c.position.add(offset);ctl.target.copy(focus)
    }
@@ -89,7 +89,7 @@ async function setup(){
   let height=Math.max((i===2?3.32:rear?5.76:6.39)/(.96*a),span/((poster ? .855:.88)*usable))
   ctl.target.set(0,span/2-height*(1-usable)*.49,rear?0:stab ? .475:.345)
   document.body.classList.toggle('zoom',i===4)
-  if(i===4)height=Math.max(1.38,1.25/a)
+  if(i===4)height=Math.max((poster ? .875 : .99)/usable,.705/a)
   const floor=50-100*ctl.target.y/height
   document.querySelector('#ground').style.bottom=(floor-5)+'%'
   c.position.copy(ctl.target).addScaledVector(dir,16)
@@ -109,7 +109,7 @@ async function setup(){
   draw()
  }
  window.addEventListener('resize',()=>select(mode))
- if(!poster)clip.value='2'
+ if(location.hash==='#run'){mode=0;clip.value='2'}
  change()
  document.querySelector('#err').remove()
 }

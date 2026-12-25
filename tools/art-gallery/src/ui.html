@@ -70,7 +70,8 @@
     <div class="hud"><span>{{items[pane.selected].id}}</span>　{{pane.cam.zoom}}%　{{pane.cam.angle}}° <span v-if="pane.mode"> · 比例示意</span></div>
     <div v-if="pane.ready" class="pane-metrics">{{items[pane.selected].dim}} · {{items[pane.selected].tris}} 面</div>
     <div class="foot" v-if="pane.ready"><div class="tools">
-     <button v-for="(t,i) in ['斜视','正面','侧面','俯视','背面']" @click="invoke(pane,'look',i)">{{t}}</button><i></i>
+     <button v-for="(t,i) in ['斜视','正面','侧面','俯视','背面']" @click="invoke(pane,'look',i)">{{t}}</button>
+     <button v-if="items[pane.selected].id==='HERO-401'" @click="invoke(pane,'look',5)">面部</button><i></i>
      <button @click="pane.cam.spin=invoke(pane,'spin')" :class="{on:pane.cam.spin}">{{pane.cam.spin?'暂停':'旋转'}}</button><button @click="invoke(pane,'light')">光向</button><button @click="invoke(pane,'edges')" :class="{on:pane.cam.wire}">线框</button>
     </div>
     <small>拖动旋转 · 滚轮缩放</small></div>

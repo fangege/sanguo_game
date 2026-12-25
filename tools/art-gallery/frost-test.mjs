@@ -4,6 +4,8 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {Box3,Vector3,AnimationMixer,LoopOnce} from 'three'
 import {finish} from './src/finish.js'
 import {makePalette} from './src/palette.js'
+globalThis.self=globalThis
+globalThis.createImageBitmap=async()=>({width:1254,height:1254,close(){}})
 const src=readFileSync('assets/HERO-401.glb')
 async function load(){
  const {scene,animations}=await new GLTFLoader().parseAsync(src.buffer.slice(src.byteOffset,src.byteOffset+src.length),'')
@@ -13,6 +15,12 @@ async function load(){
  return scene
 }
 const o=await load()
+const surface=o.getObjectByName('Head').children.find(n=>n.material?.map)
+assert(surface)
+const atlas=surface.geometry.attributes.uv
+assert.equal(atlas.count,surface.geometry.attributes.position.count)
+assert(atlas.array.every(x=>x>=0&&x<=1))
+assert.equal(surface.material.name,'面部 · 霜锋')
 const hoof=new Map(),feet=[],bones=new Set()
 const actor=new AnimationMixer(o)
 let grip,shaft
@@ -52,7 +60,7 @@ for(const [name,p] of hoof){
   }
  }
 }
-assert.equal(tris,94860)
+assert.equal(tris,108494)
 assert.equal(bones.size,39)
 assert.equal(grip,shaft)
 assert(grip>0)
@@ -98,6 +106,9 @@ function palette(scene){
 }
 const a=palette(o),b=palette(await load())
 assert.equal(a.rows.length,23)
+for(const [id,label] of [['mat-18','肤色'],['mat-19','面部阴影'],['mat-20','唇色'],['mat-21','盔缨 · 霜白']]){
+ assert.equal(a.rows.find(r=>r.id===id).label,label)
+}
 const {id,original}=a.rows.find(x=>x.label.startsWith('披风'))
 assert.equal(a.apply({[id]:'#892a30'})[id],'#892a30')
 assert.deepEqual(b.get(),{})

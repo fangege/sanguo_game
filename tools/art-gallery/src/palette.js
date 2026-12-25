@@ -24,6 +24,7 @@ function textureColor(m){
 }
 // Each viewer owns a separately parsed scene. No shared mutable model, material or color attributes.
 export function makePalette(model,redraw,labels){
+ const portraits=[]
  const groups=new Map(),vertices=[],materials=[],seenGeometry=new Set(),seenMaterial=new Set(),vertexKeys=new Set()
  model.traverse(o=>{if(!o.isMesh)return;const a=o.geometry.getAttribute('_dye')||o.geometry.getAttribute('color');if(!a||seenGeometry.has(o.geometry))return;seenGeometry.add(o.geometry)
   for(let i=0;i<a.count;i++){vertexKeys.add([a.getX(i),a.getY(i),a.getZ(i)].map(x=>Math.round(x*255)).join(','));if(vertexKeys.size>128)break}
@@ -57,6 +58,27 @@ export function makePalette(model,redraw,labels){
    if(!m?.color||seenMaterial.has(m))continue;seenMaterial.add(m)
    // Original vertex colors already supply per-color editing. Textured and plain slots get explicit material controls.
    if(a&&(!m.map||m.userData?.vertexDyeDetail)&&m.color.getHex()===0xffffff)continue
+   // V3 bakes brows, eyes and lip colour into one UV atlas. Retain the V2
+   // skin and lip slots so an existing lipstick preset never dyes the face.
+   if(m.map&&m.name==='面部 · 霜锋'){
+    const [id]=materialKey(m,seenMaterial.size-1)
+    group(id,'唇色',new Color('#925647')).count++
+    const tint={value:new Color(1,1,1)},lips={value:new Color(1,1,1)}
+    const before=m.onBeforeCompile,key=m.customProgramCacheKey()
+    m.onBeforeCompile=function(shader,renderer){
+     before.call(this,shader,renderer)
+     shader.uniforms.portraitTint=tint
+     shader.uniforms.lipTint=lips
+     shader.fragmentShader='uniform vec3 portraitTint; uniform vec3 lipTint;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+      vec2 lipCoord=(vMapUv-vec2(.506,.726))/vec2(.117,.047);
+      float lipZone=1.-smoothstep(.50,1.02,length(lipCoord));
+      float eyeZone=(1.-smoothstep(.029,.064,abs(vMapUv.y-.382)))*smoothstep(.064,.098,abs(vMapUv.x-.5));
+      diffuseColor.rgb*=mix(mix(portraitTint,vec3(1.),eyeZone),lipTint,lipZone);`)
+    }
+    m.customProgramCacheKey=()=>key+'|frost-portrait-v3'
+    portraits.push({id,tint,lips});m.needsUpdate=true
+    continue
+   }
    const [id,label]=materialKey(m,seenMaterial.size-1),original=m.color.clone(),sample=textureColor(m),gr=group(id,label,sample);gr.count++
    const entry={m,original,sample,id,uniform:null}
    if(m.map){
@@ -87,6 +109,14 @@ export function makePalette(model,redraw,labels){
     dst[a]=Math.min(1,target.r*ratio);dst[a+1]=Math.min(1,target.g*ratio);dst[a+2]=Math.min(1,target.b*ratio)
    }
    attribute.needsUpdate=true
+  }
+  for(const {id,tint,lips} of portraits){
+   const update=(u,key)=>{
+    const target=targets.get(key)
+    if(target)u.value.setRGB(...target.toArray().map((v,i)=>v/Math.max(groups.get(key).base.toArray()[i],.005)))
+    else u.value.setRGB(1,1,1)
+   }
+   update(tint,'mat-18');update(lips,id)
   }
   for(const {m,original,sample,id,uniform} of materials){const target=targets.get(id),base=groups.get(id).base
    if(uniform){uniform.paletteEnabled.value=target?1:0;if(target){uniform.paletteColor.value.copy(target);uniform.paletteBase.value=Math.max(.005,lum(base))}}
