@@ -17,7 +17,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict')
    await select.selectOption('2')
    await scrub()
   }
-  for(const [id,names] of [['HERO-402',['待机','慢走','奔跑','冲锋','突刺','受击','扬蹄']],['HERO-403',['待机','慢走','奔跑','摇扇','号令','观星','颔首','冲锋','受击','扬蹄']]]){
+  for(const [id,names] of [['HERO-402',['待机','慢走','奔跑','冲锋','突刺','受击','扬蹄']],['HERO-403',['待机','慢走','奔跑','举剑','号令','观星','颔首','冲锋','受击','扬蹄']]]){
    await p.goto(file+id+'.html')
    await p.waitForSelector('#err',{state:'detached'})
    await check(p.locator('#clip'),names)

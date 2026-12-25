@@ -15,6 +15,22 @@ def read(id):
  n=struct.unpack_from('<I',b,12)[0]
  return json.loads(b[20:20+n]),b[28+n:]
 
+def jian(c,d,v,w,spine,edge,guard):
+ # One closed hilt, flared bronze guard and eight individually lit blade facets.
+ def Q(x,y=0,z=0):return c+x*d+y*v+z*w
+ tube(6,[Q(-.155),Q(.106)],.018,16)
+ for x in np.arange(-.118,.095,.015):disk(6,Q(x),d,.0195,.012,16)
+ for x,r,h in [(-.155,.036,.017),(-.135,.023,.019),(-.095,.021,.006),(.084,.021,.009),(.129,.031,.017)]:
+  disk(11,Q(x),d,r,h,16)
+ patch(guard,[[Q(x+t,y,z) for t,z in ((-r,0),(-r*.69,b),(r*.69,b),(r,0),(r*.69,-b),(-r*.69,-b))]
+             for y,x,r,b in [(-.103,.131,.005,.005),(-.073,.115,.012,.013),(0,.106,.027,.029),(.073,.115,.012,.013),(.103,.131,.005,.005)]],True,True)
+ for sign in [-1,1]:disk(15,Q(.106,0,sign*.028),w,.012,.005,12)
+ section=[(1,0),(.71,.56),(0,1),(-.71,.56),(-1,0),(-.71,-.56),(0,-1),(.71,-.56)]
+ rows=[(.12,.041,.013),(.157,.043,.012),(.699,.033,.009),(.827,.026,.007),(.959,.0002,.0001)]
+ for i in range(8):
+  patch(edge if i in (0,3,4,7) else spine,
+        [[Q(x,y*r,z*b) for y,z in (section[i],section[(i+1)%8])] for x,r,b in rows])
+
 def make(i):
  key,base,name,hat,wep,col,steel,horse,beard,size=spec[i];size=int(size)*.01;L=int(beard)*.01
  civil=base=="HERO-403"
@@ -22,13 +38,7 @@ def make(i):
  vi=g['images'][0]['bufferView'];im=g['bufferViews'][vi];jpg=(assets/'faces'/(key+'.jpg')).read_bytes();im['byteLength']=len(jpg)
  buf=bytearray(b[:im['byteOffset']]+jpg)
  g['nodes'][0]['name']=name;g['images'][0]['name']=name
- def acc(a,norm=False):
-  buf.extend(b'\0'*(-len(buf)%4))
-  idx=len(g['accessors']);v=len(g['bufferViews']);g['bufferViews'].append(dict(buffer=0,byteOffset=len(buf),byteLength=a.nbytes));buf.extend(a.tobytes())
-  x=dict(bufferView=v,type=['','SCALAR','VEC2','VEC3','VEC4'][1 if a.ndim==1 else a.shape[1]],count=len(a),componentType={'f':5126,'B':5121,'H':5123}[a.dtype.char])
-  if norm:x['normalized']=True
-  if a.dtype.char=='f':x.update(min=a.min(0).tolist(),max=a.max(0).tolist())
-  g['accessors'].append(x);return idx
+ acc=writer(g,buf)
  def arr(k):
   a=g['accessors'][k];st=g['bufferViews'][a['bufferView']]['byteOffset']
   return np.frombuffer(b,'f',a['count']*3,st).reshape(-1,3)
@@ -49,9 +59,13 @@ def make(i):
  paint(hair+1,'f1ede3' if white else '918579' if grey else '50372a','须发 · 束光')
  head=9 if civil else 23;arm=8 if civil else 19
  hm=g['meshes'][head];wm=g['meshes'][arm]
- wm['name']=wep;wm['primitives']=[p for p in wm['primitives'] if civil and p['material']==16]
+ if civil:
+  if wep[-1]!='剑' or wm['name']!='Sword':raise ValueError('需要佩剑版 HERO-403')
+ else:
+  wm['name']='Sword' if wep.endswith('剑') else wep
+  wm['primitives']=[]
  for node in g['nodes']:
-  if node.get('mesh')==arm:node['name']=wep
+  if node.get('mesh')==arm:node['name']=wm['name']
  def hide(j):
   for node in g['nodes']:
    if node.get('mesh')==j:node.pop('mesh');node.pop('skin',None)
@@ -60,7 +74,7 @@ def make(i):
  else:
   if hat.endswith(('巾','钗','冠','雉翎')):hide(24)
   if hat.endswith(('巾','钗','冠','角','耳','雉翎','盔')):hide(25)
- g['animations'][3 if civil else 4]['name']=('展令' if civil else '举弓' if wep.endswith('弓') else '进击')
+ if not civil:g['animations'][4]['name']='进击'
  F=unit(V(1,-.04,-.019) if civil else V(1,.21,-.085));R=unit(np.cross(Z,F));H=np.cross(F,R)
  O=V(.066,0,2.597) if civil else V(.529,.012,2.61)
  def P(x,y,z):return O+x*F+y*R+z*H
@@ -146,89 +160,79 @@ def make(i):
  part(arm)
  c=V(.488,-.411,2.053) if civil else V(1.049,-.722,2.385)
  d=unit(V(.67,-.54,1) if civil else V(1,-.178,-.393));v,w=frame(d,unit(V(1.26,1,0)) if civil else Z)
- if wep.endswith('弓'):
-  d=unit(V(.77,-.177,.697));v,w=frame(d,V(-.1,.9,.3))
  def Q(x,y=0,z=0):return c+x*d+y*v+z*w
  def blade(rows,k=9):
   patch(k,[[Q(x,y+a*r,z*b) for a,b in [(1,0),(0,1),(-1,0),(0,-1)]] for x,y,r,z in rows],True,True)
   for s in [-1,1]:tube(silver,[Q(x,y+s*r) for x,y,r,z in rows],.0035,5)
- short=civil or wep[-1] in '弓剑鞭' or wep in ['铃刀','古锭刀','火焰刀','弯刀']
- end=.128 if short else 1.167+.036*(i%6);tail=-.171 if short else -1.14
- tube(19,[Q(tail),Q(end+.053)],.022,14)
- for x in [tail,tail+.055,-.095,.094,end-.048,end]:
-  disk(gold,Q(x),d,.03,.025,12)
- for x in np.arange(-.08,.084,.014):disk(6,Q(x),d,.024,.011,12)
- k=wep[-1]
- if k in '刀剑枪戟':
-  sword=k=='剑';length=.687 if civil else .91 if short else .54 if k=='刀' else .416
-  scale=1.37 if i in (0,39,27) else 1
-  if k=='刀':
-   rows=[(0,0,.031),(.13,0,.082),(.42,.011,.098),(.75,.051,.089),(.91,.115,.05),(1,.19,.001)]
-  else:rows=[(0,0,.032),(.15,0,.058),(.62,0,.036),(1,0,.001)]
-  blade([(end+x*length,y*scale,r*scale,.018*(1-x)+.002) for x,y,r in rows],10 if i in (4,43) else 9)
-  if k=='戟' or wep=='钩镰刀':
-   for s in ([-1,1] if i in (39,11) else [1]):
-    blade([(end+x,s*y,z,.012) for x,y,z in [(-.141,.036,.002),(-.059,.103,.035),(.071,.141,.039),(.154,.135,.027),(.271,.085,.001)]])
-    for x in [-.034,.072]:tube(gold,[Q(end+x),Q(end+x,s*.135)],.016)
-  if sword or short:
-   tube(gold,[Q(end+.051,-.134),Q(end,-.032),Q(end,.032),Q(end+.051,.134)],[.005,.023,.023,.005],10,10)
-  if i==0 or k=='枪':
-   for j in range(12):
-    t=j*pi/6;tube(12,[Q(end,.024*cos(t),.024*sin(t)),Q(end-.126,.073*cos(t),.072*sin(t)),Q(end-.294,.085*cos(t)+.045,.065*sin(t))],[.013,.017,.001],7,9)
-  if i==1:
-   for z1 in [-.025,.025]:
-    tube(11,[Q(end,-.02,z1),Q(end+.102,-.039,z1),Q(end+.166,0,z1)],.006)
-   # Companion blade kept in its lacquered scabbard.
-   part(2)
-   a=V(.105,.247,1.946);axis=unit(V(1,.04,.29))
-   tube(6,[a-.747*axis,a],[.029,.041],12,ref=Z,squash=.56)
-   tube(19,[a,a+.236*axis],.02,10)
-   for x in [-.728,-.635,-.12,0,.221]:disk(gold,a+x*axis,axis,.045 if x else .08,.024)
-   part(arm)
-  if i==31:
-   for y in [-.074,0,.074]:oval(gold,Q(tail,y,-.047),(.036,.033,.034))
- elif k=='弓':
-  for s in [-1,1]:
-   ps=[Q(s*x,y) for x,y in [(0,0),(.22,-.063),(.48,-.193),(.66,-.328),(.764,-.302)]]
-   tube(6,ps,[.024,.033,.028,.012,.006],12,19);tube(gold,[p+w*.023 for p in ps],.004,6,19)
-   for p in ps[1:]:oval(gold,p,(.021,.029,.026))
-  tube(7,[Q(-.764,-.302),Q(.764,-.302)],.0026,6)
- elif k=='斧':
-  for s in ([-1,1] if i==13 else [1]):
-   blade([(end+x,y*s,z,.027) for x,y,z in [(-.19,.24,.001),(-.12,.17,.106),(-.046,.15,.143),(.076,.143,.144),(.192,.181,.09),(.23,.22,.001)]])
-  disk(gold,Q(end),d,.067,.239)
- elif k=='锤':
-  oval(9,Q(end),(.163,.163,.221),12,9,d,v)
-  for j in range(12):
-   u=v*cos(j*pi/6)+w*sin(j*pi/6)
-   tube(gold,[Q(end+x)+u*y for x,y in [(-.198,.061),(-.098,.159),(.097,.159),(.198,.061)]],.018,6)
-   if i==40:tube(10,[Q(end)+u*.154,Q(end)+u*.244],[.032,.001])
- elif k in '简书鞭':
-  tube(7 if civil else 9,[Q(-.16),Q(.275 if civil else .85)],.043,18)
-  for j in range(12):
-   t=j*pi/6;u=v*cos(t)+w*sin(t)
-   if civil:tube(19,[Q(-.15)+u*.043,Q(.256)+u*.043],.01)
-   else:disk(11,Q(.15+j*.06),d,.054,.021,10)
-  for x in [-.135,.125,.225]:disk(gold,Q(x),d,.056,.022,16)
- elif k=='笏':
-  tube(10,[Q(-.154),Q(.2),Q(.36,-.009),Q(.389,-.013)],[.035,.049,.053,.046],10,ref=v,squash=.29)
- elif k=='意':
-  tube(15,[Q(.101),Q(.214,.03),Q(.32,-.04),Q(.389,.028)],.024,12,16)
-  for j in [-1,0,1]:oval(15,Q(.388+.032*(j==0),.03+.051*j),(.038,.019,.048),14,9,d,v)
- else:
-  for j in range(-6,7):
-   t=j*.104;pts=[Q(.116+x*cos(t),x*sin(t),j*.005+.09*x*x) for x in np.linspace(0,.375-.003*j*j,12)]
-   tube(30 if i==21 else 29,pts,[.013+.022*sin(pi*t/11) for t in range(12)],10,ref=v,squash=.21)
-   tube(gold if j%3==0 else 31,[p+w*.006 for p in pts],.0028,5)
+ if not civil:
+  if wep.endswith('剑'):jian(c,d,v,w,9,10,11)
+  else:
+   short=wep[-1]=='鞭' or wep in ['铃刀','古锭刀','火焰刀','弯刀']
+   end=.128 if short else 1.167+.036*(i%6);tail=-.171 if short else -1.14
+   tube(19,[Q(tail),Q(end+.053)],.022,14)
+   for x in [tail,tail+.055,-.095,.094,end-.048,end]:
+    disk(gold,Q(x),d,.03,.025,12)
+   for x in np.arange(-.08,.084,.014):disk(6,Q(x),d,.024,.011,12)
+   k=wep[-1]
+   if k in '刀枪戟':
+    length=.91 if short else .54 if k=='刀' else .416
+    scale=1.37 if i in (0,39,27) else 1
+    if k=='刀':
+     rows=[(0,0,.031),(.13,0,.082),(.42,.011,.098),(.75,.051,.089),(.91,.115,.05),(1,.19,.001)]
+    else:rows=[(0,0,.032),(.15,0,.058),(.62,0,.036),(1,0,.001)]
+    blade([(end+x*length,y*scale,r*scale,.018*(1-x)+.002) for x,y,r in rows],10 if i in (4,43) else 9)
+    if k=='戟' or wep=='钩镰刀':
+     for s in ([-1,1] if i in (39,11) else [1]):
+      blade([(end+x,s*y,z,.012) for x,y,z in [(-.141,.036,.002),(-.059,.103,.035),(.071,.141,.039),(.154,.135,.027),(.271,.085,.001)]])
+      for x in [-.034,.072]:tube(gold,[Q(end+x),Q(end+x,s*.135)],.016)
+    if short:
+     tube(gold,[Q(end+.051,-.134),Q(end,-.032),Q(end,.032),Q(end+.051,.134)],[.005,.023,.023,.005],10,10)
+    if i==0 or k=='枪':
+     for j in range(12):
+      t=j*pi/6;tube(12,[Q(end,.024*cos(t),.024*sin(t)),Q(end-.126,.073*cos(t),.072*sin(t)),Q(end-.294,.085*cos(t)+.045,.065*sin(t))],[.013,.017,.001],7,9)
+    if i==31:
+     for y in [-.074,0,.074]:oval(gold,Q(tail,y,-.047),(.036,.033,.034))
+   elif k=='斧':
+    for s in ([-1,1] if i==13 else [1]):
+     blade([(end+x,y*s,z,.027) for x,y,z in [(-.19,.24,.001),(-.12,.17,.106),(-.046,.15,.143),(.076,.143,.144),(.192,.181,.09),(.23,.22,.001)]])
+    disk(gold,Q(end),d,.067,.239)
+   elif k=='锤':
+    oval(9,Q(end),(.163,.163,.221),12,9,d,v)
+    for j in range(12):
+     u=v*cos(j*pi/6)+w*sin(j*pi/6)
+     tube(gold,[Q(end+x)+u*y for x,y in [(-.198,.061),(-.098,.159),(.097,.159),(.198,.061)]],.018,6)
+     if i==40:tube(10,[Q(end)+u*.154,Q(end)+u*.244],[.032,.001])
+   elif k=='鞭':
+    tube(9,[Q(-.16),Q(.85)],.043,18)
+    for j in range(12):disk(11,Q(.15+j*.06),d,.054,.021,10)
+    for x in [-.135,.125,.225]:disk(gold,Q(x),d,.056,.022,16)
+   else:raise ValueError(wep)
+ append_parts(g,buf,head)
+ save(g,buf,key)
+
+def writer(g,buf):
+ def acc(a,norm=False):
+  buf.extend(b'\0'*(-len(buf)%4))
+  idx=len(g['accessors']);v=len(g['bufferViews']);g['bufferViews'].append(dict(buffer=0,byteOffset=len(buf),byteLength=a.nbytes));buf.extend(a.tobytes())
+  x=dict(bufferView=v,type=['','SCALAR','VEC2','VEC3','VEC4'][1 if a.ndim==1 else a.shape[1]],count=len(a),componentType={'f':5126,'B':5121,'H':5123}[a.dtype.char])
+  if norm:x['normalized']=True
+  if a.dtype.char=='f':x.update(min=a.min(0).tolist(),max=a.max(0).tolist())
+  g['accessors'].append(x);return idx
+ return acc
+
+def append_parts(g,buf,head):
+ acc=writer(g,buf)
  for (m,mat),pairs in parts.items():
   vs=[];fs=[];total=0
   for vert,tri in pairs:vs.append(vert);fs.append(tri+total);total+=len(vert)
   vert=np.concatenate(vs)[:,[1,2,0]];tri=np.concatenate(fs);a1,b1,c1=vert[tri].transpose(1,0,2)
   norm=np.zeros_like(vert);np.add.at(norm,tri.ravel(),np.repeat(np.cross(b1-a1,c1-a1),3,axis=0));norm/=np.maximum(np.linalg.norm(norm,axis=1,keepdims=True),1e-13)
-  joint=[g['nodes'][j]['name'] for j in g['skins'][0]['joints']].index('J_body' if m==2 else 'J_gaze' if m==head else 'J_fan' if civil else 'J_weapon')
+  joint=[g['nodes'][j]['name'] for j in g['skins'][0]['joints']].index('J_body' if m==2 else 'J_gaze' if m==head else 'J_weapon')
   def tile(row,dt='B',nm=False):return acc(np.tile(np.array(row,dt),(total,1)),nm)
   attr=dict(POSITION=acc((np.round(vert*32768)/32768).astype('f')),NORMAL=acc((np.round(norm*1024)/1024).astype('f')),COLOR_0=tile([237,237,237,255],'B',True),_DYE=tile([-1,-1,-1],'f'),JOINTS_0=tile([joint,0,0,0],'H'),WEIGHTS_0=tile([255,0,0,0],'B',True))
   g['meshes'][m]['primitives'].append(dict(attributes=attr,indices=acc(tri.ravel().astype('H')),material=mat))
+
+def save(g,buf,key):
  buf.extend(b'\0'*(-len(buf)%4));g['buffers'][0]['byteLength']=len(buf)
  js=json.dumps(g,ensure_ascii=False,separators=(',',':')).encode();js+=b' '*(-len(js)%4)
  out=struct.pack('<4sIII4s',b'glTF',2,len(js)+len(buf)+28,len(js),b'JSON')+js+struct.pack('<I4s',len(buf),b'BIN\0')+buf

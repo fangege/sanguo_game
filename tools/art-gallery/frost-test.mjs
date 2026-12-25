@@ -6,12 +6,12 @@ import {finish} from './src/finish.js'
 import {makePalette} from './src/palette.js'
 globalThis.self=globalThis
 globalThis.createImageBitmap=async()=>({width:1254,height:1254,close(){}})
-for(const [model,hero,triangles] of [['HERO-401','霜锋',108494],['HERO-402','张飞',130222],['HERO-403','诸葛亮',162944]]){
+for(const [model,hero,triangles] of [['HERO-401','霜锋',108494],['HERO-402','张飞',130222],['HERO-403','诸葛亮',147560]]){
 const lancer=model!=='HERO-403'
 const src=readFileSync('assets/'+model+'.glb')
 async function load(){
  const {scene,animations}=await new GLTFLoader().parseAsync(src.buffer.slice(src.byteOffset,src.byteOffset+src.length),'')
- assert.deepEqual(animations.map(x=>x.name),lancer?['待机','慢走','奔跑','冲锋','突刺','受击','扬蹄']:['待机','慢走','奔跑','摇扇','号令','观星','颔首','冲锋','受击','扬蹄'])
+ assert.deepEqual(animations.map(x=>x.name),lancer?['待机','慢走','奔跑','冲锋','突刺','受击','扬蹄']:['待机','慢走','奔跑','举剑','号令','观星','颔首','冲锋','受击','扬蹄'])
  scene.animations=animations
  scene.updateMatrixWorld()
  return scene
@@ -69,14 +69,14 @@ if(lancer){
 assert.equal(grip,shaft)
 assert(grip>0)
 }else{
- const fan=o.getObjectByName('fan')
- assert(fan.children.some(n=>n.material?.name==='肤色'))
- assert(fan.children.some(n=>n.material?.name==='鹤羽 · 雪'))
- for(const n of fan.children){
+ const sword=o.getObjectByName('Sword')
+ assert(sword.children.some(n=>n.material?.name==='肤色'))
+ assert(sword.children.some(n=>n.material?.name==='精钢 · 剑刃'))
+ for(const n of sword.children){
   const a=n.geometry.attributes
   for(let i=0;i<a.skinWeight.count;i++){
    assert.equal(a.skinWeight.getX(i),1)
-   assert.equal(n.skeleton.bones[a.skinIndex.getX(i)].name,'J_fan')
+   assert.equal(n.skeleton.bones[a.skinIndex.getX(i)].name,'J_weapon')
   }
  }
 }
@@ -123,7 +123,7 @@ function palette(scene){
 }
 const a=palette(o),b=palette(await load())
 if(model==='HERO-403'){
- const legacy=['云边 · 墨青','织金 · 缠枝','纶巾 · 深黛','外袍 · 月白绢','衣带 · 孔雀青','里衣 · 素纱','肤色','鎏金 · 卷云纹','石榴石 · 青玉','丝线 · 松石','缰绳与皮带','鹤羽 · 灰','羽轴','鹤羽 · 雪','面部阴影','须发 · 乌墨','须发 · 亮丝','纶巾 · 暗纹','唇色']
+ const legacy=['云边 · 墨青','织金 · 缠枝','纶巾 · 深黛','外袍 · 月白绢','衣带 · 孔雀青','里衣 · 素纱','肤色','鎏金 · 卷云纹','石榴石 · 青玉','丝线 · 松石','缰绳与皮带','精钢 · 剑脊','金铜 · 剑格','精钢 · 剑刃','面部阴影','须发 · 乌墨','须发 · 亮丝','纶巾 · 暗纹','唇色']
  legacy.forEach((label,i)=>assert.equal(a.rows.find(r=>r.id==='mat-'+i)?.label,label))
  assert(a.rows.some(r=>r.label==='战马 · 青骢'))
  assert(a.rows.some(r=>r.label==='鞍毯 · 黛青'))
