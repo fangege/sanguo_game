@@ -73,7 +73,11 @@ func flow(s):
 func top(h):
 	var s=h.s
 	art.panel(h,Rect2(0,0,1440,62))
-	art.icon(h,21,14,11,40)
+	h.Art.coin(h,34,31,24)
+	art.icon(h,21,18,15,32)
+	for x in [160,259,358,457,559,697,825,925,1066,1300]:
+		h.draw_line(Vector2(x,13),Vector2(x,49),h.hair)
+		h.Art.gem(h,x,31,2.6,h.amber)
 	h.title(62,14,"三国乱世",22)
 	h.control(Rect2(4,5,154,53),"全国武将")
 	var i=0
@@ -168,6 +172,7 @@ func sidebar(h):
 	side_rect=Rect2(1231,164,200,48+(0 if fold else sides.size()*34+8))
 	art.panel(h,side_rect)
 	h.control(Rect2(1231,164,200,46),"折叠势力")
+	h.Art.rule(h,1250,1410,206)
 	h.title(1250,174,"天下势力",18)
 	h.text(1367,177,"展开" if fold else "收起",14,h.amber)
 	if fold:return
@@ -183,8 +188,10 @@ func sidebar(h):
 		elif truce:label="议和 %d"%truce;color=Color("91caff")
 		elif s.peace.fighting(s,s.player,x):label="交战";color=h.coral
 		if h.control(r,"势力定位/"+x):h.draw_rect(r,Color(h.gold,.13))
-		h.draw_rect(Rect2(1249,y+6,21,21),h.Insignia.tint(x))
-		h.draw_rect(Rect2(1249,y+6,21,21),h.brass,false,1)
+		var tint=h.Insignia.tint(x)
+		if x==s.player:h.Art.facet(h,r,Color(h.gold,.16),Color(h.gold,.035))
+		h.Art.facet(h,Rect2(1249,y+5,21,22),tint,tint.darkened(.22),h.amber,4)
+		h.Art.gem(h,1259,y+16,4,Color.WHITE if tint.get_luminance()<.45 else h.ink)
 		h.text(1278,y+5,s.side_name(x),15,h.white,70)
 		h.text(1352,y+5,label,14,color)
 		h.draw_line(Vector2(1250,y+33),Vector2(1411,y+33),h.hair)

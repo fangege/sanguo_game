@@ -191,7 +191,6 @@ func reason(s,c,n):
 	if not c or c.side in s.state.defeated:return "没有可入驻城池"
 	if s.war.current(s,c):return "围城期间无法入驻"
 	if available(s,c.side).get(n,0)<=s.state.day or n not in s.state.ready or n in s.state.fallen:return "该武将已离开"
-	if c.pool.size()>=s.economy.limits(c).staff:return "驻将已满，请换城"
 	if s.economy.funds[c.side]<price(s,n):return "国库金钱不足"
 	return ""
 
@@ -302,7 +301,6 @@ func plan(s,side):
 	var pick=""
 	var score=-1.
 	for c in towns:
-		if c.pool.size()>=e.limits(c).staff or c.pool.size()>=4:continue
 		for n in available(s,side):
 			var fee=price(s,n)
 			if cash-fee<maxi(400,b.salary+b.custody+b.field) or reason(s,c,n):continue

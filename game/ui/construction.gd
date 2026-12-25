@@ -123,8 +123,7 @@ func draw(h):
 		var hot=enabled and r.has_point(h.g.mouse)
 		var lv=v.get(k,0)
 		var real=Works.level(c,k)
-		h.skin("select" if sel else "quiet",x,y,340,97)
-		if sel or hot:h.draw_rect(r,h.gold if sel else h.brass,false,2)
+		h.Art.keycap(h,r,false,sel,enabled,1. if hot else 0.)
 		if enabled:h.buttons.append([r,"建筑/"+k])
 		badge(h,x+48,y+48,i)
 		h.title(x+93,y+11,k,24,h.white)
@@ -136,7 +135,7 @@ func draw(h):
 		h.text(x+94,y+54,Works.EFFECT[i]+" +%d%%"%(Works.RATE[i]*maxi(1,real)) if real else Works.EFFECT[i],17,h.mist)
 		for j in 3:h.draw_rect(Rect2(x+230+j*28,y+63,23,6),h.gold if j<real else h.brass if j<lv else Color("476168"))
 		if not enabled:h.draw_rect(r,Color("07161b99"))
-	h.skin("quiet",851,218,454,421)
+	h.Art.facet(h,Rect2(851,218,454,421),Color("193749"),Color("0a1a2c"),h.brass,12)
 	detail(h,c,v,p,stopped)
 	var hint=notice
 	if not hint:

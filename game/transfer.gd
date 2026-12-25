@@ -40,15 +40,12 @@ func issue(s,names):
 	if not allowed(s,uid) or s.armies[uid].p!=city:return "队伍已离开驻地"
 	var a=s.armies[uid]
 	var c=s.cities[city]
-	var z=s.economy.limits(c)
 	if not names or names.size()>3:return "请保留 1 至 3 名武将"
 	var seen={}
 	for n in names:
 		if seen.has(n) or (n not in a.names and n not in c.pool):return "请检查武将归属"
 		if n not in a.names and s.heroes[n].injury:return "伤员需先在城内养伤"
 		seen[n]=true
-	var extra=a.names.size()-names.size()-maxi(0,z.staff-c.pool.size())
-	if extra>0:return "驻将席位不足，还需调出 %d 将"%extra
 	if soldiers<0:return "兵力不能为负"
 	if soldiers>a.men+c.guard:return "城内兵力不足"
 	if soldiers>s.capacity(names):return "统军不足，请退回 %d 兵或增派武将"%(soldiers-s.capacity(names))
@@ -161,7 +158,6 @@ func draw(h):
 	var s=g.sim
 	var a=s.armies[uid]
 	var c=s.cities[city]
-	var z=s.economy.limits(c)
 	var pool=h.sorted_names(a.names+c.pool,"transfer")
 	var pages=maxi(1,ceili(pool.size()/5.))
 	g.page=clampi(g.page,0,pages-1)
@@ -176,9 +172,12 @@ func draw(h):
 	after.pop+=plan.gain
 	after.guard=plan.guard
 	if s.economy.modern and c.type=="city":s.war.update(after)
-	var stats=[["驻军",plan.guard,s.economy.limits(after).guard],["驻将",c.pool.size()+a.names.size()-g.draft.size(),z.staff],["全国粮",s.economy.grain[c.side]+a.grain-food,0]]
+	var stats=[["驻军",plan.guard,s.economy.limits(after).guard],["驻将",c.pool.size()+a.names.size()-g.draft.size(),0],["全国粮",s.economy.grain[c.side]+a.grain-food,0]]
 	for i in 3:
 		var item=stats[i]
+		if i==1:
+			h.center(279,284,"驻将  %d 人"%item[1],15,h.white)
+			continue
 		if i==2:
 			h.center(279,318,"全国粮  %d"%item[1],15,h.white)
 			continue

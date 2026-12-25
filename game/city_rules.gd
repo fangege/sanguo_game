@@ -31,11 +31,13 @@ func potential(d):
 func natural_rate(d):
 	return .001+.0004*d.agri+.00025*d.commerce+.00005*(d.horses+d.iron+d.wood)
 
+func team_limit(c):
+	return clampi(int(c.level),1,5) if c.type=="city" else 2
+
 func limits(c):
 	var q=scale.levels[c.level-1]
 	var p=sites[c.id]
-	var z={pop=int(corps.db.cities[c.id].population),guard=corps.total(corps.limits(c)),staff=int(q.staff),wall=war.WALL[war.tier(c)] if modern else 150}
-	if c.type!="city":z.staff=3+c.level
+	var z={pop=int(corps.db.cities[c.id].population),guard=corps.total(corps.limits(c)),teams=team_limit(c),wall=war.WALL[war.tier(c)] if modern else 150}
 	var rates=p.get("income",[100,200] if c.type=="gate" else [200,400] if c.type=="port" else [q.coin,q.crop])
 	if modern and c.type=="city":
 		var d=corps.db.cities[c.id]

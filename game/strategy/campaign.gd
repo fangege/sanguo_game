@@ -335,6 +335,36 @@ func my_units(city=-1):
 func stationed(a):
 	return a.get("station",-1)==a.p and a.p in cities and cities[a.p].side==a.side and a.port<0 and not a.retreat and not a.path and not a.voyage and a.pos.distance_to(point(a.p))<.1
 
+func lone(a):
+	return a.men==0 and a.names.size()==1
+
+func room_for(c,a):
+	if lone(a):return true
+	var remaining=economy.team_limit(c)
+	for other in armies.values():
+		if other.id!=a.id and other.p==c.p and stationed(other):
+			remaining-=1
+			if remaining<=0:return false
+	return true
+
+# Only call on final arrival. A newly dispatched courier shares the city tile.
+func settle_officer(a):
+	if not lone(a) or a.id not in armies or a.p not in cities:return false
+	if a.path or a.queue or a.voyage or a.retreat or a.port>=0 or a.has("block"):return false
+	var c=cities[a.p]
+	var n=a.names[0]
+	if c.side!=a.side or n in c.pool or n not in heroes or (a.side==player and hostile(a.p)):return false
+	war.clear(self,a)
+	c.pool.append(n)
+	economy.deposit(c,0,a.grain)
+	armies.erase(a.id)
+	economy.appoint(self,c)
+	revision+=1
+	if a.side==player:
+		msg(n+"已归入"+c.title+"武将，队伍自动解散")
+		bulletin(c.p,"抵达",n+"已入驻"+c.title)
+	return true
+
 func unit_place(a):
 	if stationed(a):return cities[a.p].title+" · 驻城"
 	if a.port>=0:return "水上待命" if not a.voyage else "航行中"
@@ -360,16 +390,13 @@ func disband_plan(c,a):
 	var retired=a.men-kept
 	var gain=mini(retired,space)
 	return {kept=kept,retired=retired,gain=gain,overflow=retired-gain,
-		pop_limit=z.pop,staff_over=maxi(0,c.pool.size()+a.names.size()-z.staff)}
+		pop_limit=z.pop}
 
 func disband(uid):
 	var a=armies.get(uid)
 	if not a or event or a.side!=player or not stationed(a) or hostile(a.p):return false
 	var c=cities[a.p]
 	var plan=disband_plan(c,a)
-	if plan.staff_over:
-		msg("驻将超额，请先腾出 %d 个驻将名额"%plan.staff_over)
-		return false
 	for n in a.names:
 		if n in c.pool:return false
 	c.pool.append_array(a.names)
@@ -401,7 +428,7 @@ func stop(a):
 	a.retreat=false
 	a.camp=stationed(a)
 	a.mode="驻城" if a.camp else "待命"
-func command(a,p,append=false,mode="行军",target=-1):
+func command(a,p,append=false,mode="行军",target=-1,remaining=[]):
 	if p in barriers:
 		msg(barrier_notice(p))
 		return false
@@ -418,6 +445,9 @@ func command(a,p,append=false,mode="行军",target=-1):
 	if a.has("block") and (a.port>=0 or p==a.block):return p==a.block
 	if (sight.seen(p) and protected_at(a.side,p) and not (p in state.fords and borrowed(a.side,p))) or (target in armies and at_peace(a.side,armies[target].side)):
 		msg("盟城仅可借道，不能驻扎" if borrowed(a.side,p) else "和约有效，不能进攻或借道")
+		return false
+	if mode=="入城" and not remaining and p in cities and cities[p].side==a.side and not room_for(cities[p],a):
+		msg(cities[p].title+"驻队已满，可先调出或解散一队")
 		return false
 	if a.port>=0 or (p>=0 and river.water.has_point(p)):return river.launch(self,a,p)
 	if not append and a.p!=p and a.p in river.seaports and p in river.seaports and target<0:
@@ -444,6 +474,7 @@ func command(a,p,append=false,mode="行军",target=-1):
 	a.erase("station")
 	stop(a)
 	a.path=route
+	a.queue=remaining.duplicate()
 	a.target=target
 	a.mode=mode
 	if p==a.p and a.pos.distance_to(point(p))>.1:a.path=[p]
@@ -453,9 +484,15 @@ func command(a,p,append=false,mode="行军",target=-1):
 	return true
 func arrive(a):
 	if a.has("block"):return
+	if not a.queue and a.mode in ["入城","行军"] and settle_officer(a):return
 	if not a.queue and a.mode not in ["跟随","合并"] and a.side==player:
 		bulletin(a.p,"抵达",a.names[0]+"部抵达"+(cities[a.p].title if a.p in cities else "指定位置"),a.id)
 	if a.mode=="入城" and not a.queue and cities.has(a.p) and cities[a.p].side==a.side and not hostile(a.p):
+		if not room_for(cities[a.p],a):
+			a.erase("station")
+			stop(a)
+			msg(cities[a.p].title+"驻队已满，"+a.names[0]+"队在城外待命")
+			return
 		a.station=a.p
 		stop(a)
 		msg(a.names[0]+"队已入驻"+cities[a.p].title+"，编队保留")
@@ -466,8 +503,7 @@ func arrive(a):
 	if not a.queue.is_empty():
 		var q=a.queue.pop_front()
 		var rest=a.queue.duplicate()
-		command(a,q[0],false,q[1],q[2])
-		a.queue=rest
+		if not command(a,q[0],false,q[1],q[2],rest):stop(a)
 	elif a.mode!="跟随":stop(a)
 func sailing(_a):return 8.8*Terrain.WATER/60.
 func march_score(a):
@@ -612,7 +648,7 @@ func run(dt,phase="all"):
 							a.erase("local_ferry")
 							for name in a.names:heroes[name].energy=maxi(mini(20,heroes[name].energy),heroes[name].energy-2)
 							if not a.path:arrive(a)
-						else:stop(a)
+						elif not settle_officer(a):stop(a)
 			continue
 		if a.get("landed",-1)==state.day:continue
 		if a.target>=0 and (not armies.has(a.target) or armies[a.target].port>=0 or not sight.army(self,armies[a.target])):stop(a)
@@ -670,6 +706,7 @@ func run(dt,phase="all"):
 		for name in a.names:heroes[name].energy=maxi(mini(20,heroes[name].energy),heroes[name].energy-2)
 		if a.retreat:
 			stop(a)
+			settle_officer(a)
 			continue
 		if a.mode=="入城" and a.path.is_empty():
 			arrive(a)
@@ -744,7 +781,8 @@ func supply_alarm(a):
 	return a.grain<=economy.ration(a,self)*2 or (a.grain-economy.ration(a,self))*5<grain_base(a)
 func supply_hint(a):
 	if stationed(a) and war.current(self,cities[a.p]):return "驻城吃守粮 · 余 %d 粮"%cities[a.p].get("siege_food",0)
-	if a.men==0:return "仅武将调动，不消耗军粮。入城后可解散或补兵"
+	if lone(a):return "单将调动免军粮，入城自动转为驻将"
+	if a.men==0:return "多将调动免军粮，入城保留编制，可解散或补兵"
 	var base=grain_base(a)
 	var cost=economy.ration(a,self)
 	var days=a.get("empty_days",0)
@@ -1077,7 +1115,7 @@ func casualties(ns,defeat,removed,side,victor,p,fates):
 		elif removed:
 			var host=refuge(victor,p) if outcome=="被俘" else null
 			if host:
-				if hero.loyal<50 and host.pool.size()<economy.limits(host).staff:
+				if hero.loyal<50:
 					hero.status="投降"
 					hero.loyal=60
 					host.pool.append(n)

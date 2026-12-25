@@ -49,6 +49,7 @@ func station(g,key):
 		else:
 			g.sim.stop(a)
 			if key=="驻扎" and not g.sim.stationed(a):a.camp=true;a.mode="扎营"
+	g.selected=g.selected.filter(func(uid):return uid in g.sim.armies)
 
 func facility(g):
 	var a=g.sim.armies.get(g.selected.front()) if g.selected else null
@@ -134,6 +135,7 @@ func send_order(g,plan,fill):
 	elif not s.travel(g.selected,plan.p,plan.shift,plan.mode,plan.target,sent):return
 	if fill:
 		for uid in sent:
+			if uid not in s.armies:continue
 			var a=s.armies[uid]
 			if uid not in plan.missing or not (a.path or a.voyage or a.port>=0):continue
 			var food=mini(plan.missing[uid],maxi(0,s.grain_base(a)-a.grain))
@@ -141,4 +143,5 @@ func send_order(g,plan,fill):
 			a.grain+=food
 		s.revision+=1
 	if g.before_map:g.leave_map()
-	g.follow=true
+	g.selected=g.selected.filter(func(uid):return uid in s.armies)
+	g.follow=not g.selected.is_empty()

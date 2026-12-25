@@ -64,6 +64,9 @@ func icon(h,i,x,y,d):
 	h.draw_texture_rect_region(icons,Rect2(x,y,d,d),Rect2(i%6*cell+1,int(i/6)*cell+1,cell-2,cell-2))
 
 func panel(h,r):
+	if h.Art.active(h):
+		h.Art.frame(h,r)
+		return
 	if current=="scroll" and not frame:
 		h.draw_rect(r,Color("072628fb"))
 		h.draw_rect(r.grow(-1),Color("c2a064"),false,1.5)

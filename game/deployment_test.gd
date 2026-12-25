@@ -46,7 +46,7 @@ func check(g):
 		assert(g.focus==s.armies[0].pos and s.armies[0].men+s.armies[1].men==11900)
 		var fronts=[]
 		for c in s.cities.values():
-			assert(c.gov in c.pool and c.pool.size()<=s.economy.limits(c).staff)
+			assert(c.gov in c.pool and s.economy.team_limit(c)>0)
 			for n in c.pool:
 				assert(not posts.has(n))
 				posts[n]=c.p

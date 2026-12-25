@@ -1,4 +1,5 @@
 extends Control
+const Art=preload("res://game/ui/imperial.gd")
 const Profile=preload("res://game/shared/profile.gd")
 var popups=preload("res://game/ui/popups.gd").new()
 var g
@@ -23,8 +24,11 @@ const pale=Color("36515a")
 var s
 func box(x,y,w,h,bg=ink,border=brass):
 	var r=Rect2(x,y,w,h)
-	draw_rect(r,bg)
-	draw_rect(r,border,false,1.5)
+	if Art.active(self) and w>=70 and h>=25:
+		Art.facet(self,r,bg.lightened(.05),bg.darkened(.2),border,7)
+	else:
+		draw_rect(r,bg)
+		draw_rect(r,border,false,1.5)
 func text(x,y,v,size=18,c=white,width=-1):
 	draw_string(font,Vector2(x,y+size),str(v),HORIZONTAL_ALIGNMENT_LEFT,width,size,c)
 func center(x,y,v,size=18,c=white):
@@ -69,7 +73,7 @@ func title(x,y,v,size=22,c=gold):
 func plate(x,y,w,h):
 	skin("panel",x+1,y+5,w,h,Color(0,0,0,.24))
 	menu.art.panel(self,Rect2(x,y,w,h))
-	draw_line(Vector2(x+13,y+1),Vector2(x+58,y+1),amber,2)
+	if not Art.active(self):draw_line(Vector2(x+13,y+1),Vector2(x+58,y+1),amber,2)
 func cap(x,y,v,active=true):
 	var width=maxi(23,ceili(font.get_string_size(v,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x)+11)
 	skin("key",x,y,width,21,Color(1,1,1,.13 if active else .05))
@@ -95,10 +99,14 @@ func button(x,y,w,caption,key="",color=pale,enabled=true,h=38):
 	var active=color==jade or color==blue
 	var kind="primary" if primary else "select" if active else "normal"
 	if not enabled:kind="quiet"
-	if not secondary:
+	if Art.active(self):
+		if not secondary and (not k.begins_with("栏目/") or active or light):
+			Art.keycap(self,Rect2(x,y,w,h),primary,active,enabled,light,color==red)
+		elif light:Art.rule(self,x+7,x+w-7,y+h-1)
+	elif not secondary:
 		if enabled and not down:skin(kind,x,y+2,w,h,Color(0,0,0,.34))
 		skin(kind,x,y,w,h,Color(1,1,1,1.0 if enabled else .65))
-	if light>0:
+	if light>0 and not Art.active(self):
 		skin("chip",x,y,w,h,Color(1,.8,.48,light*.15))
 		draw_line(Vector2(x+9,y+h-1),Vector2(x+w-9,y+h-1),Color(amber,.8*light),1.6)
 	var col=dim if not enabled else Color("fff2d6") if primary else amber if secondary else white
@@ -248,8 +256,7 @@ func tag(p,v,color,id,side=""):
 	var hot=id in g.selected or r.has_point(g.mouse)
 	var shade=.30 if hot else .45
 	if Insignia.independent:shade=maxf(shade,.62 if color.get_luminance()>.42 else .45)
-	skin("chip",r.position.x,r.position.y,w,h,color.darkened(shade))
-	draw_line(r.position+Vector2(5,1),r.position+Vector2(w-5,1),gold if hot else Color("ffffff55"),2 if hot else 1)
+	Art.facet(self,r,color.darkened(shade),color.darkened(shade+.21),gold if hot else brass,7,2. if hot else 1.)
 	if lacquer.pack.mode==4:
 		draw_rect(r,brass if not hot else gold,false,1.5)
 		for x in [r.position.x,r.end.x]:draw_circle(Vector2(x,r.get_center().y),3.2,gold)
@@ -523,7 +530,7 @@ func squad_book():
 		var cap=s.capacity(a.names)
 		buttons.append([row,"队/"+str(a.id)])
 		explain(row,"、".join(a.names)+" · "+s.supply_hint(a)+" · 士气 %d"%a.morale)
-		draw_rect(row,jade if a.id in g.selected else pale if row.has_point(g.mouse) else Color("192f39") if i%2==0 else Color("132630"))
+		Art.row(self,row,a.id in g.selected,row.has_point(g.mouse),i)
 		for j in a.names.size():portrait(a.names[j],192+j*50,y+5,43)
 		center(425,y+14,a.names[0]+"队",17,gold)
 		center(564,y+14,"断粮 %d/3"%a.empty_days if a.get("empty_days",0) and s.stationed(a) else s.unit_place(a),16,coral if a.get("empty_days",0) else mist)
@@ -564,30 +571,35 @@ func confirm_dismiss():
 			center(720,497,"人口达到上限，归田士兵中有 %d 人无法计入本城人口。"%plan.overflow,17,coral)
 	else:
 		center(720,468,"解散后需重新编队出征。",17,mist)
-	if plan.staff_over:
-		center(720,526,"驻将超额，请先腾出 %d 个驻将名额。"%plan.staff_over,17,coral)
 	button(432,561,240,"取消","取消解散",pale,true,46)
-	button(768,561,240,"确认解散","确认解散",red,plan.staff_over==0,46)
+	button(768,561,240,"确认解散","确认解散",red,true,46)
 
 func window(heading,extra=0):
-	draw_rect(Rect2(0,0,1440,810),Color(0.02,.06,.08,.46))
+	draw_rect(Rect2(0,0,1440,810),Color(.01,.035,.07,.65))
 	plate(254-extra,108,932+2*extra,590)
-	title(296-extra,134,heading,28,gold)
-	draw_line(Vector2(292-extra,187),Vector2(1146+extra,187),hair)
+	var fs=28
+	if g.panel=="城池":
+		while fs>17 and serif.get_string_size(heading,HORIZONTAL_ALIGNMENT_LEFT,-1,fs).x>246:fs-=1
+	title(296-extra,134+(28-fs)*.5,heading,fs,gold)
+	Art.gem(self,277-extra,154,6.)
+	Art.rule(self,284-extra,1156+extra,186)
 	if not s.event and not s.state.ends:button(1048+extra,133,96,"关闭")
 	if not extra and s.timer>0 and not s.event:center(720,654,s.note,16,gold)
 func city_squads(units,own):
 	for col in [[475,"队中武将"],[613,"队伍"],[725,"兵种"],[858,"兵力 / 统军"],[985,"携粮"],[1070,"行动力"],[1185,"管理" if own else ""]]:
 		center(col[0],198,col[1],15,amber)
 	if not units:
-		center(826,335,"本城暂无驻城队伍",21,mist)
-		center(826,378,"选择编队出征，或右键此城让己方队伍入驻" if own else "切换到武将查看驻守人员",15,dim)
+		Art.landscape(self,Rect2(400,294,855,203))
+		Art.coin(self,826,304,39)
+		menu.art.icon(self,4,801,279,50)
+		center(826,358,"本城暂无驻队",22,gold)
+		center(826,398,"地图上右键本城即可入驻，单将无兵自动归入武将名册" if own else "切换到武将查看驻守人员",16,mist)
 	for i in units.size():
 		var a=units[i]
 		var y=229+i*48
 		var row=Rect2(398,y,696,46)
 		if own:buttons.append([row,"队/"+str(a.id)])
-		draw_rect(row,jade if a.id in g.selected else pale if row.has_point(g.mouse) else Color("192f39") if i%2==0 else Color("132630"))
+		Art.row(self,row,a.id in g.selected,row.has_point(g.mouse),i)
 		var hint=PackedStringArray()
 		for j in a.names.size():
 			var n=a.names[j]
@@ -637,7 +649,7 @@ func city():
 	button(1054,133,100,"预备兵","预备兵",jade)
 	button(438,133,124,"定位本城","定位本城",jade)
 	var posted=s.armies.values().filter(func(a):return a.p==c.p and s.stationed(a))
-	button(570,133,106,"驻城队伍 %d"%posted.size(),"驻队",jade if g.team_tab else pale)
+	button(570,133,106,"驻队 %d/%d"%[posted.size(),z.teams],"驻队",jade if g.team_tab else pale)
 
 	if not c.captives:g.prison=false
 	var names=sorted_names(c.captives if g.prison else c.pool,"prison" if g.prison else "city")
@@ -645,7 +657,7 @@ func city():
 	g.pool_page=clampi(g.pool_page,0,pages-1)
 	var rows=names.slice(g.pool_page*6,g.pool_page*6+6)
 	if g.chosen not in rows:g.chosen=""
-	button(684,133,123,"武将 %d/%d"%[c.pool.size(),z.staff],"驻将",jade if not g.prison and not g.team_tab else pale)
+	button(684,133,123,"武将 %d"%c.pool.size(),"驻将",jade if not g.prison and not g.team_tab else pale)
 	button(813,133,100,"俘虏 %d"%c.captives.size(),"俘虏",jade if g.prison else pale,not c.captives.is_empty())
 	if own:button(922,133,125,"城池总览","郡府",jade)
 	var places={}
@@ -660,7 +672,7 @@ func city():
 	else:
 		officer_table(rows,places,"city")
 		if not rows:center(820,354,"本城暂无驻将",21,muted)
-	skin("quiet",178,202,202,409)
+	Art.facet(self,Rect2(176,196,207,423),Color("1c384b"),Color("0c2132"),Color(brass,.63),9)
 	var l=ec.ledger(s,c)
 	var forecast=ec.forecast(s,c)
 	var d=s.corps.db.cities[c.id]
@@ -670,14 +682,21 @@ func city():
 		var effect=s.armory.CIVIC[l.book.key]+(" 暂停" if paused else " +%d%%"%s.armory.CIVIC_RATE[l.book.q])
 		lines.append("太守加成 · "+effect)
 		explain(Rect2(178,397,202,26),c.gov+"佩戴《"+s.armory.title(l.book)+"》 · "+s.armory.hint(l.book))
-	var gap=24 if lines.size()>8 else 27
-	for i in lines.size():
-		var color=gold if i in [0,6,7,8] else white
+	# The governor and the demographic trend are the two anchors of the city card.
+	if c.gov:
+		portrait(c.gov,188,207,42)
+		text(243,204,"太守   "+c.gov,17,gold)
+		text(243,229,"治理   +%.1f%%"%(l.bonus*100.),14,Color("92d7ca"))
+	else:center(279,215,lines[0],16,amber)
+	Art.rule(self,192,366,259)
+	var gap=20 if lines.size()>8 else 22
+	for i in range(1,lines.size()):
+		var color=amber if i in [3,7,8] else mist if i in [2,5,6] else white
 		if i==1 and forecast.net<0:color=coral
-		center(279,207+i*gap,lines[i],15,color)
-	explain(Rect2(178,202,202,90),"太守智力提高金粮与人口增长，100 智力加成 50%%。产金%d 贪污−%d 支出%d，产粮%d 贪污−%d 消耗%d"%[l.coin+l.coin_loss,l.coin_loss,l.coin-l.gold,l.crop+l.crop_loss,l.crop_loss,l.crop-l.food])
-	explain(Rect2(178,207+5*gap,202,3*gap),"农牧增粮，商业增税，五项影响人口。战马对应轻骑，铁矿对应盾兵，重骑取两者较低值，木材对应投石兵")
-	explain(Rect2(178,207+gap,202,2*gap),"下轮人口净变化 %+d。自然增长 +%d，每补入 1 兵消耗 1 人，预计征兵消耗 %d 人。训练和调兵不扣人口。"%[forecast.net,forecast.growth,forecast.men])
+		center(279,264+(i-1)*gap,lines[i],14 if lines[i].length()>14 else 15,color)
+	explain(Rect2(178,199,202,60),"太守智力提高金粮与人口增长，100 智力加成 50%%。产金%d 贪污−%d 支出%d，产粮%d 贪污−%d 消耗%d"%[l.coin+l.coin_loss,l.coin_loss,l.coin-l.gold,l.crop+l.crop_loss,l.crop_loss,l.crop-l.food])
+	explain(Rect2(178,264+4*gap,202,2*gap),"农牧增粮，商业增税，五项影响人口。战马对应轻骑，铁矿对应盾兵，重骑取两者较低值，木材对应投石兵")
+	explain(Rect2(178,264,202,2*gap),"下轮人口净变化 %+d。自然增长 +%d，每补入 1 兵消耗 1 人，预计征兵消耗 %d 人。训练和调兵不扣人口。"%[forecast.net,forecast.growth,forecast.men])
 	var front=ec.line(s,post)
 	var status="Lv.%d %s  首阵 %d  预备 %d"%[c.level-int(c.type=="city" and c.level>=4 and ec.modern),s.war.LABEL[s.war.tier(c)],front.men,c.guard-front.men]
 	if post.has("roster"):status="守城 %d 将 · 驻军 %d · 队伍 %d"%[guards.size(),c.guard,post.guard-c.guard]
@@ -688,12 +707,12 @@ func city():
 	explain(Rect2(181,637,328,32),status+(" · "+"、".join(guards) if post.has("roster") and guards else ""))
 	if own:
 		var valid=g.chosen in c.pool and not g.prison and not g.team_tab
-		if valid:button(387,639,110,"遣散","遣散",pale,g.chosen!=s.recruits.lord(s,s.player))
+		if valid:button(396,639,106,"遣散","遣散",pale,g.chosen!=s.recruits.lord(s,s.player))
 		var appointed=valid and g.chosen in c.leaders
 		var automatic=valid and post.has("roster") and g.chosen==c.gov and not appointed
 		button(949,640,148,"撤下守将" if appointed else "太守随军" if automatic else "指定守将","守将",jade,valid and not automatic and (appointed or (not s.heroes[g.chosen].injury and c.leaders.size()<3)))
 		button(1107,640,146,"自动守城","自动守城",pale,not c.leaders.is_empty())
-	draw_line(Vector2(191,426),Vector2(367,426),brass)
+	Art.rule(self,192,366,426)
 	if c.type=="port" and own:
 		var dest=s.destinations(c.p)
 		center(279,432,"港口  ·  船只 %d"%c.ships,16,gold)
@@ -704,8 +723,12 @@ func city():
 		button(190,556,178,"选中部队启航","启航",jade,not dest.is_empty())
 	else:
 		center(279,432,site.region+" · 士气 %d"%c.spirit,15,amber)
-		center(279,462,"人口上限  %d"%z.pop,16)
-		center(279,494,"驻军容量  %d"%z.guard,16)
+		text(191,460,"人口上限",15,mist)
+		text(299,460,z.pop,15)
+		gauge(191,482,176,3,c.pop,z.pop,Color("6fb8af"))
+		text(191,490,"驻军容量",15,mist)
+		text(299,490,z.guard,15)
+		gauge(191,514,176,3,c.guard,z.guard,amber)
 		var focus=ec.city_focus(s,c)
 		if focus and own:
 			var tips=["人口增长 150%，暂停驻兵补充，预备兵训练 50%","正常增长与补兵，每补 1 兵消耗 1 人","补兵 200%，训练 150%，暂停自然增长，每补 1 兵消耗 1 人"]
@@ -726,16 +749,18 @@ func city():
 	var caps=s.corps.limits(c)
 	for i in 7:
 		var x=456+123*i
-		center(x,521,s.corps.K[i],14,gold)
+		Art.facet(self,Rect2(x-58,518,118,60),Color("213d4d"),Color("122837"),Color.TRANSPARENT,4)
+		gauge(x-47,517,94,2,stock[i],maxi(1,caps[i]),amber)
+		center(x,520,s.corps.K[i],14,gold)
 		center(x,540,"%d / %d"%[stock[i],caps[i]],14)
-		center(x,559,"+%d"%forecast.additions[i] if forecast.additions[i] else "已满" if caps[i] and stock[i]>=caps[i] else "—",13,jade)
+		center(x,559,"+%d"%forecast.additions[i] if forecast.additions[i] else "已满" if caps[i] and stock[i]>=caps[i] else "—",13,Color("89d2bf"))
 	if own:
 		if g.prison:appeal_button(names,c)
 		else:button(398,582,210,"任命太守","任命",pale,g.chosen in c.pool and not s.heroes[g.chosen].injury,39)
 		button(615,582,210,"征召武将 %d"%s.recruits.available(s,s.player).size(),"招募",jade,not s.war.current(s,c),39)
 		button(832,582,210,"劝降 · 200金","劝降",pale,g.chosen in c.captives and s.heroes[g.chosen].get("appeal_day",-1)!=s.state.day,39)
 		if s.war.current(s,c):button(1049,582,210,"出城野战","守军出击",red,c.get("sortie_day",-1)!=s.state.day,39)
-		else:button(1049,582,210,"编队出征","出征",red,true,39)
+		else:button(1049,582,210,"出征 · "+g.chosen if not g.team_tab and not g.prison and g.chosen in c.pool and not s.heroes[g.chosen].injury else "编队出征","出征",red,true,39)
 	else:center(824,589,"选择我方部队后，右键此城发起进攻。",18)
 	officer_footer(pages,g.pool_page,"驻")
 	if s.timer>0 and s.note:box(380,706,680,40);center(720,714,s.note,16,gold)
@@ -750,7 +775,8 @@ func dispatch():
 	if not c.pool:center(827,380,"本城暂无驻将",22,muted)
 	officer_footer(pages)
 	button(178,640,144,"返回城池","城池")
-	text(180,201,"已选  %d / 3"%g.draft.size(),17,gold)
+	Art.facet(self,Rect2(173,193,212,425),Color("173647"),Color("0b1d2c"),Color(brass,.58))
+	text(188,200,"出征武将     %d / 3"%g.draft.size(),17,gold)
 	compact_list(g.draft,178,231,202,54,"draft")
 	for i in range(g.draft.size(),3):
 		box(178,231+i*54,202,50,Color("13242c"),pale)
@@ -841,6 +867,7 @@ func officer_table(rows,places,mode):
 	var battle=mode=="battle"
 	var stats=["武力","统率","智力","政治","魅力","忠诚"]
 	var keys=["war","lead","wit","politics","charm","loyal"]
+	if not battle:Art.facet(self,Rect2(398,194,862,34),Color("25425a"),Color("173447"))
 	var scope="prison" if city_list and g.prison else "enemy" if mode=="book" and g.panel=="军情" else mode
 	sort_head(scope,"武将",439,80)
 	sort_head(scope,"等级",504,48)
@@ -865,12 +892,11 @@ func officer_table(rows,places,mode):
 			elif drafting:
 				explain(r,"点击移除"+n if picked else "点击将"+n+"加入编队" if enabled else "正在养伤，暂时不能出征" if u.injury else "已选满三人，请先移除一人")
 			elif city_list:
-				explain(r,"选择"+n+("，然后点击劝降" if g.prison else "，然后点击任命太守") if s.cities[g.city_id].side==s.player else n+"  ·  "+u.status)
+				explain(r,"选择"+n+("，然后点击劝降" if g.prison else "，点击出征可直接领军") if s.cities[g.city_id].side==s.player else n+"  ·  "+u.status)
 			elif mode=="captives":explain(r,"选择处置"+n)
 			elif not battle:explain(r,"点击查看"+n+"的画像与状态")
 		if enabled:buttons.append([r,("选俘/" if mode=="captives" else "将/" if drafting or city_list else "选像/")+n])
-		draw_rect(r,jade if picked else pale if enabled and r.has_point(g.mouse) else Color("182c35") if i%2==0 else Color("13242c"))
-		if picked:draw_rect(Rect2(398,y,3,46),gold)
+		Art.row(self,r,picked,enabled and r.has_point(g.mouse),i)
 		portrait(n,403,y+6,34)
 		text(441,y+12,n,15,gold if picked else white)
 		center(510,y+12,u.level,15,amber)
@@ -892,7 +918,7 @@ func officer_table(rows,places,mode):
 		else:center(1172,y+11,places[n],16,Color("ffad91") if places[n]=="敌军" else Color("96d8ef") if places[n]=="我军" or places[n].ends_with("队") else gold if "太守" in places[n] else white)
 func officer_footer(pages,page=-1,prefix=""):
 	if page<0:page=g.page
-	draw_line(Vector2(180,625),Vector2(1258,625),brass)
+	Art.rule(self,180,1258,626)
 	button(513,640,119,"上一页",prefix+"上一页",pale,page>0)
 	center(720,647,"%d   /   %d"%[page+1,pages],18,gold)
 	button(808,640,119,"下一页",prefix+"下一页",pale,page+1<pages)

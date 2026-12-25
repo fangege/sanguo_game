@@ -46,15 +46,17 @@ func draw(h,city):
 		var hot=h.control(r,key,active)
 		var picked=key=="指令/"+h.menu.target
 		var down=active and r.has_point(h.g.mouse) and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
-		h.draw_rect(r,Color("10151b") if h.menu.art.frame else h.ink)
-		if hot or picked:h.draw_rect(r,Color(h.gold,.14 if not down else .29))
-		h.draw_rect(r,h.gold if picked or hot else h.brass,false,2 if picked or hot else 1)
+		if hot or picked:h.Art.keycap(h,r,false,picked,active,hot)
+		else:
+			if i%4:h.draw_line(Vector2(x-2,y+8),Vector2(x-2,y+37),h.hair)
+			if i>3:h.draw_line(Vector2(x+4,y-2),Vector2(x+75,y-2),h.hair)
 		var offset=2 if down else 0
-		h.menu.art.icon(h,cmd[2],x+4,y+6+offset,32)
+		h.Art.coin(h,x+20,y+22+offset,17)
+		h.menu.art.icon(h,cmd[2],x+8,y+10+offset,24)
 		var fs=13 if cmd[0].length()>2 else 16
 		h.center(x+56,y+11+offset,cmd[0],fs,h.gold if hot or picked else h.white)
 		if not active:
-			h.draw_rect(r,Color("080e17ab"))
+			h.draw_rect(r,Color("0d1d2aad"))
 			h.explain(r,cmd[3])
 		elif key=="继续围城":h.explain(r,"结束本回合。攻粮耗尽时，准备未满则撤围，已满则攻城")
 		elif cmd[0]=="坚守":h.explain(r,"保持当前部署并结束本回合")

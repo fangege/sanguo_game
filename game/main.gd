@@ -271,6 +271,8 @@ func _process(dt):
 	if not panel and not turns.active and not sim.event and not sim.state.ends and sim.alliance.pending(sim):diplomacy.open(self)
 	if not options and panel=="" and not sim.event and not sim.state.ends and not layout.mode:
 		if demo<0:turns.advance(self,dt)
+		for uid in selected.duplicate():
+			if uid not in sim.armies:selected.erase(uid)
 		input_router.continuous(self,dt)
 	if Profile.lite:
 		world.visible=panel!="选国" and not (panel=="战役档案" and archives.origin=="选国")

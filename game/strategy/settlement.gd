@@ -365,7 +365,9 @@ func escape(s):
 			team.mix=s.corps.portion(team.mix,team.men)
 			team.p=refuge.p
 			team.pos=s.point(team.p)
-			team.station=team.p
+			team.erase("station")
+			if s.settle_officer(team):continue
+			if s.room_for(refuge,team):team.station=team.p
 			s.stop(team)
 		else:s.armies.erase(id)
 	if success:

@@ -10,9 +10,6 @@ func handle(g,k):
 	if k=="招募" and g.panel in ["","城池"]:
 		origin=g.panel
 		city=g.city_id if origin else s.home()
-		if not origin and s.cities[city].pool.size()>=s.economy.limits(s.cities[city]).staff:
-			for t in s.cities.values():
-				if t.side==s.player and t.pool.size()<s.economy.limits(t).staff:city=t.p;break
 		selected=""
 		g.panel="征召武将"
 		return true
@@ -84,7 +81,7 @@ func draw(h):
 		h.center(720,315,"本季暂无武将来投",23,h.gold)
 		h.center(720,363,"武将按年代陆续登场，优先拜访登场城所属势力。",17,h.muted)
 	h.button(180,510,82,"上城","上城")
-	h.center(418,516,"入驻 "+c.title+"   驻将 %d/%d"%[c.pool.size(),s.economy.limits(c).staff],18,h.gold)
+	h.center(418,516,"入驻 "+c.title+"   驻将 %d 人"%c.pool.size(),18,h.gold)
 	h.button(566,510,82,"下城","下城")
 	var reason=("请点选一名武将" if rows else "暂无来访") if selected not in rows else r.reason(s,c,selected)
 	h.text(687,518,reason if reason else "支付 %d 金，国库剩余 %d 金"%[r.price(s,selected),cash-r.price(s,selected)],17,h.coral if reason and selected else h.white)

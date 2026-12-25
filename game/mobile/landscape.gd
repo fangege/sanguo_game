@@ -24,7 +24,9 @@ func pinch(anchor,old,pos):
 	pan((anchor-offset)*(1.-scale/previous))
 
 func btn(h,x,y,w,label,key,kind="normal",height=88):
-	h.skin(kind if key else "quiet",x,y,w,height)
+	if h.Art.active(h):
+		h.Art.keycap(h,Rect2(x,y,w,height),kind=="primary",kind=="select",not key.is_empty(),0.)
+	else:h.skin(kind if key else "quiet",x,y,w,height)
 	h.center(x+w*.5,y+(height-38)*.5,label,mini(31,int((w-24)/maxi(1,label.length()))),h.white if key else h.mist)
 	if key:h.buttons.append([Rect2(x,y,w,height),key])
 
@@ -145,7 +147,7 @@ func city(h):
 	for i in 5:
 		h.center(256+i*231,244,info[i][0],28,h.amber)
 		h.center(256+i*231,304,str(info[i][1]),36)
-	h.text(143,427,"驻城队伍  "+str(s.my_units(c.p).size()) if own else "选中我军后，点行军并选择此地",29)
+	h.text(143,427,"驻队  %d / %d"%[s.my_units(c.p).size(),s.economy.team_limit(c)] if own else "选中我军后，点行军并选择此地",29)
 	if own:
 		var forecast=s.economy.forecast(s,c)
 		h.text(530,427,"下轮人口 %+d    自然 +%d    征兵 −%d"%[forecast.net,forecast.growth,forecast.men],27,h.gold)
@@ -186,7 +188,7 @@ func roster(h):
 		h.text(84,604,reason if reason else "征召后每回合净金 %+d"%(r.preview(s,c,[],[a.selected])-s.economy.scale.salary),28,h.amber)
 		btn(h,78,675,223,"上城","上城")
 		btn(h,316,675,223,"下城","下城")
-		h.text(568,693,"驻将 %d / %d"%[c.pool.size(),s.economy.limits(c).staff],30)
+		h.text(568,693,"驻将 %d 人"%c.pool.size(),30)
 		btn(h,1020,675,330,"确认征召","确认征召" if not reason else "","primary")
 	else:
 		var limit=mini(c.guard,g.draft_limit())

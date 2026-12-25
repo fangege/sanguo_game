@@ -152,7 +152,18 @@ func action(g, key):
 		return
 	if key.begins_with("分类/"):g.turns.open_agenda(g,int(key.get_slice("/",1)));return
 	if key.begins_with("定位/"):g.turns.jump(g,int(key.get_slice("/",1)));return
-	if key=="出征":g.layout.saved=[];g.page=0;g.panel="出征";return
+	if key=="出征":
+		if not c or c.side!=g.sim.player:return
+		g.layout.saved=[]
+		g.page=0
+		g.draft=[]
+		if g.panel=="城池" and not g.team_tab and not g.prison and g.chosen in c.pool and not g.sim.heroes[g.chosen].injury:
+			g.draft=[g.chosen]
+			g.page=int(g.hud.sorted_names(c.pool,"draft").find(g.chosen)/8)
+			if g.mobile.enabled:g.mobile.page=int(c.pool.find(g.chosen)/5)
+			g.troops=mini(g.troops,mini(c.guard,g.draft_limit()))
+		g.panel="出征"
+		return
 	if key=="部队列表":
 		g.page=0
 		g.panel="部队列表"
