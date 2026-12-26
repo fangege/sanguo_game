@@ -1,3 +1,4 @@
+import {placeholder,detailCache,forestPages} from './stream.js'
 import {roam,exploreStage} from './roam.js'
 import {pavingFunctions} from './paving.js'
 import {schoolStage,schoolUI} from './school-ui.js'
@@ -43,7 +44,7 @@ function skyDome(uniforms){
  void main(){dir=position;gl_Position=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.);}`,
  fragmentShader:`varying vec3 dir;
  uniform float night,time,storm;
- uniform sampler2D grain,town; uniform float streets;
+ uniform sampler2D grain,town; uniform float streets,burial; uniform vec4 yard;
  uniform vec3 haze;
  void main(){
   vec3 ray=normalize(dir);
@@ -131,7 +132,7 @@ function scenicMaterial(type,uniforms,tufts=false){
  m.customProgramCacheKey=()=>type+(tufts?'leaf':'')
  m.onBeforeCompile=shader=>{
   Object.assign(shader.uniforms,uniforms)
-  const vars='varying vec3 vSite,vFace; varying vec2 sUV; uniform float time,storm,iso,changsha; uniform sampler2D grain,town; uniform float streets;\n'
+  const vars='varying vec3 vSite,vFace; varying vec2 sUV; uniform float time,storm,iso,changsha; uniform sampler2D grain,town; uniform float streets,burial; uniform vec4 yard;\n'
   const wind=['Canopy','Bamboo','Grain','Meadow','Bloom'].includes(type)?
    `float wind=(sin(position.z*.78+time*1.6)+.38*cos(position.x*1.7+time*3.1))*(1.+storm*.92);
     transformed.x+=wind*${type==='Canopy'?'.051':'.023'};
@@ -210,7 +211,7 @@ export function valleyViewer(el,cam,id){
  el.append(canvas)
  const ctl=new OrbitControls(camera,canvas)
  Object.assign(ctl,{enablePan:cs,screenSpacePanning:!cs,minDistance:cs?.21:11,maxDistance:cs?280:94,maxPolarAngle:1.425,minPolarAngle:.025,autoRotateSpeed:.54})
- const uniforms={night:{value:0},streetMap:{value:null},town:{value:null},streets:{value:0},iso:{value:0},changsha:{value:cs?1:0},time:{value:0},storm:{value:0},grain:{value:noiseTile()},haze:{value:new T.Color()}}
+ const uniforms={yard:{value:new T.Vector4()},burial:{value:0},night:{value:0},streetMap:{value:null},town:{value:null},streets:{value:0},iso:{value:0},changsha:{value:cs?1:0},time:{value:0},storm:{value:0},grain:{value:noiseTile()},haze:{value:new T.Color()}}
  const light=new T.DirectionalLight(),hemi=new T.HemisphereLight(),rain=rainCurtain()
  light.position.set(-24,30,19);if(cs)light.position.set(-43,52,27);light.castShadow=true
  light.shadow.mapSize.set(2048,2048)
@@ -237,6 +238,7 @@ export function valleyViewer(el,cam,id){
    sky.visible=!overview
    if(overview){scene.fog.near=270;scene.fog.far=350}
   }
+  if(cs&&walls&&stage!==exploreStage)walls.district.stream.exhibit(ctl.target)
   if(life?.drawRoom())return
   renderer.render(scene,camera)
   journey?.annotate()
@@ -374,8 +376,8 @@ export function valleyViewer(el,cam,id){
  function wire(value){cam.wire=value;model?.traverse(o=>{if(o.isMesh)o.material.wireframe=value});if(tufts)tufts.mesh.visible=!value&&!(cs&&cam.isolines);redraw()}
  async function show(it){
   const load=it=>window.pack?unpackModel(window.pack,it):fetch('/models/'+it.id+'.glb').then(r=>{if(!r.ok)throw Error('请刷新页面确认设备授权');return r.arrayBuffer()})
-  const all=await Promise.all([it,...(cs?cityAssets.map(id=>({id})):[])].map(load))
-  const [gltf,...parts]=await Promise.all(all.map(buf=>new GLTFLoader().parseAsync(buf,'')))
+  const all=await Promise.all([it,...(cs?cityAssets.map(id=>({id})):[])].map(item=>cs&&placeholder(item.id)||load(item)))
+  const [gltf,...parts]=await Promise.all(all.map(buf=>buf.scene?buf:new GLTFLoader().parseAsync(buf,'')))
   const buffer=all[0]
   if(dead){for(const obj of [gltf,...parts])obj.scene.traverse(o=>{o.geometry?.dispose();o.material?.dispose()});return false}
   model=gltf.scene
@@ -392,6 +394,8 @@ export function valleyViewer(el,cam,id){
   })
   if(cs){
    walls=buildWalls(model,tufts,parts.map(p=>p.scene))
+   walls.district.forest=forestPages(model,tufts)
+   walls.district.stream=detailCache(walls.district.group,load,()=>{renderer.shadowMap.needsUpdate=true;life?.paint();redraw()})
    journey=schoolUI(el,walls.district,ctl,camera,redraw,routeShadow,()=>{playing=true;cam.paused=false})
    uniforms.town.value=walls.district.surface
    uniforms.streetMap.value=walls.district.paving.map
@@ -407,7 +411,7 @@ export function valleyViewer(el,cam,id){
   return true
  }
  function destroy(){
-  dead=true;life?.destroy();journey?.destroy();walls?.dispose();observer.disconnect();cancelAnimationFrame(frame);ctl.dispose()
+  dead=true;life?.destroy();journey?.destroy();walls?.district?.forest?.dispose();walls?.district?.stream?.dispose();walls?.dispose();observer.disconnect();cancelAnimationFrame(frame);ctl.dispose()
   scene.traverse(o=>{o.geometry?.dispose();o.material?.dispose()})
   light.shadow.map?.dispose();uniforms.grain.value.dispose();renderer.dispose();renderer.forceContextLoss();canvas.remove()
  }

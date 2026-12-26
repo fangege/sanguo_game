@@ -197,5 +197,5 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
    if(!show||!room)return false
    renderer.render(room.scene,room.camera);return true
   },held:()=>show&&day.s.paused&&!keys.size&&!stick[0]&&!stick[1]&&!day.s.path,
-  snapshot:()=>day.save(),restore:txt=>{if(txt)day.load(txt);paint()},destroy(){room?.dispose();clearTimeout(hideHint);clearTimeout(timeout);abort.abort();ui.remove()}}
+  snapshot:()=>day.save(),restore:txt=>{if(txt)day.load(txt);paint()},destroy(){model.chunks.dispose();room?.dispose();clearTimeout(hideHint);clearTimeout(timeout);abort.abort();ui.remove()}}
 }

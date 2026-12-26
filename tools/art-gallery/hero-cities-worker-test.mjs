@@ -12,7 +12,7 @@ const root=await get('/');assert.equal(root.status,200);const code=(await root.t
 for(const path of ['/models/HEX-042.glb','/_private/HEX-042.glb.gz','/models/HEX-039.glb','/models/HEX-040.glb','/models/HEX-041.glb','/_private/HEX-041.glb.gz','/models/HEX-037.glb','/models/HEX-038.glb','/_private/HEX-038.glb.gz','/gallery.js','/models/MAP-145.glb','/_private/MAP-145.glb.gz','/_gallery/history-v2'])assert.equal((await get(path)).status,401)
 for(let n=43;n<=49;n++)for(const path of ["/models/HEX-0"+n+".glb","/_private/HEX-0"+n+".glb.gz"])assert.equal((await get(path)).status,401)
 assert.equal(access,0);db.prepare('INSERT INTO devices VALUES(?,?,unixepoch()+900,1)').run('local-test',code)
-assert.match(await (await get('/',cookie)).text(),/gallery.js\?v=1.32.0/)
+assert.match(await (await get('/',cookie)).text(),/gallery.js\?v=1.33.0/)
 const cat=JSON.parse(read('catalog.json','utf8'));assert.equal(cat.length,307)
 for(const m of cat){const r=await get('/models/'+m.id+'.glb',cookie);assert.equal(r.status,200);const b=Buffer.from(await r.arrayBuffer());assert.deepEqual(b,read('assets/'+(m.model||m.id)+'.glb'));}
 assert.equal((await get('/_private/MAP-145.glb.gz',cookie)).status,404)

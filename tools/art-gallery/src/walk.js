@@ -1,3 +1,4 @@
+import {rimDistance} from './marches.js'
 import * as T from 'three'
 import {eras} from './linxiang.js'
 import {itinerary,legs} from './ferry.js'
@@ -117,7 +118,7 @@ export function geography(district){
   return false
  }
  function floor(x,z,closed=false){
-  if(x<416||x>936||z<406||z>707||wall(x,z,closed)||blocked(x,z))return
+  if(rimDistance(x,z)<=0||wall(x,z,closed)||blocked(x,z))return
   const road=track(x,z)
   if(road!=null)return road
   if(x<446.5&&x>438.4&&z>617.95&&z<629.2)return

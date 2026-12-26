@@ -1,3 +1,4 @@
+import {blocksFor} from './stream.js'
 import * as T from 'three'
 import {approach,scholar,ferryX} from './ferry.js'
 import {loc,gates,dist,stepX,stepZ} from './walk.js'
@@ -12,27 +13,7 @@ export function hamlet(district,geo,people){
  const cargo=group.getObjectByName('CS-023'),original=new T.Matrix4(),empty=new T.Matrix4().makeScale(0,0,0)
  cargo.getMatrixAt(0,original)
  const tmp=new T.Object3D()
- // Keep the original buffers for the exhibition. While exploring, submit
- // nearby buildings in a dense prefix instead of drawing the whole city.
- const batches=group.children.filter(o=>o.isInstancedMesh&&/^CS-/.test(o.name)&&!old.includes(o)&&o!==cargo)
-  .map(o=>({o,n:o.count,m:o.instanceMatrix.array.slice(),tint:o.instanceColor?.array.slice()}))
- let previous
- function nearby(focus){
-  if(focus&&previous&&dist(previous,focus)<3)return
-  previous=focus?.slice()
-  for(const {o,n,m,tint} of batches){
-   let count=0
-   for(let i=0;i<n;i++){
-    const k=i*16,x=m[k+12]/stepX+576,z=m[k+14]/stepZ+540
-    if(focus&&Math.hypot(focus[0]-x,focus[1]-z)>36)continue
-    o.instanceMatrix.array.set(m.subarray(k,k+16),count*16)
-    if(tint)o.instanceColor.array.set(tint.subarray(3*i,3*i+3),count*3)
-    count++
-   }
-   o.count=count;o.instanceMatrix.needsUpdate=true
-   if(tint)o.instanceColor.needsUpdate=true
-  }
- }
+ const chunks=blocksFor(district,old,cargo),nearby=chunks.update
  // Cull only individual leaves between the camera and its subject.
  const leaves=group.getObjectByName('Leaves'),leafData=leaves.instanceMatrix.array.slice(),occluded=[]
  function uncover(from,to){
@@ -170,7 +151,7 @@ export function hamlet(district,geo,people){
   return loc([x,z,y??geo.track(x,z)??geo.base(x,z)+.0023])
  }
  function render(t,state,poses,focus,night){
-  nearby(focus)
+  nearby(focus);district.forest?.update(focus)
   const target=position(focus),freight=grain(t)
   for(const o of [blocks,gowns,round,hats,shadows])o.count=0
   lights.visible=night>.28;playerLamp.visible=night>.18;playerLamp.position.copy(target);playerLamp.position.y+=.112
@@ -237,10 +218,10 @@ export function hamlet(district,geo,people){
   return target
  }
  function show(enable){
-  if(!enable){uncover();nearby()}
+  if(!enable){uncover();nearby();district.forest?.update()}
   root.visible=enable
   for(const o of old)o.visible=!enable
   cargo.setMatrixAt(0,enable?empty:original);cargo.instanceMatrix.needsUpdate=true
  }
- return {show,render,root,position,uncover}
+ return {show,render,root,position,uncover,chunks}
 }
