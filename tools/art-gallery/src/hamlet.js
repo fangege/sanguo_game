@@ -1,3 +1,4 @@
+import {wildlife} from './harvest.js'
 import {skiff} from './county.js'
 import {waymarks} from './waymarks.js'
 import {tier} from './simulation.js'
@@ -13,7 +14,7 @@ export function hamlet(district,geo,people){
  root.name='长沙府 · 人间烟火'
  group.add(root)
  const signs=waymarks(root,geo)
- const old=group.children.filter(o=>/^(Gown|Coat|Lamp|Sleeves|Straw|CS-0(18|19|20|21|22|62|63|64|65|66|67|68))$/.test(o.name))
+ const old=group.children.filter(o=>/^(Gown|Coat|Lamp|Sleeves|Straw|CS-0(18|19|20|21|22|62|63|64|65|66|67|68|69|70|71|72))$/.test(o.name))
  const cargo=group.getObjectByName('CS-023'),original=new T.Matrix4(),empty=new T.Matrix4().makeScale(0,0,0)
  cargo.getMatrixAt(0,original)
  const tmp=new T.Object3D()
@@ -77,6 +78,7 @@ export function hamlet(district,geo,people){
   tmp.rotation.set(tilt,yaw,0,'YXZ');tmp.position.copy(p);tmp.scale.set(w,h,d);tmp.updateMatrix()
   pool.setMatrixAt(pool.count,tmp.matrix);pool.setColorAt(pool.count++,new T.Color(c))
  }
+ const animateFields=wildlife(root,group,geo,blocks,beam)
  const hill=geo.hill
  for(let i=1;i<hill.length;i++){
   const a=hill[i-1],b=hill[i],p=loc(a).lerp(loc(b),.5)
@@ -172,6 +174,7 @@ export function hamlet(district,geo,people){
   signs.update(focus);nearby(focus);district.forest?.update(focus)
   const target=position(focus),freight=grain(t)
   for(const o of [blocks,gowns,round,hats,shadows])o.count=0
+  animateFields(state,focus)
   lights.visible=night>.28;playerLamp.visible=night>.18;playerLamp.position.copy(target);playerLamp.position.y+=.112
   shuttle.position.copy(loc(skiff(t,state.stop)))
   boats.forEach((o,i)=>{

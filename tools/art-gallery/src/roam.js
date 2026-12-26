@@ -58,6 +58,12 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
    $('.task span').textContent='长沙府 · '+stop.county
    if(!day.nearest())cmd('act').textContent='问路'
   }
+  const job=!o&&!s.ride&&day.service()
+  if(job){
+   $('strong').textContent=job.title
+   $('.task span').textContent=job.hint
+   cmd('act').textContent=job.label
+  }
   if(!o&&!s.ride&&byBank(p)>=0){
    $('strong').textContent='浏阳河 · '+(byBank(p)?'东埠':'东屯渡西埠')
    $('.task span').textContent=s.stop?'今日停航':'半时一班 · E 乘船到对岸'

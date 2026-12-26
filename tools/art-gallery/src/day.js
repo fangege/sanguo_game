@@ -1,3 +1,4 @@
+import {field,accounts} from './harvest.js'
 import {banks,byBank,sailing,skiff} from './county.js'
 import {named,vicinity} from './villages.js'
 import {grounds,unit,visitorRoutes} from './grounds.js'
@@ -14,6 +15,7 @@ export function calendar(geo){
  let s,poses
  function restore(state=start){
   s=structuredClone(state)
+  s.farm??=accounts()
   if(s.room){
    const a=s.room,g=courts.places.find(o=>o.title.id===a.id)
    s.player=[...g.map(a.x,a.z),g.height(a.z)]
@@ -110,6 +112,7 @@ export function calendar(geo){
   update()
   return name
  }
+ function service(){return field(s)}
  function act(){
   if(s.follow>=0){s.follow=-1;return '回到旅人'}
   if(s.ride){advance(s.ride.land-s.t);return '已靠岸'}
@@ -128,6 +131,8 @@ export function calendar(geo){
    advance(Math.max(0,r.leave-4-s.t))
    return bell(r.leave)+' 发船 · 已预留两段船位'
   }
+  const job=service()
+  if(job)return job.apply()
   const i=nearest()
   if(i){
    const a=poses[i.i].activity
@@ -181,5 +186,5 @@ export function calendar(geo){
   restore(a)
  }
  restore()
- return {people,sim,courts,place,walk,act,trail,seek,save,load,restore,update,advance,nearest,get s(){return s},get poses(){return poses}}
+ return {people,sim,courts,service,place,walk,act,trail,seek,save,load,restore,update,advance,nearest,get s(){return s},get poses(){return poses}}
 }

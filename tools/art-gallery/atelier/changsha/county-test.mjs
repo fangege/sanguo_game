@@ -24,3 +24,17 @@ export function inspectCounty(d,geo){
  d.restore()
  console.log('PASS',steps,'county steps and two-way ferry with saves')
 }
+import {beds,crop} from '../../src/harvest.js'
+export function inspectFarm(d,geo){
+ for(const b of beds){
+  d.s.player=[...b.p,geo.floor(...b.p)]
+  assert(Number.isFinite(d.s.player[2]))
+  d.seek(390);assert.equal(crop(d.s,b),1);d.act()
+  assert.equal(crop(d.s,b),2);d.seek(480);assert.equal(crop(d.s,b),3)
+  assert(d.act().includes('+3'));d.seek(350);d.load(d.save())
+  assert.equal(crop(d.s,b),0)
+ }
+ assert.equal(Object.values(d.s.farm.basket).reduce((a,b)=>a+b),33)
+ d.advance(1440);assert.equal(crop(d.s,beds[0]),1);d.restore()
+ console.log('PASS 11 plots, tending, harvest, rewind, save and regrowth')
+}
