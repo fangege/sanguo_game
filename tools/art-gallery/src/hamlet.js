@@ -193,9 +193,14 @@ export function hamlet(district,geo,people){
    if(t<route.end)for(const k of [-1,1])beam(round,p.clone().add(new T.Vector3(k*v*.014,.013,k*c*.014)),.043,.023,.032,route.cargo==='青菜'?0x829949:0xd9ad6a,r)
   }
   const cattle=poses[30]
-  cow.position.copy(position(cattle.inside?[917.8,693.87]:cattle.p));cow.position.x+=.036
+  // The calf follows on the right, with its muzzle behind the herder.
+  // Offsets are in scene units. Sample the ground under its own hooves.
+  const a=cattle.yaw??-1.42,c=Math.cos(a),v=Math.sin(a)
+  const ox=(.027*c-.047*v)/stepX,oz=(-.027*v-.047*c)/stepZ
+  const pasture=cattle.inside?[917.857,693.84]:[cattle.p[0]+ox,cattle.p[1]+oz]
+  cow.position.copy(position(pasture))
   cow.visible=cow.position.distanceToSquared(target)<5.4
-  cow.rotation.y=cattle.yaw??-1.42
+  cow.rotation.y=a
   cattleModel.pose(t*.5,!cattle.inside&&cattle.walk)
   const butcher=poses[8]
   cart.visible=!butcher.inside

@@ -194,6 +194,24 @@ console.log('PASS district swaps and distant models')
 assert(triangles()<original)
 for(let i=0;i<sites.length;i++){d.place(i);check()}
 for(const [i,t] of [[0,394],[7,402],[5,493],[9,540],[22,615],[28,630],[52,1200]]){d.s.follow=i;d.seek(t);check()}
+// Check the posed hide, horns and muzzle, not just the pivot distance.
+d.s.follow=30
+let clearance=Infinity
+for(const time of [405,415,421,432,493,576,637,690,899,1020,1085]){
+ d.seek(time)
+ if(d.poses[30].inside)continue
+ check()
+ actors.root.updateMatrixWorld(true)
+ const cow=actors.root.getObjectByName('Buffalo')
+ const herder=actors.root.getObjectByName(all[30].id)
+ const p=new T.Vector3()
+ for(let j=0;j<cow.geometry.attributes.position.count;j++){
+  cow.getVertexPosition(j,p).applyMatrix4(cow.matrixWorld)
+  clearance=Math.min(clearance,Math.hypot(p.x-herder.position.x,p.z-herder.position.z))
+ }
+}
+assert(Number.isFinite(clearance)&&clearance>.011,'herder clearance '+clearance)
+console.log('PASS herder minimum horizontal clearance to buffalo',clearance)
 actors.show(false)
 for(const [i,o] of meshes.entries()){
  assert.equal(o.count,before[i][0])
