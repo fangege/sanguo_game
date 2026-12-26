@@ -48,10 +48,20 @@ func action(g,k):
 	elif k.begins_with("互选/"):d=rules.draft(s,uid,v)
 	elif d:
 		if k=="互重置":d=rules.draft(s,uid,d.y)
-		elif k=="互确认":
-			if rules.commit(s,d):
+		elif k in ["互并左","互并右"]:
+			d=rules.merged(d,d.x if k=="互并左" else d.y)
+		elif k==("互并确认" if d.has("merge_to") else "互确认"):
+			if not g.turns.active and rules.commit(s,d):
+				if d.has("merge_to"):
+					if d.x in g.selected or d.y in g.selected:
+						g.selected=[d.merge_to]
+						g.follow=false
+					g.pool_page=0
+					g.squad_page=0
 				g.panel=previous
 				d={}
+				g.hud.buttons=[]
+		elif d.has("merge_to"):return true
 		elif k.begins_with("互量/"):step=v
 		elif k.begins_with("互兵/") and v>=0 and v<8:change(v,int(k.get_slice("/",2)))
 		elif k.begins_with("互将/"):
@@ -66,12 +76,12 @@ func action(g,k):
 
 func draw(h):
 	var s=h.s
-	h.window("队间互调",112)
+	h.window("互调与合并",112)
 	var choices=rules.partners(s,uid)
 	if not d:
 		var pages=maxi(1,ceili(choices.size()/6.))
 		page=clampi(page,0,pages-1)
-		h.title(191,205,"为"+s.armies[uid].names[0]+"队选择互调对象",21)
+		h.title(191,205,"为"+s.armies[uid].names[0]+"队选择互调或合并对象",21)
 		for j in mini(6,choices.size()-6*page):
 			var b=choices[page*6+j]
 			var y=255+57*j
@@ -88,36 +98,54 @@ func draw(h):
 	var a=s.armies[d.x]
 	var b=s.armies[d.y]
 	var right=rules.right(d)
-	h.text(397,141,"每次",16,h.mist)
-	var scales=[1,100,500,1000,0]
-	for i in scales.size():
-		var n=scales[i]
-		h.button(459+89*i,133,81,str(n) if n else "全部","互量/"+str(n),h.jade if step==n else h.pale)
+	var merging=d.has("merge_to")
+	if merging:
+		h.center(687,140,"合并预览   ·   保留%s队的主将、位置和编号"%("左" if d.merge_to==d.x else "右"),18,h.gold)
+	else:
+		h.text(397,141,"每次",16,h.mist)
+		var scales=[1,100,500,1000,0]
+		for i in scales.size():
+			var n=scales[i]
+			h.button(459+89*i,133,81,str(n) if n else "全部","互量/"+str(n),h.jade if step==n else h.pale)
 	if choices.size()>1:h.button(953,133,186,"更换队伍","互选队")
 	for side in 2:
 		var x=185+side*643
 		var ns=d.team if not side else d.peer
 		var v=d.left if not side else right
 		var men=s.corps.total(v.slice(0,7))
+		if merging and not ns:
+			h.text(x+6,196,("左队" if not side else "右队")+"    确认后撤销",19,h.mist)
+			continue
 		var capacity=s.capacity(ns)
 		h.text(x+6,196,("左队" if not side else "右队")+"    %d / %d 兵"%( [men,capacity] ),19,h.coral if men>capacity else h.gold)
+		if merging:
+			h.text(x+6,233,"、".join(ns),16 if ns.size()>3 else 18,h.gold)
+			continue
 		for j in ns.size():
 			var n=ns[j]
 			var width=420./ns.size()
 			h.button(x+j*width,229,width-5,n,"互将/"+n,h.pale,true,36)
-	h.center(720,196,"直接交接",19,h.gold)
-	h.center(720,233,"点击武将换队",15,h.mist)
+	h.center(720,196,"整队合并" if merging else "直接交接",19,h.gold)
+	h.center(720,233,"重置可返回互调" if merging else "点击武将换队",15,h.mist)
 	for i in 8:
 		var y=278+i*39
 		h.skin("quiet",185,y,1067,37)
 		h.center(720,y+6,s.corps.K[i] if i<7 else "粮食",17,h.gold)
 		h.center(350,y+6,"%d  →  %d"%[d.old[i],d.left[i]],17,h.white if d.old[i]==d.left[i] else h.amber)
 		h.center(1084,y+6,"%d  →  %d"%[d.other[i],right[i]],17,h.white if d.old[i]==d.left[i] else h.amber)
+		if merging:continue
 		h.button(516,y+1,107,"← 左调","互兵/%d/1"%i,h.jade,right[i]>0,35)
 		h.button(812,y+1,107,"右调 →","互兵/%d/-1"%i,h.jade,d.left[i]>0,35)
 	var error=rules.issue(s,d)
-	h.center(720,594,error if error else "原兵种与装备随队转移，无需经过驻军",17,h.amber if error else h.gold)
-	h.button(184,634,125,"取消","互取消")
-	h.button(321,634,128,"重置","互重置")
-	h.center(725,645,"互调后两队各余 %d 行动 · 不扣金和物资"%mini(s.points(a),s.points(b)),16,h.mist)
-	h.button(1035,634,215,"确认互调","互确认",h.jade,not error,42)
+	var tip="原兵种与装备随队转移，无需经过驻军"
+	if merging:
+		var keep=a if d.merge_to==d.x else b
+		var drop=b if d.merge_to==d.x else a
+		tip="%s队并入%s队，保留全部武将、兵种和随军粮"%[drop.names[0],keep.names[0]]
+	h.center(720,594,error if error else tip,17,h.amber if error else h.gold)
+	h.button(184,634,105,"取消","互取消")
+	h.button(300,634,105,"重置","互重置")
+	h.button(435,634,149,"并入左队","互并左",h.jade if d.get("merge_to",-1)==d.x else h.pale)
+	h.button(595,634,149,"并入右队","互并右",h.jade if d.get("merge_to",-1)==d.y else h.pale)
+	h.center(890,645,("合并后剩余" if merging else "互调后各余")+" %d 行动"%mini(s.points(a),s.points(b)),16,h.mist)
+	h.button(1035,634,215,"确认合并" if merging else "确认互调","互并确认" if merging else "互确认",h.jade,not error,42)

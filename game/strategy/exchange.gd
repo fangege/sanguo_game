@@ -41,6 +41,30 @@ func right(d):
 	for i in 8:result[i]-=d.left[i]
 	return result
 
+# Rebuild from the two original manifests even when changing direction
+# after a partial exchange. Never infer a merger from an empty roster.
+func merged(d,dest):
+	if not d or dest not in [d.x,d.y]:return {}
+	var plan=d.duplicate(true)
+	plan.merge_to=dest
+	plan.team=d.first+d.second if dest==d.x else []
+	plan.peer=d.second+d.first if dest==d.y else []
+	plan.left=d.total.duplicate() if dest==d.x else [0,0,0,0,0,0,0,0]
+	return plan
+
+func merge_issue(s,base,d):
+	var plan=merged(base,d.merge_to)
+	if not plan or d.team!=plan.team or d.peer!=plan.peer or d.left!=plan.left:
+		return "合并预览已失效，请重置"
+	var names=plan.team+plan.peer
+	if names.size()>3:return "合计 %d 将，单队最多 3 将，请先调整武将"%names.size()
+	var seen={}
+	for n in names:
+		if n in seen or n not in s.heroes:return "武将归属有误"
+		seen[n]=true
+	var mix=base.total.slice(0,7)
+	return s.corps.issue(s,names,mix,mix)
+
 func issue(s,d):
 	if not d or s.event or s.state.ends:return "当前不能调配"
 	var a=s.armies.get(d.x)
@@ -52,13 +76,14 @@ func issue(s,d):
 	if not d.left is Array or d.left.size()!=8:return "下令数量无效"
 	for i in 8:
 		if typeof(d.left[i])!=TYPE_INT or d.left[i]<0 or d.left[i]>base.total[i]:return "数量超过两队合计"
+	if d.has("merge_to"):return merge_issue(s,base,d)
 	if not d.team or not d.peer or d.team.size()>3 or d.peer.size()>3:return "每队须保留 1 至 3 名武将"
 	var all=a.names+b.names
 	for n in d.team+d.peer:
 		if n not in all:return "武将归属有误"
 		all.erase(n)
 	if all:return "请保留所有武将"
-	if d.team==a.names and d.peer==b.names and d.left==d.old:return "点按箭头调兵、调粮，点武将换队"
+	if d.team==a.names and d.peer==b.names and d.left==d.old:return "点箭头调兵调粮，点武将换队，或选择整队合并"
 	for row in [[d.team,d.left,"左队"],[d.peer,right(d),"右队"]]:
 		var mix=row[1].slice(0,7)
 		var check=s.corps.issue(s,row[0],mix,mix)
@@ -73,6 +98,11 @@ func commit(s,d):
 	var a=s.armies[d.x]
 	var b=s.armies[d.y]
 	var remaining=mini(s.points(a),s.points(b))
+	if d.has("merge_to"):
+		var keep=s.armies[d.merge_to]
+		var drop=b if keep.id==a.id else a
+		_join(s,keep,drop,d,remaining)
+		return true
 	var r=right(d)
 	for row in [[a,d.team,d.left],[b,d.peer,r]]:
 		var unit=row[0]
@@ -86,3 +116,30 @@ func commit(s,d):
 	s.revision+=1
 	s.msg("互调完成 · %s队 %d 兵，%s队 %d 兵"%[a.names[0],a.men,b.names[0],b.men])
 	return true
+
+func _join(s,keep,drop,d,remaining):
+	var count=keep.men+drop.men
+	if count>0:
+		keep.morale=roundi((float(keep.men)*keep.morale+float(drop.men)*drop.morale)/count)
+	else:
+		keep.morale=mini(keep.morale,drop.morale)
+	keep.empty_days=maxi(keep.get("empty_days",0),drop.get("empty_days",0))
+	keep.names=d.team+d.peer
+	keep.mix=d.total.slice(0,7)
+	keep.men=count
+	keep.grain=d.total[7]
+	for n in keep.names:
+		s.heroes[n].march_day=s.state.day
+		s.heroes[n].mp=remaining
+	s.armies.erase(drop.id)
+	s.scouting.erase(drop.id)
+	# Follow orders use stable army ids, including those waiting in a queue.
+	for other in s.armies.values():
+		if other.target==drop.id:other.target=keep.id
+		for order in other.queue:
+			if order.size()>=3 and order[2]==drop.id:
+				order[0]=keep.p
+				order[2]=keep.id
+	s.revision+=1
+	s.sight.refresh(s)
+	s.msg("已并入%s队 · %d 将 %d 兵 · 携粮 %d"%[keep.names[0],keep.names.size(),count,keep.grain])
