@@ -122,7 +122,7 @@ func draw(h):
 			h.explain(rect,site.region+" · "+row.name+"  "+site.trait+"    点击查看城池与兵源")
 		for col in cols:
 			var key=col[1]
-			var v=str(row[key])
+			var v="—" if key=="pop" and row.get("type","")=="gate" else str(row[key])
 			if key=="side":v=h.s.side_name(row.side) if row.side!="other" else "—"
 			if key in ["biz","agri"]:v+="%"
 			var x=col[2]+(10 if people and key=="name" else 0)
@@ -304,7 +304,8 @@ func territory(h):
 		var rect=Rect2(visible[closest.p]-Vector2(10,10),Vector2(20,20))
 		h.draw_circle(visible[closest.p],10.,h.paper,false,2.,true)
 		h.buttons.append([rect,"查城/"+str(closest.p)])
-		h.explain(rect,"%s · %s军    人口 %d    驻军 %d    点击查城"%[closest.title,s.side_name(closest.side),closest.pop,closest.guard])
+		if closest.type=="gate":h.explain(rect,"%s · %s军    驻军 %d    点击查关"%[closest.title,s.side_name(closest.side),closest.guard])
+		else:h.explain(rect,"%s · %s军    人口 %d    驻军 %d    点击查城"%[closest.title,s.side_name(closest.side),closest.pop,closest.guard])
 	for j in 4:
 		var p=Vector2(191+j*77,612)
 		badge(h,p,Color("dea85e"),["city","city","gate","port"][j],j==0)

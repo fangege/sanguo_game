@@ -71,9 +71,10 @@ func returns(s,count):
 	var kept=mini(change,maxi(0,limits.guard-c.guard))
 	var retired=change-kept
 	var gain=mini(retired,maxi(0,limits.pop-c.pop))
-	return {guard=c.guard+kept,retired=retired,gain=gain,overflow=retired-gain}
+	return {guard=c.guard+kept,retired=retired,gain=gain,overflow=retired-gain,gate=c.type=="gate"}
 
 func summary(plan):
+	if plan.get("gate",false):return "驻军 %d · 超额遣散 %d 人"%[plan.guard,plan.retired]
 	var line="驻军 %d · 归田 %d · 人口 +%d"%[plan.guard,plan.retired,plan.gain]
 	if plan.overflow:line+=" · 人口上限，%d 人未计入"%plan.overflow
 	return line

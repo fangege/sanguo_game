@@ -15,7 +15,8 @@ func draw(h,city):
 		h.draw_line(Vector2(766,673),Vector2(766,790),h.hair)
 		h.title(427,667,c.title,25)
 		h.text(548,675,s.side_name(c.side)+"军    太守 "+(c.gov if c.gov else "空缺"),16,h.amber,231)
-		h.text(427,709,"%s  人口 %d  守兵 %d  城防 %d/%d"%[s.war.LABEL[s.war.tier(c)],c.pop,s.muster.strength_at(s,c),c.wall,l.z.wall],15)
+		if c.type=="gate":h.text(427,709,"关隘  守兵 %d  城防 %d/%d"%[s.muster.strength_at(s,c),c.wall,l.z.wall],15)
+		else:h.text(427,709,"%s  人口 %d  守兵 %d  城防 %d/%d"%[s.war.LABEL[s.war.tier(c)],c.pop,s.muster.strength_at(s,c),c.wall,l.z.wall],15)
 		var attacker=s.war.current(s,c)
 		if attacker:
 			h.text(427,740,"%s · %s · %d 兵"%[attacker.names[0],s.war.countdown(attacker),attacker.men],16,h.coral)
@@ -30,6 +31,12 @@ func draw(h,city):
 			return
 		h.text(427,740,"净金 %+d    净粮 %+d"%[l.gold,l.food],16,h.gold)
 		h.text(427,772,"驻将 %d    俘虏 %d    驻队 %d/%d"%[c.pool.size(),c.captives.size(),s.armies.values().filter(func(a):return a.p==city and s.stationed(a)).size(),s.economy.team_limit(c)],15,h.muted)
+		if c.type=="gate":
+			h.text(781,677,"驻军 %d / %d"%[c.guard,l.z.guard],17,h.gold)
+			h.text(781,712,"军粮 %d / %d"%[c.grain,l.capacity],17)
+			var left=s.economy.gate_turns(c,l)
+			h.text(781,752,"余粮可供 %d 回合"%left if left>=0 else "无粮耗",16,h.coral if left>=0 and left<=8 else h.mist)
+			return
 		if d.has("agri") and s.economy.modern:
 			for j in 5:
 				var x=781+(j%2)*147

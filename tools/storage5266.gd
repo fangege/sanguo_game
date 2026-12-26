@@ -21,7 +21,7 @@ func run():
 		for c in s.cities.values():
 			sites+=1
 			var cap=s.freight.limits(s,c)
-			var guard=floori(c.pop*.085)
+			var guard=7000 if c.type=="gate" else floori(c.pop*.085)
 			var d=s.corps.db.cities[c.id]
 			var tag=year+c.title
 			if c.type=="gate":

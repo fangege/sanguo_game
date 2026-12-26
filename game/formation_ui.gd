@@ -128,6 +128,7 @@ func draw(h):
 		h.button(189,638,135,"清空")
 		h.button(349,638,178,"一键推荐","推荐",h.jade)
 		h.button(1027,638,205,"应用","应用",h.jade,not reason)
+	elif c.type=="gate":h.text(191,604,"关隘不征兵。由运输队或军队补充预备兵，各兵种共享同一批兵员。",17,h.mist)
 	else:h.text(191,604,"各兵种共享同一批预备兵，单项上限不可相加。每征 1 兵消耗 1 人口，配装不重复扣人口。",17,h.mist)
 func aids(h):
 	var s=h.s

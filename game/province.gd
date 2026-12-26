@@ -13,7 +13,10 @@ func init(s):
 	for c in s.cities.values():
 		setup(c)
 		var cap=limits(c).pop
-		if modern and c.type=="city":
+		if c.type=="gate":
+			c.pop=0
+			if modern:c.native_level=c.level
+		elif modern and c.type=="city":
 			c.agri=int(corps.db.cities[c.id].agri)
 			c.native_level=c.level
 			c.pop=Settlements.population(s.state.era,c,cap)
@@ -52,6 +55,10 @@ func nearest(s,p):
 func restore(s):
 	modern=s.eras.year_of(s.state)!="legacy"
 	for c in s.cities.values():
+		# Older saves assigned civilians to passes. Do not convert them into recruits.
+		if c.type=="gate":
+			c.pop=0
+			c.erase("population_floor")
 		if modern and c.type=="city":
 			c.agri=int(corps.db.cities[c.id].agri)
 			war.update(c)

@@ -317,4 +317,5 @@ func damage(s,c,a,won,deaths):
 	c.wall=maxi(0,c.wall-((40 if rush else 30) if won else 10))
 	update(c)
 	a.erase("rush")
+	if c.type=="gate":return "关隘城防 %d→%d"%[wall,c.wall]
 	return "人口 %d→%d（−%d）  Lv.%d→%d  城防 %d→%d"%[pop,c.pop,pop-c.pop,lv,c.level,wall,c.wall]

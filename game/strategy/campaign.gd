@@ -169,7 +169,7 @@ func reset(side="wei",year="legacy",observe=false,fog=false):
 		var lv=int(cfg.levels.get(site.id,1))
 		var owner=eras.owners[year][site.id]
 		var gov=cfg.captains[site.id]
-		cities[i]={id=site.id,p=i,title=site.name,type=site.type,side=owner,level=lv,guard=int(cfg.garrison[site.id]),pop=8000*lv,wall=30+lv*10,gov=gov,pool=[gov],captives=[],built=[],ships=int(cfg.get("ships",{}).get(site.id,0))}
+		cities[i]={id=site.id,p=i,title=site.name,type=site.type,side=owner,level=lv,guard=int(cfg.garrison[site.id]),pop=0 if site.type=="gate" else 8000*lv,wall=30+lv*10,gov=gov,pool=[gov],captives=[],built=[],ships=int(cfg.get("ships",{}).get(site.id,0))}
 		officer(gov)
 	for faction in cfg.starts:
 		var start=cfg.starts[faction]
@@ -414,7 +414,9 @@ func disband(uid):
 	armies.erase(uid)
 	revision+=1
 	var excess=" · 仓满未存 %d 粮"%(a.grain-returned) if returned<a.grain else ""
-	if plan.retired:
+	if plan.retired and c.type=="gate":
+		msg("%s队解散 · 驻军 +%d · 超额遣散 %d 人"%[a.names.front(),plan.kept,plan.retired]+excess)
+	elif plan.retired:
 		var line="%s队解散 · 驻军 +%d · 归田 %d · 人口 +%d"%[a.names.front(),plan.kept,plan.retired,plan.gain]
 		if plan.overflow:line+=" · 人口满，%d 人未计入"%plan.overflow
 		msg(line+excess)

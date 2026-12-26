@@ -233,9 +233,10 @@ func tasks(s):
 		rows.append({category="待命",body=a.names[0]+"部   "+str(a.men)+" 兵，等待军令",p=a.p,id=a.id})
 	for c in s.cities.values():
 		if c.side!=s.player or s.war.current(s,c):continue
-		if c.type=="gate" and c.grain>0:
+		if c.type=="gate":
 			var left=s.economy.gate_turns(c,s.economy.raw_ledger(s,c))
-			if left>=0 and left<=8:rows.append({category="缺粮",body=c.title+"余粮可供 %d 回合，请调运粮食"%left,p=c.p,id=-1})
+			if left<0:continue
+			if c.grain>0 and left<=8:rows.append({category="缺粮",body=c.title+"余粮可供 %d 回合，请调运粮食"%left,p=c.p,id=-1})
 		if c.grain==0:rows.append({category="民生",body=c.title+("缺粮，请调运粮食" if c.type=="gate" else "缺粮，预备兵停止补充"),p=c.p,id=-1})
 	return rows
 func open_agenda(g,section=0):

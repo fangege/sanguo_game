@@ -44,6 +44,7 @@ func limits(c):
 	var p=sites[c.id]
 	var z={pop=int(corps.db.cities[c.id].population),guard=corps.total(corps.limits(c)),teams=team_limit(c),wall=war.WALL[war.tier(c)] if modern else 150}
 	if c.type=="gate":
+		z.pop=0
 		z.coin=0
 		z.crop=0
 		return z
@@ -114,7 +115,7 @@ func raw_ledger(s,c):
 	var active=governed(s,c)
 	var bonus=governor_bonus(s.heroes[c.gov].wit) if active and c.type!="gate" else 0.
 	var book=s.armory.civic_book(s.heroes[c.gov]) if active and c.type=="city" else null
-	var ratio=clampf(float(c.pop)/z.pop,0.,1.)
+	var ratio=clampf(float(c.pop)/z.pop,0.,1.) if z.pop>0 else 0.
 	var factor=(lerpf(.7,1.,ratio/.68) if ratio<.68 else lerpf(1.,1.1,(ratio-.68)/.32))*(1.+bonus)
 	if modern and c.type=="city":factor=1.+bonus
 	var gross=roundi(z.coin*factor*Works.factor(c,"集市")*s.armory.multiplier(book,"商书"))
@@ -125,7 +126,7 @@ func raw_ledger(s,c):
 	if modern and stage:
 		coin=0
 		crop=0
-	var mouths=ceili(c.pop*(5 if modern else 2)/1000.)
+	var mouths=0 if c.type=="gate" else ceili(c.pop*(5 if modern else 2)/1000.)
 	var army=ceili(c.guard*(RESERVE_FOOD if modern else scale.guardFood)*[10,13,15][stage]/10000.)
 	var pay=ceili(c.guard*scale.guardPay*.001)
 	var salary=c.pool.size()*int(scale.salary)

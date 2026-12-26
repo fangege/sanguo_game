@@ -21,7 +21,9 @@ func portion(v,n):
 # One training capacity, independent of the composition selected later.
 func limits(c):
 	return limits_at(c.id,c.pop,c)
-func limits_at(_id,pop,_town=null):
+const GATE_GARRISON=7000
+func limits_at(_id,pop,town=null):
+	if town!=null and town.get("type","")=="gate":return [GATE_GARRISON,0,0,0,0,0,0]
 	return [floori(pop*.085),0,0,0,0,0,0]
 const Terrain=preload("res://game/shared/terrain.gd")
 func pace(mix):

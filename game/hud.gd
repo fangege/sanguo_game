@@ -578,8 +578,12 @@ func confirm_dismiss():
 	if s.economy.modern and a.grain>room:
 		center(720,400,"%d 名武将回城，%d 粮入库，仓满将损失 %d 粮。"%[a.names.size(),room,a.grain-room],17,coral)
 	else:center(720,400,"%d 名武将回城，%d 粮入库，武将行动力不变。"%[a.names.size(),a.grain],17,mist)
-	center(720,433,"转为驻军 %d 人　 ·　 解甲归田 %d 人"%[plan.kept,plan.retired],20,gold if plan.retired else white)
-	if plan.retired:
+	if c.type=="gate":
+		center(720,433,"转为驻军 %d 人　 ·　 超额遣散 %d 人"%[plan.kept,plan.retired],20,gold if plan.retired else white)
+	else:center(720,433,"转为驻军 %d 人　 ·　 解甲归田 %d 人"%[plan.kept,plan.retired],20,gold if plan.retired else white)
+	if plan.retired and c.type=="gate":
+		center(720,468,"关隘无民户，超出驻军上限的士兵将被遣散。",18,coral)
+	elif plan.retired:
 		center(720,468,"城市人口  %d → %d / %d　（+%d）"%[c.pop,c.pop+plan.gain,plan.pop_limit,plan.gain],18,white)
 		if plan.overflow:
 			center(720,497,"人口达到上限，归田士兵中有 %d 人无法计入本城人口。"%plan.overflow,17,coral)
@@ -704,7 +708,9 @@ func city():
 		lines[6]="粮、马、铁、木独立存放"
 	if c.type=="gate":
 		lines[0]="关隘 · 军事据点"
-		lines[2]="无自然增长 · 不征兵"
+		lines[1]="驻军 %d / %d"%[c.guard,l.z.guard]
+		lines[2]="无民户 · 不征兵"
+		lines[4]="城防 %d / %d"%[c.wall,l.z.wall]
 		lines[5]="不产金粮、战马与铁木"
 		var left=ec.gate_turns(c,l)
 		lines[6]="可驻军、存粮与中转" if left<0 else ("请运粮 · 余 %d 回合"%left if left<=8 else "现粮可供 %d 回合"%left)
@@ -729,7 +735,8 @@ func city():
 		center(279,264+(i-1)*gap,lines[i],14 if lines[i].length()>14 else 15,color)
 	var detail="关隘不产金粮，须从其他据点调运。" if c.type=="gate" else "产金%d 贪污−%d 支出%d，产粮%d 贪污−%d"%[l.coin+l.coin_loss,l.coin_loss,l.coin-l.gold,l.crop+l.crop_loss,l.crop_loss]
 	if not l.stage:
-		detail+="\n耗粮 · 人口 %d　预备兵 %d　驻城部队 %d"%[l.mouths,l.army-l.posted_food,l.posted_food]
+		if c.type=="gate":detail+="\n耗粮 · 驻军 %d　驻关部队 %d"%[l.army-l.posted_food,l.posted_food]
+		else:detail+="\n耗粮 · 人口 %d　预备兵 %d　驻城部队 %d"%[l.mouths,l.army-l.posted_food,l.posted_food]
 		if l.spoilage:detail+="　仓满未入库 %d"%l.spoilage
 	else:detail+="\n围城期间改用守粮。"
 	explain(Rect2(178,199,202,60),detail)
@@ -737,7 +744,7 @@ func city():
 	if c.type=="gate":storage_tip="关隘仓储固定，须从其他据点调运补给。"
 	elif c.type=="port":storage_tip="港口使用固定中转仓，满仓时多余物资保留在运输队。"
 	explain(Rect2(178,264+4*gap,202,2*gap),storage_tip)
-	explain(Rect2(178,264,202,2*gap),"关隘不自然增加人口或兵员。" if c.type=="gate" else "下轮人口净变化 %+d。自然增长 +%d，每补入 1 兵消耗 1 人，预计征兵消耗 %d 人。训练和调兵不扣人口。"%[forecast.net,forecast.growth,forecast.men])
+	explain(Rect2(178,264,202,2*gap),"关隘仅驻军。兵员需由运输队或军队带入。" if c.type=="gate" else "下轮人口净变化 %+d。自然增长 +%d，每补入 1 兵消耗 1 人，预计征兵消耗 %d 人。训练和调兵不扣人口。"%[forecast.net,forecast.growth,forecast.men])
 	var front=ec.line(s,post)
 	var status="Lv.%d %s  首阵 %d  预备 %d"%[c.level,s.war.LABEL[s.war.tier(c)],front.men,c.guard-front.men]
 	if post.has("roster"):status="守城 %d 将 · 驻军 %d · 队伍 %d"%[guards.size(),c.guard,post.guard-c.guard]
@@ -764,9 +771,14 @@ func city():
 		button(190,556,178,"选中部队启航","启航",jade,not dest.is_empty())
 	else:
 		center(279,432,site.region+" · 士气 %d"%c.spirit,15,amber)
-		text(191,460,"人口上限",15,mist)
-		text(299,460,z.pop,15)
-		gauge(191,482,176,3,c.pop,z.pop,Color("6fb8af"))
+		if c.type=="gate":
+			text(191,460,"储粮上限",15,mist)
+			text(299,460,l.capacity,15)
+			gauge(191,482,176,3,c.grain,l.capacity,Color("6fb8af"))
+		else:
+			text(191,460,"人口上限",15,mist)
+			text(299,460,z.pop,15)
+			gauge(191,482,176,3,c.pop,z.pop,Color("6fb8af"))
 		if ec.modern and c.type=="city" and c.level<s.Works.POP.size():
 			var goal=s.Works.POP[c.level]
 			var tip="%s需要 %d 人，尚差 %d 人。"%[s.war.LABEL[c.level],goal,goal-c.pop]
@@ -804,7 +816,7 @@ func city():
 		center(x,520,s.freight.NAMES[i],14,gold)
 		center(x,540,"%d / %d"%[stock[i],caps[i]],14)
 		var hint=s.freight.NAMES[i]+"上限 %d"%caps[i]
-		if i==3:hint+=" · 当前人口的 8.5%"
+		if i==3:hint+=(" · 关隘固定驻军容量" if c.type=="gate" else " · 当前人口的 8.5%")
 		elif c.type!="city":hint+=" · "+("港口中转仓" if c.type=="port" else "关隘军需仓")
 		else:
 			var kind=["马厩","","","","粮仓"][i]
