@@ -174,7 +174,7 @@ func advance(g,dt):
 			var wages=s.economy.payroll(s,s.player)
 			var captives=s.prisoners()
 			check_sieges=not s.war.notices(s).is_empty()
-			if not check_sieges and not s.alliance.pending(s) and not captives and s.state.day<until_day and not wages.days and not todo and not hungry and not besieged and not dangers and not s.state.ends and not reports:
+			if s.state.get("last_convoy_loss",-2)<s.state.day-1 and not check_sieges and not s.alliance.pending(s) and not captives and s.state.day<until_day and not wages.days and not todo and not hungry and not besieged and not dangers and not s.state.ends and not reports:
 				observe(s)
 				remaining=s.cfg.initial.daySeconds
 				finishing=s.marching()

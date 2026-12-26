@@ -58,7 +58,7 @@ func flow(s):
 		storage[1]+=row.spoilage
 	var freight_cost=0
 	for t in s.state.convoys:
-		if t.side==s.player:freight_cost+=s.freight.fee(t.cargo,s.freight.leg(t.node,t.path)[2] if t.path else t.node>=s.freight.SEA)
+		if t.side==s.player:freight_cost+=s.freight.price(t)
 	net[0]-=freight_cost
 	fiscal=[]
 	for j in 2:
@@ -231,8 +231,11 @@ func draw(h):
 		art.icon(h,[34,20,5][i],235,y+6,29)
 	art.panel(h,Rect2(276,655,814,155))
 	art.panel(h,Rect2(1090,655,350,155))
-	info.draw(h,city)
-	grid.draw(h,city)
+	var cart=g.carts.active(g)
+	if cart:g.carts.footer(h,cart)
+	else:
+		info.draw(h,city)
+		grid.draw(h,city)
 	if g.panel or s.event or s.state.ends:return
 	sidebar(h)
 	if last_day!=s.state.day:

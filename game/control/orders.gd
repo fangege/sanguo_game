@@ -1,6 +1,9 @@
 extends RefCounted
 
 func order(g, pos,shift=false,merge=false):
+	if g.carts.active(g):
+		g.carts.order(g,g.carts.target(g,pos))
+		return
 	if g.selected.is_empty():
 		g.sim.msg("请先左键选择我军")
 		return
@@ -73,6 +76,7 @@ func facility(g):
 var pending={}
 
 func travel(g,p,shift=false,mode="行军",target=-1,origin=-1):
+	if g.carts.order(g,p):return
 	var s=g.sim
 	if p in s.barriers:
 		s.msg(s.barrier_notice(p))

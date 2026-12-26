@@ -108,6 +108,7 @@ func _input(g, e):
 			elif g.panel!="":g.panel=""
 			elif g.before_map:g.leave_map()
 			elif g.hidden:g.hidden=false
+			elif g.carts.active(g):g.carts.selected=null
 			else:g.selected=[]
 			return
 		if g.panel=="城池" and e.keycode==KEY_Z:g.action("部队列表");return
@@ -156,6 +157,7 @@ func _input(g, e):
 			if g.panel=="" and not g.sim.event and not g.sim.state.ends:
 				if g.drag.distance_to(g.mouse)>8:
 					g.hud.menu.city=-1
+					g.carts.selected=null
 					var r=Rect2(g.drag,g.mouse-g.drag).abs()
 					if not e.shift_pressed:g.selected=[]
 					for a in g.sim.armies.values():

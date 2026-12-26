@@ -539,7 +539,7 @@ func moving(a):
 	var target=armies[a.target]
 	return a.mode!="跟随" or (a.p!=target.p and target.p not in links[a.p])
 func marching():
-	return armies.values().any(moving)
+	return armies.values().any(moving) or freight.marching(self)
 # Only the live turn controller can wait for a human answer.
 var interactive_step=false
 func play_step(dt,phase):
@@ -592,6 +592,9 @@ func run(dt,phase="all"):
 	if sight.enabled:sight.refresh(self)
 	war.process_ready(self)
 	if event:return
+	if state.convoys:
+		freight.intercept(self)
+		if phase=="player":freight.tick(self)
 	var initial_day=state.day
 	var expiring=[]
 	if phase!="player":
@@ -724,6 +727,7 @@ func run(dt,phase="all"):
 				contact(a,q)
 				break
 		if event.is_empty() and a.path.is_empty() and not a.has("block"):arrive(a)
+	if state.convoys and not event:freight.intercept(self)
 func daily_income(c):
 	return economy.income(self,c)
 func recover_in_city(c,u):

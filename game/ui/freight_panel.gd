@@ -86,6 +86,7 @@ func action(g,k):
 				g.smooth=g.focus
 				g.zoom=36.
 				g.distance=36.
+				g.carts.choose(g,t.id)
 				s.msg("运输队 %03d · "%t.id+f.label(t.cargo))
 		"运召回":
 			if t and f.redirect(s,current,t.origin):
@@ -103,7 +104,9 @@ func action(g,k):
 				cargo=f.EMPTY.duplicate()
 				dest=-1
 				path=[]
-				message="已装货，结束回合后启程"
+				if f.find(s,id).dest<0:
+					g.action("运定位")
+				else:message="已装货，结束回合后启程"
 			else:message=s.note
 		_:
 			var id=int(k.get_slice("/",1))
@@ -184,15 +187,15 @@ func draw(h):
 	elif mode=="详情":
 		var t=f.find(s,current)
 		if not t:return
-		var d=f.estimate(t.node,t.path,t.cargo)
+		var d=f.estimate(t.node,t.path,t.cargo,f.ap(t))
 		h.title(202,214,"第 %03d 队   ·   "%t.id+route_label(s,t),24)
 		h.text(1000,219,t.status,19,h.gold)
 		var town=s.economy.nearest(s,t.p)
 		var loc=town.title+"附近" if town else ""
-		h.text(206,268,"当前位置  %s  (%d, %d)     %s     已行 %d 轮     %s"%[loc,t.p%s.w,int(t.p/s.w),"货船" if t.node>=f.SEA else "载货马车",t.age,"预计还需 %d 轮"%d.days if d.days else "等待通行或卸货"],18,h.mist)
+		h.text(206,268,"当前位置  %s  (%d, %d)     %s     已行 %d 轮     %s"%[loc,t.p%s.w+1,int(t.p/s.w)+1,"货船" if t.node>=f.SEA else "载货马车",t.age,"预计还需 %d 轮"%d.days if d.days else "原地待命" if t.dest<0 else "等待通行或卸货"],18,h.mist)
 		loadout(h,f,t,327)
-		h.text(207,474,"已付 %d 金     上轮 %d 金     陆运 %d 金 / 轮     水运 %d 金 / 轮"%[t.paid,t.last_fee,f.fee(t.cargo,false),f.fee(t.cargo,true)],19)
-		h.text(207,521,"绕路时费用随路线变化。受阻仍需支付保管费，国库不足则暂停。",16,h.mist)
+		h.text(207,474,"已付 %d 金     最近扣费 %d 金     陆运 %d 金 / 轮     水运 %d 金 / 轮"%[t.paid,t.last_fee,f.fee(t.cargo,false),f.fee(t.cargo,true)],19)
+		h.text(207,521,"定位后右键下令，S 键待命。待命照付运费，交战方可截获无护卫的运输队。",16,h.mist)
 		var home=f.at_origin(s,t)
 		h.button(205,580,186,"定位到地图","运定位",h.jade)
 		h.button(412,580,186,"更改目的地","运改")
@@ -217,6 +220,10 @@ func draw(h):
 	if message:h.center(574 if mode not in ["装运","详情"] else 720,647 if mode not in ["装运","详情"] else 634,message,16,h.amber)
 
 func route_label(s,t):
+	if t.dest<0:return s.cities[t.origin].title+" · 原地待命"
+	if t.dest not in s.cities:
+		var p=t.dest%s.freight.SEA
+		return s.cities[t.origin].title+" → (%d, %d)"%[p%s.w+1,int(p/s.w)+1]
 	var goal=s.cities[t.dest].title
 	return "返程至 "+goal if t.dest==t.origin else s.cities[t.origin].title+" → "+goal
 
@@ -251,9 +258,9 @@ func manifest(h):
 		h.button(784,y+4,65,"−","运货/%d/-1"%i,h.pale,cargo[i]>0)
 		h.button(1020,y+4,65,"+","运货/%d/1"%i,h.jade,cargo[i]<max_cargo(s,i))
 		h.button(1100,y+4,138,"装满","运货/%d/2"%i,h.pale,cargo[i]!=max_cargo(s,i))
-	var reason=f.issue(s,s.player,origin,dest,cargo,path) if d else "请选择目的地"
-	h.text(187,555,"每轮费用    陆运 %d 金    水运 %d 金     ·     仅经己方据点与渡口，按回合结算"%[f.fee(cargo,false),f.fee(cargo,true)],16,h.mist)
+	var reason=f.issue(s,s.player,origin,dest,cargo,path)
+	h.text(187,555,"每轮费用    陆运 %d 金    水运 %d 金     ·     点选城市自动运输，或不选目的地直接装车"%[f.fee(cargo,false),f.fee(cargo,true)],16,h.mist)
 	h.button(184,606,160,"清空","运清")
-	h.center(685,601,reason if reason else "发车后立即从本城扣除，抵达时入库",17,h.amber if reason else h.gold)
-	h.button(1046,605,208,"确认发车","运发",h.jade,not reason,46)
+	h.center(685,601,reason if reason else "发车后立即从本城扣除，抵达时入库" if d else "不选目的地即可装车待命，随后在地图上下令",17,h.amber if reason else h.gold)
+	h.button(1046,605,208,"确认发车" if d else "装车待命","运发",h.jade,not reason,46)
 

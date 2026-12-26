@@ -87,6 +87,8 @@ func update(w,time):
 		offsets[t.node]=offset+1
 		if t.p in s.cities and not sea:pos+=Vector2(5.2,3.9)
 		if offset:pos+=Vector2.from_angle(offset*2.4)*3.8
+		if t.get("progress",0)>0 and t.path:
+			pos=pos.lerp(s.point(t.path[0]%s.freight.SEA),float(t.progress)/s.freight.duration(t))
 		var heading=t.heading
 		if t.path: 
 			var dir=s.point(t.path[0]%s.freight.SEA)-s.point(t.p)
@@ -104,14 +106,22 @@ func update(w,time):
 func tags(h):
 	var g=h.g
 	if g.turns.active or g.panel or g.sim.event or g.hud.menu.opened:return
+	var cart=g.carts.active(g)
+	if cart:g.carts.trace(h,cart)
+	var anchors=[]
 	for t in g.sim.state.convoys:
 		var n=fleet.get(t.id)
 		if not is_instance_valid(n) or t.side!=g.sim.player:continue
 		var v=g.screen(n.position+Vector3.UP*4.6)
 		if v.y<85 or v.y>632 or v.x<36 or v.x>1400:continue
 		var area=Rect2(v.x-34,v.y-15,68,28)
-		h.box(area.position.x,area.position.y,68,28,Color("112736ec"),h.amber)
+		for j in 8:
+			if not anchors.any(func(r):return r.intersects(area)):break
+			v.y+=31 if v.y<570 else -93
+			area.position.y=v.y-15
+		anchors.append(area)
+		h.box(area.position.x,area.position.y,68,28,Color("1a6656") if is_same(cart,t) else Color("112736ec"),h.gold if is_same(cart,t) else h.amber)
 		h.center(v.x,v.y-12,"运 %03d"%t.id,15,h.gold)
-		h.buttons.append([area,"运队/"+str(t.id)])
+		h.buttons.push_front([area,"选运/"+str(t.id)])
 		h.explain(area,t.status+"  ·  "+g.sim.freight.label(t.cargo))
 

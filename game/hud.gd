@@ -181,6 +181,11 @@ func mini_map():
 		draw_circle(p,5,ink)
 		draw_circle(p,4,team(a.side))
 		if a.side==s.player:draw_circle(p,1.8,Color.WHITE)
+	for cart in s.state.convoys:
+		if cart.side!=s.player:continue
+		var point=mini_xy(s.point(cart.p))
+		draw_rect(Rect2(point-Vector2(4,4),Vector2(8,8)),ink)
+		draw_rect(Rect2(point-Vector2(2.5,2.5),Vector2(5,5)),gold)
 	var dim=Vector2(g.distance*1.35,g.distance*.81)
 	var corners=PackedVector2Array()
 	for v in [Vector2(-1,-1),Vector2(1,-1),Vector2(1,1),Vector2(-1,1),Vector2(-1,-1)]:

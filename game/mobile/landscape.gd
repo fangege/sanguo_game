@@ -212,6 +212,7 @@ func world(h):
 	var s=h.s
 	h.menu.city=-1
 	h.tags()
+	if not drawer:g.world.freight_view.tags(h)
 	var a=s.armies.get(g.selected.front()) if g.selected else null
 	var money=s.economy.treasury(s)
 	h.plate(0,0,1440,96)
@@ -224,6 +225,15 @@ func world(h):
 	btn(h,968,5,194,"待命队","待命队")
 	btn(h,1174,5,252,"结束回合","结束回合","primary")
 	h.plate(0,697,1440,113)
+	var cart=g.carts.active(g)
+	if cart and not drawer:
+		h.text(20,707,"运输队 %03d   行动 %d   "%[cart.id,s.freight.ap(cart)]+("点选目的地" if aiming else g.carts.goal(s,cart)),24,h.gold,658)
+		h.text(20,758,s.freight.label(cart.cargo),19,h.white,658)
+		btn(h,690,710,180,"取消" if aiming else "行军","@取消" if aiming else "@行军","select")
+		btn(h,880,710,174,"待命","运输停")
+		btn(h,1064,710,174,"详情","运输详情")
+		btn(h,1248,710,174,"取消选中","取消选择")
+		return
 	if aiming:
 		var label="点选目的地或目标部队"
 		if plan:
@@ -256,6 +266,7 @@ func world(h):
 		h.plate(81,47,1278,715)
 		h.text(146,99,drawer,39,h.gold)
 		btn(h,1080,75,222,"返回","@取消")
+		if drawer=="菜单":btn(h,708,75,328,"运输总览","运输总览","select")
 		var entries=h.menu.grid.commands(h,-1) if drawer=="军令" else [
 			["本营","本营详情"],["城池","郡府"],["武将","全国武将"],["征召","招募"],
 			["部队","部队列表"],["军务","军务"],["敌情","敌情"],["军报","军报"],
@@ -356,6 +367,10 @@ func tap(g,pos,held):
 		plan={}
 		return
 	if drawer or g.panel or g.turns.active or pos.y<98 or pos.y>695:return
+	if (aiming or held) and g.carts.active(g):
+		aiming=false
+		g.carts.order(g,g.carts.target(g,pos))
+		return
 	if aiming or (held and g.selected):
 		aiming=true
 		plan=g.orders.intent(g,pos)

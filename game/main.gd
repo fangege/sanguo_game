@@ -37,6 +37,7 @@ var era_pick=""
 var berth=0
 var city_id=-1
 var draft=[]
+var carts=preload("res://game/control/freight_control.gd").new()
 var freight_panel=preload("res://game/ui/freight_panel.gd").new()
 var transfer=preload("res://game/transfer.gd").new()
 var troops=1000
@@ -207,6 +208,7 @@ func open_city(k):
 	recruit_type=0
 	chosen=""
 func choose(pos,shift=false,twice=false):
+	if carts.click(self,pos,twice):return
 	return selection_control.choose(self,pos,shift,twice)
 func order(pos,shift=false,merge=false):
 	return orders.order(self,pos,shift,merge)
@@ -255,6 +257,10 @@ func draft_limit():
 func decide_prisoner(key):
 	return commands.decide_prisoner(self,key)
 func action(key):
+	if carts.action(self,key):
+		hud.buttons=[]
+		hud.queue_redraw()
+		return
 	commands.action(self,key)
 func _process(dt):
 	if tests:return
