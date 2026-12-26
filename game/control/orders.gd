@@ -8,6 +8,9 @@ func order(g, pos,shift=false,merge=false):
 		g.sim.msg("请先左键选择我军")
 		return
 	var plan=intent(g,pos,merge)
+	if plan and plan.mode=="合并" and g.selected.size()==1 and g.exchange.rules.nearby(g.sim,g.sim.armies.get(g.selected[0]),g.sim.armies.get(plan.target)):
+		g.exchange.open(g,g.selected[0],plan.target)
+		return
 	if plan:commit(g,plan,shift)
 
 func intent(g,pos,merge=false):

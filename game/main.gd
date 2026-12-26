@@ -38,6 +38,7 @@ var berth=0
 var city_id=-1
 var draft=[]
 var carts=preload("res://game/control/freight_control.gd").new()
+var exchange=preload("res://game/ui/exchange_panel.gd").new()
 var freight_panel=preload("res://game/ui/freight_panel.gd").new()
 var transfer=preload("res://game/transfer.gd").new()
 var troops=1000

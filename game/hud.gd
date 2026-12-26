@@ -547,6 +547,7 @@ func squad_book():
 		gauge(964,y+34,110,7,points,s.allowance(),STAMINA)
 		if s.stationed(a):
 			squad_actions(a,y+7,38)
+		elif g.exchange.rules.partners(s,a.id):button(1098,y+7,161,"队间互调","互调/"+str(a.id),jade,true,38)
 		else:center(1179,y+15,"断粮 %d/3"%a.empty_days if a.get("empty_days",0) else "携粮 %d"%a.grain,15,coral if s.supply_alarm(a) else dim)
 	officer_footer(pages)
 	text(185,647,"驻城保留编队与兵力",16,mist)
@@ -554,8 +555,9 @@ func squad_book():
 
 func squad_actions(a,y,h):
 	var enabled=not s.known_hostile(a.p)
-	button(1098,y,77,"调配","调配/"+str(a.id),jade,enabled,h)
-	button(1182,y,77,"解散","解编/"+str(a.id),pale,enabled,h)
+	button(1096,y,52,"调配","调配/"+str(a.id),jade,enabled,h)
+	button(1151,y,52,"互调","互调/"+str(a.id),jade,enabled and not g.exchange.rules.partners(s,a.id).is_empty(),h)
+	button(1206,y,52,"解散","解编/"+str(a.id),pale,enabled,h)
 
 func confirm_dismiss():
 	var a=s.armies.get(g.dismiss_id)
@@ -602,6 +604,13 @@ func city_squads(units,own):
 	for i in units.size():
 		var a=units[i]
 		var y=229+i*48
+		if a.has("cargo"):
+			Art.row(self,Rect2(398,y,696,46),false,false,i)
+			text(412,y+10,"运输 %03d"%a.id,16,gold)
+			text(525,y+11,s.freight.label(a.cargo),15,white,422)
+			text(953,y+11,a.status+" · %d金/轮"%s.freight.fee(a.cargo,false),14,amber)
+			button(1098,y+5,161,"装卸与出发","运队/"+str(a.id),jade,true,36)
+			continue
 		var row=Rect2(398,y,696,46)
 		if own:buttons.append([row,"队/"+str(a.id)])
 		Art.row(self,row,a.id in g.selected,row.has_point(g.mouse),i)
@@ -658,6 +667,7 @@ func city():
 
 	if not c.captives:g.prison=false
 	var names=sorted_names(c.captives if g.prison else c.pool,"prison" if g.prison else "city")
+	if own and g.team_tab:posted.append_array(s.freight.stationed(s,c.p))
 	var pages=maxi(1,ceili((posted.size() if g.team_tab else names.size())/6.0))
 	g.pool_page=clampi(g.pool_page,0,pages-1)
 	var rows=names.slice(g.pool_page*6,g.pool_page*6+6)
@@ -770,7 +780,8 @@ func city():
 		var gain=mini(gains[i],maxi(0,caps[i]-stock[i]-l.incoming[i]))
 		center(x,559,"%+d"%gain if gain else "已满" if stock[i]>=caps[i] else "—",13,coral if gain<0 else Color("89d2bf"))
 	if own:
-		button(1116,518,141,"物资运输","物资运输",jade,true,59)
+		button(1116,518,141,"物资运输","物资运输",jade,true,29)
+		button(1116,549,141,"驻运 %d/%d"%[s.freight.stationed(s,c.p).size(),z.teams],"本城运输",pale,true,28)
 	else:center(1180,538,"本地库存",16,mist)
 	if own:
 		if g.prison:appeal_button(names,c)
@@ -995,6 +1006,9 @@ func draw_game():
 	if g.layout.mode:
 		g.layout.draw(self)
 		paint_hint()
+		return
+	if g.panel=="队间互调":
+		g.exchange.draw(self)
 		return
 	if g.panel=="物资运输":
 		g.freight_panel.draw(self)

@@ -72,7 +72,7 @@ func limits(s,c):return s.corps.depot(c)+[s.economy.limits(c).guard,Works.storag
 func incoming(s,p,skip=-1):
 	var v=EMPTY.duplicate()
 	for t in s.state.convoys:
-		if t.id==skip or t.dest!=p or t.side!=s.cities[p].side:continue
+		if not t.get("auto_store",true) or t.id==skip or t.dest!=p or t.side!=s.cities[p].side:continue
 		for i in 5:v[i]+=t.cargo[i]
 	return v
 
@@ -91,7 +91,7 @@ func label(cargo):
 
 func fee(cargo,boat):
 	var price=10
-	for i in 5:price+=int(cargo[i]/LOT[i])*RATE[i]
+	for i in 5:price+=ceili(float(cargo[i])/LOT[i])*RATE[i]
 	return ceili(price*.5) if boat else price
 
 # Use the same movement budget in previews, actual turns and reroutes.
@@ -127,10 +127,10 @@ func estimate(node,path,cargo,left=AP):
 		cost+=amount
 	return {days=days,water=water,cost=cost,first=first}
 
-func valid_cargo(v):
+func valid_cargo(v,whole=true):
 	if not v is Array or v.size()!=5:return false
 	for i in 5:
-		if typeof(v[i])!=TYPE_INT or v[i]<0 or v[i]>10000000 or v[i]%LOT[i]:return false
+		if typeof(v[i])!=TYPE_INT or v[i]<0 or v[i]>10000000 or (whole and v[i]%LOT[i]):return false
 	return v.max()>0
 
 func issue(s,side,origin,dest,v,path):
@@ -141,16 +141,15 @@ func issue(s,side,origin,dest,v,path):
 	if not open(s,c,side) or (dest!=-1 and not open(s,d,side)):return "仅限未被围困的己方据点"
 	if dest!=-1 and not path:return "没有安全通路，请检查沿途辖区及渡口"
 	if not valid_cargo(v):return "请按批次装货"
-	var space=room(s,d) if d else v
+	if not d and stationed(s,origin).size()>=s.economy.team_limit(c):return "运输驻位已满，可选目的地直接发车"
 	var stock=assets(c)
 	for i in 5:
 		if v[i]>stock[i]:return c.title+NAMES[i]+"不足"
-		if v[i]>space[i]:return d.title+NAMES[i]+"空位不足（已计在途）"
 	if (estimate(origin,path,v).first if d else fee(v,false))>s.economy.funds[side]:return "国库不足以支付首轮运费"
 	return ""
 
 # The AI can use this same validated entry point in a later release.
-func dispatch(s,side,origin,dest,v):
+func dispatch(s,side,origin,dest,v,auto_store=true):
 	var path=route(s,side,origin,dest) if dest!=-1 else []
 	var reason=issue(s,side,origin,dest,v,path)
 	if reason:
@@ -163,7 +162,7 @@ func dispatch(s,side,origin,dest,v):
 	c.guard-=v[3]
 	c.grain-=v[4]
 	s.corps.refresh(c)
-	s.state.convoys.append({id=id,side=side,origin=origin,dest=dest,p=origin,node=origin,cargo=v.duplicate(),path=path,paid=0,age=0,status="待命" if dest==-1 else "已装车",heading=0.,last_fee=0})
+	s.state.convoys.append({id=id,side=side,origin=origin,dest=dest,p=origin,node=origin,cargo=v.duplicate(),path=path,paid=0,age=0,auto_store=auto_store,status="驻城" if dest==-1 else "已装车",heading=0.,last_fee=0})
 	s.revision+=1
 	return id
 
@@ -178,7 +177,7 @@ func at_origin(s,t):
 # Scuttle only the selected convoy. Cargo left the origin at dispatch.
 func destroy(s,id):
 	var t=find(s,id)
-	if not t or s.event or s.state.ends or at_origin(s,t):return false
+	if not t or s.event or s.state.ends or at_origin(s,t) or parked(s,t):return false
 	s.state.convoys.erase(t)
 	s.revision+=1
 	s.bulletin(t.p,"运输","运输队 %03d 已销毁，损失 "%id+label(t.cargo)+"，已付 %d 金"%t.paid)
@@ -189,9 +188,7 @@ func redirect(s,id,dest):
 	if not t or s.event or s.state.ends or not open(s,s.cities.get(dest),s.player):return false
 	var path=route(s,t.side,t.node,dest,false,true)
 	if t.node!=dest and not path:return false
-	var space=room(s,s.cities[dest],id)
-	for i in 5:
-		if t.cargo[i]>space[i]:return false
+	t.retry=false
 	t.dest=dest
 	t.direct=true
 	t.progress=0
@@ -201,31 +198,92 @@ func redirect(s,id,dest):
 	s.revision+=1
 	return true
 
+func parked(s,t):
+	return t.dest==-1 and t.p==t.node and t.p in s.cities and s.cities[t.p].side==t.side
+
+func stationed(s,p,skip=-1):
+	return s.state.convoys.filter(func(a):return a.p==p and a.id!=skip and parked(s,a))
+
+func free_space(s,c):
+	var v=limits(s,c)
+	var stock=assets(c)
+	for i in 5:v[i]=maxi(0,v[i]-stock[i])
+	return v
+
+func handling_limit(s,t,loading):
+	var c=s.cities[t.p]
+	var v=assets(c) if loading else free_space(s,c)
+	for i in 5:
+		if loading:v[i]=floori(float(mini(v[i],10000000-t.cargo[i]))/LOT[i])*LOT[i]
+		else:v[i]=mini(v[i],t.cargo[i])
+	return v
+
+# Transfer a previously validated vector. Only the empty wagon is retired.
+func exchange_stock(s,t,v,loading):
+	var c=s.cities[t.p]
+	for i in 5:
+		var n=-v[i] if loading else v[i]
+		t.cargo[i]-=n
+		if i<3:c.material[i]+=n
+		elif i==3:c.guard+=n
+		else:c.grain+=n
+	s.corps.refresh(c)
+	s.revision+=1
+	if t.cargo.max()==0:
+		s.state.convoys.erase(t)
+		if t.side==s.player:s.bulletin(c.p,"抵达","运输队 %03d 已在%s卸空并撤销 · "%[t.id,c.title]+label(v))
+		return true
+	t.partial=true
+	return false
+
+func transfer(s,id,v,loading=false):
+	var t=find(s,id)
+	if not t or s.event or s.state.ends or not parked(s,t) or not open(s,s.cities[t.p],t.side):return false
+	if not valid_cargo(v,loading):return false
+	var cap=handling_limit(s,t,loading)
+	for i in 5:
+		if v[i]>cap[i]:return false
+	t.retry=false
+	t.status="驻城"
+	exchange_stock(s,t,v.duplicate(),loading)
+	return true
+
+func park(s,t,retry=false):
+	t.path=[]
+	t.direct=false
+	t.progress=0
+	t.retry=retry
+	if t.dest!=-1 and stationed(s,t.p,t.id).size()>=s.economy.team_limit(s.cities[t.p]):
+		t.dest=t.p
+		t.status="等候驻位"
+		return
+	t.dest=-1
+	t.status="待腾仓" if retry else "驻城"
+
 func unload(s,t):
-	# A route order, a stale reference or a boat at a berth cannot credit a city.
 	if t.node!=t.dest or t.p!=t.dest or not s.state.convoys.any(func(item):return is_same(item,t)):return false
 	var c=s.cities.get(t.dest)
 	if not open(s,c,t.side):return false
-	var available=assets(c)
-	var cap=limits(s,c)
-	for i in 5:
-		if t.cargo[i] and available[i]+t.cargo[i]>cap[i]:
-			t.status="待腾仓"
-			return false
-	for i in 3:c.material[i]+=t.cargo[i]
-	c.guard+=t.cargo[3]
-	c.grain+=t.cargo[4]
-	s.corps.refresh(c)
-	s.state.convoys.erase(t)
-	if t.side==s.player:
-		var action="返回" if t.dest==t.origin else "抵达"
-		s.bulletin(c.p,"抵达","运输队 %03d %s%s，已入库 · "%[t.id,action,c.title]+label(t.cargo))
-	return true
+	var auto=t.get("auto_store",true)
+	if auto:
+		var v=handling_limit(s,t,false)
+		if v.max()>0:
+			if exchange_stock(s,t,v,false):return true
+			if t.side==s.player:s.bulletin(t.p,"运输","%s入库 %s，车上剩余 %s"%[c.title,label(v),label(t.cargo)])
+	park(s,t,auto)
+	return false
 
 # A field order releases any old city reservation. -1 is an explicit hold.
 func hold(s,id):
 	var t=find(s,id)
 	if not t or s.event or s.state.ends:return false
+	if t.node in s.cities and s.cities[t.node].side==t.side:
+		if stationed(s,t.p,id).size()>=s.economy.team_limit(s.cities[t.p]):
+			s.msg("运输驻位已满，请改道或等待")
+			return false
+		park(s,t)
+		s.revision+=1
+		return true
 	t.path=[]
 	t.dest=-1
 	t.direct=false
@@ -244,6 +302,7 @@ func order(s,id,p):
 	if t.node==goal:return hold(s,id)
 	var path=route(s,t.side,t.node,goal,false,true)
 	if not path:return false
+	t.retry=false
 	t.dest=goal
 	t.path=path
 	t.direct=true
@@ -353,7 +412,11 @@ func intercept(s):
 			seize(s,t,a.side)
 			break
 
-func seize(s,t,winner):
+func capture_city(s,c,old):
+	for t in s.state.convoys.duplicate():
+		if t.side==old and t.node==c.p and t.p==c.p:seize(s,t,c.side,c)
+
+func seize(s,t,winner,local=null):
 	s.state.convoys.erase(t)
 	var depot=null
 	var best=INF
@@ -363,9 +426,10 @@ func seize(s,t,winner):
 		if dist<best:
 			best=dist
 			depot=c
+	if local:depot=local
 	var haul=EMPTY.duplicate()
 	if depot:
-		var space=room(s,depot)
+		var space=free_space(s,depot) if local else room(s,depot)
 		for i in 5:haul[i]=mini(space[i],t.cargo[i])
 		for i in 3:depot.material[i]+=haul[i]
 		depot.guard+=haul[3]
@@ -387,7 +451,13 @@ func advance(s):
 		t.age+=1
 		prepare_leg(s,t)
 		if charge(s,t):
-			if t.dest<0:t.status="待命"
+			if t.dest<0:
+				if not parked(s,t):t.status="待命"
+				elif not open(s,s.cities[t.p],t.side):t.status="被围"
+				elif t.get("retry",false) and t.get("auto_store",true):
+					t.dest=t.p
+					if unload(s,t):continue
+				else:t.status="驻城"
 			elif t.node==t.dest:
 				if unload(s,t):continue
 			else:
@@ -424,7 +494,9 @@ func valid(s,data):
 		if not t.status is String or typeof(t.heading) not in [TYPE_INT,TYPE_FLOAT]:return false
 		for value in [t.p,t.paid,t.age,t.last_fee]:
 			if typeof(value)!=TYPE_INT or value<0:return false
-		if t.side not in data.funds or t.origin not in data.cities or typeof(t.dest)!=TYPE_INT or not valid_cargo(t.cargo):return false
+		for flag in ["partial","auto_store","retry"]:
+			if typeof(t.get(flag,false))!=TYPE_BOOL:return false
+		if t.side not in data.funds or t.origin not in data.cities or typeof(t.dest)!=TYPE_INT or not valid_cargo(t.cargo,not t.get("partial",false)):return false
 		build(s)
 		if typeof(t.node)!=TYPE_INT or not graph.has_point(t.node) or t.p!=t.node%SEA or not t.path is Array:return false
 		if t.dest!=-1 and not graph.has_point(t.dest):return false

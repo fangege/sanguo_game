@@ -455,7 +455,7 @@ func command(a,p,append=false,mode="行军",target=-1,remaining=[]):
 		return river.launch(self,a,p)
 	if target==a.id:return false
 	if mode=="合并":
-		msg("请先入城，再从队伍列表调配兵将")
+		msg("互调需要两队同城驻扎，或在相邻陆地停下")
 		return false
 	if append and not a.path.is_empty():
 		a.queue.append([p,mode,target])

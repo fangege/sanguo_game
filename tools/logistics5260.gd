@@ -124,7 +124,9 @@ func run():
 	var cap=f.limits(s,end)
 	end.material[0]=cap[0]-100
 	id=f.dispatch(s,side,origin,dp,[100,0,0,0,0])
-	check(id>0 and f.dispatch(s,side,origin,dp,[100,0,0,0,0])<0,"space reserved")
+	var second_order=f.dispatch(s,side,origin,dp,[100,0,0,0,0])
+	check(id>0 and second_order>0 and f.room(s,end)[0]==0,"overflow may depart")
+	check(f.redirect(s,second_order,origin) and not f.find(s,second_order),"cancel second")
 	var ledger=ec.close_books(s)
 	ec.collect(s,end,ledger[dp])
 	check(end.material[0]==cap[0]-100,"reserve against production")

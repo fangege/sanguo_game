@@ -31,7 +31,7 @@ func commands(h,city):
 			return [["继续","继续围城",32],["攻城","强攻",3,"自动破墙中" if a.get("wall_phase",false) else "还需围城 %d 回合"%s.war.remaining(a) if s.war.remaining(a)>0 else ""],["撤围","解围撤军",1],["补粮","补给",25],list,advice,front,peace,book,atlas,focus,cancel]
 		var transfer=g.selected.size()==1 and g.transfer.allowed(s,a.id)
 		var lock="" if g.selected.any(func(i):return i in s.armies and s.armies[i].port<0 and not s.armies[i].retreat) else "本队正在水上或撤退中"
-		return [["移动","指令/移动",0],["停止","停止",1,lock],["驻扎","驻扎",2,lock],["攻击","指令/攻击",3],["入城","入城",4,lock],["跟随","指令/跟随",5],["调配","调配/"+str(a.id),13] if transfer else ["补粮","补给",25],front,["武将","画像/"+a.names[0],8],list,focus,cancel]
+		return [["移动","指令/移动",0],["停止","停止",1,lock],["驻扎","驻扎",2,lock],["攻击","指令/攻击",3],["入城","入城",4,lock],["跟随","指令/跟随",5],["调配","调配/"+str(a.id),13] if transfer else ["补粮","补给",25],["互调","互调/"+str(a.id),13] if g.selected.size()==1 and g.exchange.rules.partners(s,a.id) else front,["武将","画像/"+a.names[0],8],list,focus,cancel]
 	return [["待命","待命队",22,"" if g.turns.pending(s) else "没有待命部队"],list,["城池","郡府",4],book,advice,["军报","军报",30],peace,atlas,home,["全图","全图",34],["连行","连行",13],["结束","结束回合",32]]
 
 func draw(h,city):

@@ -101,7 +101,7 @@ func _input(g, e):
 				KEY_F9:g.action("读取")
 			return
 		if e.keycode==KEY_ESCAPE:
-			if g.panel in ["物资运输","城市建设","征召武将","遣散确认","出城粮草"]:g.action("关闭")
+			if g.panel in ["队间互调","物资运输","城市建设","征召武将","遣散确认","出城粮草"]:g.action("关闭")
 			elif g.panel=="处置俘将" and g.execution:g.execution=""
 			elif g.panel=="解散确认":g.action("取消解散")
 			elif g.panel=="驻城调配":g.transfer.leave(g)

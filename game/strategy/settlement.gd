@@ -320,6 +320,7 @@ func occupy(s,a,c,garrison,fates,source):
 		# Gates, ports and legacy campaigns use a single combined garrison.
 		s.regent.homecoming(s,a,c)
 	s.revision+=1
+	s.freight.capture_city(s,c,old)
 	s.state.ai_captures+=1
 	if old==s.player or s.sight.seen(c.p):s.msg(source+"攻克"+c.title)
 	return rescued

@@ -62,8 +62,9 @@ func order(g,p):
 	if not t:return false
 	var s=g.sim
 	if not s.freight.order(s,t.id,p):
-		s.msg("无法前往，请检查通路、据点归属和仓位")
+		s.msg("无法前往，请检查通路和据点归属")
 	elif not active(g):s.msg("物资已卸入本城")
+	elif s.freight.parked(s,t):s.msg("已驻"+s.cities[t.p].title+"，可在驻城装卸中处理余货")
 	elif t.dest<0:s.msg("运输队原地待命")
 	else:s.msg("已下令前往 "+goal(s,t)+"  ·  S 键停下")
 	return true
@@ -84,14 +85,15 @@ func action(g,k):
 			g.action("运队/"+str(t.id))
 			g.action("运销毁")
 		"运输返":
-			if not s.freight.redirect(s,t.id,t.origin):s.msg("无法返回，请检查原城、通路和仓位")
-			else:s.msg("返程中，到城后入库" if active(g) else "已在原城卸货")
+			if not s.freight.redirect(s,t.id,t.origin):s.msg("无法返回，请检查原城归属和通路")
+			else:s.msg("已下达返程令" if active(g) else "已在原城卸货")
 		"取消选择":selected=null
 		"居中":choose(g,t.id,true)
 		_:return false
 	return true
 
 func goal(s,t):
+	if s.freight.parked(s,t):return s.cities[t.p].title
 	if t.dest<0:return "原地待命"
 	if t.dest in s.cities:return s.cities[t.dest].title
 	var p=t.dest%s.freight.SEA
@@ -109,12 +111,12 @@ func footer(h,t):
 		var x=300+i*154
 		h.skin("quiet",x,704,146,43)
 		h.center(x+73,714,f.NAMES[i]+"  "+str(t.cargo[i]),16,h.gold if t.cargo[i] else h.mist)
-	h.text(300,757,"右键地块待命，右键己城卸货   ·   同格友军护卫可防截获",15,h.mist)
+	h.text(300,757,"右键地块待命，右键前往己城   ·   同格友军护卫可防截获",15,h.mist)
 	h.text(300,782,"已付 %d 金   ·   本轮%s %d 金"%[t.paid,"已扣" if t.get("charged",false) else "预计",t.last_fee if t.get("charged",false) else f.price(t)],14,h.gold)
 	h.button(1105,665,150,"待命  S","运输停",h.jade,t.dest>=0)
-	h.button(1269,665,152,"原城卸货" if home else "召回","运输返")
-	h.button(1105,712,150,"运输详情","运输详情")
-	h.button(1269,712,152,"销毁","运输销毁",h.red,not home)
+	h.button(1269,665,152,"返回原城" if not home else "原城停靠","运输返")
+	h.button(1105,712,150,"驻城装卸" if f.parked(s,t) else "运输详情","运输详情")
+	h.button(1269,712,152,"销毁","运输销毁",h.red,not home and not f.parked(s,t))
 	h.button(1105,759,150,"居中","居中")
 	h.button(1269,759,152,"取消选择","取消选择")
 
