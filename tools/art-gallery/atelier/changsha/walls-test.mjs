@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {buildWalls,eras} from '../../src/linxiang.js'
+import {streetField} from '../../src/paving.js'
 import {cityAssets,visits} from '../../src/changsha.js'
 // Geometry-only harness. The actual texture is checked by smoke.cjs with WebGL.
 globalThis.document={createElement:()=>({getContext:()=>new Proxy({},{get:(target,k)=>target[k]||(()=>{})})})}
@@ -53,7 +54,16 @@ assert(city.visible)
 for(const id of cityAssets.slice(3))assert(stats[id]>0,id)
 assert.equal(stats['CS-012'],3)
 assert(stats['CS-001']>180&&stats.Hall>=12)
-assert.equal(visits.length,8)
+assert.equal(visits.length,9)
+const field=view.district.paving
+assert(field.approaches.length>40)
+for(const [x,z] of [[574,570],[574,574],[574,576.5],[581.46,570.94]])assert(field.clearance(x,z)<-.15)
+console.log('thresholds',field.approaches.length)
+const routes=[{ps:[[574,560],[574,580]],w:1.54},{ps:[[570,570],[590,570]],w:1.48},{ps:[[568,574],[574,574]],w:.56}]
+const a=streetField(routes,[]),b=streetField(routes.reverse(),[])
+assert(Buffer.from(a.map.image.data).equals(Buffer.from(b.map.image.data)))
+for(let x=568.1;x<574.1;x+=.05)assert(a.clearance(x,574)<-.17)
+a.map.dispose();b.map.dispose()
 for(const obj of city.children)assert(obj.instanceMatrix.array.every(Number.isFinite))
 for(const [name,x,z] of visits){assert(view.base(x,z)>0);console.log(name,Math.round(view.base(x,z)/.019+27))}
 console.log(stats)

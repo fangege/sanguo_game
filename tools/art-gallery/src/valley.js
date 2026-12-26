@@ -1,3 +1,4 @@
+import {pavingFunctions} from './paving.js'
 import {visits,cityAssets,world} from './changsha.js'
 import {buildWalls} from './linxiang.js'
 import * as T from 'three'
@@ -73,26 +74,7 @@ const textures={
    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.34,.365,.32)*(.23+.91*slab.g+.25*detail.g+.23*texture2D(grain,vec2(vSite.x+vSite.z*.85,vSite.y*.4)*2.1).b),stone*.81);
    diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.64,.73,.35),vec3(.26,.46,.25),smoothstep(.0,4.8,vSite.y)),iso*.83);
    if(streets>.5){
-     vec2 grid=(vSite.xz/vec2(.08182,.08312)+vec2(176.,108.))/224.;
-     if(all(greaterThan(grid,vec2(0.)))&&all(lessThan(grid,vec2(1.)))){
-      vec4 paved=texture2D(town,grid);
-      float fine=texture2D(grain,vSite.xz*3.).y;
-      vec2 pave=grid*224.+vec2(400.,432.);
-      float mid=565.7-.088*abs(pave.y-578.);
-      float offset=abs(pave.x-mid);
-      if((offset<2.1&&pave.y>570.&&pave.y<592.)||(pave.x>552.6&&pave.x<557.1&&abs(pave.y-570.4)<5.9)){
-       vec2 tile=pave*vec2(2.3,4.4);
-       tile.x+=mod(floor(tile.y),2.)*.48;
-       vec2 joint=abs(fract(tile)-.5);
-       float edge=smoothstep(.454,.50,max(joint.x,joint.y));
-       float stain=texture2D(grain,floor(tile)*.092).g;
-       vec3 paving=vec3(.54,.49,.418)*(.75+.35*stain-.21*edge);
-       float blend=pave.x<558.?1.:1.-smoothstep(.75,2.1,offset);
-       paved.rgb=mix(paved.rgb,paving,blend);
-       paved.a=max(paved.a,blend);
-      }
-      diffuseColor.rgb=mix(diffuseColor.rgb,paved.rgb*(.78+.22*fine+.12*n.y),paved.a*(1.-iso*.68));
-     }
+     diffuseColor.rgb=mix(diffuseColor.rgb,streetFinish(diffuseColor.rgb,vSite,n),1.-iso*.68);
    }
    float elev=(vSite.y/.019+27.)/20.;
    float line=abs(fract(elev+.5)-.5)/max(fwidth(elev),.001);
@@ -159,7 +141,7 @@ function scenicMaterial(type,uniforms,tufts=false){
      vFace=normal;sUV=uv;
      ${wind}
      ${tufts?'transformed+=vec3(vec4(spread,0.,0.)*viewMatrix);':''}`)
-  shader.fragmentShader=vars+shader.fragmentShader
+  shader.fragmentShader=vars+(type==='Loam'?pavingFunctions:'')+shader.fragmentShader
     .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
     ${tufts?`vec2 st=sUV*2.-1.;
        vec3 nn=texture2D(grain,st*.66+vSite.xy*.22).rgb;
@@ -226,7 +208,7 @@ export function valleyViewer(el,cam,id){
  el.append(canvas)
  const ctl=new OrbitControls(camera,canvas)
  Object.assign(ctl,{enablePan:cs,screenSpacePanning:!cs,minDistance:cs?.21:11,maxDistance:cs?280:94,maxPolarAngle:1.425,minPolarAngle:.025,autoRotateSpeed:.54})
- const uniforms={town:{value:null},streets:{value:0},iso:{value:0},changsha:{value:cs?1:0},time:{value:0},storm:{value:0},grain:{value:noiseTile()},haze:{value:new T.Color()}}
+ const uniforms={streetMap:{value:null},town:{value:null},streets:{value:0},iso:{value:0},changsha:{value:cs?1:0},time:{value:0},storm:{value:0},grain:{value:noiseTile()},haze:{value:new T.Color()}}
  const light=new T.DirectionalLight(),hemi=new T.HemisphereLight(),rain=rainCurtain()
  light.position.set(-24,30,19);if(cs)light.position.set(-43,52,27);light.castShadow=true
  light.shadow.mapSize.set(2048,2048)
@@ -378,6 +360,7 @@ export function valleyViewer(el,cam,id){
   if(cs){
    walls=buildWalls(model,tufts,parts.map(p=>p.scene))
    uniforms.town.value=walls.district.surface
+   uniforms.streetMap.value=walls.district.paving.map
    model.add(walls.group)
    walls.select(cam.period)
   }

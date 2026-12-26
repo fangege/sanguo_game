@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {streetField} from './paving.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
 // Grid of the original survey. Each cell represents about 27 m. North is -Z.
@@ -14,7 +15,8 @@ export const visits=[
  ['开福寺',586,448,-.72,1.08,1.65,.13],
  ['天心阁',600.9,615.5,1.37,.97,1.48,.29],
  ['湘江码头',553.6,570.6,-1.03,.62,.48,.06],
- ['茶楼街口',566.9,578.92,-.136,.122,.355,.072]
+ ['茶楼街口',566.9,578.92,-.136,.122,.355,.072],
+ ['街巷路口',577.3,570.4,.022,1.022,.939,.03]
 ]
 // Bucket terrain triangles by position. The city shares the actual GLB surface.
 export function sampler(terrain){
@@ -102,16 +104,19 @@ export function city(model,parts,height,ring,gates){
  }
  function line(ps,w,color){
   ctx.beginPath();for(const [x,z] of ps)ctx.lineTo(x,z)
-  ctx.strokeStyle=color;ctx.lineWidth=w;ctx.lineCap='round';ctx.lineJoin='round';ctx.stroke()
+  ctx.strokeStyle=color;ctx.lineWidth=w;ctx.lineCap='butt';ctx.lineJoin='round';ctx.stroke()
  }
  ctx.beginPath();for(const [x,z] of ring)ctx.lineTo(x,z)
- ctx.closePath();ctx.fillStyle='#b49b69cf';ctx.fill()
- const roads=[],reserves=[]
+ ctx.closePath();ctx.fillStyle='#a99574ef';ctx.fill()
+ const roads=[],reserves=[],lines=[],plots=[]
  function road(ps,w=1.05,kind='street'){
-  if(kind!=='path')for(let i=1;i<ps.length;i++)roads.push([...ps[i-1],...ps[i],w/2])
-  line(ps,w+.33,'#725742')
-  line(ps,w,kind==='stone'?'#b8aea0':'#e0c393')
-  if(w>1.3)line(ps,w*.64,kind==='stone'?'#ddd2bd':'#f2d5a2')
+  if(kind==='path'){
+   // The mountain walks and the outer temple track fade into the turf.
+   line(ps,w*1.41,'#b19b745d');line(ps,w*.89,'#ceb58b99')
+   return
+  }
+  for(let i=1;i<ps.length;i++)roads.push([...ps[i-1],...ps[i],w/2])
+  lines.push({ps,w})
  }
  const g=gates.map(v=>[v.position.x/.08182+576,v.position.z/.08312+540])
  road([g[0],[575,528],[575,546],[574,566],[574,580],[573,596],[572,610],g[4]],1.54)
@@ -123,7 +128,10 @@ export function city(model,parts,height,ring,gates){
  road([g[3],[598,590],[589,589],[574,587],[565,588],[558,588]],1.4)
  road([g[5],[565,592],[573,593],[581,594],[589,597]],1.33,'stone')
  road([[557,607],[572,608],[581,608],[596,607],[605,608]],1.1)
- road([[565,570],[565.7,578],[565,585],[565,592]],1.54,'stone')
+ const taiping=[[565,570],[565.7,578],[565,585],[565,592]]
+ road(taiping,1.54,'stone')
+ // The market forecourt extends under the stalls without moving any lots.
+ lines.push({ps:taiping,w:2.94})
  for(const [u,v] of [[573,574],[577,576.5],[581,582],[585,584.7]])
   road([[559,u-.7],[565.5,u],[574,v]],.56,'stone')
  for(const ps of [
@@ -136,14 +144,21 @@ export function city(model,parts,height,ring,gates){
  road([g[0],[576,500],[581,482],[583,464],[586,455]],1.02,'path')
  road([[484,628],[467,626],[458,625],[454,623],[450,621],[447,620],[446,624],[441,625],[442,622],[438,623],[435,623]],.88,'path')
  // Districts, courtyards, masonry and timber facades. Measurements below are in grid cells.
- function shade(x,z,w,d,r=0){paint(x+.18,z-.14,w*1.07,d*1.13,'#392c23a0',r)}
+ function shade(x,z,w,d,r=0){
+  // Soft contact darkening anchors each foundation without a hard decal.
+  for(const [f,c] of [[1.14,'#48392b19'],[1.02,'#48362836'],[.91,'#30241e64']])paint(x,z,w*f,d*f,c,r)
+ }
  function tree(x,z,s=1,y=base(x,z)){
-  shade(x,z,s,s)
+  for(let j=0;j<4;j++){
+   ctx.beginPath();ctx.arc(x,z,s*(.42+.145*j),0,2*PI)
+   ctx.fillStyle='#38491c39';ctx.fill()
+  }
   box(x,z,y+.035*s,.105*s,1.05*s,.105*s,0x68422c)
   const tint=[0x577535,0x74943c,0x395f39,0x447731,0x8b9b42,0x879c49][Math.floor(rand()*6)]
   for(let j=0;j<4;j++)draw('Leaves',x+(rand()-.5)*s*.63,z+(rand()-.5)*s*.63,y+(.065+rand()*.04)*s,s*.45,s*(.42+.45*rand()),s*.46,rand()*3,tint)
  }
  function home(x,z,w,d,h,angle=0,y=base(x,z),special=false){
+  if(!special)plots.push([x,z,w,d,angle])
   shade(x,z,w,d,angle)
   const col=special?0xfff8ec:[0xe2dacc,0xfffcf8,0xc8d3df,0xe9c9b5,0xf2eed9][Math.floor(rand()*5)]
   box(x,z,y-.016,w*.81,.43,d*.74,0x897864,angle)
@@ -251,7 +266,7 @@ export function city(model,parts,height,ring,gates){
  reserves.push([566,594,7,1.45])
  // Quays step down to the zero-height water surface by Yibu Gate.
  road([[557.2,570.4],[553.1,570.4]],1.48,'stone')
- road([[554.25,564.2],[554.15,576.8]],.84,'stone')
+ road([[554.25,566],[554.15,575]],.84,'stone')
  for(const [i,z] of [566.9,574.03].entries()){
   const x=554.61,y=base(x,z)+.007
   box(x,z,y-.055,3.41,1.34,2.63,0x847869,-PI/2)
@@ -296,7 +311,7 @@ export function city(model,parts,height,ring,gates){
  for(let i=0;i<5400;i++){
   const x=557+rand()*49,z=511+rand()*111
   if(i<260&&fits(x,z,3.8,3.66)){
-   draw(cs(2),x,z,base(x,z),3.48,1.87,3.53,0);shade(x,z,3.5,3.3);placed.push([x,z,3.8,3.66])
+   plots.push([x,z,3.48,3.53,0]);draw(cs(2),x,z,base(x,z),3.48,1.87,3.53,0);shade(x,z,3.5,3.3);placed.push([x,z,3.8,3.66])
   }else{
    const angle=rand()>.5?0:PI/2,w=1.81+rand()*1.34,d=1.36+rand()*.71,u=angle?d:w,v=angle?w:d
    if(fits(x,z,u,v)){home(x,z,w,d,1+rand()*.59,angle+(rand()-.5)*.085);placed.push([x,z,u,v])}
@@ -338,6 +353,27 @@ export function city(model,parts,height,ring,gates){
  }
  for(let i=0;i<9;i++)walker(560+i*1.47,592.71+rand()*.47,i%2?1.67:4.71,.59,i%3===1)
  for(const x of [553.95,554.36,554.83,555.31,555.77])walker(x,570.53+(rand()-.5)*.96,PI*.48,.6,rand()<.5)
+ const paving=streetField(lines,plots)
+ // Small clumps and loose cobbles along unoccupied verges. Use a separate
+ // sequence so the pre-existing model placements stay stable.
+ seed=17331
+ const occupied=[...placed,...reserves.map(([x,z,a,b])=>[x,z,a*2,b*2])]
+ for(const [x,z,u,v,radius] of roads){
+  const len=Math.hypot(u-x,v-z),dx=(u-x)/len,dz=(v-z)/len
+  for(let t=.39;t<len;t+=.28+rand()*.63){
+   const side=rand()<.5?1:-1,offset=(radius+.18+rand()*.41)*side
+   const a=x+t*dx-dz*offset,b=z+t*dz+dx*offset
+   if(a<558||a>604||b<513||b>621||!inside(a,b)||paving.clearance(a,b)<.14)continue
+   if(occupied.some(([cx,cz,w,d])=>Math.abs(a-cx)<w*.5+.09&&Math.abs(b-cz)<d*.5+.09))continue
+   const rock=rand()<.24,scale=.043+.098*rand()
+   const tint=rock?[0x998e7c,0x928674,0xab9f86]:[0x798243,0x647334,0x657940,0x96a657,0x8c903f]
+   for(let j=0;j<5;j++){
+    const sx=a+(rand()-.5)*scale*2.7,sz=b+(rand()-.5)*scale*2.7,s=scale*(.44+rand()*.76)
+    const col=tint[Math.floor(rand()*tint.length)]
+    draw('Leaves',sx,sz,base(sx,sz)+s*.012,s,rock?s*.43:s*(.58+rand()*.99),s*.8,rand()*3,col)
+   }
+  }
+ }
  const surface=new T.CanvasTexture(canvas);surface.flipY=false;surface.colorSpace=T.SRGBColorSpace;surface.anisotropy=4
  const stats={}
  for(const [key,instances] of batches){
@@ -351,5 +387,5 @@ export function city(model,parts,height,ring,gates){
   group.add(obj)
  }
  group.userData.stats=stats
- return {group,surface,base}
+ return {group,surface,base,paving}
 }

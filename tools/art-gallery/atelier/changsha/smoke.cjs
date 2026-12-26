@@ -7,15 +7,30 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict')
  p.setDefaultTimeout(175000)
  p.on('pageerror',e=>{errors.push(e.message);console.log(String(e).slice(0,200))})
  p.on('console',m=>{if(m.type()==='error'){errors.push(m.text());console.log(m.text().slice(-800))}})
- await p.goto('file://'+process.cwd()+'/out/'+(gallery?'Sanguo-Gallery-V1.html#SCENE-002':'长沙山水.html'))
+ if(gallery&&process.argv.includes('--served')){
+  await p.route('http://localhost/**',async route=>{
+   const path=new URL(route.request().url()).pathname
+   if(path==='/')return route.fulfill({path:'out/index.html'})
+   if(path==='/gallery.js')return route.fulfill({path:'out/gallery.js'})
+   if(/^\/models\/[A-Z]+-\d+\.glb$/.test(path))return route.fulfill({path:'assets/'+path.split('/').pop()})
+   return route.fulfill({json:path==='/_gallery/folders'?{entries:[]}:[]})
+  })
+  await p.goto('http://localhost/#SCENE-002')
+ }else await p.goto('file://'+process.cwd()+'/out/'+(gallery?'Sanguo-Gallery-V1.html#SCENE-002':'长沙山水.html'))
  const click=async text=>p.getByRole('button',{name:text,exact:true}).first().click()
  const snap=async name=>{await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))));await p.screenshot({path:'out/'+(mobile?'mob':gallery?'museum':'city')+'-'+name+'.jpg',quality:94});console.log(name)}
- if(gallery){await click('暂停动态');assert.equal(await p.locator('#model-id').textContent(),'SCENE-002')}
+ if(gallery){
+  const pause=p.getByRole('button',{name:'暂停动态',exact:true}).first()
+  await pause.waitFor()
+  await p.waitForSelector('.side',{state:'attached'})
+  await pause.evaluate(b=>b.click())
+  assert.equal(await p.locator('#model-id').textContent(),'SCENE-002')
+ }
  else{await p.waitForSelector('body.ready #play');await p.locator('#play').evaluate(b=>b.click());await p.keyboard.press('h')}
  const sel=p.locator('select[aria-label="访古地点"]').first()
- assert.equal(await sel.locator('option').count(),9)
+ assert.equal(await sel.locator('option').count(),10)
  await snap(0)
- for(let i of process.env.SHOTS?.split(',').map(Number)||(mobile?[6]:[6,7,8,9,10,11,12,13])){
+ for(let i of process.env.SHOTS?.split(',').map(Number)||(mobile?[6,14]:[6,7,8,9,10,11,12,13,14])){
   await sel.evaluate((e,i)=>{e.value=String(i);e.dispatchEvent(new Event('change',{bubbles:true}))},i)
   await snap(i)
  }

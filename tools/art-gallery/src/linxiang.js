@@ -119,11 +119,12 @@ export function buildWalls(model,tufts,parts){
   const position=world([x,z]);position.y=base(x,z)+(i===5?.63:.36)
   return {name,position}
  })
+ const named=Object.fromEntries(sites.map(s=>[s.name,s]))
  function annotate(el,camera,period,stage){
   const anchors=period===1&&stage===0?layer.anchors:period!==0?[]:
-    (stage===0?[sites[1],sites[0],sites[5],sites[8],sites[9],sites[6]]:
-     stage===2?[sites[11],sites[2],sites[3],sites[4],sites[5],sites[0],sites[12]]:
-     stage===3?[sites[11],sites[2],sites[3]]:[])
+    (stage===0?[named.巡抚署,named.太平街,named.天心阁,named.布政使司署,named.按察使司署,named.湘江码头]:
+     stage===2?[named.岳麓山,named.岳麓书院,named.麓山寺,named.开福寺,named.天心阁,named.太平街,named.橘子洲]:
+     stage===3?[named.岳麓山,named.岳麓书院,named.麓山寺]:[])
   while(labels.length<anchors.length){
    const tag=document.createElement('span')
    tag.className='wall-label'
@@ -151,5 +152,5 @@ export function buildWalls(model,tufts,parts){
    if(!tag.hidden){tag.style.left=x+'px';tag.style.top=y+'px';placed.push([x,y])}
   })
  }
- return {group,select,annotate,base,district,dispose(){(loam.geometry===survey?bench:survey).dispose();district?.surface.dispose();labels.forEach(t=>t.remove());group.traverse(m=>m.dispose?.())}}
+ return {group,select,annotate,base,district,dispose(){(loam.geometry===survey?bench:survey).dispose();district?.surface.dispose();district?.paving.map.dispose();labels.forEach(t=>t.remove());group.traverse(m=>m.dispose?.())}}
 }
