@@ -1,3 +1,4 @@
+import {tier} from './simulation.js'
 import {blocksFor} from './stream.js'
 import * as T from 'three'
 import {approach,scholar,ferryX} from './ferry.js'
@@ -23,6 +24,7 @@ export function hamlet(district,geo,people){
   if(from){
    const ray=to.clone().sub(from),den=ray.lengthSq()||1
    for(let i=0;i<leafData.length;i+=16){
+    if(leaves.userData.yard?.has(i/16))continue
     const x=leafData[i+12]-from.x,z=leafData[i+14]-from.z
     if(Math.abs(x)>1.65||Math.abs(z)>1.65)continue
     const y=leafData[i+13]-from.y,t=Math.max(0,Math.min(1,(x*ray.x+y*ray.y+z*ray.z)/den))
@@ -64,8 +66,8 @@ export function hamlet(district,geo,people){
   mesh.count=0;mesh.frustumCulled=false;mesh.receiveShadow=true;root.add(mesh)
   return mesh
  }
- const stones=pool(new T.BoxGeometry(),2800),blocks=pool(new T.BoxGeometry(),2700),lights=pool(new T.SphereGeometry(1,9,6),300,lit)
- const gowns=pool(new T.CylinderGeometry(.34,.5,1,10),200),round=pool(new T.SphereGeometry(.5,10,7),900)
+ const stones=pool(new T.BoxGeometry(),2800),blocks=pool(new T.BoxGeometry(),2700+people.length*14),lights=pool(new T.SphereGeometry(1,9,6),300,lit)
+ const gowns=pool(new T.CylinderGeometry(.34,.5,1,10),8*people.length),round=pool(new T.SphereGeometry(.5,10,7),900)
  const hats=pool(new T.ConeGeometry(.5,1,14),150)
  const beam=(pool,p,w,h,d,c,yaw=0,tilt=0)=>{
   tmp.rotation.set(tilt,yaw,0,'YXZ');tmp.position.copy(p);tmp.scale.set(w,h,d);tmp.updateMatrix()
@@ -103,7 +105,7 @@ export function hamlet(district,geo,people){
  const pin=new T.Mesh(new T.RingGeometry(.018,.021,32),new T.MeshBasicMaterial({color:0xffdd8d,side:T.DoubleSide}))
  pin.rotation.x=-Math.PI/2;root.add(pin)
  const temp=new T.Vector3()
- function actor(o,pos,s,t,selected){
+ function actor(o,pos,s,t,selected,lod){
   const guard=o.gate!=null,field=o.kind==='乡野',robe=guard?0x732f26:tone[o.i%8]
   const angle=s.yaw??(guard?Math.atan2(gates[o.gate].v,-gates[o.gate].u):o.i*2.39)
   const size=s.boat!=null?.02:o.job==='牧童'?.019:.027
@@ -112,6 +114,12 @@ export function hamlet(district,geo,people){
   function piece(pool,x,y,z,w,h,d,color,tilt=0){
    temp.set(pos.x+size*(x*c+z*v),pos.y+size*y,pos.z+size*(z*c-x*v))
    beam(pool,temp,size*w,size*h,size*d,color,angle,tilt)
+  }
+  if(lod===2){
+   piece(gowns,0,.91,0,.58,1.08,.46,robe)
+   piece(round,0,1.57,0,.37,.45,.37,skin)
+   for(const k of [-1,1])piece(blocks,k*.12,.25,k*gait*.1,.14,.5,.16,ink,k*gait*.44)
+   return
   }
   for(const k of [-1,1]){
    piece(gowns,k*.099,.286,k*gait*.094,.165,.54,.187,ink,k*gait*.46)
@@ -122,6 +130,12 @@ export function hamlet(district,geo,people){
   }
   piece(gowns,0,.664,0,.59,.65,.46,robe)
   piece(gowns,0,1.14,0,.49,.45,.323,guard?0x38414d:robe)
+  if(lod===1){
+   piece(round,0,1.55,0,.36,.4,.36,skin)
+   piece(hats,0,1.79,0,field?.73:.45,.26,field?.73:.45,field?0xc69656:ink)
+   if(guard)piece(blocks,.324,1.08,.099,.042,2.13,.042,wood)
+   return
+  }
   piece(blocks,0,.973,0,.43,.075,.33,0x51341f)
   piece(blocks,-.04,1.24,.15,.043,.244,.019,0xf5ddb7,.07)
   piece(round,0,1.532,0,.302,.385,.31,skin)
@@ -176,12 +190,9 @@ export function hamlet(district,geo,people){
   pin.visible=false
   for(const o of people){
    const s=poses[o.i]
-   if(s.inside||dist(s.p,focus)>35)continue
-   const p=position(s.p)
-   if(dist(s.p,focus)>16&&o.i!==state.follow){
-    p.y+=.024;beam(blocks,p,.014,.047,.014,tone[o.i%8]);continue
-   }
-   actor(o,p,s,t,o.i===state.follow)
+   const lod=state.follow===o.i?0:tier(dist(s.p,focus))
+   if(s.inside||lod===3)continue
+   actor(o,position(s.p),s,t,o.i===state.follow,lod)
   }
   const cattle=poses[30]
   cow.position.copy(position(cattle.inside?[917.8,693.87]:cattle.p));cow.position.x+=.036
@@ -219,9 +230,14 @@ export function hamlet(district,geo,people){
  }
  function show(enable){
   if(!enable){uncover();nearby();district.forest?.update()}
+  for(const i of leaves.userData.yard||[]){
+   if(enable)leaves.setMatrixAt(i,empty)
+   else leaves.instanceMatrix.array.set(leafData.subarray(i*16,i*16+16),i*16)
+  }
+  leaves.instanceMatrix.needsUpdate=true
   root.visible=enable
   for(const o of old)o.visible=!enable
   cargo.setMatrixAt(0,enable?empty:original);cargo.instanceMatrix.needsUpdate=true
  }
- return {show,render,root,position,uncover,chunks}
+ return {show,render,root,position,uncover,chunks,hero:hero.root}
 }

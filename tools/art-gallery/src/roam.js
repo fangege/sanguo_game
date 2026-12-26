@@ -143,7 +143,7 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
    const who={follow:+person.value,student:0,meat:8,farm:28,guard:50,cargo:22,temple:5}[k]
    if(who!=null){delete s.room;s.follow=who;s.path=null;const job=day.people[who]
     s.bearing=job.kind==='乡野'?-1.35:job.gate!=null?Math.atan2(-gates[job.gate].v,gates[job.gate].u):.47
-    s.pitch=job.kind==='乡野'?.63:.5;s.zoom=job.kind==='乡野'?.49:.291;person.value=who}
+    s.pitch=job.kind==='乡野'?.63:.5;s.zoom=job.kind==='乡野'?.49:.291;person.value=who;day.update()}
   }
   paint();redraw()
  }
@@ -182,7 +182,7 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
   const x=stick[0]+held('d','arrowright')-held('a','arrowleft'),z=stick[1]+held('s','arrowdown')-held('w','arrowup')
   if(room)room.plan.move(s.room,dt,x,z,run||keys.has('shift'))
   else day.walk(dt,x,z,run||keys.has('shift'))
-  if(!s.paused)day.advance(dt*s.rate)
+  if(!s.paused)day.advance(dt*s.rate,true)
   paint()
  }
  function active(enable){

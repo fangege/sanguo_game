@@ -1,8 +1,9 @@
+import {simulation} from './simulation.js'
 import {validRoom} from './thresholds.js'
 import {dist,limit,gates,inDoor,line} from './walk.js'
 import {sites,population,gateState,crossing,ticket,east,west,daily,grain,goods,bell} from './life.js'
 export function calendar(geo){
- const people=population(geo)
+ const people=population(geo),sim=simulation(people)
  const start={day:1,t:529,follow:-1,player:[565.85,581.36],yaw:Math.PI,bearing:0,pitch:.42,zoom:.268,rate:2,paused:false,phase:0,ride:null,book:[],hold:{},stop:false}
  let s,poses
  function restore(state=start){
@@ -15,7 +16,7 @@ export function calendar(geo){
   const p=s.player
   return people.filter(o=>!poses[o.i].inside&&dist(poses[o.i].p,p)<1.9).sort((a,b)=>dist(p,poses[a.i].p)-dist(p,poses[b.i].p))[0]
  }
- function update(){
+ function update(live=false){
   if(s.ride){
    const {side,leave,land,slot}=s.ride
    if(s.t>=land){
@@ -27,7 +28,7 @@ export function calendar(geo){
     s.action=r.activity;s.yaw=r.yaw??s.yaw;s.moving=r.walk??false
    }
   }
-  poses=people.map(o=>daily(o,s.t,s))
+  poses=sim.compute(s,live)
   // Spread groups at the same stop. Boarding positions and moving paths are fixed.
   const groups=new Map()
   for(const [i,p] of poses.entries()){
@@ -56,13 +57,13 @@ export function calendar(geo){
    }
   }
  }
- function advance(mins){
+ function advance(mins,live=false){
   for(const [i,g] of gates.entries())if(inDoor(s.player,g)&&s.t+mins>=1140&&(s.t<1140||s.hold[i]))s.hold[i]=(s.hold[i]||0)+Math.max(.00001,Math.min(mins,s.t+mins-1140))
   s.t+=mins
   while(s.t>=1440){
    s.t-=1440;s.day++;s.book=[];s.hold={};s.stop=false
   }
-  update()
+  update(live)
  }
  function seek(t){
   if(s.ride)return '过江途中，请先靠岸'
@@ -76,7 +77,7 @@ export function calendar(geo){
   const [name,p]=sites[i]
   s.follow=-1;s.player=[...p,geo.floor(...p)];s.path=null;s.moving=false
   s.bearing=[6,8,9,10,5].includes(i)?Math.PI/2:i===7?-Math.PI/2:0
-  s.yaw=s.bearing+Math.PI;s.pitch=.42;s.zoom=.268
+  s.yaw=s.bearing+Math.PI;s.pitch=.42;s.zoom=.268;update()
   return name
  }
  function act(){
@@ -137,5 +138,5 @@ export function calendar(geo){
   restore(a)
  }
  restore()
- return {people,place,walk,act,trail,seek,save,load,restore,update,advance,nearest,get s(){return s},get poses(){return poses}}
+ return {people,sim,place,walk,act,trail,seek,save,load,restore,update,advance,nearest,get s(){return s},get poses(){return poses}}
 }
