@@ -143,7 +143,7 @@ export function blocksFor(district,old,cargo){
    const ids=new Set()
    for(const cell of tiles.values()){
     const d=Math.hypot(Math.max(0,Math.abs(cell.x-p[0])-tile/2),Math.max(0,Math.abs(cell.z-p[1])-tile/2))
-    const level=d<(cell.level===2?24:20)?2:0
+    const level=d<(cell.level===2?24:20)?2:d<(cell.level?174:160)?1:0
     if(cell.level!==level)mount(cell,level)
     if(d<34)for(const o of cell.items.keys())ids.add(o.name)
    }

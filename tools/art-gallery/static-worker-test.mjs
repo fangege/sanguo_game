@@ -23,7 +23,7 @@ for(const id of ['CS-014','CS-018','CS-023','CS-025','CS-027','CS-028','CS-052',
 for(const part of [1,2])assert.equal((await get('/_private/SCENE-002.glb.gz.'+part)).status,401)
 assert.equal(accesses,0)
 db.prepare("INSERT INTO devices VALUES('test',?,unixepoch()+900,1)").run(code)
-assert.match(await (await get('/')).text(),/gallery.js\?v=1.33.0/)
+assert.match(await (await get('/')).text(),/gallery.js\?v=1.34.0/)
 assert.deepEqual(Buffer.from(await (await get('/gallery.js')).arrayBuffer()),read('out/gallery.js'))
 for(const m of verify){const res=await get('/models/'+m.id+'.glb');assert.equal(res.status,200);assert.deepEqual(Buffer.from(await res.arrayBuffer()),read('assets/'+(m.model||m.id)+'.glb'))}
 for(const m of verify)for(const a of m.references||[]){if(a.id===m.id)continue;const res=await get('/models/'+a.id+'.glb');assert.equal(res.status,200);assert.deepEqual(Buffer.from(await res.arrayBuffer()),read('assets/'+m.id+'.glb'))}
