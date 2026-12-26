@@ -38,3 +38,26 @@ export function inspectFarm(d,geo){
  d.advance(1440);assert.equal(crop(d.s,beds[0]),1);d.restore()
  console.log('PASS 11 plots, tending, harvest, rewind, save and regrowth')
 }
+import {stock} from '../../src/fair.js'
+import {daily} from '../../src/life.js'
+export function inspectTrade(d,geo){
+ let n=0
+ for(const a of d.people.filter(a=>a.load)){
+  n++
+  for(let t=770;t<1080;t+=.1){
+   const q=daily(a,t)
+   assert(geo.floor(...q.p)!=null,a.name+t)
+  }
+ }
+ assert.equal(n,3)
+ d.place(38);d.act();d.act();d.place(39)
+ assert(d.act().includes('交售'));assert.equal(d.s.farm.money,18)
+ for(let j=0;j<6;j++)d.act()
+ assert.equal(stock(d.s),0);assert.equal(d.s.farm.goods,6)
+ d.seek(864);assert.equal(stock(d.s),6);d.seek(882);assert.equal(stock(d.s),10)
+ d.load(d.save());d.seek(500);d.seek(900);assert.equal(stock(d.s),10)
+ d.place(40);d.act();d.act();assert.equal(d.s.farm.money,30)
+ d.seek(1110);assert(d.act().includes('营业'))
+ d.advance(1440-1110);assert.equal(stock(d.s),3);d.restore()
+ console.log('PASS 3 shipments, stocks, sales, closed hours and clock replay')
+}

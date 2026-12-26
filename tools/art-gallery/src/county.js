@@ -33,3 +33,8 @@ export function trestle(base){
  const a=base(742,462)+.002,b=base(742,478)+.002
  return Array.from({length:65},(_,i)=>[742,462+i/4,a+(b-a)*i/64+.018*Math.sin(Math.PI*i/64)])
 }
+export const shipments=[
+ {name:'东屯渡',route:deliveries.slice(0,7),cargo:'稻谷',n:6,begin:780,end:864},
+ {name:'高桥',route:[[734,624],[745,599],[727,567],[705,569],market],cargo:'青菜',n:4,begin:802,end:882},
+ {name:'广济桥',route:[...roads[3],[608.34,590.02]],cargo:'茶叶',n:3,begin:794,end:844}
+]

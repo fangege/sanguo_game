@@ -1,3 +1,4 @@
+import {tradeAt} from './fair.js'
 import {field,accounts} from './harvest.js'
 import {banks,byBank,sailing,skiff} from './county.js'
 import {named,vicinity} from './villages.js'
@@ -84,7 +85,7 @@ export function calendar(geo){
   for(const [i,g] of gates.entries())if(inDoor(s.player,g)&&s.t+mins>=1140&&(s.t<1140||s.hold[i]))s.hold[i]=(s.hold[i]||0)+Math.max(.00001,Math.min(mins,s.t+mins-1140))
   s.t+=mins
   while(s.t>=1440){
-   s.t-=1440;s.day++;s.book=[];s.hold={};s.stop=false
+   s.t-=1440;s.day++;s.farm.receipts={};s.farm.purchases={};s.book=[];s.hold={};s.stop=false
   }
   update(live)
  }
@@ -112,7 +113,7 @@ export function calendar(geo){
   update()
   return name
  }
- function service(){return field(s)}
+ function service(){return field(s)||tradeAt(s)}
  function act(){
   if(s.follow>=0){s.follow=-1;return '回到旅人'}
   if(s.ride){advance(s.ride.land-s.t);return '已靠岸'}

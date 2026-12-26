@@ -31,9 +31,10 @@ import {inspectDoors} from './threshold-test.mjs'
 inspectDoors(d,geo)
 import {inspectSettlements} from './settlements-test.mjs'
 inspectSettlements(d,geo)
-import {inspectCounty,inspectFarm} from './county-test.mjs'
+import {inspectCounty,inspectFarm,inspectTrade} from './county-test.mjs'
 inspectCounty(d,geo)
 inspectFarm(d,geo)
+inspectTrade(d,geo)
 d.restore()
 for(const [job,id] of [['书院学子','school'],['开福香客','temple']]){
  const visitors=all.filter(o=>o.job===job)

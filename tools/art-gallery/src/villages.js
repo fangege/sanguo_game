@@ -1,3 +1,4 @@
+import {shipments} from './county.js'
 import {roads} from './county.js'
 // The survey grid is shared with the walk mesh. A locality describes a vicinity,
 // never a polygonal claim to historical jurisdiction. Keep the ordering stable.
@@ -52,6 +53,11 @@ export function localPeople(geo,add,trip){
   const start=[home.door[0],v.z+.1],turn=[dest[0],v.z+.1]
   const ps=[o.home,start,turn,dest].map(p=>[p[0],p[1],geo.base(...p)+.0023])
   trip(o,354+i*19,680+i*8,ps,activity,12+i*2,'出门','回家用饭')
-  trip(o,769+i*12,1025+i*14,ps,activity,13+i*2,'午后出工','收工回家')
+  const load=i===2&&shipments.find(a=>a.name===v.name)
+  if(load){
+   o.load=load
+   const route=[o.home,start,...load.route].map(p=>[p[0],p[1],geo.base(...p)+.0023])
+   trip(o,load.begin,load.end+31,route,'卸货 · '+load.cargo,load.end-load.begin,'送货 · '+load.cargo,'空车返村')
+  }else trip(o,769+i*12,1025+i*14,ps,activity,13+i*2,'午后出工','收工回家')
  }
 }

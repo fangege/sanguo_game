@@ -10,6 +10,9 @@ export function farmsteads({trade,base,box,draw,grove}){
    if(j%4===0)box(x+a,z,y-.083,.097,2.96,.11,0x593623)
   }
  }
+ trade(73,681.11,573.84,.12,.43);trade(98,681.85,573.21,0,.4)
+ trade(110,680.06,574.98,-.53,.39);trade(107,684.34,573.18,-.34,.4)
+ trade(80,609.48,588.18,.2,.39);trade(109,610.1,588.69,.2,.4)
  for(const v of villages){
   const put=(n,x,z,a=0,s=.35,y)=>trade(n,v.x+x,v.z+z,a,s,y)
   const trees=ps=>grove(ps.map(([x,z,r])=>[x+v.x,z+v.z,r]))

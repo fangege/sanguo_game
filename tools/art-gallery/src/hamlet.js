@@ -129,7 +129,7 @@ export function hamlet(district,geo,people){
   }
   for(const k of [-1,1]){
    piece(gowns,k*.099,.286,k*gait*.094,.165,.54,.187,ink,k*gait*.46)
-   const working=/锄草|锻铁|插秧|配药|烹饪|洒扫/.test(s.activity)
+   const working=/锄草|整理|收拢|翻晒|拴马|理网|晾晒|采摘|清点|除草|卸货|锻铁|插秧|配药|烹饪|洒扫/.test(s.activity)
    const swing=working?-1+.53*Math.sin(t*4):k*gait*-.32
    piece(gowns,k*.23,1.05,working?.17:.015,.188,.51,.205,robe,swing)
    piece(round,k*.23,.81,working?.36:.015,.121,.136,.128,skin)
@@ -201,6 +201,18 @@ export function hamlet(district,geo,people){
    const lod=state.follow===o.i?0:tier(dist(s.p,focus))
    if(s.inside||lod===3)continue
    actor(o,position(s.p),s,t,o.i===state.follow,lod)
+  }
+  for(const a of people)if(a.load){
+   const f=poses[a.i],route=a.load
+   if(t<route.begin||t>=route.end*2-route.begin+31||dist(f.p,focus)>60)continue
+   const p=position(f.p),r=f.yaw??.63,c=Math.cos(r),v=Math.sin(r)
+   p.x-=v*.042;p.z-=c*.042;p.y+=.018
+   beam(blocks,p,.045,.009,.063,wood,r)
+   for(const k of [-1,1]){
+    beam(round,p.clone().add(new T.Vector3(c*k*.023,-.004,-v*k*.023)),.007,.03,.03,ink,r)
+    beam(blocks,p.clone().add(new T.Vector3(v*.036+c*k*.014,.003,c*.036-v*k*.014)),.003,.003,.055,wood,r)
+   }
+   if(t<route.end)for(const k of [-1,1])beam(round,p.clone().add(new T.Vector3(k*v*.014,.013,k*c*.014)),.043,.023,.032,route.cargo==='青菜'?0x829949:0xd9ad6a,r)
   }
   const cattle=poses[30]
   cow.position.copy(position(cattle.inside?[917.8,693.87]:cattle.p));cow.position.x+=.036
