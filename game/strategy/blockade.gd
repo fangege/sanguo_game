@@ -66,7 +66,7 @@ func clear(s,a):
 		c.erase("besieger")
 		if c.has("siege_food"):
 			c.store_limit=c.siege_food
-			s.economy.deposit(c,0,c.siege_food)
+			c.grain+=c.siege_food # Return the original stock, including legacy over-cap grain.
 			c.erase("siege_food")
 	for key in ["block","need","elapsed","siege_notice","ready","counter","landing_siege","arrival","wall_phase"]:a.erase(key)
 	a.mode="待命"

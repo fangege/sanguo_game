@@ -30,6 +30,8 @@ func init(s):
 			opening=int(s.cfg.initial.gold)
 			food=int(s.cfg.initial.food)
 		funds[c.side]=funds.get(c.side,0)+opening
+		if modern and c.type=="gate":food=16000
+		if modern and c.type=="city":food=mini(food,int(Works.storage(c)*.75))
 		c.grain=food
 		c.guard=mini(c.guard,limits(c).guard)
 		corps.prepare(c)
@@ -93,11 +95,9 @@ func appoint(s,c):
 # Scale only the initial field detachments. Keep officers and the city roster intact.
 func fit_opening(s):
 	var b=s.recruits.balance(s,s.player)
-	if b.net>=0 and b.food>=0:return
+	# A food deficit draws on stocks. Only unaffordable wages reduce opening troops.
+	if b.net>=0:return
 	var factor=clampf(float(b.gross-b.salary-b.guard_pay-4)/maxi(1,b.field),0.,1.)
-	var rations=0
-	for a in s.armies.values():rations+=ration(a,s)
-	if b.food<0:factor=minf(factor,maxf(0.,1.+float(b.food-4)/maxi(1,rations)))
 	for a in s.armies.values():
 		a.men=floori(a.men*factor)
 		a.mix=corps.portion(a.mix,a.men)

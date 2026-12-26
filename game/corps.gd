@@ -139,6 +139,7 @@ const MATERIAL=["战马","铁","木材"]
 const NEED=[[0,0,0],[0,10,0],[0,3,7],[0,0,10],[10,0,0],[10,12,0],[0,0,30]]
 const REFUND=[90,80,70]
 func depot(c):
+	if c.type=="gate":return [3000,10000,15000]
 	var lv=clampi(c.level,1,5)
 	return [roundi((1200+600*lv)*Works.factor(c,"马厩")),2500+1500*lv,4000+2500*lv]
 

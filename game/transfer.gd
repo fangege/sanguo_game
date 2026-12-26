@@ -50,6 +50,7 @@ func issue(s,names):
 	if soldiers>a.men+c.guard:return "城内兵力不足"
 	if soldiers>s.capacity(names):return "统军不足，请退回 %d 兵或增派武将"%(soldiers-s.capacity(names))
 	if food<0 or food>a.grain+c.grain:return "粮草数量不足"
+	if a.grain-food>s.economy.food_room(c):return "本城粮仓不足，请保留部分随军粮"
 	if fee(s,a,c,names)>s.economy.funds[c.side]:return "换装还差 %d 金"%(fee(s,a,c,names)-s.economy.funds[c.side])
 	var picked=desired(s,a,c,names)
 	if s.corps.total(picked)!=soldiers:return "请打开分兵调配，检查各将额度"
@@ -117,7 +118,7 @@ func commit(s,names):
 func bounds(s,names,troop):
 	var a=s.armies[uid]
 	var c=s.cities[city]
-	if not troop:return [0,a.grain+c.grain]
+	if not troop:return [maxi(0,a.grain-s.economy.food_room(c)),a.grain+c.grain]
 	return [0,mini(a.men+c.guard,s.capacity(names))]
 
 func action(g,k):

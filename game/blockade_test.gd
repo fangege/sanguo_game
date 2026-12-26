@@ -42,7 +42,7 @@ func check(g):
 	a.mix=[4100,0,0,0,0,0,0]
 	s.contact(a,p)
 	assert(not s.event and a.block==p and a.need==5 and w.current(s,c)==a)
-	assert(s.peace.fighting(s,a.side,c.side) and e.rate(s,a)==180 and e.ration(a,s)==984)
+	assert(s.peace.fighting(s,a.side,c.side) and e.rate(s,a)==180 and e.ration(a,s)==1230)
 	var row=e.ledger(s,c)
 	assert(row.coin==0 and row.crop==0 and e.outlook(s,c,row).growth==0 and not e.outlook(s,c,row).men)
 	assert(s.recruits.reason(s,c,"")=="围城期间无法入驻")

@@ -72,7 +72,8 @@ func rate(s,a):
 	return 90
 # Per thousand, in corps.K order. Round once per formation after the location multiplier.
 const PAY=[40,60,60,70,100,150,120]
-const FOOD=[80,100,100,100,150,200,120]
+const FOOD=[100,120,120,120,180,240,150]
+const RESERVE_FOOD=50
 func upkeep(men,mix,prices,location=60):
 	var base=men*int(scale.fieldPay if prices==PAY else scale.fieldFood)
 	if modern and mix.size()==7:
@@ -84,7 +85,7 @@ func upkeep(men,mix,prices,location=60):
 		if count==men:base=weighted
 	return int((base*location+59999)/60000)
 func ration(a,s=null):return upkeep(a.men,a.get("mix",[]),FOOD,rate(s,a) if s else 60)
-func provisions(men,mix=[]):return upkeep(men,mix,FOOD)*(28 if modern else 8)
+func provisions(men,mix=[]):return upkeep(men,mix,FOOD)*(24 if modern else 8)
 func wage(men,mix=[],location=60):return upkeep(men,mix,PAY,location)
 func home_for(s,a):
 	var best=null
@@ -118,13 +119,14 @@ func raw_ledger(s,c):
 	if modern and c.type=="city":factor=1.+bonus
 	var gross=roundi(z.coin*factor*Works.factor(c,"集市")*s.armory.multiplier(book,"商书"))
 	var harvest=roundi(z.crop*factor*Works.factor(c,"水利")*s.armory.multiplier(book,"农书"))
+	if modern and c.type=="city":harvest=250+roundi(harvest*.5)
 	var coin=roundi(gross*[1.,.7,.2][stage])
 	var crop=roundi(harvest*[1.,.6,.2][stage])
 	if modern and stage:
 		coin=0
 		crop=0
-	var mouths=ceili(c.pop*.002)
-	var army=ceili(c.guard*scale.guardFood*.001*[1.,1.3,1.5][stage])
+	var mouths=ceili(c.pop*(5 if modern else 2)/1000.)
+	var army=ceili(c.guard*(RESERVE_FOOD if modern else scale.guardFood)*[10,13,15][stage]/10000.)
 	var pay=ceili(c.guard*scale.guardPay*.001)
 	var salary=c.pool.size()*int(scale.salary)
 	var custody=c.get("captives",[]).size()*captive_cost()
@@ -227,12 +229,21 @@ func trim_surplus(books,plots,balance,source,net,loss,minimum,turns):
 func ledger(s,c):
 	return accounts(s,c.side,c)[c.p]
 
+# A besieged gate uses its separate siege reserve and countdown.
+func gate_turns(c,l):
+	if c.type!="gate" or l.stage or l.food>=0:return -1
+	return floori(float(c.grain)/(-l.food))
+
 func income(s,c):
 	var l=ledger(s,c)
 	return [l.gold,l.food]
+func food_room(c):
+	return maxi(0,Works.storage(c)-c.grain)
 func deposit(c,g,f):
 	funds[c.side]=maxi(0,funds[c.side]+g)
+	if modern and f>0:f=mini(food_room(c),f)
 	c.grain=maxi(0,c.grain+f)
+	return f
 
 func free_beds(c):
 	return maxi(0,limits(c).guard-c.guard)

@@ -174,7 +174,8 @@ func advance(g,dt):
 			var wages=s.economy.payroll(s,s.player)
 			var captives=s.prisoners()
 			check_sieges=not s.war.notices(s).is_empty()
-			if not s.arrivals() and s.state.get("last_convoy_loss",-2)<s.state.day-1 and not check_sieges and not s.alliance.pending(s) and not captives and s.state.day<until_day and not wages.days and not todo and not hungry and not besieged and not dangers and not s.state.ends and not reports:
+			var low_gate=s.state.get("gate_warning_day",-1)==s.state.day
+			if not low_gate and not s.arrivals() and s.state.get("last_convoy_loss",-2)<s.state.day-1 and not check_sieges and not s.alliance.pending(s) and not captives and s.state.day<until_day and not wages.days and not todo and not hungry and not besieged and not dangers and not s.state.ends and not reports:
 				observe(s)
 				remaining=s.cfg.initial.daySeconds
 				finishing=s.marching()
@@ -197,6 +198,7 @@ func advance(g,dt):
 				if dangers:focus_at(g,dangers[0]);s.msg(s.cities[dangers[0]].title+" 周边敌情  ·  K 查看")
 				elif hungry:focus_at(g,hungry[0].p,hungry[0].id);s.msg(hungry[0].names[0]+"部缺粮，请就近补给")
 				elif wages.days:s.msg(s.economy.payroll_summary(wages))
+				elif low_gate:s.msg(s.state.gate_warning_note)
 				elif todo:next(g,true)
 				elif reports:review(g,false)
 			return
@@ -230,7 +232,11 @@ func tasks(s):
 	for a in pending(s):
 		rows.append({category="待命",body=a.names[0]+"部   "+str(a.men)+" 兵，等待军令",p=a.p,id=a.id})
 	for c in s.cities.values():
-		if c.side==s.player and c.grain==0 and not s.war.current(s,c):rows.append({category="民生",body=c.title+("缺粮，请调运粮食" if c.type=="gate" else "缺粮，预备兵停止补充"),p=c.p,id=-1})
+		if c.side!=s.player or s.war.current(s,c):continue
+		if c.type=="gate" and c.grain>0:
+			var left=s.economy.gate_turns(c,s.economy.raw_ledger(s,c))
+			if left>=0 and left<=8:rows.append({category="缺粮",body=c.title+"余粮可供 %d 回合，请调运粮食"%left,p=c.p,id=-1})
+		if c.grain==0:rows.append({category="民生",body=c.title+("缺粮，请调运粮食" if c.type=="gate" else "缺粮，预备兵停止补充"),p=c.p,id=-1})
 	return rows
 func open_agenda(g,section=0):
 	g.hidden=false

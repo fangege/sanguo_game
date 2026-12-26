@@ -570,7 +570,14 @@ func confirm_dismiss():
 		var x=720+(j-(a.names.size()-1)*.5)*143
 		portrait(a.names[j],x-45,263,90)
 		center(x,363,a.names[j],18,white)
-	center(720,400,"%d 名武将回城，%d 粮入库，武将行动力不变。"%[a.names.size(),a.grain],17,mist)
+	var room=s.economy.food_room(c)
+	if plan.gain and c.type=="city":
+		var after=c.duplicate()
+		after.pop+=plan.gain
+		room=s.economy.food_room(after)
+	if s.economy.modern and a.grain>room:
+		center(720,400,"%d 名武将回城，%d 粮入库，仓满将损失 %d 粮。"%[a.names.size(),room,a.grain-room],17,coral)
+	else:center(720,400,"%d 名武将回城，%d 粮入库，武将行动力不变。"%[a.names.size(),a.grain],17,mist)
 	center(720,433,"转为驻军 %d 人　 ·　 解甲归田 %d 人"%[plan.kept,plan.retired],20,gold if plan.retired else white)
 	if plan.retired:
 		center(720,468,"城市人口  %d → %d / %d　（+%d）"%[c.pop,c.pop+plan.gain,plan.pop_limit,plan.gain],18,white)
@@ -696,7 +703,8 @@ func city():
 		lines[0]="关隘 · 军事据点"
 		lines[2]="无自然增长 · 不征兵"
 		lines[5]="不产金粮、战马与铁木"
-		lines[6]="可驻军、存粮与中转"
+		var left=ec.gate_turns(c,l)
+		lines[6]="可驻军、存粮与中转" if left<0 else ("请运粮 · 余 %d 回合"%left if left<=8 else "现粮可供 %d 回合"%left)
 	if own and not forecast.reason and ec.city_focus(s,c)=="发展":
 		lines[7]=ec.development_hint(c,l)
 	if own and l.book:
@@ -716,7 +724,12 @@ func city():
 		var color=amber if i in [3,7,8] else mist if i in [2,5,6] else white
 		if i==1 and forecast.net<0:color=coral
 		center(279,264+(i-1)*gap,lines[i],14 if lines[i].length()>14 else 15,color)
-	explain(Rect2(178,199,202,60),"关隘不产金粮。驻防仍消耗钱粮，须从其他据点调运补给。" if c.type=="gate" else "太守智力提高金粮与人口增长，100 智力加成 50%%。产金%d 贪污−%d 支出%d，产粮%d 贪污−%d 消耗%d"%[l.coin+l.coin_loss,l.coin_loss,l.coin-l.gold,l.crop+l.crop_loss,l.crop_loss,l.crop-l.food])
+	var detail="关隘不产金粮，须从其他据点调运。" if c.type=="gate" else "产金%d 贪污−%d 支出%d，产粮%d 贪污−%d"%[l.coin+l.coin_loss,l.coin_loss,l.coin-l.gold,l.crop+l.crop_loss,l.crop_loss]
+	if not l.stage:
+		detail+="\n耗粮 · 人口 %d　预备兵 %d　驻城部队 %d"%[l.mouths,l.army-l.posted_food,l.posted_food]
+		if l.spoilage:detail+="　仓满未入库 %d"%l.spoilage
+	else:detail+="\n围城期间改用守粮。"
+	explain(Rect2(178,199,202,60),detail)
 	explain(Rect2(178,264+4*gap,202,2*gap),"可用运输队送入兵粮与军需，驻城后可再次装运。" if c.type=="gate" else "农牧增粮，商业增税，五项影响人口。战马、铁、木材每轮入本城仓库，出征或调配时按兵种消耗")
 	explain(Rect2(178,264,202,2*gap),"关隘不自然增加人口或兵员。" if c.type=="gate" else "下轮人口净变化 %+d。自然增长 +%d，每补入 1 兵消耗 1 人，预计征兵消耗 %d 人。训练和调兵不扣人口。"%[forecast.net,forecast.growth,forecast.men])
 	var front=ec.line(s,post)

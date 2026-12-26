@@ -5,7 +5,7 @@ extends RefCounted
 const WALL="城墙"
 const KINDS=["城墙","粮仓","水利","集市","民居","校场","马厩","学宫"]
 const EFFECT=["主城耐久","储粮容量","粮食产量","商业收入","人口增长","驻军补充","战马产储","驻将经验"]
-const RATE=[20,20,10,10,20,20,20,25]
+const RATE=[20,25,10,10,20,20,20,25]
 const PRICE=[0,1000,3000,6000]
 const DAYS=[0,2,4,6]
 
@@ -51,8 +51,9 @@ static func factor(c,k,pop=-1):
 	return 1.+.01*RATE[KINDS.find(k)]*level(c,k,pop)
 
 static func storage(c):
-	if c.type!="city":return 10000
-	return roundi([0,24000,36000,42000,48000,60000][rank(c)]*factor(c,"粮仓"))
+	if c.type=="gate":return 40000
+	if c.type!="city":return 24000
+	return roundi([0,16000,24000,32000,40000,48000][rank(c)]*factor(c,"粮仓"))
 
 static func capacity(s,side):
 	var total=0

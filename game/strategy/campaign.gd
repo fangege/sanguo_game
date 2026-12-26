@@ -357,13 +357,13 @@ func settle_officer(a):
 	if c.side!=a.side or n in c.pool or n not in heroes or (a.side==player and hostile(a.p)):return false
 	war.clear(self,a)
 	c.pool.append(n)
-	economy.deposit(c,0,a.grain)
+	var returned=economy.deposit(c,0,a.grain)
 	armies.erase(a.id)
 	economy.appoint(self,c)
 	revision+=1
 	if a.side==player:
 		msg(n+"已归入"+c.title+"武将，队伍自动解散")
-		arrival(c.p,n+"已入驻"+c.title+"，归入驻将")
+		arrival(c.p,n+"已入驻"+c.title+"，归入驻将"+(" · 仓满未存 %d 粮"%(a.grain-returned) if returned<a.grain else ""))
 	return true
 
 func unit_place(a):
@@ -410,15 +410,16 @@ func disband(uid):
 		c.pop+=plan.gain
 		if economy.modern and c.type=="city":war.update(c)
 	economy.appoint(self,c)
-	economy.deposit(c,0,a.grain)
+	var returned=economy.deposit(c,0,a.grain)
 	armies.erase(uid)
 	revision+=1
+	var excess=" · 仓满未存 %d 粮"%(a.grain-returned) if returned<a.grain else ""
 	if plan.retired:
 		var line="%s队解散 · 驻军 +%d · 归田 %d · 人口 +%d"%[a.names.front(),plan.kept,plan.retired,plan.gain]
 		if plan.overflow:line+=" · 人口满，%d 人未计入"%plan.overflow
-		msg(line)
+		msg(line+excess)
 	else:
-		msg("%s队已解散，%d 将、%d 兵、%d 粮归入%s"%[a.names.front(),a.names.size(),plan.kept,a.grain,c.title])
+		msg("%s队已解散，%d 将、%d 兵、%d 粮归入%s"%[a.names.front(),a.names.size(),plan.kept,returned,c.title]+excess)
 	return true
 
 func stop(a):
@@ -760,6 +761,7 @@ func daily():
 		var old=c.guard
 		economy.collect(self,c,books[c.p])
 		if c.side==player:
+			gate_warning(c,books[c.p])
 			net_gold+=books[c.p].gold
 			net_food+=books[c.p].food
 			added+=maxi(0,c.guard-old)
@@ -779,6 +781,19 @@ func daily():
 		feed_armies()
 
 	if not state.ends:Works.automate(self,books)
+
+func gate_warning(c,book):
+	if c.type!="gate" or c.side!=player or book.stage:return
+	var left=economy.gate_turns(c,book)
+	if left<0 or left>8:
+		c.erase("grain_warning")
+		return
+	if c.get("grain_warning","")==player:return
+	c.grain_warning=player
+	var note=c.title+("余粮可供 %d 回合，请调运粮食"%left if left else "余粮不足一回合，请尽快补给")
+	bulletin(c.p,"缺粮",note)
+	state.gate_warning_day=state.day
+	state.gate_warning_note=note
 
 func grain_base(a):
 	if a.men==0:return 0
