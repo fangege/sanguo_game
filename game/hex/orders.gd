@@ -161,7 +161,7 @@ func description(b):
 	var tier=b.brain.level(b)
 	if not b.urban():
 		return ["就近追击，骑兵先行","步兵掩护，远程保持射距","骑兵寻侧翼，预判反击后集火"][tier]
-	return ["骑兵抢先，破墙后追敌，守军迎击","集中破门，抢占主城，守军堵口","投石压城台，留骑抢城，纵深换防"][tier]
+	return ["骑兵抢先，守军反击落单远程","集中破门，出城截击与避射","压制墙头，识别伏兵，纵深换防"][tier]
 
 func nearest(b,u,origin):
 	var best=origin
@@ -207,3 +207,172 @@ func formation_cost(b,u,p,goal,tier):
 		cost+=danger(b,u,p)*(8. if u.k in [1,2] else 17.)
 		if b.land[p] in ["树林","丘陵"]:cost-=2.
 	return cost
+
+# Only threats close enough to shoot the perimeter matter. The defender
+# uses the same range, terrain and intact-wall checks as the battle board.
+func threats(b):
+	var result=[]
+	for v in b.units.values():
+		if v.s==b.phase or v.k not in FIRE or b.column(v.p)>=b.WALL_X:continue
+		if b.WALL_X-b.column(v.p)>b.radius(v):continue
+		result.append(v)
+	return result
+
+func fire_risk(b,p,enemies):
+	var risk=0.
+	for v in enemies:
+		if b.dist(v.p,p)>b.radius(v):continue
+		if v.k==3 and not b.clear_shot(v.p,p):continue
+		var cover=b.bow_cover(v,p)
+		if not cover and b.screened(v.p,p):continue
+		risk+=b.army.count[v.id]*(1.-cover*.01)
+	return risk
+
+func invaded(b):
+	for v in b.units.values():
+		if v.s!=b.phase and b.column(v.p)>=b.WALL_X and v.k<8:return true
+	return false
+
+# Retreat only as far as necessary, preserving a blocking line within reach
+# of the gate. Do not return to a threatened post just because it is empty.
+func take_cover(b,u,passenger,clear_door=false):
+	if b.column(u.p)<=b.WALL_X or invaded(b):return false
+	var enemies=threats(b)
+	if not enemies:return false
+	var best=u.p
+	var cost=INF
+	var area=b.reach(u)
+	for p in area:
+		if b.column(p)<=b.WALL_X or (clear_door and p==b.inner_door()):continue
+		if p in b.arts.fires and p!=u.p:continue
+		if p!=u.p and b.occupant(p,true)>=0:continue
+		var distance=b.dist(b.gate,p)
+		var value=fire_risk(b,p,enemies)+area[p]*1.4+distance*2.
+		if u.k in [4,5]:value+=abs(p.y-b.gate.y)*.65
+		if b.breached() and p==b.city:value-=15.
+		if passenger and p!=u.p and b.brain.exposure(b,passenger,p,u)+b.brain.reserve_hp(b,passenger)>=passenger.hp:continue
+		if value<cost:
+			cost=value
+			best=p
+	if clear_door and best==u.p:return false
+	if best==u.p:
+		b.hold(u,true)
+	else:
+		if not b.move(u,best):return false
+		b.note=u.title+(" 让出门道" if clear_door else " 调整防线 · 避开射程")
+	return true
+
+# Estimate the nearest supporting troops. A hard defender looks farther
+# for a second line or a pike formation. No difficulty changes damage.
+func safe_target(b,u,target,tier):
+	if b.army.count[u.id]<maxi(40,ceili(b.army.initial[u.id]*.3)):return false
+	var support=0.
+	for v in b.units.values():
+		if v.s==u.s or v.k>=7 or v.id==target.id:continue
+		var d=b.dist(v.p,target.p)
+		if v.k in LINE and d<=tier+1:
+			var weight=1.5 if u.k in [4,5] and v.k==2 else 1.
+			support+=b.army.count[v.id]*weight*(1. if d<=2 else .6)
+		elif tier>0 and v.k in FIRE and d<=b.radius(v):support+=b.army.count[v.id]*.35
+	var strength=b.army.count[u.id]*(1.35 if u.k in [4,5] else 1.)
+	return strength>=support*[.7,1.,1.25][tier]+b.army.count[target.id]*.28
+
+func reserve_count(b,side):
+	var n=0
+	for v in b.units.values():
+		if v.s==side and v.k in LINE and b.column(v.p)>b.WALL_X:n+=1
+	return n
+
+# A detached unit must have an escape plan. Once the artillery withdraws,
+# a second line appears or a wall fails, break contact before taking shots.
+func recall(b,tier):
+	for u in b.units.values():
+		if u.k not in LINE or not b.active(u) or u.moved or b.column(u.p)>=b.WALL_X:continue
+		var retreat=b.breached() or invaded(b) or reserve_count(b,u.s)==0
+		if not retreat:
+			retreat=true
+			for enemy in threats(b):
+				if b.dist(u.p,enemy.p)==1 and safe_target(b,u,enemy,tier):
+					retreat=false
+					break
+		if not retreat:continue
+		var best=u.p
+		var cost=INF
+		var area=b.reach(u)
+		for p in area:
+			if p in b.arts.fires or (p!=u.p and b.occupant(p,true)>=0):continue
+			var value=b.dist(p,b.city)*4.+area[p]*.3+danger(b,u,p)*10.
+			if b.column(p)>b.WALL_X:value-=100.
+			if value<cost:
+				cost=value
+				best=p
+		if best!=u.p and b.move(u,best):
+			b.raid_turn=b.turn
+			b.note=u.title+" 撤回城防"
+			return true
+	return false
+
+func sortie(b,tier):
+	if b.raid_turn==b.turn or b.breached() or invaded(b) or reserve_count(b,b.phase)<2:return false
+	for v in b.units.values():
+		if v.s==b.phase and v.k in LINE and b.column(v.p)<b.WALL_X:return false
+	var plans=[]
+	for target in threats(b):
+		var covered=false
+		for v in b.units.values():
+			if v.s!=b.phase or v.k not in FIRE or b.dist(v.p,target.p)>b.radius(v):continue
+			if v.k==3 and not b.clear_shot(v.p,target.p):continue
+			if not b.screened(v.p,target.p) or b.bow_cover(v,target.p):
+				covered=true
+				break
+		if covered:continue
+		for u in b.units.values():
+			if not b.active(u) or u.moved or u.k not in LINE or u.mp<=0 or b.companion(u)>=0:continue
+			if not safe_target(b,u,target,tier):continue
+			# Crossing the doorway costs two steps, including the exit.
+			# Only launch if the unit can engage on its crossing turn.
+			var exit_cost=99
+			for p in b.door_exits(b.inner_door()):
+				if b.occupant(p)>=0 or b.occupant(p,true)>=0:continue
+				exit_cost=mini(exit_cost,2+maxi(0,b.dist(p,target.p)-1))
+			if exit_cost>b.MOVE[u.k]:continue
+			var score=(100. if u.k in [4,5] else 0.)+b.army.count[u.id]*.04
+			score-=b.dist(u.p,b.inner_door())*4.+exit_cost*3.
+			if target.k==6:score+=12.
+			if u.p==b.inner_door():score+=35.
+			plans.append({unit=u,target=target,score=score})
+	plans.sort_custom(func(a,c):return a.score>c.score)
+	for plan in plans:
+		var u=plan.unit
+		var target=plan.target
+		var mouth=b.inner_door()
+		var blocker=b.units.get(b.occupant(mouth))
+		if blocker!=null and blocker.id!=u.id:
+			if blocker.k in LINE and b.active(blocker) and not blocker.moved and take_cover(b,blocker,b.units.get(b.companion(blocker)),true):return true
+			continue
+		var area=b.reach(u)
+		var best=u.p
+		var cost=INF
+		for p in area:
+			if p in b.arts.fires or b.occupant(p,true)>=0:continue
+			var value=area[p]*.3
+			if b.column(p)<b.WALL_X:
+				if b.dist(p,target.p)!=1:continue
+				value+=danger(b,u,p)*tier*6.-100.
+			else:
+				var approach=b.dist(p,mouth)
+				value+=approach*8.
+				if tier>0:
+					# Prepare on the safe side of the enemy range ring if
+					# the remaining distance can be covered next turn.
+					value+=minf(32.,fire_risk(b,p,[target])*.08)
+					if approach>b.MOVE[u.k]-2:value+=50.
+			if value<cost:
+				cost=value
+				best=p
+		if best==u.p:continue
+		if b.move(u,best):
+			b.raid_turn=b.turn
+			b.note=u.title+(" 出城截击 · "+target.title if b.column(best)<b.WALL_X else " 向城门集结")
+			return true
+	return false

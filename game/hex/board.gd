@@ -27,6 +27,7 @@ var phase
 var limit=40
 var turn=1
 var note=""
+var raid_turn=-1
 var winner=-1
 var deployed=[false,false]
 var surrendered=false
@@ -355,6 +356,19 @@ func can_enter(u,p,origin=null):
 	if urban() and p==city and u.s==army.attacker and not breached():return false
 	return not (p==city and u.s==army.attacker and u.k in [3,6,7])
 
+# The door is a ground-level edge between two open cells. The gate
+# coordinate itself remains a wall-top cell with its own occupant.
+func inner_door():
+	return gate+Vector2i.RIGHT
+
+func door_exits(a):
+	if a==inner_door():return [gate+Vector2i.LEFT,gate+Vector2i.UP,gate+Vector2i(-1,1)]
+	if column(a)==WALL_X-1 and dist(a,gate)==1:return [inner_door()]
+	return []
+
+func door_step(a,p):
+	return on_wall(gate) and absi(column(a)-column(p))==2 and p in door_exits(a)
+
 func step_cost(u,p):
 	return Terrain.tactical(u.k,"平地" if spec.has("ground") and land[p]=="树林" else land[p])
 
@@ -375,11 +389,16 @@ func movement(u,via,charge=false):
 	while q:
 		var a=q.pop_front()
 		if a!=u.p and stopped(u,a):continue
-		for d in DIR:
+		var edges=DIR
+		if not charge and u.s!=army.attacker and on_wall(gate):
+			for exit_cell in door_exits(a):
+				if edges.size()==DIR.size():edges=DIR.duplicate()
+				edges.append(exit_cell-a)
+		for d in edges:
 			var b=a+d
 			if b==u.p or b not in land or land[b] in ["山峰","护城河"]:continue
 			if charge and stronghold(b):continue
-			var value=costs[a]+step_cost(u,b)
+			var value=costs[a]+step_cost(u,b)+int(dist(a,b)>1)
 			if value>u.mp or value>=costs.get(b,99):continue
 			var officer=occupant(b,true) if charge else -1
 			var terminal=officer>=0 and units[officer].s!=u.s
@@ -467,7 +486,9 @@ func high_bow(u,position=null):
 
 # Cover is local to the target and the exact flight path, not a global breach flag.
 func bow_cover(u,p):
-	if u.k!=3 or not urban() or u.s!=army.attacker:return 0
+	if u.k!=3 or not urban():return 0
+	if u.s!=army.attacker:
+		return 30 if column(u.p)>WALL_X and column(p)<WALL_X and screened(u.p,p) else 0
 	if on_wall(p):return 30
 	if column(u.p)<WALL_X and column(p)>WALL_X and screened(u.p,p):return 50
 	return 0
@@ -629,7 +650,7 @@ func target(u,p,area=null):
 	if d<1 or d>radius(u):return ""
 	var id=occupant(p)
 	if d>=2 and u.k in [3,7,8] and not clear_shot(u.p,p):return ""
-	if urban() and u.k==3 and u.s==army.attacker:
+	if urban() and u.k==3:
 		if p==gate and wall_hp(p)>0 and fire_support(u):return "破墙"
 		# Suppress a garrison without damaging its platform or targeting a sheltered officer.
 		if id>=0 and units[id].s!=u.s and units[id].k<7 and bow_cover(u,p)>0:return "攻击"

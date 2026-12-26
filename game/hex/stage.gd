@@ -371,8 +371,8 @@ func update_units(scene):
 		if walking:
 			var f=scene.travel()*(scene.cells.size()-1)
 			var j=mini(floori(f),scene.cells.size()-2)
-			var a=walk_point(scene.cells[j],hp)
-			var end=walk_point(scene.cells[j+1],hp)
+			var a=travel_point(scene,j,hp)
+			var end=travel_point(scene,j+1,hp)
 			if reverse:
 				end=a
 				a=walk_point(scene.cells[1],hp)
@@ -620,6 +620,12 @@ func arc_point(scene,i,q):
 		dst+=side*sin(i*2.4)*1.85+Vector3.UP*.43*cos(i*1.6)
 	return src.lerp(dst,q)+Vector3.UP*height*4.*q*(1.-q)
 
+
+func travel_point(scene,i,hp):
+	var p=scene.cells[i]
+	if p==b.gate and i>0 and i+1<scene.cells.size() and b.door_step(scene.cells[i-1],scene.cells[i+1]):
+		return terrain.place(p)
+	return walk_point(p,hp)
 
 func walk_point(p,hp):
 	var pos=terrain.place(p)

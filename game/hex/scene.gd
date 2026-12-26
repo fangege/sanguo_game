@@ -104,6 +104,9 @@ func animate(saved):
 		while pos!=start and board.prev.has(pos):
 			cells.push_front(pos)
 			route.push_front(point(pos))
+			if board.door_step(board.prev[pos],pos):
+				cells.push_front(board.gate)
+				route.push_front(point(board.gate))
 			pos=board.prev[pos]
 		cells.push_front(start)
 		route.push_front(origin)

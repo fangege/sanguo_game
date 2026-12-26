@@ -12,6 +12,7 @@ func step(b):
 	if b.urban() and tier>0:
 		if orders.capture(b):return
 		if tier==2 and b.breached() and orders.rotate(b):return
+	if b.urban() and b.phase!=b.army.attacker and orders.recall(b,tier):return
 	var candidates=attacks(b,tier)
 	# A finishing strike that returns to safety need not wait for an escort.
 	for option in candidates:
@@ -38,6 +39,7 @@ func step(b):
 		if not b.attack(unit,action.p):b.hold(unit,true)
 		elif deck and b.wall_hp(action.p)>0:b.note="压制墙头 · 剩余耐久 %d"%b.wall_hp(action.p)
 		return
+	if b.urban() and b.phase!=b.army.attacker and orders.sortie(b,tier):return
 	var u=null
 	var priority=-1
 	for v in b.units.values():
@@ -325,12 +327,12 @@ func redeploy(b,u,passenger):
 
 func siege_move(b,u,home,passenger,tier):
 	if home and u.k in [3,6] and redeploy(b,u,passenger):return
+	if home and u.k in orders.LINE and orders.take_cover(b,u,passenger):return
 	var broken=b.breached()
 	var gap=entry(b)
 	var aim=gap if home or not broken else b.city
 	if home:
-		# Hold the two firing positions, plug the breach, then intercept
-		# intruders closest to the command post. Never chase across the bridge.
+		# The reserve holds behind the sortie and intercepts intruders.
 		var nearest=99
 		for enemy in b.units.values():
 			if enemy.s==u.s or b.column(enemy.p)<b.WALL_X-int(tier==0 and broken):continue
@@ -558,6 +560,7 @@ func shelter(b,hero):
 	if b.urban() and hero.s!=b.army.attacker and hero.p==b.city:return false
 	if hero.s!=b.army.attacker and b.wall_hp(hero.p)>0:return false
 	var escort=b.escort_of(hero)
+	var screen=b.urban() and hero.s!=b.army.attacker and not b.breached() and not orders.threats(b).is_empty()
 	var point=assault_unit(b)
 	var release=escort!=null and escort.id==point
 	var risk=exposure(b,hero,hero.p,escort)
@@ -572,6 +575,7 @@ func shelter(b,hero):
 			if b.land[p] in [b.bridge_name(),"缺口"]:continue
 		var troop=b.units.get(b.occupant(p))
 		if troop and troop.id==point:continue
+		if screen and troop and troop.k in [4,5]:continue
 		var fort=hero.s!=b.army.attacker and b.wall_hp(p)>0
 		# Leave a regiment only if a retreat is necessary. Never use a
 		# free move just to get an unescorted officer into casting range.

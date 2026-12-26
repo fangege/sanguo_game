@@ -459,7 +459,8 @@ func display_state(u,hover,ok):
 		if b.urban() and hover in b.forts:
 			if b.wall_hp(hover)>0:
 				label+="  %d / %d"%[b.forts[hover],b.wall_max[hover]]
-				if hover==b.gate:hint="薄弱处 · 耐久为同级城墙的 %d%%"%b.GATE_PERCENT
+				if hover==b.gate:
+					hint="守方可穿门 · 消耗 2 点" if b.army.attacker!=0 else "薄弱处 · 耐久为同级城墙的 %d%%"%b.GATE_PERCENT
 				else:hint="守军可从城内登墙，沿墙换防"
 			else:hint="可通行 · 近战进占主城"
 		elif b.urban() and hover==b.city:hint="破墙后由近战部队占领"
@@ -498,7 +499,7 @@ func display_state(u,hover,ok):
 			hint="本段破墙 %d · 剩余 %d"%[row[1],b.wall_hp(hover)-row[1]] if row[0]=="破墙" and b.urban() else "%s %d   反击 %d"%row
 			if row[0]=="攻击" and b.bow_cover(u,hover)>0:
 				var cover=b.bow_cover(u,hover)
-				label="墙上驻军 · 减伤 30%" if cover==30 else "隔墙射击 · 减伤 50%"
+				label="墙上驻军 · 减伤 30%" if b.on_wall(hover) else "隔墙射击 · 减伤 %d%%"%cover
 				hint="%s −%d"%[b.units[id].title,row[1]]
 			if b.urban() and hover==b.gate and row[0]=="破墙":
 				hint="破门 %d · 剩余 %d · 城墙耐久的 %d%%"%[row[1],b.wall_hp(hover)-row[1],b.GATE_PERCENT]
@@ -521,6 +522,8 @@ func display_state(u,hover,ok):
 			hint=effect
 		elif ok and hover in area:
 			hint="移动消耗 %d"%area[hover]+("  到达即停" if b.stopped(u,hover) else "")
+			if b.urban() and b.column(hover)<b.WALL_X and b.column(u.p)>b.WALL_X and not b.breached():hint="出城 · "+hint
+			if b.urban() and b.column(hover)>b.WALL_X and b.column(u.p)<b.WALL_X and not b.breached():hint="回城 · "+hint
 			if b.on_wall(hover) or b.on_wall(u.p):
 				var mode="沿墙移动" if b.on_wall(u.p) and b.on_wall(hover) else "登墙" if b.on_wall(hover) else "下城"
 				hint=mode+" · "+hint
@@ -564,7 +567,10 @@ func draw(h):
 	elif ok and hover in paths and (u.skill!="斩将" or b.target(u,hover,area)=="斩将"):
 		var a=hover
 		while a in paths:
-			style.path_segment(h,path_point(paths[a]),path_point(a))
+			if b.door_step(paths[a],a):
+				style.path_segment(h,path_point(paths[a]),scene.point(b.gate))
+				style.path_segment(h,scene.point(b.gate),path_point(a))
+			else:style.path_segment(h,path_point(paths[a]),path_point(a))
 			a=paths[a]
 	if u!=null:
 		style.focus(h,self,u.p)
