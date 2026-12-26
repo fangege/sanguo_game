@@ -11237,9 +11237,9 @@
     "id": "SCENE-002",
     "name": "长沙府 · 明清街市",
     "folder": "山水场景",
-    "version": 5,
-    "desc": "点「访古 · 选地点 → 街巷路口」近看麻石主街和支巷，也可前往太平街、茶楼街口、湘江码头及各处名胜。搜索 CS- 可逐件查看长沙模型库的 12 件馆藏。",
-    "check": "参考太平街传统建筑和《清明上河图》市井细节，沿用清代城景。店号、人物、码头与楼院为艺术推定。",
+    "version": 6,
+    "desc": "点「访古 · 选地点」看钉铁铺、临街饭庄、百眼药堂、卸粮埠与湘江帆影。长沙模型库共 27 件，搜索 CS- 可逐件查看。",
+    "check": "清代长沙布局示意，参考《清明上河图》市井和卸粮构图。钉铁作坊取材于太平街旧业。铺面、招牌、人物和船位为艺术推定，人物静态展示。",
     "themes": [
       "classic"
     ],
@@ -11640,6 +11640,448 @@
       "#938977": "石基",
       "#b34228": "织物",
       "#e1b45f": "彩饰"
+    }
+  },
+  {
+    "id": "CS-013",
+    "name": "临街饭庄",
+    "version": 1,
+    "folder": "长沙模型库",
+    "desc": "桌凳、瓷碗、蒸笼、朱帘和挑牌。长沙府 · 明清街市配套馆藏。",
+    "check": "原创建模，清代长沙市井意象。旋转查看细节，前往 SCENE-002 访古查看组合。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 明清街市 / SCENE-002",
+        "source": "CS-013.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.36,
+      0.19,
+      1
+    ],
+    "paletteLabels": {
+      "#80482c": "木构",
+      "#605d59": "瓦面",
+      "#ded1b5": "墙灰",
+      "#938977": "石基",
+      "#b34228": "织物",
+      "#e1b45f": "彩饰"
+    }
+  },
+  {
+    "id": "CS-014",
+    "name": "钉铁铺",
+    "version": 1,
+    "folder": "长沙模型库",
+    "desc": "炉膛、烟囱、铁钉样盘、农具与淬水缸。长沙府 · 明清街市配套馆藏。",
+    "check": "原创建模，清代长沙市井意象。旋转查看细节，前往 SCENE-002 访古查看组合。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 明清街市 / SCENE-002",
+        "source": "CS-014.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.36,
+      0.19,
+      1
+    ],
+    "paletteLabels": {
+      "#80482c": "木构",
+      "#605d59": "瓦面",
+      "#ded1b5": "墙灰",
+      "#938977": "石基",
+      "#e1b45f": "彩饰",
+      "#494d51": "铁器"
+    }
+  },
+  {
+    "id": "CS-015",
+    "name": "百眼药堂",
+    "version": 1,
+    "folder": "长沙模型库",
+    "desc": "两壁药斗、青瓷药罐、门前葫芦。长沙府 · 明清街市配套馆藏。",
+    "check": "原创建模，清代长沙市井意象。旋转查看细节，前往 SCENE-002 访古查看组合。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 明清街市 / SCENE-002",
+        "source": "CS-015.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.36,
+      0.19,
+      1
+    ],
+    "paletteLabels": {
+      "#80482c": "木构",
+      "#605d59": "瓦面",
+      "#ded1b5": "墙灰",
+      "#938977": "石基",
+      "#b34228": "织物",
+      "#e1b45f": "彩饰",
+      "#2b7167": "幌幔"
+    }
+  },
+  {
+    "id": "CS-016",
+    "name": "青伞香饮摊",
+    "version": 1,
+    "folder": "长沙模型库",
+    "desc": "分色伞盖、挂牌、凉饮罐与瓷碗。长沙府 · 明清街市配套馆藏。",
+    "check": "原创建模，清代长沙市井意象。旋转查看细节，前往 SCENE-002 访古查看组合。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 明清街市 / SCENE-002",
+        "source": "CS-016.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.36,
+      0.19,
+      1
+    ],
+    "paletteLabels": {
+      "#80482c": "木构",
+      "#e1b45f": "彩饰",
+      "#2b7167": "幌幔"
+    }
+  },
+  {
+    "id": "CS-017",
+    "name": "蒸饼担",
+    "version": 1,
+    "folder": "长沙模型库",
+    "desc": "叠放竹蒸笼与开笼面点。长沙府 · 明清街市配套馆藏。",
+    "check": "原创建模，清代长沙市井意象。旋转查看细节，前往 SCENE-002 访古查看组合。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 明清街市 / SCENE-002",
+        "source": "CS-017.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.36,
+      0.19,
+      1
+    ],
+    "paletteLabels": {
+      "#80482c": "木构",
+      "#e1b45f": "彩饰"
+    }
+  },
+  {
+    "id": "CS-018",
+    "name": "执锤铁匠",
+    "version": 1,
+    "folder": "长沙模型库",
+    "desc": "左手侧扬锤、持钳夹住砧上热铁。长沙府 · 明清街市配套馆藏。",
+    "check": "原创建模，清代长沙市井意象。人物按工作姿态静态展示。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 明清街市 / SCENE-002",
+        "source": "CS-018.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.36,
+      0.19,
+      1
+    ],
+    "paletteLabels": {
+      "#80482c": "木构",
+      "#b34228": "织物",
+      "#494d51": "铁器",
+      "#2b7167": "幌幔"
+    }
+  },
+  {
+    "id": "CS-019",
+    "name": "托盘跑堂",
+    "version": 1,
+    "folder": "长沙模型库",
+    "desc": "双手托盘，端两碗热食。长沙府 · 明清街市配套馆藏。",
+    "check": "原创建模，清代长沙市井意象。人物按工作姿态静态展示。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 明清街市 / SCENE-002",
+        "source": "CS-019.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.36,
+      0.19,
+      1
+    ],
+    "paletteLabels": {
+      "#80482c": "木构",
+      "#b34228": "织物",
+      "#2b7167": "幌幔"
+    }
+  },
+  {
+    "id": "CS-020",
+    "name": "负粮脚夫",
+    "version": 1,
+    "folder": "长沙模型库",
+    "desc": "屈膝前倾，肩扛扎绳粮包。长沙府 · 明清街市配套馆藏。",
+    "check": "原创建模，清代长沙市井意象。人物按工作姿态静态展示。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 明清街市 / SCENE-002",
+        "source": "CS-020.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.36,
+      0.19,
+      1
+    ],
+    "paletteLabels": {
+      "#80482c": "木构",
+      "#b34228": "织物",
+      "#2b7167": "幌幔"
+    }
+  },
+  {
+    "id": "CS-021",
+    "name": "撑篙船工",
+    "version": 1,
+    "folder": "长沙模型库",
+    "desc": "斗笠、双手斜握长篙，篙端伸入水下。长沙府 · 明清街市配套馆藏。",
+    "check": "原创建模，清代长沙市井意象。人物按工作姿态静态展示。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 明清街市 / SCENE-002",
+        "source": "CS-021.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.36,
+      0.19,
+      1
+    ],
+    "paletteLabels": {
+      "#80482c": "木构",
+      "#b34228": "织物",
+      "#2b7167": "幌幔"
+    }
+  },
+  {
+    "id": "CS-022",
+    "name": "挑担货郎",
+    "version": 1,
+    "folder": "长沙模型库",
+    "desc": "竹笠、肩挑扁担与两筐时果。长沙府 · 明清街市配套馆藏。",
+    "check": "原创建模，清代长沙市井意象。人物按工作姿态静态展示。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 明清街市 / SCENE-002",
+        "source": "CS-022.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.36,
+      0.19,
+      1
+    ],
+    "paletteLabels": {
+      "#80482c": "木构",
+      "#b34228": "织物",
+      "#2b7167": "幌幔"
+    }
+  },
+  {
+    "id": "CS-023",
+    "name": "敞舱粮船",
+    "version": 1,
+    "folder": "长沙模型库",
+    "desc": "木板船身、扎绳粮包、竹篾尾舱。长沙府 · 明清街市配套馆藏。",
+    "check": "原创建模，清代长沙市井意象。旋转查看细节，前往 SCENE-002 访古查看组合。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 明清街市 / SCENE-002",
+        "source": "CS-023.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.36,
+      0.44,
+      1
+    ],
+    "paletteLabels": {
+      "#80482c": "木构",
+      "#b34228": "织物"
+    }
+  },
+  {
+    "id": "CS-024",
+    "name": "青篷客渡",
+    "version": 1,
+    "folder": "长沙模型库",
+    "desc": "遮阳篷、横排座板、尾桨与船灯。长沙府 · 明清街市配套馆藏。",
+    "check": "原创建模，清代长沙市井意象。旋转查看细节，前往 SCENE-002 访古查看组合。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 明清街市 / SCENE-002",
+        "source": "CS-024.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.36,
+      0.44,
+      1
+    ],
+    "paletteLabels": {
+      "#80482c": "木构",
+      "#b34228": "织物",
+      "#e1b45f": "彩饰",
+      "#2b7167": "幌幔"
+    }
+  },
+  {
+    "id": "CS-025",
+    "name": "湘江帆船",
+    "version": 1,
+    "folder": "长沙模型库",
+    "desc": "带弧度的篾帆、横桁、桅索、尾舱与货箱。长沙府 · 明清街市配套馆藏。",
+    "check": "原创建模，清代长沙市井意象。旋转查看细节，前往 SCENE-002 访古查看组合。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 明清街市 / SCENE-002",
+        "source": "CS-025.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.36,
+      0.44,
+      1
+    ],
+    "paletteLabels": {
+      "#80482c": "木构",
+      "#b34228": "织物"
+    }
+  },
+  {
+    "id": "CS-026",
+    "name": "系缆木栈桥",
+    "version": 1,
+    "folder": "长沙模型库",
+    "desc": "木桩、横撑与缆绳，桩脚在水面以下。长沙府 · 明清街市配套馆藏。",
+    "check": "原创建模，清代长沙市井意象。旋转查看细节，前往 SCENE-002 访古查看组合。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 明清街市 / SCENE-002",
+        "source": "CS-026.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.36,
+      0.44,
+      1
+    ],
+    "paletteLabels": {
+      "#80482c": "木构"
+    }
+  },
+  {
+    "id": "CS-027",
+    "name": "双轮粮车",
+    "version": 1,
+    "folder": "长沙模型库",
+    "desc": "木辐铁轮、车辕、边栏与粮包。长沙府 · 明清街市配套馆藏。",
+    "check": "原创建模，清代长沙市井意象。旋转查看细节，前往 SCENE-002 访古查看组合。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 明清街市 / SCENE-002",
+        "source": "CS-027.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.36,
+      0.44,
+      1
+    ],
+    "paletteLabels": {
+      "#80482c": "木构",
+      "#b34228": "织物",
+      "#494d51": "铁器"
     }
   }
 ]

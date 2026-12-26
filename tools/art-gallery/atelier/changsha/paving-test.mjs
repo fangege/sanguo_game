@@ -11,6 +11,7 @@ const poses={
  street:[565.45,580.6,-.23,.56,.78,.062],
  shop:[566.9,578.92,-.136,.122,.355,.072],
  port:[553.6,570.6,-1.03,.62,.48,.06],
+ herb:19,smith:15,food:16,grain:17,sail:18,
  town:0,river:2,hill:3
 }
 const prefix=process.argv[2]||'paved'

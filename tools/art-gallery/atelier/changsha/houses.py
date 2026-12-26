@@ -325,7 +325,7 @@ notes=['三开间、穿枋木柱和灰瓦双坡顶','前门内院与阶梯式封
 def build():
     L.rng.seed(921421)
     cat=Path('catalog.json')
-    rows=[m for m in json.loads(cat.read_text()) if not m['id'].startswith('CS-')]
+    rows=[m for m in json.loads(cat.read_text()) if m['id'] not in {'CS-%03d'%j for j in range(1,13)}]
     for i,name in enumerate(names,1):
         id='CS-%03d'%i
         L.batches.clear()

@@ -54,7 +54,28 @@ assert(city.visible)
 for(const id of cityAssets.slice(3))assert(stats[id]>0,id)
 assert.equal(stats['CS-012'],3)
 assert(stats['CS-001']>180&&stats.Hall>=12)
-assert.equal(visits.length,9)
+assert.equal(visits.length,14)
+assert.equal(cityAssets.length,30)
+const items=cityAssets.slice(15)
+assert.equal(items.length,15)
+const instanceTotal=ids=>ids.reduce((n,id)=>n+stats[id],0)
+console.log('new instances',instanceTotal(items),'all',instanceTotal(cityAssets.slice(3)))
+for(const key of items){
+ const o=city.getObjectByName(key),g=o.geometry
+ g.computeBoundingBox()
+ assert(!g.boundingBox.isEmpty()&&g.attributes.position.array.every(Number.isFinite),key)
+ if(!['CS-023','CS-024','CS-025'].includes(key))continue
+ for(let i=0;i<o.count;i++){
+  const m=new T.Matrix4()
+  o.getMatrixAt(i,m)
+  const depths=[-.88,0,.88].map(s=>{
+   const point=new T.Vector3(s*g.boundingBox.max.x,0,0).applyMatrix4(m)
+   return -view.base(point.x/.08182+576,point.z/.08312+540)
+  })
+  assert(depths.every(v=>v>0),key+' above dry terrain')
+  console.log(key,depths.map(v=>v.toFixed(3)))
+ }
+}
 const field=view.district.paving
 assert(field.approaches.length>40)
 for(const [x,z] of [[574,570],[574,574],[574,576.5],[581.46,570.94]])assert(field.clearance(x,z)<-.15)
@@ -64,8 +85,8 @@ const a=streetField(routes,[]),b=streetField(routes.reverse(),[])
 assert(Buffer.from(a.map.image.data).equals(Buffer.from(b.map.image.data)))
 for(let x=568.1;x<574.1;x+=.05)assert(a.clearance(x,574)<-.17)
 a.map.dispose();b.map.dispose()
-for(const obj of city.children)assert(obj.instanceMatrix.array.every(Number.isFinite))
-for(const [name,x,z] of visits){assert(view.base(x,z)>0);console.log(name,Math.round(view.base(x,z)/.019+27))}
+for(const obj of city.children)if(obj.isInstancedMesh)assert(obj.instanceMatrix.array.every(Number.isFinite))
+for(const [name,x,z] of visits){if(!['湘江帆影','卸粮埠'].includes(name))assert(view.base(x,z)>0);console.log(name,Math.round(view.base(x,z)/.019+27))}
 console.log(stats)
 view.select(2)
 assert(!view.group.children.some(g=>g.visible))

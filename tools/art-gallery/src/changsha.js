@@ -4,7 +4,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
 // Grid of the original survey. Each cell represents about 27 m. North is -Z.
 const cs=i=>'CS-'+String(i).padStart(3,'0')
-export const cityAssets=['CITY-001','CITY-002','CITY-003',...Array.from({length:12},(_,i)=>cs(i+1))]
+export const cityAssets=['CITY-001','CITY-002','CITY-003',...Array.from({length:27},(_,i)=>cs(i+1))]
 export const world=([x,z])=>new T.Vector3((x-576)*.08182,0,(z-540)*.08312)
 const PI=Math.PI
 export const visits=[
@@ -16,7 +16,12 @@ export const visits=[
  ['天心阁',600.9,615.5,1.37,.97,1.48,.29],
  ['湘江码头',553.6,570.6,-1.03,.62,.48,.06],
  ['茶楼街口',566.9,578.92,-.136,.122,.355,.072],
- ['街巷路口',577.3,570.4,.022,1.022,.939,.03]
+ ['街巷路口',577.3,570.4,.022,1.022,.939,.03],
+ ['钉铁铺',563.02,575,.285,.079,.061,.055],
+ ['临街饭庄',562.65,586.45,.31,.078,-.097,.057],
+ ['卸粮埠',550.62,567.04,-.388,.245,.288,.052],
+ ['湘江帆影',546.6,571.4,-.967,.588,.734,.09],
+ ['百眼药堂',567.52,586.46,-.291,.075,.103,.057]
 ]
 // Bucket terrain triangles by position. The city shares the actual GLB surface.
 export function sampler(terrain){
@@ -71,10 +76,12 @@ export function city(model,parts,height,ring,gates){
  const batches=new Map(),templates=new Map()
  const source=(id,g,vertex=true)=>{templates.set(id,{g,vertex});batches.set(id,[])}
  // The very same GLBs as the gallery cards, combined for one draw call per type.
- for(let i=1;i<=12;i++){
+ for(let i=1;i<=cityAssets.length-3;i++){
   const meshes=parts[i+2].children.map(n=>n.geometry)
   const g=mergeGeometries(meshes)
   if(!g)throw Error('无法组合 '+cs(i))
+  // The trade series shares native units, with explicit foot and waterline origins.
+  if(i>=13){source(cs(i),g);continue}
   g.computeBoundingBox()
   const size=g.boundingBox.getSize(new T.Vector3()),center=g.boundingBox.getCenter(new T.Vector3())
   g.translate(-center.x,-g.boundingBox.min.y,-center.z)
@@ -96,6 +103,7 @@ export function city(model,parts,height,ring,gates){
   batches.get(name).push([mat,new T.Color(color)])
  }
  const box=(x,z,y,w,h,d,c,rot=0)=>draw('Stone',x,z,y,w,h,d,rot,c)
+ const trade=(id,x,z,yaw,scale=.35,y=base(x,z)+.001)=>draw(cs(id),x,z,y,scale,scale,scale,yaw)
  const canvas=document.createElement('canvas');canvas.width=canvas.height=2048
  const ctx=canvas.getContext('2d')
  ctx.scale(2048/224,2048/224);ctx.translate(-400,-432)
@@ -252,17 +260,62 @@ export function city(model,parts,height,ring,gates){
  }
  reserves.push([566,581,7.6,11.4])
  const axis=z=>z<578?565+(z-570)*.083:565.7-Math.min(7,z-578)*.095
- const shops=[[4,6,3,5,4,9],[3,4,5,6,3,5]]
+ const shops=[[4,14,3,5,13,9],[3,4,5,6,15,5]]
  for(const side of [-1,1])for(const [i,z] of [571.57,575,579,583,586.45,590].entries()){
   const mid=axis(z),angle=-side*PI/2+(z<578?.08:-.088)
   const id=shops[side<0?0:1][i],w=[2.6,3.03,3.31,3.37,2.77,2.75][i],tall=id===5||id===6
-  shop(id,mid+side*(2.88+(i%2)*.1),z,angle,w,2.76,tall?2.54:1.75)
+  const x=mid+side*(2.88+(i%2)*.1)
+  if(id>=13){
+   const k=w/8.91,y=.002+Math.max(...[-1,0,1].flatMap(a=>[-1,0,1].map(b=>base(x+a*k*2.52,z+b*k*4))))
+   box(x,z,y-.025,w*.91,.61,5.25*k,0x897863,angle)
+   const pavement=(d,l,h,col)=>box(x+d*k*Math.sin(angle),z+d*k*Math.cos(angle),y+.082*k*h-.012,w*.915,.3,l*k,col,angle)
+   pavement(2.78,.53,.065,0xb7aa92)
+   pavement(3.21,.34,-.04,0xa59884)
+   pavement(3.53,.32,-.139,0x8b7b68)
+   // Take up the difference in street grade with a flight of cut stone steps.
+   if(id===15){
+    const fx=Math.sin(angle),fz=Math.cos(angle)
+    const drop=y-.139*k*.082-base(x+fx*5.12*k,z+fz*5.12*k)
+    const n=Math.max(2,Math.min(7,Math.ceil(drop/(k*.082*.17))))
+    for(let j=0;j<n;j++){
+     const d=(3.69+1.57*(j+.5)/n)*k
+     const h=y-.139*k*.082-drop*(j+1)/(n+1)
+     for(let i=-1;i<=1;i++){
+      const side=i*1.171*k
+      box(x+d*fx+side*fz,z+d*fz-side*fx,h-.014,1.159*k,.341,1.57*k/n+.008,
+       [0xa29682,0xb8ac96,0xab9d85][(i+j+1)%3],angle)
+     }
+    }
+   }
+   shade(x,z,w,5.6*k,angle)
+   trade(id,x,z,angle,k,y)
+   // Coordinates relative to the shop floor. The hammer and tongs meet the anvil.
+   const worker=(role,u,v)=>trade(role,x+k*(u*Math.cos(angle)+v*Math.sin(angle)),z+k*(v*Math.cos(angle)-u*Math.sin(angle)),angle,k,y+.18*k*.082)
+   if(id===14){
+    worker(18,-.21,1.14)
+    // Reflected ember light is confined to the hearth.
+    const ember=new T.PointLight(0xff893e,.004,.094,1.22)
+    ember.position.copy(world([x+k*(-2.51*Math.cos(angle)+.99*Math.sin(angle)),z+k*(.99*Math.cos(angle)+2.51*Math.sin(angle))]))
+    ember.position.y=y+1.56*k*.082
+    group.add(ember)
+   }
+   if(id===13)worker(19,0,1.65)
+  }else shop(id,x,z,angle,w,2.76,tall?2.54:1.75)
   const vz=z+side*.69
-  stall((i+(side>0?1:0))%3===0?8:7,axis(vz)+side*1.14,vz,angle,1.04)
+  if(id===3||id===5)trade(i%2?16:17,axis(vz)+side*1.195,vz,angle,.303)
+  else if(id<13)stall((i+(side>0?1:0))%3===0?8:7,axis(vz)+side*1.14,vz,angle,1.04)
   if(side>0)home(571,z+.09,2.46,2,1.38,PI/2)
   else if(i>1)home(559.82,z,2.34,1.64,1.27,-PI/2)
  }
  for(const [i,x] of [560,562.6,567.7,570.4].entries())stall(i%2?7:8,x,594,PI,1.88)
+ trade(16,565.23,594.05,PI,.392)
+ trade(17,572.58,594.73,PI,.36)
+ trade(22,565.99,582.72,.123,.325)
+ trade(22,564.68,588.19,PI-.16,.326)
+ trade(27,566.05,572.18,3,.342)
+ trade(20,565.16,571.94,.26,.327)
+ trade(19,564.96,586.71,1.48,.346)
+ trade(22,568.79,592.11,1.57,.32)
  reserves.push([566,594,7,1.45])
  // Quays step down to the zero-height water surface by Yibu Gate.
  road([[557.2,570.4],[553.1,570.4]],1.48,'stone')
@@ -276,16 +329,43 @@ export function city(model,parts,height,ring,gates){
   for(let j=0;j<7;j++)box(x-1.421-.153*j,z,y-.059-j*.012,.16,1.43,1.34,0xb1a48f)
   draw(cs(9),x,z,y,3.71,1.77,2.6,-PI/2)
   shade(x,z,3.72,2.6,-PI/2)
-  draw(cs(11),549.24-i*.54,z,-.022,4.22,.95,1.31,PI*.5+i*.12)
+  draw(cs(11),547.53-i*.88,z+(i?4.85:-5.22),-.022,4.22,.95,1.31,PI*.5+i*.12)
  }
  draw(cs(10),551.76,570.4,-.01,4.39,1.07,3.37,-PI/2)
- draw(cs(11),547.52,570.1,-.018,3.98,.93,1.23,.94)
+ draw(cs(11),544.62,569.54,-.018,3.98,.93,1.23,.94)
+ // Grain shifts from the boat across the timber stage to the shore.
+ const deck=.047,landing=567.24
+ trade(26,550.69,landing,0,.369,deck-.881*.082*.369)
+ trade(23,549.07,566.41,-PI/2,.407,0)
+ const plankHeight=.029
+ for(let j=0;j<10;j++)
+  box(549.396+.047*j,landing,plankHeight+.00197*j,.062,.032,.448,0x996c42)
+ trade(20,549.626,landing,PI/2,.316,.0404)
+ trade(20,550.43,landing,PI/2,.332,deck)
+ trade(20,551.28,landing+.079,PI/2+.24,.322,deck)
+ trade(27,552.17,568.06,-.12,.312,deck)
+ trade(20,554.315,569.69,1.51,.319)
+ trade(24,549.19,574.12,-PI/2,.412,0)
+ trade(21,549.19,575.154,-1.34,.377,.0273)
+ trade(26,550.737,574.17,0,.35,deck-.881*.082*.35)
+ trade(22,551.075,574.17,-PI/2,.32,deck)
+ trade(25,541.279,573.5,2.38,.533,0)
+ trade(25,544.42,558.62,-1.074,.427,0)
+ trade(24,544.62,580.7,-1.86,.382,0)
+ trade(21,544.36,581.626,-1.61,.341,.025)
+ trade(23,548.24,582.97,1.72,.36,0)
  for(const edge of [-1,1]){
   for(let k=0;k<8;k++){
    const z=570.4+edge*(2.44+.56*k)
    box(552.15,z,-.006,1.15,1.11,.57,0x857a66)
    box(552.15,z,.042,1.22,.11,.548,0xb5aa94)
    if(k%2===1)box(551.72,z,.075,.14,1.01,.14,0x97846b)
+  }
+  // Tie the landing to the stair with stone curbs and timber fenders.
+  for(let j=0;j<7;j++){
+   const z=570.4+edge*(2.43+j*.598)
+   box(551.56,z,.026,.13,.61,.574,0x826b52)
+   if(j===0||j===6)box(551.485,z,.028,.14,.95,.134,0x683f25)
   }
   draw(cs(7),552.29,570.4+edge*5.04,.047,.98,.71,.74,-PI/2)
  }
@@ -349,7 +429,10 @@ export function city(model,parts,height,ring,gates){
  }
  for(let i=0;i<32;i++){
   const z=570.65+i*.65+(rand()-.5)*.51,side=rand()<.52?-1:1
-  walker(axis(z)+side*(.08+rand()*.47),z,(i%3?i%2*PI:side*PI/2)+(rand()-.5)*.91,.54+.15*rand(),rand()<.36)
+  const x=axis(z)+side*(.08+rand()*.47),a=(i%3?i%2*PI:side*PI/2)+(rand()-.5)*.91,s=.54+.15*rand(),hat=rand()<.36
+  // Leave room for shoulder poles and the server's tray.
+  if([[565.99,582.72],[564.68,588.19],[565.16,571.94],[565.15,586.71]].some(([u,v])=>Math.abs(x-u)<.53&&Math.abs(z-v)<.39)){rand();continue}
+  walker(x,z,a,s,hat)
  }
  for(let i=0;i<9;i++)walker(560+i*1.47,592.71+rand()*.47,i%2?1.67:4.71,.59,i%3===1)
  for(const x of [553.95,554.36,554.83,555.31,555.77])walker(x,570.53+(rand()-.5)*.96,PI*.48,.6,rand()<.5)

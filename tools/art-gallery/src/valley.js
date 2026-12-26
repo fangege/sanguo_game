@@ -297,7 +297,7 @@ export function valleyViewer(el,cam,id){
    poses[stage]=[v.x+dx,v.y+dy,v.z+dz,...v.toArray()]
   }
   if(cs){
-   const tight=stage>=6||stage===1||stage===0,span=tight?(stage===0?7:stage===13?.78:stage===6?1.35:2.55):48
+   const tight=stage>=6||stage===1||stage===0,span=tight?(stage===0?7:[13,15,16,19].includes(stage)?.78:stage===17?1.12:stage===6?1.35:2.55):48
    const focus=new T.Vector3().fromArray(poses[stage],3)
    if(!tight)focus.set(0,0,0)
    light.target.position.copy(focus);light.target.updateMatrixWorld()
