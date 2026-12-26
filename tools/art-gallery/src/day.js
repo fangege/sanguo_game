@@ -67,7 +67,7 @@ export function calendar(geo){
    for(let j=0;j<20;j++){
     const a=2.4*(i+j),r=.31*Math.sqrt(n+j*.4)
     const x=p.p[0]+Math.cos(a)*r,z=p.p[1]+Math.sin(a)*r,y=geo.floor(x,z)
-    if(y!=null&&Math.abs(y-geo.base(...p.p))<.055){p.p=[x,z,y];break}
+    if(y!=null&&!geo.afloat(x,z)&&Math.abs(y-geo.base(...p.p))<.055){p.p=[x,z,y];break}
    }
   }
   separate()
@@ -80,7 +80,7 @@ export function calendar(geo){
    for(const turn of [0,.9,-.9,1.8,-1.8,Math.PI]){
     const x=s.player[0]+Math.cos(a+turn)*.44,z=s.player[1]+Math.sin(a+turn)*.44
     const y=geo.floor(x,z,s.t<360||s.t>=1140)
-    if(y!=null&&Math.abs(y-s.player[2])<.021){p.p=[x,z,y];break}
+    if(y!=null&&!geo.afloat(x,z)&&Math.abs(y-s.player[2])<.021){p.p=[x,z,y];break}
    }
   }
  }
@@ -108,7 +108,7 @@ export function calendar(geo){
   if(court)s.bearing=court.angle
   s.yaw=s.bearing+Math.PI;s.pitch=court?(court.plan.tomb?.25:.12):.42;s.zoom=court?.184:.268
   if(i===39){s.pitch=.41;s.zoom=.61;s.bearing=-.41}
-  if(i>=41){s.pitch=.19;s.zoom=.216}
+  if(i>=41&&i<=43){s.pitch=.19;s.zoom=.216}
   const stop=named.find(v=>v.name===name)
   if(byBank(p)>=0){s.bearing=i===36?-1.31:1.31;s.pitch=.36;s.zoom=.56}
   if(stop){
@@ -182,7 +182,7 @@ export function calendar(geo){
  function load(txt){
   const data=JSON.parse(txt),a=data?.state
   if(data?.v!==1||!a||!Number.isFinite(a.t)||a.t<0||a.t>=1440||!Array.isArray(a.player)||a.player.length!==3||!a.player.every(Number.isFinite)||!Array.isArray(a.book)||!Number.isInteger(a.follow)||a.follow>=people.length||a.follow< -1)throw Error('存档不兼容')
-  if(a.player[0]<416||a.player[0]>936||a.player[1]<406||a.player[1]>707||!Number.isInteger(a.day)||a.day<1||
+  if(rimDistance(...a.player)<=0||!Number.isInteger(a.day)||a.day<1||
    ![a.zoom,a.pitch,a.bearing,a.yaw].every(Number.isFinite)||![.5,2,8,30,90].includes(a.rate)||
    (a.ride&&![0,1].includes(a.ride.side))||!a.hold||!validRoom(a))throw Error('存档坐标无效')
   if(a.ride?.river){

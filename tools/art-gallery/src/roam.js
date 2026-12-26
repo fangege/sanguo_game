@@ -94,7 +94,10 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
   }else if(!o&&rimDistance(...p)<3){
    $('strong').textContent='长沙府界'
    $('.task span').textContent='山水阻路，请沿原路返回'
-  }
+  }else if(!o&&!s.ride&&geo.afloat(...p)){
+   $('strong').textContent='竹筏渡水'
+   $('.task span').textContent='移动划行 · 近岸自动收筏'
+  }else if(!o&&!s.ride&&dist(p,nearest[1])>32)$('strong').textContent='长沙府 · 郊野'
   if(tab===0)$('.purse').textContent=inventory(s)
   if(tab===1){
    const a=day.people[+person.value],v=day.poses[a.i],next=a.events.filter(e=>e.begin>t).sort((a,b)=>a.begin-b.begin)[0]

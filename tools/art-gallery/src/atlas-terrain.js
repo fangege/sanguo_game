@@ -1,8 +1,8 @@
 // Rasterise the actual terraced walk surface once. No external tile server,
 // second coordinate table or camera-dependent ray casts are required.
 import {stepX,stepZ} from './walk.js'
-export const extent=[416,406,520,301]
-export function relief(g,scale=3){
+export const extent=[0,0,1152,1080]
+export function relief(g,scale=2){
  const [x0,z0,w,h]=extent,W=w*scale,H=h*scale
  const p=g.attributes.position,ix=g.index.array
  const X=new Float32Array(p.count),Z=new Float32Array(p.count)

@@ -41,7 +41,7 @@ export function inspectDoors(day,geo){
   console.log('PASS',door.name,'continuous walking both ways / collision / saves and 1.32 migration')
  }
  let tests=0
- for(const [x,z,u,v,dx,dz] of [[416,406,936,406,0,1],[936,406,936,707,-1,0],[936,707,416,707,0,-1],[416,707,416,406,1,0]]){
+ for(const [x,z,u,v,dx,dz] of [[0,0,1152,0,0,1],[1152,0,1152,1080,-1,0],[1152,1080,0,1080,0,-1],[0,1080,0,0,1,0]]){
   let walks=0
   for(let i=0;i<=200;i++){
    const a=x+(u-x)*i/200,b=z+(v-z)*i/200

@@ -48,6 +48,20 @@ export function hamlet(district,geo,people){
  }
  const hero=scholar()
  root.add(hero.root)
+ // A portable bamboo float for free exploration between scheduled crossings.
+ const float=new T.Group(),pole=new T.CylinderGeometry(.0048,.0048,.16,8)
+ const reed=new T.MeshLambertMaterial({color:0xc2a359}),rope=new T.MeshLambertMaterial({color:0x59432b})
+ for(let i=-4;i<=4;i++){
+  const stalk=new T.Mesh(pole,reed)
+  stalk.rotation.x=Math.PI/2;stalk.position.set(i*.0097,-.0048,.002*Math.cos(i*3))
+  float.add(stalk)
+ }
+ for(const z of [-.055,.055]){
+  const tie=new T.Mesh(pole,rope)
+  tie.scale.set(.55,.56,.55);tie.rotation.z=Math.PI/2;tie.position.set(0,-.001,z)
+  float.add(tie)
+ }
+ root.add(float)
  const shuttle=asset(24,.399,[0,0])
  const boats=[0,1].map(i=>asset(24,.399,[0,0]))
  const hull=asset(23,.407,[0,0],-Math.PI/2),cow=asset(68,.35,[917,694]),cart=asset(27,.32,[565,584]),truck=asset(27,.3,[552,567])
@@ -194,7 +208,9 @@ export function hamlet(district,geo,people){
   hero.root.visible=state.follow<0
   hero.root.position.copy(position(state.player));hero.root.rotation.y=state.yaw
   if(state.follow<0)beam(shadows,hero.root.position.clone().add(new T.Vector3(0,.0018,0)),.013,.009,1,0xffffff,0,-Math.PI/2)
-  hero.pose(state.moving?Math.sin(state.phase):0)
+  float.visible=hero.root.visible&&!state.ride&&geo.afloat(...state.player)
+  if(float.visible){float.position.copy(hero.root.position);float.rotation.y=state.yaw}
+  hero.pose(state.moving&&!float.visible?Math.sin(state.phase):0)
   pin.visible=false
   for(const o of people){
    const s=poses[o.i]

@@ -3,25 +3,27 @@ import {lanes} from './villages.js'
 // Signed distances are rasterised once. Junctions use min distance, never
 // stacked strips. Linear sampling and grain soften the verge at foot level.
 const clear=new Set(),key=(x,z)=>Math.floor(x)*2048+Math.floor(z)
-export const onTrail=(x,z)=>clear.has(key(x,z))
+export const onTrail=(x,z)=>{trails();return clear.has(key(x,z))}
+let cached
 function trails(){
- const w=3120,h=1812,data=new Uint8Array(w*h)
+ if(cached)return cached
+ const w=3456,h=3240,data=new Uint8Array(w*h)
  for(const [i,ps] of lanes.entries())for(let j=1;j<ps.length;j++){
-  const [x,z]=ps[j-1],[u,v]=ps[j],a=(x-416)*6,b=(z-405)*6,c=(u-x)*6,d=(v-z)*6
+  const [x,z]=ps[j-1],[u,v]=ps[j],a=x*3,b=z*3,c=(u-x)*3,d=(v-z)*3
   const r=i%2?.42:.595,n=Math.ceil(Math.max(Math.abs(c),Math.abs(d)))||1
   for(let k=0;k<=n;k++){
    const X=Math.floor(a+c*k/n),Y=Math.floor(b+d*k/n)
    for(let m=X-8;m<=X+8;m++)for(let l=Y-8;l<=Y+8;l++){
     const f=Math.max(0,Math.min(1,((m+.5-a)*c+(l+.5-b)*d)/(c*c+d*d||1)))
-    const dist=Math.hypot(m+.5-a-f*c,l+.5-b-f*d)/6
-    if(dist<1.12)clear.add(key(416+m/6,405+l/6))
+    const dist=Math.hypot(m+.5-a-f*c,l+.5-b-f*d)/3
+    if(dist<1.12)clear.add(key(m/3,l/3))
     data[l*w+m]=Math.max(data[l*w+m],128+127*(r-dist))
    }
   }
  }
  const tex=new T.DataTexture(data,w,h,T.RedFormat)
  tex.magFilter=tex.minFilter=T.LinearFilter;tex.needsUpdate=true
- return tex
+ return cached=tex
 }
 import * as T from 'three'
 
@@ -152,7 +154,7 @@ vec3 streetFinish(vec3 land,vec3 site,vec3 coarse){
   path=min(path,abs(p.y-700.881+.19*sin(p.x))-.225);
   path+=max(0.,length((p-vec2(919.,696.))*vec2(.69,1.))-8.61);
  }
- path=min(path,1.-2.*texture2D(countyTrails,(p-vec2(416.,405.))/vec2(520.,302.)).r);
+ path=min(path,1.-2.*texture2D(countyTrails,p/vec2(1152.,1080.)).r);
  if(path<1.){
   vec3 dust=texture2D(grain,p*.394).rgb-.5;
   float speck=texture2D(grain,p*1.98).g-.5;

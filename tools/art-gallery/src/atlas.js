@@ -1,3 +1,4 @@
+import {network} from './itineraries.js'
 import {terrain,extent} from './atlas-terrain.js'
 import {atlasStyle} from './atlas-style.js'
 import {dist,limit,gates} from './walk.js'
@@ -11,7 +12,7 @@ const categories=[
  ['城内与名胜',[0,1,2,3,4,9,10,14]],
  ['渡口与水运',[5,6,7,36,37,15]],
  ['集市与歇脚',[39,40,41,42,43,38,11,8]],
- ['乡里',[25,26,27,28,29,30,31,32,33,34,35,12,13]],
+ ['乡里',[25,26,27,28,29,30,31,32,33,34,35,12,13,44,45]],
  ['城门',gates.map((_,i)=>16+i)]
 ]
 const colors=['#94442c','#186978','#92611e','#3d6640','#635049']
@@ -47,6 +48,8 @@ function dot(c,x,y,r,color,border,w=1.5){
  if(border){c.strokeStyle=border;c.lineWidth=w;c.stroke()}
 }
 export function atlas(ui,geo,district,day,on,resume){
+ const graph=network(geo)
+ let itinerary=[],guidance=[],lastMarker
  const dialog=document.createElement('div')
  dialog.className='atlas';dialog.hidden=true
  dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');dialog.setAttribute('aria-label','长沙府全图')
@@ -76,7 +79,11 @@ export function atlas(ui,geo,district,day,on,resume){
   const t=m.name+' · '+(d<1.6?'已抵达':heading+' '+Math.round(d)+' 格')
   if(lastText!==t){guide.lastChild.textContent=t;lastText=t}
   guide.firstChild.style.transform='rotate('+(a+bearing)+'rad)'
-  return m.p
+  if(s().marker!==lastMarker){
+   lastMarker=s().marker
+   guidance=graph.route(p,m.id)
+  }
+  return {point:m.p,steps:guidance}
  }
  function listPlaces(){
   list.replaceChildren()
@@ -105,6 +112,13 @@ export function atlas(ui,geo,district,day,on,resume){
  }
  function fit(){setView([L+W/2,T+H/2],1)}
  function detail(p){setView(p,Math.max(4,Math.min(w,h)/82/Math.min(w/W,h/H)))}
+ function overview(ps){
+  const x=ps.map(p=>p[0]),z=ps.map(p=>p[1])
+  const l=Math.min(...x),r=Math.max(...x),t=Math.min(...z),b=Math.max(...z)
+  const k=Math.min(w/Math.max(82,r-l+18),h/Math.max(82,b-t+18))*.83
+  if(k<=Math.min(w/W,h/H))fit()
+  else setView([(l+r)/2,(t+b)/2],k/Math.min(w/W,h/H))
+ }
  function resize(){
   if(dialog.hidden)return
   w=canvas.clientWidth;h=canvas.clientHeight
@@ -119,16 +133,24 @@ export function atlas(ui,geo,district,day,on,resume){
  }
  function select(o,move=false){
   selected=o
+  itinerary=o?graph.route(s().player,o.id):[]
   const p=s().player,nearest=points.reduce((a,b)=>dist(p,a.p)<dist(p,b.p)?a:b)
   const {heading,d}=direction(p,o?.p||nearest.p)
   const title=o?o.name+' · '+(d<1.6?'已抵达':heading+' '+Math.round(d)+' 格'):'离我最近 · '+nearest.name+' '+Math.round(dist(p,nearest.p))+' 格'
   $('.atlas-foot strong').textContent=title
   $('.atlas-foot small').textContent=o?note(o,p,s()):'第 '+s().day+' 日　'+bell(s().t)+' · '+(s().follow>=0?'金色为跟随视角':'看图中，时辰暂停')
+  if(itinerary.length){
+   const transfers=itinerary.some(s=>s.boat)
+   $('.atlas-foot small').textContent=transfers?'朱线步行 · 蓝色虚线乘渡'+(s().stop?'（今日停航，可用竹筏）':' · 到埠按 E'):o.type===4?note(o,p,s()):'沿朱线行走 · 标记后小地图同步显示'
+  }
   btn('mark').hidden=!o;btn('clear').hidden=!s().marker
   btn('jump').hidden=!o||o.id<0;btn('jump').disabled=!!s().ride
   if(s().ride&&o)$('.atlas-foot small').textContent='乘船中，靠岸后可快速前往'
   for(const b of list.querySelectorAll('button'))b.classList.toggle('chosen',+b.dataset.site===o?.id)
-  if(move&&o){detail(o.p);index.classList.remove('open')}
+  if(move&&o){
+   overview([p,o.p,...itinerary.map(e=>e.a)])
+   index.classList.remove('open')
+  }
   schedule()
  }
  function draw(){
@@ -154,11 +176,15 @@ export function atlas(ui,geo,district,day,on,resume){
   }
   c.setLineDash([4/k,4/k])
   for(const ps of [[east,west],banks])path(c,ps,'#fbfff4',2/k)
+  for(const {a,b,boat} of itinerary){
+   c.setLineDash(boat?[5/k,4/k]:[])
+   path(c,[a,b],boat?'#005d87':'#be3926',Math.max(3.2/k,.34))
+  }
   c.restore()
   c.lineJoin='round';c.textBaseline='middle';c.textAlign='center'
   c.font='600 '+(small?11:14)+'px serif'
   const terrainLabels=[]
-  for(const [name,x,z] of [['湘 江',544,491],['岳 麓 山',449,648],['浏 阳 河',772,480],['橘 子 洲',536,555]]){
+  for(const [name,x,z] of [['捞 刀 河',666,284],['湘 江',544,491],['岳 麓 山',449,648],['浏 阳 河',772,480],['橘 子 洲',536,555]]){
    const [a,b]=xy([x,z])
    if(small&&w<470&&zoom<1.3)continue
    terrainLabels.push([a-25,b-7,a+25,b+7])
@@ -183,7 +209,7 @@ export function atlas(ui,geo,district,day,on,resume){
     break
    }
   }
-  const ordered=[0,4,9,14,25,39,12,26,3,6,7,10,2,27,36,37,5,11,15,13,28,29,30,31,32,33,34,35]
+  const ordered=[0,44,45,4,9,14,25,39,12,26,3,6,7,10,2,27,36,37,5,11,15,13,28,29,30,31,32,33,34,35]
   const order=id=>ordered.includes(id)?ordered.indexOf(id):100+id
   const visible=points.filter(a=>a.id!==o?.id).sort((a,b)=>order(a.id)-order(b.id))
   if(o)visible.unshift(o)
@@ -219,7 +245,10 @@ export function atlas(ui,geo,district,day,on,resume){
   dialog.hidden=true;index.classList.remove('open');pointers.clear();ui.querySelector('[data-cmd=map]').focus({preventScroll:true});resume()
  }
  function open(){
-  dialog.hidden=false;field.value='';listPlaces();resize();fit();select(target());btn('back').focus({preventScroll:true})
+  dialog.hidden=false;field.value='';listPlaces();resize()
+  const m=target()
+  if(!m)overview([s().player,[433,236],[919,696]])
+  select(m,!!m);btn('back').focus({preventScroll:true})
  }
  function pick(p){
   const hit=hits.find(({l,t,r,f})=>p[0]>=l&&p[0]<=r&&p[1]>=t&&p[1]<=f)

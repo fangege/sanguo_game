@@ -38,3 +38,13 @@ export const shipments=[
  {name:'高桥',route:[[734,624],[745,599],[727,567],[705,569],market],cargo:'青菜',n:4,begin:802,end:882},
  {name:'广济桥',route:[...roads[3],[608.34,590.02]],cargo:'茶叶',n:3,begin:794,end:844}
 ]
+// Render and sample the exact same planks, including both shore ramps.
+export function bridges(base){
+ return [trestle(base),...[[599,360,381],[599,241,257]].map(([x,start,end])=>{
+  const a=base(x,start)+.002,b=base(x,end)+.002,n=4*(end-start)
+  return Array.from({length:n+1},(_,i)=>{
+   const f=i/n,z=start+i/4
+   return [x,z,Math.max(base(x,z)+.002,a+(b-a)*f+.045*Math.sin(Math.PI*f))]
+  })
+ })]
+}

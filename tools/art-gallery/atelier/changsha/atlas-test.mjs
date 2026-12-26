@@ -3,9 +3,9 @@ import {points,direction} from '../../src/atlas.js'
 import {relief,extent} from '../../src/atlas-terrain.js'
 import {sites} from '../../src/life.js'
 export function inspectMap(d,land){
- assert.equal(points.length,44)
+ assert.equal(points.length,46)
  assert.equal(new Set(points.map(o=>o.id)).size,sites.length)
- const [x,z]=extent,{W,H,a}=relief(land)
+ const [x,z,w,h]=extent,{W,H,a}=relief(land)
  let landPixels=0,wetPixels=0
  for(const y of a){
   assert(Number.isFinite(y))
@@ -16,7 +16,7 @@ export function inspectMap(d,land){
  for(const o of points){
   assert.deepEqual([o.name,o.p],sites[o.id])
   const [u,v]=o.p
-  assert(u>=x&&v>=z&&u<=x+W/3&&v<=z+H/3)
+  assert(u>=x&&v>=z&&u<=x+w&&v<=z+h)
   d.s.marker={id:o.id,p:[u,v]}
   const file=d.save();d.restore();d.load(file)
   assert.equal(d.s.marker.id,o.id)
@@ -30,5 +30,5 @@ export function inspectMap(d,land){
  d.restore();d.load(save);assert.deepEqual(d.s.marker.p,[580,592])
  d.restore();d.s.marker={id:999,p:[1,2]};d.load(d.save());assert(!d.s.marker)
  d.restore()
- console.log('PASS 44 map locations, 8 headings, terrain',W,H,'save migration and custom markers')
+ console.log('PASS 46 map locations, 8 headings, terrain',W,H,'save migration and custom markers')
 }

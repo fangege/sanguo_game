@@ -1,5 +1,5 @@
 import {buildRooms} from './lodgings.js'
-import {trestle} from './county.js'
+import {bridges} from './county.js'
 import {villages} from './villages.js'
 // Place houses before decorating their courtyards. The door positions come
 // from the actual mesh bounds in walk.js. Preserve the original farm IDs.
@@ -13,7 +13,10 @@ export function farmsteads({trade,base,box,draw,grove}){
  trade(107,690.34,570.94,1.57,.41);trade(73,686.28,574.24,2.95,.43)
  for(let k=0;k<3;k++)trade(115,685.23+.82*k,574.84,0,.35)
 
- for(const [j,[x,z,y]] of trestle(base).entries()){
+ for(const [x,z,id,yaw] of [[594.7,277.6,38,.14],[597,277.1,39,-.07],[601.5,277,38,.06],[603.8,277.5,39,-.18],[601.8,234,77,-.21],[596.5,234,74,.12]])trade(id,x,z,yaw,.35)
+ trade(103,596,281,.36,.38);trade(97,602,281,.14,.4);trade(104,601,237,.25,.35)
+ grove([[594,281.6,1.28],[604,282,1.34],[595.4,237,1.38],[602.6,237.8,1.41]])
+ for(const deck of bridges(base))for(const [j,[x,z,y]] of deck.entries()){
   box(x,z,y-.005,1.32,.12,.246,j%3?0x885738:0x9e7048)
   for(const a of [-.61,.61]){
    box(x+a,z,y+.029,.055,.067,.256,0x603824)

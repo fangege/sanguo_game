@@ -1,5 +1,5 @@
 import {collide} from './lodgings.js'
-import {trestle} from './county.js'
+import {bridges} from './county.js'
 import {rimDistance} from './marches.js'
 import * as T from 'three'
 import {eras} from './linxiang.js'
@@ -86,7 +86,7 @@ export function geography(district){
   if(!map.has(k))map.set(k,[])
   map.get(k).push(o)
  }
- gridIndex(trestle(base),.57,(x,z,o)=>add(paths,x,z,o))
+ for(const deck of bridges(base))gridIndex(deck,.57,(x,z,o)=>add(paths,x,z,o))
  const way=[hill,...trip.piers,...trip.roads]
  for(let i=0;i<way.length;i++)gridIndex(way[i],i===0?.37:i<=3?.35:.36,(x,z,o)=>add(paths,x,z,o))
  function track(x,z){
@@ -128,9 +128,8 @@ export function geography(district){
   if(rimDistance(x,z)<=0||wall(x,z,closed)||blocked(x,z))return
   const road=track(x,z)
   if(road!=null)return road
-  if(x<446.5&&x>438.4&&z>617.95&&z<629.2)return
   const h=base(x,z)
-  return h>.001?h+.002:undefined
+  return h>.001?h+.002:.009
  }
  function move(p,dx,dz,closed){
   const n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.042))
@@ -138,7 +137,7 @@ export function geography(district){
    for(const [a,b] of [[dx/n,dz/n],[dx/n,0],[0,dz/n]]){
     if(!a&&!b)continue
     const x=p[0]+a,z=p[1]+b,y=floor(x,z,closed)
-    if(y!=null&&Math.abs(y-p[2])<.0085){p=[x,z,y];break}
+    if(y!=null){p=[x,z,y];break}
    }
   }
   return p
@@ -201,6 +200,6 @@ export function geography(district){
   return nodes
  }
  const west=legs[2],fork=west.findIndex(p=>p[0]===461)
- return {connect(g){courtyards=g},base,trip,hill,route,move,track,floor,houses,blocked,
+ return {afloat:(x,z)=>track(x,z)==null&&base(x,z)<=.001,connect(g){courtyards=g},base,trip,hill,route,move,track,floor,houses,blocked,
   west:west.slice(0,fork+1),clear(){trees.clear();weights.clear()}}
 }

@@ -1,3 +1,4 @@
+import {north,links} from "./links.js"
 import {shipments} from './county.js'
 import {roads} from './county.js'
 // The survey grid is shared with the walk mesh. A locality describes a vicinity,
@@ -36,10 +37,10 @@ for(const [i,[name,x,z,county,kind,job,act,note,shed,produce,plot]] of additions
   work:[[job,act,4.7*flip,1.14,note],['菜农','整理菜畦',-4.1*flip,1.19,'在田边帮忙收成，可带到东郊集出售。'],['货郎','清点货担',2.4*flip,.74,'一早出门，趁午饭前把货点清。'],['农户','收拾农具',-1.82*flip,-.82,'日落前收好农具，明日再来。']]})
 }
 export const goose={name:'黎圫水乡',x:919,z:696,w:13,h:9,county:'善化县 · 一都',kind:'鹅湖',note:'旧时黎氏沿水而居，蓄水灌田、兼养鱼苗。向东南走，水塘边可以看鹅。',sign:[1.83,-3.45]}
-export const named=[...villages,goose]
+export const named=[...villages,goose,...north]
 export const absolute=(v,[x,z])=>[v.x+x,v.z+z]
 export const hamletSites=villages.map(v=>[v.name,absolute(v,v.arrival)])
-export const lanes=villages.flatMap(v=>[v.lane,v.spur].map(ps=>ps.map(p=>absolute(v,p)))).concat(roads,[[[675,571.65],[683,572],[691,571.84]],...[677,683,689].map(x=>[[x,570.29],[x,572.11]])])
+export const lanes=villages.flatMap(v=>[v.lane,v.spur].map(ps=>ps.map(p=>absolute(v,p)))).concat(roads,links,[[[675,571.65],[683,572],[691,571.84]],...[677,683,689].map(x=>[[x,570.29],[x,572.11]])])
 export function vicinity([x,z]){
  return named.find(v=>Math.abs(x-v.x)<v.w+2&&Math.abs(z-v.z)<v.h+1.5)
 }

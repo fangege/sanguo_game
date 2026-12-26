@@ -29,26 +29,30 @@ export const visits=[
 // Bucket terrain triangles by position. The city shares the actual GLB surface.
 export function sampler(terrain){
  const p=terrain.attributes.position,ix=terrain.index.array,bins=new Map()
+ const key=(x,z)=>x*1024+z
  for(let i=0;i<ix.length;i+=3){
-  const tri=[ix[i],ix[i+1],ix[i+2]].map(n=>new T.Vector3().fromBufferAttribute(p,n))
-  const xs=tri.map(v=>v.x),zs=tri.map(v=>v.z)
-  if(xs[0]<-16||xs[0]>31||zs[0]<-13||zs[0]>16){
-   const u=xs[0]/.08182+576,v=zs[0]/.08312+540
-   if(!lots.some(([x,z,a,b])=>Math.abs(u-x)<a+7&&Math.abs(v-z)<b+7))continue
-  }
-  for(let x=Math.floor(Math.min(...xs));x<=Math.max(...xs);x++)
-   for(let z=Math.floor(Math.min(...zs));z<=Math.max(...zs);z++){
-    const k=x*256+z
+  const a=ix[i],b=ix[i+1],c=ix[i+2]
+  const x=p.getX(a)*3,y=p.getX(b)*3,u=p.getX(c)*3,z=p.getZ(a)*3,w=p.getZ(b)*3,v=p.getZ(c)*3
+  for(let m=Math.floor(Math.min(x,y,u));m<=Math.max(x,y,u);m++)
+   for(let n=Math.floor(Math.min(z,w,v));n<=Math.max(z,w,v);n++){
+    const k=key(m,n)
     if(!bins.has(k))bins.set(k,[])
-    bins.get(k).push(tri)
+    bins.get(k).push(i)
    }
  }
- const ray=new T.Ray(new T.Vector3(),new T.Vector3(0,-1,0)),hit=new T.Vector3()
- return v=>{
-  ray.origin.set(v.x,8,v.z)
-  for(const t of bins.get(Math.floor(v.x)*256+Math.floor(v.z))||[])
-   if(ray.intersectTriangle(...t,false,hit))return hit.y
-  throw Error('地表缺失 '+[v.x,v.z])
+ // Cameras can extend past the rim. Sample the nearest surveyed edge.
+ return point=>{
+  const x=T.MathUtils.clamp(point.x,-575.8*.08182,575.8*.08182)
+  const z=T.MathUtils.clamp(point.z,-539.8*.08312,539.8*.08312)
+  for(const i of bins.get(key(Math.floor(x*3),Math.floor(z*3)))||[]){
+   const a=ix[i],b=ix[i+1],c=ix[i+2],u=p.getX(a),v=p.getZ(a)
+   const dx=p.getX(b)-u,dz=p.getZ(b)-v,ex=p.getX(c)-u,ez=p.getZ(c)-v
+   const det=dx*ez-ex*dz
+   if(!det)continue
+   const m=((x-u)*ez-(z-v)*ex)/det,n=((z-v)*dx-(x-u)*dz)/det
+   if(m>=-1e-7&&n>=-1e-7&&m+n<=1.0000001)return p.getY(a)*(1-m-n)+p.getY(b)*m+p.getY(c)*n
+  }
+  throw Error('地表缺失 '+[x,z])
  }
 }
 export function clearSite(x,z){

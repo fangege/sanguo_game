@@ -2,14 +2,14 @@ import * as T from 'three'
 import {world} from './changsha.js'
 // One continuous outline is shared by the rendered slopes and walkability.
 // Do not alter the surveyed height field or the actual river course.
-export const limits=[416,936,406,707]
+export const limits=[0,1152,0,1080]
 export function rimDistance(x,z){
  const w=t=>1.35+.59*Math.sin(.136*t)+.33*Math.sin(.37*t)
- return Math.min(x-416-w(z),936-x-w(-z),z-406-w(x),707-z-w(-x))
+ return Math.min(x-w(z),1152-x-w(-z),z-w(x),1080-z-w(-x))
 }
 export function mountains(base){
  const p=[],indices=[],colors=[],rock=new T.Color(),up=new T.Color()
- const sides=[[416,406,936,406,0,1],[936,406,936,707,-1,0],[936,707,416,707,0,-1],[416,707,416,406,1,0]]
+ const sides=[[0,0,1152,0,0,1],[1152,0,1152,1080,-1,0],[1152,1080,0,1080,0,-1],[0,1080,0,0,1,0]]
  for(const [x,z,u,v,n,m] of sides){
   const nSteps=Math.ceil(Math.hypot(u-x,v-z)/1.35)
   for(let i=0;i<=nSteps;i++){

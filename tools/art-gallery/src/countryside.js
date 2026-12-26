@@ -3,7 +3,7 @@ import {farmsteads} from './farmsteads.js'
 // Coordinates in survey cells. The five scenes are interpretive vignettes.
 // Keep undated graves, distant royal tombs and their sculpture in the library.
 export const reserve=new Set([48,49,50,51,53,54])
-export const lots=[[683,570,11,7],[640,582,9,6],[502,535,7.6,6],[589,416,7,5],[752,503,11,6],[919,696,13,9],...villages.map(v=>[v.x,v.z,v.w,v.h])]
+export const lots=[[599,280,6,4],[599,236,4,3],[683,570,11,7],[640,582,9,6],[502,535,7.6,6],[589,416,7,5],[752,503,11,6],[919,696,13,9],...villages.map(v=>[v.x,v.z,v.w,v.h])]
 export const countryVisits=[
  ['城东菜园',640,582,.323,.59,.831,.044],
  ['溁湾市',504,535,.804,.656,.847,.073],

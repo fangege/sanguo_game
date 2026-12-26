@@ -16,7 +16,7 @@ export function compass(ui,geo,district){
   center=[x,z]
   const tile=paper.createImageData(80,80)
   for(let i=0;i<6400;i++){
-   const h=geo.base(Math.min(936,x+(i%80-40)*.61),Math.min(707,z+(Math.floor(i/80)-40)*.61))
+   const h=geo.base(Math.min(1152,x+(i%80-40)*.61),Math.min(1080,z+(Math.floor(i/80)-40)*.61))
    tile.data.set(h<0?[42,118,134,255]:h>1?[72,94,67,255]:[61,83,70,255],i*4)
   }
   const background=document.createElement('canvas')
@@ -54,9 +54,18 @@ export function compass(ui,geo,district){
    c.strokeText(n,a,b);c.fillText(n,a,b);tags.push(p)
   }
   if(marker){
+   const {point,steps}=marker
+   c.save();c.lineWidth=4;c.lineCap='round'
+   for(const {a,b,boat} of steps){
+    if(Math.min(a[0],b[0])>x+20||Math.max(a[0],b[0])<x-20||Math.min(a[1],b[1])>z+20||Math.max(a[1],b[1])<z-20)continue
+    c.strokeStyle=boat?'#9ae8ff':'#fe7149';c.setLineDash(boat?[6,5]:[])
+    c.beginPath();c.moveTo(120+k*(a[0]-x),120+k*(a[1]-z));c.lineTo(120+k*(b[0]-x),120+k*(b[1]-z));c.stroke()
+   }
+   c.restore()
+   marker=point
    const f=Math.min(k,102/Math.max(.01,dist(marker,focus)))
    const a=120+f*(marker[0]-x),b=120+f*(marker[1]-z)
-   c.strokeStyle='#ffdc87';c.lineWidth=3;c.setLineDash([6,5]);c.beginPath();c.moveTo(120,120);c.lineTo(a,b);c.stroke();c.setLineDash([])
+   if(!steps.length){c.strokeStyle='#ffdc87';c.lineWidth=3;c.setLineDash([6,5]);c.beginPath();c.moveTo(120,120);c.lineTo(a,b);c.stroke();c.setLineDash([])}
    c.save();c.translate(a,b);c.rotate(Math.PI/4);c.fillStyle='#be3926';c.fillRect(-7,-7,14,14);c.strokeRect(-7,-7,14,14);c.restore()
    c.fillStyle='#fae1ac';c.strokeStyle='#243628'
   }
