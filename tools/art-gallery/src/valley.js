@@ -77,6 +77,20 @@ const textures={
      if(all(greaterThan(grid,vec2(0.)))&&all(lessThan(grid,vec2(1.)))){
       vec4 paved=texture2D(town,grid);
       float fine=texture2D(grain,vSite.xz*3.).y;
+      vec2 pave=grid*224.+vec2(400.,432.);
+      float mid=565.7-.088*abs(pave.y-578.);
+      float offset=abs(pave.x-mid);
+      if((offset<2.1&&pave.y>570.&&pave.y<592.)||(pave.x>552.6&&pave.x<557.1&&abs(pave.y-570.4)<5.9)){
+       vec2 tile=pave*vec2(2.3,4.4);
+       tile.x+=mod(floor(tile.y),2.)*.48;
+       vec2 joint=abs(fract(tile)-.5);
+       float edge=smoothstep(.454,.50,max(joint.x,joint.y));
+       float stain=texture2D(grain,floor(tile)*.092).g;
+       vec3 paving=vec3(.54,.49,.418)*(.75+.35*stain-.21*edge);
+       float blend=pave.x<558.?1.:1.-smoothstep(.75,2.1,offset);
+       paved.rgb=mix(paved.rgb,paving,blend);
+       paved.a=max(paved.a,blend);
+      }
       diffuseColor.rgb=mix(diffuseColor.rgb,paved.rgb*(.78+.22*fine+.12*n.y),paved.a*(1.-iso*.68));
      }
    }
@@ -211,7 +225,7 @@ export function valleyViewer(el,cam,id){
  const canvas=renderer.domElement
  el.append(canvas)
  const ctl=new OrbitControls(camera,canvas)
- Object.assign(ctl,{enablePan:cs,screenSpacePanning:!cs,minDistance:cs?.84:11,maxDistance:cs?280:94,maxPolarAngle:1.425,minPolarAngle:.025,autoRotateSpeed:.54})
+ Object.assign(ctl,{enablePan:cs,screenSpacePanning:!cs,minDistance:cs?.21:11,maxDistance:cs?280:94,maxPolarAngle:1.425,minPolarAngle:.025,autoRotateSpeed:.54})
  const uniforms={town:{value:null},streets:{value:0},iso:{value:0},changsha:{value:cs?1:0},time:{value:0},storm:{value:0},grain:{value:noiseTile()},haze:{value:new T.Color()}}
  const light=new T.DirectionalLight(),hemi=new T.HemisphereLight(),rain=rainCurtain()
  light.position.set(-24,30,19);if(cs)light.position.set(-43,52,27);light.castShadow=true
@@ -301,7 +315,7 @@ export function valleyViewer(el,cam,id){
    poses[stage]=[v.x+dx,v.y+dy,v.z+dz,...v.toArray()]
   }
   if(cs){
-   const tight=stage>=6||stage===1||stage===0,span=tight?(stage===0?7:2.55):48
+   const tight=stage>=6||stage===1||stage===0,span=tight?(stage===0?7:stage===13?.78:stage===6?1.35:2.55):48
    const focus=new T.Vector3().fromArray(poses[stage],3)
    if(!tight)focus.set(0,0,0)
    light.target.position.copy(focus);light.target.updateMatrixWorld()

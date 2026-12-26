@@ -50,7 +50,10 @@ view.select(0)
 assert.equal(eras.length,1)
 const city=view.district.group,stats=city.userData.stats
 assert(city.visible)
-assert(stats.Market>=12&&stats.Hall>=12&&stats.Roof>180)
+for(const id of cityAssets.slice(3))assert(stats[id]>0,id)
+assert.equal(stats['CS-012'],3)
+assert(stats['CS-001']>180&&stats.Hall>=12)
+assert.equal(visits.length,8)
 for(const obj of city.children)assert(obj.instanceMatrix.array.every(Number.isFinite))
 for(const [name,x,z] of visits){assert(view.base(x,z)>0);console.log(name,Math.round(view.base(x,z)/.019+27))}
 console.log(stats)

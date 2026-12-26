@@ -13,15 +13,15 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict')
  if(gallery){await click('暂停动态');assert.equal(await p.locator('#model-id').textContent(),'SCENE-002')}
  else{await p.waitForSelector('body.ready #play');await p.locator('#play').evaluate(b=>b.click());await p.keyboard.press('h')}
  const sel=p.locator('select[aria-label="访古地点"]').first()
- assert.equal(await sel.locator('option').count(),7)
+ assert.equal(await sel.locator('option').count(),9)
  await snap(0)
- for(let i of process.env.SHOTS?.split(',').map(Number)||(mobile?[6]:[6,7,8,9,10,11])){
+ for(let i of process.env.SHOTS?.split(',').map(Number)||(mobile?[6]:[6,7,8,9,10,11,12,13])){
   await sel.evaluate((e,i)=>{e.value=String(i);e.dispatchEvent(new Event('change',{bubbles:true}))},i)
   await snap(i)
  }
  if(process.env.SHOTS){assert.deepEqual(errors,[]);return}
  if(!gallery)await p.keyboard.press('h')
- if(mobile){await p.setViewportSize({width:860,height:390});await snap('wide')}
+ if(mobile){await p.setViewportSize({width:860,height:390});if(gallery)await click('全屏');await snap('wide')}
  await click('明清九门');await snap('nine')
  if(!mobile)assert.equal(await p.locator('.wall-label:visible').count(),9)
  await click('纯山水');await snap('nature')

@@ -121,9 +121,9 @@ export function buildWalls(model,tufts,parts){
  })
  function annotate(el,camera,period,stage){
   const anchors=period===1&&stage===0?layer.anchors:period!==0?[]:
-    (stage===0?[sites[1],sites[0],sites[5],sites[6],sites[7]]:
-     stage===2?[sites[9],sites[2],sites[3],sites[4],sites[5],sites[0],sites[10]]:
-     stage===3?[sites[9],sites[2],sites[3]]:[])
+    (stage===0?[sites[1],sites[0],sites[5],sites[8],sites[9],sites[6]]:
+     stage===2?[sites[11],sites[2],sites[3],sites[4],sites[5],sites[0],sites[12]]:
+     stage===3?[sites[11],sites[2],sites[3]]:[])
   while(labels.length<anchors.length){
    const tag=document.createElement('span')
    tag.className='wall-label'

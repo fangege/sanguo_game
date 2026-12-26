@@ -1,16 +1,20 @@
 import * as T from 'three'
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
 // Grid of the original survey. Each cell represents about 27 m. North is -Z.
-export const cityAssets=['CITY-001','CITY-002','CITY-003','SCENE-001','ENV-032','ENV-012']
+const cs=i=>'CS-'+String(i).padStart(3,'0')
+export const cityAssets=['CITY-001','CITY-002','CITY-003',...Array.from({length:12},(_,i)=>cs(i+1))]
 export const world=([x,z])=>new T.Vector3((x-576)*.08182,0,(z-540)*.08312)
 const PI=Math.PI
 export const visits=[
- ['太平街',565.6,581,-.31,1.05,1.34,.08],
+ ['太平街',565.45,580.6,-.23,.56,.78,.062],
  ['巡抚署',582,531,-.53,.95,1.11,.12],
  ['岳麓书院',453,625,1.65,1.18,.74,.12],
  ['麓山寺',433,623,1.26,.98,-.56,.105],
  ['开福寺',586,448,-.72,1.08,1.65,.13],
- ['天心阁',600.9,615.5,1.37,.97,1.48,.29]
+ ['天心阁',600.9,615.5,1.37,.97,1.48,.29],
+ ['湘江码头',553.6,570.6,-1.03,.62,.48,.06],
+ ['茶楼街口',566.9,578.92,-.136,.122,.355,.072]
 ]
 // Bucket terrain triangles by position. The city shares the actual GLB surface.
 export function sampler(terrain){
@@ -64,16 +68,17 @@ export function city(model,parts,height,ring,gates){
  const base=(x,z)=>height(world([x,z]))
  const batches=new Map(),templates=new Map()
  const source=(id,g,vertex=true)=>{templates.set(id,{g,vertex});batches.set(id,[])}
- const slice=(part,start,count)=>{
-  const g=part.geometry.clone()
-  g.setIndex(new T.BufferAttribute(g.index.array.slice(3*start,3*(start+count)),1))
-  g.translate(5.9,-.352,1.34).rotateY(-.16)
-  return g
+ // The very same GLBs as the gallery cards, combined for one draw call per type.
+ for(let i=1;i<=12;i++){
+  const meshes=parts[i+2].children.map(n=>n.geometry)
+  const g=mergeGeometries(meshes)
+  if(!g)throw Error('无法组合 '+cs(i))
+  g.computeBoundingBox()
+  const size=g.boundingBox.getSize(new T.Vector3()),center=g.boundingBox.getCenter(new T.Vector3())
+  g.translate(-center.x,-g.boundingBox.min.y,-center.z)
+  g.scale(1/size.x,1/size.y,1/size.z)
+  source(cs(i),g)
  }
- // Isolate the first original courtyard house in SCENE-001 (atelier/valley/land.py).
- for(const [name,start,count] of [['Roof',0,376],['Wood',2278,152],['Lime',0,32]])
-  source(name,slice(parts[3].getObjectByName(name),start,count))
- for(const [j,key] of [[4,'Market'],[5,'Homes']])parts[j].traverse(n=>{if(n.isMesh)source(key,n.geometry.clone())})
  const pavilion=parts[0].children[2].geometry.clone().translate(0,-4,0)
  // Remove the military pennants for civil buildings.
  // The last 408 triangles are the paired flags in CITY-001.
@@ -140,9 +145,9 @@ export function city(model,parts,height,ring,gates){
  }
  function home(x,z,w,d,h,angle=0,y=base(x,z),special=false){
   shade(x,z,w,d,angle)
-  const col=special?0xffffeb:[0xe2e1cd,0xfffcf8,0xe6eaf2,0xf5dfc2][Math.floor(rand()*4)]
-  box(x,z,y-.016,w*.775,.44,d*.735,0x847358,angle)
-  for(const name of ['Wood','Roof','Lime'])draw(name,x,z,y,w/2.2,h/1.41,d/1.6,angle,name==='Roof'?(special?0xd4e7ed:[0xc1b8ae,0xcacdd4,0xaab3bf,0xe7d2c4,0xf8f2f1][Math.floor(rand()*5)]):col)
+  const col=special?0xfff8ec:[0xe2dacc,0xfffcf8,0xc8d3df,0xe9c9b5,0xf2eed9][Math.floor(rand()*5)]
+  box(x,z,y-.016,w*.81,.43,d*.74,0x897864,angle)
+  draw(cs(1),x,z,y,w,h,d,angle,col)
  }
  function hall(x,z,w,y,r=0,h=w*.55){
   shade(x,z,w,w*.6,r)
@@ -172,7 +177,8 @@ export function city(model,parts,height,ring,gates){
    previous=entry=y
    box(cx,cz,y-depth/2,w,depth/.082,d/3+.03,i%2?0xb7a480:0xc2b393,angle)
    const [hx,hz]=at(0,v-d*.068)
-   if(i<2)hall(hx,hz,w*(i===0?.61:.52),y,angle,w*(temple?.34:.27))
+   if(i===0&&name.endsWith('署'))draw(cs(12),hx,hz,y+.004,w*.65,w*.335,Math.min(w*.49,d*.34),angle)
+   else if(i<2)hall(hx,hz,w*(i===0?.61:.52),y,angle,w*(temple?.34:.27))
    else home(hx,hz,w*.50,w*.24,w*.225,angle,y+.018,true)
    for(const side of [-1,1]){
     const [sx,sz]=at(side*w*.477,v)
@@ -218,22 +224,56 @@ export function city(model,parts,height,ring,gates){
  box(tx,tz,ty-.10,6.3,2.65,4.3,0x897864,.585)
  hall(tx,tz,5.9,ty,.585,2.95);hall(tx,tz,4.36,ty+.187,.585,2.2)
  for(const i of [-1,1])hall(tx+.83*i,tz-1.28*i,2.65,ty,2.15,1.33)
- const market=(x,z,yaw,w=2.3)=>{
-  draw('Market',x,z,base(x,z)+.006,w/6.66,w/6.66,w/6.66,yaw,0xffe6c6)
-  shade(x,z,w,w*.55,yaw)
+ // Taiping Street. The offset of each frontage follows the bend of the stone street.
+ const shop=(id,x,z,angle,w,d,h)=>{
+  const y=base(x,z)
+  box(x,z,y-.014,w*.86,.395,d*.785,0x827668,angle)
+  shade(x,z,w,d,angle)
+  draw(cs(id),x,z,y+.001,w,h,d,angle)
  }
- // Shop fronts and side alleys of Taiping Street. Leave gaps along the crossing streets.
+ const stall=(id,x,z,yaw,w)=>{
+  draw(cs(id),x,z,base(x,z)+.002,w,w*.72,w*.79,yaw)
+  shade(x,z,w,w*.62,yaw)
+ }
  reserves.push([566,581,7.6,11.4])
- for(const side of [-1,1])for(const z of [571.57,575,579,583,586.45,590]){
-  const mid=z<579?565+(z-570)*.083:565.7-(z-579)*.08
-  const x=mid+side*2.7
-  home(x,z,2.48,1.94,1.5+rand()*.41,-side*PI/2)
-  market(mid+side*1.25,z,-side*PI/2,1.51)
-  for(const a of [-.88,.88])draw('Lamp',mid+side*1.73,z+a,base(x,z)+.077,.108,.16,.108,0,0xdf3821)
-  if(side>0)home(571,z+.09,2.36,2,1.23,PI/2)
+ const axis=z=>z<578?565+(z-570)*.083:565.7-Math.min(7,z-578)*.095
+ const shops=[[4,6,3,5,4,9],[3,4,5,6,3,5]]
+ for(const side of [-1,1])for(const [i,z] of [571.57,575,579,583,586.45,590].entries()){
+  const mid=axis(z),angle=-side*PI/2+(z<578?.08:-.088)
+  const id=shops[side<0?0:1][i],w=[2.6,3.03,3.31,3.37,2.77,2.75][i],tall=id===5||id===6
+  shop(id,mid+side*(2.88+(i%2)*.1),z,angle,w,2.76,tall?2.54:1.75)
+  const vz=z+side*.69
+  stall((i+(side>0?1:0))%3===0?8:7,axis(vz)+side*1.14,vz,angle,1.04)
+  if(side>0)home(571,z+.09,2.46,2,1.38,PI/2)
+  else if(i>1)home(559.82,z,2.34,1.64,1.27,-PI/2)
  }
- for(const x of [560,562.6,567.7,570.4])market(x,593.9,0,2.16)
+ for(const [i,x] of [560,562.6,567.7,570.4].entries())stall(i%2?7:8,x,594,PI,1.88)
  reserves.push([566,594,7,1.45])
+ // Quays step down to the zero-height water surface by Yibu Gate.
+ road([[557.2,570.4],[553.1,570.4]],1.48,'stone')
+ road([[554.25,564.2],[554.15,576.8]],.84,'stone')
+ for(const [i,z] of [566.9,574.03].entries()){
+  const x=554.61,y=base(x,z)+.007
+  box(x,z,y-.055,3.41,1.34,2.63,0x847869,-PI/2)
+  // Courses of masonry facing the river, with a central flight to each store.
+  for(let j=0;j<4;j++)for(const r of [-1,1])for(let q=0;q<2;q++)
+   box(x-1.348,z+r*(.9+q*.541),y-.012-j*.022,.095,.254,.529,[0x94897a,0x978978,0xa59884][(j+q)%3])
+  for(let j=0;j<7;j++)box(x-1.421-.153*j,z,y-.059-j*.012,.16,1.43,1.34,0xb1a48f)
+  draw(cs(9),x,z,y,3.71,1.77,2.6,-PI/2)
+  shade(x,z,3.72,2.6,-PI/2)
+  draw(cs(11),549.24-i*.54,z,-.022,4.22,.95,1.31,PI*.5+i*.12)
+ }
+ draw(cs(10),551.76,570.4,-.01,4.39,1.07,3.37,-PI/2)
+ draw(cs(11),547.52,570.1,-.018,3.98,.93,1.23,.94)
+ for(const edge of [-1,1]){
+  for(let k=0;k<8;k++){
+   const z=570.4+edge*(2.44+.56*k)
+   box(552.15,z,-.006,1.15,1.11,.57,0x857a66)
+   box(552.15,z,.042,1.22,.11,.548,0xb5aa94)
+   if(k%2===1)box(551.72,z,.075,.14,1.01,.14,0x97846b)
+  }
+  draw(cs(7),552.29,570.4+edge*5.04,.047,.98,.71,.74,-PI/2)
+ }
  function inside(x,z){
   let ok=false
   for(let i=0;i<ring.length;i++){
@@ -256,7 +296,7 @@ export function city(model,parts,height,ring,gates){
  for(let i=0;i<5400;i++){
   const x=557+rand()*49,z=511+rand()*111
   if(i<260&&fits(x,z,3.8,3.66)){
-   draw('Homes',x,z,base(x,z),1,1.07,1,0,0xb6b8bf);shade(x,z,3.5,3.3);placed.push([x,z,3.8,3.66])
+   draw(cs(2),x,z,base(x,z),3.48,1.87,3.53,0);shade(x,z,3.5,3.3);placed.push([x,z,3.8,3.66])
   }else{
    const angle=rand()>.5?0:PI/2,w=1.81+rand()*1.34,d=1.36+rand()*.71,u=angle?d:w,v=angle?w:d
    if(fits(x,z,u,v)){home(x,z,w,d,1+rand()*.59,angle+(rand()-.5)*.085);placed.push([x,z,u,v])}
@@ -266,9 +306,42 @@ export function city(model,parts,height,ring,gates){
   const x=557+rand()*49,z=511+rand()*111
   if(fits(x,z,.83,.83)){tree(x,z,.68+rand()*.9);placed.push([x,z,.82,.82])}
  }
+ // Small silhouettes give the market scale. Sleeve and hem colors vary by household.
+ const lathe=(key,profile)=>source(key,new T.LatheGeometry(profile.map(p=>new T.Vector2(...p)),10),false)
+ lathe('Coat',[[.04,0],[.1,.08],[.09,.27],[.12,.36],[.05,.41]])
+ lathe('Gown',[[.143,0],[.093,.28],[.087,.37]])
+ lathe('Sleeves',[[.048,0],[.068,.022],[.044,.238]])
+ lathe('Straw',[[.002,0],[.168,.007],[.159,.027],[.032,.128],[0,.128]])
+ function walker(x,z,r,s,cap){
+  const y=base(x,z)+.001,cloth=[0x963c2b,0x535e5f,0x3c5961,0xbb8351,0x817462,0x7b6359,0x43576c,0x897f69][Math.floor(rand()*8)]
+  const at=(u,v)=>[x+s*(u*Math.cos(r)+v*Math.sin(r)),z+s*(v*Math.cos(r)-u*Math.sin(r))]
+  const item=(k,u,v,h,w,d,col)=>draw(k,...at(u,v),y+h*s*.082,w*s,d*s,w*s,r,col)
+  for(const a of [-1,1]){
+   item('Lamp',.057*a,.057*a,.045,.054,.054,0x302a25)
+   item('Sleeves',.119*a,.035,.43,1,1,cloth)
+   item('Lamp',.118*a,.058,.427,.036,.053,0xcc986c)
+  }
+  item('Gown',0,0,.063,1,1,cloth)
+  item('Coat',0,0,.28,1,1,cloth)
+  item('Lamp',0,0,.427,.105,.034,0x493328)
+  item('Lamp',0,0,.74,.092,.116,0xc7956c)
+  item('Lamp',0,-.021,.786,.103,.08,0x342b28)
+  item('Lamp',0,.088,.735,.019,.023,0xc7956c)
+  for(const a of [-1,1])item('Lamp',.036*a,.085,.758,.008,.009,0x302a25)
+  if(cap)item('Straw',0,0,.812,1.26,1,0xc79551)
+  else item('Lamp',0,-.021,.875,.047,.045,0x2d241d)
+  shade(x,z,s*.32,s*.22,r)
+ }
+ for(let i=0;i<32;i++){
+  const z=570.65+i*.65+(rand()-.5)*.51,side=rand()<.52?-1:1
+  walker(axis(z)+side*(.08+rand()*.47),z,(i%3?i%2*PI:side*PI/2)+(rand()-.5)*.91,.54+.15*rand(),rand()<.36)
+ }
+ for(let i=0;i<9;i++)walker(560+i*1.47,592.71+rand()*.47,i%2?1.67:4.71,.59,i%3===1)
+ for(const x of [553.95,554.36,554.83,555.31,555.77])walker(x,570.53+(rand()-.5)*.96,PI*.48,.6,rand()<.5)
  const surface=new T.CanvasTexture(canvas);surface.flipY=false;surface.colorSpace=T.SRGBColorSpace;surface.anisotropy=4
  const stats={}
  for(const [key,instances] of batches){
+  if(!instances.length)continue
   const {g,vertex}=templates.get(key)
   const mat=new T.MeshLambertMaterial({vertexColors:vertex,side:T.DoubleSide})
   const obj=new T.InstancedMesh(g,mat,instances.length)

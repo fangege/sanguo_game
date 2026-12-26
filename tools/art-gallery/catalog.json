@@ -11237,9 +11237,9 @@
     "id": "SCENE-002",
     "name": "长沙府 · 明清街市",
     "folder": "山水场景",
-    "version": 3,
-    "desc": "以清代长沙府城为主。打开「访古 · 选地点」查看太平街、巡抚署、岳麓书院、麓山寺、开福寺、天心阁。切换明清九门可单看城防。",
-    "check": "按地方志和古城图概括街路与官署方位，房屋与地标为现有模型组合示意。右键平移，滚轮缩放。",
+    "version": 4,
+    "desc": "长沙模型库的 12 件馆藏已装入府城。点「访古 · 选地点」查看太平街、茶楼街口、湘江码头及各处名胜。搜索 CS- 可逐件查看。",
+    "check": "参考太平街传统建筑和《清明上河图》市井细节，沿用清代城景。店号、人物、码头与楼院为艺术推定。",
     "themes": [
       "classic"
     ],
@@ -11257,5 +11257,389 @@
       "#479445": "林冠"
     },
     "credit": "produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium (CC BY 4.0). Water extent: EC JRC/Google Global Surface Water 1984–2024, v1.5, modified."
+  },
+  {
+    "id": "CS-001",
+    "name": "青瓦三间宅",
+    "folder": "长沙模型库",
+    "version": 1,
+    "desc": "三开间、穿枋木柱和灰瓦双坡顶。长沙府 · 明清街市配套馆藏。",
+    "check": "旋转观察屋面、侧面及背面，切换到 SCENE-002 查看场景效果。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 明清街市 / SCENE-002",
+        "source": "CS-001.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.47,
+      0.36,
+      1
+    ],
+    "paletteLabels": {
+      "#80482c": "木构",
+      "#605d59": "瓦面",
+      "#ded1b5": "墙灰",
+      "#938977": "石基",
+      "#b34228": "织物",
+      "#e1b45f": "彩饰"
+    }
+  },
+  {
+    "id": "CS-002",
+    "name": "封火墙院宅",
+    "folder": "长沙模型库",
+    "version": 1,
+    "desc": "前门内院与阶梯式封火墙。长沙府 · 明清街市配套馆藏。",
+    "check": "旋转观察屋面、侧面及背面，切换到 SCENE-002 查看场景效果。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 明清街市 / SCENE-002",
+        "source": "CS-002.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.47,
+      0.36,
+      1
+    ],
+    "paletteLabels": {
+      "#80482c": "木构",
+      "#605d59": "瓦面",
+      "#ded1b5": "墙灰",
+      "#938977": "石基",
+      "#b34228": "织物",
+      "#e1b45f": "彩饰"
+    }
+  },
+  {
+    "id": "CS-003",
+    "name": "麻石街米行",
+    "folder": "长沙模型库",
+    "version": 1,
+    "desc": "谷袋、陶缸与粮柜。长沙府 · 明清街市配套馆藏。",
+    "check": "旋转观察屋面、侧面及背面，切换到 SCENE-002 查看场景效果。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 明清街市 / SCENE-002",
+        "source": "CS-003.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.47,
+      0.36,
+      1
+    ],
+    "paletteLabels": {
+      "#80482c": "木构",
+      "#605d59": "瓦面",
+      "#ded1b5": "墙灰",
+      "#938977": "石基",
+      "#b34228": "织物",
+      "#e1b45f": "彩饰"
+    }
+  },
+  {
+    "id": "CS-004",
+    "name": "晒布棚布庄",
+    "folder": "长沙模型库",
+    "version": 1,
+    "desc": "挑檐布幔、斜插布匹和挑牌。长沙府 · 明清街市配套馆藏。",
+    "check": "旋转观察屋面、侧面及背面，切换到 SCENE-002 查看场景效果。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 明清街市 / SCENE-002",
+        "source": "CS-004.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.47,
+      0.36,
+      1
+    ],
+    "paletteLabels": {
+      "#80482c": "木构",
+      "#605d59": "瓦面",
+      "#ded1b5": "墙灰",
+      "#938977": "石基",
+      "#b34228": "织物",
+      "#e1b45f": "彩饰"
+    }
+  },
+  {
+    "id": "CS-005",
+    "name": "临街茶楼",
+    "folder": "长沙模型库",
+    "version": 1,
+    "desc": "二层槛窗、临街廊栏和茶幌。长沙府 · 明清街市配套馆藏。",
+    "check": "旋转观察屋面、侧面及背面，切换到 SCENE-002 查看场景效果。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 明清街市 / SCENE-002",
+        "source": "CS-005.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.47,
+      0.36,
+      1
+    ],
+    "paletteLabels": {
+      "#80482c": "木构",
+      "#605d59": "瓦面",
+      "#ded1b5": "墙灰",
+      "#938977": "石基",
+      "#b34228": "织物",
+      "#e1b45f": "彩饰"
+    }
+  },
+  {
+    "id": "CS-006",
+    "name": "重檐酒楼",
+    "folder": "长沙模型库",
+    "version": 1,
+    "desc": "重檐木楼、灯笼与封火山墙。长沙府 · 明清街市配套馆藏。",
+    "check": "旋转观察屋面、侧面及背面，切换到 SCENE-002 查看场景效果。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 明清街市 / SCENE-002",
+        "source": "CS-006.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.47,
+      0.36,
+      1
+    ],
+    "paletteLabels": {
+      "#80482c": "木构",
+      "#605d59": "瓦面",
+      "#ded1b5": "墙灰",
+      "#938977": "石基",
+      "#b34228": "织物",
+      "#e1b45f": "彩饰"
+    }
+  },
+  {
+    "id": "CS-007",
+    "name": "纸伞果摊",
+    "folder": "长沙模型库",
+    "version": 1,
+    "desc": "分瓣油纸伞与四色时果。长沙府 · 明清街市配套馆藏。",
+    "check": "旋转查看近景陈设，切换到 SCENE-002 查看组合效果。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 明清街市 / SCENE-002",
+        "source": "CS-007.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.47,
+      0.36,
+      1
+    ],
+    "paletteLabels": {
+      "#80482c": "木构",
+      "#605d59": "瓦面",
+      "#ded1b5": "墙灰",
+      "#938977": "石基",
+      "#b34228": "织物",
+      "#e1b45f": "彩饰"
+    }
+  },
+  {
+    "id": "CS-008",
+    "name": "竹棚鱼市",
+    "folder": "长沙模型库",
+    "version": 1,
+    "desc": "竹竿顶棚与分格鱼盘。长沙府 · 明清街市配套馆藏。",
+    "check": "旋转查看近景陈设，切换到 SCENE-002 查看组合效果。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 明清街市 / SCENE-002",
+        "source": "CS-008.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.47,
+      0.36,
+      1
+    ],
+    "paletteLabels": {
+      "#80482c": "木构",
+      "#605d59": "瓦面",
+      "#ded1b5": "墙灰",
+      "#938977": "石基",
+      "#b34228": "织物",
+      "#e1b45f": "彩饰"
+    }
+  },
+  {
+    "id": "CS-009",
+    "name": "湘江货栈",
+    "folder": "长沙模型库",
+    "version": 1,
+    "desc": "木箱、货缸和宽开间货廊。长沙府 · 明清街市配套馆藏。",
+    "check": "旋转观察屋面、侧面及背面，切换到 SCENE-002 查看场景效果。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 明清街市 / SCENE-002",
+        "source": "CS-009.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.47,
+      0.36,
+      1
+    ],
+    "paletteLabels": {
+      "#80482c": "木构",
+      "#605d59": "瓦面",
+      "#ded1b5": "墙灰",
+      "#938977": "石基",
+      "#b34228": "织物",
+      "#e1b45f": "彩饰"
+    }
+  },
+  {
+    "id": "CS-010",
+    "name": "麻石埠头",
+    "folder": "长沙模型库",
+    "version": 1,
+    "desc": "临水石阶、系船桩、护栏和箱货。长沙府 · 明清街市配套馆藏。",
+    "check": "旋转查看近景陈设，切换到 SCENE-002 查看组合效果。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 明清街市 / SCENE-002",
+        "source": "CS-010.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.52,
+      0.68,
+      1
+    ],
+    "paletteLabels": {
+      "#80482c": "木构",
+      "#605d59": "瓦面",
+      "#ded1b5": "墙灰",
+      "#938977": "石基",
+      "#b34228": "织物",
+      "#e1b45f": "彩饰"
+    }
+  },
+  {
+    "id": "CS-011",
+    "name": "竹篷货船",
+    "folder": "长沙模型库",
+    "version": 1,
+    "desc": "翘首船身、竹篾拱篷与船桨。长沙府 · 明清街市配套馆藏。",
+    "check": "旋转查看近景陈设，切换到 SCENE-002 查看组合效果。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 明清街市 / SCENE-002",
+        "source": "CS-011.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.47,
+      0.36,
+      1
+    ],
+    "paletteLabels": {
+      "#80482c": "木构",
+      "#605d59": "瓦面",
+      "#ded1b5": "墙灰",
+      "#938977": "石基",
+      "#b34228": "织物",
+      "#e1b45f": "彩饰"
+    }
+  },
+  {
+    "id": "CS-012",
+    "name": "府衙正堂",
+    "folder": "长沙模型库",
+    "version": 1,
+    "desc": "石栏台阶、朱柱与公堂匾。长沙府 · 明清街市配套馆藏。",
+    "check": "旋转观察屋面、侧面及背面，切换到 SCENE-002 查看场景效果。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 明清街市 / SCENE-002",
+        "source": "CS-012.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.47,
+      0.36,
+      1
+    ],
+    "paletteLabels": {
+      "#80482c": "木构",
+      "#605d59": "瓦面",
+      "#ded1b5": "墙灰",
+      "#938977": "石基",
+      "#b34228": "织物",
+      "#e1b45f": "彩饰"
+    }
   }
 ]
