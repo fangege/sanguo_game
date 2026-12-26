@@ -9,11 +9,12 @@ async function start(){
   const buttons=[...el(group).children]
   const set=i=>buttons.forEach((b,j)=>b.setAttribute('aria-pressed',i===j))
   buttons.forEach((b,i)=>b.onclick=()=>{set(i);action(i)})
-  set(0)
+  set(0);return set
  }
  toggle('sky',v.weather)
- toggle('period',v.period)
- toggle('poses',v.mode)
+ const era=toggle('period',i=>{if(el('visit').value!=='0'){el('visit').value='0';pose(0);v.mode(0)}v.period(i)})
+ const pose=toggle('poses',i=>{el('visit').value='0';v.mode(i)})
+ el('visit').onchange=()=>{const i=+el('visit').value;pose(i);if(i)era(0);v.mode(i)}
  el('iso').onclick=()=>{v.contour();el('iso').setAttribute('aria-pressed',cam.isolines)}
  el('play').onclick=()=>{v.pause();el('play').textContent=cam.paused?'播放':'暂停'}
  el('rotate').onclick=()=>el('rotate').setAttribute('aria-pressed',v.spin())

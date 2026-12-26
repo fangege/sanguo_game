@@ -3,7 +3,10 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {buildWalls,eras} from '../../src/linxiang.js'
-const [terrain,...parts]=await Promise.all(['SCENE-002','CITY-001','CITY-002','CITY-003'].map(async id=>{
+import {cityAssets,visits} from '../../src/changsha.js'
+// Geometry-only harness. The actual texture is checked by smoke.cjs with WebGL.
+globalThis.document={createElement:()=>({getContext:()=>new Proxy({},{get:(target,k)=>target[k]||(()=>{})})})}
+const [terrain,...parts]=await Promise.all(['SCENE-002',...cityAssets].map(async id=>{
  const raw=read('assets/'+id+'.glb')
  return (await new GLTFLoader().parseAsync(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.length),'')).scene
 }))
@@ -17,20 +20,20 @@ for(let i=0;i<canopy.attributes.position.count;i+=12){
 fringe.setIndex(ix)
 const old=[fringe.index,canopy.index]
 const view=buildWalls(terrain,{mesh:{geometry:fringe},refs},parts)
-const before=parts.map(p=>p.children.map(c=>c.name))
+const before=parts.slice(0,3).map(p=>p.children.map(c=>c.name))
 assert.deepEqual(before.map(g=>g.length),[3,2,2])
 for(const [i,era] of eras.entries()){
- view.select(i)
+ view.select(1)
  const group=view.group.children[i],names=era.gates.flat().map(g=>g[1])
  assert.equal(view.group.children.filter(g=>g.visible).length,1)
  assert(group.visible)
- assert.deepEqual(names,i?['湘春门','新开门','小吴门','浏阳门','正南门','德润门','临湘门','草场门','通货门']:['北','东','南','西'])
+ assert.deepEqual(names,['湘春门','新开门','小吴门','浏阳门','黄道门','德润门','驿步门','潮宗门','通货门'])
  let area=0
  for(let k=0;k<era.ring.length;k++){
   const [x,z]=era.ring[k], [u,v]=era.ring[(k+1)%era.ring.length]
   area+=x*v-u*z
  }
- for(const [family,part] of parts.entries())for(const source of part.children){
+ for(const [family,part] of parts.slice(0,3).entries())for(const source of part.children){
   const child=group.children.find(c=>c.geometry===source.geometry)
   assert(child?.isInstancedMesh)
   if(family===0)assert.equal(child.count,names.length)
@@ -43,6 +46,14 @@ for(const [i,era] of eras.entries()){
  assert(canopy.index.array.every(j=>trees.has(Math.floor(j/12))))
  console.log('PASS',names.join('、'),(area/2*.02725*.0277).toFixed(2),'km²',group.children.map(c=>c.count))
 }
+view.select(0)
+assert.equal(eras.length,1)
+const city=view.district.group,stats=city.userData.stats
+assert(city.visible)
+assert(stats.Market>=12&&stats.Hall>=12&&stats.Roof>180)
+for(const obj of city.children)assert(obj.instanceMatrix.array.every(Number.isFinite))
+for(const [name,x,z] of visits){assert(view.base(x,z)>0);console.log(name,Math.round(view.base(x,z)/.019+27))}
+console.log(stats)
 view.select(2)
 assert(!view.group.children.some(g=>g.visible))
 assert.equal(fringe.index,old[0]);assert.equal(canopy.index,old[1])

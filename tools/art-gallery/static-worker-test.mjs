@@ -18,7 +18,7 @@ for(const id of ['CITY-001','CITY-002','CITY-003','SCENE-001','SCENE-002','ENV-0
 for(const part of [1,2])assert.equal((await get('/_private/SCENE-002.glb.gz.'+part)).status,401)
 assert.equal(accesses,0)
 db.prepare("INSERT INTO devices VALUES('test',?,unixepoch()+900,1)").run(code)
-assert.match(await (await get('/')).text(),/gallery.js\?v=1.21.0/)
+assert.match(await (await get('/')).text(),/gallery.js\?v=1.22.0/)
 assert.equal((await get('/gallery.js')).status,200)
 for(const m of catalog){const res=await get('/models/'+m.id+'.glb');assert.equal(res.status,200);assert.deepEqual(Buffer.from(await res.arrayBuffer()),read('assets/'+(m.model||m.id)+'.glb'))}
 for(const m of catalog)for(const a of m.references||[]){if(a.id===m.id)continue;const res=await get('/models/'+a.id+'.glb');assert.equal(res.status,200);assert.deepEqual(Buffer.from(await res.arrayBuffer()),read('assets/'+m.id+'.glb'))}

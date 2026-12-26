@@ -61,14 +61,17 @@
   <div class="pane-viewport">
    <div class="view-surface" :id="'view-'+pane.id"></div>
    <template v-if="pane.selected>=0">
-    <div class="top"><div class="tabs"><button v-for="(v,i) in (items[pane.selected].id==='SCENE-002'?['城垣','城门','湘江','岳麓','江汇','全图']:items[pane.selected].id==='SCENE-001'?['谷景','近景','战略','远景']:['单体','近景','远景','六角'])" :disabled="!pane.ready" :class="{on:pane.mode===i}" @click="change(pane,i)">{{v}}</button></div>
+    <div class="top"><div class="tabs"><button v-for="(v,i) in (items[pane.selected].id==='SCENE-002'?['府城','城门','湘江','岳麓','江汇','全图']:items[pane.selected].id==='SCENE-001'?['谷景','近景','战略','远景']:['单体','近景','远景','六角'])" :disabled="!pane.ready" :class="{on:pane.mode===i}" @click="change(pane,i)">{{v}}</button></div>
      <div v-if="items[pane.selected].id.startsWith('SCENE-')" class="tabs valley-weather">
       <button v-for="(w,i) in ['晴天','阴天','雨天']" :disabled="!pane.ready" :class="{on:pane.cam.weather===i}" @click="invoke(pane,'weather',i)">{{w}}</button>
       <button :disabled="!pane.ready" @click="invoke(pane,'pause')">{{pane.cam.paused?'播放动态':'暂停动态'}}</button>
      </div>
     </div>
      <div v-if="items[pane.selected].id==='SCENE-002'" class="tabs wall-eras">
-      <button v-for="(w,i) in ['三国临湘 · 推定','明清九门','纯山水']" :disabled="!pane.ready" :class="{on:pane.cam.period===i}" :aria-pressed="pane.cam.period===i" @click="invoke(pane,'period',i)">{{w}}</button>
+      <button v-for="(w,i) in ['清代城景','明清九门','纯山水']" :disabled="!pane.ready" :class="{on:pane.cam.period===i}" :aria-pressed="pane.cam.period===i" @click="if(pane.mode>=6)change(pane,0);invoke(pane,'period',i)">{{w}}</button>
+      <select aria-label="访古地点" class="visit" :disabled="!pane.ready" :value="pane.mode>=6?pane.mode:''" @change="change(pane,Number($event.target.value))">
+       <option value="">访古 · 选地点</option><option v-for="(s,i) in ['太平街','巡抚署','岳麓书院','麓山寺','开福寺','天心阁']" :value="i+6">{{s}}</option>
+      </select>
      </div>
     <div v-if="!pane.ready" class="loading">{{pane.err||'正在加载模型…'}} <button v-if="pane.err" @click="loadPanel(pane)">重试</button></div>
     <div class="side" v-if="pane.ready">
@@ -143,7 +146,7 @@
 <div class="usage-section"><div class="section">使用主题 <span v-if="cur.themes.length>1" class="shared-tag">共用模型</span></div>
 <div class="reference-chips theme-chips"><span v-for="t in cur.themes" :key="t" :class="'theme-'+t">{{themeNames[t]}}</span><span v-if="!cur.themes.length">当前无已验证使用关系</span></div>
 <div v-if="cur.usage.length" class="usage-details"><details v-for="t in cur.themes" :key="t"><summary>{{themeNames[t]}} · {{[...new Set(cur.usage.filter(u=>u.theme===t).map(u=>u.context))].join(' / ')}}</summary><div v-for="(u,i) in cur.usage.filter(u=>u.theme===t)" :key="i" class="usage-row"><small>{{u.context}} · {{u.source}}</small><div v-if="u.entities?.length" class="reference-chips"><span v-for="e in u.entities" :key="e.source" :title="e.source">{{e.name}}</span></div><small v-else-if="u.level">等级 {{u.level}} 可用变体</small></div></details></div></div>
-<details v-if="cur.id==='SCENE-002'" style="font-size:12px;line-height:1.55;margin-top:12px"><summary>地形依据与数据署名</summary>地表模型经平滑和去城镇处理，沿江水面以展示基准计，垂直放大约 6.3 倍。捞刀河按改道前水迹处理，三国岸线、沙洲与植被为推定。{{cur.credit}}</details>
+<details v-if="cur.id==='SCENE-002'" style="font-size:12px;line-height:1.55;margin-top:12px"><summary>地形依据与数据署名</summary>地表模型经平滑和去城镇处理，沿江水面以展示基准计，垂直放大约 6.3 倍。捞刀河按改道前水迹处理，历史岸线、沙洲与植被为推定。{{cur.credit}}</details>
 <dl><dt>模型格式</dt><dd>GLB　{{cur.mb ? cur.mb+' MB' : '加载后显示'}}</dd><dt>三角面</dt><dd>{{cur.tris}}</dd><dt>{{cur.id.startsWith('SCENE-')?'主题':'宽 × 深 × 高'}}</dt><dd>{{cur.dim}}</dd></dl>
 <div role="alert" class="warn" v-if="warning">{{warning}} <button @click="refresh">重试</button></div>
 <div v-if="cur.references?.length" class="reference-list">

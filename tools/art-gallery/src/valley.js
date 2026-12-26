@@ -1,3 +1,4 @@
+import {visits,cityAssets,world} from './changsha.js'
 import {buildWalls} from './linxiang.js'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
@@ -39,7 +40,7 @@ function skyDome(uniforms){
  void main(){dir=position;gl_Position=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.);}`,
  fragmentShader:`varying vec3 dir;
  uniform float time,storm;
- uniform sampler2D grain;
+ uniform sampler2D grain,town; uniform float streets;
  uniform vec3 haze;
  void main(){
   vec3 ray=normalize(dir);
@@ -71,6 +72,14 @@ const textures={
    vec3 slab=texture2D(grain,vec2(vSite.x+vSite.z*.32,vSite.y*.43)*.67).rgb;
    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.34,.365,.32)*(.23+.91*slab.g+.25*detail.g+.23*texture2D(grain,vec2(vSite.x+vSite.z*.85,vSite.y*.4)*2.1).b),stone*.81);
    diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.64,.73,.35),vec3(.26,.46,.25),smoothstep(.0,4.8,vSite.y)),iso*.83);
+   if(streets>.5){
+     vec2 grid=(vSite.xz/vec2(.08182,.08312)+vec2(176.,108.))/224.;
+     if(all(greaterThan(grid,vec2(0.)))&&all(lessThan(grid,vec2(1.)))){
+      vec4 paved=texture2D(town,grid);
+      float fine=texture2D(grain,vSite.xz*3.).y;
+      diffuseColor.rgb=mix(diffuseColor.rgb,paved.rgb*(.78+.22*fine+.12*n.y),paved.a*(1.-iso*.68));
+     }
+   }
    float elev=(vSite.y/.019+27.)/20.;
    float line=abs(fract(elev+.5)-.5)/max(fwidth(elev),.001);
    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.045,.092,.032),iso*(1.-smoothstep(.36,1.22,line))*.86);
@@ -124,14 +133,16 @@ function scenicMaterial(type,uniforms,tufts=false){
  m.customProgramCacheKey=()=>type+(tufts?'leaf':'')
  m.onBeforeCompile=shader=>{
   Object.assign(shader.uniforms,uniforms)
-  const vars='varying vec3 vSite,vFace; varying vec2 sUV; uniform float time,storm,iso,changsha; uniform sampler2D grain;\n'
+  const vars='varying vec3 vSite,vFace; varying vec2 sUV; uniform float time,storm,iso,changsha; uniform sampler2D grain,town; uniform float streets;\n'
   const wind=['Canopy','Bamboo','Grain','Meadow','Bloom'].includes(type)?
    `float wind=(sin(position.z*.78+time*1.6)+.38*cos(position.x*1.7+time*3.1))*(1.+storm*.92);
     transformed.x+=wind*${type==='Canopy'?'.051':'.023'};
     transformed.z+=.016*sin(time*2.+position.x*.94+position.z); `:''
-  shader.vertexShader=vars+(tufts?'attribute vec2 spread;\n':'')+shader.vertexShader
+  shader.vertexShader=vars+(type==='Loam'?'attribute float surveyY;\n':'')+(tufts?'attribute vec2 spread;\n':'')+shader.vertexShader
     .replace('#include <begin_vertex>',`#include <begin_vertex>
-     vSite=position;vFace=normal;sUV=uv;
+     vSite=position;
+     ${type==='Loam'?'if(changsha>.5)vSite.y=surveyY;':''}
+     vFace=normal;sUV=uv;
      ${wind}
      ${tufts?'transformed+=vec3(vec4(spread,0.,0.)*viewMatrix);':''}`)
   shader.fragmentShader=vars+shader.fragmentShader
@@ -201,7 +212,7 @@ export function valleyViewer(el,cam,id){
  el.append(canvas)
  const ctl=new OrbitControls(camera,canvas)
  Object.assign(ctl,{enablePan:cs,screenSpacePanning:!cs,minDistance:cs?.84:11,maxDistance:cs?280:94,maxPolarAngle:1.425,minPolarAngle:.025,autoRotateSpeed:.54})
- const uniforms={iso:{value:0},changsha:{value:cs?1:0},time:{value:0},storm:{value:0},grain:{value:noiseTile()},haze:{value:new T.Color()}}
+ const uniforms={town:{value:null},streets:{value:0},iso:{value:0},changsha:{value:cs?1:0},time:{value:0},storm:{value:0},grain:{value:noiseTile()},haze:{value:new T.Color()}}
  const light=new T.DirectionalLight(),hemi=new T.HemisphereLight(),rain=rainCurtain()
  light.position.set(-24,30,19);if(cs)light.position.set(-43,52,27);light.castShadow=true
  light.shadow.mapSize.set(2048,2048)
@@ -229,7 +240,7 @@ export function valleyViewer(el,cam,id){
    if(overview){scene.fog.near=270;scene.fog.far=350}
   }
   renderer.render(scene,camera)
-  walls?.annotate(el,camera,cam.period,stage===0)
+  walls?.annotate(el,camera,cam.period,stage)
   cam.angle=Math.round(ctl.getAzimuthalAngle()*180/Math.PI)
   cam.zoom=Math.round(100*base/camera.position.distanceTo(ctl.target))
  }
@@ -277,13 +288,27 @@ export function valleyViewer(el,cam,id){
  function look(i=0){
   if(cs&&stage===5)poses[5][1]=Math.min(274,1.055*Math.max(46,48/camera.aspect)/Math.tan(camera.fov*Math.PI/360))
   if(cs&&stage<2){
-   const later=cam.period===1
-   const target=later?[.38,.34,2.77]:[.15,.33,3.54]
-   const range=(later?17.45:9.4)*Math.max(1,1.08/camera.aspect)*.38/Math.tan(camera.fov*Math.PI/360)
-   poses[0]=[target[0]-range*(later?.16:.36),target[1]+range*(later?.805:.695),target[2]+range*(later?.57:.623),...target]
-   const z=later?6.95:5.45
-   const x=later?-.377:-.098
-   poses[1]=[x-.58,1.025,z+1.46,x,later?.645:.555,z]
+   const target=[.38,.34,2.77]
+   const range=17.1*Math.max(1,1.08/camera.aspect)*.38/Math.tan(camera.fov*Math.PI/360)
+   poses[0]=[target[0]-range*.16,target[1]+range*.805,target[2]+range*.57,...target]
+   const z=6.95
+   const x=-.377
+   poses[1]=[x-.58,1.025,z+1.46,x,.645,z]
+  }
+  if(cs&&walls&&stage>=6){
+   const [,x,z,dx,dy,dz,offset]=visits[stage-6],v=world([x,z])
+   v.y=walls.base(x,z)+offset
+   poses[stage]=[v.x+dx,v.y+dy,v.z+dz,...v.toArray()]
+  }
+  if(cs){
+   const tight=stage>=6||stage===1||stage===0,span=tight?(stage===0?7:2.55):48
+   const focus=new T.Vector3().fromArray(poses[stage],3)
+   if(!tight)focus.set(0,0,0)
+   light.target.position.copy(focus);light.target.updateMatrixWorld()
+   light.position.set(light.position.x>0?43:-43,52,27).add(focus)
+   Object.assign(light.shadow.camera,{left:-span,right:span,top:span,bottom:-span})
+   light.shadow.camera.updateProjectionMatrix();light.shadow.normalBias=tight?.003:.032
+   light.shadow.bias=tight?-.000014:-.00022;renderer.shadowMap.needsUpdate=true
   }
   const coords=poses[stage]
   ctl.target.fromArray(coords,3);camera.position.fromArray(coords)
@@ -291,10 +316,10 @@ export function valleyViewer(el,cam,id){
   if(i)camera.position.copy(ctl.target).add(new T.Vector3(...[[0,cs?.53:0,1],[0,.44,1],[1,.64,0],[.01,1,.02],[0,.54,-1]][i]).normalize().multiplyScalar(base))
   ctl.update();redraw()
  }
- function mode(i){stage=poses[i]?i:0;look()}
+ function mode(i){if(cs&&i>=6)period(0);stage=poses[i]||(cs&&walls&&visits[i-6])?i:0;look()}
  function period(i){
   if(!cs)return
-  cam.period=i
+  cam.period=i;uniforms.streets.value=i===0?1:0
   walls?.select(i)
   renderer.shadowMap.needsUpdate=true
   if(stage<2)look()
@@ -320,7 +345,7 @@ export function valleyViewer(el,cam,id){
  function wire(value){cam.wire=value;model?.traverse(o=>{if(o.isMesh)o.material.wireframe=value});if(tufts)tufts.mesh.visible=!value&&!(cs&&cam.isolines);redraw()}
  async function show(it){
   const load=it=>window.pack?unpackModel(window.pack,it):fetch('/models/'+it.id+'.glb').then(r=>{if(!r.ok)throw Error('请刷新页面确认设备授权');return r.arrayBuffer()})
-  const all=await Promise.all([it,...(cs?['CITY-001','CITY-002','CITY-003'].map(id=>({id})):[])].map(load))
+  const all=await Promise.all([it,...(cs?cityAssets.map(id=>({id})):[])].map(load))
   const [gltf,...parts]=await Promise.all(all.map(buf=>new GLTFLoader().parseAsync(buf,'')))
   const buffer=all[0]
   if(dead){for(const obj of [gltf,...parts])obj.scene.traverse(o=>{o.geometry?.dispose();o.material?.dispose()});return false}
@@ -338,6 +363,7 @@ export function valleyViewer(el,cam,id){
   })
   if(cs){
    walls=buildWalls(model,tufts,parts.map(p=>p.scene))
+   uniforms.town.value=walls.district.surface
    model.add(walls.group)
    walls.select(cam.period)
   }

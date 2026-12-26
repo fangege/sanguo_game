@@ -150,3 +150,9 @@ nav .tree-model.chosen{outline:none;background:#e6eee6;color:#255a44}nav .tree-m
  .model-pane .wall-eras~.side button{width:26px;padding:3px 1px}
 }
 @container(max-width:330px){.model-pane .wall-eras{top:71px}}
+.model-pane .visit{font-family:inherit;font-weight:600;font-size:12px;margin:0 4px;color:#743e23;background:#fff8e4;border:1px solid #b6a48b;border-radius:4px;padding:4px;cursor:pointer}
+
+@container(max-width:465px){
+ .model-pane .wall-eras{top:73px}
+ .model-pane .visit{font-size:11px;padding:2px;max-width:99px}
+}
