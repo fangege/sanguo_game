@@ -177,7 +177,7 @@ func breached():
 	return forts.values().has(0)
 
 # A shot crossing the curtain needs a hole along its trajectory. Archers
-# on the two raised platforms fire directly from the wall.
+# anywhere on the intact walkway fire directly from the wall.
 func screened(a,p):
 	if not urban() or (column(a)-WALL_X)*(column(p)-WALL_X)>=0:return false
 	var n=dist(a,p)
@@ -332,20 +332,26 @@ func protected_site(p,s):
 func mounted(u):
 	return u.k in [4,5,7]
 
+const WALL_TROOPS=[3,6]
+
+func on_wall(p,snapshot=null):
+	return urban() and wall_hp(p,snapshot)>0
+
 func stopped(u,p):
+	if on_wall(p):return false
 	if land[p]=="浅河":return true
 	for v in units.values():
 		if v.s==u.s or v.k in [3,6,7,8] or dist(v.p,p)!=1:continue
 		if not mounted(u) or v.k in [2,4,5]:return true
 	return false
 
-func can_enter(u,p):
+# Check each edge of a path. A gap is ground, never a staircase.
+func can_enter(u,p,origin=null):
 	if not land.has(p) or land[p] in ["山峰","护城河"] or protected_site(p,u.s) or hostile(p,u.s):return false
-	if urban() and wall_hp(u.p)>0 and column(p)<=WALL_X:return false
-	if urban() and wall_hp(p)>0:
-		# Only the two firing positions admit a defending ranged formation.
-		# A bound officer follows the formation, never enters independently.
-		return p in platforms and u.k in [3,6] and column(u.p)>WALL_X
+	var a=u.p if origin==null else origin
+	if on_wall(p):
+		return u.k in WALL_TROOPS and dist(a,p)==1 and (column(a)>WALL_X or on_wall(a))
+	if on_wall(a) and column(p)<=WALL_X:return false
 	if urban() and p==city and u.s==army.attacker and not breached():return false
 	return not (p==city and u.s==army.attacker and u.k in [3,6,7])
 
@@ -372,18 +378,17 @@ func movement(u,via,charge=false):
 		for d in DIR:
 			var b=a+d
 			if b==u.p or b not in land or land[b] in ["山峰","护城河"]:continue
-			if urban() and wall_hp(b)>0 and column(a)<=WALL_X:continue
 			if charge and stronghold(b):continue
 			var value=costs[a]+step_cost(u,b)
 			if value>u.mp or value>=costs.get(b,99):continue
 			var officer=occupant(b,true) if charge else -1
 			var terminal=officer>=0 and units[officer].s!=u.s
 			if not terminal:
-				if not can_enter(u,b) or occupant(b,u.k==7)>=0:continue
+				if not can_enter(u,b,a) or occupant(b,u.k==7)>=0:continue
 				if (carrying or (urban() and wall_hp(b)>0)) and occupant(b,true)>=0:continue
 			costs[b]=value
 			via[b]=a
-			if not terminal and not (urban() and wall_hp(b)>0):q.append(b)
+			if not terminal:q.append(b)
 	return costs
 
 # Occupied cells never enter reach() or become shortcuts through the line.
@@ -458,12 +463,12 @@ func hold(u,guard):
 
 func high_bow(u,position=null):
 	var p=u.p if position==null else position
-	return u.k in [3,6] and urban() and u.s!=army.attacker and p in platforms and wall_hp(p)>0
+	return u.k in [3,6] and urban() and u.s!=army.attacker and on_wall(p)
 
 # Cover is local to the target and the exact flight path, not a global breach flag.
 func bow_cover(u,p):
 	if u.k!=3 or not urban() or u.s!=army.attacker:return 0
-	if p in platforms and wall_hp(p)>0:return 30
+	if on_wall(p):return 30
 	if column(u.p)<WALL_X and column(p)>WALL_X and screened(u.p,p):return 50
 	return 0
 
@@ -505,7 +510,7 @@ func weapon(u,p,snapshot=null):
 	return ["短兵","盾击","长枪","射箭","冲击","冲击","投石","","射箭"][u.k]
 
 func clear_shot(a,p):
-	if land[a] in ["城台","丘陵","山地","碉堡","主城","城墙"]:return true
+	if on_wall(a) or land[a] in ["丘陵","山地","碉堡","主城"]:return true
 	# At least one shortest line must have clear intermediate tiles.
 	return open_line(a,p,dist(a,p))
 

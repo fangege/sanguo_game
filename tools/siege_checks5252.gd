@@ -4,6 +4,7 @@ var g
 var s
 var fails=0
 var checks=0
+var post_battle_reserve=0
 var path="user://siege5252_"+str(Time.get_ticks_usec())+".test"
 func verify(ok,label):
 	checks+=1
@@ -150,8 +151,8 @@ func extra():
 	s.war.tick(s)
 	var left=play_siege()
 	verify(c.side=="wei" and a.id in s.armies and s.stationed(a) and left==a.men,"captured village")
-	verify(a.men>s.economy.limits(c).guard and s.muster.strength_at(s,c)==a.men,"no truncation")
-	print("VILLAGE ",left," capacity=",s.economy.limits(c).guard)
+	verify(a.men>s.economy.limits(c).guard and s.muster.strength_at(s,c)==a.men+post_battle_reserve and c.guard==post_battle_reserve,"no truncation")
+	print("VILLAGE ",left," reserve ",post_battle_reserve," capacity=",s.economy.limits(c).guard)
 	pair=setup(5000,500)
 	a=pair[0]
 	c=pair[1]
@@ -169,8 +170,17 @@ func play_siege():
 		if b.winner>=0:break
 		b.brain.step(b)
 	verify(b.winner==1,"siege defeat")
-	var left=s.corps.total(b.result().survivors[-2])
+	var result=b.result()
+	var left=s.corps.total(result.survivors[-2])
 	g.rts.command("完成")
+	# The village can independently receive captured troops after a rout.
+	# Require both amounts to agree with the battle record before closing it.
+	var capture=s.event.get("surrender",{})
+	post_battle_reserve=capture.get("reserve",0)
+	var total=0
+	for mix in result.get("captured",{}).values():total+=s.corps.total(mix)
+	verify(total==capture.get("total",0) and total==post_battle_reserve+capture.get("dismissed",0),"prisoner manifest")
+	verify(post_battle_reserve==s.corps.total(capture.get("reserve_mix",s.corps.ZERO)),"reserve breakdown")
 	g.action("返回地图")
 	return left
 func run():

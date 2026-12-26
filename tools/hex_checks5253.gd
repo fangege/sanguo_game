@@ -95,7 +95,7 @@ func platforms(trial,level,k):
 	u.p=q
 	var ally=b.units[side*7+1]
 	ally.p=p+Vector2i(1,-1)
-	verify(not b.can_enter(ally,p) and not b.can_enter(u,b.gate),"wrong unit or gate")
+	verify(not b.can_enter(ally,p) and not b.can_enter(u,b.gate),"wrong unit or non-adjacent gate")
 	var other=b.units[side*7+(6 if k==3 else 3)]
 	other.p=p
 	verify(p not in b.reach(u) and b.move(u,p) and other.p==q,"friendly exchange")
@@ -189,7 +189,7 @@ func wall_input(theme):
 		verify("下城" in ui.display_state(u,q,true).hint,"exit hint")
 		click(ui,ui.point(q),MOUSE_BUTTON_RIGHT)
 		verify(u.p==q and p in ui.area,"right click exit "+theme+str(k))
-		verify("登台" in ui.display_state(u,p,true).hint,"entry hint")
+		verify("登墙" in ui.display_state(u,p,true).hint,"entry hint")
 		click(ui,face,MOUSE_BUTTON_RIGHT)
 		verify(u.p==p and u.mp==0,"right click return "+theme+str(k))
 	ui.field.free()

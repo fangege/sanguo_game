@@ -77,9 +77,9 @@ func battery(b):
 	if not b.units.has(id) or b.turn+4>=b.limit:return b.VOID
 	var best=b.VOID
 	var risk=0.
-	for p in b.platforms:
+	for p in b.forts:
 		var guard=b.occupant(p)
-		if guard<0 or b.wall_hp(p)<=0:continue
+		if guard<0 or b.wall_hp(p)<=0 or b.units[guard].k not in FIRE:continue
 		var shots=ceili(float(b.wall_hp(p))/maxf(1.,3.8*b.army.count[id]))
 		if shots>mini(5,b.limit-b.turn-2):continue
 		var value=b.army.count[guard]*(1. if b.units[guard].k==3 else 1.4)/shots
@@ -97,7 +97,7 @@ func gun_goal(b,tier):
 	if tier==1:
 		if not b.breached():return main
 		var bow=b.units.get((1-b.army.attacker)*7+3)
-		if bow and bow.p in b.platforms and b.wall_hp(bow.p)>0 and b.turn+4<b.limit:return bow.p
+		if bow and b.on_wall(bow.p) and b.turn+4<b.limit:return bow.p
 		return b.VOID
 	# Archers can suppress the crew. Keep the engine on the shortest line to
 	# the gate rather than diverting into the extended fire of a manned tower.
@@ -139,7 +139,7 @@ func attack_score(b,u,p,kind,tier):
 				if b.dist(p,b.city)<=b.MOVE[target.k] and b.column(p)>=b.WALL_X:value+=500.
 				if tier==2 and b.land[p] in [b.bridge_name(),"缺口"]:value+=260.
 			if tier==2 and target.k==6 and not b.breached():value+=420.
-		elif u.k==3 and p in b.platforms and b.wall_hp(p)>0:value+=160. if target.k==3 else 100.
+		elif u.k==3 and b.on_wall(p):value+=160. if target.k==3 else 100.
 		elif p==b.city:value+=1200.
 		elif b.land[p]=="缺口":value+=380.
 	elif tier==2 and target.k in FIRE:value+=130.

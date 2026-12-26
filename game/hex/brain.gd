@@ -34,9 +34,9 @@ func step(b):
 		var action=choose(b,candidates,tier)
 		var unit=b.units[action.id]
 		unit.skill=action.skill
-		var deck=b.urban() and unit.k==6 and unit.s==b.army.attacker and action.p in b.platforms and b.wall_hp(action.p)>0
+		var deck=b.urban() and unit.k==6 and unit.s==b.army.attacker and b.on_wall(action.p) and b.occupant(action.p)>=0
 		if not b.attack(unit,action.p):b.hold(unit,true)
-		elif deck and b.wall_hp(action.p)>0:b.note="压制城台 · 剩余耐久 %d"%b.wall_hp(action.p)
+		elif deck and b.wall_hp(action.p)>0:b.note="压制墙头 · 剩余耐久 %d"%b.wall_hp(action.p)
 		return
 	var u=null
 	var priority=-1
@@ -275,7 +275,56 @@ func distances(b,target):
 			queue.append(t)
 	return field
 
+# Approach a firing position on the threatened flank. This runs only after
+# legal attacks have been considered. Never use a broken section as a ladder.
+func redeploy(b,u,passenger):
+	var threats=[]
+	for v in b.units.values():
+		if v.s==u.s or v.k>=7:continue
+		if b.column(v.p)>b.WALL_X:return false
+		if b.column(v.p)>=b.WALL_X-5:threats.append(v)
+	if threats.is_empty():return false
+	var paths={}
+	var area=b.movement(u,paths)
+	var steps={u.p:0}
+	var prev={}
+	var queue=[u.p]
+	var best=u.p
+	var best_score=-INF
+	while queue:
+		var p=queue.pop_front()
+		if b.on_wall(p):
+			var score=-steps[p]*5.
+			var coverage=0.
+			for v in threats:
+				var d=b.dist(p,v.p)
+				var priority=1.5 if v.k==6 or b.column(v.p)>=b.WALL_X-1 else 1.
+				if d<=b.radius(u,p):
+					coverage+=priority*(45. if d==1 else 100.)
+				else:
+					score-=minf(4.,d-b.radius(u,p))
+			score+=coverage
+			if coverage>0 and score>best_score:
+				best_score=score
+				best=p
+		for delta in b.DIR:
+			var q=p+delta
+			if q in steps or (b.column(q)<=b.WALL_X and not b.on_wall(q)):continue
+			if not b.can_enter(u,q,p) or b.occupant(q)>=0:continue
+			if (passenger or b.on_wall(q)) and b.occupant(q,true)>=0:continue
+			steps[q]=steps[p]+1
+			prev[q]=p
+			queue.append(q)
+	if best_score==-INF:return false
+	while not area.has(best):best=prev[best]
+	if best==u.p:
+		b.hold(u,true)
+		return true
+	if passenger and last_officer(b,passenger) and exposure(b,passenger,best,u)+reserve_hp(b,passenger)>=passenger.hp:return false
+	return b.move(u,best)
+
 func siege_move(b,u,home,passenger,tier):
+	if home and u.k in [3,6] and redeploy(b,u,passenger):return
 	var broken=b.breached()
 	var gap=entry(b)
 	var aim=gap if home or not broken else b.city
@@ -289,11 +338,6 @@ func siege_move(b,u,home,passenger,tier):
 			if distance<nearest:
 				nearest=distance
 				aim=enemy.p
-		if not broken and u.k in [3,6]:
-			for p in b.platforms:
-				if b.occupant(p)<0 and b.occupant(p,true)<0 and b.wall_hp(p)>0:
-					aim=p
-					break
 	var ranged=u.k in [3,6]
 	var keep_clear=false
 	if ranged and not home:
@@ -335,10 +379,10 @@ func siege_move(b,u,home,passenger,tier):
 				if b.dist(p,b.gate)<=b.radius(u) and b.clear_shot(p,b.gate):
 					value-=38.
 					if b.fire_support(u):value-=70.
-				for top in b.platforms:
+				for top in b.forts:
 					if b.wall_hp(top)>0 and b.occupant(top)>=0 and b.dist(p,top)<=b.radius(u) and b.clear_shot(p,top):
 						value-=26.
-			if home and p in b.platforms and b.wall_hp(p)>0 and not inside:value=-80.
+			if home and b.on_wall(p) and not inside:value=-80.
 			if keep_clear and b.land[p] in [b.bridge_name(),"缺口"]:value+=45. if tier else 14.
 			if not home and not broken and u.k==6 and distance<=b.radius(u):value-=45.
 			if fire_at!=b.VOID and distance<=b.radius(u):
@@ -386,7 +430,7 @@ func advance(b,u,tier):
 		return
 	var passenger=b.units.get(b.companion(u))
 	var home=b.city!=b.VOID and b.phase!=b.army.attacker
-	if home and b.wall_hp(u.p)>0 and not (b.high_bow(u) and b.breached()):
+	if home and b.wall_hp(u.p)>0 and not b.high_bow(u):
 		b.hold(u,true)
 		return
 	if b.urban():

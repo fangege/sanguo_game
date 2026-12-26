@@ -298,8 +298,8 @@ func tokens(h,selected):
 		var playing=active() and actor==u.id
 		var alive=not u.done or u.s!=board.phase
 
-		var town=board.wall_hp(u.p,walls if delayed else null)>0 and (not playing or action in board.arts.RANGE)
-		if town and board.urban() and u.k<7:
+		var town=board.wall_hp(u.p,walls if delayed else null)>0 and not (active() and action=="行军" and u.id in [actor,partner,escort,partner_escort])
+		if town and board.urban() and u.k<8 and not (playing and action in ["短兵","冲击","长枪","盾击"]):
 			var deck=stage.terrain.place(u.p)+stage.deck(u.p)
 			var lift=stage.canvas(stage.terrain.project(deck))-stage.canvas(point(u.p))
 			var label_scale=clampf(.84*stage.zoom,.84,1.35)
@@ -328,7 +328,7 @@ func physical_fx(h,t):
 	var dir=origin.direction_to(target)
 	var wall=board.wall_hp(cell,walls)>0
 	var burning=wall and action in ["射箭","投石"] and board.fire_support(before[actor],before)
-	if action=="射箭" and cell in board.platforms:wall=false
+	if action=="射箭" and board.on_wall(cell,walls) and board.wall_hp(cell)==board.wall_hp(cell,walls):wall=false
 	var rock=action=="投石"
 	var charge=action in ["冲击","斩将"]
 	if action=="斩将":

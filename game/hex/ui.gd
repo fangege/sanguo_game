@@ -248,12 +248,12 @@ func siege_pick(stage):
 
 	var face=b.VOID
 	var distance=INF
-	for p in b.platforms+[b.gate]:
+	for p in b.forts:
 		if not b.wall_hp(p):continue
 		var pos=stage.terrain.place(p)+stage.deck(p)
-		var y=1.1 if p!=b.gate else 1.8
+		var y=1.1
 		var pixel=stage.canvas(stage.terrain.project(pos+Vector3.UP*y))
-		var d=pixel.distance_to(pointer)
+		var d=minf(pixel.distance_to(pointer),stage.canvas(stage.terrain.project(pos)).distance_to(pointer))
 		if d<distance and d<(27. if stage.cinematic else 19.)*stage.zoom:
 			face=p
 			distance=d
@@ -364,6 +364,10 @@ func hex_flat(center,r):
 	for i in 6:poly.append(center+Vector2.UP.rotated(i*PI/3.)*r)
 	return poly
 
+func path_point(p):
+	if b.on_wall(p):return scene.stage.terrain.project(scene.stage.walk_point(p,b.forts))
+	return scene.point(p)
+
 func shape(p,r):
 	var poly=PackedVector2Array()
 	var map=scene.stage.terrain
@@ -371,9 +375,11 @@ func shape(p,r):
 		for v in map.contour(p,r):poly.append(map.project(v))
 		return poly
 	var pos=map.flat(p)
+	var offset=scene.stage.deck(p) if b.on_wall(p) else Vector3.ZERO
+	if b.on_wall(p):r*=.72
 	for i in 6:
 		var v=Vector2.UP.rotated(i*PI/3.)*r*.1
-		poly.append(map.project(Vector3(pos.x+v.x,0,pos.y+v.y/map.PITCH)))
+		poly.append(map.project(offset+Vector3(pos.x+v.x,0,pos.y+v.y/map.PITCH)))
 	return poly
 
 func outline(h,p,r,color,w):
@@ -412,10 +418,10 @@ func unit_detail(u):
 		if u.k in [4,5]:detail="骑兵破墙较弱" if b.urban() else "骑兵破墙同民兵"
 		if b.army.count[u.id]>3000:detail+=" · 破墙最多计3000人"
 	if b.urban() and u.k==3 and u.s==b.army.attacker:
-		detail="城台驻军减伤30% · 隔墙减伤50%"
+		detail="墙上驻军减伤30% · 隔墙减伤50%"
 	if u.k==6:detail="移动后仅可短兵"
 	if b.urban() and u.s!=b.army.attacker and u.k in [3,6]:
-		detail="城台射程 +1 · 受箭伤 −30%" if b.high_bow(u) else "城内可登台 · 射程 +1"
+		detail="墙上射程 +1 · 受箭伤 −30%" if b.high_bow(u) else "城内可登墙 · 射程 +1"
 	if u.k==7:detail="邻格用刀 · 两格射箭 · 骑行"
 	if u.skill in b.arts.RANGE:return b.arts.detail(b,u,u.skill)
 	if u.skill:detail="原地射击可达敌将，无反击 · R 取消" if u.skill=="射将" else "右键冲击可达敌将，原路返回 · E 取消"
@@ -454,7 +460,7 @@ func display_state(u,hover,ok):
 			if b.wall_hp(hover)>0:
 				label+="  %d / %d"%[b.forts[hover],b.wall_max[hover]]
 				if hover==b.gate:hint="薄弱处 · 耐久为同级城墙的 %d%%"%b.GATE_PERCENT
-				elif hover in b.platforms:hint="守方弓兵、投石车可驻守"
+				else:hint="守军可从城内登墙，沿墙换防"
 			else:hint="可通行 · 近战进占主城"
 		elif b.urban() and hover==b.city:hint="破墙后由近战部队占领"
 		elif label=="护城河":hint="不可通行 · 请从"+b.bridge_name()+"过河"
@@ -492,7 +498,7 @@ func display_state(u,hover,ok):
 			hint="本段破墙 %d · 剩余 %d"%[row[1],b.wall_hp(hover)-row[1]] if row[0]=="破墙" and b.urban() else "%s %d   反击 %d"%row
 			if row[0]=="攻击" and b.bow_cover(u,hover)>0:
 				var cover=b.bow_cover(u,hover)
-				label="城台驻军 · 减伤 30%" if cover==30 else "隔墙射击 · 减伤 50%"
+				label="墙上驻军 · 减伤 30%" if cover==30 else "隔墙射击 · 减伤 50%"
 				hint="%s −%d"%[b.units[id].title,row[1]]
 			if b.urban() and hover==b.gate and row[0]=="破墙":
 				hint="破门 %d · 剩余 %d · 城墙耐久的 %d%%"%[row[1],b.wall_hp(hover)-row[1],b.GATE_PERCENT]
@@ -515,8 +521,10 @@ func display_state(u,hover,ok):
 			hint=effect
 		elif ok and hover in area:
 			hint="移动消耗 %d"%area[hover]+("  到达即停" if b.stopped(u,hover) else "")
-			if b.high_bow(u,hover)!=b.high_bow(u):
-				hint=("登台" if b.high_bow(u,hover) else "下城")+" · "+hint+" · 射程 %d"%b.radius(u,hover)
+			if b.on_wall(hover) or b.on_wall(u.p):
+				var mode="沿墙移动" if b.on_wall(u.p) and b.on_wall(hover) else "登墙" if b.on_wall(hover) else "下城"
+				hint=mode+" · "+hint
+				if u.k in [3,6]:hint+=" · 射程 %d"%b.radius(u,hover)
 		if ok and u.k==3 and b.urban() and u.s==b.army.attacker and not combat and hover==b.gate and b.wall_hp(hover)>0:
 			hint="火箭已备 · 靠近城门再射击" if b.fire_support(u) else "智力≥80的军师同格，弓兵可射城门"
 		var officer=b.occupant(hover,true)
@@ -556,7 +564,7 @@ func draw(h):
 	elif ok and hover in paths and (u.skill!="斩将" or b.target(u,hover,area)=="斩将"):
 		var a=hover
 		while a in paths:
-			style.path_segment(h,scene.point(paths[a]),scene.point(a))
+			style.path_segment(h,path_point(paths[a]),path_point(a))
 			a=paths[a]
 	if u!=null:
 		style.focus(h,self,u.p)
@@ -568,7 +576,7 @@ func draw(h):
 		for d in b.DIR:
 			var p=u.p+d
 			if b.swap_plan(u,p).has("other"):
-				style.swap_mark(h,scene.point(p),hover==p)
+				style.swap_mark(h,path_point(p),hover==p)
 	h.draw_set_transform(Vector2.ZERO,0.,Vector2.ONE)
 	style.panel(h,self,display_state(u,hover,ok))
 	scene.fx.banner(h,scene)

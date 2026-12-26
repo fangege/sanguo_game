@@ -26,7 +26,7 @@ func section(b,p):
 	trim=BRONZE if rank_no==5 else "637682"
 	var tower=p in b.platforms
 	var door=p==b.gate
-	depth=7.85 if tower else 6.94 if door else [0.,1.4,3.45,4.1,4.85,5.3][rank_no]
+	depth=7.85 if tower else 6.94 if door else [0.,1.4,5.45,5.6,5.8,6.1][rank_no]
 	# Align the spine of the curtain across staggered hex rows.
 	var x=0. if tower or door else (2.075 if p.y%2==0 else -2.075)
 	frame=Transform3D(Basis(Vector3.UP,-PI*.5),Vector3(x,0,0))
@@ -36,6 +36,17 @@ func section(b,p):
 		else:masonry(tower or door)
 		surface_tiles(tower)
 	if door:gatehouse()
+	if door or (rank_no==1 and not tower):
+		# A wooden gallery on the courtyard side keeps the route behind
+		# the gatehouse roof and gives the village palisade a walkable top.
+		var centre=-4.06 if door else -2.04
+		var width=4.62 if door else 4.12
+		for i in 16:slab((i-7.5)*.625,h-.085,centre,.613,.21,width,WOOD[(i+2)%4])
+		var edge=centre-width*.5+.09
+		for support in [-4.6,0.,4.6]:
+			slab(support,h*.5,edge+.18,.32,h,.32,INK)
+			bar(Vector3(support,h*.48,edge+.2),Vector3(support,h-.16,edge+1.9),.145,WOOD[3])
+		fence(4.79,edge,h)
 	return mesh("fortress",FINISH)
 
 func fence(a,z,base):
@@ -54,7 +65,6 @@ func stockade(tower,door):
 		for s in [-1,1]:
 			fence(4.8,s*3.72,h)
 			slab(0,h-.44,s*3.56,10.,.48,.44,INK)
-			slab(s*4.8,h+.55,0,.21,.24,7.8,WOOD[3])
 		for x in [-.72,.72]:bar(Vector3(x,-.2,-5.5),Vector3(x,h,-3.75),.115,INK)
 		for i in 6:slab(0,.25+i*.4,-5.2+i*.26,1.6,.13,.2,WOOD[2])
 		return
@@ -104,8 +114,10 @@ func masonry(projecting):
 			slab(x,h+1.09,z,.98,.12,.72,cap)
 			slab(x,h+.78,z+side*.29,.13,.37,.05,"413d38")
 		if projecting:
-			slab(side*4.78,h+.26,0,.46,.56,depth,"968b79")
-			for j in 5:slab(side*4.78,h+.76,(j-2)*1.34,.48,.54,.72,cap)
+			# Leave the middle of the parapet open for the walkway.
+			for j in [-1,1]:
+				slab(side*4.78,h+.26,j*2.88,.46,.56,1.3,"968b79")
+				slab(side*4.78,h+.76,j*2.88,.48,.54,.72,cap)
 			if rank_no>=4:
 				slab(side*4.49,h*.5,depth*.5,1.02,h,.8,"756f65")
 				for j in 3:slab(side*4.49,.41+j*(h-.68)*.5,depth*.5,1.16,.18,1.,BRONZE if rank_no==5 else cap)

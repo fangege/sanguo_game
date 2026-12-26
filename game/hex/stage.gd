@@ -371,11 +371,11 @@ func update_units(scene):
 		if walking:
 			var f=scene.travel()*(scene.cells.size()-1)
 			var j=mini(floori(f),scene.cells.size()-2)
-			var a=terrain.place(scene.cells[j])
-			var end=terrain.place(scene.cells[j+1])
+			var a=walk_point(scene.cells[j],hp)
+			var end=walk_point(scene.cells[j+1],hp)
 			if reverse:
 				end=a
-				a=terrain.place(scene.cells[1])
+				a=walk_point(scene.cells[1],hp)
 			pos=a.lerp(end,f-j)
 			if scene.partner>=0:
 				# Pass on opposite sides of the shared edge.
@@ -427,12 +427,12 @@ func update_units(scene):
 			var from_stack=u.k==7 and (from_fort or scene.before.get(u.id,{}).get("bound",-1)>=0)
 			var leave=1.-smoothstep(0.,.55,(scene.travel()*(scene.cells.size()-1)))
 			var settle=smoothstep(float(scene.cells.size())-1.65,float(scene.cells.size()-1),(scene.travel()*(scene.cells.size()-1)))
-			if from_fort:
+			if from_fort and not b.urban():
 				pos+=(deck(depart))*leave
 			if from_stack and not accompanying:pos+=Vector3(1.38,0,-1.52)*leave
 			if from_fort or from_stack:size_factor=lerpf(size_factor,(1.04 if b.urban() else .74) if from_fort else .61,leave)
 			var to_fort=b.wall_hp(u.p,hp)>0
-			if to_fort:pos+=(deck(u.p))*settle
+			if to_fort and not b.urban():pos+=(deck(u.p))*settle
 			if u.k==7 and (to_fort or scene.joining or accompanying):
 				pos+=Vector3(1.38,0,-1.52)*settle
 				size_factor=lerpf(size_factor,.74 if to_fort else .61,settle)
@@ -586,7 +586,7 @@ func impact_point(scene):
 	var wall=b.wall_hp(scene.cell,scene.walls)>0
 	if wall and b.urban():
 		var h=Rampart.height(b)
-		if scene.cell in b.platforms and scene.before[scene.actor].k==3:return dst+Vector3.UP*(h+1.4)
+		if scene.action=="射箭" and b.wall_hp(scene.cell)==b.wall_hp(scene.cell,scene.walls):return dst+deck(scene.cell)+Vector3.UP*1.4
 		if scene.cell==b.gate:return dst+Vector3(-3.55,h*.53,0)
 		if scene.cell not in b.platforms:dst.x+=2.075 if scene.cell.y%2==0 else -2.075
 		return dst+Vector3.UP*h+dir.normalized()*1.76
@@ -600,6 +600,7 @@ func arc_point(scene,i,q):
 	var unit=scene.before[scene.actor]
 	var stone=scene.action=="投石"
 	var src=terrain.place(unit.p)+Vector3.UP*(4.4 if stone else 5. if unit.k==8 else 2.7)
+	if stone and not medium.has(scene.actor) and b.on_wall(unit.p,scene.walls):src+=deck(unit.p)
 	if stone and medium.has(scene.actor):
 		var engine=bodies[scene.actor][0]
 		var cup=Vector3(0,.786,-.174)+Vector3(0,1.733,-1.12).rotated(Vector3.RIGHT,1.20)
@@ -611,7 +612,7 @@ func arc_point(scene,i,q):
 	var side=Vector3.UP.cross(dst-src).normalized()
 	var height=10. if stone else 3.1+(i%3)*.51
 	if unit.k==3 and b.urban():
-		if unit.p in b.platforms and b.wall_hp(unit.p,scene.walls)>0:src+=deck(unit.p)
+		if b.on_wall(unit.p,scene.walls):src+=deck(unit.p)
 		if b.screened(unit.p,scene.cell):height+=Rampart.height(b)+1.4
 	if scene.action=="射将":height=clampf(src.distance_to(dst)*.2,1.5,6.)
 	if not stone and unit.k<7:
@@ -620,8 +621,18 @@ func arc_point(scene,i,q):
 	return src.lerp(dst,q)+Vector3.UP*height*4.*q*(1.-q)
 
 
+func walk_point(p,hp):
+	var pos=terrain.place(p)
+	return pos+deck(p) if b.on_wall(p,hp) else pos
+
 func deck(p):
-	if b.urban():return Vector3.UP*Rampart.height(b)
+	if b.urban():
+		var x=0.
+		if p==b.gate:x=4.1
+		elif p not in b.platforms:
+			x=2.075 if p.y%2==0 else -2.075
+			if b.city_rank==1:x+=2.04
+		return Vector3(x,Rampart.height(b),0.)
 	return Vector3(-1.35,1.96,2.81) if p==b.city else Vector3(0,1.42,.84)
 
 # Only cut a local view through the intervening stone, never through

@@ -416,7 +416,7 @@ func panel(h,ui,state):
 			desc+="  士气 攻+%d%% 防+%d%%"%[u.spirit.x,u.spirit.y]
 			desc+="  同格暂停" if state.command.disabled else "  同格攻防+%d%%"%u.aura
 			if u.wit>=80:desc+=" 识破"
-		if b.high_bow(u):desc+="  城台+1"
+		if b.high_bow(u):desc+="  墙上+1"
 		if b.fire_support(u):desc+="  火箭 · 射门" if u.k==3 else "  火箭 · 攻城+%d%%"%b.FIRE_ENGINE_PERCENT
 		if state.command:
 			h.text(78,761,desc,15,BRIGHT[u.s],382)
@@ -474,7 +474,7 @@ func panel(h,ui,state):
 				label=name+(" · 本场已用" if name in state.unit.used else " · 每场一次")
 				hint=b.arts.detail(b,state.unit,name)
 	if b.urban() and not hint and not b.note:
-		hint="由"+b.bridge_name()+"过河 · 城门较弱" if b.moat else "城台可驻弓兵或投石车"
+		hint="由"+b.bridge_name()+"过河 · 城门较弱" if b.moat else "从城内登墙 · 沿墙换防"
 	if not hint:hint=b.note if b.note else "蓝罩加攻防 · 金环额外加攻"
 
 	if inspect_ai:
