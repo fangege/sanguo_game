@@ -1,3 +1,4 @@
+import {wardrobe} from './cast.js'
 import {wildlife} from './harvest.js'
 import {skiff} from './county.js'
 import {waymarks} from './waymarks.js'
@@ -7,8 +8,7 @@ import * as T from 'three'
 import {approach,scholar,ferryX} from './ferry.js'
 import {loc,gates,dist,stepX,stepZ} from './walk.js'
 import {gateState,grain,goods} from './life.js'
-const tone=[0x306763,0x59699a,0xd58449,0x598981,0x74648d,0x904537,0x4f5657,0x84775f]
-const ink=0x302933,skin=0xe7a977,wood=0x70412a
+const ink=0x302933,wood=0x70412a
 export function hamlet(district,geo,people){
  const group=district.group,root=new T.Group()
  root.name='长沙府 · 人间烟火'
@@ -46,7 +46,15 @@ export function hamlet(district,geo,people){
   o.scale.setScalar(scale*.082);o.rotation.y=r;o.position.copy(loc(p));o.receiveShadow=true
   root.add(o);return o
  }
- const hero=scholar()
+ const kit=wardrobe(),hero=scholar()
+ const cast=people.map(o=>{
+  const actor=kit.person(o)
+  root.add(actor.root)
+  return actor
+ })
+ const cattleModel=kit.beast('Buffalo')
+ const cow=cattleModel.mesh
+ root.add(cow);cow.scale.setScalar(.35*.082)
  root.add(hero.root)
  // A portable bamboo float for free exploration between scheduled crossings.
  const float=new T.Group(),pole=new T.CylinderGeometry(.0048,.0048,.16,8)
@@ -64,7 +72,7 @@ export function hamlet(district,geo,people){
  root.add(float)
  const shuttle=asset(24,.399,[0,0])
  const boats=[0,1].map(i=>asset(24,.399,[0,0]))
- const hull=asset(23,.407,[0,0],-Math.PI/2),cow=asset(68,.35,[917,694]),cart=asset(27,.32,[565,584]),truck=asset(27,.3,[552,567])
+ const hull=asset(23,.407,[0,0],-Math.PI/2),cart=asset(27,.32,[565,584]),truck=asset(27,.3,[552,567])
  // Delete only the baked sacks from private copies of the hull and carts.
  // The original gallery geometries and the old exhibition stay intact.
  for(const mesh of [hull,truck,cart]){
@@ -85,14 +93,13 @@ export function hamlet(district,geo,people){
   mesh.count=0;mesh.frustumCulled=false;mesh.receiveShadow=true;root.add(mesh)
   return mesh
  }
- const stones=pool(new T.BoxGeometry(),2800),blocks=pool(new T.BoxGeometry(),2700+people.length*14),lights=pool(new T.SphereGeometry(1,9,6),300,lit)
- const gowns=pool(new T.CylinderGeometry(.34,.5,1,10),8*people.length),round=pool(new T.SphereGeometry(.5,10,7),people.length*9)
- const hats=pool(new T.ConeGeometry(.5,1,14),people.length+16)
+ const stones=pool(new T.BoxGeometry(),2800),blocks=pool(new T.BoxGeometry(),2700),lights=pool(new T.SphereGeometry(1,9,6),300,lit)
+ const round=pool(new T.SphereGeometry(.5,10,7),people.length*3)
  const beam=(pool,p,w,h,d,c,yaw=0,tilt=0)=>{
   tmp.rotation.set(tilt,yaw,0,'YXZ');tmp.position.copy(p);tmp.scale.set(w,h,d);tmp.updateMatrix()
   pool.setMatrixAt(pool.count,tmp.matrix);pool.setColorAt(pool.count++,new T.Color(c))
  }
- const animateFields=wildlife(root,group,geo,blocks,beam)
+ const animateFields=wildlife(root,group,geo,blocks,beam,kit)
  const hill=geo.hill
  for(let i=1;i<hill.length;i++){
   const a=hill[i-1],b=hill[i],p=loc(a).lerp(loc(b),.5)
@@ -124,59 +131,13 @@ export function hamlet(district,geo,people){
  root.add(playerLamp)
  const pin=new T.Mesh(new T.RingGeometry(.018,.021,32),new T.MeshBasicMaterial({color:0xffdd8d,side:T.DoubleSide}))
  pin.rotation.x=-Math.PI/2;root.add(pin)
- const temp=new T.Vector3()
  function actor(o,pos,s,t,selected,lod){
-  const guard=o.gate!=null,field=o.kind==='乡野',robe=guard?0x732f26:tone[o.i%8]
-  const angle=s.yaw??(guard?Math.atan2(gates[o.gate].v,-gates[o.gate].u):o.i*2.39)
-  const size=s.boat!=null?.02:o.job==='牧童'?.019:.027
-  const c=Math.cos(angle),v=Math.sin(angle)
-  const gait=s.walk?Math.sin(t*5+o.i):0
-  function piece(pool,x,y,z,w,h,d,color,tilt=0){
-   temp.set(pos.x+size*(x*c+z*v),pos.y+size*y,pos.z+size*(z*c-x*v))
-   beam(pool,temp,size*w,size*h,size*d,color,angle,tilt)
-  }
-  if(lod===2){
-   piece(gowns,0,.91,0,.58,1.08,.46,robe)
-   piece(round,0,1.57,0,.37,.45,.37,skin)
-   for(const k of [-1,1])piece(blocks,k*.12,.25,k*gait*.1,.14,.5,.16,ink,k*gait*.44)
-   return
-  }
-  for(const k of [-1,1]){
-   piece(gowns,k*.099,.286,k*gait*.094,.165,.54,.187,ink,k*gait*.46)
-   const working=/锄草|整理|收拢|翻晒|拴马|理网|晾晒|采摘|清点|除草|卸货|锻铁|插秧|配药|烹饪|洒扫/.test(s.activity)
-   const swing=working?-1+.53*Math.sin(t*4):k*gait*-.32
-   piece(gowns,k*.23,1.05,working?.17:.015,.188,.51,.205,robe,swing)
-   piece(round,k*.23,.81,working?.36:.015,.121,.136,.128,skin)
-  }
-  piece(gowns,0,.664,0,.59,.65,.46,robe)
-  piece(gowns,0,1.14,0,.49,.45,.323,guard?0x38414d:robe)
-  if(lod===1){
-   piece(round,0,1.55,0,.36,.4,.36,skin)
-   piece(hats,0,1.79,0,field?.73:.45,.26,field?.73:.45,field?0xc69656:ink)
-   if(guard)piece(blocks,.324,1.08,.099,.042,2.13,.042,wood)
-   return
-  }
-  piece(blocks,0,.973,0,.43,.075,.33,0x51341f)
-  piece(blocks,-.04,1.24,.15,.043,.244,.019,0xf5ddb7,.07)
-  piece(round,0,1.532,0,.302,.385,.31,skin)
-  piece(round,0,1.643,-.015,.34,.264,.344,ink)
-  for(const x of [-.06,.06])piece(blocks,x,1.546,.145,.032,.034,.027,ink)
-  if(guard){
-   piece(round,0,1.716,0,.428,.26,.427,0x404552)
-   piece(hats,0,1.927,0,.12,.258,.12,0xc53b22)
-   piece(blocks,.324,1.08,.099,.042,2.13,.042,0x633827)
-   piece(hats,.324,2.233,.099,.1,.24,.1,0x9ca6a8)
-  }else if(field||o.i%4===2||o.job==='渡工')piece(hats,0,1.76,0,.773,.21,.773,0xc69656)
-  else piece(gowns,0,1.755,-.029,.25,.16,.24,ink)
-  if(o.i<5){
-   piece(blocks,0,1.154,-.245,.399,.52,.2,wood)
-   piece(blocks,0,1.425,-.24,.466,.084,.173,0xecc78a)
-  }
-  if(/负粮|提肉/.test(s.activity))piece(round,0,1.22,-.355,.683,.81,.52,0xc39755)
-  if(/锄草|除草|锻铁|撑篙/.test(s.activity)){
-   piece(blocks,.3,.85,.39,.044,s.boat!=null?3.9:1.75,.044,wood,.37)
-   if(s.boat==null)piece(blocks,.3,.11,.122,.27,.12,.15,0x414244)
-  }
+  const guard=o.gate!=null,unit=cast[o.i],mesh=unit.root
+  const heading=s.yaw??(guard?Math.atan2(gates[o.gate].v,-gates[o.gate].u):o.i*2.39)
+  if(!mesh.parent)root.add(mesh)
+  mesh.position.copy(pos);mesh.rotation.y=heading
+  mesh.scale.setScalar(s.boat!=null?.02:o.job==='牧童'?.019:.027)
+  unit.pose(lod,t*.5+o.i,t*3.4+o.i,!!s.walk,s.activity)
   if(s.boat==null)beam(shadows,pos.clone().add(new T.Vector3(0,.0013,0)),.011,.008,1,0xffffff,0,-Math.PI/2)
   if(selected){pin.visible=true;pin.position.copy(pos);pin.position.y+=.004}
  }
@@ -187,7 +148,7 @@ export function hamlet(district,geo,people){
  function render(t,state,poses,focus,night){
   signs.update(focus);nearby(focus);district.forest?.update(focus)
   const target=position(focus),freight=grain(t)
-  for(const o of [blocks,gowns,round,hats,shadows])o.count=0
+  for(const o of [blocks,round,shadows])o.count=0
   animateFields(state,focus)
   lights.visible=night>.28;playerLamp.visible=night>.18;playerLamp.position.copy(target);playerLamp.position.y+=.112
   shuttle.position.copy(loc(skiff(t,state.stop)))
@@ -210,12 +171,13 @@ export function hamlet(district,geo,people){
   if(state.follow<0)beam(shadows,hero.root.position.clone().add(new T.Vector3(0,.0018,0)),.013,.009,1,0xffffff,0,-Math.PI/2)
   float.visible=hero.root.visible&&!state.ride&&geo.afloat(...state.player)
   if(float.visible){float.position.copy(hero.root.position);float.rotation.y=state.yaw}
-  hero.pose(state.moving&&!float.visible?Math.sin(state.phase):0)
+  hero.pose(state.phase,state.moving&&!float.visible,t*.5)
   pin.visible=false
   for(const o of people){
    const s=poses[o.i]
-   const lod=state.follow===o.i?0:tier(dist(s.p,focus))
-   if(s.inside||lod===3)continue
+   const d=dist(s.p,focus)
+   const lod=state.follow===o.i||d<5?0:d<19?1:Math.max(2,tier(d))
+   if(s.inside||lod===3){cast[o.i].root.removeFromParent();continue}
    actor(o,position(s.p),s,t,o.i===state.follow,lod)
   }
   for(const a of people)if(a.load){
@@ -232,6 +194,9 @@ export function hamlet(district,geo,people){
   }
   const cattle=poses[30]
   cow.position.copy(position(cattle.inside?[917.8,693.87]:cattle.p));cow.position.x+=.036
+  cow.visible=cow.position.distanceToSquared(target)<5.4
+  cow.rotation.y=cattle.yaw??-1.42
+  cattleModel.pose(t*.5,!cattle.inside&&cattle.walk)
   const butcher=poses[8]
   cart.visible=!butcher.inside
   if(cart.visible){
@@ -258,7 +223,7 @@ export function hamlet(district,geo,people){
    p.x+=(i%3-1)*.021;p.y+=inside?.031+.014*Math.floor(i/15):.014;p.z+=inside?(Math.floor(i%15/3)-2)*.031:(Math.floor(i/3)-3.5)*.022
    beam(round,p,.02,.016,.03,0xcfab6f)
   }
-  for(const o of [blocks,gowns,round,hats,shadows]){
+  for(const o of [blocks,round,shadows]){
    o.instanceMatrix.needsUpdate=true
    if(o.instanceColor)o.instanceColor.needsUpdate=true
   }
@@ -275,5 +240,5 @@ export function hamlet(district,geo,people){
   for(const o of old)o.visible=!enable
   cargo.setMatrixAt(0,enable?empty:original);cargo.instanceMatrix.needsUpdate=true
  }
- return {show,render,root,position,uncover,chunks,signs,hero:hero.root}
+ return {show,render,root,position,uncover,chunks,signs,hero:hero.root,dispose(){kit.dispose();hero.dispose()}}
 }

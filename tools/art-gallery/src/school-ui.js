@@ -86,5 +86,5 @@ export function schoolUI(el,district,ctl,camera,redraw,shadow,resume){
  active(false)
  return {active,advance,annotate,held:()=>!panel.hidden&&hold,
   pause(value){if(!panel.hidden){hold=value;center()}},refit(){if(!panel.hidden&&all)center()},snapshot:()=>({t,hold,all}),
-  destroy(){panel.remove();for(const {label} of tags)label.remove()}}
+  destroy(){run.dispose();panel.remove();for(const {label} of tags)label.remove()}}
 }

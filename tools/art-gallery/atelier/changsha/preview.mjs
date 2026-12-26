@@ -1,3 +1,4 @@
+import './prepare-cast.mjs'
 import {cityAssets} from '../../src/changsha.js'
 import {build} from 'esbuild'
 import {readFileSync as read,writeFileSync as write} from 'node:fs'

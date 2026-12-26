@@ -166,6 +166,8 @@ const before=meshes.map(o=>[o.count,o.instanceMatrix.array.slice(),o.visible])
 const triangles=()=>meshes.reduce((n,m)=>n+(m.visible?m.count*(m.geometry.index?.count??m.geometry.attributes.position.count)/3:0),0)
 const original=triangles(),actors=hamlet(view.district,geo,all)
 actors.show(true)
+import {inspectCast} from './cast-test.mjs'
+inspectCast(all,actors.root)
 d.restore()
 const check=()=>{
  const focus=d.s.follow<0?d.s.player:d.poses[d.s.follow].p
@@ -199,4 +201,5 @@ for(const [i,o] of meshes.entries()){
  assert.equal(o.visible,before[i][2])
 }
 console.log('PASS geometry and transforms at all viewpoints / original instances restored')
+actors.dispose()
 view.dispose()

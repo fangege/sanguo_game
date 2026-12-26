@@ -251,5 +251,5 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
   paint();redraw()
  }
  return {active,advance,paint,held:()=>show&&(map.visible||day.s.paused&&!keys.size&&!stick[0]&&!stick[1]&&!day.s.path),
-  snapshot:()=>day.save(),restore:txt=>{if(txt)day.load(txt);paint()},destroy(){map.destroy();model.signs.dispose();model.chunks.dispose();yards.remove();clearTimeout(hideHint);clearTimeout(timeout);abort.abort();ui.remove()}}
+  snapshot:()=>day.save(),restore:txt=>{if(txt)day.load(txt);paint()},destroy(){map.destroy();model.dispose();model.signs.dispose();model.chunks.dispose();yards.remove();clearTimeout(hideHint);clearTimeout(timeout);abort.abort();ui.remove()}}
 }

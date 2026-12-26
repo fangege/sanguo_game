@@ -217,67 +217,68 @@ for j,(x,y,z,lean) in enumerate([(-.146,.274,1.316,-.49),(.142,.323,1.309,.46),(
         skin(rows,'菜叶' if k%3 else '叶脉')
         line(vein,[.005,.004,.003,.002,.001],'叶脉',4)
 
-for name,(verts,faces,colors,weights) in chunks.items():
-    mesh=bpy.data.meshes.new(name)
-    mesh.from_pydata(verts,[],faces)
-    slots=list(dict.fromkeys(colors))
-    for c in slots:mesh.materials.append(mats[c])
-    for p,c in zip(mesh.polygons,colors):
-        p.material_index=slots.index(c);p.use_smooth=len(p.vertices)<=4
-    bm=bmesh.new();bm.from_mesh(mesh)
-    bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces));bm.to_mesh(mesh);bm.free()
-    mesh.update()
-    assert not mesh.validate(),name
-    ob=bpy.data.objects.new(name,mesh);sc.collection.objects.link(ob)
-    ob.parent=arm
-    mod=ob.modifiers.new('Skin','ARMATURE');mod.object=arm
-    for i,w in enumerate(weights):
-        for key,value in ({w:1} if isinstance(w,str) else w).items():
-            vg=ob.vertex_groups.get(key) or ob.vertex_groups.new(name=key)
-            vg.add([i],value,'REPLACE')
-print('TRIS',sum(len(p.vertices)-2 for m in bpy.data.meshes for p in m.polygons))
-def pose(b,x=0,y=0,z=0):
-    p=arm.pose.bones[b]
-    p.rotation_euler=tuple(map(radians,(x,y,z)))
-    p.keyframe_insert('rotation_euler',frame=f,group=b)
-anim=arm.animation_data_create()
-sc.frame_start=0;sc.frame_end=72
-for clip,length in [('待机',72),('赶集',28),('招呼',60)]:
-    act=bpy.data.actions.new(clip);act.use_fake_user=True
-    anim.action=act
-    for f in range(0,length+1,2):
-        a=tau*f/length;walk=clip=='赶集'
-        wave=sin(a/2)**2 if clip=='招呼' else 0
-        wave=min(1,wave*1.6)
-        step=sin(a) if walk else 0
-        hip=arm.pose.bones['Hip']
-        hip.location=(.017*cos(a),0,-.031*step**2-.002) if walk else (0,0,-.004)
-        hip.keyframe_insert('location',frame=f,group='Hip')
-        pose('Hip',0,0,-4*step)
-        pose('Chest',5+sin(a)*1.3 if not walk else 8+1.3*cos(2*a),-3*wave,7*step)
-        pose('Head',-6+1.8*cos(2*a)+5*wave,-4*wave,(-3*step if walk else 6*sin(a))+19*wave)
-        for s in [-1,1]:
-            bend=max(0,s*cos(a))**2 if walk else 0
-            lift=wave if s==1 else 0
-            pose(B('Thigh'),-17*s*step-16*bend,0,s*2)
-            pose(B('Calf'),34*bend)
-            pose(B('Foot'),17*s*step-17*bend,0,4*s)
-            pose(B('Arm'),-4+15*s*step-22*lift,-s*(3+1.5*sin(a)+56*lift),0)
-            # Rotate forearm in shoulder space, palm facing out at the top of the greeting.
-            p=arm.pose.bones[B('Forearm')]
-            p.rotation_mode='QUATERNION'
-            base=Quaternion((1,0,0),radians(-6-4*sin(a)))
-            up=Quaternion((0,1,0),radians(18+16*sin(3*a))) @ Quaternion((1,0,0),.24)
-            up=up @ Quaternion((0,0,1),pi/2) @ Quaternion((1,0,0),radians(-172))
-            local=arm.pose.bones[B('Arm')].rotation_euler.to_quaternion().inverted() @ up
-            p.rotation_quaternion=base.slerp(local,lift)
-            p.keyframe_insert('rotation_quaternion',frame=f,group=p.name)
-            pose(B('Palm'),12*sin(3*a)*lift,0,0)
+if __name__=='__main__':
+    for name,(verts,faces,colors,weights) in chunks.items():
+        mesh=bpy.data.meshes.new(name)
+        mesh.from_pydata(verts,[],faces)
+        slots=list(dict.fromkeys(colors))
+        for c in slots:mesh.materials.append(mats[c])
+        for p,c in zip(mesh.polygons,colors):
+            p.material_index=slots.index(c);p.use_smooth=len(p.vertices)<=4
+        bm=bmesh.new();bm.from_mesh(mesh)
+        bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces));bm.to_mesh(mesh);bm.free()
+        mesh.update()
+        assert not mesh.validate(),name
+        ob=bpy.data.objects.new(name,mesh);sc.collection.objects.link(ob)
+        ob.parent=arm
+        mod=ob.modifiers.new('Skin','ARMATURE');mod.object=arm
+        for i,w in enumerate(weights):
+            for key,value in ({w:1} if isinstance(w,str) else w).items():
+                vg=ob.vertex_groups.get(key) or ob.vertex_groups.new(name=key)
+                vg.add([i],value,'REPLACE')
+    print('TRIS',sum(len(p.vertices)-2 for m in bpy.data.meshes for p in m.polygons))
+    def pose(b,x=0,y=0,z=0):
+        p=arm.pose.bones[b]
+        p.rotation_euler=tuple(map(radians,(x,y,z)))
+        p.keyframe_insert('rotation_euler',frame=f,group=b)
+    anim=arm.animation_data_create()
+    sc.frame_start=0;sc.frame_end=72
+    for clip,length in [('待机',72),('赶集',28),('招呼',60)]:
+        act=bpy.data.actions.new(clip);act.use_fake_user=True
+        anim.action=act
+        for f in range(0,length+1,2):
+            a=tau*f/length;walk=clip=='赶集'
+            wave=sin(a/2)**2 if clip=='招呼' else 0
+            wave=min(1,wave*1.6)
+            step=sin(a) if walk else 0
+            hip=arm.pose.bones['Hip']
+            hip.location=(.017*cos(a),0,-.031*step**2-.002) if walk else (0,0,-.004)
+            hip.keyframe_insert('location',frame=f,group='Hip')
+            pose('Hip',0,0,-4*step)
+            pose('Chest',5+sin(a)*1.3 if not walk else 8+1.3*cos(2*a),-3*wave,7*step)
+            pose('Head',-6+1.8*cos(2*a)+5*wave,-4*wave,(-3*step if walk else 6*sin(a))+19*wave)
+            for s in [-1,1]:
+                bend=max(0,s*cos(a))**2 if walk else 0
+                lift=wave if s==1 else 0
+                pose(B('Thigh'),-17*s*step-16*bend,0,s*2)
+                pose(B('Calf'),34*bend)
+                pose(B('Foot'),17*s*step-17*bend,0,4*s)
+                pose(B('Arm'),-4+15*s*step-22*lift,-s*(3+1.5*sin(a)+56*lift),0)
+                # Rotate forearm in shoulder space, palm facing out at the top of the greeting.
+                p=arm.pose.bones[B('Forearm')]
+                p.rotation_mode='QUATERNION'
+                base=Quaternion((1,0,0),radians(-6-4*sin(a)))
+                up=Quaternion((0,1,0),radians(18+16*sin(3*a))) @ Quaternion((1,0,0),.24)
+                up=up @ Quaternion((0,0,1),pi/2) @ Quaternion((1,0,0),radians(-172))
+                local=arm.pose.bones[B('Arm')].rotation_euler.to_quaternion().inverted() @ up
+                p.rotation_quaternion=base.slerp(local,lift)
+                p.keyframe_insert('rotation_quaternion',frame=f,group=p.name)
+                pose(B('Palm'),12*sin(3*a)*lift,0,0)
+        sc.frame_set(0)
+    anim.action=bpy.data.actions['待机']
     sc.frame_set(0)
-anim.action=bpy.data.actions['待机']
-sc.frame_set(0)
-bpy.ops.object.select_all(action='DESELECT')
-bpy.ops.wm.save_as_mainfile(filepath=str(Path('out/CS-123.blend').resolve()),compress=True)
-bpy.ops.export_scene.gltf(filepath=str(Path('assets/CS-123.glb').resolve()),export_animation_mode='ACTIONS',
- export_force_sampling=True,export_yup=True,export_skins=True,export_animations=True,export_def_bones=True,
- export_format='GLB',export_cameras=False,export_lights=False)
+    bpy.ops.object.select_all(action='DESELECT')
+    bpy.ops.wm.save_as_mainfile(filepath=str(Path('out/CS-123.blend').resolve()),compress=True)
+    bpy.ops.export_scene.gltf(filepath=str(Path('assets/CS-123.glb').resolve()),export_animation_mode='ACTIONS',
+     export_force_sampling=True,export_yup=True,export_skins=True,export_animations=True,export_def_bones=True,
+     export_format='GLB',export_cameras=False,export_lights=False)

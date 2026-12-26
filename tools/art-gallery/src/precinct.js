@@ -380,7 +380,7 @@ export function precinct(id,embedded){
  shadow.rotation.x=-Math.PI/2;scene.add(shadow)
  function pose(a,aspect,night){
   const y=plan.height(a.z)
-  hero.root.position.set(a.x,y,a.z);hero.root.rotation.y=a.yaw;hero.pose(a.moving?Math.sin(a.phase):0)
+  hero.root.position.set(a.x,y,a.z);hero.root.rotation.y=a.yaw;hero.pose(a.phase,a.moving)
   shadow.position.set(a.x,y+.026,a.z);shadow.rotation.x=-Math.PI/2-(tomb&&a.z>4.45?Math.atan(.34):0)
   if(!tomb){
    hemi.intensity=1.49-night*.93;sun.intensity=2.2-night*1.91
@@ -402,7 +402,7 @@ export function precinct(id,embedded){
  }
  function dispose(){
   scene.traverse(o=>{o.geometry?.dispose();o.material?.map?.dispose();o.material?.dispose();if(o.isInstancedMesh)o.dispose()})
-  sun.shadow.dispose()
+  hero.dispose();sun.shadow.dispose()
  }
  return {scene,camera,plan,title,pose,dispose}
 }

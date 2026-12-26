@@ -30,25 +30,25 @@ export function field(s){
    return b.crop+' +'+n+' · 前往东郊集交货'
   }}
 }
-export function wildlife(root,group,geo,blocks,beam){
- const birds=[]
+export function wildlife(root,group,geo,blocks,beam,kit){
+ const birds=[],kinds={'CS-069':'Rooster','CS-070':'Duck','CS-071':'Goose','CS-072':'Dog'}
  for(const o of group.children)if(/^CS-0(69|70|71|72)$/.test(o.name)){
   for(let i=0;i<o.count;i++){
-   const mesh=new T.Mesh(o.geometry,o.material),m=new T.Matrix4()
+   const {mesh,pose}=kit.beast(kinds[o.name]),m=new T.Matrix4()
    o.getMatrixAt(i,m);m.decompose(mesh.position,mesh.quaternion,mesh.scale)
-   birds.push({mesh,o,home:mesh.position.clone(),i:birds.length})
+   birds.push({mesh,pose,home:mesh.position.clone(),i:birds.length})
    mesh.castShadow=true;root.add(mesh)
   }
  }
  return (s,focus)=>{
   const center=loc(focus)
-  for(const {mesh,o,home,i} of birds){
+  for(const {mesh,pose,home,i} of birds){
    mesh.visible=center.distanceToSquared(home)<5.4
    if(!mesh.visible)continue
-   mesh.geometry=o.geometry
    const a=s.t*(.089+.003*i)+i*2.39,r=s.t<345||s.t>=1110?0:.027
    mesh.position.copy(home);mesh.position.x+=r*Math.sin(a);mesh.position.z+=r*.68*Math.cos(a)
-   mesh.rotation.set(r?Math.sin(5*a)*.1:0,Math.atan2(Math.cos(a),-.68*Math.sin(a)),r?.042*Math.sin(9*a):0)
+   mesh.rotation.y=Math.atan2(Math.cos(a),-.68*Math.sin(a))
+   pose(s.t*.5+i*1.78,r>0,!r)
   }
   for(const b of beds){
    if(dist(b.p,focus)>22)continue

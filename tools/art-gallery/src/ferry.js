@@ -1,6 +1,7 @@
 // All times are minutes after midnight. Route vertices use the same survey grid
 // as changsha.js. Each landing uses a waterline berth, not a landmark's centre.
 import * as T from 'three'
+import {wardrobe,traveler as scholar} from './cast.js'
 export const legs=[
  [[559.83,591.45],[559.45,591.63],[557.72,591.52]],
  [[557.72,591.52],[555.52,591.38],[554.91,594],[555.11,598.8],[554.85,602.13],[553.38,607.71],[553.73,611.4],[552.72,616],[552.77,621.3],[551.63,625.9],[551.28,629.97],[550.47,631.23]],
@@ -95,52 +96,7 @@ export function itinerary(base){
  return {tracks,sample,roads:[home,bank,west],piers:[eastPier,island,westPier]}
 }
 
-export function scholar(){
- const root=new T.Group(),body=new T.Group(),limbs=[]
- root.name='CSN-001';root.add(body)
- const blue=0x1e5359,trim=0x93c6b7,ink=0x262831,paper=0xffe6ae,skin=0xe6a16c
- const tube=(a,b,h)=>new T.CylinderGeometry(a,b,h,14)
- function shape(holder,g,c,x,y,z){
-  const o=new T.Mesh(g,new T.MeshLambertMaterial({color:c}))
-  holder.add(o);o.position.set(x,y,z);o.castShadow=true;return o
- }
- const box=(h,x,y,z,w,a,d,c)=>shape(h,new T.BoxGeometry(w,a,d),c,x,y,z)
- const ball=(h,x,y,z,w,a,d,c)=>{const s=shape(h,new T.SphereGeometry(1,14,9),c,x,y,z);s.scale.set(w,a,d)}
- shape(body,tube(.178,.255,.455),blue,0,.795,0).scale.z=.723
- shape(body,tube(.209,.182,.384),blue,0,1.173,0).scale.z=.705
- shape(body,tube(.186,.202,.075),0x6d3925,0,.99,0).scale.z=.775
- shape(body,tube(.151,.204,.091),blue,0,1.384,0).scale.z=.73
- box(body,.007,1.254,.149,.042,.335,.021,paper).rotation.z=-.582
- box(body,-.066,1.321,.14,.037,.199,.023,trim).rotation.z=.624
- ball(body,0,1.548,0,.152,.19,.15,skin)
- ball(body,0,1.637,-.022,.162,.137,.16,ink)
- shape(body,tube(.128,.17,.124),ink,0,1.733,-.02)
- shape(body,tube(.166,.174,.035),trim,0,1.693,-.018)
- box(body,0,1.698,.155,.037,.039,.012,paper)
- box(body,0,1.161,-.232,.373,.488,.182,0x964e24)
- for(let i=0;i<4;i++)box(body,0,1.283+i*.054,-.24,.386,.034,.182,i%2?paper:0x98603b)
- shape(body,tube(.043,.043,.481),paper,0,1.512,-.23).rotation.z=Math.PI/2
- for(const s of [-1,1]){
-  ball(body,s*.061,1.564,.138,.014,.011,.012,ink)
-  box(body,s*.152,1.182,.096,.035,.43,.048,0xc3894e)
-  const arm=new T.Group(),leg=new T.Group()
-  body.add(arm);root.add(leg);limbs.push({s,arm,leg})
-  arm.position.set(.211*s,1.318,0);arm.rotation.z=s*.124;leg.position.set(.103*s,.697,0)
-  shape(arm,tube(.094,.112,.449),blue,0,-.181,0)
-  shape(arm,tube(.114,.112,.038),trim,0,-.41,0)
-  ball(arm,0,-.47,.026,.057,.083,.061,skin)
-  shape(leg,tube(.099,.066,.57),0x3e4543,0,-.278,0)
-  ball(leg,0,-.63,.045,.089,.065,.145,ink)
- }
- root.scale.setScalar(.03)
- return {root,pose(step){
-  for(const {s,arm,leg} of limbs){
-   leg.rotation.x=.446*s*step;arm.rotation.x=-.324*s*step-.079
-   leg.position.y=.697-.059*step*step
-  }
-  body.position.y=.031*step*step;body.rotation.y=.059*step
- }}
-}
+export {scholar}
 
 export function approach(parts,path,base){
  // Surface ribbons share their centre samples with the walking track.
@@ -211,7 +167,7 @@ export function approach(parts,path,base){
 }
 export function schoolRun(district){
  const {base,group}=district,path=itinerary(base)
- const root=new T.Group(),map=new T.Group(),youth=scholar()
+ const root=new T.Group(),map=new T.Group(),youth=scholar(),crew=wardrobe(),boatmen=[]
  root.name='朱张渡 · 书生一日';group.add(root)
  approach(root,path,base)
  root.add(map,youth.root)
@@ -223,7 +179,10 @@ export function schoolRun(district){
    part.position.set(x,y,0);part.scale.setScalar(s*.082)
    part.castShadow=true;part.receiveShadow=true;o.add(part)
   }
-  mount('CS-024',.36,0,0);mount('CS-021',.325,.078,.024)
+  mount('CS-024',.36,0,0)
+  const boatman=crew.person({job:'渡工',i:26+i,id:'渡工'+i})
+  boatman.root.position.set(.078,.024,0);boatman.root.scale.setScalar(.325*.082)
+  o.add(boatman.root);boatmen.push(boatman)
   // The short board is only laid while tied up. It spans hull rail to pier.
   const board=new T.Mesh(new T.BoxGeometry(.031,.002,.038),new T.MeshLambertMaterial({color:0xc4915c}))
   board.position.set(passenger*.08182,deck-.0008,.037);board.name='跳板'
@@ -248,6 +207,7 @@ export function schoolRun(district){
   const state=path.sample(t)
   map.visible=overview
   for(let i=0;i<2;i++){
+   boatmen[i].pose(0,t*.5,0,false,'撑篙')
    const u=ferryX(i,t)
    ferries[i].position.copy(point(u,Z,0))
    ferries[i].getObjectByName('跳板').visible=crossings[i].some(x=>Math.abs(x-u)<.00001)
@@ -258,10 +218,10 @@ export function schoolRun(district){
   actor.position.copy(state.p)
   if(parent!==root)actor.position.sub(parent.position)
   actor.rotation.y=state.yaw
-  youth.pose(state.walking?Math.sin(state.offset*168):0)
+  youth.pose(state.offset*168,state.walking)
   cursor.position.copy(state.p);pin.position.copy(state.p);pin.position.y+=.004
   pin.visible=!overview
   return state
  }
- return {path,root,labels,ferries,actor:youth.root,update}
+ return {path,root,labels,ferries,actor:youth.root,update,dispose(){youth.dispose();crew.dispose()}}
 }
