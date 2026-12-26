@@ -113,7 +113,7 @@ func animate(saved):
 		duration=.22+per_cell*(route.size()-1)+(.42 if joining else 0.)
 	else:
 		# The AI selects its skill after snapshot(), before resolving the attack.
-		action="斩将" if resolved==null else board.weapon(resolved,end)
+		action="斩将" if resolved==null else board.weapon(resolved,end,walls)
 		duration={"冲击":.98,"盾击":.84,"短兵":.8,"长枪":.86,"射将":1.08,"射箭":1.02,"投石":1.22}.get(action,1.)
 		impact={"投石":.59,"射将":.65,"射箭":.54,"冲击":.5}.get(action,.48)
 		if action in board.arts.RANGE:

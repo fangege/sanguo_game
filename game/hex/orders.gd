@@ -153,8 +153,8 @@ func danger(b,u,p):
 		if foe.s==u.s or foe.k>=7:continue
 		var d=b.dist(foe.p,p)
 		if d>b.radius(foe) or (b.screened(foe.p,p) and not b.bow_cover(foe,p)):continue
-		if foe.k==3 and d==2 and not b.clear_shot(foe.p,p):continue
-		loss+=b.army.count[foe.id]*b.Army.MATCH[foe.k][u.k]*.0035*b.Army.ARMOR[u.k]*(1.-b.bow_cover(foe,p)*.01)
+		if foe.k==3 and d>=2 and not b.clear_shot(foe.p,p):continue
+		loss+=b.army.count[foe.id]*b.Army.MATCH[b.attack_type(foe,p)][u.k]*.0035*b.Army.ARMOR[u.k]*(1.-b.bow_cover(foe,p)*.01)
 	return minf(1.5,loss/maxi(1,b.army.count[u.id]))
 
 func description(b):
@@ -194,10 +194,10 @@ func formation_cost(b,u,p,goal,tier):
 	var distance=b.dist(p,goal)
 	var cost=0.
 	if u.k in FIRE:
-		var reach=b.radius(u)
+		var reach=b.radius(u,p)
 		if distance<=reach:
 			cost-=16.*(distance-1)
-			if u.k==3 and distance==2 and not b.clear_shot(p,goal):cost+=22.
+			if u.k==3 and distance>=2 and not b.clear_shot(p,goal):cost+=22.
 	if u.k in [4,5] and distance>1 and b.turn<=3:
 		var support=99
 		for ally in b.units.values():

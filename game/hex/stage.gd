@@ -10,6 +10,9 @@ var forts={}
 var flags={}
 var engines={}
 var medium={}
+# A short-lived militia pose for a ranged crew. The formation ID, badge,
+# combat record and model used outside the strike do not change.
+var crews={}
 var grounded={}
 
 # Preserve the slot layout. Only resample when the rank moves or turns.
@@ -343,6 +346,17 @@ func update_units(scene):
 		if not root.visible:continue
 		var u=list[id]
 		var playing=active and scene.actor==id
+		var melee=playing and scene.action=="短兵" and u.k in [3,6]
+		var pose_kind=0 if melee else u.k
+		if medium.has(id) and u.k in [3,6]:
+			if melee and not crews.has(id):
+				var crew=style.medium_rank(0,u.s)
+				if crew:
+					root.add_child(crew)
+					crews[id]=crew
+			if crews.has(id):
+				medium[id].visible=not melee
+				crews[id].visible=melee
 		var reverse=active and (scene.partner==id or scene.partner_escort==id)
 		var accompanying=active and scene.action=="行军" and (scene.escort==id or scene.partner_escort==id)
 		var walking=(playing or accompanying or reverse) and scene.action=="行军"
@@ -406,7 +420,7 @@ func update_units(scene):
 		if garrison:pos+=deck(u.p)
 		var stacked=u.k==7 and (garrison or b.occupant(u.p)!=-1) and (not playing or scene.action=="射将" or scene.action in b.arts.RANGE) and not accompanying
 		if stacked:pos+=Vector3(1.38,0,-1.52)
-		var size_factor=(1.04 if b.urban() else .74) if garrison else .61 if stacked else (1.22 if u.k==7 else 1.57 if u.k<4 else 1.46 if u.k==6 else 1.37)
+		var size_factor=(1.04 if b.urban() else .74) if garrison else .61 if stacked else (1.22 if u.k==7 else 1.57 if pose_kind<4 else 1.46 if u.k==6 else 1.37)
 		if walking:
 			var depart=scene.cells[1 if reverse else 0]
 			var from_fort=b.wall_hp(depart,hp)>0
@@ -463,7 +477,7 @@ func update_units(scene):
 		command_fx[id].visible=command>0
 		aura_fx[id].material_override.albedo_color=Color(.60,.95,1.,.49+.08*sin(scene.clock*2.4))
 		command_fx[id].rotation.y=scene.clock*.24
-		if engines.has(id):engines[id].rotation.x=1.22*hit
+		if engines.has(id):engines[id].rotation.x=0. if melee else 1.22*hit
 		var horse=u.k in [4,5]
 		var envelope=sin(PI*clampf(scene.travel()*5.,0.,.5)) if walking else 0.
 		if walking:envelope*=smoothstep(0.,.13,1.-scene.travel())
@@ -471,8 +485,8 @@ func update_units(scene):
 		if medium.has(id):
 			# Keep the full mesh around the lens focus. A small hysteresis avoids flicker.
 			var focus=Vector3((shift.x-MID.x)*.1,0.,(shift.y-MID.y)*.1/Country.PITCH)
-			var batch=medium[id]
-			if terrain.rolling:ground_rank(id,root,batch)
+			var batch=crews[id] if melee and crews.has(id) else medium[id]
+			if terrain.rolling:ground_rank(-1-id if melee else id,root,batch)
 			var close=zoom>=(1.38 if batch.detailed else 1.48) and pos.distance_to(focus)<(17. if batch.detailed else 15.)
 			var action=-1
 			var phase=0.
@@ -493,13 +507,13 @@ func update_units(scene):
 			man[0].rotation.z=.055*stride
 			man[0].rotation.x=.17*hit-.24*recoil
 			man[2].rotation.x=hit*(.37 if u.k==2 else .96)-.29*stride
-			man[2].rotation.y=hit*(-.63 if u.k==0 else .0)
+			man[2].rotation.y=hit*(-.63 if pose_kind==0 else .0)
 			man[2].position.z=uniforms[u.k+10*u.s][4].z+(.54 if u.k==2 else .13)*hit
 			if man[0].mesh.has_meta("infantry_rig"):
 				# Both hands follow the same shoulder pivot. Keep the grip attached
 				# while lowering the spear, raising the crossbow or swinging the mace.
 				man[2].position.z=0.
-				match u.k:
+				match pose_kind:
 					0:
 						man[2].rotation.x=.84*hit-.26*stride
 						man[2].rotation.y=-.51*hit

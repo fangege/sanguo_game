@@ -413,9 +413,9 @@ func unit_detail(u):
 		if b.army.count[u.id]>3000:detail+=" · 破墙最多计3000人"
 	if b.urban() and u.k==3 and u.s==b.army.attacker:
 		detail="城台驻军减伤30% · 隔墙减伤50%"
-	if u.k==6:detail="单格投石 · 移动后不能发射" if b.urban() else "移动后不能投石"
+	if u.k==6:detail="移动后仅可短兵"
 	if b.urban() and u.s!=b.army.attacker and u.k in [3,6]:
-		detail="城台射程 +1 · 受箭伤 −30%" if b.high_bow(u) else "弓兵、投石可登城台"
+		detail="城台射程 +1 · 受箭伤 −30%" if b.high_bow(u) else "城内可登台 · 射程 +1"
 	if u.k==7:detail="邻格用刀 · 两格射箭 · 骑行"
 	if u.skill in b.arts.RANGE:return b.arts.detail(b,u,u.skill)
 	if u.skill:detail="原地射击可达敌将，无反击 · R 取消" if u.skill=="射将" else "右键冲击可达敌将，原路返回 · E 取消"
@@ -488,7 +488,7 @@ func display_state(u,hover,ok):
 					risk="护卫反击 −%d  "%row[2]+("我将败退" if lethal else "我将 %d → %d"%[u.hp,u.hp-row[2]])
 			combat=true
 		elif row:
-			if u.k==7 and row[0]=="攻击":row[0]=b.weapon(u,hover)
+			if row[0]=="攻击" and (u.k==7 or b.close_combat(u,hover)):row[0]=b.weapon(u,hover)
 			hint="本段破墙 %d · 剩余 %d"%[row[1],b.wall_hp(hover)-row[1]] if row[0]=="破墙" and b.urban() else "%s %d   反击 %d"%row
 			if row[0]=="攻击" and b.bow_cover(u,hover)>0:
 				var cover=b.bow_cover(u,hover)
@@ -513,7 +513,10 @@ func display_state(u,hover,ok):
 			if b.fire_adviser(u) and b.units[id].k in [3,6] and b.units[id].s==u.s:
 				effect="同格火箭 · "+b.fire_description(b.units[id].k)
 			hint=effect
-		elif ok and hover in area:hint="移动消耗 %d"%area[hover]+("  到达即停" if b.stopped(u,hover) else "")
+		elif ok and hover in area:
+			hint="移动消耗 %d"%area[hover]+("  到达即停" if b.stopped(u,hover) else "")
+			if b.high_bow(u,hover)!=b.high_bow(u):
+				hint=("登台" if b.high_bow(u,hover) else "下城")+" · "+hint+" · 射程 %d"%b.radius(u,hover)
 		if ok and u.k==3 and b.urban() and u.s==b.army.attacker and not combat and hover==b.gate and b.wall_hp(hover)>0:
 			hint="火箭已备 · 靠近城门再射击" if b.fire_support(u) else "智力≥80的军师同格，弓兵可射城门"
 		var officer=b.occupant(hover,true)

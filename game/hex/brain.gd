@@ -99,7 +99,7 @@ func attacks(b,tier):
 					if u.k==6:
 						if p!=bombard:continue
 					elif b.breached() or (p!=goal and u.k!=3):continue
-				if u.k==6 and goal!=b.VOID and not b.breached() and row[0]!="破墙" and b.objective_distance(u.p,goal)>3:continue
+				if u.k==6 and goal!=b.VOID and not b.breached() and row[0]!="破墙" and not b.close_combat(u,p) and b.objective_distance(u.p,goal)>b.radius(u):continue
 				var score=float(row[1])
 				if row[0]=="斩将":
 					if row[2]>=u.hp:continue
@@ -230,15 +230,15 @@ func reply(b,order,blocked):
 	for action in attacks(sim,0):worst=maxf(worst,action.score)
 	# Also test enemy advances into a legal firing position (siege engines cannot fire after moving).
 	for v in sim.units.values():
-		if not sim.active(v) or v.k>=6:continue
+		if not sim.active(v) or v.k>=7:continue
 		var area=sim.reach(v)
 		if sim.phase==sim.army.attacker and sim.city in area:return 100000.
 		var original=v.p
 		for target in sim.units.values():
 			if target.s==v.s or target.k>=7 or (sim.protected_site(target.p,v.s) and v.k!=3):continue
-			if sim.dist(original,target.p)>v.mp+sim.radius(v):continue
+			if sim.dist(original,target.p)>v.mp+sim.radius(v)+int(v.k==3 and sim.urban()):continue
 			for p in area:
-				if p==original or sim.dist(p,target.p)>sim.radius(v):continue
+				if p==original or sim.dist(p,target.p)>(1 if v.k==6 else sim.radius(v,p)):continue
 				v.p=p
 				v.moved=true
 				var row=sim.preview(v,target.p)
@@ -291,7 +291,7 @@ func siege_move(b,u,home,passenger,tier):
 				aim=enemy.p
 		if not broken and u.k in [3,6]:
 			for p in b.platforms:
-				if b.occupant(p)<0 and passenger==null:
+				if b.occupant(p)<0 and b.occupant(p,true)<0 and b.wall_hp(p)>0:
 					aim=p
 					break
 	var ranged=u.k in [3,6]
@@ -329,7 +329,7 @@ func siege_move(b,u,home,passenger,tier):
 		var value=field.get(p,99)*12.+area[p]*.25
 		if ranged:
 			var distance=b.dist(p,aim)
-			if distance<=b.radius(u) and not b.screened(p,aim):value=6.-distance
+			if distance<=b.radius(u,p) and not b.screened(p,aim) and (u.k!=3 or b.clear_shot(p,aim)):value=6.-distance
 			if u.k==3 and not home and not broken:
 				# Seek a clear shot from beside the crossing, leaving the bridge to melee.
 				if b.dist(p,b.gate)<=b.radius(u) and b.clear_shot(p,b.gate):
@@ -338,7 +338,7 @@ func siege_move(b,u,home,passenger,tier):
 				for top in b.platforms:
 					if b.wall_hp(top)>0 and b.occupant(top)>=0 and b.dist(p,top)<=b.radius(u) and b.clear_shot(p,top):
 						value-=26.
-			if home and p in b.platforms and b.wall_hp(p)>0:value=-80.
+			if home and p in b.platforms and b.wall_hp(p)>0 and not inside:value=-80.
 			if keep_clear and b.land[p] in [b.bridge_name(),"缺口"]:value+=45. if tier else 14.
 			if not home and not broken and u.k==6 and distance<=b.radius(u):value-=45.
 			if fire_at!=b.VOID and distance<=b.radius(u):
@@ -386,7 +386,7 @@ func advance(b,u,tier):
 		return
 	var passenger=b.units.get(b.companion(u))
 	var home=b.city!=b.VOID and b.phase!=b.army.attacker
-	if home and b.wall_hp(u.p)>0:
+	if home and b.wall_hp(u.p)>0 and not (b.high_bow(u) and b.breached()):
 		b.hold(u,true)
 		return
 	if b.urban():

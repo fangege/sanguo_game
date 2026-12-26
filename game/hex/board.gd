@@ -3,7 +3,7 @@ extends RefCounted
 const Army=preload("res://game/battle/formation.gd")
 const Terrain=preload("res://game/shared/terrain.gd")
 const MOVE=[2,2,2,2,5,4,2]
-const RANGE=[1,1,1,2,1,1,3]
+const RANGE=[1,1,1,3,1,1,4,2,2]
 const DIR=[Vector2i.RIGHT,Vector2i.DOWN,Vector2i(-1,1),Vector2i.LEFT,Vector2i.UP,Vector2i(1,-1)]
 const VOID=Vector2i(-99,-99)
 var army
@@ -343,7 +343,9 @@ func can_enter(u,p):
 	if not land.has(p) or land[p] in ["山峰","护城河"] or protected_site(p,u.s) or hostile(p,u.s):return false
 	if urban() and wall_hp(u.p)>0 and column(p)<=WALL_X:return false
 	if urban() and wall_hp(p)>0:
-		return p in platforms and u.k in [3,6] and companion(u)<0 and column(u.p)>WALL_X
+		# Only the two firing positions admit a defending ranged formation.
+		# A bound officer follows the formation, never enters independently.
+		return p in platforms and u.k in [3,6] and column(u.p)>WALL_X
 	if urban() and p==city and u.s==army.attacker and not breached():return false
 	return not (p==city and u.s==army.attacker and u.k in [3,6,7])
 
@@ -378,7 +380,7 @@ func movement(u,via,charge=false):
 			var terminal=officer>=0 and units[officer].s!=u.s
 			if not terminal:
 				if not can_enter(u,b) or occupant(b,u.k==7)>=0:continue
-				if carrying and occupant(b,true)>=0:continue
+				if (carrying or (urban() and wall_hp(b)>0)) and occupant(b,true)>=0:continue
 			costs[b]=value
 			via[b]=a
 			if not terminal and not (urban() and wall_hp(b)>0):q.append(b)
@@ -454,9 +456,9 @@ func hold(u,guard):
 	u.done=true
 	u.mp=0
 
-# Only an archer stationed on a standing defender platform gains range.
-func high_bow(u):
-	return u.k==3 and urban() and u.s!=army.attacker and u.p in platforms and wall_hp(u.p)>0
+func high_bow(u,position=null):
+	var p=u.p if position==null else position
+	return u.k in [3,6] and urban() and u.s!=army.attacker and p in platforms and wall_hp(p)>0
 
 # Cover is local to the target and the exact flight path, not a global breach flag.
 func bow_cover(u,p):
@@ -483,21 +485,36 @@ func fire_support(troop,roster=null):
 func fire_description(k):
 	return "弓兵可射城门" if k==3 else "投石攻城 +%d%%"%FIRE_ENGINE_PERCENT
 
-func radius(u):
+func radius(u,position=null):
 	if u.skill in arts.RANGE:return arts.reach(self,u)
-	if u.k<7:return maxi(1,RANGE[u.k]+int(high_bow(u))-u.effects.get("迷阵",{}).get("range_loss",0))
-	return RANGE[3]
+	if u.k<7:return maxi(1,RANGE[u.k]+int(high_bow(u,position))-u.effects.get("迷阵",{}).get("range_loss",0))
+	return RANGE[u.k]
 
-func weapon(u,p):
+# Resolve contact against a unit separately from a shot at a structure.
+# Animation uses pre-impact HP so a destroyed gate never changes the weapon.
+func close_combat(u,p,snapshot=null):
+	return u.k in [3,6] and dist(u.p,p)==1 and not (u.s==army.attacker and wall_hp(p,snapshot)>0)
+
+func attack_type(u,p):
+	return 0 if close_combat(u,p) else u.k
+
+func weapon(u,p,snapshot=null):
 	if u.skill:return u.skill
+	if close_combat(u,p,snapshot):return "短兵"
 	if u.k==7:return "短兵" if dist(u.p,p)==1 else "射箭"
 	return ["短兵","盾击","长枪","射箭","冲击","冲击","投石","","射箭"][u.k]
 
 func clear_shot(a,p):
 	if land[a] in ["城台","丘陵","山地","碉堡","主城","城墙"]:return true
+	# At least one shortest line must have clear intermediate tiles.
+	return open_line(a,p,dist(a,p))
+
+func open_line(a,p,left):
+	if left<=1:return true
 	for v in DIR:
 		var m=a+v
-		if dist(m,p)==1 and land.get(m,"山峰") not in ["山峰","树林","丘陵","山地"]:return true
+		if dist(m,p)!=left-1 or land.get(m,"山峰") in ["山峰","树林","丘陵","山地"]:continue
+		if open_line(m,p,left-1):return true
 	return false
 
 # Derive the total from living officers. No permanent bonus on the campaign army.
@@ -599,14 +616,14 @@ func duel_block(u,p,area=null):
 	return "" if p in area else "本次行动无法到达"
 
 func target(u,p,area=null):
-	if not active(u) or p not in land or land[p]=="山峰" or (u.k==6 and u.moved):return ""
+	if not active(u) or p not in land or land[p]=="山峰" or (u.k==6 and u.moved and not close_combat(u,p)):return ""
 	if u.skill in arts.RANGE:return u.skill if arts.target(self,u,p) else ""
 	if u.skill and not officer_skill(u):return ""
 	if officer_skill(u):return u.skill if duel_block(u,p,area)=="" else ""
 	var d=dist(u.p,p)
 	if d<1 or d>radius(u):return ""
 	var id=occupant(p)
-	if d==2 and u.k in [3,7,8] and not clear_shot(u.p,p):return ""
+	if d>=2 and u.k in [3,7,8] and not clear_shot(u.p,p):return ""
 	if urban() and u.k==3 and u.s==army.attacker:
 		if p==gate and wall_hp(p)>0 and fire_support(u):return "破墙"
 		# Suppress a garrison without damaging its platform or targeting a sheltered officer.
@@ -640,16 +657,17 @@ func disruption(u):
 	return penalty
 
 func damage(u,v):
-	var base=army.count[u.id]*[.28,.32,.38,.32,.38,.44,.49][u.k] if u.k<7 else (145. if u.k==8 else 45.+u.aura*4.)
+	var kind=attack_type(u,v.p)
+	var base=army.count[u.id]*[.28,.32,.38,.32,.38,.44,.49][kind] if u.k<7 else (145. if u.k==8 else 45.+u.aura*4.)
 	var factor=Army.ARMOR[v.k]*army.power[u.s]/army.power[v.s]
 	factor/=1.+morale(v.s).y*.01
 	if u.k<7:factor*=1.+morale(u.s).x*.01
-	if u.k<7:factor*=Army.MATCH[u.k][v.k]*.01
+	if u.k<7:factor*=Army.MATCH[kind][v.k]*.01
 	elif u.k==7 and not u.skill:
 		factor*=personal_attack(u)
 		if weapon(u,v.p)=="射箭":factor*=Army.MATCH[3][v.k]*.01
 	if land[v.p] in ["树林","丘陵"]:factor*=.8
-	if u.k==3:factor*=1.-bow_cover(u,v.p)*.01
+	if kind==3:factor*=1.-bow_cover(u,v.p)*.01
 	if v.guard:factor*=.72
 	factor*=1.-disruption(u)
 	if v.effects:factor*=1.+disruption(v)
@@ -684,7 +702,7 @@ func preview(u,p,area=null):
 		"攻击":
 			var v=units[id]
 			hit=damage(u,v)
-			if radius(u)==1 and u.k<7 and v.k not in [3,6] and hit<army.count[id]:
+			if u.k<7 and attack_type(u,p) not in [3,6] and v.k not in [3,6] and hit<army.count[id]:
 				back=mini(army.count[u.id]-1,roundi(damage(v,u)*.45))
 	return [kind,hit,back]
 
@@ -713,7 +731,7 @@ func attack(u,p):
 	trace=[u.p,p]
 	trace_actor=u.id
 	hold(u,false)
-	note=u.title+" · "+(weapon(u,p) if u.k==7 else row[0])+" %d  反击 %d"%[row[1],row[2]]
+	note=u.title+" · "+(weapon(u,p) if u.k==7 or close_combat(u,p) else row[0])+" %d  反击 %d"%[row[1],row[2]]
 	match row[0]:
 		"破墙":
 			if fire_support(u):note=("火箭破门" if u.k==3 else "火箭投石")+" −%d"%row[1]
