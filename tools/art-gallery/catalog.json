@@ -14633,5 +14633,30 @@
       1
     ],
     "paletteLabels": {}
+  },
+  {
+    "id": "CS-123",
+    "name": "背篓菜农",
+    "version": 1,
+    "folder": "长沙模型库",
+    "desc": "村民 NPC · 清晨出村赶集。斗笠下留着短髭，穿靛蓝斜襟短褂和绑腿草鞋，竹背篓里装着刚拔的萝卜。",
+    "check": "切换待机、赶集和招呼，转到侧后方检查背篓、菜叶与斗笠。含斗笠高约 1.85 米。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 乡野模型 / 人物试作",
+        "source": "CS-123.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.45,
+      0.14,
+      1
+    ],
+    "paletteLabels": {}
   }
 ]

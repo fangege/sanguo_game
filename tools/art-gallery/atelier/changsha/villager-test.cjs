@@ -1,0 +1,45 @@
+const {chromium}=require('playwright'),assert=require('node:assert/strict')
+const list=require('../../catalog.json').filter(m=>m.folder==='长沙模型库')
+;(async()=>{
+ const b=await chromium.launch({executablePath:process.env.CHROME,args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']})
+ try {
+ const p=await b.newPage({viewport:{width:1270,height:824}}),errors=[]
+ p.setDefaultTimeout(155000)
+ p.on('pageerror',e=>{errors.push(e.message);console.log(String(e).slice(0,200))})
+ await p.route('http://localhost/**',async route=>{
+  const path=new URL(route.request().url()).pathname
+  if(path==='/')return route.fulfill({path:'out/index.html'})
+  if(path==='/gallery.js')return route.fulfill({path:'out/gallery.js'})
+  if(/^\/models\/[A-Z]+-\d+\.glb$/.test(path))return route.fulfill({path:'assets/'+path.split('/').pop()})
+  return route.fulfill({json:path==='/_gallery/folders'?{entries:[]}:[]})
+ })
+ assert.equal(list.filter(m=>m.id==='CS-123').length,1)
+ await p.goto('http://localhost/#CS-123')
+ await p.waitForSelector('.side')
+ assert.equal(await p.locator('#model-id').textContent(),'CS-123')
+ const clips=p.locator('select[aria-label=动作]')
+ await clips.waitFor({timeout:20000})
+ assert.deepEqual((await clips.locator('option').allTextContents()).sort(),['待机','赶集','招呼'].sort())
+ await p.screenshot({path:'out/villager.jpg',quality:94})
+ for(const label of ['待机','招呼','赶集']){
+  await clips.selectOption({label})
+  if(await p.locator('.play').textContent()==='暂停动作')await p.locator('.play').click()
+  await p.locator('input[aria-label=动作进度]').evaluate((el,val)=>{el.value=val;el.dispatchEvent(new Event('input',{bubbles:true}))},label==='赶集'?'250':'500')
+  await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))))
+  assert.equal(await p.locator('.play').textContent(),'播放动作')
+  assert.equal(await p.locator('input[aria-label=动作进度]').inputValue(),label==='赶集'?'250':'500')
+  await p.locator('.model-pane.active canvas').first().screenshot({path:'out/villager-'+label+'.jpg',quality:95,style:'.model-pane .top,.model-pane .foot,.model-pane .side,.model-pane .hud,.pane-metrics,.motion{visibility:hidden!important}'})
+ }
+ await p.locator('.palette-panel .section button').click()
+ const colors=p.locator('.palette-row input')
+ assert(await colors.count()>=10)
+ const coat=p.locator('input[aria-label="靛青短褂 自定义颜色"]')
+ assert.equal(await coat.count(),1)
+ await coat.fill('#82422f')
+ assert.equal(await coat.inputValue(),'#82422f')
+ await p.getByText('复制配色并列查看',{exact:true}).click()
+ await p.waitForFunction(()=>document.querySelectorAll('select[aria-label=动作]').length===2)
+ assert.deepEqual(errors,[])
+ console.log('PASS CS-123 gallery, idle, walk and wave')
+ }finally{await b.close()}
+})().catch(err=>{console.error(err);process.exit(1)})
