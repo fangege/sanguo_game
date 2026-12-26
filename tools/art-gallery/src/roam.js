@@ -1,5 +1,5 @@
-import {precinct} from './precinct.js'
-import {enter,findDoor} from './thresholds.js'
+import {districts} from './districts.js'
+import {rimDistance} from './marches.js'
 import {compass} from './compass.js'
 import * as T from 'three'
 import {geography,gates,limit,dist} from './walk.js'
@@ -14,13 +14,13 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
  ui.className='cs-life'
  const btn=(k,v)=>'<button data-cmd="'+k+'">'+v+'</button>'
  const options=rows=>rows.map((n,i)=>'<option value="'+i+'">'+n+'</option>').join('')
- let room
+ const yards=districts(district.group,day.courts,uniforms,renderer)
  const pages=['行程','居民','时辰']
  const hours=[[350,'拂晓'],[362,'开城'],[394,'过江'],[530,'肉市'],[581,'卸粮'],[699,'午间'],[950,'下学'],[1138,'关城'],[1320,'入夜']]
  ui.innerHTML='<style>'+sheet+'</style><div class="bar"><div class="stamp"><span class="seal">长沙府</span><time></time></div>'+pages.map((n,i)=>btn('tab'+i,n)).join('')+btn('exit','退出')+'</div>'+
- '<div class="hint">WASD 行走　拖动转向　E 进门、交谈或搭船</div>'+
+ '<div class="hint">WASD 行走　拖动转向　直接走进院门 · E 查看或交谈</div>'+
  '<div class="task"><strong></strong><span></span></div><div class="pad"><i></i></div><div class="actions">'+btn('run','跑步')+btn('act','交谈')+'</div><div class="toast" hidden></div>'+
- '<div class="book" hidden><div><h3>长沙行程</h3><select aria-label="前往地点">'+options(sites.map(([n])=>n==='巡抚署'?'巡抚署（衙门）':n==='马王堆'?'马王堆地宫':n))+'</select><section>'+btn('go','前往')+btn('up','沿石阶上山')+btn('down','下山')+'</section><small>选择开福寺、岳麓书院、巡抚署或马王堆，抵达后点「进入」或按 E。沿古道行进时，按方向键即可自行接管。客渡每半小时一班，清晨六时首航，十七时三十分末航。</small><section>'+btn('pier','文津候船')+btn('market','太平街')+btn('port','看卸粮')+'</section><h3>旅人手记</h3><section>'+btn('save','保存进度')+btn('load','读取进度')+btn('reset','重新开始')+'</section><small>进度保存在当前浏览器。拖动调整视角，滚轮缩放。按 E 互动，空格暂停时钟。</small></div>'+
+ '<div class="book" hidden><div><h3>长沙行程</h3><select aria-label="前往地点">'+options(sites.map(([n])=>n==='巡抚署'?'巡抚署（衙门）':n==='马王堆'?'马王堆地宫':n))+'</select><section>'+btn('go','前往')+btn('up','沿石阶上山')+btn('down','下山')+'</section><small>抵达开福寺、岳麓书院、巡抚署或马王堆后，向前步行入门，沿路返回。沿古道行进时，按方向键即可自行接管。客渡每半小时一班，清晨六时首航，十七时三十分末航。</small><section>'+btn('pier','文津候船')+btn('market','太平街')+btn('port','看卸粮')+'</section><h3>旅人手记</h3><section>'+btn('save','保存进度')+btn('load','读取进度')+btn('reset','重新开始')+'</section><small>进度保存在当前浏览器。拖动调整视角，滚轮缩放。按 E 互动，空格暂停时钟。</small></div>'+
  '<div><h3>长沙户簿 · 九十六人</h3><select aria-label="查看居民">'+options(day.people.map(o=>o.name+' · '+o.job+(o.post?' · '+o.post:'')))+'</select><section>'+btn('follow','跟随此人')+btn('return','回到旅人')+'</section><article></article><section>'+btn('student','书生')+btn('meat','肉贩')+btn('farm','农夫')+btn('guard','守门')+btn('cargo','脚夫')+btn('temple','香客')+'</section><small>跟随只切换观察视角。居民进屋后，镜头停在住宅门口。关闭户簿可继续观看。</small></div>'+
  '<div><h3>一日光景</h3><input aria-label="调整时辰" type="range" min="0" max="1439" step="1"><section>'+btn('pause','暂停')+btn('speed','流速')+btn('dawn','睡到明早')+'</section><section>'+hours.map(([a,b])=>btn('h'+a,bell(a)+' '+b)).join('')+'</section><article></article><section>'+btn('stop','今日停航')+'</section><small>拖动时刻后时钟暂停。停航仅在首班前切换。过江时可选择直接靠岸。按住方向键仍可在暂停时探索。</small></div></div>'
  el.append(ui)
@@ -42,22 +42,21 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
   const nearest=sites.slice().sort((a,b)=>dist(p,a[1])-dist(p,b[1]))[0]
   $('time').textContent='第 '+s.day+' 日　'+bell(t)+(s.paused?' Ⅱ':'')
   $('strong').textContent=o?o.name+' · '+o.job+'　'+pose.activity:s.ride?s.action:s.path?'岳麓山 · '+Math.floor(100*s.travel/s.path.length)+'%':nearest[0]+'附近'
-  const f=grain(t),q=goods(t),g=gates.find(g=>dist(g.p,p)<3)
-  $('.task span').textContent=g?g.name+' · '+gateState(g,t,s.player,s.hold):dist(p,sites[5][1])<7?'船上 '+f.boat+' · 搬运 '+f.carry+' · 岸边 '+f.quay+' · 入库 '+f.store:dist(p,[565,584])<6?'肉案 '+q.market+' 份 · 饭庄 '+q.kitchen+' 份':o?'住处 '+o.house+'　床位 '+o.number:'拖动转向 · E 互动'
+  const f=grain(t),supply=goods(t),g=gates.find(g=>dist(g.p,p)<3)
+  $('.task span').textContent=g?g.name+' · '+gateState(g,t,s.player,s.hold):dist(p,sites[5][1])<7?'船上 '+f.boat+' · 搬运 '+f.carry+' · 岸边 '+f.quay+' · 入库 '+f.store:dist(p,[565,584])<6?'肉案 '+supply.market+' 份 · 饭庄 '+supply.kitchen+' 份':o?'住处 '+o.house+'　床位 '+o.number:'拖动转向 · E 互动'
   cmd('act').textContent=o?'回到旅人':s.ride?'直接靠岸':Math.min(dist(p,east),dist(p,west))<1.8?'搭船':day.nearest()?'交谈':'问路'
   cmd('run').textContent=run?'慢走':'跑步'
-  const gate=findDoor(s)
-  cmd('exit').textContent=room?'返回长沙府':'退出'
-  $('.seal').textContent=room?.title.name||'长沙府'
-  if(room){
-   const note=room.plan.nearby(s.room)
-   $('strong').textContent=note?.title||room.title.name+' · '+room.title.zone
-   $('.task span').textContent=note?'按 E 或点查看':room.title.intro
-   cmd('act').textContent=note?'查看'+note.title.split(' · ')[0]:'场景导览'
-  }else if(gate){
-   cmd('act').textContent='进入'+gate.name
-   $('strong').textContent=gate.name+' · 入口'
-   $('.task span').textContent='按 E 或点击进入'
+  const q=!o&&!s.ride&&day.courts.at(p)
+  $('.seal').textContent=q?.inside?q.place.title.name:'长沙府'
+  ui.classList.toggle('indoors',!!q?.inside)
+  if(q){
+   const {title,plan}=q.place,note=plan.nearby(q)
+   $('strong').textContent=note?.title||(q.inside?title.name+' · '+title.zone:title.name+' · 向前走入')
+   $('.task span').textContent=note?'按 E 或点查看':title.intro
+   cmd('act').textContent=note?'查看'+note.title.split(' · ')[0]:'导览'
+  }else if(!o&&rimDistance(...p)<3){
+   $('strong').textContent='长沙府界'
+   $('.task span').textContent='山水阻路，请沿原路返回'
   }
   if(tab===1){
    const a=day.people[+person.value],v=day.poses[a.i],next=a.events.filter(e=>e.begin>t).sort((a,b)=>a.begin-b.begin)[0]
@@ -73,13 +72,7 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
   if(!show)return
   const s=day.s,t=s.t
   const night=1-T.MathUtils.smoothstep(t,297,395)*(1-T.MathUtils.smoothstep(t,1050,1180))
-  if(room?.plan.id!==s.room?.id){
-   room?.dispose();room=null;last=null
-   if(s.room){room=precinct(s.room.id);hint.hidden=true}
-   ui.classList.toggle('indoors',!!room)
-   renderer.shadowMap.needsUpdate=true
-  }
-  if(room){room.pose(s.room,camera.aspect,night);labels();return}
+  yards.update(focus())
   const storm=uniforms.storm.value
   light.color.setHex(night>.17?0xffbe7d:0xffe6c1).lerp(new T.Color(0x779bd7),night**3)
   light.intensity=(1-night*.89)*(2.59-storm*1.76)
@@ -87,17 +80,27 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
   hemi.color.setHex(0xc3e6ff).lerp(new T.Color(0x8097cb),night)
   uniforms.night.value=night
   const p=focus(),target=model.render(t,s,day.poses,p,night)
-  target.y+=.034
+  const q=day.courts.at(p)
+  const fov=limit(52/Math.pow(camera.aspect/1.53,.39),47,73)
+  if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix()}
+  const weight=q?T.MathUtils.smoothstep(15-q.z,0,3):0
+  target.y+=.034+.011*weight
   const rider=day.poses[s.follow]?.boat!=null||s.ride!=null
   const d=(rider?Math.max(.485,s.zoom):s.zoom)*(camera.aspect<1?1.18:1),v=new T.Vector3(Math.sin(s.bearing)*Math.cos(s.pitch),Math.sin(s.pitch),Math.cos(s.bearing)*Math.cos(s.pitch))
-  let range=d
+  let range=d,interior=false
   for(let r=.045;r<=d;r+=.016){
    const x=p[0]+v.x*r/.08182,z=p[1]+v.z*r/.08312
+   const hit=yards.obstruct(x,z,target.y+v.y*r)
+   if(hit!=null){
+    if(hit){range=Math.max(.018,r-.012);interior=true;break}
+    continue
+   }
    if((geo.blocked(x,z)&&target.y+v.y*r<geo.base(x,z)+.22)||geo.base(x,z)>target.y+v.y*r-.009){
     range=Math.max(.086,r-.025);break
    }
   }
-  if(range<d*.65){range=d*.74;v.y+=1.36;v.normalize()}
+  model.hero.visible=s.follow<0&&range>.039
+  if(!interior&&!q&&range<d*.65){range=d*.74;v.y+=1.36;v.normalize()}
   if(rider)target.x+=.028
   camera.position.copy(target).addScaledVector(v,range);ctl.target.copy(target);camera.lookAt(target)
   model.uncover(target,camera.position)
@@ -109,8 +112,7 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
  }
  function command(k){
   const s=day.s
-  if(k==='exit'&&!s.room){exit();return}
-  if(k==='exit')k='leave'
+  if(k==='exit'){exit();return}
   if(k.startsWith('tab'))toggle(tab===+k[3]?-1:+k[3])
   else if(k==='run')run=!run
   else if(k==='pause')s.paused=!s.paused
@@ -122,26 +124,22 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
   else if(/^h\d/.test(k))toast(day.seek(+k.slice(1)))
   else{
    toggle(-1)
-   if(k==='leave'){
-    const name=room.title.name
-    delete s.room;keys.clear();stick=[0,0];day.update();toast('已回到'+name+'入口')
-   }else if(k==='act'){
-    if(room)toast(room.plan.nearby(s.room)?.info||room.title.intro+'。可查看'+room.plan.notes.map(n=>n.title.split(' · ')[0]).join('、')+'。')
-    else if(findDoor(s)){
-     enter(s);keys.clear();stick=[0,0];hint.hidden=true;$('.toast').hidden=true
-    }else toast(day.act())
+   if(k==='act'){
+    const q=s.follow<0&&!s.ride&&day.courts.at(s.player)
+    if(q)toast(q.place.plan.nearby(q)?.info||q.place.title.intro+'。步行进出，沿路返回。')
+    else toast(day.act())
    }
    if(k==='save'||k==='load')try{
     if(k==='save'){localStorage.setItem('changsha-life-1',day.save());toast('已保存第 '+s.day+' 日 '+bell(s.t))}
     else{day.load(localStorage.getItem('changsha-life-1'));toast('已读取进度')}
    }catch{toast('暂无可用存档，或浏览器禁用了本地存储')}
    if(k==='reset')day.restore()
-   if(k==='up'||k==='down'){delete s.room;toast(day.trail(k==='down'));s.paused=false}
+   if(k==='up'||k==='down'){toast(day.trail(k==='down'));s.paused=false}
    if(k==='return')s.follow=-1
    const dest={go:+place.value,pier:6,market:0,port:5}[k]
-   if(dest!=null){delete s.room;toast(day.place(dest))}
+   if(dest!=null){toast(day.place(dest))}
    const who={follow:+person.value,student:0,meat:8,farm:28,guard:50,cargo:22,temple:5}[k]
-   if(who!=null){delete s.room;s.follow=who;s.path=null;const job=day.people[who]
+   if(who!=null){s.follow=who;s.path=null;const job=day.people[who]
     s.bearing=job.kind==='乡野'?-1.35:job.gate!=null?Math.atan2(-gates[job.gate].v,gates[job.gate].u):.47
     s.pitch=job.kind==='乡野'?.63:.5;s.zoom=job.kind==='乡野'?.49:.291;person.value=who;day.update()}
   }
@@ -154,11 +152,11 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
  on(canvas,'pointerdown',e=>{if(show){down=e;canvas.setPointerCapture(e.pointerId);toggle(-1)}})
  on(canvas,'pointermove',e=>{
   if(!show||!down||down.pointerId!==e.pointerId)return
-  const s=day.s.room||day.s;s.bearing-=(e.clientX-down.clientX)*.008;s.pitch=limit(s.pitch+(e.clientY-down.clientY)*.007,room?.04:.065,room?.8:1.4)
+  const s=day.s;s.bearing-=(e.clientX-down.clientX)*.008;s.pitch=limit(s.pitch+(e.clientY-down.clientY)*.007,.04,1.4)
   down=e;paint();redraw()
  })
  on(canvas,'lostpointercapture',()=>down=null)
- on(canvas,'wheel',e=>{if(show){e.preventDefault();const v=day.s.room||day.s;v.zoom=limit(v.zoom*Math.exp(e.deltaY*.0011),room?2.6:.16,room?7.5:1.15);paint();redraw()}},{passive:false})
+ on(canvas,'wheel',e=>{if(show){e.preventDefault();const v=day.s;v.zoom=limit(v.zoom*Math.exp(e.deltaY*.0011),.125,1.15);paint();redraw()}},{passive:false})
  function steer(e){
   const b=pad.getBoundingClientRect(),x=e.clientX-b.left-b.width/2,z=e.clientY-b.top-b.height/2,l=Math.max(26,Math.hypot(x,z))
   stick=[x/l,z/l];$('i').style.transform='translate('+stick[0]*26+'px,'+stick[1]*26+'px)';redraw()
@@ -171,7 +169,7 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
   const k=e.key.toLowerCase()
   if(!['w','a','s','d','arrowup','arrowdown','arrowright','arrowleft','shift','e',' ','escape'].includes(k))return
   e.preventDefault();if(e.repeat)return
-  if(k==='e')command('act');else if(k===' ')command('pause');else if(k==='escape'){if(room&&book.hidden)command('leave');else toggle(-1)}else keys.add(k)
+  if(k==='e')command('act');else if(k===' ')command('pause');else if(k==='escape'){toggle(-1)}else keys.add(k)
   redraw()
  })
  on(window,'keyup',e=>keys.delete(e.key.toLowerCase()))
@@ -180,22 +178,18 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
   if(!show)return
   const s=day.s,held=(a,b)=>Number(keys.has(a)||keys.has(b))
   const x=stick[0]+held('d','arrowright')-held('a','arrowleft'),z=stick[1]+held('s','arrowdown')-held('w','arrowup')
-  if(room)room.plan.move(s.room,dt,x,z,run||keys.has('shift'))
-  else day.walk(dt,x,z,run||keys.has('shift'))
+  day.walk(dt,x,z,run||keys.has('shift'))
   if(!s.paused)day.advance(dt*s.rate,true)
   paint()
  }
  function active(enable){
   show=enable;ui.hidden=!show;model.show(show);ctl.enabled=!show
   keys.clear();stick=[0,0];toggle(-1)
-  if(!show){room?.dispose();room=null;ui.classList.remove('indoors');uniforms.night.value=0;camera.near=.033;camera.updateProjectionMatrix();return}
+  if(!show){yards.remove();ui.classList.remove('indoors');uniforms.night.value=0;camera.fov=limit(40/Math.pow(camera.aspect/1.53,.59),34,74);camera.near=.033;camera.updateProjectionMatrix();return}
   camera.near=.006;camera.updateProjectionMatrix();last=null
   hint.hidden=false;clearTimeout(hideHint);hideHint=setTimeout(()=>hint.hidden=true,6700)
   paint();redraw()
  }
- return {active,advance,paint,drawRoom(){
-   if(!show||!room)return false
-   renderer.render(room.scene,room.camera);return true
-  },held:()=>show&&day.s.paused&&!keys.size&&!stick[0]&&!stick[1]&&!day.s.path,
-  snapshot:()=>day.save(),restore:txt=>{if(txt)day.load(txt);paint()},destroy(){model.chunks.dispose();room?.dispose();clearTimeout(hideHint);clearTimeout(timeout);abort.abort();ui.remove()}}
+ return {active,advance,paint,held:()=>show&&day.s.paused&&!keys.size&&!stick[0]&&!stick[1]&&!day.s.path,
+  snapshot:()=>day.save(),restore:txt=>{if(txt)day.load(txt);paint()},destroy(){model.chunks.dispose();yards.remove();clearTimeout(hideHint);clearTimeout(timeout);abort.abort();ui.remove()}}
 }

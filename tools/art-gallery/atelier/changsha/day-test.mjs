@@ -28,7 +28,17 @@ import {daily,goods,grain,ticket,gateState,sites,east,west} from '../../src/life
 import {calendar} from '../../src/day.js'
 const geo=geography(view.district),d=calendar(geo),all=d.people
 import {inspectDoors} from './threshold-test.mjs'
-inspectDoors(d)
+inspectDoors(d,geo)
+d.restore()
+for(const [job,id] of [['书院学子','school'],['开福香客','temple']]){
+ const visitors=all.filter(o=>o.job===job)
+ assert.equal(visitors.length,5)
+ for(const o of visitors){
+  const a=d.courts.at(d.poses[o.i].p)
+  assert(a?.inside&&a.place.title.id===id,job+' / '+o.i)
+ }
+}
+console.log('PASS five pupils and five pilgrims inside at 08:49')
 assert.equal(all.length,96)
 for(const field of ['id','name','bed'])assert.equal(new Set(all.map(o=>o[field])).size,96,field)
 for(const o of all)assert(o.home&&o.house&&o.events.length)
@@ -123,6 +133,22 @@ d.advance(1440-403+350);assert.equal(d.s.stop,false)
 d.place(6);d.seek(1046);d.act();d.advance(31);assert(dist(d.s.player,west)<.01)
 d.place(7);d.seek(1047);d.act();assert.equal(d.s.ride,null)
 console.log('PASS continuous 7-day clock, movement, persisted states, resumption and last crossing')
+d.restore()
+let reads=0,steps=0
+for(let i=0;i<420;i++){
+ d.advance(2/30,true)
+ reads+=d.sim.reads;steps+=96
+ assert.equal(d.sim.counts.reduce((a,b)=>a+b),96)
+ for(const o of all){
+  const pose=d.poses[o.i],expected=daily(o,d.s.t,d.s)
+  assert(pose.p.every(Number.isFinite))
+  if(dist(expected.p,d.s.player)<10&&expected.walk)assert(dist(expected.p,pose.p)<.6,'near sample late')
+ }
+}
+console.log('PASS live tier simulation',reads,'/',steps,'route evaluations',d.sim.counts)
+assert(reads<steps*.85)
+d.seek(1320);assert(d.poses.every(v=>v.inside))
+d.restore()
 import {hamlet} from '../../src/hamlet.js'
 const meshes=view.district.group.children.filter(o=>o.isInstancedMesh)
 const before=meshes.map(o=>[o.count,o.instanceMatrix.array.slice(),o.visible])
@@ -142,7 +168,16 @@ const check=()=>{
  })
 }
 check()
-console.log('legacy batches / Taiping',original,triangles())
+const cells=Array.from(actors.chunks.tiles.values())
+const near=cells.filter(o=>o.level===2),far=cells.filter(o=>o.level===1)
+console.log('Taiping near/far/total',near.length,far.length,cells.length)
+assert(near.length&&far.length&&cells.some(o=>o.level===0))
+const remote=near.flatMap(o=>o.children)
+assert(remote.length>0)
+d.place(12);check()
+assert(remote.every(m=>m.parent===null),'old cells not retired')
+d.place(0);check()
+console.log('PASS district swaps and distant models')
 assert(triangles()<original)
 for(let i=0;i<sites.length;i++){d.place(i);check()}
 for(const [i,t] of [[0,394],[7,402],[5,493],[9,540],[22,615],[28,630],[52,1200]]){d.s.follow=i;d.seek(t);check()}

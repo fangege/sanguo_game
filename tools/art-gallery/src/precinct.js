@@ -4,7 +4,7 @@ import {doors,floorPlan} from './thresholds.js'
 
 // Metre-scale interiors share one renderer. Static details are instanced by
 // primitive, including each course of tiles and individual wooden lattice bars.
-export function precinct(id){
+export function precinct(id,embedded){
  const plan=floorPlan(id),temple=id==='temple',office=id==='office',school=id==='school',tomb=plan.tomb
  const title=doors.find(d=>d.id===id),scene=new T.Scene(),hero=scholar()
  const camera=new T.PerspectiveCamera(54,1,.045,100)
@@ -111,7 +111,7 @@ export function precinct(id){
  }
  function court(){
   const stones=[0xbcae95,0xb6ac98,0xb4aa96,0xc9baa1,0xbcaf9a]
-  box(0,-.23,0,48,.435,48,0x736e5f)
+  box(0,-.53,.81,16.9,1.04,22.72,0x736e5f)
   paving(0,4.68,16,15,0,stones)
   for(const s of sides)box(2.28*s,.005,4.64,.15,.018,14.9,grey)
   for(let i=0;i<5;i++)box(0,.062+i*.124,-1.785-i*.35,13.7,.126,.369,stones[i])
@@ -163,7 +163,7 @@ export function precinct(id){
    }
    for(let j=0;j<48;j++)gem(6*s+rand()*2.2-1.1,.55+rand()*.2,2.7+rand()*3.4,.33,.32,.44,pick([0x456629,0x728a39,0x658032]))
    for(let j=0;j<45;j++)box(s*(2.73+rand()*3),.018,2+rand()*6,.093,.017,.19,school?pick([0xd6752c,0xb63818,0xed9d2d]):0x8e843e,0,rand()*6)
-   for(let j=0;j<4;j++)pine(s*(10+rand()*4),10-j*7,7+rand()*4)
+   if(!embedded)for(let j=0;j<4;j++)pine(s*(10+rand()*4),10-j*7,7+rand()*4)
    if(school){
     for(let i=0;i<5;i++){
      box(s*6.91,5.53+i*.31,-6.57,.32,.55,7.67-i*1.12,0xffeed0)
@@ -171,16 +171,26 @@ export function precinct(id){
     }
    }
   }
-  for(let i=0;i<19;i++)gem(-33+rand()*66,0,-21-rand()*12,7,10+rand()*8,8,0x4c7467)
+  if(!embedded)for(let i=0;i<19;i++)gem(-33+rand()*66,0,-21-rand()*12,7,10+rand()*8,8,0x4c7467)
   box(0,5.15,-3.37,14,.66,.72,wood)
   for(let i=-13;i<=13;i++)box(i*.52,5.16,-2.95,.32,.32,.08,brass,0,0,Math.PI*.25)
   box(0,5.48,-3.1,14.8,.14,1.36,0x244444)
   roof(0,-6.58,5.77,school?13.5:15.2,9.64,temple?2.12:1.55)
   if(temple)roof(0,-6.68,7.31,11.86,6.77,1.84)
   scroll(0,4.69,-2.66,3.56,.91,temple?'大雄宝殿':school?'岳麓书院':'湖南巡抚署')
-  box(0,2.57,12.41,18,5.52,.21,plaster)
-  box(0,2,12.22,3.6,4,.2,wood)
-  box(0,2,12.08,.066,4,.09,brass)
+  for(const s of sides){
+   box(s*5.28,1.49,12.05,6.38,3.04,.4,plaster)
+   box(s*5.28,3.03,12.05,6.54,.18,.64,tile)
+   box(s*5.28,.27,12.05,6.44,.55,.49,grey)
+   post(s*2,2.02,12,.2,4.18,wood)
+   post(s*2,.24,12,.35,.47,grey,.8)
+   lantern(s*2.52,3.13,12.73)
+  }
+  box(0,3.92,12,5.72,.72,.47,wood)
+  roof(0,12,4.36,6.48,2.42,1.1)
+  scroll(0,3.82,12.36,2.69,.67,school?'岳麓书院':office?'巡抚署':'开福寺')
+  const lift=(embedded?.lift||0)/.032
+  for(let j=0;j<7;j++)box(0,-.37-lift*(j+.5)/7,12.01+(j+.5)*3/7,3.93,.74,.44,grey)
   glow(0,3,-5.7,temple?6:14,8,0xffc276)
  }
  function shrine(){
@@ -274,17 +284,32 @@ export function precinct(id){
   const beams=[0x754735,0x67432c,0x7d5037,0x633827],lacquer=0x2b1615
   scene.background.setHex(0x1d1415);scene.fog=new T.Fog(0x3c211a,11,24)
   sun.visible=false;hemi.color.setHex(0xffdcad);hemi.groundColor.setHex(0xaa5a44);hemi.intensity=.93
-  box(0,-.21,0,14,.34,28,ink)
+  box(0,-.21,-1.7,13.07,.34,13.5,ink)
   for(let i=-14;i<=14;i++)box(i*.45,-.06,-2.14,.443,.116,14,pick(beams))
   box(0,1.29,8.83,3.93,.22,9.24,oak,-Math.atan(.34))
-  for(let i=0;i<29;i++)box(0,.147*i-.1,4.45+i*.432,3.9,.2,.437,pick(beams))
+  for(let i=0;i<25;i++)box(0,Math.min(2.84,.147*i)-.105,4.45+i*.432,3.9,.2,.437,pick(beams))
+  if(embedded){
+   for(const s of sides){
+    for(let i=0;i<6;i++)box(s*(6.85+i*.62),4.4-i*.36,-1.7,.78,4.6-i*.72,13.61-i*.49,i<3?0x887044:0x678034)
+   }
+   box(0,6.33,-1.7,13.45,.52,13.83,0x6a5a36)
+   for(let j=0;j<6;j++)box(0,6.7+j*.41,-1.7,13.72-j*1.82,.48,14-j*1.86,j>2?0x667434:0x7b6743)
+   box(0,6.45,8.4,5.05,.51,8.7,0x554539)
+   box(0,6.83,8.46,4.1,.29,8.71,0x58683b)
+   for(const s of sides){
+    box(s*2.26,4.59,12.5,.84,3.78,1.02,grey)
+    box(s*2.16,4.66,9,.48,3.53,7.23,0x68513a)
+   }
+   box(0,6.39,12.62,5.47,.69,1.17,0x6c6453)
+   for(const s of sides)lantern(s*1.52,5.21,12.56)
+  }
   box(0,6.1,-2,14,.4,14,oak)
   for(let i=0;i<17;i++){
    box(0,i*.374,-8.25,13.3,.366,.49,pick(beams))
    for(const s of sides){
     box(s*6.44,i*.374,-2,.45,.366,13.52,pick(beams))
     box(s*4.18,i*.374,4.78,4.36,.366,.45,pick(beams))
-    box(s*1.98,i*.374,9.3,.41,.366,8.62,pick(beams))
+    box(s*1.98,i*.374,8.66,.41,.366,7.93,pick(beams))
    }
   }
   for(const s of sides){

@@ -1,47 +1,58 @@
-import {doors,findDoor,enter,floorPlan,validRoom} from '../../src/thresholds.js'
-import {sites} from '../../src/life.js'
+import {doors,findDoor,enter} from '../../src/thresholds.js'
+import {dist} from '../../src/walk.js'
+import {rimDistance} from '../../src/marches.js'
 import assert from 'node:assert/strict'
-export function inspectDoors(day){
- const original=day.save()
+export function inspectDoors(day,geo){
+ const save=day.save()
  for(const door of doors){
-  const plan=floorPlan(door.id)
   day.place(door.site)
-  const s=day.s,back=[...s.player]
-  assert.equal(findDoor(s),door)
-  assert(!findDoor({...s,follow:0}))
-  assert(!findDoor({...s,ride:{}}))
-  assert(!findDoor({...s,path:{}}))
-  assert(!findDoor({...s,player:[s.player[0]+2,s.player[1]]}))
-  enter(s);assert(validRoom(s))
-  const a=s.room
+  const place=day.courts.places.find(o=>o.title===door)
+  const back=day.s.player.slice()
+  assert.equal(findDoor(day.s),door)
+  const checkpoints=[]
   function go(x,z){
-   const dx=x-a.x,dz=z-a.z,n=Math.ceil(Math.hypot(dx,dz)/.14)
-   for(let i=0;i<n;i++)plan.move(a,1/20,dx/n/.145,dz/n/.145,false)
-   assert(Math.hypot(a.x-x,a.z-z)<.001,door.name+' '+a.x+','+a.z)
+   const dest=place.map(x,z)
+   const pos=day.s.player,p=geo.move(pos,dest[0]-pos[0],dest[1]-pos[1],true)
+   assert(dist(p,dest)<.001,door.name+' '+[x,z]+': '+JSON.stringify([place.local(...p),p,dest]))
+   assert(Math.abs(p[2]-place.height(z))<.00005)
+   day.s.player=p;checkpoints.push([x,z])
   }
-  if(plan.tomb){
+  go(0,15);go(0,12.2)
+  assert(day.courts.at(day.s.player).inside)
+  go(0,7.9)
+  if(place.plan.tomb){
    go(0,1.58);go(2.94,1.58);go(2.94,-5.52);go(0,-5.52)
-   assert(plan.nearby(a).title.includes('北边箱'))
+   assert(place.plan.nearby(place.local(...day.s.player)).title.includes('北边箱'))
    go(-2.87,-5.52);go(-2.87,1.56);go(0,1.56)
   }else{
-   if(door.id==='temple'){go(-1.35,.2);go(0,.2)}
+   if(door.id==='temple'){go(-1.35,7.9);go(-1.35,.2);go(0,.2)}
    go(0,-6.14)
   }
-  assert(plan.nearby(a))
-  assert(validRoom(s))
-  day.load(day.save())
-  assert.deepEqual(day.s.player,back)
-  assert.deepEqual(day.s.room,a)
-  const invalid=JSON.parse(day.save())
-  invalid.state.room.z=-100
-  assert.throws(()=>day.load(JSON.stringify(invalid)))
-  assert.equal(day.s.room.id,door.id)
-  plan.move(a,1,0,-1,true)
-  assert(plan.clear(a.x,a.z))
-  assert(a.z>(plan.tomb?1:-7))
-  delete day.s.room
-  assert.equal(findDoor(day.s),door)
-  console.log('PASS',sites[door.site][0],plan.notes.length,'markers / walking / collisions / save / return')
+  assert(place.plan.nearby(place.local(...day.s.player)))
+  const expected=day.s.player.slice()
+  day.load(day.save());assert.deepEqual(day.s.player,expected)
+  const blocked=geo.move(expected,-Math.sin(place.angle)*4,-Math.cos(place.angle)*4,false)
+  assert(dist(expected,blocked)<.8)
+  for(const [x,z] of checkpoints.slice(0,-1).reverse())go(x,z)
+  assert(dist(day.s.player,back)<.001)
+  enter(day.s)
+  const migrated=place.map(day.s.room.x,day.s.room.z)
+  day.load(day.save());assert(!day.s.room);assert(dist(day.s.player,migrated)<.001)
+  console.log('PASS',door.name,'continuous walking both ways / collision / saves and 1.32 migration')
  }
- day.load(original)
+ let tests=0
+ for(const [x,z,u,v,dx,dz] of [[416,406,936,406,0,1],[936,406,936,707,-1,0],[936,707,416,707,0,-1],[416,707,416,406,1,0]]){
+  let walks=0
+  for(let i=0;i<=200;i++){
+   const a=x+(u-x)*i/200,b=z+(v-z)*i/200
+   assert.equal(geo.floor(a,b),undefined);tests++
+   const start=[a+4*dx,b+4*dz],h=geo.floor(...start)
+   if(h==null)continue
+   const p=geo.move([...start,h],-6*dx,-6*dz,false)
+   assert(rimDistance(...p)>0);walks++
+  }
+  assert(walks>0)
+ }
+ console.log('PASS',tests,'boundary samples and four outward movement sweeps')
+ day.load(save)
 }

@@ -1,13 +1,24 @@
+import {grounds,unit,visitorRoutes} from './grounds.js'
+import {rimDistance} from './marches.js'
 import {simulation} from './simulation.js'
 import {validRoom} from './thresholds.js'
 import {dist,limit,gates,inDoor,line} from './walk.js'
 import {sites,population,gateState,crossing,ticket,east,west,daily,grain,goods,bell} from './life.js'
 export function calendar(geo){
  const people=population(geo),sim=simulation(people)
+ const courts=grounds(geo)
+ geo.connect(courts);visitorRoutes(people,courts)
  const start={day:1,t:529,follow:-1,player:[565.85,581.36],yaw:Math.PI,bearing:0,pitch:.42,zoom:.268,rate:2,paused:false,phase:0,ride:null,book:[],hold:{},stop:false}
  let s,poses
  function restore(state=start){
   s=structuredClone(state)
+  if(s.room){
+   const a=s.room,g=courts.places.find(o=>o.title.id===a.id)
+   s.player=[...g.map(a.x,a.z),g.height(a.z)]
+   s.bearing=a.bearing+g.angle;s.yaw=a.yaw+g.angle;s.pitch=a.pitch;s.zoom=Math.max(.16,a.zoom*unit)
+   delete s.room
+  }
+  if(rimDistance(...s.player)<=0&&!s.ride)s.player=start.player.slice()
   s.player[2]??=geo.floor(...s.player)??geo.base(...s.player)+.0023
   s.moving=false;s.path=null;s.phase=0
   update()
@@ -77,7 +88,9 @@ export function calendar(geo){
   const [name,p]=sites[i]
   s.follow=-1;s.player=[...p,geo.floor(...p)];s.path=null;s.moving=false
   s.bearing=[6,8,9,10,5].includes(i)?Math.PI/2:i===7?-Math.PI/2:0
-  s.yaw=s.bearing+Math.PI;s.pitch=.42;s.zoom=.268;update()
+  const court=courts.places.find(o=>o.title.site===i)
+  if(court)s.bearing=court.angle
+  s.yaw=s.bearing+Math.PI;s.pitch=court?(court.plan.tomb?.25:.12):.42;s.zoom=court?.184:.268;update()
   return name
  }
  function act(){
@@ -105,7 +118,7 @@ export function calendar(geo){
   s.moving=false
   if(x||z){
    s.path=null
-   const d=dt*(run?6.5:3.26)/Math.max(1,Math.hypot(x,z)),c=Math.cos(s.bearing),v=Math.sin(s.bearing)
+   const d=dt*(courts.at(p)?.inside?.39:1)*(run?6.5:3.26)/Math.max(1,Math.hypot(x,z)),c=Math.cos(s.bearing),v=Math.sin(s.bearing)
    const dx=d*(x*c+z*v),dz=d*(-x*v+z*c)
    const gate=gates.find(g=>inDoor(s.player,g))
    s.player=geo.move(p,dx,dz,gate?gateState(gate,s.t,s.player,s.hold)==='闭':s.t<360||s.t>=1140)
@@ -138,5 +151,5 @@ export function calendar(geo){
   restore(a)
  }
  restore()
- return {people,sim,place,walk,act,trail,seek,save,load,restore,update,advance,nearest,get s(){return s},get poses(){return poses}}
+ return {people,sim,courts,place,walk,act,trail,seek,save,load,restore,update,advance,nearest,get s(){return s},get poses(){return poses}}
 }

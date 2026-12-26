@@ -64,6 +64,13 @@ function skyDome(uniforms){
 }
 const textures={
  Loam:`
+ if(dot(yard.zw,yard.zw)>.5){
+   vec2 r=(vSite.xz-yard.xy)/.032;
+   vec2 q=vec2(dot(r,vec2(yard.z,-yard.w)),dot(r,yard.wz));
+   if(burial>.5){
+    if(q.y>=-8.15&&q.y<=12.64&&abs(q.x)<(q.y>4.75?1.985:6.37))discard;
+   }else if(q.y>-9.94&&q.y<12.08&&abs(q.x)<8.05)discard;
+ }
  vec3 n=texture2D(grain,vSite.xz*.19).rgb;
  vec3 detail=texture2D(grain,vSite.xz*.85).rgb;
  vec3 big=texture2D(grain,vSite.xz*.028).rgb;
@@ -239,7 +246,6 @@ export function valleyViewer(el,cam,id){
    if(overview){scene.fog.near=270;scene.fog.far=350}
   }
   if(cs&&walls&&stage!==exploreStage)walls.district.stream.exhibit(ctl.target)
-  if(life?.drawRoom())return
   renderer.render(scene,camera)
   journey?.annotate()
   walls?.annotate(el,camera,cam.period,stage)

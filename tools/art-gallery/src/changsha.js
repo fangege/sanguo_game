@@ -109,10 +109,11 @@ export function city(model,parts,height,ring,gates){
  source('Stone',new T.BoxGeometry(),false)
  source('Leaves',new T.DodecahedronGeometry(1,0),false)
  source('Lamp',new T.SphereGeometry(1,7,5),false)
+ let yard=false
  const draw=(name,x,z,y,w,h,d,yaw=0,color=0xffffff)=>{
   const point=world([x,z]);point.y=y
   const mat=new T.Matrix4().makeRotationY(yaw).scale(new T.Vector3(w*.08182,h*.082,d*.08312)).setPosition(point)
-  batches.get(name).push([mat,new T.Color(color)])
+  batches.get(name).push([mat,new T.Color(color),yard])
  }
  const box=(x,z,y,w,h,d,c,rot=0)=>draw('Stone',x,z,y,w,h,d,rot,c)
  const trade=(id,x,z,yaw,scale=.35,y=base(x,z)+.001)=>draw(cs(id),x,z,y,scale,scale,scale,yaw)
@@ -191,6 +192,7 @@ export function city(model,parts,height,ring,gates){
   draw('Hall',x,z,y+.01,w/8.35,h/5.16,w/8.2,r)
  }
  function court(name,x,z,w,d,angle=0,temple=false){
+  yard=['巡抚署','开福寺','岳麓书院'].includes(name)
   const cos=Math.cos(angle),sin=Math.sin(angle)
   const at=(u,v)=>[x+cos*u+sin*v,z-sin*u+cos*v]
   reserves.push([x,z,(angle?d:w)/2+.56,(angle?w:d)/2+.56])
@@ -246,6 +248,7 @@ export function city(model,parts,height,ring,gates){
    }
    seed=old
   }
+  yard=false
   group.userData[name]=[x,z]
  }
  court('巡抚署',582,531,10.6,17)
@@ -478,7 +481,13 @@ export function city(model,parts,height,ring,gates){
   const mat=new T.MeshLambertMaterial({vertexColors:vertex,side:T.DoubleSide})
   const obj=new T.InstancedMesh(g,mat,instances.length)
   obj.name=key;stats[key]=instances.length
-  instances.forEach(([m,c],i)=>{obj.setMatrixAt(i,m);obj.setColorAt(i,c)})
+  obj.userData.yard=new Set()
+  instances.forEach(([m,c,special],i)=>{
+   obj.setMatrixAt(i,m);obj.setColorAt(i,c)
+   // Exclude the old burial mound and overlapping vegetation only in walk mode.
+   const u=m.elements[12]/.08182+576,v=m.elements[14]/.08312+540
+   if(special||key==='CS-052'||(key==='Leaves'||key==='Stone')&&Math.abs(u-752)<3.15&&v>495.75&&v<505.21)obj.userData.yard.add(i)
+  })
   obj.castShadow=true;obj.receiveShadow=true
   group.add(obj)
  }

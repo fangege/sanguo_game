@@ -117,7 +117,10 @@ export function geography(district){
    if(Math.abs((x-u)*c-(z-v)*s)<w&&Math.abs((x-u)*s+(z-v)*c)<d)return true
   return false
  }
+ let courtyards
  function floor(x,z,closed=false){
+  const inner=courtyards?.at([x,z])
+  if(inner)return inner.clear?inner.y:undefined
   if(rimDistance(x,z)<=0||wall(x,z,closed)||blocked(x,z))return
   const road=track(x,z)
   if(road!=null)return road
@@ -126,7 +129,7 @@ export function geography(district){
   return h>.001?h+.002:undefined
  }
  function move(p,dx,dz,closed){
-  const n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.075))
+  const n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.042))
   for(let i=0;i<n;i++){
    for(const [a,b] of [[dx/n,dz/n],[dx/n,0],[0,dz/n]]){
     if(!a&&!b)continue
@@ -194,6 +197,6 @@ export function geography(district){
   return nodes
  }
  const west=legs[2],fork=west.findIndex(p=>p[0]===461)
- return {base,trip,hill,route,move,track,floor,houses,blocked,
+ return {connect(g){courtyards=g},base,trip,hill,route,move,track,floor,houses,blocked,
   west:west.slice(0,fork+1),clear(){trees.clear();weights.clear()}}
 }
