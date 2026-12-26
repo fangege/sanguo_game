@@ -49,10 +49,12 @@ func issue(s,names):
 	if soldiers<0:return "兵力不能为负"
 	if soldiers>a.men+c.guard:return "城内兵力不足"
 	if soldiers>s.capacity(names):return "统军不足，请退回 %d 兵或增派武将"%(soldiers-s.capacity(names))
-	if food<0 or food>a.grain+s.economy.grain[c.side]:return "粮草数量不足"
+	if food<0 or food>a.grain+c.grain:return "粮草数量不足"
 	if fee(s,a,c,names)>s.economy.funds[c.side]:return "换装还差 %d 金"%(fee(s,a,c,names)-s.economy.funds[c.side])
 	var picked=desired(s,a,c,names)
 	if s.corps.total(picked)!=soldiers:return "请打开分兵调配，检查各将额度"
+	var need=s.corps.conflict(c,picked,a.mix)
+	if need:return need
 	var conflict=s.corps.issue(s,names,picked,s.corps.stock(s,c,a))
 	if conflict:return conflict
 	if names==a.names and soldiers==a.men and food==a.grain and picked==a.mix:return "点击武将行换将，或用下方按钮调兵、调粮"
@@ -83,16 +85,8 @@ func commit(s,names):
 	var delta=soldiers-a.men
 	var chosen=desired(s,a,c,names)
 	var plan=returns(s,soldiers)
-	var stock=s.corps.stock(s,c,a)
-	var reserves=s.corps.add(stock,chosen,-1)
-	if plan.retired:
-		# Never retire pre-existing city soldiers when also exchanging types.
-		var back=s.corps.add(a.mix,chosen,-1)
-		for i in back.size():back[i]=maxi(0,back[i])
-		reserves=s.corps.add(reserves,s.corps.portion(back,plan.retired),-1)
-	if reserves.min()<0 or s.corps.total(reserves)!=plan.guard:return false
+	s.corps.equip(c,chosen,a.mix)
 	s.economy.funds[c.side]-=fee(s,a,c,names)
-	c.mix=reserves
 	a.mix=chosen.duplicate()
 	if delta>0:s.economy.take(c,a.kind,delta)
 	else:
@@ -101,7 +95,8 @@ func commit(s,names):
 		if plan.gain:
 			c.pop+=plan.gain
 			if s.economy.modern and c.type=="city":s.war.update(c)
-	s.economy.grain[c.side]+=a.grain-food
+	c.grain+=a.grain-food
+	s.corps.refresh(c)
 	for n in a.names:
 		if n not in names:c.pool.append(n)
 	for n in names:
@@ -122,7 +117,7 @@ func commit(s,names):
 func bounds(s,names,troop):
 	var a=s.armies[uid]
 	var c=s.cities[city]
-	if not troop:return [0,a.grain+s.economy.grain[c.side]]
+	if not troop:return [0,a.grain+c.grain]
 	return [0,mini(a.men+c.guard,s.capacity(names))]
 
 func action(g,k):
@@ -172,14 +167,14 @@ func draw(h):
 	after.pop+=plan.gain
 	after.guard=plan.guard
 	if s.economy.modern and c.type=="city":s.war.update(after)
-	var stats=[["驻军",plan.guard,s.economy.limits(after).guard],["驻将",c.pool.size()+a.names.size()-g.draft.size(),0],["全国粮",s.economy.grain[c.side]+a.grain-food,0]]
+	var stats=[["驻军",plan.guard,s.economy.limits(after).guard],["驻将",c.pool.size()+a.names.size()-g.draft.size(),0],["本城粮",c.grain+a.grain-food,0]]
 	for i in 3:
 		var item=stats[i]
 		if i==1:
 			h.center(279,284,"驻将  %d 人"%item[1],15,h.white)
 			continue
 		if i==2:
-			h.center(279,318,"全国粮  %d"%item[1],15,h.white)
+			h.center(279,318,"本城粮  %d"%item[1],15,h.white)
 			continue
 		h.center(279,250+i*34,"%s  %d / %d"%item,15,h.coral if item[1]>item[2] else h.white)
 	h.draw_line(Vector2(193,359),Vector2(365,359),h.brass)

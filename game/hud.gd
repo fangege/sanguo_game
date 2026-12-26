@@ -697,7 +697,7 @@ func city():
 		if i==1 and forecast.net<0:color=coral
 		center(279,264+(i-1)*gap,lines[i],14 if lines[i].length()>14 else 15,color)
 	explain(Rect2(178,199,202,60),"太守智力提高金粮与人口增长，100 智力加成 50%%。产金%d 贪污−%d 支出%d，产粮%d 贪污−%d 消耗%d"%[l.coin+l.coin_loss,l.coin_loss,l.coin-l.gold,l.crop+l.crop_loss,l.crop_loss,l.crop-l.food])
-	explain(Rect2(178,264+4*gap,202,2*gap),"农牧增粮，商业增税，五项影响人口。战马对应轻骑，铁矿对应盾兵，重骑取两者较低值，木材对应投石兵")
+	explain(Rect2(178,264+4*gap,202,2*gap),"农牧增粮，商业增税，五项影响人口。战马、铁、木材每轮入本城仓库，出征或调配时按兵种消耗")
 	explain(Rect2(178,264,202,2*gap),"下轮人口净变化 %+d。自然增长 +%d，每补入 1 兵消耗 1 人，预计征兵消耗 %d 人。训练和调兵不扣人口。"%[forecast.net,forecast.growth,forecast.men])
 	var front=ec.line(s,post)
 	var status="Lv.%d %s  首阵 %d  预备 %d"%[c.level,s.war.LABEL[s.war.tier(c)],front.men,c.guard-front.men]
@@ -752,15 +752,21 @@ func city():
 			if building:label="%s · %s"%[building.kind,"停工" if s.Works.paused(s,c) else "还需 %d 回合"%building.left]
 			button(184,576,190,label,"城市建设",jade,true,36)
 		else:center(279,579,"驻城休整 · 体力 +12" if g.team_tab else g.chosen if g.chosen else "点选武将任命或设防",15,gold)
-	var stock=s.corps.sync(c)
-	var caps=s.corps.limits(c)
-	for i in 7:
-		var x=456+123*i
-		Art.facet(self,Rect2(x-58,518,118,60),Color("213d4d"),Color("122837"),Color.TRANSPARENT,4)
-		gauge(x-47,517,94,2,stock[i],maxi(1,caps[i]),amber)
-		center(x,520,s.corps.K[i],14,gold)
+	var stock=s.freight.assets(c)
+	var caps=s.freight.limits(s,c)
+	var gains=s.corps.output(c,l.bonus) if not l.stage and not l.get("shortage",c.grain+l.food<0) else [0,0,0]
+	gains+=[forecast.men,l.food]
+	for i in 5:
+		var x=467+143*i
+		Art.facet(self,Rect2(x-68,518,137,60),Color("213d4d"),Color("122837"),Color.TRANSPARENT,4)
+		gauge(x-54,517,108,2,stock[i],maxi(1,caps[i]),amber)
+		center(x,520,s.freight.NAMES[i],14,gold)
 		center(x,540,"%d / %d"%[stock[i],caps[i]],14)
-		center(x,559,"+%d"%forecast.additions[i] if forecast.additions[i] else "已满" if caps[i] and stock[i]>=caps[i] else "—",13,Color("89d2bf"))
+		var gain=mini(gains[i],maxi(0,caps[i]-stock[i]-l.incoming[i]))
+		center(x,559,"%+d"%gain if gain else "已满" if stock[i]>=caps[i] else "—",13,coral if gain<0 else Color("89d2bf"))
+	if own:
+		button(1116,518,141,"物资运输","物资运输",jade,true,59)
+	else:center(1180,538,"本地库存",16,mist)
 	if own:
 		if g.prison:appeal_button(names,c)
 		else:button(398,582,210,"任命太守","任命",pale,g.chosen in c.pool and not s.heroes[g.chosen].injury,39)
@@ -797,8 +803,10 @@ func dispatch():
 	var issue=""
 	if not g.draft:issue="请先选择武将"
 	elif g.troops<0 or g.troops>limit:issue="请调整兵力"
+	elif s.corps.total(mix)!=g.troops:issue="可带兵力不足，请调整"
+	elif s.corps.conflict(c,mix):issue=s.corps.conflict(c,mix)
 	elif s.economy.funds[c.side]<fee:issue="国库金钱不足"
-	elif s.economy.grain[c.side]<food:issue="出征还缺 %d 粮，请减兵"%(food-s.economy.grain[c.side])
+	elif c.grain<food:issue="出征还缺 %d 粮，请减兵"%(food-c.grain)
 	button(178,403,202,"分兵调配","分兵",jade,not g.draft.is_empty())
 	text(180,442,"统军合计   %d"%cap,16,muted)
 	troop_bar(189,476,180,g.troops,cap,0,limit)
@@ -811,6 +819,9 @@ func dispatch():
 	text(180,580,"粮 %d   净金 %+d"%[food,projected],15,coral if projected<0 else muted)
 	text(180,603,"仅武将 · 速度 %d · 不可进攻"%s.Terrain.OFFICER_PACE if not g.troops else "装备 %d 金 · "%fee+("自选配兵" if manual else "自动配兵"),14,amber)
 	explain(Rect2(178,575,205,54),"每千人装备费 · 民兵100 盾250 枪200 弓300 轻骑400 重骑600 投石800。投石占5%、10%、20%分别少等1、2、3轮")
+	if mix:
+		var cost_=s.corps.cost(mix)
+		text(338,648,"耗马 %d  铁 %d  木 %d"%cost_,15,amber)
 	if issue:center(1098,649,issue,16,gold)
 	else:button(1023,640,237,"确认调将" if not g.troops else "确认出征","确认出征",red)
 func meet():
@@ -980,6 +991,9 @@ func draw_game():
 		g.layout.draw(self)
 		paint_hint()
 		return
+	if g.panel=="物资运输":
+		g.freight_panel.draw(self)
+		return
 	if g.panel=="城市建设":
 		g.builder.draw(self)
 		paint_hint()
@@ -1009,6 +1023,7 @@ func draw_game():
 		if g.before_map:overview()
 		else:
 			tags()
+			g.world.freight_view.tags(self)
 			march_info()
 			menu.draw(self)
 			river_hint(false)
@@ -1140,7 +1155,7 @@ func overview():
 			for n in road:ribbon.append(chart(s.point(s.idx(n))))
 			draw_polyline(ribbon,Color("784f2c90"),1.5,true)
 		for v in s.state.convoys:
-			if s.sight.seen(v.p):print_name(chart(s.point(v.p)),"运",15,charcoal,1)
+			if v.side==s.player or s.sight.seen(v.p):print_name(chart(s.point(v.p)),"运",15,charcoal,1)
 	movement(true)
 	ferries(true)
 	for k in g.selected:

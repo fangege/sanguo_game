@@ -37,7 +37,7 @@ func draw(h,city):
 				var stars=int(d[["agri","commerce","horses","iron","wood"][j]])
 				h.text(x,y,["农牧","商业","战马","铁矿","木材"][j],15)
 				for dot in 5:h.Art.gem(h,x+46+dot*16,y+10,5.4,h.gold if dot<stars else Color("455866"))
-			h.text(928,750,"满仓 %d 轮"%s.war.store_turns(c),15,h.amber)
+			h.text(928,750,"城粮 %d"%c.grain,15,h.amber)
 			h.explain(Rect2(778,671,300,126),"人口上限 %d · 耕地 %d 星，草场 %d 星（每星产粮加成减半） · 商业提高税收"%[l.z.pop,d.agri-d.pasture,d.pasture])
 			return
 		for i in 3:
@@ -46,7 +46,7 @@ func draw(h,city):
 			art.icon(h,26+i,x+14,675,62)
 			h.center(x+45,741,["战马","铁矿","木材"][i],17)
 			h.center(x+45,768,"★".repeat(n) if n else "无",15,h.gold)
-		h.explain(Rect2(778,671,300,126),"特产决定预备兵上限，不按回合累积")
+		h.explain(Rect2(778,671,300,126),"战马、铁和木材逐轮累积，编队出征时消耗")
 		return
 	if not g.selected or g.selected[0] not in s.armies:
 		art.icon(h,21,300,677,112)
@@ -72,7 +72,7 @@ func draw(h,city):
 		h.text(424,y,r[0],14)
 		h.gauge(463,y+7,98,8,r[1],r[2],r[3])
 		h.text(569,y,"%d / %d"%[r[1],r[2]],14,h.white)
-	h.text(424,774,"体力 %d%%    "%pair[1]+("国粮 %d"%s.economy.grain[a.side] if s.stationed(a) else "携粮 %d"%a.grain),14,h.coral if s.supply_alarm(a) else h.muted)
+	h.text(424,774,"体力 %d%%    "%pair[1]+("城粮 %d"%s.cities[a.p].grain if s.stationed(a) else "携粮 %d"%a.grain),14,h.coral if s.supply_alarm(a) else h.muted)
 	h.explain(Rect2(420,768,250,32),s.supply_hint(a))
 	for j in range(1,a.names.size()):
 		var y=678+56*(j-1)

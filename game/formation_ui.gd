@@ -27,12 +27,18 @@ func slide(x):
 	mix[sliding]=clampi(roundi((x-632)/347.*n/100.)*100,0,n) if x<978 else n
 func issue(g):
 	var s=g.sim
-	return s.corps.issue(s,g.draft,mix,stock)
+	var a=s.armies[g.transfer.uid] if g.panel=="驻城调配" else null
+	var c=s.cities[a.p if a else g.city_id]
+	var reason=s.corps.conflict(c,mix,a.mix if a else s.corps.ZERO)
+	return reason if reason else s.corps.issue(s,g.draft,mix,stock)
 func action(g,k):
 	var s=g.sim
 	match k:
 		"关闭","返回":mode="";sliding=-1
-		"推荐":mix=s.corps.allocate(s,g.draft,stock,s.capacity(g.draft))
+		"推荐":
+			var a=s.armies[g.transfer.uid] if g.panel=="驻城调配" else null
+			var c=s.cities[a.p if a else g.city_id]
+			mix=s.corps.plan(s,c,a,g.draft,s.capacity(g.draft))
 		"清空":mix=s.corps.ZERO.duplicate()
 		"应用":
 			if issue(g):return
@@ -88,30 +94,31 @@ func draw(h):
 			h.text(1060,225+j*53,str(caps[j]) if caps[j] else "无经验",17)
 		return
 	var c=s.cities[g.transfer.city if g.panel=="驻城调配" else g.city_id]
-	var d=lib.db.cities[c.id]
-	var z=lib.limits(c)
+	var d=c.material
 	h.window(c.title+"  ·  "+mode,112)
-	h.text(558,140,"铁矿 %d   战马 %d   木材 %d     预备兵 %d / %d"%[d.iron,d.horses,d.wood,c.guard,s.economy.limits(c).guard],17,h.gold)
+	h.text(558,140,"铁 %d   战马 %d   木材 %d     预备兵 %d / %d"%[d[1],d[0],d[2],c.guard,s.economy.limits(c).guard],17,h.gold)
 	var edit=mode=="分兵"
-	var forecast=s.economy.forecast(s,c) if not edit else {}
-	for col in [[242,"兵种"],[378,"可用" if edit else "城内"],[520,"将领额度" if edit else "自然上限"],[800,"点按或拖动调配" if edit else "本地兵源"],[1090,"队内" if edit else "下轮补充"]]:h.center(col[0],203,col[1],16,h.mist)
+	var recipes=["仅预备兵","铁 100","铁 30  木 70","木 100","马 100","马 100  铁 120","木 300"]
+	for col in [[242,"兵种"],[378,"可配上限"],[520,"将领额度" if edit else "共用兵源"],[800,"点按或拖动调配" if edit else "每百人消耗"],[1090,"队内" if edit else "移动速度"]]:h.center(col[0],203,col[1],16,h.mist)
 	for i in 7:
 		var y=244+i*49
 		h.skin("quiet",186,y,1066,41)
 		h.center(242,y+8,lib.K[i],17,h.gold)
 		h.center(378,y+8,str(stock[i]),17)
-		h.center(520,y+8,str(caps[i] if edit else z[i]),17)
+		h.center(520,y+8,str(caps[i] if edit else c.guard),17)
 		if edit:
 			var n=mini(caps[i],stock[i])
 			h.troop_bar(632,y+20,347,mix[i],n,0,n)
 			h.center(1090,y+8,str(mix[i]),17,h.gold)
 			for j in [-1,1]:h.button(1062+j*86,y+2,56,"−" if j<0 else "+","分/%d/%d"%[i,j*100],h.jade,mix[i]>0 if j<0 else mix[i]<n,36)
 		else:
-			h.center(800,y+8,["人口","铁矿","人口","人口","战马","战马与铁矿","木材"][i] if z[i] else "无本地兵源",16,h.white if z[i] else h.dim)
-			h.center(1090,y+8,"—" if not z[i] else "已满" if stock[i]>=z[i] else forecast.reason if forecast.reason else "+%d"%forecast.additions[i],16)
+			h.center(800,y+8,recipes[i],16,h.white)
+			h.center(1090,y+8,str(int(s.Terrain.PACE[i])),16)
 	if edit:
 		var reason=issue(g)
-		var tip="应用后仍需确认出征或调配"
+		var old=s.armies[g.transfer.uid].mix if g.panel=="驻城调配" else lib.ZERO
+		var m=lib.balance(c,mix,old)
+		var tip="配装后余  马 %d   铁 %d   木 %d"%m
 		if g.panel=="驻城调配":
 			var plan=g.transfer.returns(s,lib.total(mix))
 			if plan.retired:tip=g.transfer.summary(plan)+" · 确认调配后生效"
@@ -121,7 +128,7 @@ func draw(h):
 		h.button(189,638,135,"清空")
 		h.button(349,638,178,"一键推荐","推荐",h.jade)
 		h.button(1027,638,205,"应用","应用",h.jade,not reason)
-	else:h.text(191,604,"每补入 1 兵消耗 1 人口。受训待补 %d 人，训练和调兵不扣人口。"%lib.total(c.get("trained",lib.ZERO)),17,h.mist)
+	else:h.text(191,604,"各兵种共享同一批预备兵，单项上限不可相加。每征 1 兵消耗 1 人口，配装不重复扣人口。",17,h.mist)
 func aids(h):
 	var s=h.s
 	var e=s.event

@@ -229,8 +229,8 @@ func tasks(s):
 			rows.append({category="缺粮",body=a.names[0]+"部 "+s.supply_hint(a),p=a.p,id=a.id})
 	for a in pending(s):
 		rows.append({category="待命",body=a.names[0]+"部   "+str(a.men)+" 兵，等待军令",p=a.p,id=a.id})
-	if s.economy.grain[s.player]==0:
-		rows.append({category="民生",body="全国缺粮，驻军停止补充",p=s.home(),id=-1})
+	for c in s.cities.values():
+		if c.side==s.player and c.grain==0 and not s.war.current(s,c):rows.append({category="民生",body=c.title+"缺粮，预备兵停止补充",p=c.p,id=-1})
 	return rows
 func open_agenda(g,section=0):
 	g.hidden=false

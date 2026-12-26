@@ -37,6 +37,7 @@ var era_pick=""
 var berth=0
 var city_id=-1
 var draft=[]
+var freight_panel=preload("res://game/ui/freight_panel.gd").new()
 var transfer=preload("res://game/transfer.gd").new()
 var troops=1000
 var unit_type=0

@@ -4,8 +4,8 @@ func init(s):
 	s.state.convoys=[]
 	funds={}
 	s.state.funds=funds
-	grain={}
-	s.state.grain=grain
+	s.state.supply_version=1
+	s.state.next_cart=1
 	s.state.ai_orders=0
 	s.state.ai_battles=0
 	s.state.ai_captures=0
@@ -30,12 +30,12 @@ func init(s):
 			opening=int(s.cfg.initial.gold)
 			food=int(s.cfg.initial.food)
 		funds[c.side]=funds.get(c.side,0)+opening
-		grain[c.side]=grain.get(c.side,0)+food
+		c.grain=food
 		c.guard=mini(c.guard,limits(c).guard)
-		corps.sync(c)
+		corps.prepare(c)
 		appoint(s,c)
 func treasury(s):
-	return [funds[s.player],grain[s.player]]
+	return [funds[s.player],total_food(s,s.player)]
 func nearest(s,p):
 	var best=null
 	var d=INF
@@ -56,17 +56,28 @@ func restore(s):
 			c.native_level=c.level
 			war.update(c,true)
 	funds=s.state.funds
-	if not s.state.has("grain"):
-		s.state.grain={}
-		for side in funds:s.state.grain[side]=0
+	var legacy=not s.state.has("supply_version")
+	var pool=s.state.get("grain",{}).duplicate()
+	var weights={}
+	if legacy:
 		for c in s.cities.values():
-			s.state.grain[c.side]+=c.get("food",0)
-		for v in s.state.get("convoys",[]):s.state.grain[s.player]+=v.food
-	s.state.convoys=[]
-	grain=s.state.grain
+			weights[c.side]=weights.get(c.side,0)+Works.storage(c)
+			if not s.state.has("grain"):pool[c.side]=pool.get(c.side,0)+c.get("food",0)
+		if not s.state.has("grain"):
+			for item in s.state.get("convoys",[]):pool[s.player]=pool.get(s.player,0)+item.get("food",0)
+		s.state.convoys=[]
+		s.state.next_cart=1
+		s.state.supply_version=1
+		s.state.erase("grain")
 	for c in s.cities.values():
+		if legacy:
+			var size=Works.storage(c)
+			var left=pool.get(c.side,0)
+			c.grain=floori(float(left)*size/weights[c.side])
+			pool[c.side]=left-c.grain
+			weights[c.side]-=size
 		setup(c)
-		corps.sync(c)
+		corps.prepare(c,legacy)
 		appoint(s,c)
 
 func best_officer(s,c):

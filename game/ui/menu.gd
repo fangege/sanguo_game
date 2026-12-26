@@ -2,7 +2,7 @@ extends RefCounted
 const Profile=preload("res://game/shared/profile.gd")
 const LIST={
 "军务":[["待命部队","待命队",22],["全部部队","部队列表",16],["敌军动向","分类/3",18],["军务清单","军务",9],["战斗记录","分类/1",3],["战役目标","战局",23],["告急据点","告急",29],["敌情快报","敌情",30],["回看战报","回看",31],["前线定位","前线",10],["军报","军报",30]],
-"内政":[["征召武将","招募",8],["己方城池","郡府",4],["全国城池","全国城池",14],["全国武将","全国武将",8],["内政收支","分类/2",24],["本营详情","本营详情",21],["势力宝库","宝库",8]],
+"内政":[["征召武将","招募",8],["己方城池","郡府",4],["物资运输","物资运输",6],["运输总览","运输总览",16],["全国城池","全国城池",14],["全国武将","全国武将",8],["内政收支","分类/2",24],["本营详情","本营详情",21],["势力宝库","宝库",8]],
 "外交":[["议和与结盟","外交",19],["势力地图","势力地图",20],["细作情报","全国武将",18],["势力配色","配色",5]],
 "系统":[["战役档案","档案",31],["快速保存","保存",32],["快速读取","读取",9],["界面主题","菜单设置",33],["势力配色","配色",5],["操作帮助","帮助",31],["返回主菜单","重开",7]]}
 var art=preload("res://game/ui/menu_skin.gd").new()
@@ -28,7 +28,7 @@ func reset():
 	side_rect=Rect2()
 
 func flow(s):
-	var key=[s.revision,s.state.day,s.player,s.economy.funds[s.player],s.economy.grain[s.player]]
+	var key=[s.revision,s.state.day,s.player,s.economy.funds[s.player],s.economy.total_food(s,s.player)]
 	for c in s.cities.values():
 		if c.side!=s.player:continue
 		var u=s.heroes[c.gov] if s.economy.governed(s,c) else {}
@@ -56,6 +56,10 @@ func flow(s):
 		losses[1]+=row.crop_loss
 		storage[0]+=row.storage
 		storage[1]+=row.spoilage
+	var freight_cost=0
+	for t in s.state.convoys:
+		if t.side==s.player:freight_cost+=s.freight.fee(t.cargo,s.freight.leg(t.node,t.path)[2] if t.path else t.node>=s.freight.SEA)
+	net[0]-=freight_cost
 	fiscal=[]
 	for j in 2:
 		var raw=receipts[j]+losses[j]
@@ -65,8 +69,9 @@ func flow(s):
 		for band in bands:
 			if taxable[j]>=band[0]:marginal=band[1]
 		fiscal.append("%s%d  贪污−%d（%.1f%%）  实收%d  · 城市合计%d，新增部分按%.1f%%起扣"%["产粮" if j else "税收",raw,losses[j],rate,receipts[j],taxable[j],marginal*.1])
+		if j==0 and freight_cost:fiscal[j]+="  ·  预计运费 %d 金"%freight_cost
 		if j==1:
-			fiscal[j]+="\n全国储粮 %d / %d"%[s.economy.grain[s.player],s.Works.capacity(s,s.player)]
+			fiscal[j]+="\n各城合计（独立储存） %d / %d"%[s.economy.total_food(s,s.player),s.Works.capacity(s,s.player)]
 			if storage[j]:fiscal[j]+="  ·  仓满未入库 %d"%storage[j]
 		elif storage[j]:fiscal[j]+="\n库存较高，本轮盈余扣除保管损耗 %d"%storage[j]
 
@@ -135,6 +140,7 @@ func drop(h):
 		match row[1]:
 			"待命队":text=str(g.turns.pending(s).size())
 			"部队列表":text=str(s.my_units().size())
+			"运输总览":text=str(s.state.convoys.size())
 			"告急":text=str(g.turns.threats(s).size())
 			"回看":text="J" if g.turns.reports else "0"
 			"前线":text="X"

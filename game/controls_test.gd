@@ -120,13 +120,13 @@ func draft_checks(g):
 	assert(not g.layout.mode and g.layout.saved)
 	await draw(g)
 	var before=c.guard
-	var food=s.economy.grain[c.side]
+	var food=c.grain
 	click(g,Vector2(1110,657))
 	await draw(g)
 	assert(not g.panel and g.selected.size()==1)
 	var unit=s.armies[g.selected[0]]
 	assert(unit.names==[second,third,lead] and unit.mix==g.layout.saved)
-	assert(before==c.guard+unit.men and food==s.economy.grain[c.side]+unit.grain)
+	assert(before==c.guard+unit.men and food==c.grain+unit.grain)
 	assert(injured in c.pool and third not in c.pool)
 	print("PASS draft wounded, multi-page selection, cap, leader change and dispatch")
 	g.action("重新出征")
@@ -233,11 +233,10 @@ func guide_checks(g):
 	assert(g.chosen==sorted[0] and c.pool==pool)
 	g.action("出征")
 	await draw(g)
-	click(g,Vector2(550,250))
-	await draw(g)
+	assert(g.draft==[sorted[0]])
 	click(g,Vector2(711,209))
 	await draw(g)
-	assert(g.draft==[pool[0]] and h.sorts.draft==["武力",true] and c.pool==pool)
+	assert(g.draft==[sorted[0]] and h.sorts.draft==["武力",true] and c.pool==pool)
 	key(g,KEY_ESCAPE)
 	key(g,KEY_TAB)
 	await draw(g)
@@ -665,12 +664,12 @@ func enemy_phases(g):
 		print("PASS deployments ",side," 20 turns, orders=",s.state.ai_orders," sieges=",s.state.ai_battles)
 	g.begin("wei")
 	for c in s.cities.values():
-		if c.side!="wei":s.economy.grain[c.side]=0
+		if c.side!="wei":c.grain=0
 	s.state.day=1
 	s.regent.plan(s)
 	assert(not s.state.ai_orders)
 	for c in s.cities.values():
-		if c.side!="wei":s.economy.grain[c.side]=2500
+		if c.side!="wei":c.grain=2500
 	s.state.day+=1
 	s.regent.plan(s)
 	assert(s.state.ai_orders==2)
@@ -717,7 +716,7 @@ func growth_checks(g):
 	var names=["庞统","刘备","法正"]
 	var limit=s.capacity(names)
 	c.guard=limit+1000
-	s.economy.grain[c.side]=20000
+	c.grain=20000
 	assert(s.dispatch(c,names,limit+1,"普通步兵")==-1)
 	var uid=s.dispatch(c,names,limit,"普通步兵")
 	assert(uid>=0 and s.armies[uid].men==limit)

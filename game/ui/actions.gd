@@ -31,6 +31,10 @@ func decide_prisoner(g, key):
 				if not g.sim.prisoners():g.panel=""
 
 func action(g, key):
+	if g.freight_panel.action(g,key):
+		g.hud.buttons.clear()
+		g.hud.queue_redraw()
+		return
 	if g.panel=="城市建设" or key=="城市建设":
 		g.builder.action(g,key)
 		g.hud.queue_redraw()

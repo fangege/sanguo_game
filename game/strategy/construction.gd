@@ -4,7 +4,7 @@ extends RefCounted
 # lots and high tiers without deleting the investment.
 const WALL="城墙"
 const KINDS=["城墙","粮仓","水利","集市","民居","校场","马厩","学宫"]
-const EFFECT=["主城耐久","储粮容量","粮食产量","商业收入","人口增长","驻军补充","骑兵容量","驻将经验"]
+const EFFECT=["主城耐久","储粮容量","粮食产量","商业收入","人口增长","驻军补充","战马产储","驻将经验"]
 const RATE=[20,20,10,10,20,20,20,25]
 const PRICE=[0,1000,3000,6000]
 const DAYS=[0,2,4,6]
@@ -177,8 +177,8 @@ static func automate(s,ledgers):
 				danger=true
 				break
 		var b=books[x]
-		var full=s.economy.grain[x]>=b.cap*.8
-		var hungry=b.food<=0 or s.economy.grain[x]<5000
+		var full=c.grain>=storage(c)*.8
+		var hungry=b.food<=0 or c.grain<5000
 		var priority=[105 if danger else 30,85 if full else 15,28+4*data.agri+(70 if hungry else 0),
 			30+5*data.commerce+(55 if b.net<300 else 0),45 if c.pop<s.economy.limits(c).pop*.8 else 8,
 			55 if c.guard<s.economy.limits(c).guard*.65 else 22,10+data.horses*10,15+mini(56,c.pool.size()*14)]

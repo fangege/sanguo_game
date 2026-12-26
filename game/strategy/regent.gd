@@ -61,7 +61,7 @@ func execute(s,side,r,budget,choices,status,paired=false):
 			var land=[s.terrain_at(c.p),s.terrain_at(option.goal)]
 			for p in path:land.append(s.terrain_at(p))
 			var rough=land.count(2)+land.count(3)
-			var stock=s.corps.sync(c).duplicate()
+			var stock=s.corps.stock(s,c)
 			if rough*3>=land.size():
 				# Foot formations in rough country; never discard existing stock.
 				stock[4]=0
@@ -70,14 +70,15 @@ func execute(s,side,r,budget,choices,status,paired=false):
 			elif land.count(0)*2>=land.size():
 				for k in [0,1,2,3,6]:stock[k]=0
 			var preferred=s.corps.allocate(s,group,stock,s.corps.total(mix))
-			if s.corps.total(preferred)==s.corps.total(mix) and s.corps.total(preferred)>0 and not s.corps.issue(s,group,preferred,c.mix):
+			if s.corps.total(preferred)==s.corps.total(mix) and s.corps.total(preferred)>0 and not s.corps.issue(s,group,preferred,stock) and not s.corps.conflict(c,preferred):
 				mix=preferred
-		if s.corps.total(mix)<500:continue
+		if s.corps.total(mix)<500 or s.corps.conflict(c,mix):continue
 		path=s.path(c.p,option.goal,side,mix)
 		if not path:continue
 		if s.economy.modern:
 			var relief=reinforcing or option.goal!=d.p
 			if not relief and s.muster.strength_at(s,d)>0 and d.wall>0:mix=difficulty.prepare_siege(s,c,group,mix)
+			if s.corps.conflict(c,mix):continue
 			var need=s.corps.total(mix)
 			if not relief and need<s.war.minimum(d):continue
 			var cost=s.war.equipment(mix)
@@ -100,17 +101,18 @@ func execute(s,side,r,budget,choices,status,paired=false):
 				reserve+=4*e.wage(need,mix,180)+6*(e.scale.salary*c.pool.size()+e.captive_cost()*c.captives.size())
 			if e.funds[side]<reserve+cost+rounds*e.wage(need,mix,180)+travel*e.wage(need,mix,120):continue
 			var supply=rounds*e.upkeep(need,mix,e.FOOD,180)+travel*e.upkeep(need,mix,e.FOOD,120)
-			if mini(e.grain[side],e.provisions(need,mix))<supply:continue
+			if mini(c.grain,e.provisions(need,mix))<supply:continue
 			s.economy.funds[side]-=cost
-		c.mix=s.corps.add(c.mix,mix,-1)
+		s.corps.equip(c,mix)
 		for n in group:
 			c.pool.erase(n)
 			c.leaders.erase(n)
 		s.economy.appoint(s,c)
 		var men=s.corps.total(mix)
 		c.guard-=men
-		var supplies=mini(s.economy.grain[side],s.economy.provisions(men,mix))
-		s.economy.grain[side]-=supplies
+		s.corps.refresh(c)
+		var supplies=mini(c.grain,s.economy.provisions(men,mix))
+		c.grain-=supplies
 		var uid=s.spawn(c.p,group,men,side,"普通步兵",supplies)
 		var a=s.armies[uid]
 		a.mix=mix
@@ -152,7 +154,7 @@ func resettle(s,side,names,men,grain,p,mix=[]):
 		if d<dist:dist=d;best=c
 	if best!=null:
 		var take=mini(men,s.economy.free_beds(best))
-		if mix:best.mix=s.corps.add(s.corps.sync(best),s.corps.portion(mix,take))
+		if mix:s.corps.recover_material(best,mix)
 		best.guard+=take
 		s.corps.sync(best)
 		var excess=men-take
@@ -160,8 +162,9 @@ func resettle(s,side,names,men,grain,p,mix=[]):
 			if not excess:break
 			if c.side!=side or c==best:continue
 			var number=mini(excess,s.economy.free_beds(c))
-			if mix:c.mix=s.corps.add(s.corps.sync(c),s.corps.portion(mix,number))
+			
 			c.guard+=number
+			s.corps.refresh(c)
 			excess-=number
 		if excess:best.pop=mini(s.economy.limits(best).pop,best.pop+excess)
 		s.economy.deposit(best,0,grain)
@@ -215,8 +218,9 @@ func homecoming(s,a,c):
 		stand(s,a,c)
 		return
 	var plan=s.disband_plan(c,a)
-	c.mix=s.corps.add(s.corps.sync(c),s.corps.portion(s.corps.sync(a),plan.kept))
+	s.corps.recover_material(c,s.corps.sync(a))
 	c.guard+=plan.kept
+	s.corps.refresh(c)
 	c.pop+=plan.gain
 	if c.type=="city" and s.economy.modern:s.war.update(c)
 	c.pool.append_array(a.names)

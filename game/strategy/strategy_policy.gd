@@ -19,7 +19,7 @@ func propose(s,side,r,budget):
 	for town in s.cities.values():
 		if town.side==side:siege_stock+=town.mix[6]
 	for c in s.cities.values():
-		if c.side!=side or not c.pool or s.economy.grain[c.side]<700 or c.guard<r.reserve+950:continue
+		if c.side!=side or not c.pool or c.grain<700 or c.guard<r.reserve+950:continue
 		var modern=s.eras.year_of(s.state)!="legacy"
 		var men=mini(10000 if modern else int(r.forceLimit),mini(c.guard-int(r.reserve),int(c.guard*(.52 if small else .7))))
 		if small and c.p==capital:
@@ -37,7 +37,7 @@ func propose(s,side,r,budget):
 		var allowed=budget
 		if modern and c.gov in group:allowed=maxi(0,budget-ceili(s.economy.limits(c).coin*s.heroes[c.gov].politics*.0011))
 		if modern:men=mini(men,int(allowed*1000/s.economy.PAY.min()))
-		else:men=mini(men,mini(int(allowed*1000/s.economy.scale.fieldPay),int(s.economy.grain[side]/8)*10))
+		else:men=mini(men,mini(int(allowed*1000/s.economy.scale.fieldPay),int(c.grain/8)*10))
 		if modern:
 			for n in officers:
 				if n in group or n==c.gov or group.size()==3:continue
@@ -69,7 +69,7 @@ func propose(s,side,r,budget):
 			if modern:
 				if d.type=="city":
 					var profile=s.corps.db.cities[d.id]
-					if needs.food<needs.crop*.15 or s.economy.grain[side]<needs.crop*3:merit+=.55*(profile.agri-.5*profile.pasture)
+					if needs.food<needs.crop*.15 or c.grain<needs.crop*3:merit+=.55*(profile.agri-.5*profile.pasture)
 					if needs.net<needs.gross*.15 or s.economy.funds[side]<needs.gross*3:merit+=.55*profile.commerce
 					if ride:merit+=.45*profile.horses
 					if siege_stock+needs.mix[6]<500:merit+=.24*profile.wood

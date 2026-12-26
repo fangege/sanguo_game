@@ -2,12 +2,12 @@ extends RefCounted
 const Works=preload("res://game/strategy/construction.gd")
 const INFO=[
 	"增强六角战场的主城，碉堡保持原有规模。",
-	"增加全国粮仓容量，围城时能多储备军粮。",
-	"提高本城粮产，实际入库受全国余量限制。",
+	"增加本城粮仓容量，围城时能多储备军粮。",
+	"提高本城粮产，实际入库受本城余量限制。",
 	"增加本城税收，实际收入需扣除损耗和军费。",
 	"提高自然增长速度，人口上限不变。",
 	"加快训练和补兵。每补 1 兵仍消耗 1 人口。",
-	"提高轻骑、重骑的储备上限，不直接增加兵力。",
+	"提高本城战马产量及储存上限。",
 	"太守、城内武将及驻城队伍中的武将受益。"]
 const SEALS=["防","储","农","商","民","军","骑","学"]
 const TINT=["b98153","a08647","388781","b58b47","498770","9a5142","86584c","517d98"]
@@ -111,7 +111,7 @@ func draw(h):
 	h.button(1146,94,157,"返回城池" if not replace and not remove and not abandon else "取消操作","关闭",h.pale,true,46)
 	h.draw_line(Vector2(133,155),Vector2(1305,155),h.brass,1)
 	h.text(136,169,"用地 %d / %d    ·    城墙独立    ·    最高 %d 级"%[n,cap,Works.ceiling(c)],18,h.amber)
-	h.text(612,169,"全国储粮  %d / %d"%[s.economy.grain[c.side],Works.capacity(s,c.side)],18,h.white)
+	h.text(612,169,"本城储粮  %d / %d"%[c.grain,Works.storage(c)],18,h.white)
 	h.text(956,169,"太守 "+(c.gov if c.gov else "空缺")+"   ·   木材 %d 星"%s.corps.db.cities[c.id].wood,17,h.mist)
 	for i in Works.KINDS.size():
 		var k=Works.KINDS[i]
@@ -187,7 +187,7 @@ func detail(h,c,v,p,stopped):
 	if old:
 		var loss=Works.RATE[Works.KINDS.find(old)]*Works.level(c,old)
 		h.text(882,454,"拆除%s · 失去 %d%% 加成 · 返还 %d 金"%[old,loss,Works.refund(v[old])],18,h.coral)
-		var tip="原有粮食保留，超额时暂停入库。" if old=="粮仓" else "已有骑兵保留，超额时暂停补充。" if old=="马厩" else "确认后原建筑立即拆除。"
+		var tip="原有粮食保留，超额时暂停入库。" if old=="粮仓" else "原有战马保留，超额时暂停入库。" if old=="马厩" else "确认后原建筑立即拆除。"
 		h.text(882,485,tip,16,h.mist)
 	elif q.has("days"):
 		h.text(882,462,"工期 %d 回合     费用 %d 金"%[q.days,q.price],20,h.amber)

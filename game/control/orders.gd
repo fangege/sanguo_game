@@ -108,18 +108,31 @@ func warning_panel(h):
 		i+=1
 		if i==4:break
 	if pending.missing.size()>4:h.center(720,446,"另有 %d 支队伍携粮不足"%(pending.missing.size()-4),16,h.muted)
-	var grain=h.s.economy.grain[h.s.player]
+	var grain=available(h.s,pending)
 	var gap=maxi(0,pending.need-grain)
-	h.center(720,480,"全国粮 %d    补齐需 %d 粮"%[grain,pending.need]+("    还缺 %d 粮"%gap if gap else ""),20,h.gold)
+	h.center(720,480,"驻地可补 %d    补齐需 %d 粮"%[grain,pending.need]+("    还缺 %d 粮"%gap if gap else ""),20,h.gold)
 	h.center(720,523,"离城后消耗随军粮，缺粮可能逃兵，连续断粮三回合将解散。",17,h.mist)
 	h.button(330,584,225,"返回","关闭")
 	h.button(608,584,225,"仍然出发","仍然出发",h.pale)
 	h.button(886,584,225,"补足后出发","补足后出发",h.jade,gap==0)
 
+func available(s,plan):
+	var used={}
+	var total=0
+	for uid in plan.missing:
+		var a=s.armies.get(uid)
+		if not a or a.p not in s.cities:continue
+		var c=s.cities[a.p]
+		if c.side!=a.side or s.war.current(s,c):continue
+		var amount=mini(plan.missing[uid],c.grain-used.get(a.p,0))
+		used[a.p]=used.get(a.p,0)+amount
+		total+=amount
+	return total
+
 func answer(g,key):
 	if key not in ["关闭","仍然出发","补足后出发"]:return
 	var plan=pending
-	if key=="补足后出发" and plan.need>g.sim.economy.grain[g.sim.player]:return
+	if key=="补足后出发" and plan.need>available(g.sim,plan):return
 	pending={}
 	g.panel=plan.panel
 	g.hud.buttons=[]
@@ -139,7 +152,7 @@ func send_order(g,plan,fill):
 			var a=s.armies[uid]
 			if uid not in plan.missing or not (a.path or a.voyage or a.port>=0):continue
 			var food=mini(plan.missing[uid],maxi(0,s.grain_base(a)-a.grain))
-			s.economy.grain[a.side]-=food
+			s.cities[a.p].grain-=food
 			a.grain+=food
 		s.revision+=1
 	if g.before_map:g.leave_map()

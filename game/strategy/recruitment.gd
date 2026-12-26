@@ -279,16 +279,17 @@ func plan(s,side):
 		if add<100:continue
 		var mix=s.corps.plan(s,c,a,a.names,a.men+add)
 		var delta=s.corps.total(mix)-a.men
-		if delta<=0:continue
+		if delta<=0 or s.corps.conflict(c,mix,a.mix):continue
 		var location=e.rate(s,a)
 		var extra=e.wage(a.men+delta,mix,location)-e.wage(a.men,a.mix,location)
 		var grain=e.upkeep(a.men+delta,mix,e.FOOD,location)-e.ration(a,s)
-		if extra>room or grain>b.food+int(e.grain[side]/10):continue
+		if extra>room or grain>b.food+int(c.grain/10):continue
 		var fee=s.war.equipment(mix,a.mix)
 		if fee>e.funds[side]:continue
 		e.funds[side]-=fee
-		c.mix=s.corps.add(s.corps.add(s.corps.sync(c),s.corps.sync(a)),mix,-1)
+		s.corps.equip(c,mix,a.mix)
 		c.guard-=delta
+		s.corps.refresh(c)
 		a.mix=mix
 		a.men+=delta
 		room-=extra

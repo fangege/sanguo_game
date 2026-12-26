@@ -3,6 +3,7 @@ const Gallery=preload("res://game/themes/gallery_assets.gd")
 const MediumMount=preload("res://game/themes/medium_mount.gd")
 const Profile=preload("res://game/shared/profile.gd")
 var sim
+var freight_view=preload("res://game/freight_view.gd").new()
 const Insignia=preload("res://game/shared/insignia.gd")
 var fog_map=preload("res://game/fog_map.gd").new()
 var site_nodes={}
@@ -657,6 +658,7 @@ func update(t,eye):
 			nodes[2].visible=not nodes[1].visible
 	var light=sin((sim.state.day+sim.state.clock/sim.cfg.initial.daySeconds)*.785+1.2)
 	life.step(t)
+	freight_view.update(self,t)
 	geography.material.set_shader_parameter("focus_depth",get_parent().distance)
 	renderer.daylight_at(self,style_pack,light,eye,get_parent().distance,sim.state.weather)
 	for uid in mounts.keys():

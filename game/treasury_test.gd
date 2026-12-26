@@ -7,20 +7,20 @@ func check(g):
 	var city=s.cities[s.home()]
 	var front=s.cities[s.by_id.hz]
 	var rival=ec.funds.wei
-	var food=ec.grain.shu
+	var food=city.grain
+	var there=front.grain
 	ec.deposit(city,0,20)
-	assert(s.pay(front,0,food+20) and not s.pay(city,0,1))
-	assert(ec.grain.shu==0 and ec.funds.wei==rival)
-	s.state.erase("grain")
-	city.food=300
-	front.food=200
-	s.state.convoys=[{food=50}]
+	assert(front.grain==there and not s.pay(front,0,there+1))
+	assert(s.pay(city,0,food+20) and not s.pay(city,0,1))
+	assert(city.grain==0 and ec.funds.wei==rival)
+	s.state.erase("supply_version")
+	s.state.grain={"shu":550}
 	front.drill={kind="枪兵",left=1}
-	var stock=front.mix[2]
+	var stock=front.guard
 	assert(s.save_game() and s.load_game())
-	assert(ec.grain.shu==550 and s.cities[s.by_id.hz].mix[2]==stock+500)
-	assert(s.save_game() and s.load_game() and ec.grain.shu==550 and s.cities[s.by_id.hz].mix[2]==stock+500)
-	print("PASS treasury shared grain, isolation, migration and save")
+	assert(ec.total_food(s,"shu")==550 and s.cities[s.by_id.hz].guard==stock+500)
+	assert(s.save_game() and s.load_game() and ec.total_food(s,"shu")==550 and s.cities[s.by_id.hz].guard==stock+500)
+	print("PASS local grain, isolation, migration and save")
 	g.begin("wei")
 	var expected=ec.funds.duplicate()
 	for c in s.cities.values():

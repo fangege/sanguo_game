@@ -14,20 +14,21 @@ func check(g):
 	d.iron=4
 	d.wood=3
 	var first=ec.forecast(s,c)
-	assert(first.additions==[50,50,50,50,50,50,50] and first.growth>0)
-	assert(s.corps.limits(c)==[2000,1200,2000,2000,2500,1200,600])
+	assert(first.additions==[200,0,0,0,0,0,0] and first.growth>0)
+	assert(s.corps.limits(c)==[8500,0,0,0,0,0,0])
+	var horse=s.corps.output(c)[0]
 	d.horses=1
-	assert(ec.forecast(s,c).additions==first.additions and s.corps.limits(c)[5]==100)
+	assert(ec.forecast(s,c).additions==first.additions and s.corps.output(c)[0]<horse)
 	ec.appoint(s,c)
 	assert(ec.forecast(s,c).rate>first.rate)
 	var expected=ec.forecast(s,c)
 	var books=ec.close_books(s)
 	ec.collect(s,c,books[c.p])
-	assert(c.mix==expected.additions and c.pop==100000+expected.growth-expected.men)
+	assert(c.guard==expected.men and s.corps.total(c.mix)==c.guard and c.pop==100000+expected.growth-expected.men)
 	print("PASS development natural growth, governor and resource-independent replenishment")
-	c.mix[4]=99
-	c.guard=s.corps.total(c.mix)
-	assert(ec.forecast(s,c).additions[4]==1)
+	c.material=[0,0,0]
+	c.guard=100
+	assert(s.corps.refresh(c)==[100,0,0,0,0,0,0])
 	var l=ec.ledger(s,c)
 	l.stage=1
 	assert(not ec.outlook(s,c,l).men)
@@ -35,7 +36,7 @@ func check(g):
 	l.shortage=true
 	assert(not ec.outlook(s,c,l).men)
 	s.corps.db.cities[c.id]=original
-	print("PASS reserves population, special caps, siege and shortage")
+	print("PASS reserves population, single pool, siege and shortage")
 	var rng=RandomNumberGenerator.new()
 	rng.seed=1234
 	var spec={ticket=1,seconds=240,practice=false,siege=false,defending=false,groups=[],odds={chance=79,own=1000,other=1000,ford=false,left_loss=1.,right_loss=1.,lines=[]}}

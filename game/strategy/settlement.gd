@@ -23,14 +23,12 @@ func absorb(s,e,army=null,town=null):
 		army.men=corps.total(mix)
 		stock=corps.add(stock,joined,-1)
 	if town!=null:
-		var local=corps.sync(town)
-		var limits=corps.limits(town)
 		var beds=s.economy.free_beds(town)
 		for j in 7:
-			reserve[j]=mini(stock[j],mini(beds,maxi(0,limits[j]-local[j])))
+			reserve[j]=mini(stock[j],beds)
 			beds-=reserve[j]
-		town.mix=corps.add(local,reserve)
 		town.guard+=corps.total(reserve)
+		corps.refresh(town)
 	var added=corps.total(joined)
 	var stored=corps.total(reserve)
 	e.surrender={total=total,joined=added,reserve=stored,dismissed=total-added-stored,
@@ -407,8 +405,8 @@ func escape(s):
 		for row in plan.beds:
 			var town=s.cities[row[0]]
 			var part=s.corps.portion(stock,row[1])
-			town.mix=s.corps.add(s.corps.sync(town),part)
 			town.guard+=row[1]
+			s.corps.refresh(town)
 			stock=s.corps.add(stock,part,-1)
 		refuge.pop=mini(s.economy.limits(refuge).pop,refuge.pop+plan.retired)
 	var impact=s.war.damage(s,c,a,true,lost) if s.economy.modern else ""

@@ -142,8 +142,8 @@ func consumption(s,c):
 func reserve(s,c):
 	if c.has("siege_food"):return
 	var cap=consumption(s,c)*store_turns(c)
-	c.siege_food=mini(s.economy.grain[c.side],mini(cap,c.get("store_limit",cap)))
-	s.economy.grain[c.side]-=c.siege_food
+	c.siege_food=mini(c.grain,mini(cap,c.get("store_limit",cap)))
+	c.grain-=c.siege_food
 
 func replenish(c,ledger):
 	if not c.has("store_limit") or ledger.stage or ledger.shortage:return

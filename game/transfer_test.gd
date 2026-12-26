@@ -15,7 +15,7 @@ func check(g):
 	var food=a.grain
 	var gear=c.gear[a.kind]
 	var total_men=men+c.guard
-	var total_food=food+s.economy.grain[c.side]
+	var total_food=food+c.grain
 	assert(not t.allowed(s,0))
 	g.action("入城")
 	s.spend(a)
@@ -41,7 +41,7 @@ func check(g):
 	click(g,Vector2(1133,656))
 	await draw(g)
 	assert(g.panel=="部队列表" and a.men==men-100 and a.grain==food-100)
-	assert(c.guard+a.men==total_men and s.economy.grain[c.side]+a.grain==total_food and c.gear[a.kind]==gear+100)
+	assert(c.guard+a.men==total_men and c.grain+a.grain==total_food and c.gear[a.kind]==gear+100)
 	click(g,Vector2(1130,251))
 	await draw(g)
 	click(g,Vector2(1210,505))
@@ -64,10 +64,10 @@ func check(g):
 	assert(t.commit(s,g.draft))
 	t.leave(g)
 	assert(a.names[2]==pool[1] and names[2] in c.pool and not pool[1] in c.pool and s.points(a)==63)
-	assert(c.guard+a.men==total_men and s.economy.grain[c.side]+a.grain==total_food)
+	assert(c.guard+a.men==total_men and c.grain+a.grain==total_food)
 	t.begin(g,0)
 	c.guard=z.guard
-	s.economy.grain[c.side]=10000
+	c.grain=10000
 	assert(t.bounds(s,g.draft,true)[0]==0 and t.bounds(s,g.draft,false)[0]==0)
 	var preview=s.disband_plan(c,a)
 	assert(preview.retired>0 and preview.kept+preview.retired==a.men)
@@ -76,15 +76,15 @@ func check(g):
 	assert(t.returns(s,t.soldiers).retired==1 and not t.issue(s,g.draft) and c.guard==z.guard)
 	t.soldiers=a.men
 	t.food=-1
-	assert(not t.commit(s,g.draft) and s.economy.grain[c.side]==10000)
+	assert(not t.commit(s,g.draft) and c.grain==10000)
 	t.food=a.grain
 	assert(not t.commit(s,[]) and not t.commit(s,[a.names[0],a.names[0]]))
 	c.guard-=17
-	s.economy.grain[c.side]-=23
+	c.grain-=23
 	var before_pop=c.pop
 	g.action("拨/兵/-100")
 	g.action("拨/粮/-100")
-	assert(t.commit(s,g.draft) and s.economy.grain[c.side]==10077 and c.guard==z.guard)
+	assert(t.commit(s,g.draft) and c.grain==10077 and c.guard==z.guard)
 	assert(c.pop==mini(before_pop+83,z.pop) and s.corps.total(c.mix)==c.guard)
 	t.leave(g)
 	t.begin(g,0)

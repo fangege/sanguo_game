@@ -17,7 +17,7 @@ func check(g):
 		var site=s.cities[s.by_id[id]]
 		var stock=s.corps.db.cities[id]
 		assert(stock.horses==(4 if id=="n20" else 5) and stock.wood==5)
-		assert(s.corps.limits(site)[6]==int(site.pop*25/1000))
+		assert(s.corps.output(site)[2]>0 and s.corps.stock(s,site)[6]==mini(site.guard,int(site.material[2]/3)))
 	print("PASS timber northeast artillery reserves")
 	var base=s.cities[s.home()]
 	print("PASS economy 77 profiles, ledger and caps")

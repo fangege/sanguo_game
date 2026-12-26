@@ -7,7 +7,12 @@ var modern=false
 var war=preload("res://game/strategy/blockade.gd").new()
 var funds={}
 var corps=preload("res://game/corps.gd").new()
-var grain={}
+func total_food(s,side):
+	var n=0
+	for c in s.cities.values():
+		if c.side==side:n+=c.grain
+	return n
+
 func setup(c):
 	c.leaders=c.get("leaders",[])
 	c.spirit=c.get("spirit",90)
@@ -172,6 +177,7 @@ func accounts(s,side=null,replacement=null):
 		l.storage=0
 		l.spoilage=0
 		l.capacity=Works.storage(c)
+		l.incoming=s.freight.incoming(s,c.p)
 		books[c.p]=l
 		if not territories.has(c.side):territories[c.side]=[]
 		territories[c.side].append(c.p)
@@ -187,25 +193,12 @@ func accounts(s,side=null,replacement=null):
 			var plots=territories[owner]
 			plots.sort()
 			trim_surplus(books,plots,funds.get(owner,0),"coin","gold","storage",15000,12)
-	for owner in territories:
-		var plots=territories[owner]
-		var capacity=0
-		var harvest=0
-		var net=0
-		for p in plots:
-			capacity+=books[p].capacity
-			harvest+=books[p].crop
-			net+=books[p].food
-		# Cap only new surplus, never existing supplies or returning army stores.
-		var excess=net-maxi(0,capacity-grain.get(owner,0))
-		if excess<=0 or harvest<=0:continue
-		var carry=0
-		for p in plots:
-			var row=books[p]
-			carry+=excess*row.crop
-			row.spoilage=int(carry/harvest)
-			row.food-=row.spoilage
-			carry%=harvest
+	for town in s.cities.values():
+		if town.p not in books:continue
+		var c=replacement if replacement!=null and replacement.p==town.p else town
+		var row=books[c.p]
+		row.spoilage=maxi(0,row.food-maxi(0,row.capacity-c.grain-row.incoming[4]))
+		row.food-=row.spoilage
 	return books
 
 # Administrative losses only absorb new surplus. Never confiscate existing savings.
@@ -235,7 +228,7 @@ func income(s,c):
 	return [l.gold,l.food]
 func deposit(c,g,f):
 	funds[c.side]=maxi(0,funds[c.side]+g)
-	grain[c.side]=maxi(0,grain[c.side]+f)
+	c.grain=maxi(0,c.grain+f)
 
 func free_beds(c):
 	return maxi(0,limits(c).guard-c.guard)
@@ -259,29 +252,18 @@ func city_focus(s,c):
 
 # Training leaves people in the civilian population. Only enlistment moves them.
 # More enlistment can only shrink available slots, including per-type limits.
-func enlist(c,l,stock,available,target,growth,reason):
-	var population=c.pop+growth
+func enlist(c,l,_stock,available,target,growth,reason):
+	var pop=c.pop+growth
 	var floor_pop=c.get("population_floor",ceili(l.z.pop*.2))
-	var wanted=mini(target,corps.total(available))
-	var hi=mini(wanted,maxi(0,population-floor_pop))
+	var hi=mini(mini(target,corps.total(available)),maxi(0,pop-floor_pop))
 	var lo=0
-	var eligible=corps.ZERO.duplicate()
 	while lo<hi:
 		var n=(lo+hi+1)>>1
-		var limits_after=corps.limits_at(c.id,population-n,c)
-		var room=corps.ZERO.duplicate()
-		for i in 7:
-			room[i]=mini(available[i],maxi(0,limits_after[i]-stock[i]))
-		if c.guard+n<=corps.total(limits_after) and n<=corps.total(room):
-			lo=n
-			eligible=room
-		else:
-			hi=n-1
-	if not reason and wanted and population<=floor_pop:reason="人口已达下限"
-	return {growth=growth,net=growth-lo,men=lo,additions=corps.portion(eligible,lo),reason=reason}
+		if c.guard+n+l.get("incoming",[0,0,0,0])[3]<=corps.total(corps.limits_at(c.id,pop-n,c)):lo=n
+		else:hi=n-1
+	if not reason and target and pop<=floor_pop:reason="人口已达下限"
+	return {growth=growth,net=growth-lo,men=lo,additions=[lo,0,0,0,0,0,0],reason=reason}
 
-# Growth is strongest around 40k. Limit the effect of crowding before the
-# last promotion, including in towns whose capacity is exactly 100k.
 func population_gain(pop,cap,rate,bonus,birth_factor,mode):
 	if pop>=cap or mode==2:return 0
 	var recovery=minf(1.,pop/20000.)
@@ -311,17 +293,14 @@ func city_outlook(c,l,focus,reason,stock,caps):
 	var mode=["发展","均衡","征兵"].find(focus)
 	var growth=population_gain(c.pop,l.z.pop,natural_rate(d),l.bonus,l.birth_factor,mode)
 	if l.stage or l.get("shortage",false):growth=0
-	var trained=c.get("trained",corps.ZERO).duplicate()
-	var room=corps.ZERO.duplicate()
+	var room=maxi(0,l.z.guard-c.guard)
 	var drill=Works.factor(c,"校场")
 	var target=roundi(c.pop*.0015*[0.,1.,2.][mode]*drill)
-	for i in 7:
-		room[i]=maxi(0,caps[i]-stock[i])
-		var gain=roundi(caps[i]*.025*[.5,1.,1.5][mode]*drill)
-		if not reason:trained[i]=mini(room[i],trained[i]+gain)
-	var result=enlist(c,l,stock,trained,0 if reason else target,growth,reason)
+	var gain=roundi(l.z.guard*.025*[.5,1.,1.5][mode]*drill)
+	var trained=mini(room,corps.total(c.get("trained",corps.ZERO))+(0 if reason else gain))
+	var result=enlist(c,l,stock,[trained],0 if reason else target,growth,reason)
 	result.rate=target
-	result.trained=corps.add(trained,result.additions,-1)
+	result.trained=[trained-result.men,0,0,0,0,0,0]
 	return result
 
 func outlook(s,c,l):
@@ -335,11 +314,11 @@ func outlook(s,c,l):
 	var additions=corps.ZERO.duplicate()
 	var caps=corps.limits(c)
 	var stock=corps.sync(c)
-	var reason="围城中" if l.stage else "全国缺粮" if l.get("shortage",false) else "欠饷" if l.get("unpaid",false) else ""
+	var reason="围城中" if l.stage else "本城缺粮" if l.get("shortage",false) else "欠饷" if l.get("unpaid",false) else ""
 	var focus=city_focus(s,c)
 	if focus:return city_outlook(c,l,focus,reason,stock,caps)
 	if not reason:
-		for i in 7:additions[i]=mini(refill,maxi(0,caps[i]-stock[i]))
+		additions[0]=mini(refill*4,maxi(0,l.z.guard-c.guard))
 	if l.stage or l.get("shortage",false):growth=0
 	var result=enlist(c,l,stock,additions,corps.total(additions),growth,reason)
 	result.rate=refill
@@ -349,12 +328,11 @@ func forecast(s,c):
 	var books=accounts(s,c.side,c)
 	var l=books[c.p]
 	var money=funds[c.side]
-	var food=grain[c.side]
+	var food=c.grain+l.food
 	for other in s.cities.values():
 		if other.side!=c.side:continue
 		var b=books[other.p]
 		money+=b.gold
-		food+=b.food
 	l.unpaid=money<0
 	l.shortage=food<0
 	return outlook(s,c,l)
@@ -401,16 +379,16 @@ func settle_payroll(s,balance):
 func close_books(s):
 	var books=accounts(s)
 	var balance=funds.duplicate()
-	var supplies=grain.duplicate()
+	var supplies={}
 	for c in s.cities.values():
 		var l=books[c.p]
 		balance[c.side]+=l.gold
-		supplies[c.side]+=l.food
-	for side in supplies:grain[side]=maxi(0,supplies[side])
+		supplies[c.p]=c.grain+l.food
+		c.grain=maxi(0,supplies[c.p])
 	for side in balance:funds[side]=maxi(0,balance[side])
 	settle_payroll(s,balance)
 	for c in s.cities.values():
-		books[c.p].shortage=supplies[c.side]<0 and not (modern and books[c.p].stage)
+		books[c.p].shortage=supplies[c.p]<0 and not (modern and books[c.p].stage)
 		books[c.p].unpaid=balance[c.side]<0
 	return books
 
@@ -419,8 +397,9 @@ func collect(s,c,l):
 	var forecast=outlook(s,c,l)
 	if forecast.has("trained"):c.trained=forecast.trained
 	c.pop+=forecast.net
-	c.mix=corps.add(c.mix,forecast.additions)
 	c.guard+=forecast.men
+	if not l.stage and not l.shortage:corps.produce(c,l.bonus,l.incoming)
+	corps.refresh(c)
 	if modern:
 		war.update(c)
 		if not l.stage:

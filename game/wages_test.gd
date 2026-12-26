@@ -12,7 +12,7 @@ func check(g):
 	var ai=s.armies[id]
 	for t in s.cities.values():
 		ec.sites[t.id].trade=0
-		ec.grain[t.side]=50000
+		t.grain=50000
 		t.guard=1000
 		ec.corps.sync(t)
 	for unit in [a,b,ai]:
