@@ -219,7 +219,7 @@ func handling_limit(s,t,loading):
 	return v
 
 # Transfer a previously validated vector. Only the empty wagon is retired.
-func exchange_stock(s,t,v,loading):
+func exchange_stock(s,t,v,loading,arriving=false):
 	var c=s.cities[t.p]
 	for i in 5:
 		var n=-v[i] if loading else v[i]
@@ -231,7 +231,7 @@ func exchange_stock(s,t,v,loading):
 	s.revision+=1
 	if t.cargo.max()==0:
 		s.state.convoys.erase(t)
-		if t.side==s.player:s.bulletin(c.p,"抵达","运输队 %03d 已在%s卸空并撤销 · "%[t.id,c.title]+label(v))
+		if not arriving and t.side==s.player:s.bulletin(c.p,"运输","运输队 %03d 已在%s卸空并撤销 · "%[t.id,c.title]+label(v))
 		return true
 	t.partial=true
 	return false
@@ -260,7 +260,7 @@ func park(s,t,retry=false):
 	t.dest=-1
 	t.status="待腾仓" if retry else "驻城"
 
-func unload(s,t):
+func unload(s,t,arriving=false):
 	if t.node!=t.dest or t.p!=t.dest or not s.state.convoys.any(func(item):return is_same(item,t)):return false
 	var c=s.cities.get(t.dest)
 	if not open(s,c,t.side):return false
@@ -268,7 +268,7 @@ func unload(s,t):
 	if auto:
 		var v=handling_limit(s,t,false)
 		if v.max()>0:
-			if exchange_stock(s,t,v,false):return true
+			if exchange_stock(s,t,v,false,arriving):return true
 			if t.side==s.player:s.bulletin(t.p,"运输","%s入库 %s，车上剩余 %s"%[c.title,label(v),label(t.cargo)])
 	park(s,t,auto)
 	return false
@@ -358,7 +358,7 @@ func prepare_leg(s,t):
 	if path!=t.path:t.progress=0
 	t.path=path
 
-func step(s,t):
+func step(s,t,settled=false):
 	var q=t.path.pop_front()
 	var dir=s.point(q%SEA)-s.point(t.p)
 	t.left=maxi(0,ap(t)-graph.weights[t.node][q])
@@ -370,12 +370,16 @@ func step(s,t):
 	s.revision+=1
 	if t.node!=t.dest:return
 	if t.dest in s.cities:
-		unload(s,t)
+		var goods=label(t.cargo)
+		var retired=unload(s,t,true)
+		if t.side==s.player:
+			var status="全部入库 · "+goods if retired else t.status+" · 车上 "+label(t.cargo)
+			s.arrival(t.p,"运输队 %03d 抵达%s，%s"%[t.id,s.place_name(t.p),status],-1,t.id,settled)
 	else:
 		t.status="待命"
 		t.direct=false
 		t.dest=-1
-		if t.side==s.player:s.bulletin(t.p,"运输","运输队 %03d 已到指定地块，原地待命"%t.id)
+		if t.side==s.player:s.arrival(t.p,"运输队 %03d 抵达%s，原地待命"%[t.id,s.place_name(t.p)],-1,t.id,settled)
 
 # Play direct orders during the player's movement phase. The end-of-turn
 # settlement uses only the unspent part of that same budget.
@@ -462,13 +466,13 @@ func advance(s):
 				if unload(s,t):continue
 			else:
 				while can_step(t):
-					step(s,t)
+					step(s,t,true)
 					if not t.path:break
 		if t not in s.state.convoys:continue
 		t.left=AP
 		t.charged=false
 		t.progress=0
-		if t.side==s.player and t.status!=prev and t.status not in ["水运","陆运","返程","待命"]:
+		if t.side==s.player and t.status!=prev and t.dest!=t.node and t.status not in ["驻城","待腾仓","水运","陆运","返程","待命"]:
 			s.bulletin(t.p,"运输","运输 %03d · "%t.id+t.status+"，可在运输总览改道")
 	var paid=s.state.get("freight_paid",0)
 	s.state.erase("freight_paid")

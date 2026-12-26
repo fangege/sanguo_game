@@ -363,7 +363,7 @@ func settle_officer(a):
 	revision+=1
 	if a.side==player:
 		msg(n+"已归入"+c.title+"武将，队伍自动解散")
-		bulletin(c.p,"抵达",n+"已入驻"+c.title)
+		arrival(c.p,n+"已入驻"+c.title+"，归入驻将")
 	return true
 
 func unit_place(a):
@@ -486,16 +486,17 @@ func command(a,p,append=false,mode="行军",target=-1,remaining=[]):
 func arrive(a):
 	if a.has("block"):return
 	if not a.queue and a.mode in ["入城","行军"] and settle_officer(a):return
-	if not a.queue and a.mode not in ["跟随","合并"] and a.side==player:
-		bulletin(a.p,"抵达",a.names[0]+"部抵达"+(cities[a.p].title if a.p in cities else "指定位置"),a.id)
 	if a.mode=="入城" and not a.queue and cities.has(a.p) and cities[a.p].side==a.side and not hostile(a.p):
 		if not room_for(cities[a.p],a):
 			a.erase("station")
 			stop(a)
-			msg(cities[a.p].title+"驻队已满，"+a.names[0]+"队在城外待命")
+			var waiting=a.names[0]+"部抵达"+cities[a.p].title+"，驻位已满，城外待命"
+			arrival(a.p,waiting,a.id)
+			msg(waiting)
 			return
 		a.station=a.p
 		stop(a)
+		arrival(a.p,a.names[0]+"部已入驻"+cities[a.p].title,a.id)
 		msg(a.names[0]+"队已入驻"+cities[a.p].title+"，编队保留")
 		return
 	if a.mode=="合并":
@@ -505,7 +506,9 @@ func arrive(a):
 		var q=a.queue.pop_front()
 		var rest=a.queue.duplicate()
 		if not command(a,q[0],false,q[1],q[2],rest):stop(a)
-	elif a.mode!="跟随":stop(a)
+	elif a.mode!="跟随":
+		if a.side==player:arrival(a.p,a.names[0]+"部抵达"+place_name(a.p),a.id)
+		stop(a)
 func sailing(_a):return 8.8*Terrain.WATER/60.
 func march_score(a):
 	if a.get("men",-1)==0:return Terrain.OFFICER_PACE
@@ -630,6 +633,7 @@ func run(dt,phase="all"):
 					if not a.voyage:
 						a.p=pier
 						a.mode="水上待命"
+						if a.side==player and not a.queue:arrival(pier,a.names[0]+"部抵达水面"+place_name(pier),a.id)
 					continue
 				if not a.voyage:
 					if pier not in river.docks:
@@ -652,7 +656,9 @@ func run(dt,phase="all"):
 							a.erase("local_ferry")
 							for name in a.names:heroes[name].energy=maxi(mini(20,heroes[name].energy),heroes[name].energy-2)
 							if not a.path:arrive(a)
-						elif not settle_officer(a):stop(a)
+						elif not settle_officer(a):
+							if a.side==player and not a.queue:arrival(pier,a.names[0]+"部已在"+place_name(pier)+"上岸",a.id)
+							stop(a)
 			continue
 		if a.get("landed",-1)==state.day:continue
 		if a.target>=0 and (not armies.has(a.target) or armies[a.target].port>=0 or not sight.army(self,armies[a.target])):stop(a)
@@ -1520,6 +1526,31 @@ func reinforce(a):
 	a.grain+=food
 	msg("%s拨付 %d 粮，补兵须入城调配"%[c.title,food])
 	return true
+
+func place_name(p):
+	if p in cities:return cities[p].title
+	if p in state.fords:return state.fords[p].title
+	return "（%d，%d）"%[p%w+1,int(p/w)+1]
+
+# Player movement occurs before daily(), scheduled freight after day advances.
+# Keep both visible through the next decision phase. No extra save root keys.
+func arrival(p,body,uid=-1,cart=-1,settled=false,category="抵达"):
+	bulletin(p,category,body,uid)
+	var row=state.bulletins[0]
+	row.arrival_until=state.day+int(not settled)
+	if cart>=0:row.cart_id=cart
+
+func arrivals(unread=true):
+	var rows=[]
+	for row in state.get("bulletins",[]):
+		if not row.has("arrival_until"):
+			if not unread and row.category=="抵达":rows.append(row)
+			continue
+		if not unread or row.arrival_until>=state.day:rows.append(row)
+	return rows
+
+func read_arrivals():
+	for row in arrivals():row.arrival_until=-1
 
 func bulletin(p,category,body,uid=-1):
 	if not state.has("bulletins"):state.bulletins=[]

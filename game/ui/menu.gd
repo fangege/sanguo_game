@@ -103,7 +103,7 @@ func top(h):
 		var help=fiscal[j]
 		if Rect2(x,4,131,54).has_point(h.g.mouse):
 			if j:
-				help+="  净粮%+d（不含野外携粮）\n每回合城市合计前2000金、4000粮免扣，超出部分各自分段计贪污。关隘和港口免扣。"%net[1]
+				help+="  净粮%+d（不含野外携粮）\n每回合城市合计前2000金、4000粮免扣，超出部分各自分段计贪污。关隘无产出，港口免扣。"%net[1]
 			else:
 				help+="\n"+s.recruits.describe(s)
 				var wages=s.economy.payroll(s,s.player)
@@ -241,6 +241,7 @@ func draw(h):
 	if last_day!=s.state.day:
 		last_day=s.state.day
 		news_until=g.t+6
+	if not opened and not target:h.arrival_strip()
 	if g.t<news_until and not g.turns.folded and not opened:h.news_strip()
 	if target or s.timer>0:
 		h.skin("tip",398,599,644,43)

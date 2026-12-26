@@ -174,7 +174,7 @@ func advance(g,dt):
 			var wages=s.economy.payroll(s,s.player)
 			var captives=s.prisoners()
 			check_sieges=not s.war.notices(s).is_empty()
-			if s.state.get("last_convoy_loss",-2)<s.state.day-1 and not check_sieges and not s.alliance.pending(s) and not captives and s.state.day<until_day and not wages.days and not todo and not hungry and not besieged and not dangers and not s.state.ends and not reports:
+			if not s.arrivals() and s.state.get("last_convoy_loss",-2)<s.state.day-1 and not check_sieges and not s.alliance.pending(s) and not captives and s.state.day<until_day and not wages.days and not todo and not hungry and not besieged and not dangers and not s.state.ends and not reports:
 				observe(s)
 				remaining=s.cfg.initial.daySeconds
 				finishing=s.marching()
@@ -230,13 +230,17 @@ func tasks(s):
 	for a in pending(s):
 		rows.append({category="待命",body=a.names[0]+"部   "+str(a.men)+" 兵，等待军令",p=a.p,id=a.id})
 	for c in s.cities.values():
-		if c.side==s.player and c.grain==0 and not s.war.current(s,c):rows.append({category="民生",body=c.title+"缺粮，预备兵停止补充",p=c.p,id=-1})
+		if c.side==s.player and c.grain==0 and not s.war.current(s,c):rows.append({category="民生",body=c.title+("缺粮，请调运粮食" if c.type=="gate" else "缺粮，预备兵停止补充"),p=c.p,id=-1})
 	return rows
 func open_agenda(g,section=0):
 	g.hidden=false
 	g.panel="军务"
 	g.page=0
 	tab=section
+	if section==4:
+		agenda=g.sim.arrivals(false)
+		g.sim.read_arrivals()
+		return
 	if section==3:
 		agenda=[]
 		var s=g.sim
@@ -264,8 +268,16 @@ func jump(g,i):
 	var r=agenda[i]
 	if r.p<0:return
 	g.panel=""
+	g.carts.selected=null
 	var a=g.sim.armies.get(r.id)
-	var current=tab==0 and a and a.side==g.sim.player
+	var current=(tab==0 or tab==4 or r.has("arrival_until")) and a and a.side==g.sim.player
+	if r.has("cart_id"):
+		var t=g.sim.freight.find(g.sim,r.cart_id)
+		if t:
+			focus_at(g,t.p)
+			g.carts.choose(g,t.id)
+			g.sim.msg(r.body)
+			return
 	focus_at(g,a.p if current else r.p,r.id if current else -1)
 	if r.has("report"):replay(g,r.report);return
 	if tab==0 and r.category in ["空缺","民生"]:g.administration(r.p)

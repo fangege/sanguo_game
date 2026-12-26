@@ -43,7 +43,11 @@ func limits(c):
 	var q=scale.levels[c.level-1]
 	var p=sites[c.id]
 	var z={pop=int(corps.db.cities[c.id].population),guard=corps.total(corps.limits(c)),teams=team_limit(c),wall=war.WALL[war.tier(c)] if modern else 150}
-	var rates=p.get("income",[100,200] if c.type=="gate" else [200,400] if c.type=="port" else [q.coin,q.crop])
+	if c.type=="gate":
+		z.coin=0
+		z.crop=0
+		return z
+	var rates=p.get("income", [200,400] if c.type=="port" else [q.coin,q.crop])
 	if modern and c.type=="city":
 		var d=corps.db.cities[c.id]
 		z.pop=potential(d)
@@ -107,7 +111,7 @@ func raw_ledger(s,c):
 	var stage=siege(s,c)
 	var pol=politics(s,c)
 	var active=governed(s,c)
-	var bonus=governor_bonus(s.heroes[c.gov].wit) if active else 0.
+	var bonus=governor_bonus(s.heroes[c.gov].wit) if active and c.type!="gate" else 0.
 	var book=s.armory.civic_book(s.heroes[c.gov]) if active and c.type=="city" else null
 	var ratio=clampf(float(c.pop)/z.pop,0.,1.)
 	var factor=(lerpf(.7,1.,ratio/.68) if ratio<.68 else lerpf(1.,1.1,(ratio-.68)/.32))*(1.+bonus)
@@ -304,6 +308,8 @@ func city_outlook(c,l,focus,reason,stock,caps):
 	return result
 
 func outlook(s,c,l):
+	if c.type=="gate":
+		return {growth=0,net=0,men=0,rate=0,additions=corps.ZERO.duplicate(),reason="围城中" if l.stage else "关隘缺粮" if l.get("shortage",false) else "兵粮须从外地运入"}
 	var rate=1.+l.bonus
 	var growth=mini(maxi(0,l.z.pop-c.pop),ceili(l.z.pop*.001*rate*l.birth_factor))
 	if modern and c.type!="city":

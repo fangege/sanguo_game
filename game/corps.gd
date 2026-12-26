@@ -143,6 +143,11 @@ func depot(c):
 	return [roundi((1200+600*lv)*Works.factor(c,"马厩")),2500+1500*lv,4000+2500*lv]
 
 func output(c,bonus=0.):
+	if c.type=="gate":return [0,0,0]
+	return yield_at_site(c,bonus)
+
+# Opening stores and legacy inventory migration are one-off allocations.
+func yield_at_site(c,bonus=0.):
 	var d=db.cities[c.id]
 	var f=clampf(float(c.pop)/60000.,.25,1.3)*(1.+bonus)
 	return [roundi(d.horses*44*f*Works.factor(c,"马厩")),roundi(d.iron*70*f),roundi(d.wood*110*f)]
@@ -165,7 +170,7 @@ func recover_material(c,v):
 func prepare(c,migrate=false):
 	if not c.has("material"):
 		c.material=[0,0,0]
-		var y=output(c)
+		var y=yield_at_site(c)
 		var cap_=depot(c)
 		for j in 3:c.material[j]=mini(cap_[j],y[j]*8)
 		if migrate and c.has("mix"):

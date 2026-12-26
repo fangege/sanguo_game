@@ -256,6 +256,7 @@ func world(h):
 		else:
 			h.text(46,732,"单指拖动地图，双指缩放",29,h.amber)
 			for i in 4:btn(h,534+i*225,709,213,["本营","城池","部队","外交"][i],["本营详情","郡府","部队列表","外交"][i])
+	if not drawer and not aiming:h.arrival_strip(true)
 	if s.timer>0 and s.note:
 		h.box(179,106,1082,63)
 		var note="点部队后选行军，点目标再确认。双指可缩放。" if s.note.begins_with("空格切换") else s.note

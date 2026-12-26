@@ -31,6 +31,13 @@ func decide_prisoner(g, key):
 				if not g.sim.prisoners():g.panel=""
 
 func action(g, key):
+	if key in ["抵达速报","收起抵达"]:
+		if g.panel or g.sim.event or g.turns.active:return
+		if key=="抵达速报":g.turns.open_agenda(g,4)
+		else:g.sim.read_arrivals()
+		g.hud.buttons.clear()
+		g.hud.queue_redraw()
+		return
 	if g.exchange.action(g,key) or g.freight_panel.action(g,key):
 		g.hud.buttons.clear()
 		g.hud.queue_redraw()

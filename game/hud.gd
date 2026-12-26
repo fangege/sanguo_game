@@ -692,6 +692,11 @@ func city():
 	var forecast=ec.forecast(s,c)
 	var d=s.corps.db.cities[c.id]
 	var lines=["太守 %s  +%.1f%%"%[c.gov,l.bonus*100.] if c.gov else "无太守 · 自然发展","人口 %d（%+d）"%[c.pop,forecast.net],"自然 +%d   征兵 −%d"%[forecast.growth,forecast.men],"净金 %+d   净粮 %+d"%[l.gold,l.food],"城防 %d/%d  驻军 %d"%[c.wall,l.z.wall,c.guard],"农牧 %d   商业 %d   满仓 %d轮"%[d.agri,d.commerce,s.war.store_turns(c)] if d.has("agri") and ec.modern else "特产等级（最高五星）","战马 %d   铁矿 %d   木材 %d"%[d.horses,d.iron,d.wood],forecast.reason if forecast.reason else "下轮补兵 +%d"%forecast.men]
+	if c.type=="gate":
+		lines[0]="关隘 · 军事据点"
+		lines[2]="无自然增长 · 不征兵"
+		lines[5]="不产金粮、战马与铁木"
+		lines[6]="可驻军、存粮与中转"
 	if own and not forecast.reason and ec.city_focus(s,c)=="发展":
 		lines[7]=ec.development_hint(c,l)
 	if own and l.book:
@@ -703,7 +708,7 @@ func city():
 	if c.gov:
 		portrait(c.gov,188,207,42)
 		text(243,204,"太守   "+c.gov,17,gold)
-		text(243,229,"治理   +%.1f%%"%(l.bonus*100.),14,Color("92d7ca"))
+		text(243,229,"关隘 · 驻防" if c.type=="gate" else "治理   +%.1f%%"%(l.bonus*100.),14,Color("92d7ca"))
 	else:center(279,215,lines[0],16,amber)
 	Art.rule(self,192,366,259)
 	var gap=20 if lines.size()>8 else 22
@@ -711,9 +716,9 @@ func city():
 		var color=amber if i in [3,7,8] else mist if i in [2,5,6] else white
 		if i==1 and forecast.net<0:color=coral
 		center(279,264+(i-1)*gap,lines[i],14 if lines[i].length()>14 else 15,color)
-	explain(Rect2(178,199,202,60),"太守智力提高金粮与人口增长，100 智力加成 50%%。产金%d 贪污−%d 支出%d，产粮%d 贪污−%d 消耗%d"%[l.coin+l.coin_loss,l.coin_loss,l.coin-l.gold,l.crop+l.crop_loss,l.crop_loss,l.crop-l.food])
-	explain(Rect2(178,264+4*gap,202,2*gap),"农牧增粮，商业增税，五项影响人口。战马、铁、木材每轮入本城仓库，出征或调配时按兵种消耗")
-	explain(Rect2(178,264,202,2*gap),"下轮人口净变化 %+d。自然增长 +%d，每补入 1 兵消耗 1 人，预计征兵消耗 %d 人。训练和调兵不扣人口。"%[forecast.net,forecast.growth,forecast.men])
+	explain(Rect2(178,199,202,60),"关隘不产金粮。驻防仍消耗钱粮，须从其他据点调运补给。" if c.type=="gate" else "太守智力提高金粮与人口增长，100 智力加成 50%%。产金%d 贪污−%d 支出%d，产粮%d 贪污−%d 消耗%d"%[l.coin+l.coin_loss,l.coin_loss,l.coin-l.gold,l.crop+l.crop_loss,l.crop_loss,l.crop-l.food])
+	explain(Rect2(178,264+4*gap,202,2*gap),"可用运输队送入兵粮与军需，驻城后可再次装运。" if c.type=="gate" else "农牧增粮，商业增税，五项影响人口。战马、铁、木材每轮入本城仓库，出征或调配时按兵种消耗")
+	explain(Rect2(178,264,202,2*gap),"关隘不自然增加人口或兵员。" if c.type=="gate" else "下轮人口净变化 %+d。自然增长 +%d，每补入 1 兵消耗 1 人，预计征兵消耗 %d 人。训练和调兵不扣人口。"%[forecast.net,forecast.growth,forecast.men])
 	var front=ec.line(s,post)
 	var status="Lv.%d %s  首阵 %d  预备 %d"%[c.level,s.war.LABEL[s.war.tier(c)],front.men,c.guard-front.men]
 	if post.has("roster"):status="守城 %d 将 · 驻军 %d · 队伍 %d"%[guards.size(),c.guard,post.guard-c.guard]
@@ -1471,11 +1476,34 @@ func march_info(full=false):
 	skin("tip",265 if full else 447,y,351 if full else 546,40)
 	center(441 if full else 720,y+9,caption,14 if full else 16,gold)
 
+func arrival_strip(mobile=false):
+	var rows=s.arrivals()
+	if not rows:return
+	var y=179 if mobile else 72
+	var height=66 if mobile else 46
+	var x=211 if mobile else 394
+	var width=1018 if mobile else 652
+	var size=24 if mobile else 17
+	var label="抵达 %d 条"%rows.size()
+	var close=106 if mobile else 67
+	var detail=149 if mobile else 96
+	plate(x,y,width,height)
+	var mid=y+(height-size-6)/2
+	text(x+14,mid,label,size,gold)
+	var offset=172 if mobile else 118
+	text(x+offset,mid,rows[0].body,size,white,width-offset-close-detail-26)
+	if mobile:
+		g.mobile.btn(self,x+width-close-detail-9,y+3,detail,"查看","抵达速报","select",height-6)
+		g.mobile.btn(self,x+width-close-4,y+3,close,"收起","收起抵达","normal",height-6)
+	else:
+		button(x+width-close-detail-9,y+4,detail,"查看","抵达速报",jade)
+		button(x+width-close-4,y+4,close,"收起","收起抵达",pale)
+
 func agenda_panel():
 	window("军务    ·    第 %d 回合"%(s.state.day+1))
-	for i in 4:
-		button(299+142*i,204,132,["待办","行军与战报","内政记录","敌军动向"][i],"分类/"+str(i),jade if g.turns.tab==i else pale)
-	button(874,204,267,"自动定位  ·  "+("开启" if g.turns.auto_focus else "关闭"),"自动定位")
+	for i in 5:
+		button(299+128*i,204,120,["待办","行军与战报","内政记录","敌军动向","抵达记录"][i],"分类/"+str(i),jade if g.turns.tab==i else pale)
+	button(940,204,200,"自动定位  ·  "+("开启" if g.turns.auto_focus else "关闭"),"自动定位")
 	var rows=g.turns.agenda
 	var start=g.page*6
 	for i in range(start,mini(start+6,rows.size())):

@@ -108,7 +108,8 @@ func start(s,a,c,landing=false,after_tick=false):
 	reserve(s,c)
 	if s.player in [a.side,c.side]:
 		var note="%s部围攻%s，抵达当回合不计，需围城 %d 回合"%[a.names[0],c.title,a.need]
-		s.bulletin(c.p,"围城",note,a.id)
+		if a.side==s.player:s.arrival(c.p,note,a.id,-1,false,"围城")
+		else:s.bulletin(c.p,"围城",note,a.id)
 		s.msg(note)
 	s.revision+=1
 	s.state.sieges=s.state.get("sieges",0)+1
