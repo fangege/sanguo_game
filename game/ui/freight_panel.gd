@@ -9,10 +9,12 @@ var mode=""
 var message=""
 var previous=""
 var menu_page=0
+var pending=null
 
 func open_panel(g,key):
 	var s=g.sim
 	if s.event or s.state.ends or g.turns.active:return
+	pending=null
 	previous=g.panel
 	var p=g.city_id if previous=="城池" else g.hud.menu.city
 	origin=p if p in s.cities and s.cities[p].side==s.player else s.home()
@@ -43,7 +45,23 @@ func action(g,k):
 		return true
 	message=""
 	var t=f.find(s,current)
+	if mode=="销毁确认":
+		if k not in ["关闭","运保留","运确认销毁"]:return true
+		if k=="运确认销毁":
+			if not g.turns.active and is_same(t,pending) and f.destroy(s,current):
+				message="运输队 %03d 已销毁，物资未返还"%current
+				t=null
+				current=-1
+				page=menu_page
+			else:message="运输队状态已变化，未销毁"
+		pending=null
+		mode="详情" if t else "总览"
+		return true
 	match k:
+		"运销毁":
+			if mode=="详情" and t and not f.at_origin(s,t) and not g.turns.active:
+				pending=t
+				mode="销毁确认"
 		"关闭":close(g)
 		"运前":page=maxi(0,page-1)
 		"运后":page+=1
@@ -71,8 +89,11 @@ func action(g,k):
 				s.msg("运输队 %03d · "%t.id+f.label(t.cargo))
 		"运召回":
 			if t and f.redirect(s,current,t.origin):
-				if not f.find(s,current):mode="总览"
-				message="已召回"
+				if f.find(s,current):message="已下达返程令，抵达原城后入库"
+				else:
+					mode="总览"
+					current=-1
+					message="已在原城卸货"
 			else:message="原城不可达、被围或库存空间不足"
 		"运发":
 			var id=f.dispatch(s,s.player,origin,dest,cargo)
@@ -129,6 +150,19 @@ func draw(h):
 	var f=s.freight
 	h.window("军需转运  ·  "+mode,112)
 	h.text(565,143,"国库  %d 金"%s.economy.funds[s.player],18,h.gold)
+	if mode=="销毁确认":
+		var t=f.find(s,current)
+		if not t or not is_same(t,pending):
+			h.center(720,350,"运输队状态已变化，请关闭后重试",22,h.gold)
+			return
+		h.center(720,214,"销毁第 %03d 运输队？"%t.id,28,h.coral)
+		h.center(720,262,"%s    ·    已付运费 %d 金"%[route_label(s,t),t.paid],19,h.mist)
+		loadout(h,f,t,318)
+		h.center(720,465,"销毁后物资全部损失，敌我均无法获得。已付运费不退。",20,h.white)
+		h.center(720,506,"随队预备兵就地遣散，不计入任何城池的兵员或人口。" if t.cargo[3] else "若要保留物资，请召回原城或改道。",17,h.gold)
+		h.button(436,562,244,"保留运输队","运保留",h.jade,true,46)
+		h.button(760,562,244,"确认销毁","运确认销毁",h.red,true,46)
+		return
 	h.button(798,133,156,"新建运输队","运新",h.jade)
 	h.button(968,133,161,"在途  ·  %d"%s.state.convoys.size(),"运览")
 	if mode=="装运":manifest(h)
@@ -142,7 +176,7 @@ func draw(h):
 			var y=237+47*j
 			h.skin("quiet",180,y,1078,43)
 			h.text(191,y+10,"%03d"%t.id,16,h.gold)
-			h.text(270,y+10,s.cities[t.origin].title+" → "+s.cities[t.dest].title,16,h.white,196)
+			h.text(270,y+10,route_label(s,t),16,h.white,196)
 			h.text(481,y+10,f.label(t.cargo),15,h.white,418)
 			h.text(912,y+10,t.status,15,h.amber)
 			h.text(1020,y+10,"%d 金"%t.paid,16)
@@ -151,22 +185,20 @@ func draw(h):
 		var t=f.find(s,current)
 		if not t:return
 		var d=f.estimate(t.node,t.path,t.cargo)
-		h.title(202,214,"第 %03d 队   ·   "%t.id+s.cities[t.origin].title+"   →   "+s.cities[t.dest].title,24)
+		h.title(202,214,"第 %03d 队   ·   "%t.id+route_label(s,t),24)
 		h.text(1000,219,t.status,19,h.gold)
 		var town=s.economy.nearest(s,t.p)
 		var loc=town.title+"附近" if town else ""
 		h.text(206,268,"当前位置  %s  (%d, %d)     %s     已行 %d 轮     %s"%[loc,t.p%s.w,int(t.p/s.w),"货船" if t.node>=f.SEA else "载货马车",t.age,"预计还需 %d 轮"%d.days if d.days else "等待通行或卸货"],18,h.mist)
-		for i in 5:
-			var x=205+i*207
-			h.skin("quiet",x,327,191,114)
-			h.center(x+95,346,f.NAMES[i],18,h.gold)
-			h.center(x+95,380,str(t.cargo[i]),26)
+		loadout(h,f,t,327)
 		h.text(207,474,"已付 %d 金     上轮 %d 金     陆运 %d 金 / 轮     水运 %d 金 / 轮"%[t.paid,t.last_fee,f.fee(t.cargo,false),f.fee(t.cargo,true)],19)
 		h.text(207,521,"绕路时费用随路线变化。受阻仍需支付保管费，国库不足则暂停。",16,h.mist)
-		h.button(206,580,207,"定位到地图","运定位",h.jade)
-		h.button(428,580,207,"更改目的地","运改")
-		h.button(650,580,207,"召回原城","运召回")
-		h.button(1006,580,207,"运输总览","运览")
+		var home=f.at_origin(s,t)
+		h.button(205,580,186,"定位到地图","运定位",h.jade)
+		h.button(412,580,186,"更改目的地","运改")
+		h.button(619,580,186,"原城卸货" if home else "召回原城","运召回")
+		h.button(826,580,186,"运输总览","运览")
+		if not home:h.button(1033,580,186,"销毁运输队","运销毁",h.red)
 	else:
 		var list=s.cities.values().filter(func(c):return c.side==s.player and (mode!="目的地" or c.p!=origin))
 		list.sort_custom(func(a,b):return s.point(a.p).distance_squared_to(s.point(origin))<s.point(b.p).distance_squared_to(s.point(origin)))
@@ -183,6 +215,17 @@ func draw(h):
 			var ok=f.open(s,c,s.player)
 			h.button(1110,y+2,130,"选择" if ok else "围城中","运选/"+str(c.p),h.jade,ok)
 	if message:h.center(574 if mode not in ["装运","详情"] else 720,647 if mode not in ["装运","详情"] else 634,message,16,h.amber)
+
+func route_label(s,t):
+	var goal=s.cities[t.dest].title
+	return "返程至 "+goal if t.dest==t.origin else s.cities[t.origin].title+" → "+goal
+
+func loadout(h,f,t,y):
+	for i in 5:
+		var x=205+i*207
+		h.skin("quiet",x,y,191,114)
+		h.center(x+95,y+19,f.NAMES[i],18,h.gold)
+		h.center(x+95,y+53,str(t.cargo[i]),26)
 
 func manifest(h):
 	var s=h.s

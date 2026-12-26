@@ -169,9 +169,21 @@ func find(s,id):
 		if t.id==id and t.side==s.player:return t
 	return null
 
+func at_origin(s,t):
+	return t.node==t.origin and t.p==t.origin and open(s,s.cities.get(t.origin),t.side)
+
+# Scuttle only the selected convoy. Cargo left the origin at dispatch.
+func destroy(s,id):
+	var t=find(s,id)
+	if not t or s.event or s.state.ends or at_origin(s,t):return false
+	s.state.convoys.erase(t)
+	s.revision+=1
+	s.bulletin(t.p,"运输","运输队 %03d 已销毁，损失 "%id+label(t.cargo)+"，已付 %d 金"%t.paid)
+	return true
+
 func redirect(s,id,dest):
 	var t=find(s,id)
-	if not t or s.event or not open(s,s.cities.get(dest),s.player):return false
+	if not t or s.event or s.state.ends or not open(s,s.cities.get(dest),s.player):return false
 	var path=route(s,t.side,t.node,dest)
 	if t.node!=dest and not path:return false
 	var space=room(s,s.cities[dest],id)
@@ -179,25 +191,31 @@ func redirect(s,id,dest):
 		if t.cargo[i]>space[i]:return false
 	t.dest=dest
 	t.path=path
-	t.status="改道"
+	t.status="返程" if dest==t.origin else "改道"
 	if dest==t.node:unload(s,t)
 	s.revision+=1
 	return true
 
 func unload(s,t):
-	var c=s.cities[t.dest]
+	# A route order, a stale reference or a boat at a berth cannot credit a city.
+	if t.node!=t.dest or t.p!=t.dest or not s.state.convoys.any(func(item):return is_same(item,t)):return false
+	var c=s.cities.get(t.dest)
+	if not open(s,c,t.side):return false
 	var available=assets(c)
 	var cap=limits(s,c)
 	for i in 5:
 		if t.cargo[i] and available[i]+t.cargo[i]>cap[i]:
 			t.status="待腾仓"
-			return
+			return false
 	for i in 3:c.material[i]+=t.cargo[i]
 	c.guard+=t.cargo[3]
 	c.grain+=t.cargo[4]
 	s.corps.refresh(c)
 	s.state.convoys.erase(t)
-	if t.side==s.player:s.bulletin(c.p,"抵达","运输 %03d 抵达%s · "%[t.id,c.title]+label(t.cargo))
+	if t.side==s.player:
+		var action="返回" if t.dest==t.origin else "抵达"
+		s.bulletin(c.p,"抵达","运输队 %03d %s%s，已入库 · "%[t.id,action,c.title]+label(t.cargo))
+	return true
 
 func advance(s):
 	if not s.state.convoys:return 0
@@ -227,9 +245,9 @@ func advance(s):
 					var dir=s.point(t.p)-s.point(last%SEA)
 					t.heading=atan2(dir.x,dir.y)
 					t.path=path.slice(step[1])
-				t.status="水运" if t.node>=SEA else "陆运"
+				t.status="返程" if t.dest==t.origin else "水运" if t.node>=SEA else "陆运"
 				if t.node==t.dest:unload(s,t)
-		if t.side==s.player and t.status!=prev and t.status not in ["水运","陆运"]:
+		if t.side==s.player and t.status!=prev and t.status not in ["水运","陆运","返程"]:
 			s.bulletin(t.p,"运输","运输 %03d · "%t.id+t.status+"，可在运输总览改道")
 	s.revision+=1
 	return paid
