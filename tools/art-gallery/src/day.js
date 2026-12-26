@@ -1,3 +1,4 @@
+import {host,inRoom} from './lodgings.js'
 import {tradeAt} from './fair.js'
 import {field,accounts} from './harvest.js'
 import {banks,byBank,sailing,skiff} from './county.js'
@@ -104,6 +105,8 @@ export function calendar(geo){
   const court=courts.places.find(o=>o.title.site===i)
   if(court)s.bearing=court.angle
   s.yaw=s.bearing+Math.PI;s.pitch=court?(court.plan.tomb?.25:.12):.42;s.zoom=court?.184:.268
+  if(i===39){s.pitch=.41;s.zoom=.61;s.bearing=-.41}
+  if(i>=41){s.pitch=.19;s.zoom=.216}
   const stop=named.find(v=>v.name===name)
   if(byBank(p)>=0){s.bearing=i===36?-1.31:1.31;s.pitch=.36;s.zoom=.56}
   if(stop){
@@ -113,7 +116,7 @@ export function calendar(geo){
   update()
   return name
  }
- function service(){return field(s)||tradeAt(s)}
+ function service(){return host(s,advance)||field(s)||tradeAt(s)}
  function act(){
   if(s.follow>=0){s.follow=-1;return '回到旅人'}
   if(s.ride){advance(s.ride.land-s.t);return '已靠岸'}
@@ -150,7 +153,7 @@ export function calendar(geo){
   s.moving=false
   if(x||z){
    s.path=null
-   const d=dt*(courts.at(p)?.inside?.39:1)*(run?6.5:3.26)/Math.max(1,Math.hypot(x,z)),c=Math.cos(s.bearing),v=Math.sin(s.bearing)
+   const d=dt*((courts.at(p)?.inside||inRoom(p,.22)) ? .39 : 1)*(run?6.5:3.26)/Math.max(1,Math.hypot(x,z)),c=Math.cos(s.bearing),v=Math.sin(s.bearing)
    const dx=d*(x*c+z*v),dz=d*(-x*v+z*c)
    const gate=gates.find(g=>inDoor(s.player,g))
    s.player=geo.move(p,dx,dz,gate?gateState(gate,s.t,s.player,s.hold)==='闭':s.t<360||s.t>=1140)

@@ -1,3 +1,4 @@
+import {rooms} from './lodgings.js'
 import * as T from 'three'
 import {absolute,named} from './villages.js'
 import {loc} from './walk.js'
@@ -7,11 +8,12 @@ import {loc} from './walk.js'
 export function waymarks(root,geo){
  const cube=new T.BoxGeometry(),plane=new T.PlaneGeometry(.104,.041)
  const frame=new T.MeshLambertMaterial({color:0x68472c})
- const boards=named.map(v=>{
+ const boards=[...named,...rooms.map(r=>({...r,sign:[0,1.4*r.f]}))].map(v=>{
   const [x,z]=absolute(v,v.sign)
   const g=new T.Group()
   g.position.copy(loc([x,z,geo.base(x,z)]))
-  g.rotation.y=v.name==='黎圫水乡'?-1.35:-.14
+  if(v.f)g.position.y+=.038
+  g.rotation.y=v.f?0:v.name==='黎圫水乡'?-1.35:-.14
   root.add(g)
   const c=document.createElement('canvas');c.width=404;c.height=160
   const ctx=c.getContext('2d')
@@ -27,6 +29,7 @@ export function waymarks(root,geo){
    panel.rotation.y=s>0?0:Math.PI;panel.position.set(0,.085,s*.0054);g.add(panel)
   }
   for(const [w,h,d,y] of [[.009,.095,.009,.0475],[.108,.045,.01,.085],[.121,.006,.02,.109]]){
+   if(v.f&&w===.009)continue
    const beam=new T.Mesh(cube,frame)
    beam.scale.set(w,h,d);beam.position.y=y;g.add(beam)
   }

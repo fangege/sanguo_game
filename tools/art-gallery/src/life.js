@@ -1,3 +1,4 @@
+import {entrances} from './lodgings.js'
 import {gateShop} from './fair.js'
 import {beds} from './harvest.js'
 import {banks,market} from './county.js'
@@ -10,7 +11,7 @@ export const east=legs[1].at(-1),west=legs[2][0],academy=legs[2].at(-1)
 const back=a=>a.slice().reverse()
 export const sites=[
  ['太平街',street],['临街饭庄',inn],['巡抚署',office],['天心阁',[601,610]],['开福寺',[586,456.6]],['湘江货栈',dock],['文津渡',east],['道岸渡',west],['书院岔口',[461,625.31]],['岳麓书院',academy],['麓山寺',[438.45,623]],['城东菜园',[636,580.6]],['黎圫水乡',[919,694]],['溁湾市',[503.44,537.3]],['马王堆',[752,505.7]],['新河泊湾',[585,416]],
- ...gates.map(g=>[g.name,g.offset(2.1)]),...hamletSites,['东屯渡西埠',banks[0]],['浏阳河东埠',banks[1]],['东屯渡试田',beds[0].p],['东郊集',market],['浏阳门外收货行',gateShop]]
+ ...gates.map(g=>[g.name,g.offset(2.1)]),...hamletSites,['东屯渡西埠',banks[0]],['浏阳河东埠',banks[1]],['东屯渡试田',beds[0].p],['东郊集',market],['浏阳门外收货行',gateShop],...entrances]
 export const ferryDay={first:360,last:1050,seats:8}
 const berth=(boat,n)=>[ferryX(boat,n),630.46]
 export function seat(boat,n,i){

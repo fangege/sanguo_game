@@ -1,3 +1,4 @@
+import {inRoom} from './lodgings.js'
 import {inventory} from './fair.js'
 import {byBank} from './county.js'
 import {vicinity} from './villages.js'
@@ -19,12 +20,12 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
  const options=rows=>rows.map((n,i)=>'<option value="'+i+'">'+n+'</option>').join('')
  const yards=districts(district.group,day.courts,uniforms,renderer)
  const pages=['行程','居民','时辰']
- const hours=[[350,'拂晓'],[362,'开城'],[394,'过江'],[530,'肉市'],[581,'卸粮'],[699,'午间'],[950,'下学'],[1138,'关城'],[1320,'入夜']]
+ const hours=[[350,'拂晓'],[362,'开城'],[394,'过江'],[530,'肉市'],[581,'卸粮'],[699,'午间'],[810,'货运'],[950,'下学'],[1138,'关城'],[1320,'入夜']]
  ui.innerHTML='<style>'+sheet+'</style><div class="bar"><div class="stamp"><span class="seal">长沙府</span><time></time></div>'+pages.map((n,i)=>btn('tab'+i,n)).join('')+btn('exit','退出')+'</div>'+
  '<div class="hint">WASD 行走　拖动转向　直接走进院门 · E 查看或交谈</div>'+
  '<div class="task"><strong></strong><span></span></div><div class="pad"><i></i></div><div class="actions">'+btn('run','跑步')+btn('act','交谈')+'</div><div class="toast" hidden></div>'+
- '<div class="book" hidden><div><h3>长沙行程</h3><small class="purse"></small><section>'+btn('farmplot','试田')+btn('fair','东郊集')+btn('gateStore','收货行')+btn('barge','浏阳河')+'</section><section class="country-links">'+['东屯渡','鸭子铺','柏树下','鹅湖'].map((n,i)=>btn('rural'+i,n)).join('')+'</section><select aria-label="前往地点">'+options(sites.map(([n])=>n==='黎圫水乡'?'黎圫水乡 · 鹅湖':n==='巡抚署'?'巡抚署（衙门）':n==='马王堆'?'马王堆地宫':n))+'</select><section>'+btn('go','前往')+btn('up','沿石阶上山')+btn('down','下山')+'</section><small>抵达开福寺、岳麓书院、巡抚署或马王堆后，向前步行入门，沿路返回。沿古道行进时，按方向键即可自行接管。客渡每半小时一班，清晨六时首航，十七时三十分末航。</small><section>'+btn('pier','文津候船')+btn('market','太平街')+btn('port','看卸粮')+'</section><h3>旅人手记</h3><section>'+btn('save','保存进度')+btn('load','读取进度')+btn('reset','重新开始')+'</section><small>进度保存在当前浏览器。拖动调整视角，滚轮缩放。按 E 互动，空格暂停时钟。</small></div>'+
- '<div><h3>长沙户簿 · '+day.people.length+' 人</h3><select aria-label="查看居民">'+options(day.people.map(o=>o.name+' · '+o.job+(o.village?' · '+o.village:'')+(o.post?' · '+o.post:'')))+'</select><section>'+btn('wagon','跟货车')+btn('follow','跟随此人')+btn('return','回到旅人')+'</section><article></article><section>'+btn('student','书生')+btn('meat','肉贩')+btn('farm','农夫')+btn('guard','守门')+btn('cargo','脚夫')+btn('temple','香客')+'</section><small>跟随只切换观察视角。居民进屋后，镜头停在住宅门口。关闭户簿可继续观看。</small></div>'+
+ '<div class="book" hidden><div><h3>长沙行程</h3><small class="purse"></small><section>'+btn('farmplot','试田')+btn('fair','东郊集')+btn('gateStore','收货行')+btn('barge','浏阳河')+'</section><section>'+btn('hut','农舍')+btn('store','杂货铺')+btn('inn','客栈')+'</section><section class="country-links">'+['东屯渡','鸭子铺','柏树下','鹅湖'].map((n,i)=>btn('rural'+i,n)).join('')+'</section><select aria-label="前往地点">'+options(sites.map(([n])=>n==='黎圫水乡'?'黎圫水乡 · 鹅湖':n==='巡抚署'?'巡抚署（衙门）':n==='马王堆'?'马王堆地宫':n))+'</select><section>'+btn('go','前往')+btn('up','沿石阶上山')+btn('down','下山')+'</section><small>试田按 E 劳作、收获，去东郊集交售，再进货送到收货行。屋前向前走入门。浏阳河西埠 06:00 至 17:30，东埠晚一刻。</small><section>'+btn('pier','文津候船')+btn('market','太平街')+btn('port','看卸粮')+'</section><h3>旅人手记</h3><section>'+btn('save','保存进度')+btn('load','读取进度')+btn('reset','重新开始')+'</section><small>进度保存在当前浏览器。拖动调整视角，滚轮缩放。按 E 互动，空格暂停时钟。</small></div>'+
+ '<div><h3>长沙户簿 · '+day.people.length+' 人</h3><select aria-label="查看居民">'+options(day.people.map(o=>o.name+' · '+o.job+(o.village?' · '+o.village:'')+(o.post?' · '+o.post:'')))+'</select><section>'+btn('wagon','跟货车')+btn('follow','跟随此人')+btn('return','回到旅人')+'</section><article></article><section>'+btn('student','书生')+btn('meat','肉贩')+btn('farm','农夫')+btn('guard','守门')+btn('cargo','脚夫')+btn('temple','香客')+'</section><small>13:00 至 16:19 可跟随东屯渡货车。居民回家后，镜头停在门口。</small></div>'+
  '<div><h3>一日光景</h3><input aria-label="调整时辰" type="range" min="0" max="1439" step="1"><section>'+btn('pause','暂停')+btn('speed','流速')+btn('dawn','睡到明早')+'</section><section>'+hours.map(([a,b])=>btn('h'+a,bell(a)+' '+b)).join('')+'</section><article></article><section>'+btn('stop','今日停航')+'</section><small>拖动时刻后时钟暂停。停航仅在首班前切换。过江时可选择直接靠岸。按住方向键仍可在暂停时探索。</small></div></div>'
  el.append(ui)
  const chart=compass(ui,geo,district)
@@ -59,6 +60,11 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
    $('.task span').textContent='长沙府 · '+stop.county
    if(!day.nearest())cmd('act').textContent='问路'
   }
+  const porch=inRoom(p,1.25)
+  if(porch&&!o&&!s.ride){
+   $('strong').textContent=porch.town+' · '+porch.name
+   $('.task span').textContent='穿过正门即可进入'
+  }
   const job=!o&&!s.ride&&day.service()
   if(job){
    $('strong').textContent=job.title
@@ -67,7 +73,7 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
   }
   if(!o&&!s.ride&&byBank(p)>=0){
    $('strong').textContent='浏阳河 · '+(byBank(p)?'东埠':'东屯渡西埠')
-   $('.task span').textContent=s.stop?'今日停航':'半时一班 · E 乘船到对岸'
+   $('.task span').textContent=s.stop?'今日停航':'每半小时一班 · E 乘船到对岸'
    cmd('act').textContent='搭船'
   }
   if(q){
@@ -109,8 +115,13 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
   target.y+=.034+.011*weight
   const rider=day.poses[s.follow]?.boat!=null||s.ride!=null
   const d=(rider?Math.max(.485,s.zoom):s.zoom)*(camera.aspect<1?1.18:1),v=new T.Vector3(Math.sin(s.bearing)*Math.cos(s.pitch),Math.sin(s.pitch),Math.cos(s.bearing)*Math.cos(s.pitch))
-  let range=d,interior=false
-  for(let r=.045;r<=d;r+=.016){
+  const room=inRoom(p,.68)
+  let range=room?Math.min(.134,d):d,interior=!!room
+  if(room){
+   v.y=limit(v.y,.03,.39);v.normalize()
+   range=Math.min(range,.066/Math.max(.001,v.y))
+  }
+  for(let r=.045;r<=range;r+=.009){
    const x=p[0]+v.x*r/.08182,z=p[1]+v.z*r/.08312
    const hit=yards.obstruct(x,z,target.y+v.y*r)
    if(hit!=null){
@@ -118,7 +129,7 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
     continue
    }
    if((geo.blocked(x,z)&&target.y+v.y*r<geo.base(x,z)+.22)||geo.base(x,z)>target.y+v.y*r-.009){
-    range=Math.max(.086,r-.025);break
+    range=room?Math.max(.019,r-.017):Math.max(.086,r-.025);break
    }
   }
   model.hero.visible=s.follow<0&&range>.039
@@ -158,7 +169,7 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
    if(k==='reset')day.restore()
    if(k==='up'||k==='down'){toast(day.trail(k==='down'));s.paused=false}
    if(k==='return')s.follow=-1
-   const dest={farmplot:38,fair:39,gateStore:40,barge:36,rural0:25,rural1:26,rural2:27,rural3:12,go:+place.value,pier:6,market:0,port:5}[k]
+   const dest={hut:41,store:42,inn:43,farmplot:38,fair:39,gateStore:40,barge:36,rural0:25,rural1:26,rural2:27,rural3:12,go:+place.value,pier:6,market:0,port:5}[k]
    if(dest!=null){place.value=dest;toast(day.place(dest))}
    const who={wagon:day.people.find(o=>o.load).i,follow:+person.value,student:0,meat:8,farm:28,guard:50,cargo:22,temple:5}[k]
    if(who!=null){s.follow=who;s.path=null;const job=day.people[who]

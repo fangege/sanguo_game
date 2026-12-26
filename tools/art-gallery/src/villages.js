@@ -31,7 +31,7 @@ const additions=[
 for(const [i,[name,x,z,county,kind,job,act,note,shed,produce,plot]] of additions.entries()){
  const flip=i%2?1:-1
  villages.push({name,x,z,w:9,h:6,county,kind,note,shed,produce,plot,flip,arrival:[0,2.4],view:[-.31*flip,.4,.55],sign:[1.18,-.86],
-  lane:[[-10,0],[-5,.14*flip],[0,0],[6,-.12*flip],[10,0]],spur:[[0,-.8],[0,2.7],[.37*flip,6]],
+  lane:[[-10,0],[-5,.14*flip],[0,0],[6,-.12*flip],[10,0]],spur:[[0,-.8],[0,2.7],[0,6]],
   homes:[[-6.3,-2.61,i%2?38:39,.09],[-2.35,-3.02,39,-.07],[2.48,-2.66,38,.07],[6.36,-2.42,i%2?39:38,-.16]],
   work:[[job,act,4.7*flip,1.14,note],['菜农','整理菜畦',-4.1*flip,1.19,'在田边帮忙收成，可带到东郊集出售。'],['货郎','清点货担',2.4*flip,.74,'一早出门，趁午饭前把货点清。'],['农户','收拾农具',-1.82*flip,-.82,'日落前收好农具，明日再来。']]})
 }
@@ -39,7 +39,7 @@ export const goose={name:'黎圫水乡',x:919,z:696,w:13,h:9,county:'善化县 �
 export const named=[...villages,goose]
 export const absolute=(v,[x,z])=>[v.x+x,v.z+z]
 export const hamletSites=villages.map(v=>[v.name,absolute(v,v.arrival)])
-export const lanes=villages.flatMap(v=>[v.lane,v.spur].map(ps=>ps.map(p=>absolute(v,p)))).concat(roads)
+export const lanes=villages.flatMap(v=>[v.lane,v.spur].map(ps=>ps.map(p=>absolute(v,p)))).concat(roads,[[[675,571.65],[683,572],[691,571.84]],...[677,683,689].map(x=>[[x,570.29],[x,572.11]])])
 export function vicinity([x,z]){
  return named.find(v=>Math.abs(x-v.x)<v.w+2&&Math.abs(z-v.z)<v.h+1.5)
 }

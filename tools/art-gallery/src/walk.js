@@ -1,3 +1,4 @@
+import {collide} from './lodgings.js'
 import {trestle} from './county.js'
 import {rimDistance} from './marches.js'
 import * as T from 'three'
@@ -119,6 +120,7 @@ export function geography(district){
    if(Math.abs((x-u)*c-(z-v)*s)<w&&Math.abs((x-u)*s+(z-v)*c)<d)return true
   return false
  }
+ collide(obstacle)
  let courtyards
  function floor(x,z,closed=false){
   const inner=courtyards?.at([x,z])

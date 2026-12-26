@@ -17,10 +17,11 @@ export function crop(s,b){
 export function field(s){
  const b=beds.find(o=>dist(o.p,s.player)<1.02)
  if(!b)return
- const c=crop(s,b),row=s.farm.plots[b.name]??={}
+ const c=crop(s,b),row=s.farm.plots[b.name]||{}
  const label=['已收','浇灌','除草','收获'][c]
  return {title:b.name+' · '+b.crop,label,hint:!c?'明早复种':c===3?'收获后可去东郊集交货':row.tended===s.day?'辰时后可收':'农人午后收成，帮忙可多得一份',
   apply(){
+   s.farm.plots[b.name]=row
    if(!c)return '这块地今天已经收过了'
    if(c<3){row.tended=s.day;return '田畦已照料，08:00 后可采收'}
    row.harvest=s.day
