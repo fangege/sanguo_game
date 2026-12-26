@@ -11237,8 +11237,8 @@
     "id": "SCENE-002",
     "name": "长沙府 · 明清街市",
     "folder": "山水场景",
-    "version": 12,
-    "desc": "选「访古 → 长沙漫游」。在「行程」直达东屯渡、鸭子铺、柏树下和黎圫鹅湖。也可直接走进开福寺、岳麓书院、巡抚署或马王堆地宫。沿路返回。可跟随书生与香客，查看沿途日常。",
+    "version": 13,
+    "desc": "在行程中走访东屯渡、鸭子铺和柏树下。",
     "check": "街区按需加载、远景简化、108 人分级模拟和四周山水边界。四景共用主地图，皆为游戏演绎。",
     "themes": [
       "classic"
@@ -13383,5 +13383,1255 @@
     "paletteLabels": {
       "#966237": "毛色"
     }
+  },
+  {
+    "id": "CS-073",
+    "name": "驿路茶亭",
+    "version": 1,
+    "folder": "长沙乡村库",
+    "desc": "乡间棚亭 · 驿路茶亭",
+    "check": "近看陈设比例与轮廓，远处由共享简模替换。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 乡间棚亭",
+        "source": "CS-073.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.51,
+      0.46,
+      1
+    ],
+    "paletteLabels": {}
+  },
+  {
+    "id": "CS-074",
+    "name": "换马厩",
+    "version": 1,
+    "folder": "长沙乡村库",
+    "desc": "乡间棚亭 · 换马厩",
+    "check": "近看陈设比例与轮廓，远处由共享简模替换。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 乡间棚亭",
+        "source": "CS-074.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.51,
+      0.46,
+      1
+    ],
+    "paletteLabels": {}
+  },
+  {
+    "id": "CS-075",
+    "name": "晾布棚",
+    "version": 1,
+    "folder": "长沙乡村库",
+    "desc": "乡间棚亭 · 晾布棚",
+    "check": "近看陈设比例与轮廓，远处由共享简模替换。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 乡间棚亭",
+        "source": "CS-075.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.51,
+      0.46,
+      1
+    ],
+    "paletteLabels": {}
+  },
+  {
+    "id": "CS-076",
+    "name": "酱园棚",
+    "version": 1,
+    "folder": "长沙乡村库",
+    "desc": "乡间棚亭 · 酱园棚",
+    "check": "近看陈设比例与轮廓，远处由共享简模替换。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 乡间棚亭",
+        "source": "CS-076.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.51,
+      0.46,
+      1
+    ],
+    "paletteLabels": {}
+  },
+  {
+    "id": "CS-077",
+    "name": "桥头亭",
+    "version": 1,
+    "folder": "长沙乡村库",
+    "desc": "乡间棚亭 · 桥头亭",
+    "check": "近看陈设比例与轮廓，远处由共享简模替换。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 乡间棚亭",
+        "source": "CS-077.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.51,
+      0.46,
+      1
+    ],
+    "paletteLabels": {}
+  },
+  {
+    "id": "CS-078",
+    "name": "鱼市棚",
+    "version": 1,
+    "folder": "长沙乡村库",
+    "desc": "乡间棚亭 · 鱼市棚",
+    "check": "近看陈设比例与轮廓，远处由共享简模替换。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 乡间棚亭",
+        "source": "CS-078.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.51,
+      0.46,
+      1
+    ],
+    "paletteLabels": {}
+  },
+  {
+    "id": "CS-079",
+    "name": "田头草庐",
+    "version": 1,
+    "folder": "长沙乡村库",
+    "desc": "乡间棚亭 · 田头草庐",
+    "check": "近看陈设比例与轮廓，远处由共享简模替换。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 乡间棚亭",
+        "source": "CS-079.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.51,
+      0.46,
+      1
+    ],
+    "paletteLabels": {}
+  },
+  {
+    "id": "CS-080",
+    "name": "河埠货棚",
+    "version": 1,
+    "folder": "长沙乡村库",
+    "desc": "乡间棚亭 · 河埠货棚",
+    "check": "近看陈设比例与轮廓，远处由共享简模替换。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 乡间棚亭",
+        "source": "CS-080.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.51,
+      0.46,
+      1
+    ],
+    "paletteLabels": {}
+  },
+  {
+    "id": "CS-081",
+    "name": "谷仓廊",
+    "version": 1,
+    "folder": "长沙乡村库",
+    "desc": "乡间棚亭 · 谷仓廊",
+    "check": "近看陈设比例与轮廓，远处由共享简模替换。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 乡间棚亭",
+        "source": "CS-081.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.51,
+      0.46,
+      1
+    ],
+    "paletteLabels": {}
+  },
+  {
+    "id": "CS-082",
+    "name": "渡口候船亭",
+    "version": 1,
+    "folder": "长沙乡村库",
+    "desc": "乡间棚亭 · 渡口候船亭",
+    "check": "近看陈设比例与轮廓，远处由共享简模替换。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 乡间棚亭",
+        "source": "CS-082.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.51,
+      0.46,
+      1
+    ],
+    "paletteLabels": {}
+  },
+  {
+    "id": "CS-083",
+    "name": "长柄锄",
+    "version": 1,
+    "folder": "长沙乡村库",
+    "desc": "田间农具 · 长柄锄",
+    "check": "近看陈设比例与轮廓，远处由共享简模替换。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 田间农具",
+        "source": "CS-083.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.51,
+      0.46,
+      1
+    ],
+    "paletteLabels": {}
+  },
+  {
+    "id": "CS-084",
+    "name": "铁齿耙",
+    "version": 1,
+    "folder": "长沙乡村库",
+    "desc": "田间农具 · 铁齿耙",
+    "check": "近看陈设比例与轮廓，远处由共享简模替换。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 田间农具",
+        "source": "CS-084.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.51,
+      0.46,
+      1
+    ],
+    "paletteLabels": {}
+  },
+  {
+    "id": "CS-085",
+    "name": "木柄镰",
+    "version": 1,
+    "folder": "长沙乡村库",
+    "desc": "田间农具 · 木柄镰",
+    "check": "近看陈设比例与轮廓，远处由共享简模替换。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 田间农具",
+        "source": "CS-085.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.51,
+      0.46,
+      1
+    ],
+    "paletteLabels": {}
+  },
+  {
+    "id": "CS-086",
+    "name": "翻土铲",
+    "version": 1,
+    "folder": "长沙乡村库",
+    "desc": "田间农具 · 翻土铲",
+    "check": "近看陈设比例与轮廓，远处由共享简模替换。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 田间农具",
+        "source": "CS-086.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.51,
+      0.46,
+      1
+    ],
+    "paletteLabels": {}
+  },
+  {
+    "id": "CS-087",
+    "name": "连枷",
+    "version": 1,
+    "folder": "长沙乡村库",
+    "desc": "田间农具 · 连枷",
+    "check": "近看陈设比例与轮廓，远处由共享简模替换。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 田间农具",
+        "source": "CS-087.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.51,
+      0.46,
+      1
+    ],
+    "paletteLabels": {}
+  },
+  {
+    "id": "CS-088",
+    "name": "竹扫帚",
+    "version": 1,
+    "folder": "长沙乡村库",
+    "desc": "田间农具 · 竹扫帚",
+    "check": "近看陈设比例与轮廓，远处由共享简模替换。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 田间农具",
+        "source": "CS-088.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.51,
+      0.46,
+      1
+    ],
+    "paletteLabels": {}
+  },
+  {
+    "id": "CS-089",
+    "name": "双桶扁担",
+    "version": 1,
+    "folder": "长沙乡村库",
+    "desc": "田间农具 · 双桶扁担",
+    "check": "近看陈设比例与轮廓，远处由共享简模替换。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 田间农具",
+        "source": "CS-089.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.51,
+      0.46,
+      1
+    ],
+    "paletteLabels": {}
+  },
+  {
+    "id": "CS-090",
+    "name": "挑菜担",
+    "version": 1,
+    "folder": "长沙乡村库",
+    "desc": "田间农具 · 挑菜担",
+    "check": "近看陈设比例与轮廓，远处由共享简模替换。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 田间农具",
+        "source": "CS-090.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.51,
+      0.46,
+      1
+    ],
+    "paletteLabels": {}
+  },
+  {
+    "id": "CS-091",
+    "name": "渔叉",
+    "version": 1,
+    "folder": "长沙乡村库",
+    "desc": "田间农具 · 渔叉",
+    "check": "近看陈设比例与轮廓，远处由共享简模替换。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 田间农具",
+        "source": "CS-091.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.51,
+      0.46,
+      1
+    ],
+    "paletteLabels": {}
+  },
+  {
+    "id": "CS-092",
+    "name": "木犁",
+    "version": 1,
+    "folder": "长沙乡村库",
+    "desc": "田间农具 · 木犁",
+    "check": "近看陈设比例与轮廓，远处由共享简模替换。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 田间农具",
+        "source": "CS-092.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.51,
+      0.46,
+      1
+    ],
+    "paletteLabels": {}
+  },
+  {
+    "id": "CS-093",
+    "name": "晒豆架",
+    "version": 1,
+    "folder": "长沙乡村库",
+    "desc": "物产与晾晒 · 晒豆架",
+    "check": "近看陈设比例与轮廓，远处由共享简模替换。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 物产与晾晒",
+        "source": "CS-093.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.51,
+      0.46,
+      1
+    ],
+    "paletteLabels": {}
+  },
+  {
+    "id": "CS-094",
+    "name": "挂网架",
+    "version": 1,
+    "folder": "长沙乡村库",
+    "desc": "物产与晾晒 · 挂网架",
+    "check": "近看陈设比例与轮廓，远处由共享简模替换。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 物产与晾晒",
+        "source": "CS-094.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.51,
+      0.46,
+      1
+    ],
+    "paletteLabels": {}
+  },
+  {
+    "id": "CS-095",
+    "name": "稻草垛",
+    "version": 1,
+    "folder": "长沙乡村库",
+    "desc": "物产与晾晒 · 稻草垛",
+    "check": "近看陈设比例与轮廓，远处由共享简模替换。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 物产与晾晒",
+        "source": "CS-095.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.51,
+      0.46,
+      1
+    ],
+    "paletteLabels": {}
+  },
+  {
+    "id": "CS-096",
+    "name": "堆柴架",
+    "version": 1,
+    "folder": "长沙乡村库",
+    "desc": "物产与晾晒 · 堆柴架",
+    "check": "近看陈设比例与轮廓，远处由共享简模替换。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 物产与晾晒",
+        "source": "CS-096.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.51,
+      0.46,
+      1
+    ],
+    "paletteLabels": {}
+  },
+  {
+    "id": "CS-097",
+    "name": "酱缸组",
+    "version": 1,
+    "folder": "长沙乡村库",
+    "desc": "物产与晾晒 · 酱缸组",
+    "check": "近看陈设比例与轮廓，远处由共享简模替换。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 物产与晾晒",
+        "source": "CS-097.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.51,
+      0.46,
+      1
+    ],
+    "paletteLabels": {}
+  },
+  {
+    "id": "CS-098",
+    "name": "萝卜筐",
+    "version": 1,
+    "folder": "长沙乡村库",
+    "desc": "物产与晾晒 · 萝卜筐",
+    "check": "近看陈设比例与轮廓，远处由共享简模替换。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 物产与晾晒",
+        "source": "CS-098.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.51,
+      0.46,
+      1
+    ],
+    "paletteLabels": {}
+  },
+  {
+    "id": "CS-099",
+    "name": "莲蓬篮",
+    "version": 1,
+    "folder": "长沙乡村库",
+    "desc": "物产与晾晒 · 莲蓬篮",
+    "check": "近看陈设比例与轮廓，远处由共享简模替换。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 物产与晾晒",
+        "source": "CS-099.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.51,
+      0.46,
+      1
+    ],
+    "paletteLabels": {}
+  },
+  {
+    "id": "CS-100",
+    "name": "瓜摊",
+    "version": 1,
+    "folder": "长沙乡村库",
+    "desc": "物产与晾晒 · 瓜摊",
+    "check": "近看陈设比例与轮廓，远处由共享简模替换。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 物产与晾晒",
+        "source": "CS-100.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.51,
+      0.46,
+      1
+    ],
+    "paletteLabels": {}
+  },
+  {
+    "id": "CS-101",
+    "name": "茶叶筛",
+    "version": 1,
+    "folder": "长沙乡村库",
+    "desc": "物产与晾晒 · 茶叶筛",
+    "check": "近看陈设比例与轮廓，远处由共享简模替换。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 物产与晾晒",
+        "source": "CS-101.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.51,
+      0.46,
+      1
+    ],
+    "paletteLabels": {}
+  },
+  {
+    "id": "CS-102",
+    "name": "晒鱼架",
+    "version": 1,
+    "folder": "长沙乡村库",
+    "desc": "物产与晾晒 · 晒鱼架",
+    "check": "近看陈设比例与轮廓，远处由共享简模替换。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 物产与晾晒",
+        "source": "CS-102.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.51,
+      0.46,
+      1
+    ],
+    "paletteLabels": {}
+  },
+  {
+    "id": "CS-103",
+    "name": "青石井",
+    "version": 1,
+    "folder": "长沙乡村库",
+    "desc": "驿路与运输 · 青石井",
+    "check": "近看陈设比例与轮廓，远处由共享简模替换。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 驿路与运输",
+        "source": "CS-103.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.51,
+      0.46,
+      1
+    ],
+    "paletteLabels": {}
+  },
+  {
+    "id": "CS-104",
+    "name": "竹篱门",
+    "version": 1,
+    "folder": "长沙乡村库",
+    "desc": "驿路与运输 · 竹篱门",
+    "check": "近看陈设比例与轮廓，远处由共享简模替换。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 驿路与运输",
+        "source": "CS-104.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.51,
+      0.46,
+      1
+    ],
+    "paletteLabels": {}
+  },
+  {
+    "id": "CS-105",
+    "name": "拴马桩",
+    "version": 1,
+    "folder": "长沙乡村库",
+    "desc": "驿路与运输 · 拴马桩",
+    "check": "近看陈设比例与轮廓，远处由共享简模替换。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 驿路与运输",
+        "source": "CS-105.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.51,
+      0.46,
+      1
+    ],
+    "paletteLabels": {}
+  },
+  {
+    "id": "CS-106",
+    "name": "路向木牌",
+    "version": 1,
+    "folder": "长沙乡村库",
+    "desc": "驿路与运输 · 路向木牌",
+    "check": "近看陈设比例与轮廓，远处由共享简模替换。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 驿路与运输",
+        "source": "CS-106.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.51,
+      0.46,
+      1
+    ],
+    "paletteLabels": {}
+  },
+  {
+    "id": "CS-107",
+    "name": "驿路灯架",
+    "version": 1,
+    "folder": "长沙乡村库",
+    "desc": "驿路与运输 · 驿路灯架",
+    "check": "近看陈设比例与轮廓，远处由共享简模替换。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 驿路与运输",
+        "source": "CS-107.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.51,
+      0.46,
+      1
+    ],
+    "paletteLabels": {}
+  },
+  {
+    "id": "CS-108",
+    "name": "独轮车",
+    "version": 1,
+    "folder": "长沙乡村库",
+    "desc": "驿路与运输 · 独轮车",
+    "check": "近看陈设比例与轮廓，远处由共享简模替换。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 驿路与运输",
+        "source": "CS-108.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.51,
+      0.46,
+      1
+    ],
+    "paletteLabels": {}
+  },
+  {
+    "id": "CS-109",
+    "name": "平板货车",
+    "version": 1,
+    "folder": "长沙乡村库",
+    "desc": "驿路与运输 · 平板货车",
+    "check": "近看陈设比例与轮廓，远处由共享简模替换。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 驿路与运输",
+        "source": "CS-109.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.51,
+      0.46,
+      1
+    ],
+    "paletteLabels": {}
+  },
+  {
+    "id": "CS-110",
+    "name": "装粮车",
+    "version": 1,
+    "folder": "长沙乡村库",
+    "desc": "驿路与运输 · 装粮车",
+    "check": "近看陈设比例与轮廓，远处由共享简模替换。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 驿路与运输",
+        "source": "CS-110.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.51,
+      0.46,
+      1
+    ],
+    "paletteLabels": {}
+  },
+  {
+    "id": "CS-111",
+    "name": "木栈板",
+    "version": 1,
+    "folder": "长沙乡村库",
+    "desc": "驿路与运输 · 木栈板",
+    "check": "近看陈设比例与轮廓，远处由共享简模替换。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 驿路与运输",
+        "source": "CS-111.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.51,
+      0.46,
+      1
+    ],
+    "paletteLabels": {}
+  },
+  {
+    "id": "CS-112",
+    "name": "系船桩",
+    "version": 1,
+    "folder": "长沙乡村库",
+    "desc": "驿路与运输 · 系船桩",
+    "check": "近看陈设比例与轮廓，远处由共享简模替换。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 驿路与运输",
+        "source": "CS-112.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.51,
+      0.46,
+      1
+    ],
+    "paletteLabels": {}
+  },
+  {
+    "id": "CS-113",
+    "name": "木榻",
+    "version": 1,
+    "folder": "长沙乡村库",
+    "desc": "室内陈设 · 木榻",
+    "check": "近看陈设比例与轮廓，远处由共享简模替换。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 室内陈设",
+        "source": "CS-113.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.51,
+      0.46,
+      1
+    ],
+    "paletteLabels": {}
+  },
+  {
+    "id": "CS-114",
+    "name": "茶桌",
+    "version": 1,
+    "folder": "长沙乡村库",
+    "desc": "室内陈设 · 茶桌",
+    "check": "近看陈设比例与轮廓，远处由共享简模替换。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 室内陈设",
+        "source": "CS-114.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.51,
+      0.46,
+      1
+    ],
+    "paletteLabels": {}
+  },
+  {
+    "id": "CS-115",
+    "name": "长凳",
+    "version": 1,
+    "folder": "长沙乡村库",
+    "desc": "室内陈设 · 长凳",
+    "check": "近看陈设比例与轮廓，远处由共享简模替换。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 室内陈设",
+        "source": "CS-115.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.51,
+      0.46,
+      1
+    ],
+    "paletteLabels": {}
+  },
+  {
+    "id": "CS-116",
+    "name": "货柜",
+    "version": 1,
+    "folder": "长沙乡村库",
+    "desc": "室内陈设 · 货柜",
+    "check": "近看陈设比例与轮廓，远处由共享简模替换。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 室内陈设",
+        "source": "CS-116.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.51,
+      0.46,
+      1
+    ],
+    "paletteLabels": {}
+  },
+  {
+    "id": "CS-117",
+    "name": "碗架",
+    "version": 1,
+    "folder": "长沙乡村库",
+    "desc": "室内陈设 · 碗架",
+    "check": "近看陈设比例与轮廓，远处由共享简模替换。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 室内陈设",
+        "source": "CS-117.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.51,
+      0.46,
+      1
+    ],
+    "paletteLabels": {}
+  },
+  {
+    "id": "CS-118",
+    "name": "灶台",
+    "version": 1,
+    "folder": "长沙乡村库",
+    "desc": "室内陈设 · 灶台",
+    "check": "近看陈设比例与轮廓，远处由共享简模替换。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 室内陈设",
+        "source": "CS-118.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.51,
+      0.46,
+      1
+    ],
+    "paletteLabels": {}
+  },
+  {
+    "id": "CS-119",
+    "name": "折屏",
+    "version": 1,
+    "folder": "长沙乡村库",
+    "desc": "室内陈设 · 折屏",
+    "check": "近看陈设比例与轮廓，远处由共享简模替换。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 室内陈设",
+        "source": "CS-119.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.51,
+      0.46,
+      1
+    ],
+    "paletteLabels": {}
+  },
+  {
+    "id": "CS-120",
+    "name": "油灯",
+    "version": 1,
+    "folder": "长沙乡村库",
+    "desc": "室内陈设 · 油灯",
+    "check": "近看陈设比例与轮廓，远处由共享简模替换。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 室内陈设",
+        "source": "CS-120.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.51,
+      0.46,
+      1
+    ],
+    "paletteLabels": {}
+  },
+  {
+    "id": "CS-121",
+    "name": "粮斗",
+    "version": 1,
+    "folder": "长沙乡村库",
+    "desc": "室内陈设 · 粮斗",
+    "check": "近看陈设比例与轮廓，远处由共享简模替换。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 室内陈设",
+        "source": "CS-121.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.51,
+      0.46,
+      1
+    ],
+    "paletteLabels": {}
+  },
+  {
+    "id": "CS-122",
+    "name": "账房柜台",
+    "version": 1,
+    "folder": "长沙乡村库",
+    "desc": "室内陈设 · 账房柜台",
+    "check": "近看陈设比例与轮廓，远处由共享简模替换。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 室内陈设",
+        "source": "CS-122.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.51,
+      0.46,
+      1
+    ],
+    "paletteLabels": {}
   }
 ]

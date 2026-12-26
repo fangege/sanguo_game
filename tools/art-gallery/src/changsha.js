@@ -6,7 +6,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
 // Grid of the original survey. Each cell represents about 27 m. North is -Z.
 const cs=i=>'CS-'+String(i).padStart(3,'0')
-export const cityAssets=['CITY-001','CITY-002','CITY-003',...Array.from({length:72},(_,i)=>i+1).filter(i=>!reserve.has(i)).map(cs)]
+export const cityAssets=['CITY-001','CITY-002','CITY-003',...Array.from({length:122},(_,i)=>i+1).filter(i=>!reserve.has(i)).map(cs)]
 export const world=([x,z])=>new T.Vector3((x-576)*.08182,0,(z-540)*.08312)
 const PI=Math.PI
 export const visits=[

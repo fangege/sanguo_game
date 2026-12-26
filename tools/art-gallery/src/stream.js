@@ -13,7 +13,7 @@ function color(g,tint){
 }
 function proxy(id,box){
  const [x,y,z,a,b,c]=box,w=a-x,h=b-y,d=c-z
- const i=+id.slice(-3),house=i<=6||i===9||i>=12&&i<=15||i>=38&&i<=43||i===47
+ const i=+id.slice(-3),house=i<=6||i===9||i>=12&&i<=15||i>=38&&i<=43||i===47||i>=73&&i<=82
  const slab=(width,height,depth,top,col)=>color(new T.BoxGeometry(width,height,depth).translate((x+a)/2,top,(z+c)/2),col)
  if(!house)return slab(w,h,d,y+h/2,i===55||i===33?0x527f87:i>=28&&i<=32||i===52?0x8b994a:0x906340)
  const wall=slab(w*.88,h*.65,d*.85,y+h*.325,i===38?0xaa8355:0xdbc2a0)
@@ -64,6 +64,7 @@ export function detailCache(group,load,redraw){
    if(r.want)queue.push(r)
    else if(r.high){assign(r,r.low);r.high.dispose();r.high=null;serial++}
   }
+  queue.sort((a,b)=>(a.distance??Infinity)-(b.distance??Infinity))
   pump()
  }
  let previous
@@ -73,7 +74,10 @@ export function detailCache(group,load,redraw){
   const ids=new Set()
   for(const [id,{o}] of records){
    const a=o.instanceMatrix.array
-   for(let j=0;j<a.length;j+=16)if(Math.hypot(a[j+12]-p.x,a[j+14]-p.z)<3.35){ids.add(id);break}
+   let d=Infinity
+   for(let j=0;j<o.count*16;j+=16)d=Math.min(d,(a[j+12]-p.x)**2+(a[j+14]-p.z)**2)
+   records.get(id).distance=d
+   if(d<3.35**2)ids.add(id)
   }
   request(ids)
  }
@@ -90,7 +94,7 @@ export function blocksFor(district,old,cargo){
   types.push([o,o.count])
   const m=new T.Matrix4(),point=new T.Vector3(),a=o.instanceMatrix.array
   const i=+o.name.slice(-3)
-  const landmark=o.name==='Hall'||i<=6||i===9||i>=12&&i<=15||i>=38&&i<=43||i===47||i===52||i===28||i===55
+  const landmark=o.name==='Hall'||i<=6||i===9||i>=12&&i<=15||i>=38&&i<=43||i===47||i>=73&&i<=82||i===52||i===28||i===55
   if(landmark){
    o.geometry.computeBoundingBox()
    const b=o.geometry.boundingBox
