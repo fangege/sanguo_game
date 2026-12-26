@@ -50,10 +50,22 @@ static func factor(c,k,pop=-1):
 	if not c.has("structures"):return 1.
 	return 1.+.01*RATE[KINDS.find(k)]*level(c,k,pop)
 
-static func storage(c):
+# The first star retains the tier baseline. Apply buildings after specialization.
+static func storage_bonus(stars):
+	return 10*(clampi(int(stars),1,5)-1)
+
+static func specialized(base,stars,building=1.):
+	return roundi(base*(100+storage_bonus(stars))*building/100.)
+
+static func base_storage(c):
 	if c.type=="gate":return 40000
-	if c.type!="city":return 24000
-	return roundi([0,16000,24000,32000,40000,48000][rank(c)]*factor(c,"粮仓"))
+	if c.type!="city":return 32000
+	return [0,16000,24000,32000,40000,48000][rank(c)]
+
+static func storage(c):
+	var base=base_storage(c)
+	if c.type!="city":return base
+	return specialized(base,c.get("agri",1),factor(c,"粮仓"))
 
 static func capacity(s,side):
 	var total=0

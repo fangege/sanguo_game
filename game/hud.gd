@@ -699,6 +699,9 @@ func city():
 	var forecast=ec.forecast(s,c)
 	var d=s.corps.db.cities[c.id]
 	var lines=["太守 %s  +%.1f%%"%[c.gov,l.bonus*100.] if c.gov else "无太守 · 自然发展","人口 %d（%+d）"%[c.pop,forecast.net],"自然 +%d   征兵 −%d"%[forecast.growth,forecast.men],"净金 %+d   净粮 %+d"%[l.gold,l.food],"城防 %d/%d  驻军 %d"%[c.wall,l.z.wall,c.guard],"农牧 %d   商业 %d   满仓 %d轮"%[d.agri,d.commerce,s.war.store_turns(c)] if d.has("agri") and ec.modern else "特产等级（最高五星）","战马 %d   铁矿 %d   木材 %d"%[d.horses,d.iron,d.wood],forecast.reason if forecast.reason else "下轮补兵 +%d"%forecast.men]
+	if c.type=="port":
+		lines[5]="港口 · 水陆中转"
+		lines[6]="粮、马、铁、木独立存放"
 	if c.type=="gate":
 		lines[0]="关隘 · 军事据点"
 		lines[2]="无自然增长 · 不征兵"
@@ -730,7 +733,10 @@ func city():
 		if l.spoilage:detail+="　仓满未入库 %d"%l.spoilage
 	else:detail+="\n围城期间改用守粮。"
 	explain(Rect2(178,199,202,60),detail)
-	explain(Rect2(178,264+4*gap,202,2*gap),"可用运输队送入兵粮与军需，驻城后可再次装运。" if c.type=="gate" else "农牧增粮，商业增税，五项影响人口。战马、铁、木材每轮入本城仓库，出征或调配时按兵种消耗")
+	var storage_tip="农牧影响粮仓，战马、铁矿、木材各自扩仓。\n一星为基础，每多一星增加 10%，商业影响税收。"
+	if c.type=="gate":storage_tip="关隘仓储固定，须从其他据点调运补给。"
+	elif c.type=="port":storage_tip="港口使用固定中转仓，满仓时多余物资保留在运输队。"
+	explain(Rect2(178,264+4*gap,202,2*gap),storage_tip)
 	explain(Rect2(178,264,202,2*gap),"关隘不自然增加人口或兵员。" if c.type=="gate" else "下轮人口净变化 %+d。自然增长 +%d，每补入 1 兵消耗 1 人，预计征兵消耗 %d 人。训练和调兵不扣人口。"%[forecast.net,forecast.growth,forecast.men])
 	var front=ec.line(s,post)
 	var status="Lv.%d %s  首阵 %d  预备 %d"%[c.level,s.war.LABEL[s.war.tier(c)],front.men,c.guard-front.men]
@@ -787,6 +793,8 @@ func city():
 		else:center(279,579,"驻城休整 · 体力 +12" if g.team_tab else g.chosen if g.chosen else "点选武将任命或设防",15,gold)
 	var stock=s.freight.assets(c)
 	var caps=s.freight.limits(s,c)
+	var bases=s.corps.base_depot(c)+[z.guard,s.Works.base_storage(c)]
+	var stars=[d.horses,d.iron,d.wood,0,c.get("agri",1)]
 	var gains=s.corps.output(c,l.bonus) if not l.stage and not l.get("shortage",c.grain+l.food<0) else [0,0,0]
 	gains+=[forecast.men,l.food]
 	for i in 5:
@@ -795,6 +803,14 @@ func city():
 		gauge(x-54,517,108,2,stock[i],maxi(1,caps[i]),amber)
 		center(x,520,s.freight.NAMES[i],14,gold)
 		center(x,540,"%d / %d"%[stock[i],caps[i]],14)
+		var hint=s.freight.NAMES[i]+"上限 %d"%caps[i]
+		if i==3:hint+=" · 当前人口的 8.5%"
+		elif c.type!="city":hint+=" · "+("港口中转仓" if c.type=="port" else "关隘军需仓")
+		else:
+			var kind=["马厩","","","","粮仓"][i]
+			hint+=" · 基础 %d · %s %d 星 +%d%%"%[bases[i],"农牧" if i==4 else s.freight.NAMES[i],stars[i],s.Works.storage_bonus(stars[i])]
+			if kind and s.Works.level(c,kind)>0:hint+="\n按扩仓后容量再计%s +%d%%"%[kind,roundi(100*(s.Works.factor(c,kind)-1.))]
+		explain(Rect2(x-68,518,137,60),hint)
 		var gain=mini(gains[i],maxi(0,caps[i]-stock[i]-l.incoming[i]))
 		center(x,559,"%+d"%gain if gain else "已满" if stock[i]>=caps[i] else "—",13,coral if gain<0 else Color("89d2bf"))
 	if own:

@@ -138,10 +138,18 @@ func sync(o):
 const MATERIAL=["战马","铁","木材"]
 const NEED=[[0,0,0],[0,10,0],[0,3,7],[0,0,10],[10,0,0],[10,12,0],[0,0,30]]
 const REFUND=[90,80,70]
-func depot(c):
+func base_depot(c):
 	if c.type=="gate":return [3000,10000,15000]
+	if c.type=="port":return [3000,7000,12000]
 	var lv=clampi(c.level,1,5)
-	return [roundi((1200+600*lv)*Works.factor(c,"马厩")),2500+1500*lv,4000+2500*lv]
+	return [1200+600*lv,2500+1500*lv,4000+2500*lv]
+
+func depot(c):
+	var base=base_depot(c)
+	if c.type!="city":return base
+	var d=db.cities[c.id]
+	return [Works.specialized(base[0],d.horses,Works.factor(c,"马厩")),
+		Works.specialized(base[1],d.iron),Works.specialized(base[2],d.wood)]
 
 func output(c,bonus=0.):
 	if c.type=="gate":return [0,0,0]

@@ -31,7 +31,8 @@ func init(s):
 			food=int(s.cfg.initial.food)
 		funds[c.side]=funds.get(c.side,0)+opening
 		if modern and c.type=="gate":food=16000
-		if modern and c.type=="city":food=mini(food,int(Works.storage(c)*.75))
+		# Extra space is empty on day one. Keep the scenario's existing ration grant.
+		if modern and c.type=="city":food=mini(food,int(Works.base_storage(c)*.75))
 		c.grain=food
 		c.guard=mini(c.guard,limits(c).guard)
 		corps.prepare(c)

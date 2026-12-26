@@ -14,7 +14,7 @@ func run():
 	var f=s.freight
 	var ui=load("res://game/turns.gd").new()
 	for i in 5:
-		var city={type="city",agri=2,pop=[22000,30000,50000,70000,100000][i]}
+		var city={type="city",agri=1,pop=[22000,30000,50000,70000,100000][i]}
 		var cap=16000+8000*i
 		check(s.Works.storage(city)==cap,"warehouse "+str(i))
 		city.structures={"粮仓":3}
@@ -39,7 +39,7 @@ func run():
 			check(c.grain==16000 and f.limits(s,c)[4]==40000 and l.crop==0 and l.coin==0 and s.corps.depot(c)==[3000,10000,15000],"gate "+c.title)
 		elif c.type=="port":
 			ports+=1
-			check(f.limits(s,c)[4]==24000 and l.crop>0,"port "+c.title)
+			check(f.limits(s,c)[4]==32000 and l.crop>0,"port "+c.title)
 		else:check(c.grain*4<=s.Works.storage(c)*3,"opening "+c.title)
 	check(ports>0 and gates>0 and gate!=null,"all types")
 	var town=s.cities[s.home()]
