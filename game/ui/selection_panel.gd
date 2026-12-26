@@ -15,12 +15,16 @@ func draw(h,city):
 		h.draw_line(Vector2(766,673),Vector2(766,790),h.hair)
 		h.title(427,667,c.title,25)
 		h.text(548,675,s.side_name(c.side)+"军    太守 "+(c.gov if c.gov else "空缺"),16,h.amber,231)
-		h.text(427,709,"%s  人口 %d  驻军 %d  城防 %d/%d"%[s.war.LABEL[s.war.tier(c)],c.pop,c.guard,c.wall,l.z.wall],15)
+		h.text(427,709,"%s  人口 %d  守兵 %d  城防 %d/%d"%[s.war.LABEL[s.war.tier(c)],c.pop,s.muster.strength_at(s,c),c.wall,l.z.wall],15)
 		var attacker=s.war.current(s,c)
 		if attacker:
 			h.text(427,740,"%s · %s · %d 兵"%[attacker.names[0],s.war.countdown(attacker),attacker.men],16,h.coral)
 			h.text(427,769,s.war.supply(s,attacker,c),16,h.gold)
 			h.text(780,694,"城粮 %d · 每轮耗 %d"%[c.get("siege_food",0),s.war.consumption(s,c)],16,h.gold)
+			if attacker.get("wall_phase",false):
+				h.text(780,732,"城内无兵 · 敌军围满后自动破墙",15,h.amber)
+				h.text(780,764,"每轮城防 −%d · 可派兵解围"%s.war.wall_damage(s,attacker),15)
+				return
 			h.text(780,732,s.war.supply_rule(attacker)+" · 守粮尽出击",15,h.muted)
 			h.text(780,764,"守城加成 +%d%% · 出击无加成"%roundi(s.war.bonus(c)*100),15)
 			return
@@ -80,6 +84,11 @@ func draw(h,city):
 		var left=s.war.remaining(a)
 		h.text(732,667,"%s · 围城 %d 轮 · 城防 %d"%[c.title,a.elapsed,c.wall],16,h.gold)
 		h.gauge(732,696,325,6,mini(a.elapsed,a.need),a.need,h.amber)
+		if a.get("wall_phase",false):
+			h.text(732,710,"再围 %d 轮后自动破墙"%left if left else "自动破墙 · 每轮城防 −%d"%s.war.wall_damage(s,a),15,h.amber)
+			h.text(732,739,s.war.supply(s,a)+" · 耗粮 %d"%grain,15,h.coral if a.grain<=grain else h.white)
+			h.text(732,769,"破墙后入城 · 断粮则撤围",15,h.amber)
+			return
 		h.text(732,710,("抵达本轮不计 · 还需%d轮"%left if a.get("arrival",false) else "再围 %d 轮可攻城"%left if left else "可攻城或继续围困")+" · 胜率约 %d%%"%s.war.estimate(s,a,c),15)
 		h.text(732,739,s.war.supply(s,a,c)+" · 耗粮 %d"%grain,15,h.coral if a.grain<=grain else h.white)
 		h.text(732,769,s.war.supply_rule(a)+" · 守粮尽出击",15,h.coral if a.grain<=grain else h.amber)

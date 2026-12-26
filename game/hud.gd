@@ -476,7 +476,7 @@ func tags():
 		xy.y-=clampf(3200/g.distance,23,260)
 		tag(xy,a.names[0]+"  "+str(a.men),team(a.side),a.id,a.side)
 	var posted={}
-	for a in s.my_units():
+	for a in s.armies.values():
 		if s.stationed(a):posted[a.p]=posted.get(a.p,0)+1
 	var passive=[]
 	for c in s.cities.values():
@@ -766,7 +766,7 @@ func city():
 		else:button(398,582,210,"任命太守","任命",pale,g.chosen in c.pool and not s.heroes[g.chosen].injury,39)
 		button(615,582,210,"征召武将 %d"%s.recruits.available(s,s.player).size(),"招募",jade,not s.war.current(s,c),39)
 		button(832,582,210,"劝降 · 200金","劝降",pale,g.chosen in c.captives and s.heroes[g.chosen].get("appeal_day",-1)!=s.state.day,39)
-		if s.war.current(s,c):button(1049,582,210,"出城野战","守军出击",red,c.get("sortie_day",-1)!=s.state.day,39)
+		if s.war.current(s,c):button(1049,582,210,"出城野战","守军出击",red,c.guard>0 and c.get("sortie_day",-1)!=s.state.day,39)
 		else:button(1049,582,210,"出征 · "+g.chosen if not g.team_tab and not g.prison and g.chosen in c.pool and not s.heroes[g.chosen].injury else "编队出征","出征",red,true,39)
 	else:center(824,589,"选择我方部队后，右键此城发起进攻。",18)
 	officer_footer(pages,g.pool_page,"驻")
@@ -1195,7 +1195,7 @@ func overview():
 	if hot in seals:
 		var c=s.cities[hot]
 		draw_arc(seals[hot],13,0,TAU,40,cinnabar,2,true)
-		var info=s.side_name(c.side)+" · "+c.title+"    驻军 "+str(c.guard)
+		var info=s.side_name(c.side)+" · "+c.title+"    守兵 "+str(s.muster.strength_at(s,c))
 		if c.type=="port":info+="    船 "+str(c.ships)
 		box(548,683,344,39)
 		center(720,691,info,17,gold)

@@ -194,15 +194,102 @@ func siege(s,a,c,manual={}):
 func secure(s,a,p,manual={}):
 	return s.encounter.settlement.secure(s,a,p,manual)
 
+# Canceled expeditions remain campaign units until they physically arrive.
+# Do not use the player's retreat flag: a returning AI is still a legal target.
+func stand(s,a,c):
+	s.stop(a)
+	for k in ["objective","relief","reinforce","returning","retry_day","origin","rest","departure","bank","rush"]:
+		a.erase(k)
+	a.p=c.p
+	a.pos=s.point(c.p)
+	a.port=-1
+	a.voyage=[]
+	a.station=c.p
+	a.camp=true
+	a.mode="驻城"
+	s.revision+=1
+
+func homecoming(s,a,c):
+	# A column that cannot fit in the reserves stays in a free team slot.
+	if c.type=="city" and s.economy.modern and s.room_for(c,a) and a.men>s.economy.free_beds(c):
+		stand(s,a,c)
+		return
+	var plan=s.disband_plan(c,a)
+	c.mix=s.corps.add(s.corps.sync(c),s.corps.portion(s.corps.sync(a),plan.kept))
+	c.guard+=plan.kept
+	c.pop+=plan.gain
+	if c.type=="city" and s.economy.modern:s.war.update(c)
+	c.pool.append_array(a.names)
+	s.economy.appoint(s,c)
+	s.economy.deposit(c,0,a.grain)
+	s.armies.erase(a.id)
+	s.revision+=1
+
+func safe_step(s,a,p):
+	if s.protected_at(a.side,p) and not s.borrowed(a.side,p):return false
+	if p in s.cities or p in s.state.fords:
+		var owner=s.river.owner(s,p)
+		if owner and owner!=a.side and not s.borrowed(a.side,p):return false
+	for b in s.armies.values():
+		if b.p==p and b.port<0 and b.side!=a.side and not s.at_peace(a.side,b.side):return false
+	return true
+
+func withdraw(s,a):
+	if a.id not in s.armies:return
+	s.stop(a)
+	for k in ["relief","reinforce","objective","station","rest","rush","departure"]:
+		a.erase(k)
+	a.returning=true
+	a.camp=false
+	a.mode="撤军"
+	s.revision+=1
+	# Finish returning to the embarkation bank before planning over land.
+	if a.port>=0:
+		a.voyage=[a.p]
+		return
+	if a.p in s.cities and s.cities[a.p].side==a.side and not s.war.current(s,s.cities[a.p]):
+		if a.pos.distance_to(s.point(a.p))<.1:homecoming(s,a,s.cities[a.p])
+		else:
+			a.path=[a.p]
+			a.objective=a.p
+		return
+	var towns=s.cities.values().filter(func(c):return c.side==a.side and not s.war.current(s,c))
+	var here=s.point(a.p)
+	towns.sort_custom(func(x,y):return here.distance_squared_to(s.point(x.p))<here.distance_squared_to(s.point(y.p)))
+	for town in towns:
+		var path=s.path(a.p,town.p,a.side,s.corps.sync(a),true)
+		if not path or path.any(func(p):return not safe_step(s,a,p)):continue
+		a.objective=town.p
+		a.path=path
+		a.erase("retry_day")
+		return
+	# Surrounded: retry next turn rather than repeatedly running A* each frame.
+	a.retry_day=s.state.day
+
 func move(s,a,dt,after_tick=false):
-	if a.get("landed",-1)==s.state.day or a.has("block"):return
+	if a.get("landed",-1)==s.state.day or a.has("block") or s.stationed(a):return
+	var returning=a.get("returning",false)
+	if returning:
+		if a.port>=0 and not a.path:
+			a.pos=a.pos.move_toward(s.point(a.p),dt*s.sailing(a))
+			if a.pos.distance_to(s.point(a.p))<.01:
+				a.voyage=[]
+				s.river.land(s,a)
+			return
+		if not a.path:
+			if a.get("retry_day",-1)!=s.state.day:withdraw(s,a)
+			return
+		var town=s.cities.get(a.get("objective",-1))
+		if not town or town.side!=a.side or s.war.current(s,town) or not safe_step(s,a,a.path[0]):
+			withdraw(s,a)
+			return
 	if a.get("reinforce",false) and s.cities[a.objective].side!=a.side:
 		s.peace.cancel(s,a)
 		return
 	if a.get("relief",false) and not s.armies.values().any(func(b):return b.has("block") and b.p==a.objective):
 		s.peace.cancel(s,a)
 		return
-	if s.economy.modern and not a.grain:
+	if s.economy.modern and not a.grain and not returning:
 		s.peace.cancel(s,a)
 		return
 	if not a.has("objective") or not a.path or a.get("rest",0.)>0:
@@ -212,6 +299,9 @@ func move(s,a,dt,after_tick=false):
 	if s.barred(a,p):s.peace.cancel(s,a);return
 	var landed=false
 	if s.occupied(a,p):
+		if returning and a.path.size()>1 and not safe_step(s,a,a.path[1]):
+			withdraw(s,a)
+			return
 		if a.path.size()<2 or s.occupied(a,a.path[1]) or s.edge(a.p,p) in s.crossings or s.edge(p,a.path[1]) in s.crossings:
 			a.pos=s.point(a.p)
 			return
@@ -221,6 +311,9 @@ func move(s,a,dt,after_tick=false):
 			if s.barred(a,p):s.peace.cancel(s,a);return
 	if s.edge(a.p,p) in s.crossings:
 		if a.port<0:
+			if returning and not safe_step(s,a,a.p):
+				withdraw(s,a)
+				return
 			if a.p in s.state.fords and offer(s,a,a.p):return
 			if not secure(s,a,a.p):return
 			a.bank=a.p
@@ -237,6 +330,7 @@ func move(s,a,dt,after_tick=false):
 		a.p=p
 		landed=true
 	for b in s.armies.values():
+		if returning:break
 		if b.side==a.side or s.at_peace(a.side,b.side) or b.port>=0:continue
 		if b.p!=p and b.p!=a.p and b.p not in s.links[a.p]:continue
 		if s.muster.posted(s,b):continue
@@ -281,5 +375,9 @@ func move(s,a,dt,after_tick=false):
 	a.path.pop_front()
 	if a.path.is_empty():
 		s.scouting[a.id]={action="收兵",p=p,men=a.men,place=s.cities[p].title if p in s.cities else "抵达目的地"}
-		resettle(s,a.side,a.names,a.men,a.grain,p,a.mix if a.get("reinforce",false) else [])
-		s.armies.erase(a.id)
+		if returning:
+			homecoming(s,a,s.cities[p])
+		elif p in s.cities and s.cities[p].side==a.side:
+			resettle(s,a.side,a.names,a.men,a.grain,p,s.corps.sync(a))
+			s.armies.erase(a.id)
+		else:withdraw(s,a)

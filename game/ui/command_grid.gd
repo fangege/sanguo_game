@@ -22,13 +22,13 @@ func commands(h,city):
 		if not own:
 			return [detail,["驻军","城令/驻队",14],["武将","城令/驻将",8],focus,talk,atlas,["敌情","敌情",18],["军报","军报",30],list,["城池","全国城池",4],["全图","全图",34],cancel]
 		if s.war.current(s,c):
-			return [["出击","出城迎敌",3,"本回合已出击" if c.get("sortie_day",-1)==s.state.day else ""],["坚守","结束回合",2],["调配","城令/调配",13],detail,list,advice,front,peace,book,atlas,focus,cancel]
+			return [["出击","出城迎敌",3,"城内无驻军" if not c.guard else "本回合已出击" if c.get("sortie_day",-1)==s.state.day else ""],["坚守","结束回合",2],["调配","城令/调配",13],detail,list,advice,front,peace,book,atlas,focus,cancel]
 		var ready=c.pool.any(func(n):return s.heroes[n].injury<=0)
 		var squads=s.my_units(city)
 		return [["出征","城令/出征",12,"" if ready else "须有健康驻将"],["调配","城令/调配",13,"" if squads else "先让己方部队入驻本城"],["驻军","城令/驻队",14],["武将","城令/驻将",8],["太守","城令/太守",15],["预备兵","城令/预备兵",16],["俘虏","城令/俘虏",17,"" if c.captives else "本城没有俘虏"],["造船","城令/造船",6,"" if c.type=="port" and s.destinations(city) else "仅有航线的港口可以造船"],detail,atlas,focus,cancel]
 	if a:
 		if a.has("block"):
-			return [["继续","继续围城",32],["攻城","强攻",3,"还需围城 %d 回合"%s.war.remaining(a) if s.war.remaining(a)>0 else ""],["撤围","解围撤军",1],["补粮","补给",25],list,advice,front,peace,book,atlas,focus,cancel]
+			return [["继续","继续围城",32],["攻城","强攻",3,"自动破墙中" if a.get("wall_phase",false) else "还需围城 %d 回合"%s.war.remaining(a) if s.war.remaining(a)>0 else ""],["撤围","解围撤军",1],["补粮","补给",25],list,advice,front,peace,book,atlas,focus,cancel]
 		var transfer=g.selected.size()==1 and g.transfer.allowed(s,a.id)
 		var lock="" if g.selected.any(func(i):return i in s.armies and s.armies[i].port<0 and not s.armies[i].retreat) else "本队正在水上或撤退中"
 		return [["移动","指令/移动",0],["停止","停止",1,lock],["驻扎","驻扎",2,lock],["攻击","指令/攻击",3],["入城","入城",4,lock],["跟随","指令/跟随",5],["调配","调配/"+str(a.id),13] if transfer else ["补粮","补给",25],front,["武将","画像/"+a.names[0],8],list,focus,cancel]

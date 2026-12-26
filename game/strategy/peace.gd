@@ -172,8 +172,7 @@ func conflicts(s,a):
 func cancel(s,a):
 	s.war.clear(s,a)
 	if a.side!=s.player and s.total(a.side):
-		s.regent.resettle(s,a.side,a.names,a.men,a.grain,a.p,s.corps.sync(a))
-		s.armies.erase(a.id)
+		s.regent.withdraw(s,a)
 		return
 	s.stop(a)
 	a.voyage=[]

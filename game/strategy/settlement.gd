@@ -114,15 +114,20 @@ func resolve_sortie(s,e,a,c,manual):
 	s.growth.battle(s,e.left,e.win)
 	s.growth.battle(s,e.right,not e.win)
 	for n in e.left+e.right:s.heroes[n].energy=maxi(0,s.heroes[n].energy-16)
+	# Finish the prisoner transfer before checking the besieger's strength.
+	if relieved:absorb(s,e,null,c)
+	elif a.men>0:absorb(s,e,a)
 	if a.men<=0:
 		s.war.clear(s,a)
 		s.regent.resettle(s,a.side,a.names,0,a.grain,a.p)
 		s.armies.erase(a.id)
 	else:s.war.after_sortie(s,a,c,relieved)
-	# A sortie is a field action. The city contingent returns to its garrison.
-	if relieved:absorb(s,e,null,c)
-	else:absorb(s,e,a)
-	e.impact="围城解除" if not s.war.current(s,c) else "守军退城，围城继续"
+	if not s.war.current(s,c):
+		e.impact="围城解除" if a.men<=0 else "围城解除，围军撤离"
+	elif a.get("wall_phase",false):
+		e.impact="守军已尽，城防 %d，围满后自动破墙"%c.wall
+	elif c.guard==0:e.impact="城内仍有驻队，围城继续"
+	else:e.impact="守军退城，围城继续"
 	s.chronicle(e,s.player,e.opponent)
 	s.msg(e.impact)
 	s.outcomes()
@@ -158,13 +163,19 @@ func finish_battle(s,e,a,win):
 			s.armies.erase(a.id)
 	e.win=win
 	if s.armies.has(a.id):s.corps.sync(a)
-	if e.f>=0 and s.armies.has(e.f):
-		var enemy_army=s.armies[e.f]
-		s.corps.sync(enemy_army)
-		if enemy_army.has("block") and enemy_army.men<s.war.minimum(s.cities[enemy_army.block]):s.war.cancel(s,enemy_army)
+	if e.f>=0 and s.armies.has(e.f):s.corps.sync(s.armies[e.f])
+
 	if e.f==-1:s.corps.sync(s.cities[e.p])
 	if win:absorb(s,e,a,s.cities[e.p] if e.f==-1 else null)
-	elif e.f>=0:absorb(s,e,s.armies[e.f])
+	elif e.f>=0 and e.f in s.armies:
+		var besieger=s.armies[e.f]
+		absorb(s,e,besieger)
+		if besieger.has("block"):
+			var city=s.cities[besieger.block]
+			if besieger.men<s.war.minimum(city):
+				e.impact="敌军余 %d 人，不足围城，已撤围"%besieger.men
+				s.war.cancel(s,besieger)
+			else:e.impact="敌军余 %d 人，继续围城"%besieger.men
 	elif e.f==-1:absorb(s,e,null,s.cities[e.p])
 	else:absorb(s,e)
 	s.chronicle(e,s.player,e.opponent)
@@ -207,11 +218,17 @@ func siege(s,a,c,manual={}):
 	if won:
 		rescued=occupy(s,a,c,garrison,fates,source)
 	else:
-		if a.men>0:s.regent.resettle(s,a.side,a.names,a.men,a.grain,a.p,s.corps.sync(a))
-		else:s.casualties(a.names,true,true,a.side,old,c.p,fates)
+		if a.men>0:
+			s.corps.sync(a)
+			s.regent.withdraw(s,a)
+		else:
+			s.casualties(a.names,true,true,a.side,old,c.p,fates)
+			s.armies.erase(a.id)
 		if notice or s.sight.seen(c.p):s.msg(c.title+"守军击退"+source)
 	s.scouting[a.id]={action="攻克" if won else "攻城败退",p=c.p,men=a.men,place=c.title,own=notice}
-	s.armies.erase(a.id)
+	if won and s.stationed(a):
+		var entered="%s部 %d 人进驻%s"%[a.names[0],a.men,c.title]
+		battle.impact=entered if not battle.impact else battle.impact+" · "+entered
 	var bench=garrison.filter(func(n):return n not in defenders)
 	var report={rescued=rescued,impact=battle.impact,win=not won,own=own,other=other,left=defenders,left_bench=bench,right=attackers,lost=lost,kill=kill,title=source,defense=true,waves=battle.waves,detail=battle.detail,wall_loss=battle.wall_loss,p=c.p,plan=def,enemy_plan=atk,fates=fates}
 	if attack.has("aids"):
@@ -220,7 +237,7 @@ func siege(s,a,c,manual={}):
 	if manual:
 		report.manual=manual.duplicate()
 	s.corps.sync(c)
-	# In a defensive encounter the victors always end up stationed in town.
+	# Captured soldiers go to the town reserve separately from the occupying team.
 	absorb(s,report,null,c)
 	s.chronicle(report,old,a.side)
 	if notice:s.event=report
@@ -271,13 +288,17 @@ func field(s,a,b,p):
 			for r in report.aids:r.side=1-r.side
 	s.corps.sync(winner)
 	s.chronicle(report,winner.side,loser.side)
-	s.regent.resettle(s,loser.side,loser.names,int(loser.men*.35),loser.grain,loser.p,s.corps.sync(loser))
-	s.scouting[loser.id]={action="交战败退",p=p,men=int(loser.men*.35),place="败于"+winner.names[0]+"部"}
+	loser.men=int(loser.men*.35)
+	s.corps.sync(loser)
+	s.scouting[loser.id]={action="交战败退",p=p,men=loser.men,place="败于"+winner.names[0]+"部"}
 	s.scouting[winner.id]={action="击退"+loser.names[0],p=p,men=winner.men}
 	if loser.has("block"):
 		s.war.clear(s,loser)
 		s.state.relief=s.state.get("relief",0)+1
-	s.armies.erase(loser.id)
+	if loser.men>0:s.regent.withdraw(s,loser)
+	else:
+		s.regent.resettle(s,loser.side,loser.names,0,loser.grain,loser.p)
+		s.armies.erase(loser.id)
 	if s.sight.seen(p):s.msg(winner.names[0]+"击退"+loser.names[0]+"部")
 
 func occupy(s,a,c,garrison,fates,source):
@@ -286,15 +307,20 @@ func occupy(s,a,c,garrison,fates,source):
 	c.erase("trained")
 	c.erase("steward")
 	c.side=a.side
-	c.pool=a.names.duplicate()
-	c.gov=c.pool[0]
+	c.pool=[]
+	c.gov=""
 	c.leaders=[]
 	var rescued=s.free_compatriots(c)
 	s.casualties(garrison.duplicate(),true,true,old,a.side,c.p,fates)
-	c.guard=mini(s.economy.limits(c).guard,a.men)
-	c.mix=s.corps.portion(s.corps.sync(a),c.guard)
-	s.economy.appoint(s,c)
-	s.economy.deposit(c,0,a.grain)
+	c.guard=0
+	c.mix=s.corps.ZERO.duplicate()
+	s.corps.sync(a)
+	if c.type=="city" and s.economy.modern:
+		s.regent.stand(s,a,c)
+		s.economy.appoint(s,c)
+	else:
+		# Gates, ports and legacy campaigns use a single combined garrison.
+		s.regent.homecoming(s,a,c)
 	s.revision+=1
 	s.state.ai_captures+=1
 	if old==s.player or s.sight.seen(c.p):s.msg(source+"攻克"+c.title)
@@ -392,7 +418,6 @@ func escape(s):
 	s.state.ai_battles+=1
 	var rescued=occupy(s,a,c,[] if success else plan.names,fates,source)
 	s.scouting[a.id]={action="攻克",p=c.p,men=a.men,place=c.title,own=true}
-	s.armies.erase(a.id)
 	var outcome="突围成功 · 撤至"+refuge.title if success else "突围失败 · 全军溃散"
 	var report={p=c.p,win=false,defense=true,title=source,left=plan.names,right=a.names.duplicate(),
 		own=plan.own,other=plan.enemy,lost=lost,kill=0,fates=fates,rescued=rescued,impact=impact,escape_result=outcome}

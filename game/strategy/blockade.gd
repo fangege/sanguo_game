@@ -33,7 +33,25 @@ func equipment(mix,old=[]):
 	return ceili(cost*.001)
 
 func minimum(c):
-	return maxi(1000,ceili(c.guard*.5)) if c.guard else 0
+	return maxi(1000,ceili(c.guard*.5)) if c.guard or (c.has("besieger") and c.type=="city" and c.wall>0) else 0
+
+# Only an active siege can enter this phase. A vacant town on the open
+# map still follows the normal empty-site rules.
+func walls_only(s,c):
+	return c.type=="city" and c.wall>0 and s.muster.strength_at(s,c)==0
+
+func mark_wall(s,a,c):
+	if walls_only(s,c):
+		a.wall_phase=true
+		a.erase("ready")
+		a.erase("counter")
+		a.erase("siege_notice")
+	else:a.erase("wall_phase")
+
+func wall_damage(s,a):
+	var v=s.corps.sync(a)
+	var force=v[0]+v[1]+v[2]+int((v[4]+v[5])*.22)+4*v[6]
+	return clampi(10+int(force/250),10,50)
 
 func current(s,c):
 	var a=s.armies.get(c.get("besieger",-1))
@@ -50,7 +68,7 @@ func clear(s,a):
 			c.store_limit=c.siege_food
 			s.economy.deposit(c,0,c.siege_food)
 			c.erase("siege_food")
-	for key in ["block","need","elapsed","siege_notice","ready","counter","landing_siege","arrival"]:a.erase(key)
+	for key in ["block","need","elapsed","siege_notice","ready","counter","landing_siege","arrival","wall_phase"]:a.erase(key)
 	a.mode="待命"
 
 func cancel(s,a):
@@ -60,7 +78,7 @@ func cancel(s,a):
 		a.voyage=[a.port]
 		a.erase("local_ferry")
 		a.mode="返航"
-	elif a.side!=s.player:s.peace.cancel(s,a)
+	elif a.side!=s.player:s.regent.withdraw(s,a)
 	else:s.stop(a)
 
 func start(s,a,c,landing=false,after_tick=false):
@@ -99,6 +117,7 @@ func remaining(a):return maxi(0,a.need-a.elapsed)
 
 func countdown(a):
 	var left=remaining(a)
+	if a.get("wall_phase",false) and not left:return "破墙中"
 	return "围城剩 %d 回合"%left if left else "可攻城"
 
 # The notice travels with the siege in autosaves. "ready" orders a mandatory attack.
@@ -147,12 +166,12 @@ func estimate(s,a,c,early=false):
 # Count the round just settled. Before the minimum, a starving army
 # lifts the siege even if both sides ran out of food together.
 func lift_if_starved(s,a,c):
-	if a.grain>0 or not remaining(a):return false
+	if a.grain>0 or (not remaining(a) and a.side==s.player and not walls_only(s,c)):return false
 	var note=""
 	if a.side==s.player:
-		note="%s部围攻%s，粮尽未满 %d 回合，已撤围"%[a.names[0],c.title,a.need]
+		note="%s部围攻%s，粮尽撤围"%[a.names[0],c.title]
 	elif c.side==s.player:
-		note="%s围军提前断粮，已撤围"%c.title
+		note="%s围军断粮，已撤围回撤"%c.title
 	if note:
 		s.bulletin(c.p,"围城",note,a.id if a.side==s.player else -1)
 		s.msg(note)
@@ -160,7 +179,7 @@ func lift_if_starved(s,a,c):
 	return true
 
 func supply_rule(a):
-	return "本轮攻粮尽则撤围" if a.get("arrival",false) or remaining(a)>1 else "本轮攻粮尽则攻城"
+	return "本轮攻粮尽则撤围" if a.get("wall_phase",false) or a.get("arrival",false) or remaining(a)>1 else "本轮攻粮尽则攻城"
 
 func launch(s,a):
 	if not a.has("block") or s.event:return
@@ -170,8 +189,12 @@ func launch(s,a):
 		return
 	if lift_if_starved(s,a,c):return
 	var forced=a.grain<=0
-	if remaining(a)>0 and (a.elapsed==0 or s.muster.strength_at(s,c)):
+	if remaining(a)>0:
 		if a.side==s.player:s.msg("还需围城 %d 回合才能攻城"%remaining(a))
+		return
+	if walls_only(s,c):
+		mark_wall(s,a,c)
+		if a.side==s.player:s.msg("城内已无守军，每回合自动破墙")
 		return
 	var landing=a.landing_siege
 	clear(s,a)
@@ -179,6 +202,7 @@ func launch(s,a):
 	if a.side==s.player:
 		s.contact(a,c.p,-1,true)
 		if landing and s.event:s.event.landing=true
+		if s.event.get("kind")=="提示" and not s.event.other and not c.wall:s.resolve()
 	elif not s.regent.offer(s,a,c.p):s.regent.siege(s,a,c)
 	if forced and s.event.get("kind")=="提示":s.event.forced_assault=true
 
@@ -194,9 +218,14 @@ func process_ready(s):
 		# Do not force a sortie/attack before the first full response turn.
 		# Voluntary sorties still use sortie() directly.
 		if a.elapsed==0:continue
+		if not s.muster.strength_at(s,c):
+			mark_wall(s,a,c)
+			if not remaining(a) and not a.get("wall_phase",false):launch(s,a)
+			if s.event or s.state.ends:return
+			continue
 		if c.guard and (c.get("siege_food",1)<=0 or a.get("counter",false)) and c.get("sortie_day",-1)!=s.state.day:
 			sortie(s,c)
-		elif a.get("ready",false) or not a.grain or not s.muster.strength_at(s,c):
+		elif a.get("ready",false) or not a.grain:
 			launch(s,a)
 		elif not c.guard and not c.get("siege_food",1) and not remaining(a):
 			# Only posted teams remain. They defend inside instead of sending an empty sortie.
@@ -218,9 +247,13 @@ func tick(s):
 			continue
 		a.elapsed+=1
 		if a.side==s.player and a.elapsed==a.need:a.siege_notice=true
-		c.wall=maxi(0,c.wall-2)
-		a.erase("ready")
+		mark_wall(s,a,c)
+		# Wall damage is applied only once in the turn settlement, never
+		# while closing a report, reloading or polling the campaign.
 		if lift_if_starved(s,a,c):continue
+		var batter=a.get("wall_phase",false) and not remaining(a)
+		c.wall=maxi(0,c.wall-(wall_damage(s,a) if batter else 2))
+		a.erase("ready")
 		if not c.siege_food or not a.grain or not s.muster.strength_at(s,c):continue
 		if a.side!=s.player and not remaining(a):
 			var odds=estimate(s,a,c)
@@ -268,7 +301,9 @@ func after_sortie(s,a,c,win):
 	if win or a.men<minimum(c) or a.men<=0:
 		s.state.breakouts=s.state.get("breakouts",0)+1
 		cancel(s,a)
-	elif not s.muster.strength_at(s,c) or not a.grain:a.ready=true
+	else:
+		mark_wall(s,a,c)
+		if not a.grain:lift_if_starved(s,a,c)
 
 func damage(s,c,a,won,deaths):
 	var pop=c.pop
