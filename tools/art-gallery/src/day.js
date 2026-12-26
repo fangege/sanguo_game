@@ -1,3 +1,4 @@
+import {named,vicinity} from './villages.js'
 import {grounds,unit,visitorRoutes} from './grounds.js'
 import {rimDistance} from './marches.js'
 import {simulation} from './simulation.js'
@@ -90,7 +91,13 @@ export function calendar(geo){
   s.bearing=[6,8,9,10,5].includes(i)?Math.PI/2:i===7?-Math.PI/2:0
   const court=courts.places.find(o=>o.title.site===i)
   if(court)s.bearing=court.angle
-  s.yaw=s.bearing+Math.PI;s.pitch=court?(court.plan.tomb?.25:.12):.42;s.zoom=court?.184:.268;update()
+  s.yaw=s.bearing+Math.PI;s.pitch=court?(court.plan.tomb?.25:.12):.42;s.zoom=court?.184:.268
+  const stop=named.find(v=>v.name===name)
+  if(stop){
+   const [bearing,pitch,zoom]=stop.view||[-1.88,.59,.63]
+   s.bearing=bearing;s.yaw=bearing+Math.PI;s.pitch=pitch;s.zoom=zoom
+  }
+  update()
   return name
  }
  function act(){
@@ -107,9 +114,11 @@ export function calendar(geo){
   const i=nearest()
   if(i){
    const a=poses[i.i].activity
-   const quote=i.job==='肉贩'?'案上还剩'+goods(s.t).market+'份，饭庄拿走了'+goods(s.t).kitchen+'份。':i.gate!=null?'卯时开，戌时闭。请从门洞正中走。':i.kind==='漕运'?'今日已有'+grain(s.t).store+'袋入栈。':i.rider!=null?'去河西要在橘子洲换船，别误了末班。':'我正忙着'+a+'，晚些还要回家。'
+   const quote=i.quote?i.quote:i.job==='肉贩'?'案上还剩'+goods(s.t).market+'份，饭庄拿走了'+goods(s.t).kitchen+'份。':i.gate!=null?'卯时开，戌时闭。请从门洞正中走。':i.kind==='漕运'?'今日已有'+grain(s.t).store+'袋入栈。':i.rider!=null?'去河西要在橘子洲换船，别误了末班。':'我正忙着'+a+'，晚些还要回家。'
    return i.name+' · '+quote
   }
+  const v=vicinity(s.player)
+  if(v)return v.note
   return '靠近居民交谈，或在文津、道岸搭船'
  }
  function walk(dt,x,z,run){

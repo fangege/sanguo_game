@@ -35,6 +35,7 @@ export const sheet=`
  .cs-life .task{bottom:auto;top:46px;left:6px;padding:4px 9px;max-width:95%}
  .cs-life .task strong{font-size:12px}
  .cs-life .task span,.cs-life .hint{display:none}
+ .cs-life.country .task span{display:block;font-size:10px}
  .cs-life .pad{display:block;width:82px;height:82px;left:9px;bottom:10px}
  .cs-life .pad i{top:23px;left:23px}
  .cs-life .actions{right:8px;bottom:9px}

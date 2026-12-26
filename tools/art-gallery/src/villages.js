@@ -1,0 +1,37 @@
+// The survey grid is shared with the walk mesh. A locality describes a vicinity,
+// never a polygonal claim to historical jurisdiction. Keep the ordering stable.
+export const villages=[
+ {name:'东屯渡',x:806,z:555,w:9,h:6,county:'长沙县 · 明道都',kind:'浏阳河畔',arrival:[.1,2.4],view:[-.27,.43,.58],sign:[1.28,-.96],
+  note:'县志记有明道都一甲屯田。沿田埂向东，到河边看渡埠。',lane:[[-11,.54],[-5,0],[0,0],[6,.32],[10,.14],[14,.12]],
+  spur:[[0,-.8],[0,2.7],[-.44,6]],homes:[[-6,-2.36,39,.06],[-2.45,-2.91,38,-.13],[2.5,-2.86,39,-.08],[6,-2.23,38,.22]],
+  work:[['稻农','巡看稻穗',-4.77,.91,'稻穗压弯了腰，收割前还得疏一遍沟。'],['晒谷人','翻晒谷粒',-1.6,-1.02,'天晴要多翻两回，谷子晒透才好入仓。'],['水车匠','查看水车',3.24,1.22,'顺水沟往下走，便是浏阳河。'],['理网人','整理渔网',11.07,.15,'这处渡埠还没开船，别往急水里走。']]},
+ {name:'鸭子铺',x:742,z:454,w:9,h:6,county:'长沙县 · 城东北',kind:'驿路菜圃',arrival:[0,2],view:[.46,.36,.53],sign:[-1.74,-.86],
+  note:'古驿路上的铺递。歇脚处旁是菜圃，旧时这一带以萝卜闻名。',lane:[[-10,1.4],[-6,.38],[0,0],[4,-.14],[10,-.61]],
+  spur:[[0,0],[.37,3.55],[1.68,6.7]],homes:[[-6.3,-1.98,38,.2],[-3.13,-2.66,39,.08],[1.7,-3.04,39,-.04],[5.87,-2.76,38,-.2]],
+  work:[['铺卒','照看驿路',-7.5,.87,'沿路到棚下歇一歇，往北还有好长一段路。'],['萝卜农','查看菜畦',-3.29,1.3,'萝卜洗净捆好，酱园的人要来收。'],['茶摊主','温茶候客',2.45,-.75,'赶路人先喝碗热茶。'],['挑菜人','扎捆备菜',5.04,.91,'菜捆松了，一上肩就散，我得重扎一遍。']]},
+ {name:'柏树下',x:479,z:604,w:6.4,h:5,county:'善化县 · 七都',kind:'岳麓山脚',arrival:[.2,2.59],view:[-.31,.31,.52],sign:[1.22,-.91],
+  note:'县志记有岳麓山柏树下的屯田。往南沿土路走，可到书院古道。',lane:[[-7,-.26],[-3,-.08],[.1,0],[5.9,.8]],
+  spur:[[0,0],[.25,4.2],[1.81,9.5],[.4,15.2],[-1.42,19.5],[0,23.05]],homes:[[-4.32,-2.59,38,.07],[-1.08,-2.35,39,-.01],[2.78,-2.69,38,-.26],[5.27,-1.72,38,-.25]],
+  work:[['采药人','拣选药草',-5.62,-.06,'山脚雾重，等露水散了再收药草。'],['瓜农','照料瓜藤',-2.85,1.1,'顺着土路往南，到了岔口向西走便是书院。'],['樵户','捆扎柴薪',2.55,1.12,'枯枝先晾一晾，回家做饭才好生火。'],['山居农人','整理篱笆',4.68,.64,'柏树荫里凉快，坐一会儿再赶路。']]}
+]
+export const goose={name:'黎圫水乡',x:919,z:696,w:13,h:9,county:'善化县 · 一都',kind:'鹅湖',note:'旧时黎氏沿水而居，蓄水灌田、兼养鱼苗。向东南走，水塘边可以看鹅。',sign:[1.83,-3.45]}
+export const named=[...villages,goose]
+export const absolute=(v,[x,z])=>[v.x+x,v.z+z]
+export const hamletSites=villages.map(v=>[v.name,absolute(v,v.arrival)])
+export const lanes=villages.flatMap(v=>[v.lane,v.spur].map(ps=>ps.map(p=>absolute(v,p))))
+export function vicinity([x,z]){
+ return named.find(v=>Math.abs(x-v.x)<v.w+2&&Math.abs(z-v.z)<v.h+1.5)
+}
+export function localPeople(geo,add,trip){
+ for(const v of villages)for(const [i,[job,activity,x,z,quote]] of v.work.entries()){
+  const [u,w]=absolute(v,v.homes[i])
+  const home=geo.houses.find(h=>Math.hypot(h.x-u,h.z-w)<.02)
+  if(!home)throw Error('找不到住处 '+v.name+i)
+  const dest=absolute(v,[x,z]),o=add(job,dest,'乡野',home)
+  Object.assign(o,{village:v.name,quote})
+  const start=[home.door[0],v.z+.1],turn=[dest[0],v.z+.1]
+  const ps=[o.home,start,turn,dest].map(p=>[p[0],p[1],geo.base(...p)+.0023])
+  trip(o,354+i*19,680+i*8,ps,activity,12+i*2,'出门','回家用饭')
+  trip(o,769+i*12,1025+i*14,ps,activity,13+i*2,'午后出工','收工回家')
+ }
+}

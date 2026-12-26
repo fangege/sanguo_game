@@ -1,3 +1,4 @@
+import {waymarks} from './waymarks.js'
 import {tier} from './simulation.js'
 import {blocksFor} from './stream.js'
 import * as T from 'three'
@@ -10,6 +11,7 @@ export function hamlet(district,geo,people){
  const group=district.group,root=new T.Group()
  root.name='长沙府 · 人间烟火'
  group.add(root)
+ const signs=waymarks(root,geo)
  const old=group.children.filter(o=>/^(Gown|Coat|Lamp|Sleeves|Straw|CS-0(18|19|20|21|22|62|63|64|65|66|67|68))$/.test(o.name))
  const cargo=group.getObjectByName('CS-023'),original=new T.Matrix4(),empty=new T.Matrix4().makeScale(0,0,0)
  cargo.getMatrixAt(0,original)
@@ -165,7 +167,7 @@ export function hamlet(district,geo,people){
   return loc([x,z,y??geo.track(x,z)??geo.base(x,z)+.0023])
  }
  function render(t,state,poses,focus,night){
-  nearby(focus);district.forest?.update(focus)
+  signs.update(focus);nearby(focus);district.forest?.update(focus)
   const target=position(focus),freight=grain(t)
   for(const o of [blocks,gowns,round,hats,shadows])o.count=0
   lights.visible=night>.28;playerLamp.visible=night>.18;playerLamp.position.copy(target);playerLamp.position.y+=.112
@@ -239,5 +241,5 @@ export function hamlet(district,geo,people){
   for(const o of old)o.visible=!enable
   cargo.setMatrixAt(0,enable?empty:original);cargo.instanceMatrix.needsUpdate=true
  }
- return {show,render,root,position,uncover,chunks,hero:hero.root}
+ return {show,render,root,position,uncover,chunks,signs,hero:hero.root}
 }

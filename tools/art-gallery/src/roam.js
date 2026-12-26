@@ -1,3 +1,4 @@
+import {vicinity} from './villages.js'
 import {districts} from './districts.js'
 import {rimDistance} from './marches.js'
 import {compass} from './compass.js'
@@ -20,8 +21,8 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
  ui.innerHTML='<style>'+sheet+'</style><div class="bar"><div class="stamp"><span class="seal">长沙府</span><time></time></div>'+pages.map((n,i)=>btn('tab'+i,n)).join('')+btn('exit','退出')+'</div>'+
  '<div class="hint">WASD 行走　拖动转向　直接走进院门 · E 查看或交谈</div>'+
  '<div class="task"><strong></strong><span></span></div><div class="pad"><i></i></div><div class="actions">'+btn('run','跑步')+btn('act','交谈')+'</div><div class="toast" hidden></div>'+
- '<div class="book" hidden><div><h3>长沙行程</h3><select aria-label="前往地点">'+options(sites.map(([n])=>n==='巡抚署'?'巡抚署（衙门）':n==='马王堆'?'马王堆地宫':n))+'</select><section>'+btn('go','前往')+btn('up','沿石阶上山')+btn('down','下山')+'</section><small>抵达开福寺、岳麓书院、巡抚署或马王堆后，向前步行入门，沿路返回。沿古道行进时，按方向键即可自行接管。客渡每半小时一班，清晨六时首航，十七时三十分末航。</small><section>'+btn('pier','文津候船')+btn('market','太平街')+btn('port','看卸粮')+'</section><h3>旅人手记</h3><section>'+btn('save','保存进度')+btn('load','读取进度')+btn('reset','重新开始')+'</section><small>进度保存在当前浏览器。拖动调整视角，滚轮缩放。按 E 互动，空格暂停时钟。</small></div>'+
- '<div><h3>长沙户簿 · 九十六人</h3><select aria-label="查看居民">'+options(day.people.map(o=>o.name+' · '+o.job+(o.post?' · '+o.post:'')))+'</select><section>'+btn('follow','跟随此人')+btn('return','回到旅人')+'</section><article></article><section>'+btn('student','书生')+btn('meat','肉贩')+btn('farm','农夫')+btn('guard','守门')+btn('cargo','脚夫')+btn('temple','香客')+'</section><small>跟随只切换观察视角。居民进屋后，镜头停在住宅门口。关闭户簿可继续观看。</small></div>'+
+ '<div class="book" hidden><div><h3>长沙行程</h3><section class="country-links">'+['东屯渡','鸭子铺','柏树下','鹅湖'].map((n,i)=>btn('rural'+i,n)).join('')+'</section><select aria-label="前往地点">'+options(sites.map(([n])=>n==='黎圫水乡'?'黎圫水乡 · 鹅湖':n==='巡抚署'?'巡抚署（衙门）':n==='马王堆'?'马王堆地宫':n))+'</select><section>'+btn('go','前往')+btn('up','沿石阶上山')+btn('down','下山')+'</section><small>抵达开福寺、岳麓书院、巡抚署或马王堆后，向前步行入门，沿路返回。沿古道行进时，按方向键即可自行接管。客渡每半小时一班，清晨六时首航，十七时三十分末航。</small><section>'+btn('pier','文津候船')+btn('market','太平街')+btn('port','看卸粮')+'</section><h3>旅人手记</h3><section>'+btn('save','保存进度')+btn('load','读取进度')+btn('reset','重新开始')+'</section><small>进度保存在当前浏览器。拖动调整视角，滚轮缩放。按 E 互动，空格暂停时钟。</small></div>'+
+ '<div><h3>长沙户簿 · '+day.people.length+' 人</h3><select aria-label="查看居民">'+options(day.people.map(o=>o.name+' · '+o.job+(o.village?' · '+o.village:'')+(o.post?' · '+o.post:'')))+'</select><section>'+btn('follow','跟随此人')+btn('return','回到旅人')+'</section><article></article><section>'+btn('student','书生')+btn('meat','肉贩')+btn('farm','农夫')+btn('guard','守门')+btn('cargo','脚夫')+btn('temple','香客')+'</section><small>跟随只切换观察视角。居民进屋后，镜头停在住宅门口。关闭户簿可继续观看。</small></div>'+
  '<div><h3>一日光景</h3><input aria-label="调整时辰" type="range" min="0" max="1439" step="1"><section>'+btn('pause','暂停')+btn('speed','流速')+btn('dawn','睡到明早')+'</section><section>'+hours.map(([a,b])=>btn('h'+a,bell(a)+' '+b)).join('')+'</section><article></article><section>'+btn('stop','今日停航')+'</section><small>拖动时刻后时钟暂停。停航仅在首班前切换。过江时可选择直接靠岸。按住方向键仍可在暂停时探索。</small></div></div>'
  el.append(ui)
  const chart=compass(ui,geo,district)
@@ -49,6 +50,13 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
   const q=!o&&!s.ride&&day.courts.at(p)
   $('.seal').textContent=q?.inside?q.place.title.name:'长沙府'
   ui.classList.toggle('indoors',!!q?.inside)
+  const stop=vicinity(p)
+  ui.classList.toggle("country",!!stop&&!o)
+  if(stop&&!o&&!s.ride){
+   $('strong').textContent=stop.name+' · '+stop.kind
+   $('.task span').textContent='长沙府 · '+stop.county
+   if(!day.nearest())cmd('act').textContent='问路'
+  }
   if(q){
    const {title,plan}=q.place,note=plan.nearby(q)
    $('strong').textContent=note?.title||(q.inside?title.name+' · '+title.zone:title.name+' · 向前走入')
@@ -60,12 +68,12 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
   }
   if(tab===1){
    const a=day.people[+person.value],v=day.poses[a.i],next=a.events.filter(e=>e.begin>t).sort((a,b)=>a.begin-b.begin)[0]
-   identity.textContent=a.id+'　'+a.name+' · '+a.job+'　'+v.activity+'　住处 '+a.house+' / '+a.number+' 号床　'+(next&&!s.stop?'下一项 '+bell(next.begin)+' '+(next.activity||'乘渡'):'')+(a.rider===7&&s.book.length?'　满员时顺延半小时':'')
+   identity.textContent=a.id+'　'+a.name+' · '+a.job+'　'+v.activity+(a.village?'　'+a.village:'')+'　住处 '+a.house+' / '+a.number+' 号床　'+(next&&!s.stop?'下一项 '+bell(next.begin)+' '+(next.activity||'乘渡'):'')+(a.rider===7&&s.book.length?'　满员时顺延半小时':'')
   }
   if(tab===2){
    $('input').value=Math.floor(t);cmd('pause').textContent=s.paused?'继续':'暂停';cmd('speed').textContent=s.rate+' 分 / 秒'
    cmd('stop').textContent=s.stop?'恢复通航':'今日停航'
-   summary.textContent='在家 '+day.poses.filter(o=>o.inside).length+' / 96　九门 '+gates.filter(g=>gateState(g,t,s.player,s.hold)==='开').length+' 开　船上 '+day.poses.filter(o=>o.slot!=null).length+' 人　粮栈 '+f.store+' / 24 袋'
+   summary.textContent='在家 '+day.poses.filter(o=>o.inside).length+' / '+day.people.length+'　九门 '+gates.filter(g=>gateState(g,t,s.player,s.hold)==='开').length+' 开　船上 '+day.poses.filter(o=>o.slot!=null).length+' 人　粮栈 '+f.store+' / 24 袋'
   }
  }
  function paint(){
@@ -136,8 +144,8 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
    if(k==='reset')day.restore()
    if(k==='up'||k==='down'){toast(day.trail(k==='down'));s.paused=false}
    if(k==='return')s.follow=-1
-   const dest={go:+place.value,pier:6,market:0,port:5}[k]
-   if(dest!=null){toast(day.place(dest))}
+   const dest={rural0:25,rural1:26,rural2:27,rural3:12,go:+place.value,pier:6,market:0,port:5}[k]
+   if(dest!=null){place.value=dest;toast(day.place(dest))}
    const who={follow:+person.value,student:0,meat:8,farm:28,guard:50,cargo:22,temple:5}[k]
    if(who!=null){s.follow=who;s.path=null;const job=day.people[who]
     s.bearing=job.kind==='乡野'?-1.35:job.gate!=null?Math.atan2(-gates[job.gate].v,gates[job.gate].u):.47
@@ -191,5 +199,5 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
   paint();redraw()
  }
  return {active,advance,paint,held:()=>show&&day.s.paused&&!keys.size&&!stick[0]&&!stick[1]&&!day.s.path,
-  snapshot:()=>day.save(),restore:txt=>{if(txt)day.load(txt);paint()},destroy(){model.chunks.dispose();yards.remove();clearTimeout(hideHint);clearTimeout(timeout);abort.abort();ui.remove()}}
+  snapshot:()=>day.save(),restore:txt=>{if(txt)day.load(txt);paint()},destroy(){model.signs.dispose();model.chunks.dispose();yards.remove();clearTimeout(hideHint);clearTimeout(timeout);abort.abort();ui.remove()}}
 }

@@ -1,7 +1,9 @@
+import {villages} from './villages.js'
+import {farmsteads} from './farmsteads.js'
 // Coordinates in survey cells. The five scenes are interpretive vignettes.
 // Keep undated graves, distant royal tombs and their sculpture in the library.
 export const reserve=new Set([48,49,50,51,53,54])
-export const lots=[[640,582,9,6],[502,535,7.6,6],[589,416,7,5],[752,503,11,6],[919,696,13,9]]
+export const lots=[[640,582,9,6],[502,535,7.6,6],[589,416,7,5],[752,503,11,6],[919,696,13,9],...villages.map(v=>[v.x,v.z,v.w,v.h])]
 export const countryVisits=[
  ['城东菜园',640,582,.323,.59,.831,.044],
  ['溁湾市',504,535,.804,.656,.847,.073],
@@ -125,5 +127,6 @@ export function countryside({trade,base,box,draw,cs,rand}){
  put(71,923.96,699.952,-1);put(71,923.48,700.051,-1.337)
  put(68,917.857,693.84,-1.447);put(64,917.049,693.616,-1.44)
  for(let j=0;j<4;j++)put(44,911.956+j*1.465,694.342)
+ farmsteads({trade,base,box,draw,grove})
  grove([[909,693.793],[915.071,691.657],[920.143,692.513],[927.397,690.366],[928.424,697.133,1.87],[927.65,699.78],[922.342,701.147,1.126],[913.277,701.767],[908.26,698.36,1.753]])
 }

@@ -1,3 +1,4 @@
+import {lanes} from './villages.js'
 import {gates,dist} from './walk.js'
 import {sites,east,west} from './life.js'
 import {eras} from './linxiang.js'
@@ -28,6 +29,7 @@ export function compass(ui,geo,district){
   }
   for(const [a,b,u,v,r] of district.streets)path([[a,b],[u,v]],'#c5b98d',r*1.6)
   for(const arr of [geo.hill,...geo.trip.roads,...geo.trip.piers])path(arr,'#ffe0a2',.53)
+  for(const ps of lanes)path(ps,'#e6c690',.65)
   const ring=eras[0].ring
   path([...ring,ring[0]],'#262e27',.93)
   paper.setLineDash([1.13,.77]);path([east,west],'#a2e3e3',.31)
@@ -44,7 +46,7 @@ export function compass(ui,geo,district){
   }
   c.textAlign='center';c.font='bold 20px serif';c.lineWidth=5;c.strokeStyle='#243628'
   const tags=[]
-  for(const [n,p] of sites.slice(0,16)){
+  for(const [n,p] of [...sites.slice(0,16),...sites.slice(25)]){
    const d=dist(focus,p)
    if(d<3||d>13||tags.some(q=>dist(q,p)<8))continue
    const a=120+k*(p[0]-x),b=120+k*(p[1]-z)

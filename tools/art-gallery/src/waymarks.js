@@ -1,0 +1,42 @@
+import * as T from 'three'
+import {absolute,named} from './villages.js'
+import {loc} from './walk.js'
+
+// Cut wooden direction boards. Draw both faces so the lettering reads the
+// right way when approaching from the other end of the lane.
+export function waymarks(root,geo){
+ const cube=new T.BoxGeometry(),plane=new T.PlaneGeometry(.104,.041)
+ const frame=new T.MeshLambertMaterial({color:0x68472c})
+ const boards=named.map(v=>{
+  const [x,z]=absolute(v,v.sign)
+  const g=new T.Group()
+  g.position.copy(loc([x,z,geo.base(x,z)]))
+  g.rotation.y=v===named[3]?-1.35:-.14
+  root.add(g)
+  const c=document.createElement('canvas');c.width=404;c.height=160
+  const ctx=c.getContext('2d')
+  ctx.fillStyle='#372418';ctx.fillRect(0,0,404,160)
+  ctx.strokeStyle='#c19c60';ctx.lineWidth=5;ctx.strokeRect(9,9,386,142)
+  ctx.font='bold 104px "Noto Serif CJK SC",serif';ctx.fillStyle='#ffdf95'
+  ctx.textAlign='center';ctx.textBaseline='middle'
+  ctx.fillText(v===named[3]?'鹅 湖':v.name,202,79)
+  const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace
+  const mat=new T.MeshBasicMaterial({map:tex})
+  for(const s of [-1,1]){
+   const panel=new T.Mesh(plane,mat)
+   panel.rotation.y=s>0?0:Math.PI;panel.position.set(0,.085,s*.0054);g.add(panel)
+  }
+  for(const [w,h,d,y] of [[.009,.095,.009,.0475],[.108,.045,.01,.085],[.121,.006,.02,.109]]){
+   const beam=new T.Mesh(cube,frame)
+   beam.scale.set(w,h,d);beam.position.y=y;g.add(beam)
+  }
+  return {x,z,g,tex,mat}
+ })
+ return {
+  update([x,z]){for(const b of boards)b.g.visible=Math.hypot(b.x-x,b.z-z)<18},
+  dispose(){
+   for(const b of boards){b.g.removeFromParent();b.tex.dispose();b.mat.dispose()}
+   cube.dispose();plane.dispose();frame.dispose()
+  }
+ }
+}

@@ -1,3 +1,14 @@
+import {lanes} from './villages.js'
+// The compass and the ground material use the identical survey polylines.
+function trailShader(){
+ const point=p=>'vec2('+p.map(x=>x.toFixed(3)).join(',')+')'
+ return lanes.map((ps,i)=>{
+  const xs=ps.map(p=>p[0]),zs=ps.map(p=>p[1])
+  const a=point([Math.min(...xs)-2,Math.min(...zs)-2]),b=point([Math.max(...xs)+2,Math.max(...zs)+2])
+  const segs=ps.slice(1).map((p,j)=>'path=min(path,dirtLine(p,'+point(ps[j])+','+point(p)+')-'+(i%2?'.365':'.57')+');').join('\n')
+  return 'if(all(greaterThan(p,'+a+'))&&all(lessThan(p,'+b+'))){'+segs+'}'
+ }).join('\n')
+}
 import * as T from 'three'
 
 // One texture for the built district only. R/G are signed distances inside the
@@ -101,6 +112,10 @@ vec3 flagstone(vec2 p,vec2 size,float pixel,vec3 fleck,vec3 grit){
  level*=1.+fade*(bevel*(lit*.38-.18)-seam*.54);
  return vec3(level,level*(.98+.034*g),level*(.94+.10*g));
 }
+float dirtLine(vec2 p,vec2 a,vec2 b){
+ vec2 v=b-a;
+ return length(p-a-v*clamp(dot(p-a,v)/dot(v,v),0.,1.));
+}
 vec3 streetFinish(vec3 land,vec3 site,vec3 coarse){
  vec2 p=site.xz/vec2(.08182,.08312)+vec2(576.,540.);
  // Paths are surface colour. Irregular shoulders blend into the ground even
@@ -123,6 +138,7 @@ vec3 streetFinish(vec3 land,vec3 site,vec3 coarse){
   path=min(path,abs(p.y-700.881+.19*sin(p.x))-.225);
   path+=max(0.,length((p-vec2(919.,696.))*vec2(.69,1.))-8.61);
  }
+ ${trailShader()}
  if(path<1.){
   vec3 dust=texture2D(grain,p*.394).rgb-.5;
   float speck=texture2D(grain,p*1.98).g-.5;
