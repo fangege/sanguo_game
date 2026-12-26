@@ -1,10 +1,11 @@
+import {roads} from './county.js'
 // The survey grid is shared with the walk mesh. A locality describes a vicinity,
 // never a polygonal claim to historical jurisdiction. Keep the ordering stable.
 export const villages=[
  {name:'东屯渡',x:806,z:555,w:9,h:6,county:'长沙县 · 明道都',kind:'浏阳河畔',arrival:[.1,2.4],view:[-.27,.43,.58],sign:[1.28,-.96],
   note:'县志记有明道都一甲屯田。沿田埂向东，到河边看渡埠。',lane:[[-11,.54],[-5,0],[0,0],[6,.32],[10,.14],[14,.12]],
   spur:[[0,-.8],[0,2.7],[-.44,6]],homes:[[-6,-2.36,39,.06],[-2.45,-2.91,38,-.13],[2.5,-2.86,39,-.08],[6,-2.23,38,.22]],
-  work:[['稻农','巡看稻穗',-4.77,.91,'稻穗压弯了腰，收割前还得疏一遍沟。'],['晒谷人','翻晒谷粒',-1.6,-1.02,'天晴要多翻两回，谷子晒透才好入仓。'],['水车匠','查看水车',3.24,1.22,'顺水沟往下走，便是浏阳河。'],['理网人','整理渔网',11.07,.15,'这处渡埠还没开船，别往急水里走。']]},
+  work:[['稻农','巡看稻穗',-4.77,.91,'稻穗压弯了腰，收割前还得疏一遍沟。'],['晒谷人','翻晒谷粒',-1.6,-1.02,'天晴要多翻两回，谷子晒透才好入仓。'],['水车匠','查看水车',3.24,1.22,'顺水沟往下走，便是浏阳河。'],['理网人','整理渔网',11.07,.15,'沿河埠走到船头，渡船往返两岸。']]},
  {name:'鸭子铺',x:742,z:454,w:9,h:6,county:'长沙县 · 城东北',kind:'驿路菜圃',arrival:[0,2],view:[.46,.36,.53],sign:[-1.74,-.86],
   note:'古驿路上的铺递。歇脚处旁是菜圃，旧时这一带以萝卜闻名。',lane:[[-10,1.4],[-6,.38],[0,0],[4,-.14],[10,-.61]],
   spur:[[0,0],[.37,3.55],[1.68,6.7]],homes:[[-6.3,-1.98,38,.2],[-3.13,-2.66,39,.08],[1.7,-3.04,39,-.04],[5.87,-2.76,38,-.2]],
@@ -37,7 +38,7 @@ export const goose={name:'黎圫水乡',x:919,z:696,w:13,h:9,county:'善化县 �
 export const named=[...villages,goose]
 export const absolute=(v,[x,z])=>[v.x+x,v.z+z]
 export const hamletSites=villages.map(v=>[v.name,absolute(v,v.arrival)])
-export const lanes=villages.flatMap(v=>[v.lane,v.spur].map(ps=>ps.map(p=>absolute(v,p))))
+export const lanes=villages.flatMap(v=>[v.lane,v.spur].map(ps=>ps.map(p=>absolute(v,p)))).concat(roads)
 export function vicinity([x,z]){
  return named.find(v=>Math.abs(x-v.x)<v.w+2&&Math.abs(z-v.z)<v.h+1.5)
 }

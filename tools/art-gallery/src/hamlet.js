@@ -1,3 +1,4 @@
+import {skiff} from './county.js'
 import {waymarks} from './waymarks.js'
 import {tier} from './simulation.js'
 import {blocksFor} from './stream.js'
@@ -46,6 +47,7 @@ export function hamlet(district,geo,people){
  }
  const hero=scholar()
  root.add(hero.root)
+ const shuttle=asset(24,.399,[0,0])
  const boats=[0,1].map(i=>asset(24,.399,[0,0]))
  const hull=asset(23,.407,[0,0],-Math.PI/2),cow=asset(68,.35,[917,694]),cart=asset(27,.32,[565,584]),truck=asset(27,.3,[552,567])
  // Delete only the baked sacks from private copies of the hull and carts.
@@ -171,6 +173,7 @@ export function hamlet(district,geo,people){
   const target=position(focus),freight=grain(t)
   for(const o of [blocks,gowns,round,hats,shadows])o.count=0
   lights.visible=night>.28;playerLamp.visible=night>.18;playerLamp.position.copy(target);playerLamp.position.y+=.112
+  shuttle.position.copy(loc(skiff(t,state.stop)))
   boats.forEach((o,i)=>{
    o.position.copy(loc([ferryX(i,state.stop?0:t),630.46,0]))
    if(!state.stop&&t>=356&&t<1074&&((t%30)>=23||(t%30)>=8&&(t%30)<=15)){

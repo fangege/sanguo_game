@@ -152,5 +152,5 @@ export function buildWalls(model,tufts,parts){
    if(!tag.hidden){tag.style.left=x+'px';tag.style.top=y+'px';placed.push([x,y])}
   })
  }
- return {group,select,annotate,base,district,dispose(){(loam.geometry===survey?bench:survey).dispose();district?.surface.dispose();district?.paving.map.dispose();labels.forEach(t=>t.remove());group.traverse(m=>m.dispose?.())}}
+ return {group,select,annotate,base,district,dispose(){(loam.geometry===survey?bench:survey).dispose();district?.surface.dispose();district?.paving.map.dispose();district?.paving.trails.dispose();labels.forEach(t=>t.remove());group.traverse(m=>m.dispose?.())}}
 }

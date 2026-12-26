@@ -218,7 +218,7 @@ export function valleyViewer(el,cam,id){
  el.append(canvas)
  const ctl=new OrbitControls(camera,canvas)
  Object.assign(ctl,{enablePan:cs,screenSpacePanning:!cs,minDistance:cs?.21:11,maxDistance:cs?280:94,maxPolarAngle:1.425,minPolarAngle:.025,autoRotateSpeed:.54})
- const uniforms={yard:{value:new T.Vector4()},burial:{value:0},night:{value:0},streetMap:{value:null},town:{value:null},streets:{value:0},iso:{value:0},changsha:{value:cs?1:0},time:{value:0},storm:{value:0},grain:{value:noiseTile()},haze:{value:new T.Color()}}
+ const uniforms={yard:{value:new T.Vector4()},burial:{value:0},night:{value:0},countyTrails:{value:null},streetMap:{value:null},town:{value:null},streets:{value:0},iso:{value:0},changsha:{value:cs?1:0},time:{value:0},storm:{value:0},grain:{value:noiseTile()},haze:{value:new T.Color()}}
  const light=new T.DirectionalLight(),hemi=new T.HemisphereLight(),rain=rainCurtain()
  light.position.set(-24,30,19);if(cs)light.position.set(-43,52,27);light.castShadow=true
  light.shadow.mapSize.set(2048,2048)
@@ -404,6 +404,7 @@ export function valleyViewer(el,cam,id){
    walls.district.stream=detailCache(walls.district.group,load,()=>{renderer.shadowMap.needsUpdate=true;life?.paint();redraw()})
    journey=schoolUI(el,walls.district,ctl,camera,redraw,routeShadow,()=>{playing=true;cam.paused=false})
    uniforms.town.value=walls.district.surface
+   uniforms.countyTrails.value=walls.district.paving.trails
    uniforms.streetMap.value=walls.district.paving.map
    model.add(walls.group)
    walls.select(cam.period)

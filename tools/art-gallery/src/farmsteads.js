@@ -1,7 +1,15 @@
+import {trestle} from './county.js'
 import {villages} from './villages.js'
 // Place houses before decorating their courtyards. The door positions come
 // from the actual mesh bounds in walk.js. Preserve the original farm IDs.
 export function farmsteads({trade,base,box,draw,grove}){
+ for(const [j,[x,z,y]] of trestle(base).entries()){
+  box(x,z,y-.005,1.32,.12,.246,j%3?0x885738:0x9e7048)
+  for(const a of [-.61,.61]){
+   box(x+a,z,y+.029,.055,.067,.256,0x603824)
+   if(j%4===0)box(x+a,z,y-.083,.097,2.96,.11,0x593623)
+  }
+ }
  for(const v of villages){
   const put=(n,x,z,a=0,s=.35,y)=>trade(n,v.x+x,v.z+z,a,s,y)
   const trees=ps=>grove(ps.map(([x,z,r])=>[x+v.x,z+v.z,r]))
@@ -16,7 +24,7 @@ export function farmsteads({trade,base,box,draw,grove}){
    put(36,-.14,-3.29);put(37,-5.58,3.4,.33)
    put(56,10.48,-.98,1.13)
    // Bank and floating raft stay on their respective sides of the waterline.
-   put(60,14.18,.12,-half,.35,.006);put(57,16.79,.65,1.49,.38,.003)
+   put(60,14.18,.12,-half,.35,.006);trade(60,832.13,555.12,half,.35,.006);trade(82,834.77,553.51,-half)
    trees([[-8.37,-2.43],[-4.65,-4.76],[1,-5.06],[4.56,-2.75,1.7],[8.6,2.52],[10.61,4.28]])
   }else if(v.name==='鸭子铺'){
    put(46,-8.32,.9,half,.41);put(16,3.99,-1.62);put(17,1.22,-1.46);put(27,-5.02,1.74,.35)

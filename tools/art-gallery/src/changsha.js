@@ -1,7 +1,7 @@
 import {clearWay} from './ferry.js'
 import {lots,reserve,countryside,countryVisits} from './countryside.js'
 import * as T from 'three'
-import {streetField} from './paving.js'
+import {streetField,onTrail} from './paving.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
 // Grid of the original survey. Each cell represents about 27 m. North is -Z.
@@ -53,7 +53,7 @@ export function sampler(terrain){
 }
 export function clearSite(x,z){
  const u=x/.08182+576,v=z/.08312+540
- return clearWay(u,v)||lots.some(([x,z,a,b])=>Math.abs(u-x)<a+2.7&&v>z-b-1.6&&v<z+b+10)||((u-586)**2/145+(v-448)**2/215<1)||
+ return onTrail(u,v)||clearWay(u,v)||lots.some(([x,z,a,b])=>Math.abs(u-x)<a+2.7&&v>z-b-1.6&&v<z+b+10)||((u-586)**2/145+(v-448)**2/215<1)||
   (v>453&&v<510&&Math.abs(u-(585-(v-454)*.176))<5.4)||
   (u>425&&u<471&&v>612&&v<636&&Math.abs(v-624)<(u<461?9:5))
 }

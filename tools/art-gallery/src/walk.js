@@ -1,3 +1,4 @@
+import {trestle} from './county.js'
 import {rimDistance} from './marches.js'
 import * as T from 'three'
 import {eras} from './linxiang.js'
@@ -84,6 +85,7 @@ export function geography(district){
   if(!map.has(k))map.set(k,[])
   map.get(k).push(o)
  }
+ gridIndex(trestle(base),.57,(x,z,o)=>add(paths,x,z,o))
  const way=[hill,...trip.piers,...trip.roads]
  for(let i=0;i<way.length;i++)gridIndex(way[i],i===0?.37:i<=3?.35:.36,(x,z,o)=>add(paths,x,z,o))
  function track(x,z){

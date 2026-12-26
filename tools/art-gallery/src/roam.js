@@ -1,3 +1,4 @@
+import {byBank} from './county.js'
 import {vicinity} from './villages.js'
 import {districts} from './districts.js'
 import {rimDistance} from './marches.js'
@@ -56,6 +57,11 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
    $('strong').textContent=stop.name+' · '+stop.kind
    $('.task span').textContent='长沙府 · '+stop.county
    if(!day.nearest())cmd('act').textContent='问路'
+  }
+  if(!o&&!s.ride&&byBank(p)>=0){
+   $('strong').textContent='浏阳河 · '+(byBank(p)?'东埠':'东屯渡西埠')
+   $('.task span').textContent=s.stop?'今日停航':'半时一班 · E 乘船到对岸'
+   cmd('act').textContent='搭船'
   }
   if(q){
    const {title,plan}=q.place,note=plan.nearby(q)

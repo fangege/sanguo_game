@@ -1,3 +1,4 @@
+import {banks,byBank,sailing,skiff} from './county.js'
 import {named,vicinity} from './villages.js'
 import {grounds,unit,visitorRoutes} from './grounds.js'
 import {rimDistance} from './marches.js'
@@ -29,7 +30,15 @@ export function calendar(geo){
   return people.filter(o=>!poses[o.i].inside&&dist(poses[o.i].p,p)<1.9).sort((a,b)=>dist(p,poses[a.i].p)-dist(p,poses[b.i].p))[0]
  }
  function update(live=false){
-  if(s.ride){
+  if(s.ride?.river){
+   const {side,leave,land}=s.ride
+   if(s.t>=land){
+    const p=banks[1-side];s.player=[...p,geo.floor(...p)];s.ride=null
+   }else{
+    s.player=skiff(s.t,false);s.player[2]+=.0226;s.moving=false;s.yaw=side?-Math.PI/2:Math.PI/2
+    s.action='浏阳河 · '+(side?'西行':'东行')+'　'+bell(land)+' 靠岸'
+   }
+  }else if(s.ride){
    const {side,leave,land,slot}=s.ride
    if(s.t>=land){
     const p=side?east:west
@@ -93,6 +102,7 @@ export function calendar(geo){
   if(court)s.bearing=court.angle
   s.yaw=s.bearing+Math.PI;s.pitch=court?(court.plan.tomb?.25:.12):.42;s.zoom=court?.184:.268
   const stop=named.find(v=>v.name===name)
+  if(byBank(p)>=0){s.bearing=i===36?-1.31:1.31;s.pitch=.36;s.zoom=.56}
   if(stop){
    const [bearing,pitch,zoom]=stop.view||[-1.88,.59,.63]
    s.bearing=bearing;s.yaw=bearing+Math.PI;s.pitch=pitch;s.zoom=zoom
@@ -103,6 +113,13 @@ export function calendar(geo){
  function act(){
   if(s.follow>=0){s.follow=-1;return '回到旅人'}
   if(s.ride){advance(s.ride.land-s.t);return '已靠岸'}
+  const bank=byBank(s.player)
+  if(bank>=0){
+   const r=sailing(s.t,bank,s.stop)
+   if(!r)return s.stop?'今日停航':'末班已过，明早再来'
+   s.ride=r;s.path=null;s.paused=false;advance(r.leave-s.t)
+   return '浏阳河 · '+bell(r.leave)+' 开船，十分钟靠岸'
+  }
   const side=dist(s.player,east)<1.8?0:dist(s.player,west)<1.8?1:-1
   if(side>=0){
    const r=ticket(s.t,side,s.stop)
@@ -157,6 +174,10 @@ export function calendar(geo){
   if(a.player[0]<416||a.player[0]>936||a.player[1]<406||a.player[1]>707||!Number.isInteger(a.day)||a.day<1||
    ![a.zoom,a.pitch,a.bearing,a.yaw].every(Number.isFinite)||![.5,2,8,30,90].includes(a.rate)||
    (a.ride&&![0,1].includes(a.ride.side))||!a.hold||!validRoom(a))throw Error('存档坐标无效')
+  if(a.ride?.river){
+   const r=sailing(a.ride.leave,a.ride.side,a.stop)
+   if(!r||a.ride.leave!==r.leave||a.ride.land!==r.land||a.t<r.leave||a.t>=r.land)throw Error('渡船班次无效')
+  }
   restore(a)
  }
  restore()
