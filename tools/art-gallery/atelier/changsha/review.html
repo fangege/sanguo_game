@@ -8,16 +8,16 @@
 #land{position:fixed;inset:0}canvas{display:block}
 header,footer{position:fixed;left:0;right:0;display:flex;align-items:center;justify-content:space-between;padding:24px 3%;pointer-events:none}
 header{top:0;background:linear-gradient(#14303862,transparent)}footer{bottom:0;background:linear-gradient(transparent,#0b252678)}
-b{font:600 30px "Songti SC",SimSun,serif;letter-spacing:5px;text-shadow:0 1px 5px #11282288}
-small{font-size:12px;letter-spacing:2px;display:block;margin-top:6px}
+header b{font:600 30px "Songti SC",SimSun,serif;letter-spacing:5px;text-shadow:0 1px 5px #11282288}
+header small{font-size:12px;letter-spacing:2px;display:block;margin-top:6px}
 nav{display:flex;padding:5px;border-radius:12px;background:#113632df;border:1px solid #fff3;box-shadow:0 3px 14px #04231f33;pointer-events:auto}
 button{color:inherit;background:none;border:0;border-radius:8px;cursor:pointer;font:inherit;padding:9px 16px;white-space:nowrap}button:hover{background:#ffffff1a}button[aria-pressed=true]{background:#faf6e5;color:#16473c;font-weight:bold}
 #status{position:fixed;top:48%;left:50%;transform:translate(-50%,-50%);background:#112e2ad9;padding:12px 20px;border-radius:8px}
 body.ready #status,body:not(.ready) nav,body.hidden header,body.hidden .school-panel,body.hidden footer{display:none}
 footer span{font-size:12px;text-shadow:0 1px 3px #000}
 @media(max-width:1050px){footer span{display:none}}
-@media(max-height:520px),(max-width:680px){header,footer{padding:10px 12px}button{padding:7px 10px;font-size:13px}b{font-size:23px}small{font-size:10px}}
-@media(max-width:550px){footer{flex-direction:column;gap:6px}small{letter-spacing:0}}
+@media(max-height:520px),(max-width:680px){header,footer{padding:10px 12px}button{padding:7px 10px;font-size:13px}header b{font-size:23px}header small{font-size:10px}}
+@media(max-width:550px){footer{flex-direction:column;gap:6px}header small{letter-spacing:0}}
 @media(max-width:960px){header,footer{flex-wrap:wrap;gap:6px}header b{font-size:18px}button{padding:6px}}
 </style>
 <div id="land"></div>

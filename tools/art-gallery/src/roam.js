@@ -1,3 +1,4 @@
+import {atlas} from './atlas.js'
 import {inRoom} from './lodgings.js'
 import {inventory} from './fair.js'
 import {byBank} from './county.js'
@@ -21,8 +22,8 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
  const yards=districts(district.group,day.courts,uniforms,renderer)
  const pages=['行程','居民','时辰']
  const hours=[[350,'拂晓'],[362,'开城'],[394,'过江'],[530,'肉市'],[581,'卸粮'],[699,'午间'],[810,'货运'],[950,'下学'],[1138,'关城'],[1320,'入夜']]
- ui.innerHTML='<style>'+sheet+'</style><div class="bar"><div class="stamp"><span class="seal">长沙府</span><time></time></div>'+pages.map((n,i)=>btn('tab'+i,n)).join('')+btn('exit','退出')+'</div>'+
- '<div class="hint">WASD 行走　拖动转向　直接走进院门 · E 查看或交谈</div>'+
+ ui.innerHTML='<style>'+sheet+'</style><div class="bar"><div class="stamp"><span class="seal">长沙府</span><time></time></div>'+btn('map','地图')+pages.map((n,i)=>btn('tab'+i,n)).join('')+btn('exit','退出')+'</div>'+
+ '<div class="hint">M 地图　WASD 行走　拖动转向　E 查看或交谈</div>'+
  '<div class="task"><strong></strong><span></span></div><div class="pad"><i></i></div><div class="actions">'+btn('run','跑步')+btn('act','交谈')+'</div><div class="toast" hidden></div>'+
  '<div class="book" hidden><div><h3>长沙行程</h3><small class="purse"></small><section>'+btn('farmplot','试田')+btn('fair','东郊集')+btn('gateStore','收货行')+btn('barge','浏阳河')+'</section><section>'+btn('hut','农舍')+btn('store','杂货铺')+btn('inn','客栈')+'</section><section class="country-links">'+['东屯渡','鸭子铺','柏树下','鹅湖'].map((n,i)=>btn('rural'+i,n)).join('')+'</section><select aria-label="前往地点">'+options(sites.map(([n])=>n==='黎圫水乡'?'黎圫水乡 · 鹅湖':n==='巡抚署'?'巡抚署（衙门）':n==='马王堆'?'马王堆地宫':n))+'</select><section>'+btn('go','前往')+btn('up','沿石阶上山')+btn('down','下山')+'</section><small>试田按 E 劳作、收获，去东郊集交售，再进货送到收货行。屋前向前走入门。浏阳河西埠 06:00 至 17:30，东埠晚一刻。</small><section>'+btn('pier','文津候船')+btn('market','太平街')+btn('port','看卸粮')+'</section><h3>旅人手记</h3><section>'+btn('save','保存进度')+btn('load','读取进度')+btn('reset','重新开始')+'</section><small>进度保存在当前浏览器。拖动调整视角，滚轮缩放。按 E 互动，空格暂停时钟。</small></div>'+
  '<div><h3>长沙户簿 · '+day.people.length+' 人</h3><select aria-label="查看居民">'+options(day.people.map(o=>o.name+' · '+o.job+(o.village?' · '+o.village:'')+(o.post?' · '+o.post:'')))+'</select><section>'+btn('wagon','跟货车')+btn('follow','跟随此人')+btn('return','回到旅人')+'</section><article></article><section>'+btn('student','书生')+btn('meat','肉贩')+btn('farm','农夫')+btn('guard','守门')+btn('cargo','脚夫')+btn('temple','香客')+'</section><small>13:00 至 16:19 可跟随东屯渡货车。居民回家后，镜头停在门口。</small></div>'+
@@ -34,6 +35,15 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
  let show=false,last,down,stick=[0,0],keys=new Set(),run=false,timeout,hideHint,tab=-1,previous
  const abort=new AbortController(),on=(n,k,fn,opt={})=>n.addEventListener(k,fn,{...opt,signal:abort.signal})
  const toast=msg=>{if(!msg)return;$('.toast').textContent=msg;$('.toast').hidden=false;clearTimeout(timeout);timeout=setTimeout(()=>$('.toast').hidden=true,3200)}
+ const map=atlas(ui,geo,district,day,on,()=>{paint();redraw()})
+ function openMap(){
+  toggle(-1);keys.clear();stick=[0,0];down=null
+  $('i').style.transform='';hint.hidden=true
+  map.open();redraw()
+ }
+ on(map.compass,'click',openMap)
+ on(map.compass,'keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();openMap()}})
+ on($('.direction'),'click',openMap)
  function toggle(i){
   tab=i;book.hidden=i<0
   Array.from(book.children).forEach((p,j)=>{p.hidden=i!==j;cmd('tab'+j).classList.toggle('chosen',i===j)})
@@ -137,7 +147,7 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
   if(rider)target.x+=.028
   camera.position.copy(target).addScaledVector(v,range);ctl.target.copy(target);camera.lookAt(target)
   model.uncover(target,camera.position)
-  chart(p,s.bearing,day.poses)
+  chart(p,s.bearing,day.poses,map.hud(p,s.bearing))
   if(!last||last.distanceTo(target)>.55){
    shadow(target,1.56);last=target.clone()
   }
@@ -145,6 +155,8 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
  }
  function command(k){
   const s=day.s
+  if(map.visible)return
+  if(k==='map'){openMap();return}
   if(k==='exit'){exit();return}
   if(k.startsWith('tab'))toggle(tab===+k[3]?-1:+k[3])
   else if(k==='run')run=!run
@@ -184,7 +196,7 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
  const canvas=renderer.domElement
  on(canvas,'pointerdown',e=>{if(show){down=e;canvas.setPointerCapture(e.pointerId);toggle(-1)}})
  on(canvas,'pointermove',e=>{
-  if(!show||!down||down.pointerId!==e.pointerId)return
+  if(map.visible||!show||!down||down.pointerId!==e.pointerId)return
   const s=day.s;s.bearing-=(e.clientX-down.clientX)*.008;s.pitch=limit(s.pitch+(e.clientY-down.clientY)*.007,.04,1.4)
   down=e;paint();redraw()
  })
@@ -198,8 +210,20 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
  on(pad,'pointermove',e=>{if(pad.hasPointerCapture(e.pointerId))steer(e)})
  on(pad,'lostpointercapture',()=>{stick=[0,0];$('i').style.transform=''})
  on(window,'keydown',e=>{
-  if(!show||e.ctrlKey||e.altKey||e.metaKey||!book.hidden&&e.target.matches('input,select'))return
+  if(!show||e.ctrlKey||e.altKey||e.metaKey||e.isComposing)return
   const k=e.key.toLowerCase()
+  if(map.visible){
+   if(k==='escape'||k==='m'&&!e.target.matches('input')){
+    e.preventDefault();if(!e.repeat)map.close()
+   }else if(k==='tab'){
+    const items=[...$('.atlas').querySelectorAll('button:not(:disabled),input')].filter(n=>n.getClientRects().length)
+    const at=items.indexOf(document.activeElement)
+    e.preventDefault();items[(at+(e.shiftKey?-1:1)+items.length)%items.length].focus()
+   }
+   return
+  }
+  if(k==='m'){e.preventDefault();if(!e.repeat)openMap();return}
+  if(!book.hidden&&e.target.matches('input,select')&&k!=='escape')return
   if(!['w','a','s','d','arrowup','arrowdown','arrowright','arrowleft','shift','e',' ','escape'].includes(k))return
   e.preventDefault();if(e.repeat)return
   if(k==='e')command('act');else if(k===' ')command('pause');else if(k==='escape'){toggle(-1)}else keys.add(k)
@@ -208,7 +232,7 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
  on(window,'keyup',e=>keys.delete(e.key.toLowerCase()))
  on(window,'blur',()=>{keys.clear();stick=[0,0]})
  function advance(dt){
-  if(!show)return
+  if(!show||map.visible)return
   const s=day.s,held=(a,b)=>Number(keys.has(a)||keys.has(b))
   const x=stick[0]+held('d','arrowright')-held('a','arrowleft'),z=stick[1]+held('s','arrowdown')-held('w','arrowup')
   day.walk(dt,x,z,run||keys.has('shift'))
@@ -216,13 +240,13 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
   paint()
  }
  function active(enable){
-  show=enable;ui.hidden=!show;model.show(show);ctl.enabled=!show
+  show=enable;if(!show&&map.visible)map.close();ui.hidden=!show;model.show(show);ctl.enabled=!show
   keys.clear();stick=[0,0];toggle(-1)
   if(!show){yards.remove();ui.classList.remove('indoors');uniforms.night.value=0;camera.fov=limit(40/Math.pow(camera.aspect/1.53,.59),34,74);camera.near=.033;camera.updateProjectionMatrix();return}
   camera.near=.006;camera.updateProjectionMatrix();last=null
   hint.hidden=false;clearTimeout(hideHint);hideHint=setTimeout(()=>hint.hidden=true,6700)
   paint();redraw()
  }
- return {active,advance,paint,held:()=>show&&day.s.paused&&!keys.size&&!stick[0]&&!stick[1]&&!day.s.path,
-  snapshot:()=>day.save(),restore:txt=>{if(txt)day.load(txt);paint()},destroy(){model.signs.dispose();model.chunks.dispose();yards.remove();clearTimeout(hideHint);clearTimeout(timeout);abort.abort();ui.remove()}}
+ return {active,advance,paint,held:()=>show&&(map.visible||day.s.paused&&!keys.size&&!stick[0]&&!stick[1]&&!day.s.path),
+  snapshot:()=>day.save(),restore:txt=>{if(txt)day.load(txt);paint()},destroy(){map.destroy();model.signs.dispose();model.chunks.dispose();yards.remove();clearTimeout(hideHint);clearTimeout(timeout);abort.abort();ui.remove()}}
 }

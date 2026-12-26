@@ -105,7 +105,7 @@ export function buildWalls(model,tufts,parts){
  for(const m of new Set(types.map(p=>p.material)))m.dispose()
  const layer=layers[0]
  const district=parts.length>3?city(model,parts,graded,eras[0].ring,layer.anchors):null
- if(district)group.add(district.group)
+ if(district){district.land=bench;group.add(district.group)}
  const base=(x,z)=>height(world([x,z]))
  function select(period){
   loam.geometry=period===0?bench:survey

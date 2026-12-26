@@ -1,3 +1,4 @@
+import {banks} from './county.js'
 import {lanes} from './villages.js'
 import {gates,dist} from './walk.js'
 import {sites,east,west} from './life.js'
@@ -32,11 +33,11 @@ export function compass(ui,geo,district){
   for(const ps of lanes)path(ps,'#e6c690',.65)
   const ring=eras[0].ring
   path([...ring,ring[0]],'#262e27',.93)
-  paper.setLineDash([1.13,.77]);path([east,west],'#a2e3e3',.31)
+  paper.setLineDash([1.13,.77]);path([east,west],'#a2e3e3',.31);path(banks,'#a2e3e3',.31)
   for(const g of gates){paper.fillStyle='#ffdc86';paper.fillRect(g.p[0]-.58,g.p[1]-.58,1.16,1.16)}
   paper.restore()
  }
- return (focus,angle,poses)=>{
+ return (focus,angle,poses,marker)=>{
   const [x,z]=focus,k=320/48.8
   if(!center||dist(focus,center)>5.6)atlas(focus)
   c.drawImage(region,k*(center[0]-x)-40,k*(center[1]-z)-40)
@@ -51,6 +52,13 @@ export function compass(ui,geo,district){
    if(d<3||d>13||tags.some(q=>dist(q,p)<8))continue
    const a=120+k*(p[0]-x),b=120+k*(p[1]-z)
    c.strokeText(n,a,b);c.fillText(n,a,b);tags.push(p)
+  }
+  if(marker){
+   const f=Math.min(k,102/Math.max(.01,dist(marker,focus)))
+   const a=120+f*(marker[0]-x),b=120+f*(marker[1]-z)
+   c.strokeStyle='#ffdc87';c.lineWidth=3;c.setLineDash([6,5]);c.beginPath();c.moveTo(120,120);c.lineTo(a,b);c.stroke();c.setLineDash([])
+   c.save();c.translate(a,b);c.rotate(Math.PI/4);c.fillStyle='#be3926';c.fillRect(-7,-7,14,14);c.strokeRect(-7,-7,14,14);c.restore()
+   c.fillStyle='#fae1ac';c.strokeStyle='#243628'
   }
   c.fillText('北',120,25)
   c.save();c.translate(120,120);c.rotate(-angle);c.beginPath()

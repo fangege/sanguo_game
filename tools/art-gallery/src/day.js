@@ -18,6 +18,8 @@ export function calendar(geo){
  function restore(state=start){
   s=structuredClone(state)
   s.farm??=accounts()
+  const m=s.marker
+  if(m&&(!Number.isInteger(m.id)||m.id< -1||m.id>=sites.length||!Array.isArray(m.p)||m.p.length!==2||!m.p.every(Number.isFinite)))delete s.marker
   if(s.room){
    const a=s.room,g=courts.places.find(o=>o.title.id===a.id)
    s.player=[...g.map(a.x,a.z),g.height(a.z)]
