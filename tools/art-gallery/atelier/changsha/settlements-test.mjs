@@ -34,5 +34,5 @@ export function inspectSettlements(d,geo){
  d.restore()
  if(failed.length)console.log(JSON.stringify(failed))
  assert.equal(failed.length,0)
- console.log('PASS 12 households / conversations /',ticks,'route samples /',steps,'two-way lane steps')
+ console.log('PASS 44 households / conversations /',ticks,'route samples /',steps,'two-way lane steps')
 }

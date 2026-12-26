@@ -69,8 +69,8 @@ export function hamlet(district,geo,people){
   return mesh
  }
  const stones=pool(new T.BoxGeometry(),2800),blocks=pool(new T.BoxGeometry(),2700+people.length*14),lights=pool(new T.SphereGeometry(1,9,6),300,lit)
- const gowns=pool(new T.CylinderGeometry(.34,.5,1,10),8*people.length),round=pool(new T.SphereGeometry(.5,10,7),900)
- const hats=pool(new T.ConeGeometry(.5,1,14),150)
+ const gowns=pool(new T.CylinderGeometry(.34,.5,1,10),8*people.length),round=pool(new T.SphereGeometry(.5,10,7),people.length*9)
+ const hats=pool(new T.ConeGeometry(.5,1,14),people.length+16)
  const beam=(pool,p,w,h,d,c,yaw=0,tilt=0)=>{
   tmp.rotation.set(tilt,yaw,0,'YXZ');tmp.position.copy(p);tmp.scale.set(w,h,d);tmp.updateMatrix()
   pool.setMatrixAt(pool.count,tmp.matrix);pool.setColorAt(pool.count++,new T.Color(c))
@@ -101,7 +101,7 @@ export function hamlet(district,geo,people){
   beam(stones,p,.007,.04,.007,wood)
   p.y+=.026;beam(lights,p,.009,.012,.009,0xffb24f)
  }
- const shadows=pool(new T.CircleGeometry(1,16),120,new T.MeshBasicMaterial({color:0x241e18,transparent:true,opacity:.22,depthWrite:false,side:T.DoubleSide}))
+ const shadows=pool(new T.CircleGeometry(1,16),people.length+16,new T.MeshBasicMaterial({color:0x241e18,transparent:true,opacity:.22,depthWrite:false,side:T.DoubleSide}))
  const playerLamp=new T.PointLight(0xffc275,.028,.47,1.8)
  root.add(playerLamp)
  const pin=new T.Mesh(new T.RingGeometry(.018,.021,32),new T.MeshBasicMaterial({color:0xffdd8d,side:T.DoubleSide}))

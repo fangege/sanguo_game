@@ -11,7 +11,7 @@ export function waymarks(root,geo){
   const [x,z]=absolute(v,v.sign)
   const g=new T.Group()
   g.position.copy(loc([x,z,geo.base(x,z)]))
-  g.rotation.y=v===named[3]?-1.35:-.14
+  g.rotation.y=v.name==='黎圫水乡'?-1.35:-.14
   root.add(g)
   const c=document.createElement('canvas');c.width=404;c.height=160
   const ctx=c.getContext('2d')
@@ -19,7 +19,7 @@ export function waymarks(root,geo){
   ctx.strokeStyle='#c19c60';ctx.lineWidth=5;ctx.strokeRect(9,9,386,142)
   ctx.font='bold 104px "Noto Serif CJK SC",serif';ctx.fillStyle='#ffdf95'
   ctx.textAlign='center';ctx.textBaseline='middle'
-  ctx.fillText(v===named[3]?'鹅 湖':v.name,202,79)
+  ctx.fillText(v.name==='黎圫水乡'?'鹅 湖':v.name,202,79)
   const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace
   const mat=new T.MeshBasicMaterial({map:tex})
   for(const s of [-1,1]){

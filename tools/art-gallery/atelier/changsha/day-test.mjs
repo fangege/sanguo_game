@@ -41,11 +41,11 @@ for(const [job,id] of [['书院学子','school'],['开福香客','temple']]){
  }
 }
 console.log('PASS five pupils and five pilgrims inside at 08:49')
-assert.equal(all.length,108)
-for(const field of ['id','name','bed'])assert.equal(new Set(all.map(o=>o[field])).size,108,field)
+assert.equal(all.length,140)
+for(const field of ['id','name','bed'])assert.equal(new Set(all.map(o=>o[field])).size,140,field)
 for(const o of all)assert(o.home&&o.house&&o.events.length)
 for(const [name,p] of sites)assert(Number.isFinite(geo.floor(...p)),name)
-console.log('PASS 108 names, beds and identities, all fast travel sites')
+console.log('PASS 140 names, beds and identities, all fast travel sites')
 const stairs=geo.hill
 let grade=0
 for(let i=1;i<stairs.length;i++){
@@ -139,8 +139,8 @@ d.restore()
 let reads=0,steps=0
 for(let i=0;i<420;i++){
  d.advance(2/30,true)
- reads+=d.sim.reads;steps+=108
- assert.equal(d.sim.counts.reduce((a,b)=>a+b),108)
+ reads+=d.sim.reads;steps+=140
+ assert.equal(d.sim.counts.reduce((a,b)=>a+b),140)
  for(const o of all){
   const pose=d.poses[o.i],expected=daily(o,d.s.t,d.s)
   assert(pose.p.every(Number.isFinite))
