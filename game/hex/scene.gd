@@ -200,8 +200,7 @@ func buildings(h,hover):
 		var hp=forts[p]
 		if board.urban():
 			if hp==board.wall_max[p] and hover!=p and p!=board.gate:continue
-			if p not in board.platforms and p!=board.gate:
-				c=stage.terrain.project(stage.terrain.place(p)+Vector3.RIGHT*(20.75 if p.y%2==0 else -20.75)*.1)
+			c=stage.terrain.project(stage.wall_base(p))
 			if not hp:
 				h.draw_arc(c,24.,0.,TAU,32,Color("ffe09b"),2.,true)
 				continue

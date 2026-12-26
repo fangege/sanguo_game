@@ -19,24 +19,27 @@ static func height(b):
 func slab(x,y,z,w,ht,d,col):
 	block(Vector3(x,y,z),Vector3(w,ht,d),col)
 
+# Offset the alternating hex centres to keep the wall, defenders and hits aligned.
+static func spine(p):
+	return 2.075 if p.y%2==0 else -2.075
+
 func section(b,p):
 	rank_no=b.city_rank
 	h=height(b)
 	tile="2e4249" if rank_no<5 else "20374b"
 	trim=BRONZE if rank_no==5 else "637682"
-	var tower=p in b.platforms
 	var door=p==b.gate
-	depth=7.85 if tower else 6.94 if door else [0.,1.4,5.45,5.6,5.8,6.1][rank_no]
+	depth=6.94 if door else [0.,1.4,5.45,5.6,5.8,6.1][rank_no]
 	# Align the spine of the curtain across staggered hex rows.
-	var x=0. if tower or door else (2.075 if p.y%2==0 else -2.075)
+	var x=0. if door else spine(p)
 	frame=Transform3D(Basis(Vector3.UP,-PI*.5),Vector3(x,0,0))
-	if rank_no==1:stockade(tower,door)
+	if rank_no==1:stockade(door)
 	else:
 		if rank_no==2:earth()
-		else:masonry(tower or door)
-		surface_tiles(tower)
+		else:masonry(door)
+		surface_tiles()
 	if door:gatehouse()
-	if door or (rank_no==1 and not tower):
+	if door or rank_no==1:
 		# A wooden gallery on the courtyard side keeps the route behind
 		# the gatehouse roof and gives the village palisade a walkable top.
 		var centre=-4.06 if door else -2.04
@@ -54,20 +57,7 @@ func fence(a,z,base):
 		slab(a*(i*.4-1.),base+.47,z,.21,1.,.21,rail)
 	for y in [.26,.77]:slab(0,base+y,z,a*2,.16,.15,WOOD[2])
 
-func stockade(tower,door):
-	if tower:
-		for x in [-4.42,0.,4.42]:
-			for z in [-3.26,3.26]:
-				slab(x,1.,z,.46,2.84,.46,INK)
-				for s in [-1,1]:
-					if absf(x+s*1.7)<4.7:bar(Vector3(x,.3,z),Vector3(x+s*1.7,h-.22,z),.16,WOOD[3])
-		for i in 16:slab((i-7.5)*.625,h-.18,0,.611,.36,depth,WOOD[(i+2)%4])
-		for s in [-1,1]:
-			fence(4.8,s*3.72,h)
-			slab(0,h-.44,s*3.56,10.,.48,.44,INK)
-		for x in [-.72,.72]:bar(Vector3(x,-.2,-5.5),Vector3(x,h,-3.75),.115,INK)
-		for i in 6:slab(0,.25+i*.4,-5.2+i*.26,1.6,.13,.2,WOOD[2])
-		return
+func stockade(door):
 	for i in 18:
 		var x=(i-8.5)*.555
 		if door and absf(x)<2.75:continue
@@ -122,8 +112,8 @@ func masonry(projecting):
 				slab(side*4.49,h*.5,depth*.5,1.02,h,.8,"756f65")
 				for j in 3:slab(side*4.49,.41+j*(h-.68)*.5,depth*.5,1.16,.18,1.,BRONZE if rank_no==5 else cap)
 
-func surface_tiles(tower):
-	var n=6 if tower else 4
+func surface_tiles():
+	var n=4
 	for i in 8:
 		for j in n:
 			slab((i-3.5)*1.25,h-.055,((j+.5)/n-.5)*depth,1.226,.11,depth/n-.03,WOOD[i%4] if rank_no==2 else PAVERS[(i+3*j)%6])

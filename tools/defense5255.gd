@@ -56,7 +56,7 @@ func gate_rules(trial,level):
 	b.land[b.gate]="缺口"
 	u.mp=2
 	verify(mouth not in b.reach(u),"occupied broken doorway")
-	top.p=b.platforms[1]
+	top.p=b.at(b.WALL_X,6)
 	verify(b.reach(u).get(mouth)==2 and b.prev[mouth]==b.gate,"breach uses ground")
 	b.phase=b.army.attacker
 	b.begin()
@@ -95,7 +95,7 @@ func arrow_rules():
 	var bow=b.units[3]
 	bow.p=b.at(7,2)
 	verify(b.bow_cover(bow,ar.p)==50,"incoming cover")
-	ar.p=b.platforms[0]
+	ar.p=b.at(b.WALL_X,2)
 	verify(b.bow_cover(bow,ar.p)==30 and b.bow_cover(ar,bow.p)==0,"wall top")
 
 func play_case(tier,kind,level=3,trial=3,y=4,x=7):

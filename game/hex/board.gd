@@ -12,7 +12,6 @@ var forts={}
 var city=VOID
 # City assaults have a separate capture point behind a line of independent tiles.
 var gate=VOID
-var platforms=[]
 var wall_max={}
 # City weapons strike one section at a time. The gate is the weak point.
 const GATE_PERCENT=65
@@ -98,7 +97,7 @@ func _init(req):
 			if urban() and left and k==6:p=at(3,4)
 			if req.siege and not left:
 				if urban():
-					p=[at(10,3),at(9,4),at(10,5),platforms[0],at(11,1),at(11,7),platforms[1]][k]
+					p=[at(10,3),at(9,4),at(10,5),at(WALL_X,2),at(11,1),at(11,7),at(WALL_X,6)][k]
 				elif k==3:p=city
 				elif k==1:p=at(9,4)
 				elif k==6:p=at(11,5)
@@ -158,7 +157,6 @@ func build_city(level,hp):
 	city=at(11,4)
 	city_cells=[city]
 	gate=at(WALL_X,4)
-	platforms=[at(WALL_X,2),at(WALL_X,6)]
 	for y in 9:
 		# Keep a walkable strip between the moat and the wall so every
 		# breach is reachable from the single bridge, even on mountain maps.
@@ -166,7 +164,7 @@ func build_city(level,hp):
 			land[at(x,y)]="城内" if x>WALL_X else "平原"
 		if moat:land[at(BRIDGE_X,y)]=bridge_name() if y==4 else "护城河"
 		var p=at(WALL_X,y)
-		land[p]="城门" if p==gate else "城台" if p in platforms else "城墙"
+		land[p]="城门" if p==gate else "城墙"
 		wall_max[p]=maxi(1,roundi(hp*GATE_PERCENT*.01)) if p==gate else maxi(1,hp)
 		forts[p]=wall_max[p] if hp>0 else 0
 		if hp<=0:land[p]="缺口"

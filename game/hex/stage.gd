@@ -245,7 +245,7 @@ func setup(board,pack=null,roster=null):
 		var post=Vector3(2.62,Rampart.height(b),-3.61) if b.urban() else Vector3(2.16,2.,-.8)
 		if b.urban() and p==b.gate:post=Vector3(.28,shell.mesh.get_aabb().end.y-.17,0.)
 		var pole=terrain.add_mesh(banners[1-b.army.attacker],v+post)
-		var breach=terrain.add_mesh(rubble,v)
+		var breach=terrain.add_mesh(rubble,wall_base(p))
 		forts[p]=[shell,pole,breach]
 	bodies.resize(24)
 	var dome=halo_mesh(true)
@@ -325,7 +325,7 @@ func update_units(scene):
 		var standing=b.wall_hp(p,hp)>0
 		pieces[0].visible=standing or (fall and drop<.99)
 		pieces[0].position.y=terrain.place(b.wall_key(p)).y-(pieces[0].mesh.get_aabb().end.y+1.)*drop
-		pieces[1].visible=standing and (not b.urban() or p in b.platforms or p==b.gate)
+		pieces[1].visible=standing and (not b.urban() or p==b.gate)
 		pieces[2].visible=not standing
 	for id in bodies.size():
 		if not bodies[id]:continue
@@ -588,7 +588,7 @@ func impact_point(scene):
 		var h=Rampart.height(b)
 		if scene.action=="射箭" and b.wall_hp(scene.cell)==b.wall_hp(scene.cell,scene.walls):return dst+deck(scene.cell)+Vector3.UP*1.4
 		if scene.cell==b.gate:return dst+Vector3(-3.55,h*.53,0)
-		if scene.cell not in b.platforms:dst.x+=2.075 if scene.cell.y%2==0 else -2.075
+		dst.x+=Rampart.spine(scene.cell)
 		return dst+Vector3.UP*h+dir.normalized()*1.76
 	return dst+dir.normalized()*(2.5 if wall else 1.86 if scene.action in ["短兵","冲击","长枪","盾击"] else 0.)+Vector3.UP*(2. if wall else 1.38)
 
@@ -631,12 +631,17 @@ func walk_point(p,hp):
 	var pos=terrain.place(p)
 	return pos+deck(p) if b.on_wall(p,hp) else pos
 
+func wall_base(p):
+	var pos=terrain.place(p)
+	if b.urban() and p!=b.gate:pos.x+=Rampart.spine(p)
+	return pos
+
 func deck(p):
 	if b.urban():
 		var x=0.
 		if p==b.gate:x=4.1
-		elif p not in b.platforms:
-			x=2.075 if p.y%2==0 else -2.075
+		else:
+			x=Rampart.spine(p)
 			if b.city_rank==1:x+=2.04
 		return Vector3(x,Rampart.height(b),0.)
 	return Vector3(-1.35,1.96,2.81) if p==b.city else Vector3(0,1.42,.84)
