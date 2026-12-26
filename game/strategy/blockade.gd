@@ -1,11 +1,10 @@
 extends RefCounted
 const Works=preload("res://game/strategy/construction.gd")
 
-# Retain artwork and siege tiers 4 and 5 for large cities and metropolises.
-const POP=[0,30000,60000,100000]
+const POP=Works.POP
 func store_turns(c):
 	if c.type!="city" or not c.has("agri"):return 7+DAYS[tier(c)]
-	return roundi((5+c.level-int(c.level>=4)+c.agri)*Works.factor(c,"粮仓"))
+	return roundi((5+c.level+c.agri)*Works.factor(c,"粮仓"))
 const LABEL=["村寨","小城","郡城","大城","都市","港口","关隘"]
 const WALL=[40,60,75,90,100,50,100]
 const DEF=[15,25,35,45,50,15,60]
@@ -17,7 +16,7 @@ func tier(c):
 
 func update(c,_initial=false):
 	if c.type=="city":
-		c.level=5 if c.pop>=POP[3] else 4 if c.pop>=POP[2] else 2 if c.pop>=POP[1] else 1
+		c.level=Works.city_level(c.pop)
 	c.wall=mini(c.wall,WALL[tier(c)])
 
 func bonus(c):
@@ -282,4 +281,4 @@ func damage(s,c,a,won,deaths):
 	c.wall=maxi(0,c.wall-((40 if rush else 30) if won else 10))
 	update(c)
 	a.erase("rush")
-	return "人口 %d→%d（−%d）  Lv.%d→%d  城防 %d→%d"%[pop,c.pop,pop-c.pop,lv-int(lv>=4),c.level-int(c.level>=4),wall,c.wall]
+	return "人口 %d→%d（−%d）  Lv.%d→%d  城防 %d→%d"%[pop,c.pop,pop-c.pop,lv,c.level,wall,c.wall]

@@ -280,13 +280,36 @@ func enlist(c,l,stock,available,target,growth,reason):
 	if not reason and wanted and population<=floor_pop:reason="人口已达下限"
 	return {growth=growth,net=growth-lo,men=lo,additions=corps.portion(eligible,lo),reason=reason}
 
+# Growth is strongest around 40k. Limit the effect of crowding before the
+# last promotion, including in towns whose capacity is exactly 100k.
+func population_gain(pop,cap,rate,bonus,birth_factor,mode):
+	if pop>=cap or mode==2:return 0
+	var recovery=minf(1.,pop/20000.)
+	var expansion=.93+.26*maxf(0.,1.-absf(pop-40000.)/20000.)
+	var pressure=1.-.16*pow(float(pop)/cap,2.)
+	if pop>Works.POP.back():
+		pressure*=float(cap-pop)/(cap-Works.POP.back())
+	var base=(220.+50000.*rate)*recovery*expansion*pressure
+	return mini(cap-pop,roundi(maxf(10.,base)*(1.+bonus)*birth_factor*(1.5 if mode==0 else 1.)))
+
+# Project one grade only. Governor, book and active housing stay fixed.
+func development_hint(c,l):
+	if c.level>=Works.POP.size():return "已达最高城级"
+	var goal=Works.POP[c.level]
+	if l.z.pop<goal:return "人口上限不足以晋级"
+	var rate=natural_rate(corps.db.cities[c.id])
+	var pop=c.pop
+	var turns=0
+	while pop<goal:
+		pop+=population_gain(pop,l.z.pop,rate,l.bonus,l.birth_factor,0)
+		turns+=1
+	return "约 %d 回合升%s"%[turns,war.LABEL[c.level]]
+
 # Trained reserves wait for garrison openings. Only deployed recruits count as soldiers.
 func city_outlook(c,l,focus,reason,stock,caps):
 	var d=corps.db.cities[c.id]
 	var mode=["发展","均衡","征兵"].find(focus)
-	var base=c.pop*natural_rate(d)*maxf(0.,1.-float(c.pop)/l.z.pop)
-	var growth=roundi(maxf(10.,base)*(1.+l.bonus)*l.birth_factor*[1.5,1.,0.][mode])
-	growth=mini(maxi(0,l.z.pop-c.pop),growth)
+	var growth=population_gain(c.pop,l.z.pop,natural_rate(d),l.bonus,l.birth_factor,mode)
 	if l.stage or l.get("shortage",false):growth=0
 	var trained=c.get("trained",corps.ZERO).duplicate()
 	var room=corps.ZERO.duplicate()

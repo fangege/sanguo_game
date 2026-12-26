@@ -13,7 +13,7 @@ func check(g):
 	assert(e.rate(s,a)==60)
 	a.erase("station")
 	var city=c.duplicate(true)
-	for test in [[30000,2],[60000,4],[100000,5],[99999,4],[59999,2],[29999,1]]:
+	for test in [[30000,2],[50000,3],[60000,3],[70000,4],[100000,5],[99999,4],[69999,3],[49999,2],[29999,1]]:
 		city.pop=test[0]
 		w.update(city)
 		assert(city.level==test[1])

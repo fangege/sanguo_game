@@ -9,11 +9,18 @@ const RATE=[20,20,10,10,20,20,20,25]
 const PRICE=[0,1000,3000,6000]
 const DAYS=[0,2,4,6]
 
+# One progression for campaigns, including existing saves and siege damage.
+const POP=[0,30000,50000,70000,100000]
+static func city_level(n):
+	for i in range(POP.size()-1,0,-1):
+		if n>=POP[i]:return i+1
+	return 1
+
 static func rank(c,pop=-1):
 	if c.get("type","")!="city":return 0
 	if c.has("agri"):
 		var n=c.pop if pop<0 else pop
-		return 4 if n>=100000 else 3 if n>=60000 else 2 if n>=30000 else 1
+		return city_level(n)
 	return [0,1,2,3,3,4][clampi(c.level,1,5)]
 
 static func slots(c):
@@ -45,7 +52,7 @@ static func factor(c,k,pop=-1):
 
 static func storage(c):
 	if c.type!="city":return 10000
-	return roundi([0,24000,36000,48000,60000][rank(c)]*factor(c,"粮仓"))
+	return roundi([0,24000,36000,42000,48000,60000][rank(c)]*factor(c,"粮仓"))
 
 static func capacity(s,side):
 	var total=0
@@ -71,7 +78,7 @@ static func valid(c):
 	if not c.has("structures") and not c.has("project") and not c.has("steward"):return true
 	if c.get("type")!="city" or typeof(c.get("steward",false))!=TYPE_BOOL:return false
 	var v=c.get("structures",{})
-	if not v is Dictionary or occupied(c)>5:return false
+	if not v is Dictionary or occupied(c)>POP.size()+1:return false
 	for k in v:
 		if k not in KINDS or typeof(v[k])!=TYPE_INT or v[k]<1 or v[k]>3:return false
 	if c.has("project"):
@@ -81,7 +88,7 @@ static func valid(c):
 		for k in ["tier","days","left"]:
 			if typeof(p[k])!=TYPE_INT:return false
 		if p.tier!=v.get(p.kind,0)+1 or p.tier>3 or p.left<1 or p.days<p.left or p.days>DAYS[p.tier]:return false
-		if p.kind!=WALL and p.tier==1 and occupied(c)>=5:return false
+		if p.kind!=WALL and p.tier==1 and occupied(c)>=POP.size()+1:return false
 	return true
 
 static func paused(s,c):

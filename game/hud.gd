@@ -677,6 +677,8 @@ func city():
 	var forecast=ec.forecast(s,c)
 	var d=s.corps.db.cities[c.id]
 	var lines=["太守 %s  +%.1f%%"%[c.gov,l.bonus*100.] if c.gov else "无太守 · 自然发展","人口 %d（%+d）"%[c.pop,forecast.net],"自然 +%d   征兵 −%d"%[forecast.growth,forecast.men],"净金 %+d   净粮 %+d"%[l.gold,l.food],"城防 %d/%d  驻军 %d"%[c.wall,l.z.wall,c.guard],"农牧 %d   商业 %d   满仓 %d轮"%[d.agri,d.commerce,s.war.store_turns(c)] if d.has("agri") and ec.modern else "特产等级（最高五星）","战马 %d   铁矿 %d   木材 %d"%[d.horses,d.iron,d.wood],forecast.reason if forecast.reason else "下轮补兵 +%d"%forecast.men]
+	if own and not forecast.reason and ec.city_focus(s,c)=="发展":
+		lines[7]=ec.development_hint(c,l)
 	if own and l.book:
 		var paused=l.stage or (l.book.key=="民书" and forecast.growth==0)
 		var effect=s.armory.CIVIC[l.book.key]+(" 暂停" if paused else " +%d%%"%s.armory.CIVIC_RATE[l.book.q])
@@ -698,7 +700,7 @@ func city():
 	explain(Rect2(178,264+4*gap,202,2*gap),"农牧增粮，商业增税，五项影响人口。战马对应轻骑，铁矿对应盾兵，重骑取两者较低值，木材对应投石兵")
 	explain(Rect2(178,264,202,2*gap),"下轮人口净变化 %+d。自然增长 +%d，每补入 1 兵消耗 1 人，预计征兵消耗 %d 人。训练和调兵不扣人口。"%[forecast.net,forecast.growth,forecast.men])
 	var front=ec.line(s,post)
-	var status="Lv.%d %s  首阵 %d  预备 %d"%[c.level-int(c.type=="city" and c.level>=4 and ec.modern),s.war.LABEL[s.war.tier(c)],front.men,c.guard-front.men]
+	var status="Lv.%d %s  首阵 %d  预备 %d"%[c.level,s.war.LABEL[s.war.tier(c)],front.men,c.guard-front.men]
 	if post.has("roster"):status="守城 %d 将 · 驻军 %d · 队伍 %d"%[guards.size(),c.guard,post.guard-c.guard]
 	if s.war.current(s,c):status=s.war.countdown(s.war.current(s,c))+" · "+s.war.supply(s,s.war.current(s,c),c)
 	elif ec.siege(s,c):status+="   ·   遭围城"
@@ -726,6 +728,11 @@ func city():
 		text(191,460,"人口上限",15,mist)
 		text(299,460,z.pop,15)
 		gauge(191,482,176,3,c.pop,z.pop,Color("6fb8af"))
+		if ec.modern and c.type=="city" and c.level<s.Works.POP.size():
+			var goal=s.Works.POP[c.level]
+			var tip="%s需要 %d 人，尚差 %d 人。"%[s.war.LABEL[c.level],goal,goal-c.pop]
+			tip+="本城人口上限不足。" if goal>z.pop else "按当前太守、民居和典籍估算，发展模式暂停征兵。"
+			explain(Rect2(181,456,199,32),tip)
 		text(191,490,"驻军容量",15,mist)
 		text(299,490,z.guard,15)
 		gauge(191,514,176,3,c.guard,z.guard,amber)
