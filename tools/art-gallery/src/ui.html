@@ -70,7 +70,7 @@
      <div v-if="items[pane.selected].id==='SCENE-002'" class="tabs wall-eras">
       <button v-for="(w,i) in ['清代城景','明清九门','纯山水']" :disabled="!pane.ready" :class="{on:pane.cam.period===i}" :aria-pressed="pane.cam.period===i" @click="if(pane.mode>=6)change(pane,0);invoke(pane,'period',i)">{{w}}</button>
       <select aria-label="访古地点" class="visit" :disabled="!pane.ready" :value="pane.mode>=6?pane.mode:''" @change="change(pane,Number($event.target.value))">
-       <option value="">访古 · 选地点</option><option v-for="(s,i) in ['太平街','巡抚署','岳麓书院','麓山寺','开福寺','天心阁','湘江码头','茶楼街口','街巷路口','钉铁铺','临街饭庄','卸粮埠','湘江帆影','百眼药堂','城东菜园','溁湾市','新河泊湾','马王堆','黎圫水乡']" :value="i+6">{{s}}</option>
+       <option value="">访古 · 选地点</option><option v-for="(s,i) in ['太平街','巡抚署','岳麓书院','麓山寺','开福寺','天心阁','湘江码头','茶楼街口','街巷路口','钉铁铺','临街饭庄','卸粮埠','湘江帆影','百眼药堂','城东菜园','溁湾市','新河泊湾','马王堆','黎圫水乡','书生一日']" :value="i+6">{{s}}</option>
       </select>
      </div>
     <div v-if="!pane.ready" class="loading">{{pane.err||'正在加载模型…'}} <button v-if="pane.err" @click="loadPanel(pane)">重试</button></div>

@@ -13,7 +13,7 @@ small{font-size:12px;letter-spacing:2px;display:block;margin-top:6px}
 nav{display:flex;padding:5px;border-radius:12px;background:#113632df;border:1px solid #fff3;box-shadow:0 3px 14px #04231f33;pointer-events:auto}
 button{color:inherit;background:none;border:0;border-radius:8px;cursor:pointer;font:inherit;padding:9px 16px;white-space:nowrap}button:hover{background:#ffffff1a}button[aria-pressed=true]{background:#faf6e5;color:#16473c;font-weight:bold}
 #status{position:fixed;top:48%;left:50%;transform:translate(-50%,-50%);background:#112e2ad9;padding:12px 20px;border-radius:8px}
-body.ready #status,body:not(.ready) nav,body.hidden header,body.hidden footer{display:none}
+body.ready #status,body:not(.ready) nav,body.hidden header,body.hidden .school-panel,body.hidden footer{display:none}
 footer span{font-size:12px;text-shadow:0 1px 3px #000}
 @media(max-width:1050px){footer span{display:none}}
 @media(max-height:520px),(max-width:680px){header,footer{padding:10px 12px}button{padding:7px 10px;font-size:13px}b{font-size:23px}small{font-size:10px}}
@@ -23,7 +23,7 @@ footer span{font-size:12px;text-shadow:0 1px 3px #000}
 <div id="land"></div>
 <header><div><b>长沙府 · 明清街市</b><small>青绿沙盘 2.0 · SCENE-002</small></div>
 <nav id="period"><button>清代城景</button><button>明清九门</button><button>纯山水</button></nav>
-<select id="visit" aria-label="访古地点" style="pointer-events:auto;font:inherit;color:#fff7d9;background:#123a30;padding:8px;border-radius:8px"><option value="0">访古 · 选地点</option><option value="6">太平街</option><option value="7">巡抚署</option><option value="8">岳麓书院</option><option value="9">麓山寺</option><option value="10">开福寺</option><option value="11">天心阁</option><option value="12">湘江码头</option><option value="13">茶楼街口</option><option value="14">街巷路口</option><option value="15">钉铁铺</option><option value="16">临街饭庄</option><option value="17">卸粮埠</option><option value="18">湘江帆影</option><option value="19">百眼药堂</option><option value="20">城东菜园</option><option value="21">溁湾市</option><option value="22">新河泊湾</option><option value="23">马王堆</option><option value="24">黎圫水乡</option></select>
+<select id="visit" aria-label="访古地点" style="pointer-events:auto;font:inherit;color:#fff7d9;background:#123a30;padding:8px;border-radius:8px"><option value="0">访古 · 选地点</option><option value="6">太平街</option><option value="7">巡抚署</option><option value="8">岳麓书院</option><option value="9">麓山寺</option><option value="10">开福寺</option><option value="11">天心阁</option><option value="12">湘江码头</option><option value="13">茶楼街口</option><option value="14">街巷路口</option><option value="15">钉铁铺</option><option value="16">临街饭庄</option><option value="17">卸粮埠</option><option value="18">湘江帆影</option><option value="19">百眼药堂</option><option value="20">城东菜园</option><option value="21">溁湾市</option><option value="22">新河泊湾</option><option value="23">马王堆</option><option value="24">黎圫水乡</option><option value="25">书生一日</option></select>
 <nav id="sky" aria-label="天气"><button>晴天</button><button>阴天</button><button>雨天</button></nav>
 </header>
 <footer>

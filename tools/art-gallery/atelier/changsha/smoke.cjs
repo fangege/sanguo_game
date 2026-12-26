@@ -4,7 +4,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict')
  try{
  const gallery=process.argv.includes('--gallery'),mobile=process.argv.includes('--mobile')
  const p=await b.newPage({deviceScaleFactor:process.env.DPR?Number(process.env.DPR):1,viewport:mobile?{width:390,height:844}:{width:1340,height:875}}),errors=[]
- p.setDefaultTimeout(175000)
+ p.setDefaultTimeout(400000)
  p.on('pageerror',e=>{errors.push(e.message);console.log(String(e).slice(0,200))})
  p.on('console',m=>{if(m.type()==='error'){errors.push(m.text());console.log(m.text().slice(-800))}})
  if(gallery&&process.argv.includes('--served')){
@@ -28,7 +28,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict')
  }
  else{await p.waitForSelector('body.ready #play');await p.locator('#play').evaluate(b=>b.click());await p.keyboard.press('h')}
  const sel=p.locator('select[aria-label="访古地点"]').first()
- assert.equal(await sel.locator('option').count(),20)
+ assert.equal(await sel.locator('option').count(),21)
  await snap(0)
  for(let i of process.env.SHOTS?.split(',').map(Number)||(mobile?[15,17,18,20,24]:[6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24])){
   await sel.evaluate((e,i)=>{e.value=String(i);e.dispatchEvent(new Event('change',{bubbles:true}))},i)

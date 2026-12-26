@@ -1,4 +1,5 @@
 import {pavingFunctions} from './paving.js'
+import {schoolStage,schoolUI} from './school-ui.js'
 import {visits,cityAssets,world} from './changsha.js'
 import {buildWalls} from './linxiang.js'
 import * as T from 'three'
@@ -219,7 +220,7 @@ export function valleyViewer(el,cam,id){
  scene.add(sky,light,hemi,rain)
  if(cs)scene.background=new T.Color(0xe4e9d8)
  scene.fog=new T.Fog(0x9bd5ed,23,101)
- let walls,dead=false,model,palette,tufts,frame=0,last=0,stage=0,weatherIndex=0,playing=true,base=1
+ let journey,walls,dead=false,model,palette,tufts,frame=0,last=0,stage=0,weatherIndex=0,playing=true,base=1
  const poses=cs?[[0,0,0,0,0,0],[0,0,0,0,0,0],[1,28,30,-1,1,-1],[5,11,15,-9,2,5],[2,14,1,6,1,-17],[0,133,4,0,.4,0]]:[[0,12.4,34,0,6.51,-1],[5.65,4.38,12.5,1.7,3.54,-1],[1,37,29,0,1.6,-1.5],[1,55,44,0,2.8,-3]]
  function fog(){
   const d=camera.position.distanceTo(ctl.target)
@@ -236,6 +237,7 @@ export function valleyViewer(el,cam,id){
    if(overview){scene.fog.near=270;scene.fog.far=350}
   }
   renderer.render(scene,camera)
+  journey?.annotate()
   walls?.annotate(el,camera,cam.period,stage)
   cam.angle=Math.round(ctl.getAzimuthalAngle()*180/Math.PI)
   cam.zoom=Math.round(100*base/camera.position.distanceTo(ctl.target))
@@ -246,6 +248,7 @@ export function valleyViewer(el,cam,id){
   if(playing&&t-last<31){redraw();return}
   const dt=Math.min(.09,(t-last)*.001);last=t
   if(playing){
+   journey?.advance(dt)
    uniforms.time.value+=dt
    if(rain.visible){
     const p=rain.geometry.attributes.position
@@ -258,7 +261,7 @@ export function valleyViewer(el,cam,id){
   }
   if(ctl.autoRotate)ctl.update(dt)
   draw()
-  if(playing||ctl.autoRotate)redraw()
+  if((playing&&!journey?.held())||ctl.autoRotate)redraw()
  }
  function redraw(){if(!frame&&!dead)frame=requestAnimationFrame(tick)}
  ctl.addEventListener('change',redraw)
@@ -278,10 +281,18 @@ export function valleyViewer(el,cam,id){
   renderer.setSize(w,h)
   camera.aspect=w/h
   camera.fov=T.MathUtils.clamp(40/Math.pow(camera.aspect/1.53,.59),34,74)
-  camera.updateProjectionMatrix();if(cs&&stage===5)look();redraw()
+  camera.updateProjectionMatrix();if(cs&&stage===5)look();journey?.refit();redraw()
  }
  const observer=new ResizeObserver(size);observer.observe(el)
+ function routeShadow(focus,span){
+  light.target.position.copy(focus);light.target.updateMatrixWorld()
+  light.position.set(light.position.x>0?43:-43,52,27).add(focus)
+  Object.assign(light.shadow.camera,{left:-span,right:span,top:span,bottom:-span})
+  light.shadow.camera.updateProjectionMatrix();light.shadow.normalBias=.002
+  light.shadow.bias=-.000014;renderer.shadowMap.needsUpdate=true
+ }
  function look(i=0){
+  if(cs&&stage===schoolStage&&journey){journey.active(true,journey.snapshot());base=ctl.getDistance();redraw();return}
   if(cs&&stage===5)poses[5][1]=Math.min(274,1.055*Math.max(46,48/camera.aspect)/Math.tan(camera.fov*Math.PI/360))
   if(cs&&stage<2){
    const target=[.38,.34,2.77]
@@ -312,7 +323,15 @@ export function valleyViewer(el,cam,id){
   if(i)camera.position.copy(ctl.target).add(new T.Vector3(...[[0,cs?.53:0,1],[0,.44,1],[1,.64,0],[.01,1,.02],[0,.54,-1]][i]).normalize().multiplyScalar(base))
   ctl.update();redraw()
  }
- function mode(i){if(cs&&i>=6)period(0);stage=poses[i]||(cs&&walls&&visits[i-6])?i:0;look()}
+ function mode(i){
+  if(cs&&i>=6)period(0)
+  journey?.active(false)
+  if(journey&&i===schoolStage){
+   stage=i;ctl.autoRotate=false;cam.spin=false
+   journey.active(true,{hold:!playing});base=ctl.getDistance();redraw();return
+  }
+  stage=poses[i]||(cs&&walls&&visits[i-6])?i:0;look()
+ }
  function period(i){
   if(!cs)return
   cam.period=i;uniforms.streets.value=i===0?1:0
@@ -331,10 +350,10 @@ export function valleyViewer(el,cam,id){
   if(cs){period(0);contour(false)}
   cam.wire=false;cam.spin=false;cam.paused=false;playing=true;ctl.autoRotate=false;weather(0);mode(0)
  }
- function snapshot(){return {valley:true,period:cam.period,isolines:!!cam.isolines,focus:cs?ctl.target.toArray():null,direction:camera.position.clone().sub(ctl.target).normalize().toArray(),zoom:base/ctl.getDistance(),stage,weather:weatherIndex,paused:!playing,wire:cam.wire,spin:ctl.autoRotate,light:light.position.x}}
+ function snapshot(){return {valley:true,journey:journey?.snapshot(),period:cam.period,isolines:!!cam.isolines,focus:cs?ctl.target.toArray():null,direction:camera.position.clone().sub(ctl.target).normalize().toArray(),zoom:base/ctl.getDistance(),stage,weather:weatherIndex,paused:!playing,wire:cam.wire,spin:ctl.autoRotate,light:light.position.x}}
  function restore(state,viewOnly=false){
   if(!state||(!state.valley&&!viewOnly))return
-  if(!viewOnly){if(cs)period(state.period??0);mode(state.stage);if(cs)contour(!!state.isolines);weather(state.weather);playing=!state.paused;cam.paused=!playing;cam.spin=ctl.autoRotate=state.spin;light.position.x=state.light;renderer.shadowMap.needsUpdate=true;wire(state.wire)}
+  if(!viewOnly){if(cs)period(state.period??0);mode(state.stage);if(state.stage===schoolStage)journey?.active(true,state.journey);if(cs)contour(!!state.isolines);weather(state.weather);playing=!state.paused;cam.paused=!playing;cam.spin=ctl.autoRotate=state.spin;light.position.x=state.light;renderer.shadowMap.needsUpdate=true;wire(state.wire)}
   if(cs&&state.focus)ctl.target.fromArray(state.focus)
   camera.position.copy(ctl.target).add(new T.Vector3(...state.direction).multiplyScalar(base/state.zoom));ctl.update();redraw()
  }
@@ -359,6 +378,7 @@ export function valleyViewer(el,cam,id){
   })
   if(cs){
    walls=buildWalls(model,tufts,parts.map(p=>p.scene))
+   journey=schoolUI(el,walls.district,ctl,camera,redraw,routeShadow,()=>{playing=true;cam.paused=false})
    uniforms.town.value=walls.district.surface
    uniforms.streetMap.value=walls.district.paving.map
    model.add(walls.group)
@@ -373,12 +393,12 @@ export function valleyViewer(el,cam,id){
   return true
  }
  function destroy(){
-  dead=true;walls?.dispose();observer.disconnect();cancelAnimationFrame(frame);ctl.dispose()
+  dead=true;journey?.destroy();walls?.dispose();observer.disconnect();cancelAnimationFrame(frame);ctl.dispose()
   scene.traverse(o=>{o.geometry?.dispose();o.material?.dispose()})
   light.shadow.map?.dispose();uniforms.grain.value.dispose();renderer.dispose();renderer.forceContextLoss();canvas.remove()
  }
  return {isValley:true,period,contour,init:size,show,look,zoom,mode,reset,weather,snapshot,restore,destroy,
   clips:()=>[],paletteRows:()=>palette?.rows||[],applyPalette(colors){const out=palette?.apply(colors)||{};tufts?.sync();return out},
-  pause(){playing=!playing;cam.paused=!playing;redraw()},spin(){ctl.autoRotate=!ctl.autoRotate;redraw();return ctl.autoRotate},
+  pause(){playing=!playing;cam.paused=!playing;journey?.pause(!playing);redraw()},spin(){ctl.autoRotate=!ctl.autoRotate;redraw();return ctl.autoRotate},
   light(){light.position.x*=-1;renderer.shadowMap.needsUpdate=true;redraw()},edges(){wire(!cam.wire)}}
 }

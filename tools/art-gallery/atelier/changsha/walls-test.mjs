@@ -1,3 +1,4 @@
+import {inspectRoute} from './route-test.mjs'
 import {readFileSync as read} from 'node:fs'
 import assert from 'node:assert/strict'
 import * as T from 'three'
@@ -100,6 +101,7 @@ a.map.dispose();b.map.dispose()
 for(const obj of city.children)if(obj.isInstancedMesh)assert(obj.instanceMatrix.array.every(Number.isFinite))
 for(const [name,x,z] of visits){if(!['湘江帆影','卸粮埠'].includes(name))assert(view.base(x,z)>0);console.log(name,Math.round(view.base(x,z)/.019+27))}
 console.log(stats)
+inspectRoute(view)
 view.select(2)
 assert(!view.group.children.some(g=>g.visible))
 assert.equal(fringe.index,old[0]);assert.equal(canopy.index,old[1])
