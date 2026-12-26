@@ -27,6 +27,8 @@ import {geography,gates,dist,wall} from '../../src/walk.js'
 import {daily,goods,grain,ticket,gateState,sites,east,west} from '../../src/life.js'
 import {calendar} from '../../src/day.js'
 const geo=geography(view.district),d=calendar(geo),all=d.people
+import {checkExhibits} from "./exhibits.mjs"
+checkExhibits(all)
 import {inspectDoors} from './threshold-test.mjs'
 inspectDoors(d,geo)
 import {inspectSettlements} from './settlements-test.mjs'

@@ -2,6 +2,7 @@ import {unpackModel} from './assemble.mjs'
 import {finish,scenery} from './finish.js'
 import * as T from 'three'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
+import {exhibit} from './exhibit.js'
 import {makePalette} from './palette.js'
 import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js'
 export function viewer(el,cam){
@@ -38,8 +39,9 @@ export function viewer(el,cam){
  for(let j=-5;j<=5;j++)for(let i=-5;i<=5;i++){
   const o=new T.LineLoop(ring,line);o.position.set(5.7*Math.sqrt(3)*(i+.5*(j%2)),.02,j*8.55);hex.add(o)
  }
- let mixer,action,animations=[]
+ let mixer,action,animations=[],live
  function sample(index,progress){
+  if(live){live.sample(index,progress);draw();return}
   if(!mixer||!animations[index])return
   const clip=animations[index]
   if(action?.getClip()!==clip){
@@ -56,6 +58,7 @@ export function viewer(el,cam){
  function release(){
   if(mixer){mixer.stopAllAction();mixer.uncacheRoot(model)}
   mixer=action=null;animations=[]
+  if(live){live.dispose();live=null;return}
   const skins=new Set()
   model?.traverse(o=>{if(o.skeleton)skins.add(o.skeleton)})
   skins.forEach(o=>o.dispose())
@@ -97,43 +100,49 @@ export function viewer(el,cam){
  function mode(i){stage=i;env.visible=i!==0;floor.visible=!env.visible;hex.visible=i===3;look()}
  function spin(){ctl.autoRotate=!ctl.autoRotate;redraw();return ctl.autoRotate}
  function edges(){cam.wire=!cam.wire;model?.traverse(o=>{if(o.isMesh)[].concat(o.material||[]).forEach(m=>m.wireframe=cam.wire)});redraw()}
- async function show(it){
+ async function show(it,lod=0,member=0){
   const request=++generation
   let buf
-  if(window.pack){
+  const exhibitModel=it.cast?exhibit(it.cast,lod,member,redraw,n=>cam.tris=n.toLocaleString('en-US')):null
+  if(!exhibitModel&&window.pack){
    buf=await unpackModel(window.pack,it)
-  }else{
+  }else if(!exhibitModel){
    const r=await fetch('/models/'+it.id+'.glb')
    if(!r.ok)throw Error('无法读取模型，请刷新登录')
    buf=await r.arrayBuffer()
   }
   if(disposed||request!==generation)return false
-  const gltf=await loader.parseAsync(buf,''),obj=gltf.scene;obj.updateMatrixWorld(true);const b=new T.Box3().setFromObject(obj)
+  const gltf=exhibitModel||await loader.parseAsync(buf,''),obj=gltf.scene;obj.updateMatrixWorld(true);const b=new T.Box3().setFromObject(obj)
   function dispose(o){const gs=new Set(),ms=new Set(),ts=new Set();o.traverse(n=>{if(n.geometry)gs.add(n.geometry);for(const m of [].concat(n.material||[])){ms.add(m);for(const v of Object.values(m))if(v?.isTexture)ts.add(v)}});gs.forEach(g=>g.dispose());ms.forEach(m=>m.dispose());ts.forEach(t=>t.dispose())}
-  await scenery(obj,it.model||it.id,b)
+  if(!exhibitModel)await scenery(obj,it.model||it.id,b)
   if(disposed||request!==generation){dispose(obj);return false}
-  finish(obj,it.model||it.id,b)
+  if(!exhibitModel)finish(obj,it.model||it.id,b)
   const center=b.getCenter(new T.Vector3()),d=b.getSize(new T.Vector3())
   obj.position.set(-center.x,-b.min.y,-center.z)
-  targetY=d.y/2;fit=12/Math.max(d.x,d.y,d.z,1)
+  targetY=d.y/2;fit=it.cast?.species?10.7/Math.max(d.y,Math.hypot(d.x,d.z)):12/Math.max(d.x,d.y,d.z,1)
   ctl.minZoom=.42*fit;ctl.maxZoom=4*fit
   let count=0
   obj.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;[].concat(o.material||[]).forEach(m=>m.wireframe=!!cam.wire);count+=(o.geometry.index?.count||o.geometry.attributes.position.count)/3}})
+  const oldLive=live
   release()
-  if(model){scene.remove(model);dispose(model)}
+  if(model){scene.remove(model);if(!oldLive)dispose(model)}
+  live=exhibitModel
   animations=gltf.animations
   if(animations.length){
-   mixer=new T.AnimationMixer(obj)
+   if(!live)mixer=new T.AnimationMixer(obj)
    obj.traverse(o=>{if(o.isSkinnedMesh)o.frustumCulled=false})
    fit*=.91
   }
   head=it.portrait?obj.getObjectByName('J_gaze'):null
-  previewDirection=it.previewDirection;model=obj;palette=makePalette(model,redraw,it.paletteLabels);scene.add(model);look()
+  previewDirection=it.previewDirection;model=obj;palette=live?.palette||makePalette(model,redraw,it.paletteLabels);scene.add(model);look()
   const thumb=document.createElement('canvas'),len=Math.min(canvas.width,canvas.height)
   thumb.width=336;thumb.height=288
   thumb.getContext('2d').drawImage(canvas,(canvas.width-len)/2,(canvas.height-len*.86)/2,len,len*.86,0,0,336,288)
   it.img=thumb.toDataURL('image/webp',.85)
-  it.tris=count.toLocaleString('en-US');it.mb=(buf.byteLength/1048576).toFixed(2)
+  cam.tris=count.toLocaleString('en-US')
+  cam.dim=[d.x,d.z,d.y].map(v=>v.toFixed(2)).join(' × ')
+  if(live)return true
+  it.tris=cam.tris;it.mb=(buf.byteLength/1048576).toFixed(2)
   it.dim=[d.x,d.z,d.y].map(v=>v.toFixed(1)).join(' × ')
   return true
  }
@@ -150,6 +159,7 @@ export function viewer(el,cam){
  function reset(){ctl.autoRotate=false;cam.spin=false;cam.wire=false;sun.position.x=-7;mode(0)}
  function destroy(){
   if(disposed)return
+  if(live)scene.remove(model)
   release();disposed=true;generation++;observer.disconnect();ctl.dispose()
   if(frame)cancelAnimationFrame(frame)
   const geometries=new Set(),materials=new Set(),textures=new Set()

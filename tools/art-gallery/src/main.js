@@ -25,7 +25,7 @@ async function readResponse(r){
 createApp({render,setup(){
  const initial=Math.max(0,findId(items,location.hash.slice(1)))
  let sequence=1
- function makePane(id,tab=-1){return {id,motion:null,tabs:tab<0?[]:[tab],selected:tab,ready:false,err:'',mode:0,cam:{angle:0,zoom:100,spin:false,wire:false},request:0,colors:{},paletteRows:[],paletteOpen:false,paletteTarget:'',schemeName:'',schemeChoice:''}}
+ function makePane(id,tab=-1){return {id,lod:0,member:0,motion:null,tabs:tab<0?[]:[tab],selected:tab,ready:false,err:'',mode:0,cam:{angle:0,zoom:100,spin:false,wire:false},request:0,colors:{},paletteRows:[],paletteOpen:false,paletteTarget:'',schemeName:'',schemeChoice:''}}
  const workspaceKey='sanguo.gallery.workspace.v1'
  const panes=reactive([makePane('panel-1',initial)]),activeId=ref('panel-1')
  try{
@@ -59,7 +59,7 @@ createApp({render,setup(){
  const motion=useMotion(panes,views)
  const drag=ref(null)
  function cache(p){if(!savedViews.has(p.id))savedViews.set(p.id,new Map());return savedViews.get(p.id)}
- function stash(p){const v=views.get(p.id);if(p.ready&&v&&p.selected>=0)cache(p).set(p.selected,{view:v.snapshot(),mode:p.mode,motion:p.motion?{...p.motion}:null})}
+ function stash(p){const v=views.get(p.id);if(p.ready&&v&&p.selected>=0)cache(p).set(p.selected,{view:v.snapshot(),member:p.member,lod:p.lod,mode:p.mode,motion:p.motion?{...p.motion}:null})}
  function disposePane(p){motion.detach(p);motion.linked.value=false;p.request++;views.get(p.id)?.destroy();views.delete(p.id);savedViews.delete(p.id);p.ready=false}
  const allTabs=computed(()=>panes.flatMap(p=>p.tabs))
  const allRows=ref([]),showRefs=ref(false),showArchived=ref(false)
@@ -110,9 +110,19 @@ createApp({render,setup(){
    if(v&&(valley||v.isValley)){v.destroy();views.delete(p.id);v=null}
    if(!v){const el=document.getElementById('view-'+p.id);if(!el)return;v=(valley?valleyViewer:viewer)(el,p.cam,items[index].id);views.set(p.id,v);v.init()}
    v.reset();p.mode=0
-   const shown=await v.show(items[index])
-   if(shown&&request===p.request){const state=cache(p).get(index);if(state){v.restore(state.view);p.mode=state.mode}p.paletteRows=v.paletteRows();p.paletteTarget=p.paletteRows.find(x=>x.id==='roof')?.id||p.paletteRows[0]?.id||'';p.schemeChoice='';p.schemeName='';v.applyPalette(p.colors[items[index].id]||{});p.ready=true;motion.attach(p,v,state?.motion)}
+   const state=cache(p).get(index)
+   p.lod=state?.lod??0;p.member=state?.member??0
+   const shown=await v.show(items[index],p.lod,p.member)
+   if(shown&&request===p.request){if(state?.view){v.restore(state.view);p.mode=state.mode}p.paletteRows=v.paletteRows();p.paletteTarget=p.paletteRows.find(x=>x.id==='roof')?.id||p.paletteRows[0]?.id||'';p.schemeChoice='';p.schemeName='';v.applyPalette(p.colors[items[index].id]||{});p.ready=true;motion.attach(p,v,state?.motion)}
   }catch(e){if(request===p.request)p.err='模型加载失败 · '+e.message}
+ }
+ function changeExhibit(p,key,value){
+  if(!p.ready)return
+  stash(p)
+  const state=cache(p).get(p.selected)
+  state[key]=Number(value)
+  if(key==='member')state.motion=null
+  loadPanel(p)
  }
  function badge(it){return status.value==='ok'?labels[it.state]:status.value==='error'?'未同步':'读取中'}
  function selectTab(p,i,push=true){
@@ -124,7 +134,14 @@ createApp({render,setup(){
   updateFocus(p,push)
   if(previous!==cur.value?.id){msg.value='';log.value=false;showRefs.value=false;showArchived.value=false}
  }
- function pick(i,push=true){selectTab(activePane.value,i,push)}
+ function pick(i,push=true,member=-1){
+  const p=activePane.value
+  if(member>=0&&p.selected!==i){
+   const state=cache(p).get(i)||{}
+   cache(p).set(i,{...state,member,motion:null})
+  }else if(member>=0&&member!==p.member)changeExhibit(p,'member',member)
+  selectTab(p,i,push)
+ }
  function closeTab(p,i){
   if(busy.value)return
   let at=p.tabs.indexOf(i);if(at<0)return
@@ -257,7 +274,7 @@ createApp({render,setup(){
    setTimeout(()=>URL.revokeObjectURL(url),30000)
   }catch{msg.value='模型导出失败，请重新打开离线包'}
  }
- return {exportModel,linked:motion.linked,control:motion.control,...library,archived,showArchived,showRefs,refName,items,cur,ix,labels,status,refresh,warning,badge,ready,busy,msg,log,offline,pick,save,download,time,
+ return {changeExhibit,exportModel,linked:motion.linked,control:motion.control,...library,archived,showArchived,showRefs,refName,items,cur,ix,labels,status,refresh,warning,badge,ready,busy,msg,log,offline,pick,save,download,time,
  panes,activeId,activePane,allTabs,drag,updateFocus,selectTab,closeTab,closeAllTabs,splitActive,mergePanes,syncCamera,beginDrag,dropTab,loadPanel,change,invoke,presets,paletteColors,setColor,resetColors,preset,compareColors,schemeNames,saveScheme,loadScheme,deleteScheme,schemeNotice,
  full:()=>document.fullscreenElement?document.exitFullscreen():document.querySelector('main').requestFullscreen?.()}
 

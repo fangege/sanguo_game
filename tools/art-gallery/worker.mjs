@@ -10,7 +10,7 @@ const files=new Map([
 ])
 const reviewKeys=new Set()
 for(const [id,m] of models){
- files.set('/models/'+id+'.glb',['model/gltf-binary',m.data,models.get(m.base)?.data])
+ if(m.data)files.set('/models/'+id+'.glb',['model/gltf-binary',m.data,models.get(m.base)?.data])
  if(m.key)reviewKeys.add(m.key)
 }
 const headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data: blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}

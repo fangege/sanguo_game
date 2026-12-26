@@ -53,7 +53,8 @@ export function costume({job,i,kind},lod,carrying=true){
  }
  return {pieces,colors,prop,hat,dress,small,girl,elder,player}
 }
-function geometry(rig,pieces,colors,profile){
+function geometry(rig,pieces,colors,profile,exhibit){
+ const channels=exhibit?[]:null
  const names=Object.keys(atlas.rigs[rig])
  const rgb=dyes.map(k=>new T.Color('#'+(colors[k]||atlas.colors[k])).toArray())
  const pos=[],col=[],joint=[],weight=[],ix=[]
@@ -69,6 +70,7 @@ function geometry(rig,pieces,colors,profile){
     if(profile<0&&dyes[data[i+3]]==='发眉'&&y<1.589&&z>.13)y=1.57+(y-1.57)*.74
    }
    pos.push(x,y,z)
+   channels?.push(data[i+3])
    col.push(...rgb[data[i+3]])
    joint.push(remap[data[i+4]],remap[data[i+5]],0,0)
    weight.push(data[i+6]/255,1-data[i+6]/255,0,0)
@@ -80,15 +82,16 @@ function geometry(rig,pieces,colors,profile){
  g.setAttribute('color',new T.Float32BufferAttribute(col,3))
  g.setAttribute('skinIndex',new T.Uint16BufferAttribute(joint,4))
  g.setAttribute('skinWeight',new T.Float32BufferAttribute(weight,4))
+ if(channels)g.userData.channels=new Uint8Array(channels)
  g.setIndex(ix);g.computeVertexNormals();g.computeBoundingSphere()
  return g
 }
-export function wardrobe(){
+export function wardrobe(exhibit=false){
  const material=new T.MeshLambertMaterial({vertexColors:true})
  const cache=new Map(),skins=new Set()
  function skin(rig,pieces,colors={},profile=0){
   const key=pieces.join('/')+JSON.stringify(colors)+profile
-  if(!cache.has(key))cache.set(key,geometry(rig,pieces,colors,profile))
+  if(!cache.has(key))cache.set(key,geometry(rig,pieces,colors,profile,exhibit))
   const mesh=new T.SkinnedMesh(cache.get(key),material),bones={}
   for(const [name,[x,y,z,parent]] of Object.entries(atlas.rigs[rig])){
    const b=bones[name]=new T.Bone()

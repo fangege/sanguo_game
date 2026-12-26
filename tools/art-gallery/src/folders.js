@@ -1,9 +1,9 @@
-import {ref,computed,onMounted,onUnmounted,watch} from 'vue'
+import {nextTick,ref,computed,onMounted,onUnmounted,watch} from 'vue'
 const clean=s=>s.normalize('NFKC').trim().toUpperCase().replace(/[\s_‐‑–—-]/g,'')
 const endpoint='/_gallery/folders',storage='sanguo.gallery.folders.v1'
 export const findId=(items,hash)=>items.findIndex(m=>clean(m.id)===clean(hash)||m.references?.some(r=>clean(r.id)===clean(hash)||clean(r.source)===clean(hash)))
 export function useCatalog({items,cur,offline,ready,busy,pick}){
- const themeNames={classic:'青绿沙盘',hero:'英雄纪元',scroll:'千里江山'}
+ const themeNames={classic:'青绿沙盘',hero:'英雄纪元',scroll:'千里江山',changsha:'长沙府'}
  const search=ref(''),editing=ref(false),path=ref(''),folderError=ref(''),notice=ref(''),loaded=ref(false)
  let timer
  const folders=computed(()=>{
@@ -22,6 +22,7 @@ export function useCatalog({items,cur,offline,ready,busy,pick}){
  const categoryOrder=['城市','人物','兵种','关隘','港口','环境','资源设施','船只','六角战场','城市建筑']
  function category(m){
   const [top,sub]=m.folder.split('/')
+  if(top==='长沙府'&&sub)return sub
   if(top==='地图环境')return ['资源设施','船只'].includes(sub)?sub:'环境'
   return ({地图城市:'城市',武将模型:'人物',地图关隘:'关隘',地图港口:'港口',六角战场:'六角战场',城市建筑:'城市建筑'})[top]||m.folder
  }
@@ -66,15 +67,23 @@ export function useCatalog({items,cur,offline,ready,busy,pick}){
   activePath.value=branch.key
   expanded.value.add(group.key);expanded.value.add(branch.key)
   searchClosed.value.delete(group.key);searchClosed.value.delete(branch.key)
+  if(it.cast)nextTick(()=>document.querySelector('.tree-model.current')?.scrollIntoView({block:'nearest'}))
+ }
+ function matchMember(it){
+  const q=clean(search.value)
+  return q&&it.cast?.members?it.cast.members.findIndex(o=>clean(o.id)===q||clean(o.name).includes(q)||clean(o.job)===q):-1
  }
  function selectModel(it,branch){
-  activePath.value=branch.key;pick(it.index)
+  activePath.value=branch.key;pick(it.index,true,matchMember(it))
  }
  function locate(){
   search.value='';searchClosed.value=new Set();reveal()
   requestAnimationFrame(()=>document.querySelector('.tree-model.current')?.scrollIntoView({block:'nearest'}))
  }
- function syncPick(){if(shown.value.length&&!shown.value.includes(cur.value))pick(shown.value[0].index,false)}
+ function syncPick(){
+  const it=shown.value.includes(cur.value)?cur.value:shown.value[0]
+  if(it&&(it!==cur.value||matchMember(it)>=0))pick(it.index,false,matchMember(it))
+ }
  function filter(){searchClosed.value=new Set()}
  function reset(){search.value='';searchClosed.value=new Set();reveal()}
  watch(()=>[cur.value?.id,cur.value?.folder],()=>reveal(),{immediate:true})

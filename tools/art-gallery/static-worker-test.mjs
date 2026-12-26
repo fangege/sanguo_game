@@ -4,7 +4,7 @@ import {readFileSync as read} from 'node:fs'
 import {strict as assert} from 'node:assert'
 import {default as worker} from './out/static-worker.mjs'
 const db=new DatabaseSync(':memory:');db.exec(read('schema.sql','utf8'))
-const DB={prepare(sql){return {bind(...args){return {first:()=>db.prepare(sql).get(...args),stmt:()=>sql.startsWith('SELECT')?{results:db.prepare(sql).all(...args)}:{meta:db.prepare(sql).run(...args)}}},all:()=>({results:db.prepare(sql).all()})}},batch(list){return list.map(item=>item.stmt())}}
+const DB={prepare(sql){return {bind(...args){return {run:()=>({meta:db.prepare(sql).run(...args)}),first:()=>db.prepare(sql).get(...args),stmt:()=>sql.startsWith('SELECT')?{results:db.prepare(sql).all(...args)}:{meta:db.prepare(sql).run(...args)}}},all:()=>({results:db.prepare(sql).all()})}},batch(list){return list.map(item=>item.stmt())}}
 let accesses=0
 const ASSETS={fetch(request){accesses++;const p=new URL(request.url).pathname;assert.match(p,/^\/_private\/[A-Z0-9a-z.-]+\.gz(?:\.[12])?$/);return new Response(read('out/'+p.split('/').pop()))}}
 const host='https://art.huashuogrp.com';let cookie=''
@@ -12,7 +12,7 @@ const get=(path,origin=host)=>worker.fetch(new Request(origin+path,{headers:cook
 const catalog=JSON.parse(read('catalog.json','utf8'))
 const focus=process.argv.includes('--changsha')
 const required=['SCENE-002','CS-123',...cityAssets]
-const verify=focus?catalog.filter(m=>required.includes(m.id)):catalog
+const verify=focus?catalog.filter(m=>required.includes(m.id)):catalog.filter(m=>!m.cast)
 if(focus)assert.equal(verify.length,required.length)
 const login=await get('/')
 assert.equal(login.status,200);const code=(await login.text()).match(/<code>([0-9a-f]+)<\/code>/)[1];cookie=login.headers.get('set-cookie').split(';')[0]
@@ -23,13 +23,18 @@ for(const id of ['CS-014','CS-018','CS-023','CS-025','CS-027','CS-028','CS-052',
 for(const part of [1,2])assert.equal((await get('/_private/SCENE-002.glb.gz.'+part)).status,401)
 assert.equal(accesses,0)
 db.prepare("INSERT INTO devices VALUES('test',?,unixepoch()+900,1)").run(code)
-assert.match(await (await get('/')).text(),/gallery.js\?v=1.47.0/)
+assert.match(await (await get('/')).text(),/gallery.js\?v=1.48.0/)
 assert.deepEqual(Buffer.from(await (await get('/gallery.js')).arrayBuffer()),read('out/gallery.js'))
 for(const m of verify){const res=await get('/models/'+m.id+'.glb');assert.equal(res.status,200);assert.deepEqual(Buffer.from(await res.arrayBuffer()),read('assets/'+(m.model||m.id)+'.glb'))}
 for(const m of verify)for(const a of m.references||[]){if(a.id===m.id)continue;const res=await get('/models/'+a.id+'.glb');assert.equal(res.status,200);assert.deepEqual(Buffer.from(await res.arrayBuffer()),read('assets/'+m.id+'.glb'))}
 db.prepare("INSERT INTO reviews(asset,state,note) VALUES(?,?,?)").run('PASS-061@v1','revise','旧虎牢关意见')
 assert.equal((await (await get('/_gallery/history-v2')).json()).reviews[0].asset,'PASS-061@v1')
 const post=(path,row)=>worker.fetch(new Request(host+path,{method:'POST',headers:{Cookie:cookie,Origin:host,'Content-Type':'application/json'},body:JSON.stringify(row)}),{DB,ASSETS})
+for(const m of catalog.filter(m=>m.cast)){
+ assert.equal((await get('/models/'+m.id+'.glb')).status,404)
+ assert.equal((await post('/_gallery/history-v2',{asset:m.id+'@v1',state:'approved',note:'local review',base:0})).status,200)
+ assert.equal((await post('/_gallery/folders',{id:m.id,folder:m.folder,base:0})).status,200)
+}
 assert.equal((await post('/_gallery/history-v2',{asset:'PASS-061@v1',state:'approved',note:'old',base:0})).status,400)
 assert.equal((await post('/_gallery/history-v2',{asset:'PASS-004@v1',state:'approved',note:'shared',base:0})).status,200)
 assert.equal((await post('/_gallery/folders',{id:'PASS-061',folder:'旧关隘',base:0})).status,400)

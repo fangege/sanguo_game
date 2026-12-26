@@ -156,3 +156,9 @@ nav .tree-model.chosen{outline:none;background:#e6eee6;color:#255a44}nav .tree-m
  .model-pane .wall-eras{top:73px}
  .model-pane .visit{font-size:11px;padding:2px;max-width:99px}
 }
+
+.exhibit-controls select{max-width:155px;min-width:0;background:transparent;color:inherit;font:inherit;border:0;padding:5px 3px;cursor:pointer}
+.exhibit-controls select+select{border-left:1px solid #d5d5c9}
+.exhibit-controls option{background:#fffef9;color:#203a35}
+.top:has(.exhibit-controls){flex-wrap:wrap;gap:4px}
+.top .exhibit-controls{pointer-events:auto}

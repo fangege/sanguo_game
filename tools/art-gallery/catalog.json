@@ -14658,5 +14658,2938 @@
       1
     ],
     "paletteLabels": {}
+  },
+  {
+    "id": "CS-124",
+    "name": "旅人 · 书院学子",
+    "folder": "长沙府/人物",
+    "version": 1,
+    "desc": "方巾、长衫、书箱。共用造型的身份有旅人、书院学子。",
+    "check": "切换动作和模型精度。展开模型配色可并列比较，修改只在本机生效。",
+    "themes": [
+      "changsha"
+    ],
+    "usage": [
+      {
+        "theme": "changsha",
+        "context": "长沙府漫游 · 人物",
+        "source": "SCENE-002",
+        "entities": [
+          {
+            "name": "旅人 · 玩家",
+            "source": "PLAYER"
+          },
+          {
+            "name": "书院学子 · 陈安松",
+            "source": "CSN-001"
+          },
+          {
+            "name": "书院学子 · 刘安柏",
+            "source": "CSN-002"
+          },
+          {
+            "name": "书院学子 · 王安竹",
+            "source": "CSN-003"
+          },
+          {
+            "name": "书院学子 · 易安青",
+            "source": "CSN-004"
+          },
+          {
+            "name": "书院学子 · 李安和",
+            "source": "CSN-005"
+          }
+        ]
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.46,
+      0.16,
+      1
+    ],
+    "cast": {
+      "members": [
+        {
+          "i": 0,
+          "job": "旅人",
+          "kind": "玩家",
+          "name": "玩家",
+          "id": "PLAYER"
+        },
+        {
+          "i": 0,
+          "job": "书院学子",
+          "kind": "行旅",
+          "name": "陈安松",
+          "id": "CSN-001"
+        },
+        {
+          "i": 1,
+          "job": "书院学子",
+          "kind": "行旅",
+          "name": "刘安柏",
+          "id": "CSN-002"
+        },
+        {
+          "i": 2,
+          "job": "书院学子",
+          "kind": "行旅",
+          "name": "王安竹",
+          "id": "CSN-003"
+        },
+        {
+          "i": 3,
+          "job": "书院学子",
+          "kind": "行旅",
+          "name": "易安青",
+          "id": "CSN-004"
+        },
+        {
+          "i": 4,
+          "job": "书院学子",
+          "kind": "行旅",
+          "name": "李安和",
+          "id": "CSN-005"
+        }
+      ]
+    }
+  },
+  {
+    "id": "CS-125",
+    "name": "麓山香客",
+    "folder": "长沙府/人物",
+    "version": 1,
+    "desc": "束发、长衫。",
+    "check": "切换动作和模型精度。展开模型配色可并列比较，修改只在本机生效。",
+    "themes": [
+      "changsha"
+    ],
+    "usage": [
+      {
+        "theme": "changsha",
+        "context": "长沙府漫游 · 人物",
+        "source": "SCENE-002",
+        "entities": [
+          {
+            "name": "麓山香客 · 曾安衡",
+            "source": "CSN-006"
+          },
+          {
+            "name": "麓山香客 · 周安雨",
+            "source": "CSN-007"
+          },
+          {
+            "name": "麓山香客 · 胡安禾",
+            "source": "CSN-008"
+          }
+        ]
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.46,
+      0.16,
+      1
+    ],
+    "cast": {
+      "members": [
+        {
+          "i": 5,
+          "job": "麓山香客",
+          "kind": "行旅",
+          "name": "曾安衡",
+          "id": "CSN-006"
+        },
+        {
+          "i": 6,
+          "job": "麓山香客",
+          "kind": "行旅",
+          "name": "周安雨",
+          "id": "CSN-007"
+        },
+        {
+          "i": 7,
+          "job": "麓山香客",
+          "kind": "行旅",
+          "name": "胡安禾",
+          "id": "CSN-008"
+        }
+      ]
+    }
+  },
+  {
+    "id": "CS-126",
+    "name": "肉贩",
+    "folder": "长沙府/人物",
+    "version": 1,
+    "desc": "包巾、围裙、切刀。",
+    "check": "切换动作和模型精度。展开模型配色可并列比较，修改只在本机生效。",
+    "themes": [
+      "changsha"
+    ],
+    "usage": [
+      {
+        "theme": "changsha",
+        "context": "长沙府漫游 · 人物",
+        "source": "SCENE-002",
+        "entities": [
+          {
+            "name": "肉贩 · 罗安春",
+            "source": "CSN-009"
+          }
+        ]
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.46,
+      0.16,
+      1
+    ],
+    "cast": {
+      "members": [
+        {
+          "i": 8,
+          "job": "肉贩",
+          "kind": "百业",
+          "name": "罗安春",
+          "id": "CSN-009"
+        }
+      ]
+    }
+  },
+  {
+    "id": "CS-127",
+    "name": "厨子",
+    "folder": "长沙府/人物",
+    "version": 1,
+    "desc": "包巾、围裙、木铲。共用造型的身份有厨子、酱工。",
+    "check": "切换动作和模型精度。展开模型配色可并列比较，修改只在本机生效。",
+    "themes": [
+      "changsha"
+    ],
+    "usage": [
+      {
+        "theme": "changsha",
+        "context": "长沙府漫游 · 人物",
+        "source": "SCENE-002",
+        "entities": [
+          {
+            "name": "厨子 · 贺安文",
+            "source": "CSN-010"
+          },
+          {
+            "name": "酱工 · 罗禾春",
+            "source": "CSN-109"
+          }
+        ]
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.46,
+      0.16,
+      1
+    ],
+    "cast": {
+      "members": [
+        {
+          "i": 9,
+          "job": "厨子",
+          "kind": "百业",
+          "name": "贺安文",
+          "id": "CSN-010",
+          "work": "烹饪"
+        },
+        {
+          "i": 108,
+          "job": "酱工",
+          "kind": "乡野",
+          "name": "罗禾春",
+          "id": "CSN-109",
+          "work": "翻晒酱缸"
+        }
+      ]
+    }
+  },
+  {
+    "id": "CS-128",
+    "name": "跑堂",
+    "folder": "长沙府/人物",
+    "version": 1,
+    "desc": "包巾、围裙、托盘。共用造型的身份有跑堂、蒸饼贩。",
+    "check": "切换动作和模型精度。展开模型配色可并列比较，修改只在本机生效。",
+    "themes": [
+      "changsha"
+    ],
+    "usage": [
+      {
+        "theme": "changsha",
+        "context": "长沙府漫游 · 人物",
+        "source": "SCENE-002",
+        "entities": [
+          {
+            "name": "跑堂 · 吴安宁",
+            "source": "CSN-011"
+          },
+          {
+            "name": "蒸饼贩 · 何安泉",
+            "source": "CSN-017"
+          }
+        ]
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.46,
+      0.16,
+      1
+    ],
+    "cast": {
+      "members": [
+        {
+          "i": 10,
+          "job": "跑堂",
+          "kind": "百业",
+          "name": "吴安宁",
+          "id": "CSN-011"
+        },
+        {
+          "i": 16,
+          "job": "蒸饼贩",
+          "kind": "百业",
+          "name": "何安泉",
+          "id": "CSN-017"
+        }
+      ]
+    }
+  },
+  {
+    "id": "CS-129",
+    "name": "铁匠",
+    "folder": "长沙府/人物",
+    "version": 1,
+    "desc": "包巾、围裙、铁锤。",
+    "check": "切换动作和模型精度。展开模型配色可并列比较，修改只在本机生效。",
+    "themes": [
+      "changsha"
+    ],
+    "usage": [
+      {
+        "theme": "changsha",
+        "context": "长沙府漫游 · 人物",
+        "source": "SCENE-002",
+        "entities": [
+          {
+            "name": "铁匠 · 彭安云",
+            "source": "CSN-012"
+          }
+        ]
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.46,
+      0.16,
+      1
+    ],
+    "cast": {
+      "members": [
+        {
+          "i": 11,
+          "job": "铁匠",
+          "kind": "百业",
+          "name": "彭安云",
+          "id": "CSN-012",
+          "work": "锻铁"
+        }
+      ]
+    }
+  },
+  {
+    "id": "CS-130",
+    "name": "药师",
+    "folder": "长沙府/人物",
+    "version": 1,
+    "desc": "布帽、长衫、药篓。",
+    "check": "切换动作和模型精度。展开模型配色可并列比较，修改只在本机生效。",
+    "themes": [
+      "changsha"
+    ],
+    "usage": [
+      {
+        "theme": "changsha",
+        "context": "长沙府漫游 · 人物",
+        "source": "SCENE-002",
+        "entities": [
+          {
+            "name": "药师 · 黄安舟",
+            "source": "CSN-013"
+          }
+        ]
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.46,
+      0.16,
+      1
+    ],
+    "cast": {
+      "members": [
+        {
+          "i": 12,
+          "job": "药师",
+          "kind": "百业",
+          "name": "黄安舟",
+          "id": "CSN-013",
+          "work": "配药"
+        }
+      ]
+    }
+  },
+  {
+    "id": "CS-131",
+    "name": "茶博士",
+    "folder": "长沙府/人物",
+    "version": 1,
+    "desc": "布帽、长衫、托盘。",
+    "check": "切换动作和模型精度。展开模型配色可并列比较，修改只在本机生效。",
+    "themes": [
+      "changsha"
+    ],
+    "usage": [
+      {
+        "theme": "changsha",
+        "context": "长沙府漫游 · 人物",
+        "source": "SCENE-002",
+        "entities": [
+          {
+            "name": "茶博士 · 唐安溪",
+            "source": "CSN-014"
+          },
+          {
+            "name": "茶博士 · 陈松清",
+            "source": "CSN-121"
+          }
+        ]
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.46,
+      0.16,
+      1
+    ],
+    "cast": {
+      "members": [
+        {
+          "i": 13,
+          "job": "茶博士",
+          "kind": "百业",
+          "name": "唐安溪",
+          "id": "CSN-014"
+        },
+        {
+          "i": 120,
+          "job": "茶博士",
+          "kind": "乡野",
+          "name": "陈松清",
+          "id": "CSN-121",
+          "work": "筛茶候客"
+        }
+      ]
+    }
+  },
+  {
+    "id": "CS-132",
+    "name": "米商",
+    "folder": "长沙府/人物",
+    "version": 1,
+    "desc": "布帽、短褂、粮袋。",
+    "check": "切换动作和模型精度。展开模型配色可并列比较，修改只在本机生效。",
+    "themes": [
+      "changsha"
+    ],
+    "usage": [
+      {
+        "theme": "changsha",
+        "context": "长沙府漫游 · 人物",
+        "source": "SCENE-002",
+        "entities": [
+          {
+            "name": "米商 · 张安平",
+            "source": "CSN-015"
+          }
+        ]
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.46,
+      0.16,
+      1
+    ],
+    "cast": {
+      "members": [
+        {
+          "i": 14,
+          "job": "米商",
+          "kind": "百业",
+          "name": "张安平",
+          "id": "CSN-015"
+        }
+      ]
+    }
+  },
+  {
+    "id": "CS-133",
+    "name": "布商",
+    "folder": "长沙府/人物",
+    "version": 1,
+    "desc": "挽髻、长衫、折扇。",
+    "check": "切换动作和模型精度。展开模型配色可并列比较，修改只在本机生效。",
+    "themes": [
+      "changsha"
+    ],
+    "usage": [
+      {
+        "theme": "changsha",
+        "context": "长沙府漫游 · 人物",
+        "source": "SCENE-002",
+        "entities": [
+          {
+            "name": "布商 · 谢安秋",
+            "source": "CSN-016"
+          }
+        ]
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.46,
+      0.16,
+      1
+    ],
+    "cast": {
+      "members": [
+        {
+          "i": 15,
+          "job": "布商",
+          "kind": "百业",
+          "name": "谢安秋",
+          "id": "CSN-016"
+        }
+      ]
+    }
+  },
+  {
+    "id": "CS-134",
+    "name": "鱼贩",
+    "folder": "长沙府/人物",
+    "version": 1,
+    "desc": "包巾、围裙、木桶。",
+    "check": "切换动作和模型精度。展开模型配色可并列比较，修改只在本机生效。",
+    "themes": [
+      "changsha"
+    ],
+    "usage": [
+      {
+        "theme": "changsha",
+        "context": "长沙府漫游 · 人物",
+        "source": "SCENE-002",
+        "entities": [
+          {
+            "name": "鱼贩 · 杨安安",
+            "source": "CSN-018"
+          }
+        ]
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.46,
+      0.16,
+      1
+    ],
+    "cast": {
+      "members": [
+        {
+          "i": 17,
+          "job": "鱼贩",
+          "kind": "百业",
+          "name": "杨安安",
+          "id": "CSN-018"
+        }
+      ]
+    }
+  },
+  {
+    "id": "CS-135",
+    "name": "果商",
+    "folder": "长沙府/人物",
+    "version": 1,
+    "desc": "挽髻、短褂、菜篓。",
+    "check": "切换动作和模型精度。展开模型配色可并列比较，修改只在本机生效。",
+    "themes": [
+      "changsha"
+    ],
+    "usage": [
+      {
+        "theme": "changsha",
+        "context": "长沙府漫游 · 人物",
+        "source": "SCENE-002",
+        "entities": [
+          {
+            "name": "果商 · 苏安竹",
+            "source": "CSN-019"
+          }
+        ]
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.46,
+      0.16,
+      1
+    ],
+    "cast": {
+      "members": [
+        {
+          "i": 18,
+          "job": "果商",
+          "kind": "百业",
+          "name": "苏安竹",
+          "id": "CSN-019"
+        }
+      ]
+    }
+  },
+  {
+    "id": "CS-136",
+    "name": "货郎",
+    "folder": "长沙府/人物",
+    "version": 1,
+    "desc": "包巾、短褂、药篓。",
+    "check": "切换动作和模型精度。展开模型配色可并列比较，修改只在本机生效。",
+    "themes": [
+      "changsha"
+    ],
+    "usage": [
+      {
+        "theme": "changsha",
+        "context": "长沙府漫游 · 人物",
+        "source": "SCENE-002",
+        "entities": [
+          {
+            "name": "货郎 · 陶安石",
+            "source": "CSN-020"
+          },
+          {
+            "name": "货郎 · 吴禾宁",
+            "source": "CSN-111"
+          },
+          {
+            "name": "货郎 · 张禾平",
+            "source": "CSN-115"
+          },
+          {
+            "name": "货郎 · 苏禾竹",
+            "source": "CSN-119"
+          },
+          {
+            "name": "货郎 · 王松林",
+            "source": "CSN-123"
+          },
+          {
+            "name": "货郎 · 周松柏",
+            "source": "CSN-127"
+          },
+          {
+            "name": "货郎 · 吴松衡",
+            "source": "CSN-131"
+          },
+          {
+            "name": "货郎 · 张松文",
+            "source": "CSN-135"
+          },
+          {
+            "name": "货郎 · 苏松溪",
+            "source": "CSN-139"
+          }
+        ]
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.46,
+      0.16,
+      1
+    ],
+    "cast": {
+      "members": [
+        {
+          "i": 19,
+          "job": "货郎",
+          "kind": "百业",
+          "name": "陶安石",
+          "id": "CSN-020"
+        },
+        {
+          "i": 110,
+          "job": "货郎",
+          "kind": "乡野",
+          "name": "吴禾宁",
+          "id": "CSN-111",
+          "work": "清点货担"
+        },
+        {
+          "i": 114,
+          "job": "货郎",
+          "kind": "乡野",
+          "name": "张禾平",
+          "id": "CSN-115",
+          "work": "清点货担"
+        },
+        {
+          "i": 118,
+          "job": "货郎",
+          "kind": "乡野",
+          "name": "苏禾竹",
+          "id": "CSN-119",
+          "work": "清点货担"
+        },
+        {
+          "i": 122,
+          "job": "货郎",
+          "kind": "乡野",
+          "name": "王松林",
+          "id": "CSN-123",
+          "work": "清点货担"
+        },
+        {
+          "i": 126,
+          "job": "货郎",
+          "kind": "乡野",
+          "name": "周松柏",
+          "id": "CSN-127",
+          "work": "清点货担"
+        },
+        {
+          "i": 130,
+          "job": "货郎",
+          "kind": "乡野",
+          "name": "吴松衡",
+          "id": "CSN-131",
+          "work": "清点货担"
+        },
+        {
+          "i": 134,
+          "job": "货郎",
+          "kind": "乡野",
+          "name": "张松文",
+          "id": "CSN-135",
+          "work": "清点货担"
+        },
+        {
+          "i": 138,
+          "job": "货郎",
+          "kind": "乡野",
+          "name": "苏松溪",
+          "id": "CSN-139",
+          "work": "清点货担"
+        }
+      ]
+    }
+  },
+  {
+    "id": "CS-137",
+    "name": "粮船船主",
+    "folder": "长沙府/人物",
+    "version": 1,
+    "desc": "布帽、短褂、折扇。",
+    "check": "切换动作和模型精度。展开模型配色可并列比较，修改只在本机生效。",
+    "themes": [
+      "changsha"
+    ],
+    "usage": [
+      {
+        "theme": "changsha",
+        "context": "长沙府漫游 · 人物",
+        "source": "SCENE-002",
+        "entities": [
+          {
+            "name": "粮船船主 · 陈宁清",
+            "source": "CSN-021"
+          }
+        ]
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.46,
+      0.16,
+      1
+    ],
+    "cast": {
+      "members": [
+        {
+          "i": 20,
+          "job": "粮船船主",
+          "kind": "漕运",
+          "name": "陈宁清",
+          "id": "CSN-021",
+          "freight": true
+        }
+      ]
+    }
+  },
+  {
+    "id": "CS-138",
+    "name": "粮船水手",
+    "folder": "长沙府/人物",
+    "version": 1,
+    "desc": "包巾、短褂。共用造型的身份有粮船水手、粮车夫、居家居民、坊间居民。",
+    "check": "切换动作和模型精度。展开模型配色可并列比较，修改只在本机生效。",
+    "themes": [
+      "changsha"
+    ],
+    "usage": [
+      {
+        "theme": "changsha",
+        "context": "长沙府漫游 · 人物",
+        "source": "SCENE-002",
+        "entities": [
+          {
+            "name": "粮船水手 · 刘宁河",
+            "source": "CSN-022"
+          },
+          {
+            "name": "粮车夫 · 曾宁松",
+            "source": "CSN-026"
+          },
+          {
+            "name": "居家居民 · 贺河石",
+            "source": "CSN-070"
+          },
+          {
+            "name": "坊间居民 · 唐河山",
+            "source": "CSN-074"
+          },
+          {
+            "name": "坊间居民 · 刘平雨",
+            "source": "CSN-082"
+          },
+          {
+            "name": "坊间居民 · 曾平宁",
+            "source": "CSN-086"
+          },
+          {
+            "name": "坊间居民 · 唐平竹",
+            "source": "CSN-094"
+          }
+        ]
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.46,
+      0.16,
+      1
+    ],
+    "cast": {
+      "members": [
+        {
+          "i": 21,
+          "job": "粮船水手",
+          "kind": "漕运",
+          "name": "刘宁河",
+          "id": "CSN-022",
+          "freight": true
+        },
+        {
+          "i": 25,
+          "job": "粮车夫",
+          "kind": "漕运",
+          "name": "曾宁松",
+          "id": "CSN-026",
+          "freight": true
+        },
+        {
+          "i": 69,
+          "job": "居家居民",
+          "kind": "街坊",
+          "name": "贺河石",
+          "id": "CSN-070"
+        },
+        {
+          "i": 73,
+          "job": "坊间居民",
+          "kind": "街坊",
+          "name": "唐河山",
+          "id": "CSN-074"
+        },
+        {
+          "i": 81,
+          "job": "坊间居民",
+          "kind": "街坊",
+          "name": "刘平雨",
+          "id": "CSN-082"
+        },
+        {
+          "i": 85,
+          "job": "坊间居民",
+          "kind": "街坊",
+          "name": "曾平宁",
+          "id": "CSN-086"
+        },
+        {
+          "i": 93,
+          "job": "坊间居民",
+          "kind": "街坊",
+          "name": "唐平竹",
+          "id": "CSN-094"
+        }
+      ]
+    }
+  },
+  {
+    "id": "CS-139",
+    "name": "脚夫",
+    "folder": "长沙府/人物",
+    "version": 1,
+    "desc": "包巾、短褂、粮袋。",
+    "check": "切换动作和模型精度。展开模型配色可并列比较，修改只在本机生效。",
+    "themes": [
+      "changsha"
+    ],
+    "usage": [
+      {
+        "theme": "changsha",
+        "context": "长沙府漫游 · 人物",
+        "source": "SCENE-002",
+        "entities": [
+          {
+            "name": "脚夫 · 王宁林",
+            "source": "CSN-023"
+          },
+          {
+            "name": "脚夫 · 易宁山",
+            "source": "CSN-024"
+          },
+          {
+            "name": "脚夫 · 何禾泉",
+            "source": "CSN-117"
+          }
+        ]
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.46,
+      0.16,
+      1
+    ],
+    "cast": {
+      "members": [
+        {
+          "i": 22,
+          "job": "脚夫",
+          "kind": "漕运",
+          "name": "王宁林",
+          "id": "CSN-023",
+          "freight": true
+        },
+        {
+          "i": 23,
+          "job": "脚夫",
+          "kind": "漕运",
+          "name": "易宁山",
+          "id": "CSN-024",
+          "freight": true
+        },
+        {
+          "i": 116,
+          "job": "脚夫",
+          "kind": "乡野",
+          "name": "何禾泉",
+          "id": "CSN-117",
+          "work": "打包装车"
+        }
+      ]
+    }
+  },
+  {
+    "id": "CS-140",
+    "name": "仓吏",
+    "folder": "长沙府/人物",
+    "version": 1,
+    "desc": "方巾、长衫。",
+    "check": "切换动作和模型精度。展开模型配色可并列比较，修改只在本机生效。",
+    "themes": [
+      "changsha"
+    ],
+    "usage": [
+      {
+        "theme": "changsha",
+        "context": "长沙府漫游 · 人物",
+        "source": "SCENE-002",
+        "entities": [
+          {
+            "name": "仓吏 · 李宁桐",
+            "source": "CSN-025"
+          }
+        ]
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.46,
+      0.16,
+      1
+    ],
+    "cast": {
+      "members": [
+        {
+          "i": 24,
+          "job": "仓吏",
+          "kind": "漕运",
+          "name": "李宁桐",
+          "id": "CSN-025",
+          "freight": true
+        }
+      ]
+    }
+  },
+  {
+    "id": "CS-141",
+    "name": "渡工",
+    "folder": "长沙府/人物",
+    "version": 1,
+    "desc": "斗笠、短褂、长篙。",
+    "check": "切换动作和模型精度。展开模型配色可并列比较，修改只在本机生效。",
+    "themes": [
+      "changsha"
+    ],
+    "usage": [
+      {
+        "theme": "changsha",
+        "context": "长沙府漫游 · 人物",
+        "source": "SCENE-002",
+        "entities": [
+          {
+            "name": "渡工 · 周宁柏",
+            "source": "CSN-027"
+          },
+          {
+            "name": "渡工 · 胡宁竹",
+            "source": "CSN-028"
+          }
+        ]
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.46,
+      0.16,
+      1
+    ],
+    "cast": {
+      "members": [
+        {
+          "i": 26,
+          "job": "渡工",
+          "kind": "行旅",
+          "name": "周宁柏",
+          "id": "CSN-027"
+        },
+        {
+          "i": 27,
+          "job": "渡工",
+          "kind": "行旅",
+          "name": "胡宁竹",
+          "id": "CSN-028"
+        }
+      ]
+    }
+  },
+  {
+    "id": "CS-142",
+    "name": "农夫",
+    "folder": "长沙府/人物",
+    "version": 1,
+    "desc": "斗笠、短褂、锄头。共用造型的身份有农夫、瓜农、佃农、稻农、晒谷人、山居农人、农户、谷农。",
+    "check": "切换动作和模型精度。展开模型配色可并列比较，修改只在本机生效。",
+    "themes": [
+      "changsha"
+    ],
+    "usage": [
+      {
+        "theme": "changsha",
+        "context": "长沙府漫游 · 人物",
+        "source": "SCENE-002",
+        "entities": [
+          {
+            "name": "农夫 · 罗宁青",
+            "source": "CSN-029"
+          },
+          {
+            "name": "瓜农 · 杨宁舟",
+            "source": "CSN-038"
+          },
+          {
+            "name": "佃农 · 苏宁溪",
+            "source": "CSN-039"
+          },
+          {
+            "name": "稻农 · 何平河",
+            "source": "CSN-097"
+          },
+          {
+            "name": "晒谷人 · 杨平林",
+            "source": "CSN-098"
+          },
+          {
+            "name": "瓜农 · 曾禾衡",
+            "source": "CSN-106"
+          },
+          {
+            "name": "山居农人 · 胡禾禾",
+            "source": "CSN-108"
+          },
+          {
+            "name": "农户 · 彭禾云",
+            "source": "CSN-112"
+          },
+          {
+            "name": "农户 · 谢禾秋",
+            "source": "CSN-116"
+          },
+          {
+            "name": "农户 · 陶禾石",
+            "source": "CSN-120"
+          },
+          {
+            "name": "农户 · 易松山",
+            "source": "CSN-124"
+          },
+          {
+            "name": "农户 · 胡松竹",
+            "source": "CSN-128"
+          },
+          {
+            "name": "谷农 · 罗松青",
+            "source": "CSN-129"
+          },
+          {
+            "name": "农户 · 彭松雨",
+            "source": "CSN-132"
+          },
+          {
+            "name": "农户 · 谢松宁",
+            "source": "CSN-136"
+          },
+          {
+            "name": "农户 · 陶松平",
+            "source": "CSN-140"
+          }
+        ]
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.46,
+      0.16,
+      1
+    ],
+    "cast": {
+      "members": [
+        {
+          "i": 28,
+          "job": "农夫",
+          "kind": "乡野",
+          "name": "罗宁青",
+          "id": "CSN-029",
+          "work": "锄草"
+        },
+        {
+          "i": 37,
+          "job": "瓜农",
+          "kind": "乡野",
+          "name": "杨宁舟",
+          "id": "CSN-038"
+        },
+        {
+          "i": 38,
+          "job": "佃农",
+          "kind": "乡野",
+          "name": "苏宁溪",
+          "id": "CSN-039",
+          "work": "锄草"
+        },
+        {
+          "i": 96,
+          "job": "稻农",
+          "kind": "乡野",
+          "name": "何平河",
+          "id": "CSN-097"
+        },
+        {
+          "i": 97,
+          "job": "晒谷人",
+          "kind": "乡野",
+          "name": "杨平林",
+          "id": "CSN-098",
+          "work": "翻晒谷粒"
+        },
+        {
+          "i": 105,
+          "job": "瓜农",
+          "kind": "乡野",
+          "name": "曾禾衡",
+          "id": "CSN-106"
+        },
+        {
+          "i": 107,
+          "job": "山居农人",
+          "kind": "乡野",
+          "name": "胡禾禾",
+          "id": "CSN-108",
+          "work": "整理篱笆"
+        },
+        {
+          "i": 111,
+          "job": "农户",
+          "kind": "乡野",
+          "name": "彭禾云",
+          "id": "CSN-112"
+        },
+        {
+          "i": 115,
+          "job": "农户",
+          "kind": "乡野",
+          "name": "谢禾秋",
+          "id": "CSN-116"
+        },
+        {
+          "i": 119,
+          "job": "农户",
+          "kind": "乡野",
+          "name": "陶禾石",
+          "id": "CSN-120"
+        },
+        {
+          "i": 123,
+          "job": "农户",
+          "kind": "乡野",
+          "name": "易松山",
+          "id": "CSN-124"
+        },
+        {
+          "i": 127,
+          "job": "农户",
+          "kind": "乡野",
+          "name": "胡松竹",
+          "id": "CSN-128"
+        },
+        {
+          "i": 128,
+          "job": "谷农",
+          "kind": "乡野",
+          "name": "罗松青",
+          "id": "CSN-129",
+          "work": "收拢谷堆"
+        },
+        {
+          "i": 131,
+          "job": "农户",
+          "kind": "乡野",
+          "name": "彭松雨",
+          "id": "CSN-132"
+        },
+        {
+          "i": 135,
+          "job": "农户",
+          "kind": "乡野",
+          "name": "谢松宁",
+          "id": "CSN-136"
+        },
+        {
+          "i": 139,
+          "job": "农户",
+          "kind": "乡野",
+          "name": "陶松平",
+          "id": "CSN-140"
+        }
+      ]
+    }
+  },
+  {
+    "id": "CS-143",
+    "name": "插秧妇",
+    "folder": "长沙府/人物",
+    "version": 1,
+    "desc": "挽髻、短褂。",
+    "check": "切换动作和模型精度。展开模型配色可并列比较，修改只在本机生效。",
+    "themes": [
+      "changsha"
+    ],
+    "usage": [
+      {
+        "theme": "changsha",
+        "context": "长沙府漫游 · 人物",
+        "source": "SCENE-002",
+        "entities": [
+          {
+            "name": "插秧妇 · 贺宁和",
+            "source": "CSN-030"
+          }
+        ]
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.46,
+      0.16,
+      1
+    ],
+    "cast": {
+      "members": [
+        {
+          "i": 29,
+          "job": "插秧妇",
+          "kind": "乡野",
+          "name": "贺宁和",
+          "id": "CSN-030",
+          "work": "插秧"
+        }
+      ]
+    }
+  },
+  {
+    "id": "CS-144",
+    "name": "牧童",
+    "folder": "长沙府/人物",
+    "version": 1,
+    "desc": "束发、短褂、芦苇。",
+    "check": "切换动作和模型精度。展开模型配色可并列比较，修改只在本机生效。",
+    "themes": [
+      "changsha"
+    ],
+    "usage": [
+      {
+        "theme": "changsha",
+        "context": "长沙府漫游 · 人物",
+        "source": "SCENE-002",
+        "entities": [
+          {
+            "name": "牧童 · 吴宁衡",
+            "source": "CSN-031"
+          }
+        ]
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.46,
+      0.16,
+      1
+    ],
+    "cast": {
+      "members": [
+        {
+          "i": 30,
+          "job": "牧童",
+          "kind": "乡野",
+          "name": "吴宁衡",
+          "id": "CSN-031"
+        }
+      ]
+    }
+  },
+  {
+    "id": "CS-145",
+    "name": "渔夫",
+    "folder": "长沙府/人物",
+    "version": 1,
+    "desc": "斗笠、短褂、木桶。共用造型的身份有渔夫、渔户、担水人、理网人。",
+    "check": "切换动作和模型精度。展开模型配色可并列比较，修改只在本机生效。",
+    "themes": [
+      "changsha"
+    ],
+    "usage": [
+      {
+        "theme": "changsha",
+        "context": "长沙府漫游 · 人物",
+        "source": "SCENE-002",
+        "entities": [
+          {
+            "name": "渔夫 · 陈河宁",
+            "source": "CSN-061"
+          },
+          {
+            "name": "渔户 · 彭宁雨",
+            "source": "CSN-032"
+          },
+          {
+            "name": "担水人 · 陶宁平",
+            "source": "CSN-040"
+          },
+          {
+            "name": "理网人 · 陶平桐",
+            "source": "CSN-100"
+          },
+          {
+            "name": "渔户 · 黄松禾",
+            "source": "CSN-133"
+          }
+        ]
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.46,
+      0.16,
+      1
+    ],
+    "cast": {
+      "members": [
+        {
+          "i": 60,
+          "job": "渔夫",
+          "kind": "乡野",
+          "name": "陈河宁",
+          "id": "CSN-061",
+          "work": "理网"
+        },
+        {
+          "i": 31,
+          "job": "渔户",
+          "kind": "乡野",
+          "name": "彭宁雨",
+          "id": "CSN-032",
+          "work": "下网"
+        },
+        {
+          "i": 39,
+          "job": "担水人",
+          "kind": "乡野",
+          "name": "陶宁平",
+          "id": "CSN-040"
+        },
+        {
+          "i": 99,
+          "job": "理网人",
+          "kind": "乡野",
+          "name": "陶平桐",
+          "id": "CSN-100",
+          "work": "整理渔网"
+        },
+        {
+          "i": 132,
+          "job": "渔户",
+          "kind": "乡野",
+          "name": "黄松禾",
+          "id": "CSN-133"
+        }
+      ]
+    }
+  },
+  {
+    "id": "CS-146",
+    "name": "汲水人",
+    "folder": "长沙府/人物",
+    "version": 1,
+    "desc": "挽髻、短褂、木桶。共用造型的身份有汲水人、采莲人。",
+    "check": "切换动作和模型精度。展开模型配色可并列比较，修改只在本机生效。",
+    "themes": [
+      "changsha"
+    ],
+    "usage": [
+      {
+        "theme": "changsha",
+        "context": "长沙府漫游 · 人物",
+        "source": "SCENE-002",
+        "entities": [
+          {
+            "name": "汲水人 · 黄宁禾",
+            "source": "CSN-033"
+          },
+          {
+            "name": "采莲人 · 李松桐",
+            "source": "CSN-125"
+          }
+        ]
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.46,
+      0.16,
+      1
+    ],
+    "cast": {
+      "members": [
+        {
+          "i": 32,
+          "job": "汲水人",
+          "kind": "乡野",
+          "name": "黄宁禾",
+          "id": "CSN-033",
+          "work": "汲水"
+        },
+        {
+          "i": 124,
+          "job": "采莲人",
+          "kind": "乡野",
+          "name": "李松桐",
+          "id": "CSN-125"
+        }
+      ]
+    }
+  },
+  {
+    "id": "CS-147",
+    "name": "樵夫",
+    "folder": "长沙府/人物",
+    "version": 1,
+    "desc": "包巾、短褂、柴捆。",
+    "check": "切换动作和模型精度。展开模型配色可并列比较，修改只在本机生效。",
+    "themes": [
+      "changsha"
+    ],
+    "usage": [
+      {
+        "theme": "changsha",
+        "context": "长沙府漫游 · 人物",
+        "source": "SCENE-002",
+        "entities": [
+          {
+            "name": "樵夫 · 唐宁春",
+            "source": "CSN-034"
+          }
+        ]
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.46,
+      0.16,
+      1
+    ],
+    "cast": {
+      "members": [
+        {
+          "i": 33,
+          "job": "樵夫",
+          "kind": "乡野",
+          "name": "唐宁春",
+          "id": "CSN-034",
+          "work": "拾柴"
+        }
+      ]
+    }
+  },
+  {
+    "id": "CS-148",
+    "name": "菜农",
+    "folder": "长沙府/人物",
+    "version": 1,
+    "desc": "斗笠、短褂、菜篓。共用造型的身份有菜农、萝卜农。",
+    "check": "切换动作和模型精度。展开模型配色可并列比较，修改只在本机生效。",
+    "themes": [
+      "changsha"
+    ],
+    "usage": [
+      {
+        "theme": "changsha",
+        "context": "长沙府漫游 · 人物",
+        "source": "SCENE-002",
+        "entities": [
+          {
+            "name": "菜农 · 张宁文",
+            "source": "CSN-035"
+          },
+          {
+            "name": "菜农 · 谢宁宁",
+            "source": "CSN-036"
+          },
+          {
+            "name": "菜农 · 贺禾文",
+            "source": "CSN-110"
+          },
+          {
+            "name": "菜农 · 唐禾溪",
+            "source": "CSN-114"
+          },
+          {
+            "name": "菜农 · 杨禾安",
+            "source": "CSN-118"
+          },
+          {
+            "name": "菜农 · 刘松河",
+            "source": "CSN-122"
+          },
+          {
+            "name": "菜农 · 曾松松",
+            "source": "CSN-126"
+          },
+          {
+            "name": "菜农 · 贺松和",
+            "source": "CSN-130"
+          },
+          {
+            "name": "菜农 · 唐松春",
+            "source": "CSN-134"
+          },
+          {
+            "name": "菜农 · 杨松舟",
+            "source": "CSN-138"
+          },
+          {
+            "name": "萝卜农 · 刘禾柏",
+            "source": "CSN-102"
+          }
+        ]
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.46,
+      0.16,
+      1
+    ],
+    "cast": {
+      "members": [
+        {
+          "i": 34,
+          "job": "菜农",
+          "kind": "乡野",
+          "name": "张宁文",
+          "id": "CSN-035",
+          "work": "除草"
+        },
+        {
+          "i": 35,
+          "job": "菜农",
+          "kind": "乡野",
+          "name": "谢宁宁",
+          "id": "CSN-036",
+          "work": "采菜"
+        },
+        {
+          "i": 109,
+          "job": "菜农",
+          "kind": "乡野",
+          "name": "贺禾文",
+          "id": "CSN-110",
+          "work": "整理菜畦"
+        },
+        {
+          "i": 113,
+          "job": "菜农",
+          "kind": "乡野",
+          "name": "唐禾溪",
+          "id": "CSN-114",
+          "work": "整理菜畦"
+        },
+        {
+          "i": 117,
+          "job": "菜农",
+          "kind": "乡野",
+          "name": "杨禾安",
+          "id": "CSN-118",
+          "work": "整理菜畦"
+        },
+        {
+          "i": 121,
+          "job": "菜农",
+          "kind": "乡野",
+          "name": "刘松河",
+          "id": "CSN-122",
+          "work": "整理菜畦"
+        },
+        {
+          "i": 125,
+          "job": "菜农",
+          "kind": "乡野",
+          "name": "曾松松",
+          "id": "CSN-126",
+          "work": "整理菜畦"
+        },
+        {
+          "i": 129,
+          "job": "菜农",
+          "kind": "乡野",
+          "name": "贺松和",
+          "id": "CSN-130",
+          "work": "整理菜畦"
+        },
+        {
+          "i": 133,
+          "job": "菜农",
+          "kind": "乡野",
+          "name": "唐松春",
+          "id": "CSN-134",
+          "work": "整理菜畦"
+        },
+        {
+          "i": 137,
+          "job": "菜农",
+          "kind": "乡野",
+          "name": "杨松舟",
+          "id": "CSN-138",
+          "work": "整理菜畦"
+        },
+        {
+          "i": 101,
+          "job": "萝卜农",
+          "kind": "乡野",
+          "name": "刘禾柏",
+          "id": "CSN-102"
+        }
+      ]
+    }
+  },
+  {
+    "id": "CS-149",
+    "name": "挑菜商",
+    "folder": "长沙府/人物",
+    "version": 1,
+    "desc": "布帽、短褂、菜篓。",
+    "check": "切换动作和模型精度。展开模型配色可并列比较，修改只在本机生效。",
+    "themes": [
+      "changsha"
+    ],
+    "usage": [
+      {
+        "theme": "changsha",
+        "context": "长沙府漫游 · 人物",
+        "source": "SCENE-002",
+        "entities": [
+          {
+            "name": "挑菜商 · 何宁云",
+            "source": "CSN-037"
+          }
+        ]
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.46,
+      0.16,
+      1
+    ],
+    "cast": {
+      "members": [
+        {
+          "i": 36,
+          "job": "挑菜商",
+          "kind": "乡野",
+          "name": "何宁云",
+          "id": "CSN-037"
+        }
+      ]
+    }
+  },
+  {
+    "id": "CS-150",
+    "name": "守兵",
+    "folder": "长沙府/人物",
+    "version": 1,
+    "desc": "红缨盔、护甲、长枪。",
+    "check": "切换动作和模型精度。展开模型配色可并列比较，修改只在本机生效。",
+    "themes": [
+      "changsha"
+    ],
+    "usage": [
+      {
+        "theme": "changsha",
+        "context": "长沙府漫游 · 人物",
+        "source": "SCENE-002",
+        "entities": [
+          {
+            "name": "守兵 · 陈青秋",
+            "source": "CSN-041"
+          },
+          {
+            "name": "守兵 · 刘青泉",
+            "source": "CSN-042"
+          },
+          {
+            "name": "守兵 · 王青安",
+            "source": "CSN-043"
+          },
+          {
+            "name": "守兵 · 易青竹",
+            "source": "CSN-044"
+          },
+          {
+            "name": "守兵 · 李青石",
+            "source": "CSN-045"
+          },
+          {
+            "name": "守兵 · 曾青清",
+            "source": "CSN-046"
+          },
+          {
+            "name": "守兵 · 周青河",
+            "source": "CSN-047"
+          },
+          {
+            "name": "守兵 · 胡青林",
+            "source": "CSN-048"
+          },
+          {
+            "name": "守兵 · 罗青山",
+            "source": "CSN-049"
+          },
+          {
+            "name": "守兵 · 贺青桐",
+            "source": "CSN-050"
+          },
+          {
+            "name": "守兵 · 吴青松",
+            "source": "CSN-051"
+          },
+          {
+            "name": "守兵 · 彭青柏",
+            "source": "CSN-052"
+          },
+          {
+            "name": "守兵 · 黄青竹",
+            "source": "CSN-053"
+          },
+          {
+            "name": "守兵 · 唐青青",
+            "source": "CSN-054"
+          },
+          {
+            "name": "守兵 · 张青和",
+            "source": "CSN-055"
+          },
+          {
+            "name": "守兵 · 谢青衡",
+            "source": "CSN-056"
+          },
+          {
+            "name": "守兵 · 何青雨",
+            "source": "CSN-057"
+          },
+          {
+            "name": "守兵 · 杨青禾",
+            "source": "CSN-058"
+          }
+        ]
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.46,
+      0.16,
+      1
+    ],
+    "cast": {
+      "members": [
+        {
+          "i": 40,
+          "job": "守兵",
+          "kind": "九门",
+          "name": "陈青秋",
+          "id": "CSN-041"
+        },
+        {
+          "i": 41,
+          "job": "守兵",
+          "kind": "九门",
+          "name": "刘青泉",
+          "id": "CSN-042"
+        },
+        {
+          "i": 42,
+          "job": "守兵",
+          "kind": "九门",
+          "name": "王青安",
+          "id": "CSN-043"
+        },
+        {
+          "i": 43,
+          "job": "守兵",
+          "kind": "九门",
+          "name": "易青竹",
+          "id": "CSN-044"
+        },
+        {
+          "i": 44,
+          "job": "守兵",
+          "kind": "九门",
+          "name": "李青石",
+          "id": "CSN-045"
+        },
+        {
+          "i": 45,
+          "job": "守兵",
+          "kind": "九门",
+          "name": "曾青清",
+          "id": "CSN-046"
+        },
+        {
+          "i": 46,
+          "job": "守兵",
+          "kind": "九门",
+          "name": "周青河",
+          "id": "CSN-047"
+        },
+        {
+          "i": 47,
+          "job": "守兵",
+          "kind": "九门",
+          "name": "胡青林",
+          "id": "CSN-048"
+        },
+        {
+          "i": 48,
+          "job": "守兵",
+          "kind": "九门",
+          "name": "罗青山",
+          "id": "CSN-049"
+        },
+        {
+          "i": 49,
+          "job": "守兵",
+          "kind": "九门",
+          "name": "贺青桐",
+          "id": "CSN-050"
+        },
+        {
+          "i": 50,
+          "job": "守兵",
+          "kind": "九门",
+          "name": "吴青松",
+          "id": "CSN-051"
+        },
+        {
+          "i": 51,
+          "job": "守兵",
+          "kind": "九门",
+          "name": "彭青柏",
+          "id": "CSN-052"
+        },
+        {
+          "i": 52,
+          "job": "守兵",
+          "kind": "九门",
+          "name": "黄青竹",
+          "id": "CSN-053"
+        },
+        {
+          "i": 53,
+          "job": "守兵",
+          "kind": "九门",
+          "name": "唐青青",
+          "id": "CSN-054"
+        },
+        {
+          "i": 54,
+          "job": "守兵",
+          "kind": "九门",
+          "name": "张青和",
+          "id": "CSN-055"
+        },
+        {
+          "i": 55,
+          "job": "守兵",
+          "kind": "九门",
+          "name": "谢青衡",
+          "id": "CSN-056"
+        },
+        {
+          "i": 56,
+          "job": "守兵",
+          "kind": "九门",
+          "name": "何青雨",
+          "id": "CSN-057"
+        },
+        {
+          "i": 57,
+          "job": "守兵",
+          "kind": "九门",
+          "name": "杨青禾",
+          "id": "CSN-058"
+        }
+      ]
+    }
+  },
+  {
+    "id": "CS-151",
+    "name": "茶肆掌柜",
+    "folder": "长沙府/人物",
+    "version": 1,
+    "desc": "布帽、长衫、折扇。",
+    "check": "切换动作和模型精度。展开模型配色可并列比较，修改只在本机生效。",
+    "themes": [
+      "changsha"
+    ],
+    "usage": [
+      {
+        "theme": "changsha",
+        "context": "长沙府漫游 · 人物",
+        "source": "SCENE-002",
+        "entities": [
+          {
+            "name": "茶肆掌柜 · 苏青春",
+            "source": "CSN-059"
+          }
+        ]
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.46,
+      0.16,
+      1
+    ],
+    "cast": {
+      "members": [
+        {
+          "i": 58,
+          "job": "茶肆掌柜",
+          "kind": "乡野",
+          "name": "苏青春",
+          "id": "CSN-059"
+        }
+      ]
+    }
+  },
+  {
+    "id": "CS-152",
+    "name": "酒客",
+    "folder": "长沙府/人物",
+    "version": 1,
+    "desc": "束发、长衫、折扇。",
+    "check": "切换动作和模型精度。展开模型配色可并列比较，修改只在本机生效。",
+    "themes": [
+      "changsha"
+    ],
+    "usage": [
+      {
+        "theme": "changsha",
+        "context": "长沙府漫游 · 人物",
+        "source": "SCENE-002",
+        "entities": [
+          {
+            "name": "酒客 · 陶青文",
+            "source": "CSN-060"
+          }
+        ]
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.46,
+      0.16,
+      1
+    ],
+    "cast": {
+      "members": [
+        {
+          "i": 59,
+          "job": "酒客",
+          "kind": "乡野",
+          "name": "陶青文",
+          "id": "CSN-060"
+        }
+      ]
+    }
+  },
+  {
+    "id": "CS-153",
+    "name": "采药人",
+    "folder": "长沙府/人物",
+    "version": 1,
+    "desc": "斗笠、短褂、药篓。共用造型的身份有采药人、埠头货郎。",
+    "check": "切换动作和模型精度。展开模型配色可并列比较，修改只在本机生效。",
+    "themes": [
+      "changsha"
+    ],
+    "usage": [
+      {
+        "theme": "changsha",
+        "context": "长沙府漫游 · 人物",
+        "source": "SCENE-002",
+        "entities": [
+          {
+            "name": "采药人 · 李禾和",
+            "source": "CSN-105"
+          },
+          {
+            "name": "埠头货郎 · 刘河云",
+            "source": "CSN-062"
+          }
+        ]
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.46,
+      0.16,
+      1
+    ],
+    "cast": {
+      "members": [
+        {
+          "i": 104,
+          "job": "采药人",
+          "kind": "乡野",
+          "name": "李禾和",
+          "id": "CSN-105"
+        },
+        {
+          "i": 61,
+          "job": "埠头货郎",
+          "kind": "乡野",
+          "name": "刘河云",
+          "id": "CSN-062"
+        }
+      ]
+    }
+  },
+  {
+    "id": "CS-154",
+    "name": "开福香客",
+    "folder": "长沙府/人物",
+    "version": 1,
+    "desc": "挽髻、长衫。共用造型的身份有开福香客、居家居民。",
+    "check": "切换动作和模型精度。展开模型配色可并列比较，修改只在本机生效。",
+    "themes": [
+      "changsha"
+    ],
+    "usage": [
+      {
+        "theme": "changsha",
+        "context": "长沙府漫游 · 人物",
+        "source": "SCENE-002",
+        "entities": [
+          {
+            "name": "开福香客 · 王河舟",
+            "source": "CSN-063"
+          },
+          {
+            "name": "开福香客 · 易河溪",
+            "source": "CSN-064"
+          },
+          {
+            "name": "开福香客 · 李河平",
+            "source": "CSN-065"
+          },
+          {
+            "name": "开福香客 · 曾河秋",
+            "source": "CSN-066"
+          },
+          {
+            "name": "开福香客 · 周河泉",
+            "source": "CSN-067"
+          },
+          {
+            "name": "居家居民 · 吴河清",
+            "source": "CSN-071"
+          }
+        ]
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.46,
+      0.16,
+      1
+    ],
+    "cast": {
+      "members": [
+        {
+          "i": 62,
+          "job": "开福香客",
+          "kind": "街坊",
+          "name": "王河舟",
+          "id": "CSN-063"
+        },
+        {
+          "i": 63,
+          "job": "开福香客",
+          "kind": "街坊",
+          "name": "易河溪",
+          "id": "CSN-064"
+        },
+        {
+          "i": 64,
+          "job": "开福香客",
+          "kind": "街坊",
+          "name": "李河平",
+          "id": "CSN-065"
+        },
+        {
+          "i": 65,
+          "job": "开福香客",
+          "kind": "街坊",
+          "name": "曾河秋",
+          "id": "CSN-066"
+        },
+        {
+          "i": 66,
+          "job": "开福香客",
+          "kind": "街坊",
+          "name": "周河泉",
+          "id": "CSN-067"
+        },
+        {
+          "i": 70,
+          "job": "居家居民",
+          "kind": "街坊",
+          "name": "吴河清",
+          "id": "CSN-071"
+        }
+      ]
+    }
+  },
+  {
+    "id": "CS-155",
+    "name": "持扇街坊",
+    "folder": "长沙府/人物",
+    "version": 1,
+    "desc": "束发、短褂、折扇。共用造型的身份有居家居民、坊间居民。",
+    "check": "切换动作和模型精度。展开模型配色可并列比较，修改只在本机生效。",
+    "themes": [
+      "changsha"
+    ],
+    "usage": [
+      {
+        "theme": "changsha",
+        "context": "长沙府漫游 · 人物",
+        "source": "SCENE-002",
+        "entities": [
+          {
+            "name": "居家居民 · 胡河安",
+            "source": "CSN-068"
+          },
+          {
+            "name": "居家居民 · 彭河河",
+            "source": "CSN-072"
+          },
+          {
+            "name": "坊间居民 · 谢河松",
+            "source": "CSN-076"
+          },
+          {
+            "name": "坊间居民 · 陶河和",
+            "source": "CSN-080"
+          },
+          {
+            "name": "坊间居民 · 胡平舟",
+            "source": "CSN-088"
+          },
+          {
+            "name": "坊间居民 · 彭平泉",
+            "source": "CSN-092"
+          }
+        ]
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.46,
+      0.16,
+      1
+    ],
+    "cast": {
+      "members": [
+        {
+          "i": 67,
+          "job": "居家居民",
+          "kind": "街坊",
+          "name": "胡河安",
+          "id": "CSN-068"
+        },
+        {
+          "i": 71,
+          "job": "居家居民",
+          "kind": "街坊",
+          "name": "彭河河",
+          "id": "CSN-072"
+        },
+        {
+          "i": 75,
+          "job": "坊间居民",
+          "kind": "街坊",
+          "name": "谢河松",
+          "id": "CSN-076"
+        },
+        {
+          "i": 79,
+          "job": "坊间居民",
+          "kind": "街坊",
+          "name": "陶河和",
+          "id": "CSN-080"
+        },
+        {
+          "i": 87,
+          "job": "坊间居民",
+          "kind": "街坊",
+          "name": "胡平舟",
+          "id": "CSN-088"
+        },
+        {
+          "i": 91,
+          "job": "坊间居民",
+          "kind": "街坊",
+          "name": "彭平泉",
+          "id": "CSN-092"
+        }
+      ]
+    }
+  },
+  {
+    "id": "CS-156",
+    "name": "长衫街坊",
+    "folder": "长沙府/人物",
+    "version": 1,
+    "desc": "布帽、长衫。共用造型的身份有居家居民、坊间居民。",
+    "check": "切换动作和模型精度。展开模型配色可并列比较，修改只在本机生效。",
+    "themes": [
+      "changsha"
+    ],
+    "usage": [
+      {
+        "theme": "changsha",
+        "context": "长沙府漫游 · 人物",
+        "source": "SCENE-002",
+        "entities": [
+          {
+            "name": "居家居民 · 罗河竹",
+            "source": "CSN-069"
+          },
+          {
+            "name": "坊间居民 · 黄河林",
+            "source": "CSN-073"
+          },
+          {
+            "name": "坊间居民 · 何河柏",
+            "source": "CSN-077"
+          },
+          {
+            "name": "坊间居民 · 李平文",
+            "source": "CSN-085"
+          },
+          {
+            "name": "坊间居民 · 罗平溪",
+            "source": "CSN-089"
+          }
+        ]
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.46,
+      0.16,
+      1
+    ],
+    "cast": {
+      "members": [
+        {
+          "i": 68,
+          "job": "居家居民",
+          "kind": "街坊",
+          "name": "罗河竹",
+          "id": "CSN-069"
+        },
+        {
+          "i": 72,
+          "job": "坊间居民",
+          "kind": "街坊",
+          "name": "黄河林",
+          "id": "CSN-073"
+        },
+        {
+          "i": 76,
+          "job": "坊间居民",
+          "kind": "街坊",
+          "name": "何河柏",
+          "id": "CSN-077"
+        },
+        {
+          "i": 84,
+          "job": "坊间居民",
+          "kind": "街坊",
+          "name": "李平文",
+          "id": "CSN-085"
+        },
+        {
+          "i": 88,
+          "job": "坊间居民",
+          "kind": "街坊",
+          "name": "罗平溪",
+          "id": "CSN-089"
+        }
+      ]
+    }
+  },
+  {
+    "id": "CS-157",
+    "name": "街坊长者",
+    "folder": "长沙府/人物",
+    "version": 1,
+    "desc": "布帽、长衫、折扇。",
+    "check": "切换动作和模型精度。展开模型配色可并列比较，修改只在本机生效。",
+    "themes": [
+      "changsha"
+    ],
+    "usage": [
+      {
+        "theme": "changsha",
+        "context": "长沙府漫游 · 人物",
+        "source": "SCENE-002",
+        "entities": [
+          {
+            "name": "街坊长者 · 张河桐",
+            "source": "CSN-075"
+          },
+          {
+            "name": "街坊长者 · 苏河青",
+            "source": "CSN-079"
+          },
+          {
+            "name": "街坊长者 · 王平禾",
+            "source": "CSN-083"
+          },
+          {
+            "name": "街坊长者 · 周平云",
+            "source": "CSN-087"
+          },
+          {
+            "name": "街坊长者 · 吴平秋",
+            "source": "CSN-091"
+          },
+          {
+            "name": "街坊长者 · 张平石",
+            "source": "CSN-095"
+          }
+        ]
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.46,
+      0.16,
+      1
+    ],
+    "cast": {
+      "members": [
+        {
+          "i": 74,
+          "job": "街坊长者",
+          "kind": "街坊",
+          "name": "张河桐",
+          "id": "CSN-075"
+        },
+        {
+          "i": 78,
+          "job": "街坊长者",
+          "kind": "街坊",
+          "name": "苏河青",
+          "id": "CSN-079"
+        },
+        {
+          "i": 82,
+          "job": "街坊长者",
+          "kind": "街坊",
+          "name": "王平禾",
+          "id": "CSN-083"
+        },
+        {
+          "i": 86,
+          "job": "街坊长者",
+          "kind": "街坊",
+          "name": "周平云",
+          "id": "CSN-087"
+        },
+        {
+          "i": 90,
+          "job": "街坊长者",
+          "kind": "街坊",
+          "name": "吴平秋",
+          "id": "CSN-091"
+        },
+        {
+          "i": 94,
+          "job": "街坊长者",
+          "kind": "街坊",
+          "name": "张平石",
+          "id": "CSN-095"
+        }
+      ]
+    }
+  },
+  {
+    "id": "CS-158",
+    "name": "挑菜人",
+    "folder": "长沙府/人物",
+    "version": 1,
+    "desc": "包巾、短褂、菜篓。共用造型的身份有挑菜人、赶集人。",
+    "check": "切换动作和模型精度。展开模型配色可并列比较，修改只在本机生效。",
+    "themes": [
+      "changsha"
+    ],
+    "usage": [
+      {
+        "theme": "changsha",
+        "context": "长沙府漫游 · 人物",
+        "source": "SCENE-002",
+        "entities": [
+          {
+            "name": "挑菜人 · 易禾青",
+            "source": "CSN-104"
+          },
+          {
+            "name": "赶集人 · 杨河竹",
+            "source": "CSN-078"
+          },
+          {
+            "name": "赶集人 · 陈平衡",
+            "source": "CSN-081"
+          },
+          {
+            "name": "赶集人 · 易平春",
+            "source": "CSN-084"
+          },
+          {
+            "name": "赶集人 · 贺平平",
+            "source": "CSN-090"
+          },
+          {
+            "name": "赶集人 · 黄平安",
+            "source": "CSN-093"
+          },
+          {
+            "name": "赶集人 · 谢平清",
+            "source": "CSN-096"
+          }
+        ]
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.46,
+      0.16,
+      1
+    ],
+    "cast": {
+      "members": [
+        {
+          "i": 103,
+          "job": "挑菜人",
+          "kind": "乡野",
+          "name": "易禾青",
+          "id": "CSN-104"
+        },
+        {
+          "i": 77,
+          "job": "赶集人",
+          "kind": "街坊",
+          "name": "杨河竹",
+          "id": "CSN-078"
+        },
+        {
+          "i": 80,
+          "job": "赶集人",
+          "kind": "街坊",
+          "name": "陈平衡",
+          "id": "CSN-081"
+        },
+        {
+          "i": 83,
+          "job": "赶集人",
+          "kind": "街坊",
+          "name": "易平春",
+          "id": "CSN-084"
+        },
+        {
+          "i": 89,
+          "job": "赶集人",
+          "kind": "街坊",
+          "name": "贺平平",
+          "id": "CSN-090"
+        },
+        {
+          "i": 92,
+          "job": "赶集人",
+          "kind": "街坊",
+          "name": "黄平安",
+          "id": "CSN-093"
+        },
+        {
+          "i": 95,
+          "job": "赶集人",
+          "kind": "街坊",
+          "name": "谢平清",
+          "id": "CSN-096"
+        }
+      ]
+    }
+  },
+  {
+    "id": "CS-159",
+    "name": "水车匠",
+    "folder": "长沙府/人物",
+    "version": 1,
+    "desc": "包巾、短褂、铁锤。",
+    "check": "切换动作和模型精度。展开模型配色可并列比较，修改只在本机生效。",
+    "themes": [
+      "changsha"
+    ],
+    "usage": [
+      {
+        "theme": "changsha",
+        "context": "长沙府漫游 · 人物",
+        "source": "SCENE-002",
+        "entities": [
+          {
+            "name": "水车匠 · 苏平山",
+            "source": "CSN-099"
+          }
+        ]
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.46,
+      0.16,
+      1
+    ],
+    "cast": {
+      "members": [
+        {
+          "i": 98,
+          "job": "水车匠",
+          "kind": "乡野",
+          "name": "苏平山",
+          "id": "CSN-099"
+        }
+      ]
+    }
+  },
+  {
+    "id": "CS-160",
+    "name": "铺卒",
+    "folder": "长沙府/人物",
+    "version": 1,
+    "desc": "红缨盔、护甲、粮袋。",
+    "check": "切换动作和模型精度。展开模型配色可并列比较，修改只在本机生效。",
+    "themes": [
+      "changsha"
+    ],
+    "usage": [
+      {
+        "theme": "changsha",
+        "context": "长沙府漫游 · 人物",
+        "source": "SCENE-002",
+        "entities": [
+          {
+            "name": "铺卒 · 陈禾松",
+            "source": "CSN-101"
+          }
+        ]
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.46,
+      0.16,
+      1
+    ],
+    "cast": {
+      "members": [
+        {
+          "i": 100,
+          "job": "铺卒",
+          "kind": "乡野",
+          "name": "陈禾松",
+          "id": "CSN-101"
+        }
+      ]
+    }
+  },
+  {
+    "id": "CS-161",
+    "name": "茶摊主",
+    "folder": "长沙府/人物",
+    "version": 1,
+    "desc": "挽髻、围裙、托盘。",
+    "check": "切换动作和模型精度。展开模型配色可并列比较，修改只在本机生效。",
+    "themes": [
+      "changsha"
+    ],
+    "usage": [
+      {
+        "theme": "changsha",
+        "context": "长沙府漫游 · 人物",
+        "source": "SCENE-002",
+        "entities": [
+          {
+            "name": "茶摊主 · 王禾竹",
+            "source": "CSN-103"
+          }
+        ]
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.46,
+      0.16,
+      1
+    ],
+    "cast": {
+      "members": [
+        {
+          "i": 102,
+          "job": "茶摊主",
+          "kind": "乡野",
+          "name": "王禾竹",
+          "id": "CSN-103"
+        }
+      ]
+    }
+  },
+  {
+    "id": "CS-162",
+    "name": "樵户",
+    "folder": "长沙府/人物",
+    "version": 1,
+    "desc": "斗笠、短褂、柴捆。",
+    "check": "切换动作和模型精度。展开模型配色可并列比较，修改只在本机生效。",
+    "themes": [
+      "changsha"
+    ],
+    "usage": [
+      {
+        "theme": "changsha",
+        "context": "长沙府漫游 · 人物",
+        "source": "SCENE-002",
+        "entities": [
+          {
+            "name": "樵户 · 周禾雨",
+            "source": "CSN-107"
+          }
+        ]
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.46,
+      0.16,
+      1
+    ],
+    "cast": {
+      "members": [
+        {
+          "i": 106,
+          "job": "樵户",
+          "kind": "乡野",
+          "name": "周禾雨",
+          "id": "CSN-107"
+        }
+      ]
+    }
+  },
+  {
+    "id": "CS-163",
+    "name": "马夫",
+    "folder": "长沙府/人物",
+    "version": 1,
+    "desc": "包巾、短褂、木桶。共用造型的身份有马夫、网匠。",
+    "check": "切换动作和模型精度。展开模型配色可并列比较，修改只在本机生效。",
+    "themes": [
+      "changsha"
+    ],
+    "usage": [
+      {
+        "theme": "changsha",
+        "context": "长沙府漫游 · 人物",
+        "source": "SCENE-002",
+        "entities": [
+          {
+            "name": "马夫 · 黄禾舟",
+            "source": "CSN-113"
+          },
+          {
+            "name": "网匠 · 何松云",
+            "source": "CSN-137"
+          }
+        ]
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.46,
+      0.16,
+      1
+    ],
+    "cast": {
+      "members": [
+        {
+          "i": 112,
+          "job": "马夫",
+          "kind": "乡野",
+          "name": "黄禾舟",
+          "id": "CSN-113",
+          "work": "拴马添草"
+        },
+        {
+          "i": 136,
+          "job": "网匠",
+          "kind": "乡野",
+          "name": "何松云",
+          "id": "CSN-137"
+        }
+      ]
+    }
+  },
+  {
+    "id": "CS-164",
+    "name": "水牛",
+    "folder": "长沙府/动物",
+    "version": 1,
+    "desc": "长沙乡野 · 牛角、肩峰和蹄足。",
+    "check": "切换动作和模型精度。展开模型配色可并列比较，修改只在本机生效。",
+    "themes": [
+      "changsha"
+    ],
+    "usage": [
+      {
+        "theme": "changsha",
+        "context": "长沙府漫游 · 动物",
+        "source": "SCENE-002",
+        "entities": []
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.93,
+      0.27,
+      0.68
+    ],
+    "cast": {
+      "species": "Buffalo"
+    }
+  },
+  {
+    "id": "CS-165",
+    "name": "黄犬",
+    "folder": "长沙府/动物",
+    "version": 1,
+    "desc": "长沙乡野 · 口鼻、立耳和摆尾。",
+    "check": "切换动作和模型精度。展开模型配色可并列比较，修改只在本机生效。",
+    "themes": [
+      "changsha"
+    ],
+    "usage": [
+      {
+        "theme": "changsha",
+        "context": "长沙府漫游 · 动物",
+        "source": "SCENE-002",
+        "entities": []
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.93,
+      0.27,
+      0.68
+    ],
+    "cast": {
+      "species": "Dog"
+    }
+  },
+  {
+    "id": "CS-166",
+    "name": "公鸡",
+    "folder": "长沙府/动物",
+    "version": 1,
+    "desc": "长沙乡野 · 鸡冠、尾羽和步态。",
+    "check": "切换动作和模型精度。展开模型配色可并列比较，修改只在本机生效。",
+    "themes": [
+      "changsha"
+    ],
+    "usage": [
+      {
+        "theme": "changsha",
+        "context": "长沙府漫游 · 动物",
+        "source": "SCENE-002",
+        "entities": []
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.93,
+      0.27,
+      0.68
+    ],
+    "cast": {
+      "species": "Rooster"
+    }
+  },
+  {
+    "id": "CS-167",
+    "name": "鸭",
+    "folder": "长沙府/动物",
+    "version": 1,
+    "desc": "长沙乡野 · 扁喙和蹼足。",
+    "check": "切换动作和模型精度。展开模型配色可并列比较，修改只在本机生效。",
+    "themes": [
+      "changsha"
+    ],
+    "usage": [
+      {
+        "theme": "changsha",
+        "context": "长沙府漫游 · 动物",
+        "source": "SCENE-002",
+        "entities": []
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.93,
+      0.27,
+      0.68
+    ],
+    "cast": {
+      "species": "Duck"
+    }
+  },
+  {
+    "id": "CS-168",
+    "name": "鹅",
+    "folder": "长沙府/动物",
+    "version": 1,
+    "desc": "长沙乡野 · 长颈和翼羽。",
+    "check": "切换动作和模型精度。展开模型配色可并列比较，修改只在本机生效。",
+    "themes": [
+      "changsha"
+    ],
+    "usage": [
+      {
+        "theme": "changsha",
+        "context": "长沙府漫游 · 动物",
+        "source": "SCENE-002",
+        "entities": []
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.93,
+      0.27,
+      0.68
+    ],
+    "cast": {
+      "species": "Goose"
+    }
   }
 ]
