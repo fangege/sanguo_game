@@ -13,11 +13,11 @@ const list=require('../../catalog.json').filter(m=>m.folder==='长沙模型库')
   if(/^\/models\/[A-Z]+-\d+\.glb$/.test(path))return route.fulfill({path:'assets/'+path.split('/').pop()})
   return route.fulfill({json:path==='/_gallery/folders'?{entries:[]}:[]})
  })
- assert.equal(list.length,27)
+ assert.equal(list.length,72)
  await p.goto('http://localhost/#CS-006')
  await p.waitForSelector('.side')
  await p.getByRole('searchbox').fill('长沙模型库')
- for(const {id,name} of list.filter(m=>!process.env.NEW_ONLY||Number(m.id.slice(3))>=13).sort((a,b)=>a.id==='CS-006'?-1:b.id==='CS-006'?1:0)){
+ for(const {id,name} of list.filter(m=>!process.env.NEW_ONLY||Number(m.id.slice(3))>=28).sort((a,b)=>a.id==='CS-006'?-1:b.id==='CS-006'?1:0)){
   const item=p.locator('.tree-model[data-model="'+id+'"]').first()
   await item.click();await p.waitForSelector('.side')
   assert.equal(await p.locator('#model-id').textContent(),id)

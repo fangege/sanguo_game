@@ -54,10 +54,12 @@ assert(city.visible)
 for(const id of cityAssets.slice(3))assert(stats[id]>0,id)
 assert.equal(stats['CS-012'],3)
 assert(stats['CS-001']>180&&stats.Hall>=12)
-assert.equal(visits.length,14)
-assert.equal(cityAssets.length,30)
+assert.equal(visits.length,19)
+assert.equal(cityAssets.length,69)
 const items=cityAssets.slice(15)
-assert.equal(items.length,15)
+assert.equal(items.length,54)
+assert.equal(stats['CS-052'],2)
+for(const number of [48,49,50,51,53,54])assert.equal(stats['CS-0'+number],undefined)
 const instanceTotal=ids=>ids.reduce((n,id)=>n+stats[id],0)
 console.log('new instances',instanceTotal(items),'all',instanceTotal(cityAssets.slice(3)))
 for(const key of items){
@@ -76,6 +78,16 @@ for(const key of items){
   console.log(key,depths.map(v=>v.toFixed(3)))
  }
 }
+// The northern boatman stands forward of the canopy, on the passenger boat.
+const last=name=>{
+ const o=city.getObjectByName(name),m=new T.Matrix4()
+ o.getMatrixAt(o.count-1,m)
+ return m
+}
+const deck=new T.Vector3().setFromMatrixPosition(last('CS-021')).applyMatrix4(last('CS-024').invert())
+assert(deck.x>2&&deck.x<3.36&&Math.abs(deck.z)<.47)
+assert(Math.abs(deck.y-(.65+.493*(deck.x/3.82)**3))<.055)
+console.log('PASS boatman on forward deck',deck.toArray())
 const field=view.district.paving
 assert(field.approaches.length>40)
 for(const [x,z] of [[574,570],[574,574],[574,576.5],[581.46,570.94]])assert(field.clearance(x,z)<-.15)

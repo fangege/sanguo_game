@@ -1,10 +1,11 @@
+import {lots,reserve,countryside,countryVisits} from './countryside.js'
 import * as T from 'three'
 import {streetField} from './paving.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
 // Grid of the original survey. Each cell represents about 27 m. North is -Z.
 const cs=i=>'CS-'+String(i).padStart(3,'0')
-export const cityAssets=['CITY-001','CITY-002','CITY-003',...Array.from({length:27},(_,i)=>cs(i+1))]
+export const cityAssets=['CITY-001','CITY-002','CITY-003',...Array.from({length:72},(_,i)=>i+1).filter(i=>!reserve.has(i)).map(cs)]
 export const world=([x,z])=>new T.Vector3((x-576)*.08182,0,(z-540)*.08312)
 const PI=Math.PI
 export const visits=[
@@ -21,7 +22,8 @@ export const visits=[
  ['临街饭庄',562.65,586.45,.31,.078,-.097,.057],
  ['卸粮埠',550.62,567.04,-.388,.245,.288,.052],
  ['湘江帆影',546.6,571.4,-.967,.588,.734,.09],
- ['百眼药堂',567.52,586.46,-.291,.075,.103,.057]
+ ['百眼药堂',567.52,586.46,-.291,.075,.103,.057],
+ ...countryVisits
 ]
 // Bucket terrain triangles by position. The city shares the actual GLB surface.
 export function sampler(terrain){
@@ -29,7 +31,10 @@ export function sampler(terrain){
  for(let i=0;i<ix.length;i+=3){
   const tri=[ix[i],ix[i+1],ix[i+2]].map(n=>new T.Vector3().fromBufferAttribute(p,n))
   const xs=tri.map(v=>v.x),zs=tri.map(v=>v.z)
-  if(xs[0]<-16||xs[0]>5||zs[0]<-11||zs[0]>11)continue
+  if(xs[0]<-16||xs[0]>5||zs[0]<-11||zs[0]>11){
+   const u=xs[0]/.08182+576,v=zs[0]/.08312+540
+   if(!lots.some(([x,z,a,b])=>Math.abs(u-x)<a+7&&Math.abs(v-z)<b+7))continue
+  }
   for(let x=Math.floor(Math.min(...xs));x<=Math.max(...xs);x++)
    for(let z=Math.floor(Math.min(...zs));z<=Math.max(...zs);z++){
     const k=x*256+z
@@ -47,18 +52,23 @@ export function sampler(terrain){
 }
 export function clearSite(x,z){
  const u=x/.08182+576,v=z/.08312+540
- return ((u-586)**2/145+(v-448)**2/215<1)||
+ return lots.some(([x,z,a,b])=>Math.abs(u-x)<a+2.7&&v>z-b-1.6&&v<z+b+10)||((u-586)**2/145+(v-448)**2/215<1)||
   (v>453&&v<510&&Math.abs(u-(585-(v-454)*.176))<5.4)||
   (u>425&&u<471&&v>614&&v<636&&Math.abs(v-624)<(u<461?9:5))
 }
-// Bench the two hillside sites only in the built-up view. Contours use surveyY.
+// Bench the hillside sites and rural lots only in the built-up view. Contours use surveyY.
 export function terraces(survey,height){
  const ground=survey.clone(),p=ground.attributes.position
  const sites=[[453,625,6,4],[433,623,4.5,3.2]].map(([x,z,a,b])=>[x,z,a,b,height(world([x,z]))])
+ const pads=lots.map(([x,z,a,b])=>[x,z,a,b,height(world([x,z]))])
  const original=new Float32Array(p.count)
  for(let i=0;i<p.count;i++){
   const u=p.getX(i)/.08182+576,v=p.getZ(i)/.08312+540
   original[i]=p.getY(i)
+  for(const [x,z,a,b,y] of pads){
+   const edge=Math.max(Math.abs(u-x)-a,Math.abs(v-z)-b)
+   if(edge<3.6&&original[i]>.014)p.setY(i,T.MathUtils.lerp(y,original[i],T.MathUtils.smoothstep(edge,.45,3.6)))
+  }
   for(const [x,z,a,b,y] of sites){
    const edge=Math.max(Math.abs(u-x)-a,Math.abs(v-z)-b)
    if(edge<5.8)p.setY(i,T.MathUtils.lerp(y-.013*(u-x),original[i],T.MathUtils.smoothstep(edge,2,5.8)))
@@ -76,8 +86,9 @@ export function city(model,parts,height,ring,gates){
  const batches=new Map(),templates=new Map()
  const source=(id,g,vertex=true)=>{templates.set(id,{g,vertex});batches.set(id,[])}
  // The very same GLBs as the gallery cards, combined for one draw call per type.
- for(let i=1;i<=cityAssets.length-3;i++){
-  const meshes=parts[i+2].children.map(n=>n.geometry)
+ for(let index=3;index<cityAssets.length;index++){
+  const i=Number(cityAssets[index].slice(3))
+  const meshes=parts[index].children.map(n=>n.geometry)
   const g=mergeGeometries(meshes)
   if(!g)throw Error('无法组合 '+cs(i))
   // The trade series shares native units, with explicit foot and waterline origins.
@@ -458,6 +469,7 @@ export function city(model,parts,height,ring,gates){
   }
  }
  const surface=new T.CanvasTexture(canvas);surface.flipY=false;surface.colorSpace=T.SRGBColorSpace;surface.anisotropy=4
+ countryside({trade,base,box,draw,cs,rand})
  const stats={}
  for(const [key,instances] of batches){
   if(!instances.length)continue

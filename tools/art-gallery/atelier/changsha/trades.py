@@ -142,7 +142,7 @@ def streetfood(drink):
         box(-.694,2.554,-.41,.84,.062,.07,post)
         sign('蒸餅',-.645,2.094,-.391,.386,True)
 
-def actor(i):
+def actor(i,fit=None):
     # Shoulders, elbows and wrists are fitted to each implement. +Z is forward.
     skin='bd8159';hair='30261e'
     dye=['633d2c','386471','9e603f','557070','967145'][i-18]
@@ -155,6 +155,7 @@ def actor(i):
       [(-.15,1.14,.323,.064,1.16,.464),(.414,1.495,.214,.22,1.655,.42)],
       [(-.384,1.09,.124,-.507,1.368,.057),(.321,1.03,.099,.272,.847,.263)]
     ][i-18]
+    if fit: dye,leg,lean,arms=fit
     for j,s in enumerate([-1,1]):
         step=s*(.159 if i not in (18,21) else .079)
         a=(s*.113,.823,0);b=(s*.146,.472,.09+step*.67);c=(s*(.237 if i in (18,21) else .146),.112,step)
@@ -197,6 +198,7 @@ def actor(i):
         pole(stop,stop+(w-e)*.06,.091,linen,'Cloth',.085)
         pole(stop,w,.062,skin,'肤色',.043,9)
         oval(x,y,z,.062,.07,.058,skin,'肤色')
+    if fit:return
     if i==18:
         box(0,.866,.213,.376,.627,.044,'4e3025')
         pole((-.38,1.439,.254),(-.38,1.947,.464),.028,ochre)
@@ -341,7 +343,7 @@ entries=[
 def build():
     cat=Path('catalog.json')
     rows=[m for m in json.loads(cat.read_text()) if not(m['id'].startswith('CS-') and 13<=int(m['id'][3:])<=27)]
-    assert sum(m['id'].startswith('CS-') for m in rows)==12
+    assert sum(m['id'].startswith('CS-') and int(m['id'][3:])<=12 for m in rows)==12
     for i,(name,desc,fn) in enumerate(entries,13):
         rnd.seed(12400+i);L.rng.seed(12400+i)
         id='CS-%03d'%i

@@ -103,6 +103,32 @@ vec3 flagstone(vec2 p,vec2 size,float pixel,vec3 fleck,vec3 grit){
 }
 vec3 streetFinish(vec3 land,vec3 site,vec3 coarse){
  vec2 p=site.xz/vec2(.08182,.08312)+vec2(576.,540.);
+ // Paths are surface colour. Irregular shoulders blend into the ground even
+ // at junctions. No stacked road strips or painted outlines.
+ float path=50.;
+ if(p.x>606.&&p.x<657.&&abs(p.y-582.)<13.){
+  path=abs(p.y-581.03-max(0.,632.-p.x)*.342-.155*sin(p.x*1.22))-.386+max(0.,p.x-648.);
+  path=min(path,max(abs(p.x-639.59)-.26,abs(p.y-580.5)-.65));
+ }else if(abs(p.x-502.)<17.&&abs(p.y-535.)<13.){
+  path=min(abs(p.y-534.04)-.749,abs(p.y-537.62-.21*sin(p.x))-.632);
+  path=min(path,abs(p.x-503.48+.38*sin(p.y*.912))-.614);
+  path+=max(0.,length((p-vec2(502.,535.))*vec2(.72,1.))-6.84);
+ }else if(abs(p.x-589.)<13.&&abs(p.y-416.)<15.){
+  path=min(abs(p.y-416.145+.246*sin(p.x*.868))-.529,abs(p.x-586.95+.633*sin(p.y*.56))-.417);
+  path+=max(0.,length(p-vec2(588.,416.))-9.91);
+ }else if(abs(p.x-752.)<14.&&abs(p.y-503.)<10.){
+  path=abs(p.y-506.47-.702*sin(p.x*.537))-.253+max(0.,abs(p.x-752.)-10.);
+ }else if(abs(p.x-919.)<17.&&abs(p.y-696.)<14.){
+  path=min(abs(p.y-693.865+.216*sin(p.x*.812))-.57,abs(p.x-922.46+.33*sin(p.y*.98))-.292);
+  path=min(path,abs(p.y-700.881+.19*sin(p.x))-.225);
+  path+=max(0.,length((p-vec2(919.,696.))*vec2(.69,1.))-8.61);
+ }
+ if(path<1.){
+  vec3 dust=texture2D(grain,p*.394).rgb-.5;
+  float speck=texture2D(grain,p*1.98).g-.5;
+  land=mix(land,vec3(.512,.359,.182)*(.996+dust.g*.498+speck*.36),
+   .918*(1.-smoothstep(-.19,.345,path+dust.x*.41+speck*.19)));
+ }
  vec2 coord=(p-vec2(400.,432.))/224.;
  if(any(lessThanEqual(coord,vec2(0.)))||any(greaterThanEqual(coord,vec2(1.))))return land;
  vec4 bed=texture2D(town,coord);

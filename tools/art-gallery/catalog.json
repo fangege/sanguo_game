@@ -11237,9 +11237,9 @@
     "id": "SCENE-002",
     "name": "长沙府 · 明清街市",
     "folder": "山水场景",
-    "version": 6,
-    "desc": "点「访古 · 选地点」看钉铁铺、临街饭庄、百眼药堂、卸粮埠与湘江帆影。长沙模型库共 27 件，搜索 CS- 可逐件查看。",
-    "check": "清代长沙布局示意，参考《清明上河图》市井和卸粮构图。钉铁作坊取材于太平街旧业。铺面、招牌、人物和船位为艺术推定，人物静态展示。",
+    "version": 7,
+    "desc": "在「访古 · 选地点」看城东菜园、溁湾市、新河泊湾、马王堆与黎圫水乡。长沙模型库共 72 件，搜索 CS- 可逐件查看。",
+    "check": "清代长沙布局示意，街市构图参考《清明上河图》。水渠、村舍和船位为场景设计，马王堆仅表现地表封土。人物与牲畜为静态模型。",
     "themes": [
       "classic"
     ],
@@ -12082,6 +12082,1306 @@
       "#80482c": "木构",
       "#b34228": "织物",
       "#494d51": "铁器"
+    }
+  },
+  {
+    "id": "CS-028",
+    "name": "水稻田",
+    "version": 1,
+    "folder": "长沙模型库",
+    "desc": "农业 · 成熟稻穗压弯，行距参差，稻根留浅水。乡野场景配套馆藏。",
+    "check": "设计参考（米） 6×4。后续游戏检查项：沿埂通行，田内缓行，远景合并稻丛。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 乡野模型 / 农业",
+        "source": "CS-028.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.57,
+      0.79,
+      1
+    ],
+    "paletteLabels": {
+      "#728943": "草叶",
+      "#ddbd51": "稻谷",
+      "#639f94": "水色",
+      "#886d4e": "土色"
+    }
+  },
+  {
+    "id": "CS-029",
+    "name": "秧田",
+    "version": 1,
+    "folder": "长沙模型库",
+    "desc": "农业 · 嫩绿秧行、插秧水面与补秧空位。乡野场景配套馆藏。",
+    "check": "设计参考（米） 4×3。后续游戏检查项：留一处蹲身插秧空间，秧苗不阻挡。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 乡野模型 / 农业",
+        "source": "CS-029.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.57,
+      0.79,
+      1
+    ],
+    "paletteLabels": {
+      "#728943": "草叶",
+      "#639f94": "水色",
+      "#886d4e": "土色"
+    }
+  },
+  {
+    "id": "CS-030",
+    "name": "菜畦",
+    "version": 1,
+    "folder": "长沙模型库",
+    "desc": "农业 · 窄畦深沟，叶菜丛和韭叶区分。乡野场景配套馆藏。",
+    "check": "设计参考（米） 4×3。后续游戏检查项：垄间留脚印路径，采菜点设畦端。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 乡野模型 / 农业",
+        "source": "CS-030.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.57,
+      0.79,
+      1
+    ],
+    "paletteLabels": {
+      "#728943": "草叶",
+      "#886d4e": "土色"
+    }
+  },
+  {
+    "id": "CS-031",
+    "name": "瓜架",
+    "version": 1,
+    "folder": "长沙模型库",
+    "desc": "农业 · 毛竹斜撑与绑索，瓜叶下挂丝瓜。乡野场景配套馆藏。",
+    "check": "设计参考（米） 3.6×2。后续游戏检查项：挑担避让两侧立柱，检查最低净高。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 乡野模型 / 农业",
+        "source": "CS-031.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.52,
+      0.392,
+      1
+    ],
+    "paletteLabels": {
+      "#80482c": "木料",
+      "#728943": "草叶"
+    }
+  },
+  {
+    "id": "CS-032",
+    "name": "田埂",
+    "version": 1,
+    "folder": "长沙模型库",
+    "desc": "农业 · 夯土凸脊、草边、两侧湿泥。乡野场景配套馆藏。",
+    "check": "设计参考（米） 5×1.2。后续游戏检查项：端面可接，坡面用平滑碰撞。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 乡野模型 / 农业",
+        "source": "CS-032.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.57,
+      0.79,
+      1
+    ],
+    "paletteLabels": {
+      "#728943": "草叶",
+      "#886d4e": "土色"
+    }
+  },
+  {
+    "id": "CS-033",
+    "name": "灌溉水渠",
+    "version": 1,
+    "folder": "长沙模型库",
+    "desc": "农业 · 石岸、浅槽、可提木闸。乡野场景配套馆藏。",
+    "check": "设计参考（米） 5×1.6。后续游戏检查项：水位高度统一，木闸独立控制。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 乡野模型 / 农业",
+        "source": "CS-033.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.57,
+      0.79,
+      1
+    ],
+    "paletteLabels": {
+      "#80482c": "木料",
+      "#938977": "石料",
+      "#639f94": "水色"
+    }
+  },
+  {
+    "id": "CS-034",
+    "name": "木水车",
+    "version": 1,
+    "folder": "长沙模型库",
+    "desc": "农业 · 木轮、辐条、竹筒、承轴支架。乡野场景配套馆藏。",
+    "check": "设计参考（米） 轮径 3.6。后续游戏检查项：预留轮轴转动与取水槽接口。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 乡野模型 / 农业",
+        "source": "CS-034.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.52,
+      0.392,
+      1
+    ],
+    "paletteLabels": {
+      "#80482c": "木料"
+    }
+  },
+  {
+    "id": "CS-035",
+    "name": "谷垛",
+    "version": 1,
+    "folder": "长沙模型库",
+    "desc": "农业 · 金黄禾束分层外翻，篾绳束腰。乡野场景配套馆藏。",
+    "check": "设计参考（米） 直径 2.4。后续游戏检查项：粗圆柱阻挡，近看无悬空草束。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 乡野模型 / 农业",
+        "source": "CS-035.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.43,
+      0.247,
+      1
+    ],
+    "paletteLabels": {
+      "#80482c": "木料",
+      "#ddbd51": "稻谷"
+    }
+  },
+  {
+    "id": "CS-036",
+    "name": "晒谷场",
+    "version": 1,
+    "folder": "长沙模型库",
+    "desc": "农业 · 浅色禾场、竹耙、稻谷和簸箕。乡野场景配套馆藏。",
+    "check": "设计参考（米） 7×5。后续游戏检查项：地面可走，器具靠边，手推车能进入。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 乡野模型 / 农业",
+        "source": "CS-036.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.57,
+      0.79,
+      1
+    ],
+    "paletteLabels": {
+      "#80482c": "木料",
+      "#b34228": "布料",
+      "#ddbd51": "稻谷",
+      "#886d4e": "土色"
+    }
+  },
+  {
+    "id": "CS-037",
+    "name": "稻草人",
+    "version": 1,
+    "folder": "长沙模型库",
+    "desc": "农业 · 竹竿十字架、破衣、草帽与散穗。乡野场景配套馆藏。",
+    "check": "设计参考（米） 高约 2。后续游戏检查项：立杆窄碰撞，袖口预留风动。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 乡野模型 / 农业",
+        "source": "CS-037.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.43,
+      0.247,
+      1
+    ],
+    "paletteLabels": {
+      "#80482c": "木料",
+      "#b34228": "布料"
+    }
+  },
+  {
+    "id": "CS-038",
+    "name": "茅草屋",
+    "version": 1,
+    "folder": "长沙模型库",
+    "desc": "村落 · 茅檐、夯土矮墙、小柴堆。乡野场景配套馆藏。",
+    "check": "设计参考（米） 5×4。后续游戏检查项：可到门口，核对低檐与跟随镜头。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 乡野模型 / 村落",
+        "source": "CS-038.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.43,
+      0.247,
+      1
+    ],
+    "paletteLabels": {
+      "#80482c": "木料",
+      "#605d59": "瓦顶",
+      "#938977": "石料",
+      "#ded1b5": "墙灰",
+      "#ddbd51": "稻谷"
+    }
+  },
+  {
+    "id": "CS-039",
+    "name": "土砖农舍",
+    "version": 1,
+    "folder": "长沙模型库",
+    "desc": "村落 · 青瓦、泥墙、木格窗和前廊。乡野场景配套馆藏。",
+    "check": "设计参考（米） 7×5。后续游戏检查项：院前通行，门扇与墙身分开规划。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 乡野模型 / 村落",
+        "source": "CS-039.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.43,
+      0.247,
+      1
+    ],
+    "paletteLabels": {
+      "#80482c": "木料",
+      "#605d59": "瓦顶",
+      "#938977": "石料",
+      "#ded1b5": "墙灰"
+    }
+  },
+  {
+    "id": "CS-040",
+    "name": "乡绅大院",
+    "version": 1,
+    "folder": "长沙模型库",
+    "desc": "村落 · 前门、内院、厢房、正厅与天井。乡野场景配套馆藏。",
+    "check": "设计参考（米） 16×14。后续游戏检查项：门洞至内院留连续通道，屋檐可淡出。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 乡野模型 / 村落",
+        "source": "CS-040.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.57,
+      0.79,
+      1
+    ],
+    "paletteLabels": {
+      "#80482c": "木料",
+      "#605d59": "瓦顶",
+      "#938977": "石料",
+      "#ded1b5": "墙灰",
+      "#b34228": "布料",
+      "#e1b45f": "彩饰"
+    }
+  },
+  {
+    "id": "CS-041",
+    "name": "乡村祠堂",
+    "version": 1,
+    "folder": "长沙模型库",
+    "desc": "村落 · 中轴祭堂、石阶、门额与香案。乡野场景配套馆藏。",
+    "check": "设计参考（米） 10×8。后续游戏检查项：台阶用斜面，正堂前留祭拜位。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 乡野模型 / 村落",
+        "source": "CS-041.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.52,
+      0.392,
+      1
+    ],
+    "paletteLabels": {
+      "#80482c": "木料",
+      "#605d59": "瓦顶",
+      "#938977": "石料",
+      "#ded1b5": "墙灰",
+      "#b34228": "布料",
+      "#e1b45f": "彩饰"
+    }
+  },
+  {
+    "id": "CS-042",
+    "name": "架空谷仓",
+    "version": 1,
+    "folder": "长沙模型库",
+    "desc": "村落 · 高脚垫石、通风板壁、仓门及短梯。乡野场景配套馆藏。",
+    "check": "设计参考（米） 4×3。后续游戏检查项：独立装卸点，背面不生成入口。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 乡野模型 / 村落",
+        "source": "CS-042.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.43,
+      0.247,
+      1
+    ],
+    "paletteLabels": {
+      "#80482c": "木料",
+      "#605d59": "瓦顶",
+      "#938977": "石料",
+      "#ded1b5": "墙灰"
+    }
+  },
+  {
+    "id": "CS-043",
+    "name": "牛棚",
+    "version": 1,
+    "folder": "长沙模型库",
+    "desc": "村落 · 半开敞棚、饲槽与拴牛柱。乡野场景配套馆藏。",
+    "check": "设计参考（米） 5×3.6。后续游戏检查项：入口供水牛转身，柱脚不得穿模。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 乡野模型 / 村落",
+        "source": "CS-043.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.43,
+      0.247,
+      1
+    ],
+    "paletteLabels": {
+      "#80482c": "木料",
+      "#605d59": "瓦顶",
+      "#938977": "石料",
+      "#ded1b5": "墙灰",
+      "#ddbd51": "稻谷"
+    }
+  },
+  {
+    "id": "CS-044",
+    "name": "竹篱笆",
+    "version": 1,
+    "folder": "长沙模型库",
+    "desc": "村落 · 削竹立片、交叉绑扎与端桩。乡野场景配套馆藏。",
+    "check": "设计参考（米） 长 3。后续游戏检查项：短段能转角，避免逐竹碰撞。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 乡野模型 / 村落",
+        "source": "CS-044.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.52,
+      0.392,
+      1
+    ],
+    "paletteLabels": {
+      "#80482c": "木料"
+    }
+  },
+  {
+    "id": "CS-045",
+    "name": "辘轳水井",
+    "version": 1,
+    "folder": "长沙模型库",
+    "desc": "村落 · 砌石井圈、绞轴、绳桶。乡野场景配套馆藏。",
+    "check": "设计参考（米） 井口约 1.2。后续游戏检查项：井沿阻挡，正面留汲水位置。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 乡野模型 / 村落",
+        "source": "CS-045.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.52,
+      0.392,
+      1
+    ],
+    "paletteLabels": {
+      "#80482c": "木料",
+      "#605d59": "瓦顶",
+      "#938977": "石料",
+      "#639f94": "水色"
+    }
+  },
+  {
+    "id": "CS-046",
+    "name": "村口牌楼",
+    "version": 1,
+    "folder": "长沙模型库",
+    "desc": "村落 · 简式木构、双柱、灰瓦压顶。乡野场景配套馆藏。",
+    "check": "设计参考（米） 宽约 6。后续游戏检查项：车、人、挑担都能穿过，仅大村用。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 乡野模型 / 村落",
+        "source": "CS-046.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.43,
+      0.247,
+      1
+    ],
+    "paletteLabels": {
+      "#80482c": "木料",
+      "#605d59": "瓦顶",
+      "#938977": "石料",
+      "#b34228": "布料",
+      "#e1b45f": "彩饰"
+    }
+  },
+  {
+    "id": "CS-047",
+    "name": "土地庙",
+    "version": 1,
+    "folder": "长沙模型库",
+    "desc": "村落 · 小神龛、香炉、供果与瓦檐。乡野场景配套馆藏。",
+    "check": "设计参考（米） 3×2.6。后续游戏检查项：放路口偏侧，供台不压主路。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 乡野模型 / 村落",
+        "source": "CS-047.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.43,
+      0.247,
+      1
+    ],
+    "paletteLabels": {
+      "#80482c": "木料",
+      "#605d59": "瓦顶",
+      "#938977": "石料",
+      "#ded1b5": "墙灰",
+      "#b34228": "布料",
+      "#e1b45f": "彩饰"
+    }
+  },
+  {
+    "id": "CS-048",
+    "name": "普通土坟",
+    "version": 1,
+    "folder": "长沙模型库",
+    "desc": "墓葬 · 覆草封土、零星野草、少量裸土。乡野场景配套馆藏。",
+    "check": "设计参考（米） 2.4×1.8。后续游戏检查项：低丘碰撞，勿与作物共用散布区域。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 乡野模型 / 墓葬",
+        "source": "CS-048.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.43,
+      0.247,
+      1
+    ],
+    "paletteLabels": {
+      "#728943": "草叶"
+    }
+  },
+  {
+    "id": "CS-049",
+    "name": "石碑墓",
+    "version": 1,
+    "folder": "长沙模型库",
+    "desc": "墓葬 · 碑座、石碑、小供台与封土。乡野场景配套馆藏。",
+    "check": "设计参考（米） 2.8×2.2。后续游戏检查项：碑面留白，避免伪造人名和年代。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 乡野模型 / 墓葬",
+        "source": "CS-049.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.43,
+      0.247,
+      1
+    ],
+    "paletteLabels": {
+      "#938977": "石料",
+      "#728943": "草叶"
+    }
+  },
+  {
+    "id": "CS-050",
+    "name": "家族墓园",
+    "version": 1,
+    "folder": "长沙模型库",
+    "desc": "墓葬 · 数冢错位、围边和祭扫小径。乡野场景配套馆藏。",
+    "check": "设计参考（米） 8×5。后续游戏检查项：可沿小径穿行，避免规则等距排列。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 乡野模型 / 墓葬",
+        "source": "CS-050.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.57,
+      0.79,
+      1
+    ],
+    "paletteLabels": {
+      "#938977": "石料",
+      "#728943": "草叶"
+    }
+  },
+  {
+    "id": "CS-051",
+    "name": "义冢",
+    "version": 1,
+    "folder": "长沙模型库",
+    "desc": "墓葬 · 合冢、界沟、记事碑。乡野场景配套馆藏。",
+    "check": "设计参考（米） 6×4。后续游戏检查项：按方志类型制作，旧址未定暂缓落位。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 乡野模型 / 墓葬",
+        "source": "CS-051.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.57,
+      0.79,
+      1
+    ],
+    "paletteLabels": {
+      "#938977": "石料",
+      "#728943": "草叶"
+    }
+  },
+  {
+    "id": "CS-052",
+    "name": "古代封土",
+    "version": 1,
+    "folder": "长沙模型库",
+    "desc": "墓葬 · 浅鞍形起伏、草甸和风蚀土坡。乡野场景配套馆藏。",
+    "check": "设计参考（米） 样块约 16×11。后续游戏检查项：按地形变形，同件两次摆放，不展示墓室。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 乡野模型 / 墓葬",
+        "source": "CS-052.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.57,
+      0.79,
+      1
+    ],
+    "paletteLabels": {
+      "#728943": "草叶"
+    }
+  },
+  {
+    "id": "CS-053",
+    "name": "王陵遗存",
+    "version": 1,
+    "folder": "长沙模型库",
+    "desc": "墓葬 · 覆土、残石阶、界墙与旧台基。乡野场景配套馆藏。",
+    "check": "设计参考（米） 样块约 14×12。后续游戏检查项：仅作远郊类型，复核遗址再定位。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 乡野模型 / 墓葬",
+        "source": "CS-053.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.57,
+      0.79,
+      1
+    ],
+    "paletteLabels": {
+      "#938977": "石料",
+      "#728943": "草叶"
+    }
+  },
+  {
+    "id": "CS-054",
+    "name": "墓道石刻",
+    "version": 1,
+    "folder": "长沙模型库",
+    "desc": "墓葬 · 石兽、蹲踞轮廓、雕凿底座。乡野场景配套馆藏。",
+    "check": "设计参考（米） 高约 1.8。后续游戏检查项：独立道具，普通墓区禁用，石刻形制待证。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 乡野模型 / 墓葬",
+        "source": "CS-054.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.43,
+      0.247,
+      1
+    ],
+    "paletteLabels": {
+      "#938977": "石料"
+    }
+  },
+  {
+    "id": "CS-055",
+    "name": "鱼塘",
+    "version": 1,
+    "folder": "长沙模型库",
+    "desc": "水乡 · 不规则塘岸、芦苇、荷叶、汲水石级。乡野场景配套馆藏。",
+    "check": "设计参考（米） 样块约 10×7。后续游戏检查项：定义岸线和涉水带，塘岸依地形调整。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 乡野模型 / 水乡",
+        "source": "CS-055.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.57,
+      0.79,
+      1
+    ],
+    "paletteLabels": {
+      "#80482c": "木料",
+      "#938977": "石料",
+      "#728943": "草叶",
+      "#639f94": "水色",
+      "#886d4e": "土色"
+    }
+  },
+  {
+    "id": "CS-056",
+    "name": "渔网",
+    "version": 1,
+    "folder": "长沙模型库",
+    "desc": "水乡 · 撑杆、菱形网眼、浮子与坠绳。乡野场景配套馆藏。",
+    "check": "设计参考（米） 跨度约 3。后续游戏检查项：网不做逐线碰撞，远景隐藏细绳。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 乡野模型 / 水乡",
+        "source": "CS-056.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.52,
+      0.392,
+      1
+    ],
+    "paletteLabels": {
+      "#80482c": "木料"
+    }
+  },
+  {
+    "id": "CS-057",
+    "name": "竹筏",
+    "version": 1,
+    "folder": "长沙模型库",
+    "desc": "水乡 · 粗竹分节、横木、缆结和撑篙。乡野场景配套馆藏。",
+    "check": "设计参考（米） 5×1.8。后续游戏检查项：甲板可站，配合水位和船工手位。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 乡野模型 / 水乡",
+        "source": "CS-057.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.57,
+      0.79,
+      1
+    ],
+    "paletteLabels": {
+      "#80482c": "木料"
+    }
+  },
+  {
+    "id": "CS-058",
+    "name": "乡间石桥",
+    "version": 1,
+    "folder": "长沙模型库",
+    "desc": "水乡 · 单孔拱、楔石、石栏与桥面。乡野场景配套馆藏。",
+    "check": "设计参考（米） 跨度约 8。后续游戏检查项：连续桥面，拱下预留小船通道。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 乡野模型 / 水乡",
+        "source": "CS-058.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.57,
+      0.79,
+      1
+    ],
+    "paletteLabels": {
+      "#938977": "石料"
+    }
+  },
+  {
+    "id": "CS-059",
+    "name": "木桥",
+    "version": 1,
+    "folder": "长沙模型库",
+    "desc": "水乡 · 原木桩、横梁、防滑板和简栏。乡野场景配套馆藏。",
+    "check": "设计参考（米） 跨度约 6。后续游戏检查项：两头衔接田埂，板缝不绊脚。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 乡野模型 / 水乡",
+        "source": "CS-059.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.57,
+      0.79,
+      1
+    ],
+    "paletteLabels": {
+      "#80482c": "木料"
+    }
+  },
+  {
+    "id": "CS-060",
+    "name": "乡间渡口",
+    "version": 1,
+    "folder": "长沙模型库",
+    "desc": "水乡 · 坡岸石踏步、缆桩、候船草棚。乡野场景配套馆藏。",
+    "check": "设计参考（米） 约 6×5。后续游戏检查项：预留客船停靠和上下船点。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 乡野模型 / 水乡",
+        "source": "CS-060.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.57,
+      0.79,
+      1
+    ],
+    "paletteLabels": {
+      "#80482c": "木料",
+      "#605d59": "瓦顶",
+      "#938977": "石料",
+      "#b34228": "布料",
+      "#ddbd51": "稻谷",
+      "#e1b45f": "彩饰"
+    }
+  },
+  {
+    "id": "CS-061",
+    "name": "河堤",
+    "version": 1,
+    "folder": "长沙模型库",
+    "desc": "水乡 · 草坡、夯土堤顶和块石护脚。乡野场景配套馆藏。",
+    "check": "设计参考（米） 段长 8。后续游戏检查项：沿线拼接，可步行，区分迎水面。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 乡野模型 / 水乡",
+        "source": "CS-061.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.57,
+      0.79,
+      1
+    ],
+    "paletteLabels": {
+      "#938977": "石料",
+      "#728943": "草叶",
+      "#886d4e": "土色"
+    }
+  },
+  {
+    "id": "CS-062",
+    "name": "扶锄农夫",
+    "version": 1,
+    "folder": "长沙模型库",
+    "desc": "人物 · 卷袖、绑腿、双手执长锄。静态姿态，供近景检查。",
+    "check": "设计参考（米） 身高约 1.72。后续游戏检查项：手掌贴柄，挥锄时锄刃不碰腿。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 乡野模型 / 人物",
+        "source": "CS-062.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.43,
+      0.247,
+      1
+    ],
+    "paletteLabels": {
+      "#80482c": "木料",
+      "#b34228": "布料",
+      "#2b7167": "衣饰",
+      "#494d51": "铁件"
+    }
+  },
+  {
+    "id": "CS-063",
+    "name": "插秧妇人",
+    "version": 1,
+    "folder": "长沙模型库",
+    "desc": "人物 · 束发、短衣、弯腰持秧束。静态姿态，供近景检查。",
+    "check": "设计参考（米） 站高约 1.62。后续游戏检查项：脚掌入浅水，检查俯身时的袖口和膝盖。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 乡野模型 / 人物",
+        "source": "CS-063.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.43,
+      0.247,
+      1
+    ],
+    "paletteLabels": {
+      "#80482c": "木料",
+      "#b34228": "布料",
+      "#2b7167": "衣饰",
+      "#728943": "草叶"
+    }
+  },
+  {
+    "id": "CS-064",
+    "name": "牧童",
+    "version": 1,
+    "folder": "长沙模型库",
+    "desc": "人物 · 短褂、草帽、横笛。静态姿态，供近景检查。",
+    "check": "设计参考（米） 身高约 1.30。后续游戏检查项：与水牛并行，视线及牵引点匹配。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 乡野模型 / 人物",
+        "source": "CS-064.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.43,
+      0.247,
+      1
+    ],
+    "paletteLabels": {
+      "#80482c": "木料",
+      "#b34228": "布料",
+      "#2b7167": "衣饰"
+    }
+  },
+  {
+    "id": "CS-065",
+    "name": "渔夫",
+    "version": 1,
+    "folder": "长沙模型库",
+    "desc": "人物 · 斗笠、收网姿态、腰挂鱼篓。静态姿态，供近景检查。",
+    "check": "设计参考（米） 身高约 1.70。后续游戏检查项：手位与网绳贴合，保持船上重心。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 乡野模型 / 人物",
+        "source": "CS-065.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.43,
+      0.247,
+      1
+    ],
+    "paletteLabels": {
+      "#80482c": "木料",
+      "#b34228": "布料",
+      "#2b7167": "衣饰"
+    }
+  },
+  {
+    "id": "CS-066",
+    "name": "挑菜农",
+    "version": 1,
+    "folder": "长沙模型库",
+    "desc": "人物 · 肩挑竹扁担，前后两筐鲜叶。静态姿态，供近景检查。",
+    "check": "设计参考（米） 身高约 1.66。后续游戏检查项：穿门时检查担宽，转身筐不碰腿。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 乡野模型 / 人物",
+        "source": "CS-066.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.43,
+      0.247,
+      1
+    ],
+    "paletteLabels": {
+      "#80482c": "木料",
+      "#b34228": "布料",
+      "#2b7167": "衣饰",
+      "#728943": "草叶"
+    }
+  },
+  {
+    "id": "CS-067",
+    "name": "樵夫",
+    "version": 1,
+    "folder": "长沙模型库",
+    "desc": "人物 · 背负柴束、肩带、手执短斧。静态姿态，供近景检查。",
+    "check": "设计参考（米） 身高约 1.71。后续游戏检查项：背带贴体，斧口远离小腿。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 乡野模型 / 人物",
+        "source": "CS-067.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.43,
+      0.247,
+      1
+    ],
+    "paletteLabels": {
+      "#80482c": "木料",
+      "#b34228": "布料",
+      "#2b7167": "衣饰",
+      "#494d51": "铁件"
+    }
+  },
+  {
+    "id": "CS-068",
+    "name": "水牛",
+    "version": 1,
+    "folder": "长沙模型库",
+    "desc": "牲畜 · 后掠弯角、厚肩、分趾蹄和尾穗。静态姿态，供近景检查。",
+    "check": "设计参考（米） 肩高约 1.38。后续游戏检查项：四足着地，低头时双角不穿栏。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 乡野模型 / 牲畜",
+        "source": "CS-068.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.68,
+      0.258,
+      1
+    ],
+    "paletteLabels": {
+      "#966237": "毛色"
+    }
+  },
+  {
+    "id": "CS-069",
+    "name": "鸡",
+    "version": 1,
+    "folder": "长沙模型库",
+    "desc": "牲畜 · 冠、喙、爪与分层弧尾。静态姿态，供近景检查。",
+    "check": "设计参考（米） 高约 0.46。后续游戏检查项：脚爪落地，小动物不阻断通行。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 乡野模型 / 牲畜",
+        "source": "CS-069.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.68,
+      0.258,
+      1
+    ],
+    "paletteLabels": {
+      "#80482c": "木料",
+      "#ede2bf": "羽色"
+    }
+  },
+  {
+    "id": "CS-070",
+    "name": "鸭",
+    "version": 1,
+    "folder": "长沙模型库",
+    "desc": "牲畜 · 扁喙、蹼足、短颈与上翘尾。静态姿态，供近景检查。",
+    "check": "设计参考（米） 体长约 0.58。后续游戏检查项：水陆两种落点，藏住水下足部。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 乡野模型 / 牲畜",
+        "source": "CS-070.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.68,
+      0.258,
+      1
+    ],
+    "paletteLabels": {
+      "#80482c": "木料",
+      "#ede2bf": "羽色"
+    }
+  },
+  {
+    "id": "CS-071",
+    "name": "鹅",
+    "version": 1,
+    "folder": "长沙模型库",
+    "desc": "牲畜 · 长颈、额瘤、宽翅和橙色蹼足。静态姿态，供近景检查。",
+    "check": "设计参考（米） 高约 0.90。后续游戏检查项：与鸭同框仍能凭轮廓辨认。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 乡野模型 / 牲畜",
+        "source": "CS-071.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.68,
+      0.258,
+      1
+    ],
+    "paletteLabels": {
+      "#80482c": "木料",
+      "#ede2bf": "羽色"
+    }
+  },
+  {
+    "id": "CS-072",
+    "name": "黄犬",
+    "version": 1,
+    "folder": "长沙模型库",
+    "desc": "牲畜 · 黄褐毛、竖耳、卷尾与浅色胸腹。静态姿态，供近景检查。",
+    "check": "设计参考（米） 肩高约 0.53。后续游戏检查项：看门姿势避开门洞，四足和尾巴独立检查。",
+    "themes": [
+      "classic"
+    ],
+    "usage": [
+      {
+        "theme": "classic",
+        "context": "长沙府 · 乡野模型 / 牲畜",
+        "source": "CS-072.glb"
+      }
+    ],
+    "references": [],
+    "previewDirection": [
+      0.68,
+      0.258,
+      1
+    ],
+    "paletteLabels": {
+      "#966237": "毛色"
     }
   }
 ]
