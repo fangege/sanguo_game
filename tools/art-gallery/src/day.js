@@ -1,3 +1,4 @@
+import {validRoom} from './thresholds.js'
 import {dist,limit,gates,inDoor,line} from './walk.js'
 import {sites,population,gateState,crossing,ticket,east,west,daily,grain,goods,bell} from './life.js'
 export function calendar(geo){
@@ -132,7 +133,7 @@ export function calendar(geo){
   if(data?.v!==1||!a||!Number.isFinite(a.t)||a.t<0||a.t>=1440||!Array.isArray(a.player)||a.player.length!==3||!a.player.every(Number.isFinite)||!Array.isArray(a.book)||!Number.isInteger(a.follow)||a.follow>=people.length||a.follow< -1)throw Error('存档不兼容')
   if(a.player[0]<416||a.player[0]>936||a.player[1]<406||a.player[1]>707||!Number.isInteger(a.day)||a.day<1||
    ![a.zoom,a.pitch,a.bearing,a.yaw].every(Number.isFinite)||![.5,2,8,30,90].includes(a.rate)||
-   (a.ride&&![0,1].includes(a.ride.side))||!a.hold)throw Error('存档坐标无效')
+   (a.ride&&![0,1].includes(a.ride.side))||!a.hold||!validRoom(a))throw Error('存档坐标无效')
   restore(a)
  }
  restore()

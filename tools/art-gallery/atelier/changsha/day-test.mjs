@@ -27,6 +27,8 @@ import {geography,gates,dist,wall} from '../../src/walk.js'
 import {daily,goods,grain,ticket,gateState,sites,east,west} from '../../src/life.js'
 import {calendar} from '../../src/day.js'
 const geo=geography(view.district),d=calendar(geo),all=d.people
+import {inspectDoors} from './threshold-test.mjs'
+inspectDoors(d)
 assert.equal(all.length,96)
 for(const field of ['id','name','bed'])assert.equal(new Set(all.map(o=>o[field])).size,96,field)
 for(const o of all)assert(o.home&&o.house&&o.events.length)

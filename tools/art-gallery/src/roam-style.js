@@ -17,7 +17,7 @@ export const sheet=`
 .cs-life .actions{right:12px;bottom:15px}
 .cs-life .actions button{min-height:40px}
 .cs-life .actions button:last-child{background:#ffdf9f;color:#19352e;font-weight:bold}
-.cs-life:has(.book:not([hidden])) canvas.local-map{display:none}
+.cs-life.indoors canvas.local-map,.cs-life:has(.book:not([hidden])) canvas.local-map{display:none}
 .cs-life .book{z-index:2;pointer-events:auto;top:58px;right:12px;max-height:calc(100% - 70px);overflow:auto;width:min(365px,94%);padding:14px;touch-action:pan-y}
 .cs-life .book h3{margin:0 0 7px;font:600 18px serif;color:var(--brass);letter-spacing:2px}
 .cs-life .book section{display:flex;gap:5px;flex-wrap:wrap;margin:7px 0 13px}

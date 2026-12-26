@@ -43,7 +43,8 @@ function packVariant(raw,baseId){
  header.writeUInt32LE(cut);header.writeUInt32LE(offset,4);header.writeUInt32LE(length,8)
  return Buffer.concat([header,raw.subarray(0,cut),raw.subarray(cut+length)])
 }
-for(const id of assets.keys()){
+const clientOnly=process.argv.includes('--client-only')
+if(!clientOnly)for(const id of assets.keys()){
  const base=catalog.find(m=>m.id===id)?.recipeBase
  const raw=read('assets/'+id+'.glb')
  if(raw.readUInt32LE(0)!==0x46546c67||raw.readUInt32LE(8)!==raw.length)throw Error('Invalid GLB: '+id)
@@ -52,7 +53,7 @@ for(const id of assets.keys()){
  write('out/'+id+'.glb.gz',bytes)
 }
 const header='<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>三国资源馆 · 模型库</title><style>'+read('src/style.css')+'</style><div id="app"></div>'
-write('out/index.html',header+'<script src="/gallery.js?v=1.31.0"></script></html>')
+write('out/index.html',header+'<script src="/gallery.js?v=1.32.0"></script></html>')
 for(const f of ['index.html','gallery.js'])write('out/'+f+'.gz',gzipSync(read('out/'+f),{level:9}))
-write('out/Sanguo-Gallery-V1.html',header+'<script>window.pack='+JSON.stringify(pack)+'</script><script>'+read('out/gallery.js','utf8').replaceAll(/<\/script/gi,'<\\/script')+'</script></html>')
+if(!clientOnly)write('out/Sanguo-Gallery-V1.html',header+'<script>window.pack='+JSON.stringify(pack)+'</script><script>'+read('out/gallery.js','utf8').replaceAll(/<\/script/gi,'<\\/script')+'</script></html>')
 

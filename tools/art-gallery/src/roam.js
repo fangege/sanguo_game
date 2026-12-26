@@ -1,3 +1,5 @@
+import {precinct} from './precinct.js'
+import {enter,findDoor} from './thresholds.js'
 import {compass} from './compass.js'
 import * as T from 'three'
 import {geography,gates,limit,dist} from './walk.js'
@@ -12,12 +14,13 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
  ui.className='cs-life'
  const btn=(k,v)=>'<button data-cmd="'+k+'">'+v+'</button>'
  const options=rows=>rows.map((n,i)=>'<option value="'+i+'">'+n+'</option>').join('')
+ let room
  const pages=['行程','居民','时辰']
  const hours=[[350,'拂晓'],[362,'开城'],[394,'过江'],[530,'肉市'],[581,'卸粮'],[699,'午间'],[950,'下学'],[1138,'关城'],[1320,'入夜']]
  ui.innerHTML='<style>'+sheet+'</style><div class="bar"><div class="stamp"><span class="seal">长沙府</span><time></time></div>'+pages.map((n,i)=>btn('tab'+i,n)).join('')+btn('exit','退出')+'</div>'+
- '<div class="hint">WASD 行走　拖动转向　Shift 跑　E 交谈或搭船</div>'+
+ '<div class="hint">WASD 行走　拖动转向　E 进门、交谈或搭船</div>'+
  '<div class="task"><strong></strong><span></span></div><div class="pad"><i></i></div><div class="actions">'+btn('run','跑步')+btn('act','交谈')+'</div><div class="toast" hidden></div>'+
- '<div class="book" hidden><div><h3>长沙行程</h3><select aria-label="前往地点">'+options(sites.map(r=>r[0]))+'</select><section>'+btn('go','前往')+btn('up','沿石阶上山')+btn('down','下山')+'</section><small>选择地点可快速前往。沿古道行进时，按方向键即可自行接管。客渡每半小时一班，清晨六时首航，十七时三十分末航。</small><section>'+btn('pier','文津候船')+btn('market','太平街')+btn('port','看卸粮')+'</section><h3>旅人手记</h3><section>'+btn('save','保存进度')+btn('load','读取进度')+btn('reset','重新开始')+'</section><small>进度保存在当前浏览器。拖动调整视角，滚轮缩放。按 E 互动，空格暂停时钟。</small></div>'+
+ '<div class="book" hidden><div><h3>长沙行程</h3><select aria-label="前往地点">'+options(sites.map(([n])=>n==='巡抚署'?'巡抚署（衙门）':n==='马王堆'?'马王堆地宫':n))+'</select><section>'+btn('go','前往')+btn('up','沿石阶上山')+btn('down','下山')+'</section><small>选择开福寺、岳麓书院、巡抚署或马王堆，抵达后点「进入」或按 E。沿古道行进时，按方向键即可自行接管。客渡每半小时一班，清晨六时首航，十七时三十分末航。</small><section>'+btn('pier','文津候船')+btn('market','太平街')+btn('port','看卸粮')+'</section><h3>旅人手记</h3><section>'+btn('save','保存进度')+btn('load','读取进度')+btn('reset','重新开始')+'</section><small>进度保存在当前浏览器。拖动调整视角，滚轮缩放。按 E 互动，空格暂停时钟。</small></div>'+
  '<div><h3>长沙户簿 · 九十六人</h3><select aria-label="查看居民">'+options(day.people.map(o=>o.name+' · '+o.job+(o.post?' · '+o.post:'')))+'</select><section>'+btn('follow','跟随此人')+btn('return','回到旅人')+'</section><article></article><section>'+btn('student','书生')+btn('meat','肉贩')+btn('farm','农夫')+btn('guard','守门')+btn('cargo','脚夫')+btn('temple','香客')+'</section><small>跟随只切换观察视角。居民进屋后，镜头停在住宅门口。关闭户簿可继续观看。</small></div>'+
  '<div><h3>一日光景</h3><input aria-label="调整时辰" type="range" min="0" max="1439" step="1"><section>'+btn('pause','暂停')+btn('speed','流速')+btn('dawn','睡到明早')+'</section><section>'+hours.map(([a,b])=>btn('h'+a,bell(a)+' '+b)).join('')+'</section><article></article><section>'+btn('stop','今日停航')+'</section><small>拖动时刻后时钟暂停。停航仅在首班前切换。过江时可选择直接靠岸。按住方向键仍可在暂停时探索。</small></div></div>'
  el.append(ui)
@@ -43,6 +46,19 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
   $('.task span').textContent=g?g.name+' · '+gateState(g,t,s.player,s.hold):dist(p,sites[5][1])<7?'船上 '+f.boat+' · 搬运 '+f.carry+' · 岸边 '+f.quay+' · 入库 '+f.store:dist(p,[565,584])<6?'肉案 '+q.market+' 份 · 饭庄 '+q.kitchen+' 份':o?'住处 '+o.house+'　床位 '+o.number:'拖动转向 · E 互动'
   cmd('act').textContent=o?'回到旅人':s.ride?'直接靠岸':Math.min(dist(p,east),dist(p,west))<1.8?'搭船':day.nearest()?'交谈':'问路'
   cmd('run').textContent=run?'慢走':'跑步'
+  const gate=findDoor(s)
+  cmd('exit').textContent=room?'返回长沙府':'退出'
+  $('.seal').textContent=room?.title.name||'长沙府'
+  if(room){
+   const note=room.plan.nearby(s.room)
+   $('strong').textContent=note?.title||room.title.name+' · '+room.title.zone
+   $('.task span').textContent=note?'按 E 或点查看':room.title.intro
+   cmd('act').textContent=note?'查看'+note.title.split(' · ')[0]:'场景导览'
+  }else if(gate){
+   cmd('act').textContent='进入'+gate.name
+   $('strong').textContent=gate.name+' · 入口'
+   $('.task span').textContent='按 E 或点击进入'
+  }
   if(tab===1){
    const a=day.people[+person.value],v=day.poses[a.i],next=a.events.filter(e=>e.begin>t).sort((a,b)=>a.begin-b.begin)[0]
    identity.textContent=a.id+'　'+a.name+' · '+a.job+'　'+v.activity+'　住处 '+a.house+' / '+a.number+' 号床　'+(next&&!s.stop?'下一项 '+bell(next.begin)+' '+(next.activity||'乘渡'):'')+(a.rider===7&&s.book.length?'　满员时顺延半小时':'')
@@ -57,6 +73,13 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
   if(!show)return
   const s=day.s,t=s.t
   const night=1-T.MathUtils.smoothstep(t,297,395)*(1-T.MathUtils.smoothstep(t,1050,1180))
+  if(room?.plan.id!==s.room?.id){
+   room?.dispose();room=null;last=null
+   if(s.room){room=precinct(s.room.id);hint.hidden=true}
+   ui.classList.toggle('indoors',!!room)
+   renderer.shadowMap.needsUpdate=true
+  }
+  if(room){room.pose(s.room,camera.aspect,night);labels();return}
   const storm=uniforms.storm.value
   light.color.setHex(night>.17?0xffbe7d:0xffe6c1).lerp(new T.Color(0x779bd7),night**3)
   light.intensity=(1-night*.89)*(2.59-storm*1.76)
@@ -86,7 +109,8 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
  }
  function command(k){
   const s=day.s
-  if(k==='exit'){exit();return}
+  if(k==='exit'&&!s.room){exit();return}
+  if(k==='exit')k='leave'
   if(k.startsWith('tab'))toggle(tab===+k[3]?-1:+k[3])
   else if(k==='run')run=!run
   else if(k==='pause')s.paused=!s.paused
@@ -98,18 +122,26 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
   else if(/^h\d/.test(k))toast(day.seek(+k.slice(1)))
   else{
    toggle(-1)
-   if(k==='act')toast(day.act())
+   if(k==='leave'){
+    const name=room.title.name
+    delete s.room;keys.clear();stick=[0,0];day.update();toast('已回到'+name+'入口')
+   }else if(k==='act'){
+    if(room)toast(room.plan.nearby(s.room)?.info||room.title.intro+'。可查看'+room.plan.notes.map(n=>n.title.split(' · ')[0]).join('、')+'。')
+    else if(findDoor(s)){
+     enter(s);keys.clear();stick=[0,0];hint.hidden=true;$('.toast').hidden=true
+    }else toast(day.act())
+   }
    if(k==='save'||k==='load')try{
     if(k==='save'){localStorage.setItem('changsha-life-1',day.save());toast('已保存第 '+s.day+' 日 '+bell(s.t))}
     else{day.load(localStorage.getItem('changsha-life-1'));toast('已读取进度')}
    }catch{toast('暂无可用存档，或浏览器禁用了本地存储')}
    if(k==='reset')day.restore()
-   if(k==='up'||k==='down'){toast(day.trail(k==='down'));s.paused=false}
+   if(k==='up'||k==='down'){delete s.room;toast(day.trail(k==='down'));s.paused=false}
    if(k==='return')s.follow=-1
    const dest={go:+place.value,pier:6,market:0,port:5}[k]
-   if(dest!=null)toast(day.place(dest))
+   if(dest!=null){delete s.room;toast(day.place(dest))}
    const who={follow:+person.value,student:0,meat:8,farm:28,guard:50,cargo:22,temple:5}[k]
-   if(who!=null){s.follow=who;s.path=null;const job=day.people[who]
+   if(who!=null){delete s.room;s.follow=who;s.path=null;const job=day.people[who]
     s.bearing=job.kind==='乡野'?-1.35:job.gate!=null?Math.atan2(-gates[job.gate].v,gates[job.gate].u):.47
     s.pitch=job.kind==='乡野'?.63:.5;s.zoom=job.kind==='乡野'?.49:.291;person.value=who}
   }
@@ -122,11 +154,11 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
  on(canvas,'pointerdown',e=>{if(show){down=e;canvas.setPointerCapture(e.pointerId);toggle(-1)}})
  on(canvas,'pointermove',e=>{
   if(!show||!down||down.pointerId!==e.pointerId)return
-  const s=day.s;s.bearing-=(e.clientX-down.clientX)*.008;s.pitch=limit(s.pitch+(e.clientY-down.clientY)*.007,.065,1.4)
+  const s=day.s.room||day.s;s.bearing-=(e.clientX-down.clientX)*.008;s.pitch=limit(s.pitch+(e.clientY-down.clientY)*.007,room?.04:.065,room?.8:1.4)
   down=e;paint();redraw()
  })
  on(canvas,'lostpointercapture',()=>down=null)
- on(canvas,'wheel',e=>{if(show){e.preventDefault();day.s.zoom=limit(day.s.zoom*Math.exp(e.deltaY*.0011),.16,1.15);paint();redraw()}},{passive:false})
+ on(canvas,'wheel',e=>{if(show){e.preventDefault();const v=day.s.room||day.s;v.zoom=limit(v.zoom*Math.exp(e.deltaY*.0011),room?2.6:.16,room?7.5:1.15);paint();redraw()}},{passive:false})
  function steer(e){
   const b=pad.getBoundingClientRect(),x=e.clientX-b.left-b.width/2,z=e.clientY-b.top-b.height/2,l=Math.max(26,Math.hypot(x,z))
   stick=[x/l,z/l];$('i').style.transform='translate('+stick[0]*26+'px,'+stick[1]*26+'px)';redraw()
@@ -139,7 +171,7 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
   const k=e.key.toLowerCase()
   if(!['w','a','s','d','arrowup','arrowdown','arrowright','arrowleft','shift','e',' ','escape'].includes(k))return
   e.preventDefault();if(e.repeat)return
-  if(k==='e')command('act');else if(k===' ')command('pause');else if(k==='escape')toggle(-1);else keys.add(k)
+  if(k==='e')command('act');else if(k===' ')command('pause');else if(k==='escape'){if(room&&book.hidden)command('leave');else toggle(-1)}else keys.add(k)
   redraw()
  })
  on(window,'keyup',e=>keys.delete(e.key.toLowerCase()))
@@ -147,18 +179,23 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
  function advance(dt){
   if(!show)return
   const s=day.s,held=(a,b)=>Number(keys.has(a)||keys.has(b))
-  day.walk(dt,stick[0]+held('d','arrowright')-held('a','arrowleft'),stick[1]+held('s','arrowdown')-held('w','arrowup'),run||keys.has('shift'))
+  const x=stick[0]+held('d','arrowright')-held('a','arrowleft'),z=stick[1]+held('s','arrowdown')-held('w','arrowup')
+  if(room)room.plan.move(s.room,dt,x,z,run||keys.has('shift'))
+  else day.walk(dt,x,z,run||keys.has('shift'))
   if(!s.paused)day.advance(dt*s.rate)
   paint()
  }
  function active(enable){
   show=enable;ui.hidden=!show;model.show(show);ctl.enabled=!show
   keys.clear();stick=[0,0];toggle(-1)
-  if(!show){uniforms.night.value=0;camera.near=.033;camera.updateProjectionMatrix();return}
+  if(!show){room?.dispose();room=null;ui.classList.remove('indoors');uniforms.night.value=0;camera.near=.033;camera.updateProjectionMatrix();return}
   camera.near=.006;camera.updateProjectionMatrix();last=null
   hint.hidden=false;clearTimeout(hideHint);hideHint=setTimeout(()=>hint.hidden=true,6700)
   paint();redraw()
  }
- return {active,advance,paint,held:()=>show&&day.s.paused&&!keys.size&&!stick[0]&&!stick[1]&&!day.s.path,
-  snapshot:()=>day.save(),restore:txt=>{if(txt)day.load(txt);paint()},destroy(){clearTimeout(hideHint);clearTimeout(timeout);abort.abort();ui.remove()}}
+ return {active,advance,paint,drawRoom(){
+   if(!show||!room)return false
+   renderer.render(room.scene,room.camera);return true
+  },held:()=>show&&day.s.paused&&!keys.size&&!stick[0]&&!stick[1]&&!day.s.path,
+  snapshot:()=>day.save(),restore:txt=>{if(txt)day.load(txt);paint()},destroy(){room?.dispose();clearTimeout(hideHint);clearTimeout(timeout);abort.abort();ui.remove()}}
 }

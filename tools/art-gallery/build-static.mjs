@@ -25,4 +25,14 @@ s=s.replace("import app from './gallery.js.gz'\nimport html from './index.html.g
   }`)
 if(!s.includes('ASSETS.fetch')||s.includes('// @catalog')||s.includes('import app'))throw Error('Static Worker template mismatch')
 mkdirSync('out',{recursive:true})
+// Client-only releases reuse the existing private ASSETS binding unchanged.
+// Serve the two compressed client files from the Worker after device checks.
+if(process.argv.includes('--client-only')){
+ const inline=Object.fromEntries(['index.html.gz','gallery.js.gz'].map(f=>[f,read('out/'+f).toString('base64')]))
+ s=s.replace("if(file==='SCENE-002.glb.gz')", `if(file==='index.html.gz'||file==='gallery.js.gz'){
+    const text=atob((${JSON.stringify(inline)})[file])
+    return new Blob([Uint8Array.from(text,c=>c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'))
+   }
+   if(file==='SCENE-002.glb.gz')`)
+}
 write('out/static-worker.mjs',withSound(s))

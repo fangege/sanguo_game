@@ -237,6 +237,7 @@ export function valleyViewer(el,cam,id){
    sky.visible=!overview
    if(overview){scene.fog.near=270;scene.fog.far=350}
   }
+  if(life?.drawRoom())return
   renderer.render(scene,camera)
   journey?.annotate()
   walls?.annotate(el,camera,cam.period,stage)
