@@ -1,0 +1,140 @@
+import {dist,limit,gates,inDoor,line} from './walk.js'
+import {sites,population,gateState,crossing,ticket,east,west,daily,grain,goods,bell} from './life.js'
+export function calendar(geo){
+ const people=population(geo)
+ const start={day:1,t:529,follow:-1,player:[565.85,581.36],yaw:Math.PI,bearing:0,pitch:.42,zoom:.268,rate:2,paused:false,phase:0,ride:null,book:[],hold:{},stop:false}
+ let s,poses
+ function restore(state=start){
+  s=structuredClone(state)
+  s.player[2]??=geo.floor(...s.player)??geo.base(...s.player)+.0023
+  s.moving=false;s.path=null;s.phase=0
+  update()
+ }
+ function nearest(){
+  const p=s.player
+  return people.filter(o=>!poses[o.i].inside&&dist(poses[o.i].p,p)<1.9).sort((a,b)=>dist(p,poses[a.i].p)-dist(p,poses[b.i].p))[0]
+ }
+ function update(){
+  if(s.ride){
+   const {side,leave,land,slot}=s.ride
+   if(s.t>=land){
+    const p=side?east:west
+    s.player=[...p,geo.floor(...p)];s.ride=null
+   }else{
+    const r=crossing(geo,s.t,side,leave,slot)
+    s.player=[...r.p];s.player[2]??=geo.floor(...s.player)
+    s.action=r.activity;s.yaw=r.yaw??s.yaw;s.moving=r.walk??false
+   }
+  }
+  poses=people.map(o=>daily(o,s.t,s))
+  // Spread groups at the same stop. Boarding positions and moving paths are fixed.
+  const groups=new Map()
+  for(const [i,p] of poses.entries()){
+   if(p.inside||p.walk||p.boat!=null||people[i].freight!=null||people[i].gate!=null)continue
+   const k=p.p.slice(0,2).join('/')
+   const n=groups.get(k)??0
+   groups.set(k,n+1)
+   if(!n)continue
+   for(let j=0;j<20;j++){
+    const a=2.4*(i+j),r=.31*Math.sqrt(n+j*.4)
+    const x=p.p[0]+Math.cos(a)*r,z=p.p[1]+Math.sin(a)*r,y=geo.floor(x,z)
+    if(y!=null&&Math.abs(y-geo.base(...p.p))<.055){p.p=[x,z,y];break}
+   }
+  }
+  separate()
+ }
+ function separate(){
+  if(s.ride||s.follow>=0)return
+  for(const [i,p] of poses.entries()){
+   if(p.inside||p.boat!=null||people[i].gate!=null||people[i].freight!=null||dist(p.p,s.player)>.43)continue
+   const a=Math.atan2(p.p[1]-s.player[1],p.p[0]-s.player[0])
+   for(const turn of [0,.9,-.9,1.8,-1.8,Math.PI]){
+    const x=s.player[0]+Math.cos(a+turn)*.44,z=s.player[1]+Math.sin(a+turn)*.44
+    const y=geo.floor(x,z,s.t<360||s.t>=1140)
+    if(y!=null&&Math.abs(y-s.player[2])<.021){p.p=[x,z,y];break}
+   }
+  }
+ }
+ function advance(mins){
+  for(const [i,g] of gates.entries())if(inDoor(s.player,g)&&s.t+mins>=1140&&(s.t<1140||s.hold[i]))s.hold[i]=(s.hold[i]||0)+Math.max(.00001,Math.min(mins,s.t+mins-1140))
+  s.t+=mins
+  while(s.t>=1440){
+   s.t-=1440;s.day++;s.book=[];s.hold={};s.stop=false
+  }
+  update()
+ }
+ function seek(t){
+  if(s.ride)return '过江途中，请先靠岸'
+  s.t=t;s.book=s.book.filter(n=>n-4<=t);s.hold={};s.paused=true;
+  const g=gates.find(g=>inDoor(s.player,g))
+  if(g&&(t<360||t>=1140)){const p=g.offset(2);s.player=[...p,geo.floor(...p)]}
+  update();return '已停在 '+bell(t)
+ }
+ function place(i){
+  if(s.ride)return '请先完成渡江'
+  const [name,p]=sites[i]
+  s.follow=-1;s.player=[...p,geo.floor(...p)];s.path=null;s.moving=false
+  s.bearing=[6,8,9,10,5].includes(i)?Math.PI/2:i===7?-Math.PI/2:0
+  s.yaw=s.bearing+Math.PI;s.pitch=.42;s.zoom=.268
+  return name
+ }
+ function act(){
+  if(s.follow>=0){s.follow=-1;return '回到旅人'}
+  if(s.ride){advance(s.ride.land-s.t);return '已靠岸'}
+  const side=dist(s.player,east)<1.8?0:dist(s.player,west)<1.8?1:-1
+  if(side>=0){
+   const r=ticket(s.t,side,s.stop)
+   if(!r)return s.stop?'今日停航，次日复航':'末班已过，可在渡口休息到明早'
+   s.ride=r;if(r.slot===0)s.book.push(r.leave);s.paused=false;s.path=null
+   advance(Math.max(0,r.leave-4-s.t))
+   return bell(r.leave)+' 发船 · 已预留两段船位'
+  }
+  const i=nearest()
+  if(i){
+   const a=poses[i.i].activity
+   const quote=i.job==='肉贩'?'案上还剩'+goods(s.t).market+'份，饭庄拿走了'+goods(s.t).kitchen+'份。':i.gate!=null?'卯时开，戌时闭。请从门洞正中走。':i.kind==='漕运'?'今日已有'+grain(s.t).store+'袋入栈。':i.rider!=null?'去河西要在橘子洲换船，别误了末班。':'我正忙着'+a+'，晚些还要回家。'
+   return i.name+' · '+quote
+  }
+  return '靠近居民交谈，或在文津、道岸搭船'
+ }
+ function walk(dt,x,z,run){
+  if(s.follow>=0||s.ride)return
+  const p=s.player
+  s.moving=false
+  if(x||z){
+   s.path=null
+   const d=dt*(run?6.5:3.26)/Math.max(1,Math.hypot(x,z)),c=Math.cos(s.bearing),v=Math.sin(s.bearing)
+   const dx=d*(x*c+z*v),dz=d*(-x*v+z*c)
+   const gate=gates.find(g=>inDoor(s.player,g))
+   s.player=geo.move(p,dx,dz,gate?gateState(gate,s.t,s.player,s.hold)==='闭':s.t<360||s.t>=1140)
+   s.yaw=Math.atan2(dx,dz)
+  }else if(s.path){
+   s.travel=Math.min(s.path.length,s.travel+dt*2.9)
+   const q=s.path.at(s.travel/s.path.length)
+   s.player=q.p.slice(0,3);s.yaw=q.yaw
+   s.bearing+=Math.atan2(Math.sin(q.yaw+Math.PI-s.bearing),Math.cos(q.yaw+Math.PI-s.bearing))*Math.min(1,dt*6)
+   if(s.travel>=s.path.length)s.path=null
+  }
+  const len=dist(p,s.player)
+  s.moving=len>.0001;s.phase+=len*13
+  if(s.paused&&s.moving)update()
+ }
+ function trail(down){
+  if(s.ride)return '请先靠岸'
+  const nodes=geo.hill.map(p=>p.slice(0,3))
+  if(down)nodes.reverse()
+  s.path=line(nodes);s.travel=0;s.player=nodes[0];s.follow=-1;s.bearing=down?Math.PI:0;s.zoom=.337;s.pitch=.55
+  return down?'下山 · 推动方向可接管':'上山 · 推动方向可接管'
+ }
+ function save(){const {path,...rest}=s;return JSON.stringify({v:1,state:rest})}
+ function load(txt){
+  const data=JSON.parse(txt),a=data?.state
+  if(data?.v!==1||!a||!Number.isFinite(a.t)||a.t<0||a.t>=1440||!Array.isArray(a.player)||a.player.length!==3||!a.player.every(Number.isFinite)||!Array.isArray(a.book)||!Number.isInteger(a.follow)||a.follow>=people.length||a.follow< -1)throw Error('存档不兼容')
+  if(a.player[0]<416||a.player[0]>936||a.player[1]<406||a.player[1]>707||!Number.isInteger(a.day)||a.day<1||
+   ![a.zoom,a.pitch,a.bearing,a.yaw].every(Number.isFinite)||![.5,2,8,30,90].includes(a.rate)||
+   (a.ride&&![0,1].includes(a.ride.side))||!a.hold)throw Error('存档坐标无效')
+  restore(a)
+ }
+ restore()
+ return {people,place,walk,act,trail,seek,save,load,restore,update,advance,nearest,get s(){return s},get poses(){return poses}}
+}

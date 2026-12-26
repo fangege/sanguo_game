@@ -95,7 +95,7 @@ export function itinerary(base){
  return {tracks,sample,roads:[home,bank,west],piers:[eastPier,island,westPier]}
 }
 
-function scholar(){
+export function scholar(){
  const root=new T.Group(),body=new T.Group(),limbs=[]
  root.name='CSN-001';root.add(body)
  const blue=0x1e5359,trim=0x93c6b7,ink=0x262831,paper=0xffe6ae,skin=0xe6a16c
@@ -142,7 +142,7 @@ function scholar(){
  }}
 }
 
-function approach(parts,path,base){
+export function approach(parts,path,base){
  // Surface ribbons share their centre samples with the walking track.
  const xyz=[],rgb=[],idx=[]
  function strip(pts,w,planks){

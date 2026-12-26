@@ -1,3 +1,4 @@
+import {roam,exploreStage} from './roam.js'
 import {pavingFunctions} from './paving.js'
 import {schoolStage,schoolUI} from './school-ui.js'
 import {visits,cityAssets,world} from './changsha.js'
@@ -41,7 +42,7 @@ function skyDome(uniforms){
  vertexShader:`varying vec3 dir;
  void main(){dir=position;gl_Position=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.);}`,
  fragmentShader:`varying vec3 dir;
- uniform float time,storm;
+ uniform float night,time,storm;
  uniform sampler2D grain,town; uniform float streets;
  uniform vec3 haze;
  void main(){
@@ -53,7 +54,7 @@ function skyDome(uniforms){
   vec3 n=texture2D(grain,p*.009+vec2(time*.00085,0.)).rgb;
   float cloud=smoothstep(.48,.62,n.x*.74+n.y*.26+.13*storm)*smoothstep(.01,.13,h);
   sky=mix(sky,mix(vec3(.93,.975,1.),vec3(.54,.62,.65),storm),.8*cloud);
-  gl_FragColor=vec4(sky,1.);
+  sky=mix(sky,vec3(.012,.026,.067),night*.982);gl_FragColor=vec4(sky,1.);
   #include <colorspace_fragment>
  }`})
  const sky=new T.Mesh(new T.SphereGeometry(244,36,22),m)
@@ -209,7 +210,7 @@ export function valleyViewer(el,cam,id){
  el.append(canvas)
  const ctl=new OrbitControls(camera,canvas)
  Object.assign(ctl,{enablePan:cs,screenSpacePanning:!cs,minDistance:cs?.21:11,maxDistance:cs?280:94,maxPolarAngle:1.425,minPolarAngle:.025,autoRotateSpeed:.54})
- const uniforms={streetMap:{value:null},town:{value:null},streets:{value:0},iso:{value:0},changsha:{value:cs?1:0},time:{value:0},storm:{value:0},grain:{value:noiseTile()},haze:{value:new T.Color()}}
+ const uniforms={night:{value:0},streetMap:{value:null},town:{value:null},streets:{value:0},iso:{value:0},changsha:{value:cs?1:0},time:{value:0},storm:{value:0},grain:{value:noiseTile()},haze:{value:new T.Color()}}
  const light=new T.DirectionalLight(),hemi=new T.HemisphereLight(),rain=rainCurtain()
  light.position.set(-24,30,19);if(cs)light.position.set(-43,52,27);light.castShadow=true
  light.shadow.mapSize.set(2048,2048)
@@ -220,7 +221,7 @@ export function valleyViewer(el,cam,id){
  scene.add(sky,light,hemi,rain)
  if(cs)scene.background=new T.Color(0xe4e9d8)
  scene.fog=new T.Fog(0x9bd5ed,23,101)
- let journey,walls,dead=false,model,palette,tufts,frame=0,last=0,stage=0,weatherIndex=0,playing=true,base=1
+ let life,journey,walls,dead=false,model,palette,tufts,frame=0,last=0,stage=0,weatherIndex=0,playing=true,base=1
  const poses=cs?[[0,0,0,0,0,0],[0,0,0,0,0,0],[1,28,30,-1,1,-1],[5,11,15,-9,2,5],[2,14,1,6,1,-17],[0,133,4,0,.4,0]]:[[0,12.4,34,0,6.51,-1],[5.65,4.38,12.5,1.7,3.54,-1],[1,37,29,0,1.6,-1.5],[1,55,44,0,2.8,-3]]
  function fog(){
   const d=camera.position.distanceTo(ctl.target)
@@ -248,7 +249,7 @@ export function valleyViewer(el,cam,id){
   if(playing&&t-last<31){redraw();return}
   const dt=Math.min(.09,(t-last)*.001);last=t
   if(playing){
-   journey?.advance(dt)
+   journey?.advance(dt);life?.advance(dt)
    uniforms.time.value+=dt
    if(rain.visible){
     const p=rain.geometry.attributes.position
@@ -261,7 +262,7 @@ export function valleyViewer(el,cam,id){
   }
   if(ctl.autoRotate)ctl.update(dt)
   draw()
-  if((playing&&!journey?.held())||ctl.autoRotate)redraw()
+  if((playing&&!journey?.held()&&!life?.held())||ctl.autoRotate)redraw()
  }
  function redraw(){if(!frame&&!dead)frame=requestAnimationFrame(tick)}
  ctl.addEventListener('change',redraw)
@@ -281,7 +282,7 @@ export function valleyViewer(el,cam,id){
   renderer.setSize(w,h)
   camera.aspect=w/h
   camera.fov=T.MathUtils.clamp(40/Math.pow(camera.aspect/1.53,.59),34,74)
-  camera.updateProjectionMatrix();if(cs&&stage===5)look();journey?.refit();redraw()
+  camera.updateProjectionMatrix();if(cs&&stage===5)look();journey?.refit();life?.paint();redraw()
  }
  const observer=new ResizeObserver(size);observer.observe(el)
  function routeShadow(focus,span){
@@ -292,6 +293,7 @@ export function valleyViewer(el,cam,id){
   light.shadow.bias=-.000014;renderer.shadowMap.needsUpdate=true
  }
  function look(i=0){
+  if(cs&&stage===exploreStage&&life){life.paint();redraw();return}
   if(cs&&stage===schoolStage&&journey){journey.active(true,journey.snapshot());base=ctl.getDistance();redraw();return}
   if(cs&&stage===5)poses[5][1]=Math.min(274,1.055*Math.max(46,48/camera.aspect)/Math.tan(camera.fov*Math.PI/360))
   if(cs&&stage<2){
@@ -325,7 +327,17 @@ export function valleyViewer(el,cam,id){
  }
  function mode(i){
   if(cs&&i>=6)period(0)
+  if(stage===exploreStage&&life){life.active(false);weather(weatherIndex)}
   journey?.active(false)
+  if(cs&&walls&&i===exploreStage){
+   stage=i;ctl.autoRotate=cam.spin=false;playing=true;cam.paused=false
+   life??=roam(el,walls.district,ctl,camera,redraw,routeShadow,light,hemi,uniforms,renderer,()=>{
+    const menu=el.parentNode.querySelector('select[aria-label="访古地点"]')
+    if(menu){menu.value=menu.id==='visit'?'0':'';menu.dispatchEvent(new Event('change',{bubbles:true}))}
+    else mode(0)
+   })
+   life.active(true);base=ctl.getDistance();redraw();return
+  }
   if(journey&&i===schoolStage){
    stage=i;ctl.autoRotate=false;cam.spin=false
    journey.active(true,{hold:!playing});base=ctl.getDistance();redraw();return
@@ -350,10 +362,11 @@ export function valleyViewer(el,cam,id){
   if(cs){period(0);contour(false)}
   cam.wire=false;cam.spin=false;cam.paused=false;playing=true;ctl.autoRotate=false;weather(0);mode(0)
  }
- function snapshot(){return {valley:true,journey:journey?.snapshot(),period:cam.period,isolines:!!cam.isolines,focus:cs?ctl.target.toArray():null,direction:camera.position.clone().sub(ctl.target).normalize().toArray(),zoom:base/ctl.getDistance(),stage,weather:weatherIndex,paused:!playing,wire:cam.wire,spin:ctl.autoRotate,light:light.position.x}}
+ function snapshot(){return {valley:true,journey:journey?.snapshot(),life:stage===exploreStage?life?.snapshot():null,period:cam.period,isolines:!!cam.isolines,focus:cs?ctl.target.toArray():null,direction:camera.position.clone().sub(ctl.target).normalize().toArray(),zoom:base/ctl.getDistance(),stage,weather:weatherIndex,paused:!playing,wire:cam.wire,spin:ctl.autoRotate,light:light.position.x}}
  function restore(state,viewOnly=false){
   if(!state||(!state.valley&&!viewOnly))return
   if(!viewOnly){if(cs)period(state.period??0);mode(state.stage);if(state.stage===schoolStage)journey?.active(true,state.journey);if(cs)contour(!!state.isolines);weather(state.weather);playing=!state.paused;cam.paused=!playing;cam.spin=ctl.autoRotate=state.spin;light.position.x=state.light;renderer.shadowMap.needsUpdate=true;wire(state.wire)}
+  if(stage===exploreStage){life?.restore(state.life);redraw();return}
   if(cs&&state.focus)ctl.target.fromArray(state.focus)
   camera.position.copy(ctl.target).add(new T.Vector3(...state.direction).multiplyScalar(base/state.zoom));ctl.update();redraw()
  }
@@ -393,7 +406,7 @@ export function valleyViewer(el,cam,id){
   return true
  }
  function destroy(){
-  dead=true;journey?.destroy();walls?.dispose();observer.disconnect();cancelAnimationFrame(frame);ctl.dispose()
+  dead=true;life?.destroy();journey?.destroy();walls?.dispose();observer.disconnect();cancelAnimationFrame(frame);ctl.dispose()
   scene.traverse(o=>{o.geometry?.dispose();o.material?.dispose()})
   light.shadow.map?.dispose();uniforms.grain.value.dispose();renderer.dispose();renderer.forceContextLoss();canvas.remove()
  }

@@ -32,7 +32,7 @@ export function sampler(terrain){
  for(let i=0;i<ix.length;i+=3){
   const tri=[ix[i],ix[i+1],ix[i+2]].map(n=>new T.Vector3().fromBufferAttribute(p,n))
   const xs=tri.map(v=>v.x),zs=tri.map(v=>v.z)
-  if(xs[0]<-16||xs[0]>5||zs[0]<-11||zs[0]>11){
+  if(xs[0]<-16||xs[0]>31||zs[0]<-13||zs[0]>16){
    const u=xs[0]/.08182+576,v=zs[0]/.08312+540
    if(!lots.some(([x,z,a,b])=>Math.abs(u-x)<a+7&&Math.abs(v-z)<b+7))continue
   }
@@ -55,7 +55,7 @@ export function clearSite(x,z){
  const u=x/.08182+576,v=z/.08312+540
  return clearWay(u,v)||lots.some(([x,z,a,b])=>Math.abs(u-x)<a+2.7&&v>z-b-1.6&&v<z+b+10)||((u-586)**2/145+(v-448)**2/215<1)||
   (v>453&&v<510&&Math.abs(u-(585-(v-454)*.176))<5.4)||
-  (u>425&&u<471&&v>614&&v<636&&Math.abs(v-624)<(u<461?9:5))
+  (u>425&&u<471&&v>612&&v<636&&Math.abs(v-624)<(u<461?9:5))
 }
 // Bench the hillside sites and rural lots only in the built-up view. Contours use surveyY.
 export function terraces(survey,height){
@@ -483,5 +483,5 @@ export function city(model,parts,height,ring,gates){
   group.add(obj)
  }
  group.userData.stats=stats
- return {group,surface,base,paving}
+ return {group,surface,base,paving,streets:roads}
 }
