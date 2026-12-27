@@ -48,6 +48,8 @@ import {inspectGorge} from './gorge-test.mjs'
 inspectGorge(d,geo)
 import {inspectRoads} from './roads-test.mjs'
 inspectRoads(d,geo)
+import {inspectByways} from './byways-test.mjs'
+inspectByways(d,geo,view.district)
 d.restore()
 for(const [job,id] of [['书院学子','school'],['开福香客','temple']]){
  const visitors=all.filter(o=>o.job===job)

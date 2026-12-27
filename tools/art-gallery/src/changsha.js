@@ -465,6 +465,21 @@ export function city(model,parts,height,ring,gates){
  }
  for(let i=0;i<9;i++)walker(560+i*1.47,592.71+rand()*.47,i%2?1.67:4.71,.59,i%3===1)
  for(const x of [553.95,554.36,554.83,555.31,555.77])walker(x,570.53+(rand()-.5)*.96,PI*.48,.6,rand()<.5)
+ // Keep the historic parcel generation above stable. Fit the final stone
+ // courses between the inn and the shopfronts after placing the buildings.
+ for(const {ps} of lines){
+  if(ps.some(([x,z])=>x===558&&z===588)){
+   ps.splice(-2,2,[573,587.65],[566,588.44],[565,588],[558.42,588])
+  }
+  if(ps[0][0]===559&&ps[0][1]===572.3)ps.splice(0,2,[559,572.57],[565.5,573.27])
+  if(ps[0][0]===557&&ps[0][1]===607)ps[0]=[557.77,607.05]
+  if(ps.at(-1)[0]===605&&ps.at(-1)[1]===608)ps[ps.length-1]=[604.9,607.99]
+  if(ps[0][0]===557&&ps[0][1]===599)ps[0]=[558.58,599.2]
+  if(ps[0][0]===579&&ps[0][1]===613)ps[0]=[579.54,613.04]
+  if(ps[0][0]===554.25)ps.splice(0,2,[554.22,568.53],[554.18,572.36])
+ }
+ roads.length=0
+ for(const {ps,w} of lines)if(w!==2.94)for(let i=1;i<ps.length;i++)roads.push([...ps[i-1],...ps[i],w/2])
  const paving=streetField(lines,plots)
  // Small clumps and loose cobbles along unoccupied verges. Use a separate
  // sequence so the pre-existing model placements stay stable.

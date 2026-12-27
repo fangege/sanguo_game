@@ -1,3 +1,4 @@
+import {forks} from './byways.js'
 import {peaks} from './ridgeways.js'
 import {rooms} from './lodgings.js'
 import * as T from 'three'
@@ -11,13 +12,16 @@ export function waymarks(root,geo){
  const frame=new T.MeshLambertMaterial({color:0x68472c})
  const markers=peaks.map(([name,[x,z]])=>({name,x,z,sign:[0,.89]}))
  markers.push({name:'清风峡',x:457.05,z:617.13,sign:[0,0]},{name:'半山观景台',x:448.72,z:634.72,sign:[0,0]})
+ for(const {name,p,dx,dz,bearing} of forks){
+  markers.push({name,x:p[0],z:p[1],sign:[dx*.94+dz*1.14,dz*.94-dx*1.14],bearing})
+ }
  const boards=[...markers,...named,...rooms.map(r=>({...r,sign:[0,1.4*r.f]}))].map(v=>{
   const [x,z]=absolute(v,v.sign)
   const g=new T.Group()
   g.position.copy(loc([x,z,geo.base(x,z)]))
   if(v.f)g.position.y+=.038
-  g.rotation.y=v.f?0:v.name==='清风峡'?1.1:v.name==='半山观景台'?2.43:v.name==='黎圫水乡'?-1.35:-.14
-  if(v.name==='清风峡'||v.name==='半山观景台')g.scale.setScalar(.68)
+  g.rotation.y=v.bearing??(v.f?0:v.name==='清风峡'?1.1:v.name==='半山观景台'?2.43:v.name==='黎圫水乡'?-1.35:-.14)
+  if(v.bearing!=null||v.name==='清风峡'||v.name==='半山观景台')g.scale.setScalar(.68)
   root.add(g)
   const c=document.createElement('canvas');c.width=404;c.height=160
   const ctx=c.getContext('2d')

@@ -1,3 +1,5 @@
+import {junction} from './byways.js'
+import {clearSlope,gateCamera} from './roadview.js'
 import {atlas} from './atlas.js'
 import {inRoom} from './lodgings.js'
 import {inventory} from './fair.js'
@@ -7,7 +9,7 @@ import {districts} from './districts.js'
 import {rimDistance} from './marches.js'
 import {compass} from './compass.js'
 import * as T from 'three'
-import {geography,gates,limit,dist} from './walk.js'
+import {geography,gates,limit,dist,wall} from './walk.js'
 import {calendar} from './day.js'
 import {hamlet} from './hamlet.js'
 import {sites,east,west,bell,grain,goods,gateState} from './life.js'
@@ -15,6 +17,7 @@ import {sheet} from './roam-style.js'
 export const exploreStage=26
 export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,renderer,exit){
  const geo=geography(district),day=calendar(geo),model=hamlet(district,geo,day.people)
+ const clipGate=gateCamera(district.ramparts)
  const ui=document.createElement('div')
  ui.className='cs-life'
  const btn=(k,v)=>'<button data-cmd="'+k+'">'+v+'</button>'
@@ -98,6 +101,12 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
    $('strong').textContent='竹筏渡水'
    $('.task span').textContent='移动划行 · 近岸自动收筏'
   }else if(!o&&!s.ride&&dist(p,nearest[1])>32)$('strong').textContent='长沙府 · 郊野'
+  const fork=!o&&!s.ride&&!s.path&&junction(p)
+  if(fork){
+   $('strong').textContent='小径通往'+fork.name
+   $('.task span').textContent='两端接回大路 · E 标记'
+   cmd('act').textContent='标记小径'
+  }
   if(tab===0)$('.purse').textContent=inventory(s)
   if(tab===1){
    const a=day.people[+person.value],v=day.poses[a.i],next=a.events.filter(e=>e.begin>t).sort((a,b)=>a.begin-b.begin)[0]
@@ -136,7 +145,7 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
   if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix()}
   target.y+=lift
   const room=underEaves||inRoom(p,.68)
-  let range=room?Math.min(.134,d):d,interior=!!room
+  let terrainHit=false,range=room?Math.min(.134,d):d,interior=!!room
   if(room){
    v.y=limit(v.y,.03,.39);v.normalize()
    range=Math.min(range,.066/Math.max(.001,v.y))
@@ -152,13 +161,20 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
     continue
    }
    const railing=Math.abs(x-455.25)<1.36&&Math.abs(z-618.2)<.65
-   if((!railing&&geo.blocked(x,z)&&target.y+v.y*r<geo.base(x,z)+.22)||geo.base(x,z)>target.y+v.y*r-.009){
-    range=room?Math.max(.019,r-.017):Math.max(.086,r-.025);break
+   const margin=x>554&&x<607&&z>510&&z<624?Math.min(.32,r*2.7):0
+   const obstruction=!railing&&(geo.blocked(x,z,margin)||wall(x,z,false))&&target.y+v.y*r<geo.base(x,z)+.31
+   if(obstruction||geo.base(x,z)>target.y+v.y*r-.009){
+    terrainHit=!obstruction
+    range=room?Math.max(.019,r-.017):obstruction?Math.max(.033,r-.024):Math.max(.086,r-.025);break
    }
   }
-  model.hero.visible=s.follow<0&&range>.039
   if(lift>0&&range<.29)target.y-=lift*limit(1-range/.29,0,1)
-  if(!interior&&!q&&range<d*.65&&lift<.01){range=d*.74;v.y+=1.36;v.normalize()}
+  if(!interior&&!q){
+   if(terrainHit&&range<d*.65&&lift<.01)range=d*.81
+   if(gates.some(g=>dist(g.p,p)<5+d/.08182))range=clipGate(target,v,range)
+   clearSlope(geo.base,target,v,range)
+  }
+  model.hero.visible=s.follow<0&&range>.039
   if(rider)target.x+=.028
   camera.position.copy(target).addScaledVector(v,range);ctl.target.copy(target);camera.lookAt(target)
   model.uncover(target,camera.position)
@@ -186,7 +202,11 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
    toggle(-1)
    if(k==='act'){
     const q=s.follow<0&&!s.ride&&day.courts.at(s.player)
-    if(q)toast(q.place.plan.nearby(q)?.info||q.place.title.intro+'。步行进出，沿路返回。')
+    const fork=s.follow<0&&!s.ride&&!s.path&&junction(s.player)
+    if(fork){
+     s.marker={id:sites.findIndex(([n])=>n===fork.name),p:fork.p.slice()}
+     toast('已标记'+fork.name+'，可沿朱线前往')
+    }else if(q)toast(q.place.plan.nearby(q)?.info||q.place.title.intro+'。步行进出，沿路返回。')
     else toast(day.act())
    }
    if(k==='save'||k==='load')try{

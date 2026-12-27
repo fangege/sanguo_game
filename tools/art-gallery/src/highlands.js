@@ -1,3 +1,4 @@
+import {byways,forks} from './byways.js'
 import {approach,inGorge} from './gorge.js'
 import * as T from 'three'
 import {ridgeways} from './ridgeways.js'
@@ -11,7 +12,7 @@ const dist=(a,b)=>hypot(a[0]-b[0],a[1]-b[1])
 // abbey landing and the lookout fixed, losing height on the return journey.
 function profiles(base){
  const bins=new Map(),lines=[]
- for(const [id,line] of ridgeways.entries()){
+ for(const [id,line] of [...ridgeways,...byways.slice(0,4)].entries()){
   const ps=[],h=[]
   let s=0
   for(let i=1;i<line.length;i++){
@@ -39,6 +40,14 @@ function profiles(base){
    for(const p of ps){
     const t=.034*p[3],u=.034*(s-p[3])
     p[2]=max(start-t,top-u,min(start+t,top+u,p[4]))
+   }
+  }
+  if(id>=ridgeways.length){
+   // Keep the junction flush with the original bench at both ends.
+   const a=nearest(...ps[0]).y,b=nearest(...ps.at(-1)).y
+   for(const p of ps){
+    const t=p[3]/s,grade=mix(a,b,t)
+    p[2]=grade+Math.sin(Math.PI*t)*max(-.084,min(.084,p[2]-grade))
    }
   }
   lines.push(ps)
@@ -84,6 +93,16 @@ function profiles(base){
 export function highlands(g,base){
  const {nearest,lines,shoulder,binsNear}=profiles(base)
  const lower=approach(base)
+ // Build a contiguous level shoulder under each roadside stop.
+ const pads=forks.map(({p:[x,z],dx,dz},i)=>({x,z,dx,dz,y:i<4?nearest(x,z).y:base(x,z)}))
+ function landing(x,z){
+  for(const pad of pads){
+   const u=x-pad.x,v=z-pad.z
+   if(Math.abs(u)>7||Math.abs(v)>7)continue
+   const edge=max(Math.abs(u*pad.dx+v*pad.dz-2)-1.96,Math.abs(v*pad.dx-u*pad.dz)-2.34)
+   if(edge<2.1)return {edge,y:pad.y}
+  }
+ }
  const {position:p,color,surveyY}=g.attributes
  const xs=[],zs=[],ys=[],raw=[],colors=[],mid=new Map()
  for(let i=0;i<p.count;i++){
@@ -94,7 +113,8 @@ export function highlands(g,base){
   const l=(xs[a]-xs[b])**2+(zs[a]-zs[b])**2
   if(l<.024)return -1
   const x=(xs[a]+xs[b])/2,z=(zs[a]+zs[b])/2,h=(ys[a]+ys[b])/2
-  if(h<1.28&&!binsNear(x,z)&&!inGorge(x,z))return -1
+  const pad=landing(x,z)
+  if(!pad&&h<1.28&&!binsNear(x,z)&&!inGorge(x,z))return -1
   const k=min(a,b)*2097152+max(a,b)
   if(mid.has(k))return mid.get(k)
   const trail=nearest(x,z)
@@ -103,7 +123,7 @@ export function highlands(g,base){
    const fine=trail.id===0
    width=min(width,(fine?.27:.43)+max(0,trail.d-.71)*.81)
   }
-  width=min(width,lower.width(x,z))
+  width=min(width,lower.width(x,z),pad?.41:Infinity)
   if(l<=width*width)return -1
   const v=xs.length
   mid.set(k,v);xs.push(x);zs.push(z);ys.push(h);raw.push((raw[a]+raw[b])/2)
@@ -154,6 +174,8 @@ export function highlands(g,base){
    const w=(1-smooth(t.d,main?.64:.84,main?1.31:2.48))*smooth(h,.015,.045)
    y=mix(y,t.y,w)
   }
+  const pad=landing(x,z)
+  if(pad&&h>.015)y=mix(y,pad.y,1-smooth(pad.edge,0,2.1))
   y=lower.shape(x,z,y)
   pos[3*i]=(x-576)*.08182;pos[3*i+1]=y;pos[3*i+2]=(z-540)*.08312
  }

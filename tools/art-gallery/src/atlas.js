@@ -1,5 +1,6 @@
+import {byways} from './byways.js'
 import {ridgeways} from './ridgeways.js'
-import {network} from './itineraries.js'
+import {network,nextStep} from './itineraries.js'
 import {terrain,extent} from './atlas-terrain.js'
 import {atlasStyle} from './atlas-style.js'
 import {dist,limit,gates} from './walk.js'
@@ -14,9 +15,9 @@ const categories=[
  ['渡口与水运',[5,6,7,36,37,15]],
  ['集市与歇脚',[39,40,41,42,43,38,11,8]],
  ['乡里',[25,26,27,28,29,30,31,32,33,34,35,12,13,44,45]],
- ['城门',gates.map((_,i)=>16+i)],['登山步道',[51,52,53,46,47,48,49,50]]
+ ['城门',gates.map((_,i)=>16+i)],['登山步道',[51,52,53,46,47,48,49,50]], ['山野小径',[54,55,56,57,58,59]]
 ]
-const colors=['#94442c','#186978','#92611e','#3d6640','#635049','#386345']
+const colors=['#94442c','#186978','#92611e','#3d6640','#635049','#386345','#986124']
 const alias={2:'衙门 官府',9:'书院 岳麓山',10:'岳麓山',51:'岳麓山 溪流 石桥',52:'岳麓山 枫林 凉亭',53:'岳麓山 远眺',46:'岳麓山 山顶 登高 观景',12:'鹅湖 黎托',14:'地宫',36:'浏阳河',37:'东屯渡'}
 export const points=categories.flatMap(([label,ids],type)=>ids.map(id=>{
  const [name,p]=sites[id]
@@ -37,6 +38,7 @@ function note(o,p,s){
  if(o.type===1&&[6,7,36,37].includes(o.id))return s.stop?'今日停航':(o.id>35?'浏阳河':'湘江')+' · 靠近渡口按 E 搭船'
  if(side(o.p)!==side(p))return '过湘江可到'+(side(p)?'道岸渡':'文津渡')+'搭船'
  if(eastBank(o.p)!==eastBank(p))return '过浏阳河可到'+(eastBank(p)?'浏阳河东埠':'东屯渡西埠')+'搭船'
+ if(o.type===6)return '从岔口沿窄径进山野，两端均接回大路'
  if(o.type===5)return ['从麓山寺沿盘山道登顶','从岳麓山顶往西沿山脊走','渔湾渡西北山道','捞刀河北岸向东北登坡','从黎圫水乡沿南边茶道走','从书院岔口向北走到溪上石桥','过清风峡石桥后沿枫林往西走','从爱晚亭往南沿山道登台'][o.id-46]
  return o.id===10?'从书院岔口经清风峡、爱晚亭上山':o.id<0?'自定标记 · 按直线指示方位':'关图后按方位走，或直接前往'
 }
@@ -51,7 +53,7 @@ function dot(c,x,y,r,color,border,w=1.5){
 }
 export function atlas(ui,geo,district,day,on,resume){
  const graph=network(geo)
- let itinerary=[],guidance=[],lastMarker
+ let itinerary=[],guidance=[],lastMarker,guideStart
  const dialog=document.createElement('div')
  dialog.className='atlas';dialog.hidden=true
  dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');dialog.setAttribute('aria-label','长沙府全图')
@@ -77,14 +79,17 @@ export function atlas(ui,geo,district,day,on,resume){
   const m=target()
   guide.hidden=!m||s().follow>=0
   if(guide.hidden)return
-  const {a,d,heading}=direction(p,m.p)
-  const t=m.name+' · '+(d<1.6?'已抵达':heading+' '+Math.round(d)+' 格')
-  if(lastText!==t){guide.lastChild.textContent=t;lastText=t}
-  guide.firstChild.style.transform='rotate('+(a+bearing)+'rad)'
-  if(s().marker!==lastMarker){
+  if(s().marker!==lastMarker||!guideStart||dist(p,guideStart)>.25){
    lastMarker=s().marker
+   guideStart=p.slice()
    guidance=graph.route(p,m.id)
   }
+  const next=nextStep(p,guidance)
+  const {a,heading}=direction(p,next||m.p)
+  const d=dist(p,m.p)
+  const t=m.name+' · '+(d<1.6?'已抵达':next?'沿路向'+heading:heading+' '+Math.round(d)+' 格')
+  if(lastText!==t){guide.lastChild.textContent=t;lastText=t}
+  guide.firstChild.style.transform='rotate('+(a+bearing)+'rad)'
   return {point:m.p,steps:guidance}
  }
  function listPlaces(){
@@ -143,7 +148,7 @@ export function atlas(ui,geo,district,day,on,resume){
   $('.atlas-foot small').textContent=o?note(o,p,s()):'第 '+s().day+' 日　'+bell(s().t)+' · '+(s().follow>=0?'金色为跟随视角':'看图中，时辰暂停')
   if(itinerary.length){
    const transfers=itinerary.some(s=>s.boat)
-   $('.atlas-foot small').textContent=transfers?'朱线步行 · 蓝色虚线乘渡'+(s().stop?'（今日停航，可用竹筏）':' · 到埠按 E'):o.type===4?note(o,p,s()):'沿朱线行走 · 标记后小地图同步显示'
+   $('.atlas-foot small').textContent=transfers?'朱线步行 · 蓝色虚线乘渡'+(s().stop?'（今日停航，可用竹筏）':' · 到埠按 E'):o.type===4||o.type===6?note(o,p,s()):'沿朱线行走 · 标记后小地图同步显示'
   }
   btn('mark').hidden=!o;btn('clear').hidden=!s().marker
   btn('jump').hidden=!o||o.id<0;btn('jump').disabled=!!s().ride
@@ -171,7 +176,7 @@ export function atlas(ui,geo,district,day,on,resume){
    c.fillStyle='#ab815e'
    for(const home of geo.houses)c.fillRect(home.x-.81,home.z-.66,1.62,1.32)
   }
-  const routes=[...lanes,geo.hill,...ridgeways,...geo.trip.roads,...geo.trip.piers]
+  const routes=[...lanes,geo.hill,...ridgeways,...geo.trip.roads,...geo.trip.piers,...byways]
   for(const [color,size] of [['#986332',2.45],['#ffeab1',1.22]]){
    for(const ps of routes)path(c,ps,color,Math.max(size/k,size*.44))
    for(const [x,z,a,b,r] of district.streets)path(c,[[x,z],[a,b]],color,Math.max(size*.42/k,r*(size===2.45?1.95:1.55)))

@@ -1,3 +1,6 @@
+import {forks} from './byways.js'
+import {roads} from './county.js'
+import {links} from './links.js'
 // The survey crowns are landscape masses. In walking range replace each
 // one, including its fringe, with a rooted tree in the same survey cell.
 import * as T from 'three'
@@ -214,6 +217,31 @@ export function woodland(district,canopy,uniforms,near){
    }
   }
  }
+ // Irregular groves on long rural corridors. Leave the opposite bank
+ // open and the bridges, cultivated plots and village entrances clear.
+ const grove=rng(529)
+ for(const road of [roads[2],roads[5],roads[7],roads[11],links[3],...forks.map(f=>f.path)]){
+  for(let j=1;j<road.length;j++){
+   const [x,z]=road[j-1],[u,v]=road[j],l=Math.hypot(u-x,v-z)
+   for(let s=2;s<l;s+=6+grove()*10){
+    const side=grove()<.5?-1:1
+    for(let i=0;i<6;i++){
+     const r=side*(2.5+grove()*6),f=(s+grove()*5-2)/l
+     const a=x+(u-x)*f+r*(v-z)/l,b=z+(v-z)*f-r*(u-x)/l
+     if(onTrail(a,b)||forks.some(t=>Math.hypot(a-t.p[0],b-t.p[1])<8))continue
+     if(a>582&&a<614&&(b>397||b<293)||a>760&&a<790&&b>651&&b<673||a>900&&b<710)continue
+     const y=district.base(a,b)
+     if(y>.031&&!district.relief.nearest(a,b))register({x:a,z:b,y,alpine:true,size:1.58+grove()*2.2,pine:grove()<.1})
+    }
+   }
+  }
+ }
+ for(const {kind,p:[x,z],dx,dz} of forks)if(kind==='camp'||kind==='look'||kind==='tea'){
+  for(const s of [-1,1])for(let n=0;n<6;n++){
+   const u=s*(3.25+grove()*3),v=4.8+grove()*2.8,a=x+dz*u+dx*v,b=z-dx*u+dz*v
+   if(!onTrail(a,b))register({x:a,z:b,alpine:true,size:2.22+grove()*1.13,pine:kind==='camp',fall:kind==='look'?1+n%3:0})
+  }
+ }
  // A grove of high maples, clear of the stream, doorstep and view east.
  const maple=rng(652)
  function plant(x,z,size,fall){
@@ -243,6 +271,7 @@ export function woodland(district,canopy,uniforms,near){
     const {x,z,size,i,pine}=tree,d=Math.hypot(x-focus[0],z-focus[1])
     if(d>52)continue
     if(i!=null)near[i]=1
+    if(forks.some(f=>Math.abs(f.p[0]-x)<5&&Math.abs(f.p[1]-z)<5&&Math.hypot(f.p[0]-x,f.p[1]-z)<4.6))continue
     if(i!=null&&district.relief.nearest(x,z)&&onTrail(x,z))continue
     if(Math.abs(x-450.65)<2.57&&z>618.5&&z<624)continue
     if(x>453&&x<457.5&&z>617.4&&z<619.2)continue

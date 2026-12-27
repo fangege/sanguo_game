@@ -1,3 +1,4 @@
+import {byways} from './byways.js'
 import {footway} from './gorge.js'
 import {ridgeways} from './ridgeways.js'
 import {lanes} from './villages.js'
@@ -10,16 +11,17 @@ let cached
 function trails(){
  if(cached)return cached
  const w=3456,h=3240,data=new Uint8Array(w*h)
- for(const [i,ps] of [...lanes,...ridgeways,footway].entries())for(let j=1;j<ps.length;j++){
+ for(const [i,ps] of [...lanes,...ridgeways,footway,...byways].entries())for(let j=1;j<ps.length;j++){
   const [x,z]=ps[j-1],[u,v]=ps[j],a=x*3,b=z*3,c=(u-x)*3,d=(v-z)*3
-  const r=i>=lanes.length?.54:i%2?.42:.595,n=Math.ceil(Math.max(Math.abs(c),Math.abs(d)))||1
+  const side=byways.includes(ps),main=ps.length>4&&Math.hypot(u-x,v-z)>4
+  const r=side?.345:i>=lanes.length?.52:main?.69:.49,n=Math.ceil(Math.max(Math.abs(c),Math.abs(d)))||1
   for(let k=0;k<=n;k++){
    const X=Math.floor(a+c*k/n),Y=Math.floor(b+d*k/n)
    for(let m=X-8;m<=X+8;m++)for(let l=Y-8;l<=Y+8;l++){
     const f=Math.max(0,Math.min(1,((m+.5-a)*c+(l+.5-b)*d)/(c*c+d*d||1)))
     const dist=Math.hypot(m+.5-a-f*c,l+.5-b-f*d)/3
     if(dist<1.12)clear.add(key(m/3,l/3))
-    data[l*w+m]=Math.max(data[l*w+m],128+127*(r-dist))
+    data[l*w+m]=Math.max(data[l*w+m],128+127*(r-dist+.045*Math.sin(m*.44+l*.24)+.028*Math.cos(l*.56-m*.37)))
    }
   }
  }
@@ -162,6 +164,10 @@ vec3 streetFinish(vec3 land,vec3 site,vec3 coarse){
   float speck=texture2D(grain,p*1.98).g-.5;
   vec3 clay=mix(vec3(.512,.359,.182),vec3(.601,.429,.227),smoothstep(.6,1.75,site.y));
   float chips=smoothstep(.68,.77,texture2D(grain,p*1.41).r);
+  float rim=smoothstep(-.26,.12,path)*(1.-smoothstep(.15,.55,path));
+  land=mix(land,land*vec3(.69,.75,.53),rim*(.36+dust.g*.4));
+  clay=mix(clay,vec3(.515,.434,.308),smoothstep(.54,.84,texture2D(grain,p*.103).b));
+  clay*=1.+.135*cos(16.*path)*smoothstep(.06,.38,-path);
   land=mix(land,clay*(.996+dust.g*.498+speck*.36+chips*.26),
    .918*(1.-smoothstep(-.19,.345,path+dust.x*.41+speck*.19)));
  }

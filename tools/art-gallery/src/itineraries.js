@@ -1,3 +1,4 @@
+import {byways} from './byways.js'
 import {ridgeways} from './ridgeways.js'
 import {links,streets} from './links.js'
 import {roads,banks} from './county.js'
@@ -28,16 +29,18 @@ export function network(geo){
    a=b
   }
  }
- for(const ps of [...links,...streets,...roads,legs[1],legs[2],geo.hill,...ridgeways])road(ps)
+ for(const ps of [...links,...streets,...roads,legs[1],legs[2],geo.hill,...ridgeways,...byways])road(ps)
  for(const [i,v] of villages.entries())road([[v.x,v.z],sites[25+i][1]])
  road([east,west],true);road(banks,true)
 
  // Work back from the selected destination once. Re-project the player
  // onto the nearest segment on opening the map, even halfway up the pass.
+ let tree
  function route(p,id){
   const goal=stops[id]
   if(!goal)return []
-  const cost=new Map([[goal,0]]),via=new Map(),queue=new Set([goal])
+  if(tree?.goal!==goal)tree={goal,cost:new Map([[goal,0]]),via:new Map(),queue:new Set([goal])}
+  const {cost,via,queue}=tree
   while(queue.size){
    let u
    for(const v of queue)if(!u||cost.get(v)<cost.get(u))u=v
@@ -67,4 +70,22 @@ export function network(geo){
   return itinerary
  }
  return {edges,stops,route}
+}
+
+// Use the next visible bend, not the straight bearing through the hillside.
+// The connector from an off-road position must first get back to the path.
+export function nextStep(p,steps){
+ if(!steps.length)return
+ let q=steps[0].a
+ if(dist(p,q)>.76)return q
+ let remaining=.93
+ for(const {a,b,boat} of steps){
+  const n=dist(a,b)
+  if(boat)return dist(p,a)<1.2?b:a
+  if(n<.00001)continue
+  if(remaining<n)return a.map((v,i)=>v+(b[i]-v)*remaining/n)
+  remaining-=n
+  q=b
+ }
+ return q
 }

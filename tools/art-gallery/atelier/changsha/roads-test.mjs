@@ -1,3 +1,4 @@
+import {forks} from '../../src/byways.js'
 import assert from 'node:assert/strict'
 import {network} from '../../src/itineraries.js'
 import {sites} from '../../src/life.js'
@@ -55,7 +56,12 @@ export function inspectRoads(day,geo){
  for(let x=3;x<1150;x+=3)for(let z=3;z<1078;z+=3){
   if(x>=419&&x<=935&&z>=408&&z<=705)continue
   if(x>=591&&x<=607&&z>=230&&z<=286)continue
-  assert(rimDistance(x,z)>0&&Number.isFinite(geo.floor(x,z)),[x,z].join(','))
+  assert(rimDistance(x,z)>0)
+  if(!Number.isFinite(geo.floor(x,z))){
+   // The only new solids in formerly open country are the six stops.
+   const f=forks.find(f=>dist(f.p,[x,z])<4)
+   assert(f&&geo.blocked(x,z)&&Number.isFinite(geo.floor(...f.p)),[x,z].join(','))
+  }
   count++
  }
  console.log('PASS open water round trip onto land and',count,'outer terrain probes')

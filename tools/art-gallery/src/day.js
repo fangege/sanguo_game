@@ -1,3 +1,4 @@
+import {forks} from './byways.js'
 import {aiwan,inGorge} from './gorge.js'
 import {host,inRoom} from './lodgings.js'
 import {tradeAt} from './fair.js'
@@ -28,6 +29,14 @@ export function calendar(geo){
    delete s.room
   }
   if(rimDistance(...s.player)<=0&&!s.ride)s.player=start.player.slice()
+  if(!s.ride){
+   const f=forks.find(f=>dist(f.p,s.player)<7)
+   if(f){
+    const floor=geo.floor(...s.player)
+    if(floor==null)s.player=[...f.p,geo.floor(...f.p)]
+    else s.player[2]=floor
+   }
+  }
   if(!s.ride&&(inGorge(...s.player)||s.player[2]>.78||geo.relief.nearest(...s.player))){
    // An older save can now coincide with a column or a bridge rail.
    const y=geo.floor(...s.player)
@@ -117,7 +126,10 @@ export function calendar(geo){
   const court=courts.places.find(o=>o.title.site===i)
   if(court)s.bearing=court.angle
   s.yaw=s.bearing+Math.PI;s.pitch=court?(court.plan.tomb?.25:.12):.42;s.zoom=court?.184:.268
-  if(i>=51){
+  if(i>=54){
+   const {bearing}=forks[i-54]
+   Object.assign(s,{bearing,pitch:.27,zoom:.44,yaw:bearing+Math.PI})
+  }else if(i>=51){
    const [bearing,pitch,zoom]=[[1.58,.23,.41],[.08,.16,.399],[-1.72,.24,.32]][i-51]
    Object.assign(s,{bearing,pitch,zoom,yaw:bearing+Math.PI})
   }else if(i>=46){s.bearing=i===46?-1.98:-1.3;s.yaw=s.bearing+Math.PI;s.pitch=.27;s.zoom=.56}

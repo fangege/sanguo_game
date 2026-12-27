@@ -1,3 +1,4 @@
+import {roadside} from './roadside.js'
 import {brook} from './aiwan.js'
 import {pass} from './pass.js'
 import {wardrobe} from './cast.js'
@@ -15,7 +16,7 @@ export function hamlet(district,geo,people){
  const group=district.group,root=new T.Group()
  root.name='长沙府 · 人间烟火'
  group.add(root)
- const signs=waymarks(root,geo)
+ const signs=waymarks(root,geo),verges=roadside(root,geo)
  const old=group.children.filter(o=>/^(Gown|Coat|Lamp|Sleeves|Straw|CS-0(18|19|20|21|22|62|63|64|65|66|67|68|69|70|71|72))$/.test(o.name))
  const cargo=group.getObjectByName('CS-023'),original=new T.Matrix4(),empty=new T.Matrix4().makeScale(0,0,0)
  cargo.getMatrixAt(0,original)
@@ -164,7 +165,7 @@ export function hamlet(district,geo,people){
   return loc([x,z,y??geo.track(x,z)??geo.base(x,z)+.0023])
  }
  function render(t,state,poses,focus,night){
-  water.tick(t);signs.update(focus);nearby(focus);district.forest?.update(focus)
+  water.tick(t);signs.update(focus);verges.update(focus);nearby(focus);district.forest?.update(focus)
   const target=position(focus),freight=grain(t)
   for(const o of [blocks,round,shadows])o.count=0
   animateFields(state,focus)
@@ -263,5 +264,5 @@ export function hamlet(district,geo,people){
   for(const o of old)o.visible=!enable
   cargo.setMatrixAt(0,enable?empty:original);cargo.instanceMatrix.needsUpdate=true
  }
- return {show,render,root,position,uncover,chunks,signs,hero:hero.root,dispose(){water.dispose();kit.dispose();hero.dispose()}}
+ return {show,render,root,position,uncover,chunks,signs,hero:hero.root,dispose(){verges.dispose();water.dispose();kit.dispose();hero.dispose()}}
 }

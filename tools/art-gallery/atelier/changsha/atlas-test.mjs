@@ -3,7 +3,7 @@ import {points,direction} from '../../src/atlas.js'
 import {relief,extent} from '../../src/atlas-terrain.js'
 import {sites} from '../../src/life.js'
 export function inspectMap(d,land){
- assert.equal(points.length,54)
+ assert.equal(points.length,60)
  assert.equal(new Set(points.map(o=>o.id)).size,sites.length)
  const [x,z,w,h]=extent,{W,H,a}=relief(land)
  let landPixels=0,wetPixels=0
@@ -30,5 +30,5 @@ export function inspectMap(d,land){
  d.restore();d.load(save);assert.deepEqual(d.s.marker.p,[580,592])
  d.restore();d.s.marker={id:999,p:[1,2]};d.load(d.save());assert(!d.s.marker)
  d.restore()
- console.log('PASS 54 map locations, 8 headings, terrain',W,H,'save migration and custom markers')
+ console.log('PASS 60 map locations, 8 headings, terrain',W,H,'save migration and custom markers')
 }

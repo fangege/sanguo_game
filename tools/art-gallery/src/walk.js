@@ -1,3 +1,4 @@
+import {forks} from './byways.js'
 import {collide} from './lodgings.js'
 import {bridges} from './county.js'
 import {rimDistance} from './marches.js'
@@ -73,7 +74,7 @@ export function geography(district){
   return y
  }
  function obstacle(x,z,w,h,ang){
-  const c=Math.cos(ang),s=Math.sin(ang),r=Math.hypot(w,h)
+  const c=Math.cos(ang),s=Math.sin(ang),r=Math.hypot(w+.32,h+.32)
   const o=[x,z,w,h,c,s]
   for(let i=Math.floor(x-r);i<=x+r;i++)for(let j=Math.floor(z-r);j<=z+r;j++)add(blocks,i,j,o)
  }
@@ -90,9 +91,9 @@ export function geography(district){
   }
  }
  for(const v of [[453,625,6.1,4],[433,623,4.62,3.33],[586,448,5.25,7.5],[582,531,5.35,8.5],[597.7,585,4.2,3.65],[576.4,614.9,3.05,4.75],[601,615.5,3.1,3.2]])obstacle(...v,0)
- function blocked(x,z){
+ function blocked(x,z,padding=0){
   for(const [u,v,w,d,c,s] of blocks.get(key(x,z))||[])
-   if(Math.abs((x-u)*c-(z-v)*s)<w&&Math.abs((x-u)*s+(z-v)*c)<d)return true
+   if(Math.abs((x-u)*c-(z-v)*s)<w+padding&&Math.abs((x-u)*s+(z-v)*c)<d+padding)return true
   return false
  }
  for(const x of [-1,1])for(const z of [-1,1]){
@@ -100,6 +101,12 @@ export function geography(district){
  }
  for(const z of [-1,1])obstacle(455.25,618.2+z*.53,1.31,.074,0)
  collide(obstacle)
+ for(const {p:[x,z],dx,dz,kind} of forks){
+  const angle=Math.atan2(dx,dz)
+  const barrier=(u,v,w,h)=>obstacle(x+dx*v+dz*u,z+dz*v-dx*u,w,h,angle)
+  if(kind!=='look')barrier(0,2.52,1.43,1.03)
+  else {barrier(0,3.43,1.54,.12);for(const s of [-1,1])barrier(s*1.35,2.56,.11,1.02)}
+ }
  let courtyards
  function floor(x,z,closed=false){
   const inner=courtyards?.at([x,z])
