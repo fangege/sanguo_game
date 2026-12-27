@@ -18,7 +18,7 @@ func officer(s,n,practice=false):
 	var raw_war=h.get("war",76)-gear.get("war",0)
 	var raw_wit=h.get("wit",85)-gear.get("wit",0)
 	if practice:gear={}
-	return {command_types=s.corps.command_types(s,n),gear=gear,raw_war=raw_war,raw_wit=raw_wit,
+	return {command_types=s.corps.command_types(s,n),mastery=s.corps.mastery(s,n),gear=gear,raw_war=raw_war,raw_wit=raw_wit,
 		war=raw_war+gear.get("war",0),wit=raw_wit+gear.get("wit",0),energy=h.get("energy",100),
 		level=8 if practice else h.get("level",1),xp=0 if practice else h.get("xp",0),
 		talent_seed=randi() if practice else h.get("talent_seed",n.hash()),

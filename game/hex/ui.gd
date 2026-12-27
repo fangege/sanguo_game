@@ -433,7 +433,7 @@ func unit_detail(u):
 	if u.k==7 and not u.skill:
 		detail="移至友军同格加攻防 · 匹配兵种再加攻"
 		if u.bound>=0:
-			detail="随 "+b.units[u.bound].title+" · 手动移出解绑"
+			detail="随 "+b.units[u.bound].title+" · 同格攻防 +%d%%"%b.aura(b.units[u.bound])+" · 移出解绑"
 			if "离间" in b.units[u.bound].effects:detail="离间中，同格加成暂停"
 		if not b.charge_origin(u):detail="城营内无法斩将 · 移出后可用"
 	if b.fire_adviser(u) and not u.skill:
@@ -514,10 +514,12 @@ func display_state(u,hover,ok):
 			hint=why
 		elif ok and u.k<7 and id>=0:hint=b.swap_plan(u,hover).get("hint","")
 		elif ok and hover in area and u.k==7 and id>=0:
-			var effect="同格攻防 +%d%%"%u.aura
+			var rank=u.get("mastery",[])
+			var extra=rank[b.units[id].k] if b.units[id].k>=0 and b.units[id].k<rank.size() else 0
+			var effect="同格攻防 +%d%%"%(u.aura+extra)
 			if "离间" in b.units[id].effects:effect="离间中，同格加成暂停"
 			elif b.leads(u,b.units[id]) and u.get("lead_war",u.war)>0:effect+=" · 额外加攻 +%d%%"%u.get("lead_war",u.war)
-			if b.fire_adviser(u) and b.units[id].k in [3,6] and b.units[id].s==u.s:
+			if b.fire_adviser(u) and b.units[id].k in [3,6] and b.units[id].s==u.s and "离间" not in b.units[id].effects:
 				effect="同格火箭 · "+b.fire_description(b.units[id].k)
 			hint=effect
 		elif ok and hover in area:

@@ -422,7 +422,7 @@ func panel(h,ui,state):
 		elif u.k==3:desc+="  邻格短兵"
 		elif u.k==7:
 			desc+="  士气 攻+%d%% 防+%d%%"%[u.spirit.x,u.spirit.y]
-			desc+="  同格暂停" if state.command.disabled else "  同格攻防+%d%%"%u.aura
+			desc+="  同格暂停" if state.command.disabled else "  同格攻防+%d%%"%(b.aura(b.units[u.bound]) if u.bound>=0 else u.aura)
 			if u.wit>=80:desc+=" 识破"
 		if b.high_bow(u):desc+="  墙上+1"
 		if b.fire_support(u):desc+="  火箭 · 射门" if u.k==3 else "  火箭 · 攻城+%d%%"%b.FIRE_ENGINE_PERCENT

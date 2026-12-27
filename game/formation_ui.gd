@@ -38,7 +38,7 @@ func action(g,k):
 		"推荐":
 			var a=s.armies[g.transfer.uid] if g.panel=="驻城调配" else null
 			var c=s.cities[a.p if a else g.city_id]
-			mix=s.corps.plan(s,c,a,g.draft,s.capacity(g.draft))
+			mix=s.corps.plan(s,c,a,g.draft,s.capacity(g.draft),"",true)
 		"清空":mix=s.corps.ZERO.duplicate()
 		"应用":
 			if issue(g):return
@@ -86,12 +86,15 @@ func draw(h):
 		h.portrait(g.hero,216,254,230)
 		h.center(331,507,"总统军  %d"%s.heroes[g.hero].command,23)
 		var types=lib.command_types(s,g.hero)
+		var strength=lib.mastery(s,g.hero)
 		h.center(331,552,"六角同格领兵  攻击 +%d%%"%clampi(s.heroes[g.hero].war,0,100),17,h.gold)
 		for j in 7:
-			if j in types:h.text(1150,225+j*53,"可领兵",16,h.gold)
+			if j in types:h.text(1150,225+j*53,"加攻",16,h.gold)
+			if j>0 and caps[j]:h.text(858,225+j*53,["D","C","B","A","S"][int(strength[j]/5)]+"  攻防+%d%%"%strength[j],16,h.gold)
 			h.text(535,225+j*53,lib.K[j],19,h.gold)
-			h.gauge(660,235+j*53,364,12,caps[j],10000,h.jade)
-			h.text(1060,225+j*53,str(caps[j]) if caps[j] else "无经验",17)
+			h.gauge(660,235+j*53,176,12,caps[j],s.heroes[g.hero].command,h.jade)
+			h.text(1060,225+j*53,str(caps[j]) if caps[j] else "不可带",17)
+		h.center(720,635,"可带兵种共用统军人数。适性提高六角同格攻防，投石兵另受专长和配装比例限制。",16,h.mist)
 		return
 	var c=s.cities[g.transfer.city if g.panel=="驻城调配" else g.city_id]
 	var d=c.material
@@ -99,7 +102,7 @@ func draw(h):
 	h.text(558,140,"铁 %d   战马 %d   木材 %d     预备兵 %d / %d"%[d[1],d[0],d[2],c.guard,s.economy.limits(c).guard],17,h.gold)
 	var edit=mode=="分兵"
 	var recipes=["仅预备兵","铁 100","铁 30  木 70","木 100","马 100","马 100  铁 120","木 300"]
-	for col in [[242,"兵种"],[378,"可配上限"],[520,"将领额度" if edit else "共用兵源"],[800,"点按或拖动调配" if edit else "每百人消耗"],[1090,"队内" if edit else "移动速度"]]:h.center(col[0],203,col[1],16,h.mist)
+	for col in [[242,"兵种"],[378,"物资可配"],[520,"可统领" if edit else "共用兵源"],[800,"点按或拖动调配" if edit else "每百人消耗"],[1090,"队内" if edit else "移动速度"]]:h.center(col[0],203,col[1],16,h.mist)
 	for i in 7:
 		var y=244+i*49
 		h.skin("quiet",186,y,1066,41)
@@ -118,7 +121,7 @@ func draw(h):
 		var reason=issue(g)
 		var old=s.armies[g.transfer.uid].mix if g.panel=="驻城调配" else lib.ZERO
 		var m=lib.balance(c,mix,old)
-		var tip="配装后余  马 %d   铁 %d   木 %d"%m
+		var tip="配装后余  马 %d   铁 %d   木 %d"%m+"   ·   装备 %d 金"%s.war.equipment(mix,old)
 		if g.panel=="驻城调配":
 			var plan=g.transfer.returns(s,lib.total(mix))
 			if plan.retired:tip=g.transfer.summary(plan)+" · 确认调配后生效"

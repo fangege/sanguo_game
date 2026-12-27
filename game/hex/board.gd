@@ -122,6 +122,7 @@ func _init(req):
 				units[id].gear=gear
 				arts.learn(units[id],mini(100,mind)+gear.get("wit",0))
 				units[id].types=data.get("command_types",[])
+				units[id].mastery=data.get("mastery",[])
 				units[id].lead_war=clampi(natural,0,100)
 				units[id].war=clampi(units[id].lead_war+gear.get("war",0),0,110)
 				units[id].hp=100
@@ -663,7 +664,9 @@ func aura(u, roster=null):
 	if "离间" in u.effects:return 0
 	if roster==null:roster=units
 	var id=companion(u,roster)
-	return roster[id].aura if id>=0 else 0
+	if id<0:return 0
+	var skills=roster[id].get("mastery",[])
+	return roster[id].aura+(skills[u.k] if u.k>=0 and u.k<skills.size() else 0)
 
 func leads(hero,troop):
 	return hero.k==7 and troop.k<7 and hero.s==troop.s and troop.k in hero.types

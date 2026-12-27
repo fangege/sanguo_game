@@ -119,33 +119,32 @@ func execute(s,side,r,budget,choices,status,paired=false,watch=false):
 			if d.side!=side and (not s.alliance.linked(s,side,d.side) or not threat or not s.peace.fighting(s,side,threat.side)):continue
 			if not threat or threat.p!=option.goal or s.at_peace(side,threat.side):continue
 		var group=option.names
-		var mix=s.corps.plan(s,c,null,group,option.men)
 		var relief=reinforcing or option.goal!=d.p
 		var path=[]
-		if s.economy.modern and (relief or d.guard<=0 or d.wall<=0):
-			path=s.path(c.p,option.goal,side)
-			if not path:continue
-			var land=[s.terrain_at(c.p),s.terrain_at(option.goal)]
-			for p in path:land.append(s.terrain_at(p))
-			var rough=land.count(2)+land.count(3)
-			var stock=s.corps.stock(s,c)
-			if rough*3>=land.size():
-				# Foot formations in rough country; never discard existing stock.
-				stock[4]=0
-				stock[5]=0
-				stock[6]=0
-			elif land.count(0)*2>=land.size():
-				for k in [0,1,2,3,6]:stock[k]=0
-			var preferred=s.corps.allocate(s,group,stock,s.corps.total(mix))
-			if s.corps.total(preferred)==s.corps.total(mix) and s.corps.total(preferred)>0 and not s.corps.issue(s,group,preferred,stock) and not s.corps.conflict(c,preferred):
-				mix=preferred
+		var style="ride" if s.ai.entries[s.ai.profile(s,side)].style=="ride" else ""
+		if s.economy.modern:
+			if not relief and d.wall>0 and s.muster.strength_at(s,d)>0:
+				style="siege"
+			else:
+				path=s.path(c.p,option.goal,side)
+				if not path:continue
+				var land=[s.terrain_at(c.p),s.terrain_at(option.goal)]
+				for p in path:land.append(s.terrain_at(p))
+				if (land.count(2)+land.count(3))*3>=land.size():style="rough"
+				elif land.count(0)*2>=land.size():style="ride"
+		var mix=s.corps.plan(s,c,null,group,option.men,style)
+		if s.economy.modern:
+			var budget_left=budget
+			if c.gov in group:budget_left-=ceili(s.economy.limits(c).coin*s.heroes[c.gov].politics*.0011)
+			if s.economy.wage(option.men,mix)>budget_left or s.war.equipment(mix)*2>s.economy.funds[side]:
+				mix=s.corps.plan(s,c,null,group,option.men,"thrifty")
+			if s.corps.issue(s,group,mix,s.corps.stock(s,c)):continue
 		if s.corps.total(mix)<500 or s.corps.conflict(c,mix):continue
 		var mission_food=0
 		if not s.economy.modern:
 			path=s.path(c.p,option.goal,side,mix)
 			if not path:continue
 		else:
-			if not relief and s.muster.strength_at(s,d)>0 and d.wall>0:mix=difficulty.prepare_siege(s,c,group,mix)
 			if s.corps.conflict(c,mix):continue
 			var need=s.corps.total(mix)
 			if not relief and need<s.war.minimum(d):continue

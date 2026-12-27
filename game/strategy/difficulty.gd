@@ -61,19 +61,6 @@ func rank(s,side,choices,r,budget):
 	ranked.sort_custom(func(a,b):return a.score>b.score)
 	return ranked
 
-func prepare_siege(s,c,group,mix):
-	var desired=ceili(s.corps.total(mix)*.1)
-	var swap=mini(desired-mix[6],c.mix[6]-mix[6])
-	if swap<=0:return mix
-	var proposed=mix.duplicate()
-	for i in [0,1,2,4,5,3]:
-		var n=mini(proposed[i],swap)
-		proposed[i]-=n
-		proposed[6]+=n
-		swap-=n
-		if not swap:break
-	return mix if s.corps.issue(s,group,proposed,c.mix) else proposed
-
 func coalition(s,x,y,stats):
 	var level=s.ai.level(s)
 	if level<2:return 0

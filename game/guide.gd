@@ -99,7 +99,7 @@ static func describe(g,k,enabled):
 	if k=="分兵":return "按将领专长分配七个兵种，应用后再确认出征或调配"
 	if k=="预备兵":return "查看本城预备兵、可配兵力及每百人的物资消耗"
 	if k=="集结":return "查看双方援军。战前可选我方支援队伍，入场后由电脑指挥"
-	if k=="将才":return "查看当前等级的分兵种领兵额度"
+	if k=="将才":return "常规兵种共用统军人数，查看兵种资格与同格攻防加成"
 	if k.begins_with("援/"):return "切换支援或调整城市出兵数，已参战的兵源当日不能再次支援"
 	if k.begins_with("分/"):return "每次调配 100 人，拖动可调整多队"
 	if k=="推荐":return "按实际库存和武将专长分配，优先使用专业兵种"

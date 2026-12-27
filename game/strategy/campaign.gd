@@ -1060,8 +1060,9 @@ func dispatch(c,group,count,kind,chosen=[]):
 	if shortage:
 		msg(shortage)
 		return -1
-	if corps.total(mix)!=count or corps.issue(self,group,mix,corps.stock(self,c)):
-		msg("兵种额度不足，请打开分兵调配")
+	var why=corps.issue(self,group,mix,corps.stock(self,c))
+	if corps.total(mix)!=count or why:
+		msg(why if why else "兵数不符，请打开分兵调配")
 		return -1
 	if not kind in economy.scale.units or not pay(c,war.equipment(mix) if economy.modern else 0,grain):return -1
 	corps.equip(c,mix)
@@ -1665,3 +1666,4 @@ func occupied(a,p,reserve=false):
 		if b.p==p:return true
 		if reserve and ((b.path and b.path.back()==p) or (b.voyage and b.voyage.back()==p)):return true
 	return false
+

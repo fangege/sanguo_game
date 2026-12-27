@@ -47,9 +47,17 @@ func command_types(s,n):
 	kinds.sort()
 	return kinds
 
+func mastery(s,n):
+	var scores=aptitude(s,n)
+	var bonus=ZERO.duplicate()
+	for k in range(1,7):bonus[k]=mini(4,int(scores[k]/20))*5
+	return bonus
+
 func rating(s,n):
 	var z=aptitude(s,n)
-	for j in 7:z[j]=floori(s.heroes[n].command*z[j]*.01)
+	for j in 7:
+		if j==6:z[j]=floori(s.heroes[n].command*z[j]*.01)
+		elif z[j]>0:z[j]=s.heroes[n].command
 	return z
 func cap(s,names):
 	var z=ZERO.duplicate()
@@ -112,7 +120,9 @@ func issue(s,names,v,stock):
 	var z=cap(s,names)
 	for i in 7:
 		if v[i]<0 or v[i]>stock[i]:return K[i]+"兵源不足"
-		if v[i]>z[i]:return K[i]+"额度不足"
+		if v[i]>z[i]:
+			if not z[i]:return "所选武将不能统领"+K[i]
+			return K[i]+"可带 %d 人"%z[i]
 	if total(allocate(s,names,v,total(v)))!=total(v):return "同一武将的统军额度被占用，请调整兵种"
 	return ""
 func sync(o):
@@ -215,6 +225,7 @@ func balance(c,v,old=ZERO):
 func conflict(c,v,old=ZERO):
 	if not v is Array or v.size()!=7 or v.any(func(n):return typeof(n)!=TYPE_INT or n<0 or n>10000000):return "兵力数量无效"
 	if total(v)>c.guard+total(old):return "预备兵不足"
+	if v[6]>maxi(old[6],int(total(v)/5)):return "新增投石兵后占比不可超过 20%"
 	var after=balance(c,v,old)
 	for j in 3:
 		if after[j]<0:return MATERIAL[j]+"还缺 "+str(-after[j])
@@ -226,18 +237,20 @@ func equip(c,v,old=ZERO):
 	for j in 3:c.material[j]=mini(after[j],maxi(ceiling_[j],c.material[j]))
 
 # Use an affordable combined-arms lineup in a siege without locking warehouse stock.
+# Reserve soldiers are not a fixed formation. The weights below are preferences.
+# Prices for a batch are rounded once, including any returned equipment.
 func refresh(c):
-	var result=ZERO.duplicate()
-	var m=c.material.duplicate()
+	var v=ZERO.duplicate()
 	var left=c.guard
-	for k in [3,2,1,4,5,6]:
-		var n=max_kind(m,k,mini(left,roundi(c.guard*[0,.23,.22,.21,.11,.08,.04][k])))
-		result[k]=n
+	for k in [3,2,1,4,5,6,3,1,4]:
+		var limit=left if v[k] else mini(left,roundi(c.guard*[0,.26,.24,.23,.13,.10,.04][k]))
+		var n=max_kind(balance(c,v),k,limit)
+		v[k]+=n
 		left-=n
-		for j in 3:m[j]-=ceili(NEED[k][j]*n/10.)
-	result[0]=left
-	c.mix=result
-	return result
+		if left<=0:break
+	v[0]=left
+	c.mix=v
+	return v
 
 func stock(s,c,a=null):
 	var base=sync(a) if a else ZERO
@@ -248,27 +261,89 @@ func stock(s,c,a=null):
 		result[k]=base[k]+max_kind(balance(c,retained,base),k,c.guard+total(base)-base[k])
 	return result
 
-func plan(s,c,a,names,count):
+func plan(s,c,a,names,count,style="",upgrade=false):
+	if not names or count<=0:return ZERO.duplicate()
 	var old=sync(a) if a else ZERO
-	var base=portion(old,mini(count,total(old))) if a else ZERO.duplicate()
+	var goal=mini(s.capacity(names),mini(count,c.guard+total(old)))
+	var base=portion(old,mini(goal,total(old))) if a else ZERO.duplicate()
 	if issue(s,names,base,base):base=ZERO.duplicate()
-	var goal=mini(count,c.guard+total(old))
+	if upgrade:base[0]=0
 	if total(base)==goal:return base
-	var pool=refresh(c)
-	var extra=portion(pool,mini(c.guard,goal-total(base)))
-	var proposed=allocate(s,names,base,goal,extra)
-	if total(proposed)==goal and not conflict(c,proposed,old):return proposed
-	# Add only affordable branches, preserving the original soldiers.
-	for k in [0,2,3,1,4,5,6]:
-		var room=goal-total(proposed)
-		if room<=0:break
-		var add_=ZERO.duplicate()
-		add_[k]=max_kind(balance(c,proposed,old),k,room)
-		if not add_[k]:continue
-		var next=allocate(s,names,proposed,goal,add_)
-		if not conflict(c,next,old):proposed=next
-	return proposed
+	var limits_=cap(s,names)
+	limits_[6]=mini(limits_[6],maxi(old[6],int(goal/5)))
+	var weights=[0,22,20,20,14,18,6]
+	var mounted=style=="ride" or (style not in ["rough","thrifty"] and (c.side=="ma" or names[0] in ["马超","马腾","庞德","赵云","吕布","公孙瓒"]))
+	if mounted:weights=[0,11,10,14,30,30,5]
+	if style=="rough":weights=[0,34,32,34,0,0,0]
+	if style=="siege":weights=[0,27,22,24,7,10,10] if not mounted else [0,18,14,18,20,20,10]
+	if style=="thrifty":weights=[0,32,46,22,0,0,0]
+	var best=ZERO.duplicate()
+	for name in names:
+		var skill=aptitude(s,name)
+		for k in range(1,7):best[k]=maxi(best[k],skill[k])
+	for k in range(1,7):
+		if not limits_[k]:weights[k]=0
+		elif weights[k]>0 and k!=6 and best[k]>=75:weights[k]+=9
+	var target=total(weights)
+	var goal_add=goal-total(base)
+	var wanted=ZERO.duplicate()
+	if target:
+		for k in range(1,7):wanted[k]=roundi(goal_add*weights[k]/float(target))
+		if style=="siege":wanted[6]=ceili(goal_add*.1)
+	# Try the desired mix, then give spare places to other eligible branches.
+	var extra=ZERO.duplicate()
+	var tmp=base.duplicate()
+	for k in [6,5,2,1,3,4]:
+		extra[k]=max_kind(balance(c,tmp,old),k,mini(wanted[k],maxi(0,limits_[k]-tmp[k])))
+		tmp[k]+=extra[k]
+	var v=allocate(s,names,base,goal,extra)
+	var order=[4,5,3,1,2] if mounted else [3,1,2,4,5]
+	if style=="thrifty":order=[2,1,3,4,5]
+	v=fill(s,c,names,v,old,limits_,goal,order)
+	# Heavy cavalry and engines compete for two stocks or several units of
+	# wood. Fall back to affordable single-material troops before using militia.
+	if total(v)<goal:
+		var plain=fill(s,c,names,base,old,limits_,goal,[3,1,4,2,5])
+		if total(plain)>total(v):v=plain
+	v[0]+=goal-total(v)
+	if s.economy.modern:
+		var cash=s.economy.funds.get(c.side,0)
+		if s.war.equipment(v,old)>cash:
+			var cheap=fill(s,c,names,base,old,limits_,goal,[2,1,3,4,5])
+			cheap[0]+=goal-total(cheap)
+			trim_budget(s,v,old,cash)
+			trim_budget(s,cheap,old,cash)
+			if cheap[0]<v[0]:v=cheap
+	return v
 
+func trim_budget(s,v,old,cash):
+	var rates=s.war.COST
+	var expense=0
+	for k in 7:expense+=rates[k]*maxi(0,v[k]-old[k])
+	for k in [6,5,4,3,1,2]:
+		if expense<=cash*1000:break
+		var add_=maxi(0,v[k]-old[k])
+		# Retaining existing militia incurs no new equipment fee.
+		var keep=mini(add_,mini(maxi(0,old[0]-v[0]),ceili((expense-cash*1000)/float(rates[k]))))
+		expense-=rates[k]*keep
+		var saving=rates[k]-rates[0]
+		var cut=mini(add_-keep,ceili(maxi(0,expense-cash*1000)/float(saving)))
+		expense-=saving*cut
+		v[k]-=keep+cut
+		v[0]+=keep+cut
+
+func fill(s,c,names,base,old,limits_,goal,order):
+	var v=base
+	var left=goal-total(v)
+	for k in order:
+		if left<=0:break
+		if limits_[k]<=v[k]:continue
+		var add_=ZERO.duplicate()
+		add_[k]=max_kind(balance(c,v,old),k,mini(left,limits_[k]-v[k]))
+		if not add_[k]:continue
+		v=allocate(s,names,v,goal,add_)
+		left=goal-total(v)
+	return v
 
 func weight(o,ec,k):
 	var sum=0.
@@ -281,3 +356,4 @@ func summary(o):
 	for i in 7:
 		if v[i]:parts.append(K[i]+str(v[i]))
 	return "  ".join(parts)
+
