@@ -21,14 +21,16 @@ export function hamlet(district,geo,people){
  const chunks=blocksFor(district,old,cargo),nearby=chunks.update
  // Cull only individual leaves between the camera and its subject.
  const leaves=group.getObjectByName('Leaves'),leafData=leaves.instanceMatrix.array.slice(),occluded=[]
+ const hidden=new Set([...leaves.userData.yard,...district.crowns])
  function uncover(from,to){
+  if(from)district.forest?.sight(from)
   let dirty=occluded.length>0
   for(const i of occluded)leaves.instanceMatrix.array.set(leafData.subarray(i,i+16),i)
   occluded.length=0
   if(from){
    const ray=to.clone().sub(from),den=ray.lengthSq()||1
    for(let i=0;i<leafData.length;i+=16){
-    if(leaves.userData.yard?.has(i/16))continue
+    if(hidden.has(i/16))continue
     const x=leafData[i+12]-from.x,z=leafData[i+14]-from.z
     if(Math.abs(x)>1.65||Math.abs(z)>1.65)continue
     const y=leafData[i+13]-from.y,t=Math.max(0,Math.min(1,(x*ray.x+y*ray.y+z*ray.z)/den))
@@ -236,7 +238,7 @@ export function hamlet(district,geo,people){
  }
  function show(enable){
   if(!enable){uncover();nearby();district.forest?.update()}
-  for(const i of leaves.userData.yard||[]){
+  for(const i of hidden){
    if(enable)leaves.setMatrixAt(i,empty)
    else leaves.instanceMatrix.array.set(leafData.subarray(i*16,i*16+16),i*16)
   }

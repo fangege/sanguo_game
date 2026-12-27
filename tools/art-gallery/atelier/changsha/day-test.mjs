@@ -26,6 +26,8 @@ view.select(0)
 import {geography,gates,dist,wall} from '../../src/walk.js'
 import {daily,goods,grain,ticket,gateState,sites,east,west} from '../../src/life.js'
 import {calendar} from '../../src/day.js'
+import {checkForest} from './forest-test.mjs'
+checkForest(terrain,canopy,fringe,refs,view.district)
 const geo=geography(view.district),d=calendar(geo),all=d.people
 import {checkExhibits} from "./exhibits.mjs"
 checkExhibits(all)

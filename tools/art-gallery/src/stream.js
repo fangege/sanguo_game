@@ -3,6 +3,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import bounds from './stream-bounds.json' with {type:'json'}
 import {stepX,stepZ} from './walk.js'
+import {woodland} from './woodland.js'
 import {mountains} from './marches.js'
 const tile=16
 function color(g,tint){
@@ -101,7 +102,7 @@ export function blocksFor(district,old,cargo){
    far.set(o,proxy(o.name==='Hall'?'CS-012':o.name,[...b.min.toArray(),...b.max.toArray()]))
   }
   for(let j=0;j<o.count;j++){
-   if(o.userData.yard?.has(j)&&!landmark)continue
+   if(o.userData.trunks?.has(j)||o.userData.yard?.has(j)&&!landmark)continue
    const k=j*16
    m.fromArray(a,k);point.setFromMatrixPosition(m)
    const x=point.x/stepX+576,z=point.z/stepZ+540,u=Math.floor(x/tile),v=Math.floor(z/tile),key=u+':'+v
@@ -166,10 +167,11 @@ export function blocksFor(district,old,cargo){
 
 // Page foliage indices independently of the continuous elevation and river
 // surfaces. Keep the vertex attributes shared with the gallery/palette.
-export function forestPages(model,tufts){
+export function forestPages(model,tufts,district,uniforms){
  const canopy=model.getObjectByName('Canopy').geometry
  const fringe=tufts.mesh.geometry
- let center,active=false
+ let center,active=false,grove
+ const near=new Uint8Array(canopy.attributes.position.count/12)
  function split(geometry,ref,range){
   const pos=canopy.attributes.position,bins=new Map(),initial=geometry.index
   const indices=initial.array
@@ -189,7 +191,15 @@ export function forestPages(model,tufts){
    let count=0
    for(const cell of bins.values()){
     if(Math.hypot(cell.x-p[0],cell.z-p[1])>range)continue
-    packed.array.set(cell.data,count);count+=cell.data.length
+    if(Math.hypot(cell.x-p[0],cell.z-p[1])>78){
+     packed.array.set(cell.data,count);count+=cell.data.length
+    }else{
+     const a=cell.data
+     for(let i=0;i<a.length;i+=3){
+      if(near[Math.floor((ref?ref[a[i]]:a[i])/12)])continue
+      packed.array[count++]=a[i];packed.array[count++]=a[i+1];packed.array[count++]=a[i+2]
+     }
+    }
    }
    geometry.setIndex(packed);geometry.setDrawRange(0,count)
    packed.clearUpdateRanges();if(count)packed.addUpdateRange(0,count)
@@ -197,11 +207,13 @@ export function forestPages(model,tufts){
   },dispose(){g.dispose()}}
  }
  let sets
- return {update(p){
+ return {sight(target){grove?.sight(target)},update(p){
   if(!p&&!active)return
-  if(p&&center&&Math.hypot(p[0]-center[0],p[1]-center[1])<6)return
+  if(p&&center&&Math.hypot(p[0]-center[0],p[1]-center[1])<2.5)return
   active=!!p;center=p?.slice()
+  grove??=woodland(district,canopy,uniforms,near)
+  grove.update(p)
   sets??=[split(canopy,null,200),split(fringe,tufts.refs,68)]
   for(const s of sets)s.update(p)
- },dispose(){for(const s of sets||[])s.dispose()}}
+ },dispose(){grove?.dispose();for(const s of sets||[])s.dispose()}}
 }

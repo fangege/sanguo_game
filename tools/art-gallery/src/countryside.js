@@ -11,7 +11,7 @@ export const countryVisits=[
  ['马王堆',752,503,.192,.804,1.025,.064],
  ['黎圫水乡',919,695.62,.548,.918,1.235,.046]
 ]
-export function countryside({trade,base,box,draw,cs,rand}){
+export function countryside({trade,base,box,draw,cs,rand,markTree}){
  const half=Math.PI/2
  const put=(n,x,z,a=0,s=.35,y)=>trade(n,x,z,a,s,y)
  function shop(n,x,z,w,h,d,a=0){draw(cs(n),x,z,base(x,z),w,h,d,a)}
@@ -21,6 +21,7 @@ export function countryside({trade,base,box,draw,cs,rand}){
  function grove(list){
   for(const [x,z,r=1.36] of list){
    const y=base(x,z),tone=rand()
+   markTree(x,z,y,r,39)
    box(x,z,y+.036*r,.123*r,1.169*r,.123*r,0x68422c)
    for(let j=0;j<39;j++){
     const a=2.4*j,k=Math.sqrt(rand())*.59*r,s=(.173+rand()*.228)*r
@@ -127,6 +128,6 @@ export function countryside({trade,base,box,draw,cs,rand}){
  put(71,923.96,699.952,-1);put(71,923.48,700.051,-1.337)
  put(68,917.857,693.84,-1.447);put(64,917.049,693.616,-1.44)
  for(let j=0;j<4;j++)put(44,911.956+j*1.465,694.342)
- farmsteads({trade,base,box,draw,grove})
+ farmsteads({trade,base,box,draw,grove,markTree})
  grove([[909,693.793],[915.071,691.657],[920.143,692.513],[927.397,690.366],[928.424,697.133,1.87],[927.65,699.78],[922.342,701.147,1.126],[913.277,701.767],[908.26,698.36,1.753]])
 }

@@ -3,7 +3,7 @@ import {bridges} from './county.js'
 import {villages} from './villages.js'
 // Place houses before decorating their courtyards. The door positions come
 // from the actual mesh bounds in walk.js. Preserve the original farm IDs.
-export function farmsteads({trade,base,box,draw,grove}){
+export function farmsteads({trade,base,box,draw,grove,markTree}){
  buildRooms({trade,base,box})
  grove([[674.4,570.4,1.58],[679.97,568,1.34],[686.16,568.9,1.72],[692.3,569.8,1.56],[675.4,566.05,1.26],[682,565.85,1.6],[690,566.3,1.42],[691.8,574.15,1.24],[675.1,574.09,1.77]])
  for(let k=0;k<6;k++)trade(104,675.6+k*2.7,566.92,0,.62)
@@ -68,6 +68,7 @@ export function farmsteads({trade,base,box,draw,grove}){
    for(let i=0;i<8;i++)box(v.x+2.36,v.z+1.87+.136*(i%4),base(v.x+2.36,v.z+2)+.007+.011*Math.floor(i/4),1.26,.136,.13,i%2?0x9a6d41:0x684425,.053)
    for(const [u,w,r] of [[-5.88,-1.48,1],[-3.25,-3.95,.8],[.8,-2.64,1.18],[4.02,-4.03,.86],[-5.85,3.83,.78],[2.34,4.28,.9]]){
     const x=v.x+u,z=v.z+w,y=base(x,z)
+    markTree(x,z,y,r,5,true)
     box(x,z,y+.093*r,.14,2.23*r,.14,0x68452d)
     for(let i=0;i<5;i++){
      const a=(.98-i*.134)*r

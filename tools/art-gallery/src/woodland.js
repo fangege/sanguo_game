@@ -1,0 +1,223 @@
+// The survey crowns are landscape masses. In walking range replace each
+// one, including its fringe, with a rooted tree in the same survey cell.
+import * as T from 'three'
+import {onTrail} from './paving.js'
+import {stepX,stepZ} from './walk.js'
+const tau=2*Math.PI, {sin,cos}=Math
+function rng(seed){return ()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)}
+function treeForm(pine,detail){
+ const rand=rng(pine?803:731),pos=[],tint=[],index=[],part=[],uv=[]
+ const vertex=(x,y,z,c,k,u=0,v=0)=>{
+  pos.push(x,y,z);tint.push(c.r,c.g,c.b);uv.push(u,v);return part.push(k)-1
+ }
+ function tube(rings,n){
+  const first=part.length
+  for(const [x,y,z,r] of rings){
+   for(let j=0;j<n;j++){
+    const a=tau*j/n,w=r*(1+.085*sin(7*a+.8)+.072*cos(3*a))
+    const col=new T.Color(y<.08?0x695837:0x715338).multiplyScalar(.85+.26*sin(17*a)+.14*rand())
+    const b=vertex(x+w*cos(a),y,z+w*sin(a),col,0,j/n,y)
+    if(b>=first+n){const c=j===n-1?b-n+1:b+1;index.push(b-n,b,c,c,c-n,b-n)}
+   }
+  }
+ }
+ tube(detail?[[0,-.093,0,.087],[0,.008,0,.069],[.008,.102,.008,.047],[-.008,.31,.019,.035],[.018,.477,0,.031],[.007,.61,-.028,.018],[0,.79,0,.006]]:[[0,-.087,0,.063],[0,.44,0,.033],[0,.78,0,.009]],detail?11:6)
+ if(detail)for(let i=0;i<6;i++){
+  const a=i*2.4,r=.093+.066*rand()
+  tube([[cos(a)*r,-.037,sin(a)*r,.025],[cos(a)*.068,.022,sin(a)*.068,.039],[.006,.09+rand()*.11,.007,.023]],5)
+ }
+ function crown(x,y,z,w,h,c){
+  const g=new T.IcosahedronGeometry(1,detail?1:0),p=g.attributes.position
+  for(let i=0;i<p.count;i++){
+   const u=p.getX(i),v=p.getY(i),f=p.getZ(i)
+   const q=1+.09*sin(u*8+v*11)+.04*cos(f*13-u*7)
+   const col=c.clone().multiplyScalar((.85+v*.32)*q)
+   index.push(vertex(x+u*q*w,y+v*q*h,z+f*q*w*.91,col,1))
+  }
+  g.dispose()
+  if(!detail)return
+  // Small crossed sprays break the silhouette without lowering the canopy.
+  for(let j=0;j<20;j++){
+   const a=j*2.399,b=rand()*1.7-.81,t=Math.sqrt(1-b*b),size=w*(.21+rand()*.135)
+   const cx=x+w*t*cos(a),cz=z+w*.91*t*sin(a),cy=y+h*b
+   const q=a+rand()*.86-.43,m=.35*cos(a*8),start=part.length
+   for(const [u,v] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
+    const col=c.clone().multiplyScalar((1+b*.25+v*.21)*(.91+.25*rand()))
+    vertex(cx+size*(u*sin(q)+m*v*cos(q)),cy+size*v*.82,cz+size*(-u*cos(q)+m*v*sin(q)),col,2,u,v)
+   }
+   index.push(start,start+1,start+2,start,start+2,start+3)
+  }
+ }
+ const count=pine?5:7
+ for(let j=0;j<count;j++){
+  const a=j*2.399,q=j/count,r=pine?0:.19*(1-q*.48)
+  const x=r*cos(a),z=r*sin(a),y=(pine?.535:.58)+q*.32+.024*rand()
+  if(detail&&!pine)tube([[.002,.345+q*.219,.011,.024],[x*.63,y-.077,z*.68,.017],[x,y,z,.009]],5)
+  if(detail||j%2===0)crown(x,y,z,pine?.295-q*.241:.198+rand()*.054,pine?.106:.125+rand()*.04,
+   new T.Color(pine?0x245637:0x397734).lerp(new T.Color(pine?0x50854b:0x88b83e),.7*q+.2*rand()))
+ }
+ if(!pine)crown(.02,.895,-.012,.235,.145,new T.Color(0x86b93f))
+ const g=new T.BufferGeometry()
+ for(const [key,data,n] of [['position',pos,3],['color',tint,3],['woodPart',part,1],['uv',uv,2]])g.setAttribute(key,new T.Float32BufferAttribute(data,n))
+ g.setIndex(index);g.computeVertexNormals()
+ // Smooth lobe normals across the triangulated volume.
+ const normal=g.attributes.normal
+ for(let i=0;i<part.length;i++)if(part[i]===1){
+  const v=new T.Vector3(pos[i*3],(pos[i*3+1]-.71)*1.6,pos[i*3+2]).normalize()
+  v.lerp(new T.Vector3().fromBufferAttribute(normal,i),.39).normalize()
+  normal.setXYZ(i,v.x,v.y,v.z)
+ }
+ return g
+}
+function foliage(uniforms,target){
+ const m=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+ m.onBeforeCompile=s=>{
+  Object.assign(s.uniforms,{time:uniforms.time,storm:uniforms.storm,grain:uniforms.grain,subject:{value:target}})
+  const vars='varying vec3 site; varying float piece; varying vec2 leaf;\n'
+  s.vertexShader=vars+'attribute float woodPart;uniform float time,storm;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+   piece=woodPart;leaf=uv;
+   vec3 base=instanceMatrix[3].xyz;
+   if(woodPart>.5){
+    float breeze=sin(9.*base.z+time*1.58+position.y*1.7)+.42*cos(time*2.62+base.x*12.);
+    transformed.x+=.014*breeze*(1.+storm)*position.y;
+    transformed.z+=.009*cos(3.*position.x+time*1.73+base.x)*position.y;
+   }
+   site=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;`)
+  s.fragmentShader=vars+'uniform sampler2D grain;uniform vec3 subject;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+   // Cut only foreground fragments along the camera-to-subject segment.
+   // Trees behind the subject and their shadows stay intact.
+   vec3 ray=subject-cameraPosition;
+   vec3 rel=site-cameraPosition;
+   float t=dot(rel,ray)/max(dot(ray,ray),.000001);
+   if(t<1.035&&t>0.){
+    float gap=length(rel-t*ray);
+    float radius=.046+.036*(1.-t);
+    if(gap<radius)discard;
+   }
+   if(piece<.5){
+    float bark=texture2D(grain,site.xz*15.+site.y*.91).r;
+    diffuseColor.rgb*=.57+.92*bark;
+    float moss=1.-smoothstep(.025,.16,leaf.y+.18*(.52-bark));
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.118,.18,.042)*(.4+bark),moss*.73);
+   }else{
+    vec2 p=site.xz+site.y*vec2(.65,-.82);
+    vec3 n=texture2D(grain,p*3.1).rgb;
+    if(piece>1.5){
+     vec2 st=leaf+vec2(.08*sin(leaf.y*9.),.08*cos(leaf.x*12.));
+     if(dot(st,st)>.61+1.4*(n.x-.5)+.22*sin(leaf.x*15.+leaf.y*9.))discard;
+    }
+    diffuseColor.rgb*=.61+.62*n.x+.34*n.g;
+   }`).replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+    if(piece>.5)totalEmissiveRadiance+=diffuseColor.rgb*.14;`)
+ }
+ return m
+}
+// One shared tuft. Distribute patches in stable world space, outside paths,
+// retaining the original ground material and the river's surveyed outline.
+function understory(district,uniforms){
+ const random=rng(484),g=new T.BufferGeometry(),p=[],c=[],n=[]
+ for(let j=0;j<24;j++){
+  const a=j*2.4,r=Math.sqrt(random())*.027,x=r*cos(a),z=r*sin(a)
+  const w=.0011+.0008*random(),h=.0055+.0055*random()
+  const b=random()*tau,dx=w*cos(b),dz=w*sin(b)
+  p.push(x-dx,-.002,z-dz,x+dx,-.002,z+dz,x+.004+.004*cos(a),h,z+.003*sin(a))
+  const col=new T.Color(0x639e38).lerp(new T.Color(0xa6c93e),random()*.82)
+  c.push(.038,.133,.035,.038,.133,.035,col.r,col.g,col.b)
+  for(let k=0;k<3;k++)n.push(.1*cos(a),.995,.1*sin(a))
+ }
+ for(const [key,arr] of [['position',p],['normal',n],['color',c]])g.setAttribute(key,new T.Float32BufferAttribute(arr,3))
+ const m=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+ m.onBeforeCompile=s=>{
+  s.uniforms.time=uniforms.time;s.uniforms.storm=uniforms.storm
+  s.vertexShader='uniform float time,storm;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+   vec3 stem=instanceMatrix[3].xyz;
+   transformed.x+=max(0.,position.y)*(.18+.21*storm)*sin(time*2.4+stem.z*13.+stem.x*5.);`)
+  s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
+   normal*=faceDirection;`)
+ }
+ const mesh=new T.InstancedMesh(g,m,1100),mat=new T.Matrix4(),v=new T.Vector3(),color=new T.Color()
+ mesh.name='林下草';mesh.count=0;mesh.receiveShadow=true;mesh.frustumCulled=false
+ function update(trees,focus){
+  mesh.count=0
+  for(const tree of trees){
+   const {x,z,i}=tree
+   if(i==null||Math.hypot(x-focus[0],z-focus[1])>11)continue
+   const rand=rng(i*8191+353)
+   for(let j=0;j<66&&mesh.count<mesh.instanceMatrix.count;j++){
+    const a=rand()*tau,r=.4+Math.sqrt(rand())*3.89
+    const u=x+r*cos(a),w=z+r*sin(a),h=.41+.59*rand()
+    if(u<1||u>1151||w<1||w>1079||onTrail(u,w)||district.paving.clearance(u,w)<.17)continue
+    if(sin(u*1.16+w*1.83)+cos(w*2.61-u*.88)<-.58)continue
+    const y=district.base(u,w)
+    if(y<.012||Math.abs(y-tree.y)>.032*r)continue
+    mat.makeRotationY(sin(u+w)*.72).scale(v.set(h,h,h)).setPosition((u-576)*stepX,y,(w-540)*stepZ)
+    mesh.setMatrixAt(mesh.count,mat)
+    mesh.setColorAt(mesh.count++,color.setRGB(.74+h*.28,.74+h*.27,.73+h*.31))
+   }
+  }
+  mesh.instanceMatrix.needsUpdate=true
+  if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true
+ }
+ return {mesh,update,dispose(){mesh.dispose();m.dispose();g.dispose()}}
+}
+export function woodland(district,canopy,uniforms,near){
+ const p=canopy.attributes.position,bins=new Map(),target=new T.Vector3()
+ const grass=understory(district,uniforms)
+ const root=new T.Group(),material=foliage(uniforms,target),groups=new Map()
+ root.add(grass.mesh);root.name='长沙府 · 林下';district.group.add(root)
+ function register(tree){
+  const {x,z}=tree,k=Math.floor(x/16)*256+Math.floor(z/16)
+  if(!bins.has(k))bins.set(k,[])
+  bins.get(k).push(tree)
+ }
+ for(const i of new Set(Array.from(canopy.index.array,j=>Math.floor(j/12)))){
+  const j=i*12,x=p.getX(j)/stepX+576,z=p.getZ(j)/stepZ+540
+  const size=Math.hypot(p.getX(j+1)-p.getX(j),p.getZ(j+1)-p.getZ(j))/.082
+  register({x,z,size,i})
+ }
+ for(const t of district.trees)register(t)
+ function update(focus){
+  root.visible=!!focus
+  if(!focus)return
+  near.fill(0)
+  const local=[],lists=[[],[],[],[]],cx=Math.floor(focus[0]/16),cz=Math.floor(focus[1]/16)
+  for(let u=cx-4;u<=cx+4;u++)for(let v=cz-4;v<=cz+4;v++){
+   for(const tree of bins.get(u*256+v)||[]){
+    const {x,z,size,i,pine}=tree,d=Math.hypot(x-focus[0],z-focus[1])
+    if(d>52)continue
+    if(i!=null)near[i]=1
+    tree.y??=district.base(x,z)
+    if(i!=null&&d<12)local.push(tree)
+    const h=i!=null?T.MathUtils.clamp(.226+size*.062,.34,.56):T.MathUtils.clamp(.157+size*.085,.239,.39)
+    const scale=i!=null?h*(.9+.20*cos(x*8)):Math.min(h*.89,.116*size+.031)
+    const key=(pine?2:0)+(d<16?1:0)
+    lists[key].push({x,z,y:tree.y,h,scale})
+   }
+  }
+  grass.update(local,focus)
+  lists.forEach((list,k)=>{
+   let mesh=groups.get(k)
+   if(!mesh&&!list.length)return
+   if(!mesh||list.length>mesh.instanceMatrix.count){
+    const g=mesh?.geometry||treeForm(k>=2,!!(k%2))
+    if(mesh){mesh.removeFromParent();mesh.dispose()}
+    mesh=new T.InstancedMesh(g,material,Math.max(32,2**Math.ceil(Math.log2(list.length))))
+    mesh.name='林木 '+k;mesh.frustumCulled=false;mesh.castShadow=mesh.receiveShadow=true
+    root.add(mesh);groups.set(k,mesh)
+   }
+   mesh.count=list.length
+   const mat=new T.Matrix4(),vec=new T.Vector3(),color=new T.Color()
+   list.forEach(({x,z,y,h,scale},j)=>{
+    mat.makeRotationY(x*17+z*2).scale(vec.set(scale,h,scale*(.95+.13*sin(z*11)))).setPosition((x-576)*stepX,y,(z-540)*stepZ)
+    mesh.setMatrixAt(j,mat)
+    mesh.setColorAt(j,color.setRGB(.91+.15*cos(x*7),.97+.1*sin(z*9),.94+.14*sin(x+z)))
+   })
+   mesh.instanceMatrix.needsUpdate=true
+   if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true
+  })
+ }
+ return {update,sight:p=>target.copy(p),dispose(){
+  root.removeFromParent();material.dispose();grass.dispose()
+  for(const mesh of groups.values()){mesh.geometry.dispose();mesh.dispose()}
+ }}
+}

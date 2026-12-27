@@ -173,7 +173,17 @@ export function city(model,parts,height,ring,gates){
   // Soft contact darkening anchors each foundation without a hard decal.
   for(const [f,c] of [[1.14,'#48392b19'],[1.02,'#48362836'],[.91,'#30241e64']])paint(x,z,w*f,d*f,c,r)
  }
+ // Preserve the exact silhouettes and random stream of the aerial model.
+ const trees=[],trunks=new Set(),crowns=new Set()
+ function markTree(x,z,y,size,lobes,pine=false){
+  if(yard||Math.abs(x-752)<3.15&&z>495.75&&z<505.21)return
+  trees.push({x,z,y,size,pine})
+  trunks.add(batches.get('Stone').length)
+  const start=batches.get('Leaves').length
+  for(let i=0;i<lobes;i++)crowns.add(start+i)
+ }
  function tree(x,z,s=1,y=base(x,z)){
+  markTree(x,z,y,s,4)
   for(let j=0;j<4;j++){
    ctx.beginPath();ctx.arc(x,z,s*(.42+.145*j),0,2*PI)
    ctx.fillStyle='#38491c39';ctx.fill()
@@ -477,13 +487,14 @@ export function city(model,parts,height,ring,gates){
   }
  }
  const surface=new T.CanvasTexture(canvas);surface.flipY=false;surface.colorSpace=T.SRGBColorSpace;surface.anisotropy=4
- countryside({trade,base,box,draw,cs,rand})
+ countryside({trade,base,box,draw,cs,rand,markTree})
  const stats={}
  for(const [key,instances] of batches){
   if(!instances.length)continue
   const {g,vertex}=templates.get(key)
   const mat=new T.MeshLambertMaterial({vertexColors:vertex,side:T.DoubleSide})
   const obj=new T.InstancedMesh(g,mat,instances.length)
+  if(key==='Stone')obj.userData.trunks=trunks
   obj.name=key;stats[key]=instances.length
   obj.userData.yard=new Set()
   instances.forEach(([m,c,special],i)=>{
@@ -496,5 +507,5 @@ export function city(model,parts,height,ring,gates){
   group.add(obj)
  }
  group.userData.stats=stats
- return {group,surface,base,paving,streets:roads}
+ return {group,surface,base,paving,streets:roads,trees,crowns}
 }

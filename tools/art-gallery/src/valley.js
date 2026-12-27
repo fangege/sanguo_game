@@ -400,7 +400,7 @@ export function valleyViewer(el,cam,id){
   })
   if(cs){
    walls=buildWalls(model,tufts,parts.map(p=>p.scene))
-   walls.district.forest=forestPages(model,tufts)
+   walls.district.forest=forestPages(model,tufts,walls.district,uniforms)
    walls.district.stream=detailCache(walls.district.group,load,()=>{renderer.shadowMap.needsUpdate=true;life?.paint();redraw()})
    journey=schoolUI(el,walls.district,ctl,camera,redraw,routeShadow,()=>{playing=true;cam.paused=false})
    uniforms.town.value=walls.district.surface
