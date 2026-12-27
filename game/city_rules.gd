@@ -92,6 +92,14 @@ func provisions(men,mix=[]):
 	if modern:return upkeep(men,mix,FOOD,90)*MARCH_TURNS
 	return upkeep(men,mix,FOOD)*8
 
+func departure_warning(men,mix,food):
+	if not modern or men<=0:return ""
+	var target=provisions(men,mix)
+	if food>=target:return ""
+	var turns=int(food*MARCH_TURNS/target)
+	var time="仅够 %d 回合"%turns if turns else ("不足 1 回合" if food else "已断粮")
+	return "携粮 %d · 普通行军%s · 距 %d 回合缺 %d 粮"%[food,time,MARCH_TURNS,target-food]
+
 func departure_food(c,men,mix,carried=0):
 	return mini(maxi(0,c.grain),maxi(0,provisions(men,mix)-carried))
 func wage(men,mix=[],location=60):return upkeep(men,mix,PAY,location)

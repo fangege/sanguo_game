@@ -203,10 +203,13 @@ func roster(h):
 		var msg="请点选最多三名健康武将，第一位为主将"
 		if g.draft:
 			msg="兵力 %d / %d    %d 金  %d 粮   "%[g.troops,limit,fee,food]+"、".join(g.draft)
-			if food<s.economy.provisions(g.troops,mix):msg+="  余粮全带"
 			if not g.troops:msg="仅调将 · 不可进攻    "+"、".join(g.draft)
 			if not ok:msg+="    兵力或金钱不足"
-		h.text(80,602,msg,27,h.gold,1250)
+		var shortage=s.economy.departure_warning(g.troops,mix,food) if ok else ""
+		h.text(80,590 if shortage else 602,msg,27,h.gold,1250)
+		if shortage:
+			h.box(78,627,1272,42,Color("601e1b"),h.amber)
+			h.center(714,633,"军粮不足  "+shortage,24,h.white)
 		var keys=["@上","@下","减兵","加兵","全军","分兵","确认出征"]
 		var valid=[page>0,(page+1)*5<names.size(),g.troops>0,g.troops<limit,limit>0,not g.draft.is_empty(),ok]
 		for i in 7:btn(h,78+i*182,675,174,["上页","下页","减兵","加兵","全军","分兵","出征"][i],keys[i] if valid[i] else "","primary" if i==6 else "normal")
@@ -260,7 +263,9 @@ func world(h):
 		else:
 			h.text(46,732,"单指拖动地图，双指缩放",29,h.amber)
 			for i in 4:btn(h,534+i*225,709,213,["本营","城池","部队","外交"][i],["本营详情","郡府","部队列表","外交"][i])
-	if not drawer and not aiming:h.arrival_strip(true)
+	if not drawer and not aiming:
+		h.arrival_strip(true)
+		h.departure_strip(true)
 	if s.timer>0 and s.note:
 		h.box(179,106,1082,63)
 		var note="点部队后选行军，点目标再确认。双指可缩放。" if s.note.begins_with("空格切换") else s.note

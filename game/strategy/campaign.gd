@@ -55,6 +55,9 @@ var event={}
 var scouting={}
 var note=""
 var timer=0.0
+# A short-lived map notice, independent of ordinary messages and save data.
+var departure_alerts={}
+var departure_until=0
 var rng=RandomNumberGenerator.new()
 var revision=0
 var recruits=preload("res://game/strategy/recruitment.gd").new()
@@ -155,6 +158,7 @@ func passage(x,y):
 	return [crossings[edge(x,y)],y]
 
 func reset(side="wei",year="legacy",observe=false,fog=false):
+	departure_alerts.clear()
 	cfg=eras.campaigns[year]
 	economy.modern=year!="legacy"
 	encounter.cancel()
@@ -432,15 +436,34 @@ func stop(a):
 	a.retreat=false
 	a.camp=stationed(a)
 	a.mode="驻城" if a.camp else "待命"
+func check_departure(a):
+	if a.side!=player:return
+	var now=Time.get_ticks_msec()
+	if now>=departure_until:departure_alerts.clear()
+	departure_alerts.erase(a.id)
+	var warning=economy.departure_warning(a.men,a.get("mix",[]),a.grain)
+	if not warning:return
+	departure_alerts[a.id]={body=a.names.front()+"队 · "+warning,ratio=float(a.grain)/grain_base(a)}
+	departure_until=now+5000
+
+func departure_notice():
+	if not departure_alerts or Time.get_ticks_msec()>=departure_until:return ""
+	var worst=null
+	for row in departure_alerts.values():
+		if worst==null or row.ratio<worst.ratio:worst=row
+	var title="军粮不足" if departure_alerts.size()==1 else "%d 队缺粮 · 最紧急"%departure_alerts.size()
+	return title+"  "+worst.body
+
 func supply_departure(a):
 	if a.side!=player or a.men<=0 or a.p not in cities or a.pos.distance_to(point(a.p))>=.1:return
 	var c=cities[a.p]
 	if c.side!=a.side or war.current(self,c):return
 	var food=economy.departure_food(c,a.men,a.get("mix",[]),a.grain)
-	if food<=0:return
-	c.grain-=food
-	a.grain+=food
-	revision+=1
+	if food>0:
+		c.grain-=food
+		a.grain+=food
+		revision+=1
+	check_departure(a)
 
 func command(a,p,append=false,mode="行军",target=-1,remaining=[]):
 	if p in barriers:
@@ -1036,6 +1059,8 @@ func dispatch(c,group,count,kind,chosen=[]):
 	economy.appoint(self,c)
 	var uid=spawn(c.p,group.duplicate(),count,player,kind,grain)
 	armies[uid].mix=mix.duplicate()
+	departure_alerts.clear()
+	check_departure(armies[uid])
 	msg(group[0]+("率部出征" if count else "出发调动，右键己方城市入驻"))
 	return uid
 func officer_factor(names):
@@ -1265,6 +1290,7 @@ func travel(selection,p,append=false,mode="行军",target=-1,sent=[]):
 				if not port_action(cities[origin],"启航",selection,p):return false
 				sent.append(selection.front())
 				return true
+	departure_alerts.clear()
 	var issued=false
 	for uid in selection.duplicate():
 		if uid in armies and uid!=target and command(armies[uid],p,append,mode,target):
@@ -1297,6 +1323,7 @@ func port_action(c,key,selection,dest=-1):
 			selection.erase(uid)
 			selection.push_front(uid)
 			c.ships-=1
+			departure_alerts.clear()
 			supply_departure(a)
 			msg("启航前往"+cities[route.back()].title)
 			return true
@@ -1484,6 +1511,7 @@ func load_game(path=save_path):
 	var s=read_campaign(path)
 	if not s:return false
 	encounter.cancel()
+	departure_alerts.clear()
 	state=s
 	cfg=eras.campaigns[eras.year_of(s)]
 	economy.funds=state.funds

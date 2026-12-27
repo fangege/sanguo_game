@@ -879,7 +879,11 @@ func dispatch():
 	button(282,535,98,"全军","全军",pale,limit>0)
 	var projected=s.recruits.preview(s,c,g.draft,[],g.troops,null,mix)
 	text(180,580,"携粮 %d   净金 %+d"%[food,projected],15,coral if projected<0 or food<goal else muted)
-	if food<goal:center(745,648,"本城余粮全带 · 缺 %d 粮"%(goal-food),15,coral)
+	if g.draft and not issue and food<goal:
+		var warning=s.economy.departure_warning(g.troops,mix,food)
+		if warning:
+			box(584,640,423,40,Color("601e1b"),amber)
+			center(795,649,warning,15,white)
 	explain(Rect2(178,575,205,24),"自动备足 10 回合普通行军粮。粮少时带走余粮，敌境和围城耗粮更快。")
 	text(180,603,"仅武将 · 速度 %d · 不可进攻"%s.Terrain.OFFICER_PACE if not g.troops else "装备 %d 金 · "%fee+("自选配兵" if manual else "自动配兵"),14,amber)
 	explain(Rect2(178,600,205,29),"每千人装备费 · 民兵100 盾250 枪200 弓300 轻骑400 重骑600 投石800。投石占5%、10%、20%分别少等1、2、3轮")
@@ -1041,6 +1045,15 @@ func _draw():
 		return
 	draw_game()
 	if g and g.options:display_options()
+func departure_strip(phone=false):
+	var warning=s.departure_notice()
+	if not warning:return
+	var y=252 if phone else 126
+	var width=1210 if phone else 832
+	var size=26 if phone else 19
+	box(720-width/2,y,width,58 if phone else 45,Color("601e1b"),amber)
+	center(720,y+11,warning,size,white)
+
 func draw_game():
 	if g==null:return
 	s=g.sim
@@ -1093,6 +1106,7 @@ func draw_game():
 			river_hint(false)
 			terrain_hint(false)
 			compass(Vector2(1387,123),g.yaw)
+		if not g.panel and not s.event and not s.state.ends and not g.options:departure_strip()
 	else:g.labels={}
 	if g.panel or s.event or s.state.ends:
 		buttons=[]
