@@ -14,10 +14,10 @@ const categories=[
  ['渡口与水运',[5,6,7,36,37,15]],
  ['集市与歇脚',[39,40,41,42,43,38,11,8]],
  ['乡里',[25,26,27,28,29,30,31,32,33,34,35,12,13,44,45]],
- ['城门',gates.map((_,i)=>16+i)],['登山步道',[46,47,48,49,50]]
+ ['城门',gates.map((_,i)=>16+i)],['登山步道',[51,52,53,46,47,48,49,50]]
 ]
 const colors=['#94442c','#186978','#92611e','#3d6640','#635049','#386345']
-const alias={2:'衙门 官府',9:'书院 岳麓山',10:'岳麓山',46:'岳麓山 山顶 登高 观景',12:'鹅湖 黎托',14:'地宫',36:'浏阳河',37:'东屯渡'}
+const alias={2:'衙门 官府',9:'书院 岳麓山',10:'岳麓山',51:'岳麓山 溪流 石桥',52:'岳麓山 枫林 凉亭',53:'岳麓山 远眺',46:'岳麓山 山顶 登高 观景',12:'鹅湖 黎托',14:'地宫',36:'浏阳河',37:'东屯渡'}
 export const points=categories.flatMap(([label,ids],type)=>ids.map(id=>{
  const [name,p]=sites[id]
  return {id,name,p,type,label,keywords:[name,label,alias[id]||''].join(' ')}
@@ -37,8 +37,8 @@ function note(o,p,s){
  if(o.type===1&&[6,7,36,37].includes(o.id))return s.stop?'今日停航':(o.id>35?'浏阳河':'湘江')+' · 靠近渡口按 E 搭船'
  if(side(o.p)!==side(p))return '过湘江可到'+(side(p)?'道岸渡':'文津渡')+'搭船'
  if(eastBank(o.p)!==eastBank(p))return '过浏阳河可到'+(eastBank(p)?'浏阳河东埠':'东屯渡西埠')+'搭船'
- if(o.type===5)return ['从麓山寺沿盘山道登顶','从岳麓山顶往西沿山脊走','渔湾渡西北山道','捞刀河北岸向东北登坡','从黎圫水乡沿南边茶道走'][o.id-46]
- return o.id===10?'沿书院岔口石阶上山':o.id<0?'自定标记 · 按直线指示方位':'关图后按方位走，或直接前往'
+ if(o.type===5)return ['从麓山寺沿盘山道登顶','从岳麓山顶往西沿山脊走','渔湾渡西北山道','捞刀河北岸向东北登坡','从黎圫水乡沿南边茶道走','从书院岔口向北走到溪上石桥','过清风峡石桥后沿枫林往西走','从爱晚亭往南沿山道登台'][o.id-46]
+ return o.id===10?'从书院岔口经清风峡、爱晚亭上山':o.id<0?'自定标记 · 按直线指示方位':'关图后按方位走，或直接前往'
 }
 function path(c,ps,color,width){
  c.beginPath()
@@ -211,7 +211,7 @@ export function atlas(ui,geo,district,day,on,resume){
     break
    }
   }
-  const ordered=[0,46,47,48,49,50,44,45,4,9,14,25,39,12,26,3,6,7,10,2,27,36,37,5,11,15,13,28,29,30,31,32,33,34,35]
+  const ordered=[0,52,51,53,46,47,48,49,50,44,45,4,9,14,25,39,12,26,3,6,7,10,2,27,36,37,5,11,15,13,28,29,30,31,32,33,34,35]
   const order=id=>ordered.includes(id)?ordered.indexOf(id):100+id
   const visible=points.filter(a=>a.id!==o?.id).sort((a,b)=>order(a.id)-order(b.id))
   if(o)visible.unshift(o)

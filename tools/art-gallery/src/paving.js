@@ -1,3 +1,4 @@
+import {footway} from './gorge.js'
 import {ridgeways} from './ridgeways.js'
 import {lanes} from './villages.js'
 // The compass and the ground material use the identical survey polylines.
@@ -9,7 +10,7 @@ let cached
 function trails(){
  if(cached)return cached
  const w=3456,h=3240,data=new Uint8Array(w*h)
- for(const [i,ps] of [...lanes,...ridgeways].entries())for(let j=1;j<ps.length;j++){
+ for(const [i,ps] of [...lanes,...ridgeways,footway].entries())for(let j=1;j<ps.length;j++){
   const [x,z]=ps[j-1],[u,v]=ps[j],a=x*3,b=z*3,c=(u-x)*3,d=(v-z)*3
   const r=i>=lanes.length?.54:i%2?.42:.595,n=Math.ceil(Math.max(Math.abs(c),Math.abs(d)))||1
   for(let k=0;k<=n;k++){

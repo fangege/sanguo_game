@@ -9,7 +9,7 @@ const plans=[
  [[919,694],[919,697],[900,716],[898,733],[903,752],[898,775],[900,791],[900,808],[894,814],[894,830],[890,835],[888,857],[881,864],[880,868],[880,884],[878,887],[884,897]]
 ]
 // Round each bend without overshooting its two approach segments.
-function rounded(points){
+export function rounded(points){
  const out=[points[0]]
  for(let i=1;i<points.length-1;i++){
   const p=points[i],towards=q=>{

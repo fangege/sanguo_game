@@ -76,6 +76,10 @@ function foliage(uniforms,target){
   const vars='varying vec3 site; varying float piece; varying vec2 leaf;\n'
   s.vertexShader=vars+'attribute float woodPart;uniform float time,storm;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
    piece=woodPart;leaf=uv;
+   // Autumn tint belongs to the leaves only.
+   #ifdef USE_INSTANCING_COLOR
+    if(woodPart<.5)vColor.xyz=color.xyz;
+   #endif
    vec3 base=instanceMatrix[3].xyz;
    if(woodPart>.5){
     float breeze=sin(9.*base.z+time*1.58+position.y*1.7)+.42*cos(time*2.62+base.x*12.);
@@ -210,6 +214,25 @@ export function woodland(district,canopy,uniforms,near){
    }
   }
  }
+ // A grove of high maples, clear of the stream, doorstep and view east.
+ const maple=rng(652)
+ function plant(x,z,size,fall){
+  const y=district.base(x,z)
+  if(Math.abs(district.base(x+.22,z)-district.base(x-.22,z))>.087||
+    Math.abs(district.base(x,z+.22)-district.base(x,z-.22))>.087)return
+  register({x,z,size,y,pine:false,alpine:true,fall})
+ }
+ for(const [x,z,r] of [[447.96,616.42,3.8],[448.82,615.1,2.35],[452.9,615.64,3.47],[453.54,620,2.32],[458.2,616.64,3.1],[456.84,620.4,2.12],[446.6,616.4,2.7],[451.4,614.56,2.9],[459.62,622.4,2.7]])plant(x,z,r,1+Math.floor(maple()*3))
+ const line=district.relief.lower
+ for(let i=7;i<line.length-10;i+=9){
+  const [x,z,y,s]=line[i]
+  if(s>6&&s<18||s>34&&s<40)continue
+  for(let j=0;j<7;j++){
+   const a=tau*maple(),r=1.47+maple()*1.84,u=x+r*cos(a),v=z+r*sin(a)
+   if(onTrail(u,v)||Math.abs(district.base(u,v)-y)>.23||Math.abs(u-453)<6.33&&Math.abs(v-625)<4.4||u<438&&v<627)continue
+   plant(u,v,1.54+maple()*2,1+Math.floor(4*maple()));break
+  }
+ }
  function update(focus){
   root.visible=!!focus
   if(!focus)return
@@ -221,12 +244,14 @@ export function woodland(district,canopy,uniforms,near){
     if(d>52)continue
     if(i!=null)near[i]=1
     if(i!=null&&district.relief.nearest(x,z)&&onTrail(x,z))continue
+    if(Math.abs(x-450.65)<2.57&&z>618.5&&z<624)continue
+    if(x>453&&x<457.5&&z>617.4&&z<619.2)continue
     tree.y??=district.base(x,z)
     if((i!=null||tree.alpine)&&d<12)local.push(tree)
     const h=i!=null?T.MathUtils.clamp(.226+size*.062,.34,.56):T.MathUtils.clamp(.157+size*.085,.239,.39)
     const scale=i!=null?h*(.9+.20*cos(x*8)):Math.min(h*.89,.116*size+.031)
     const key=(pine?2:0)+(d<16?1:0)
-    lists[key].push({x,z,y:tree.y,h,scale:tree.verge?scale*.76:scale,amber:tree.alpine&&!pine&&sin(x+z*.44)>.54})
+    lists[key].push({x,z,fall:tree.fall,y:tree.y,h,scale:tree.verge?scale*.76:scale,amber:tree.alpine&&!pine&&sin(x+z*.44)>.54})
    }
   }
   grass.update(local,focus)
@@ -242,10 +267,10 @@ export function woodland(district,canopy,uniforms,near){
    }
    mesh.count=list.length
    const mat=new T.Matrix4(),vec=new T.Vector3(),color=new T.Color()
-   list.forEach(({x,z,y,h,scale,amber},j)=>{
+   list.forEach(({x,z,y,h,scale,amber,fall},j)=>{
     mat.makeRotationY(x*17+z*2).scale(vec.set(scale,h,scale*(.95+.13*sin(z*11)))).setPosition((x-576)*stepX,y,(z-540)*stepZ)
     mesh.setMatrixAt(j,mat)
-    mesh.setColorAt(j,amber?color.setRGB(3.35,.61,.31):color.setRGB(.91+.15*cos(x*7),.97+.1*sin(z*9),.94+.14*sin(x+z)))
+    mesh.setColorAt(j,fall&&fall<4?color.setRGB(...[[5.2,.24,.25],[4.27,.42,.29],[3.6,.89,.28]][fall-1]):amber?color.setRGB(3.35,.61,.31):color.setRGB(.91+.15*cos(x*7),.97+.1*sin(z*9),.94+.14*sin(x+z)))
    })
    mesh.instanceMatrix.needsUpdate=true
    if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true

@@ -25,7 +25,7 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
  ui.innerHTML='<style>'+sheet+'</style><div class="bar"><div class="stamp"><span class="seal">长沙府</span><time></time></div>'+btn('map','地图')+pages.map((n,i)=>btn('tab'+i,n)).join('')+btn('exit','退出')+'</div>'+
  '<div class="hint">M 地图　WASD 行走　拖动转向　E 查看或交谈</div>'+
  '<div class="task"><strong></strong><span></span></div><div class="pad"><i></i></div><div class="actions">'+btn('run','跑步')+btn('act','交谈')+'</div><div class="toast" hidden></div>'+
- '<div class="book" hidden><div><h3>长沙行程</h3><small class="purse"></small><section>'+btn('farmplot','试田')+btn('fair','东郊集')+btn('gateStore','收货行')+btn('barge','浏阳河')+'</section><section>'+btn('hut','农舍')+btn('store','杂货铺')+btn('inn','客栈')+'</section><section class="country-links">'+['东屯渡','鸭子铺','柏树下','鹅湖'].map((n,i)=>btn('rural'+i,n)).join('')+'</section><select aria-label="前往地点">'+options(sites.map(([n])=>n==='黎圫水乡'?'黎圫水乡 · 鹅湖':n==='巡抚署'?'巡抚署（衙门）':n==='马王堆'?'马王堆地宫':n))+'</select><section>'+btn('go','前往')+btn('up','石阶至寺')+btn('crest','登岳麓山顶')+btn('down','下山')+'</section><small>试田按 E 劳作、收获，去东郊集交售，再进货送到收货行。屋前向前走入门。浏阳河西埠 06:00 至 17:30，东埠晚一刻。</small><section>'+btn('pier','文津候船')+btn('market','太平街')+btn('port','看卸粮')+'</section><h3>旅人手记</h3><section>'+btn('save','保存进度')+btn('load','读取进度')+btn('reset','重新开始')+'</section><small>进度保存在当前浏览器。拖动调整视角，滚轮缩放。按 E 互动，空格暂停时钟。</small></div>'+
+ '<div class="book" hidden><div><h3>长沙行程</h3><small class="purse"></small><section>'+btn('farmplot','试田')+btn('fair','东郊集')+btn('gateStore','收货行')+btn('barge','浏阳河')+'</section><section>'+btn('hut','农舍')+btn('store','杂货铺')+btn('inn','客栈')+'</section><section class="country-links">'+['东屯渡','鸭子铺','柏树下','鹅湖'].map((n,i)=>btn('rural'+i,n)).join('')+'</section><select aria-label="前往地点">'+options(sites.map(([n])=>n==='黎圫水乡'?'黎圫水乡 · 鹅湖':n==='巡抚署'?'巡抚署（衙门）':n==='马王堆'?'马王堆地宫':n))+'</select><section>'+btn('go','前往')+btn('up','古道至寺')+btn('crest','登岳麓山顶')+btn('down','下山')+'</section><small>试田按 E 劳作、收获，去东郊集交售，再进货送到收货行。屋前向前走入门。浏阳河西埠 06:00 至 17:30，东埠晚一刻。</small><section>'+btn('pier','文津候船')+btn('market','太平街')+btn('port','看卸粮')+'</section><h3>旅人手记</h3><section>'+btn('save','保存进度')+btn('load','读取进度')+btn('reset','重新开始')+'</section><small>进度保存在当前浏览器。拖动调整视角，滚轮缩放。按 E 互动，空格暂停时钟。</small></div>'+
  '<div><h3>长沙户簿 · '+day.people.length+' 人</h3><select aria-label="查看居民">'+options(day.people.map(o=>o.name+' · '+o.job+(o.village?' · '+o.village:'')+(o.post?' · '+o.post:'')))+'</select><section>'+btn('wagon','跟货车')+btn('follow','跟随此人')+btn('return','回到旅人')+'</section><article></article><section>'+btn('student','书生')+btn('meat','肉贩')+btn('farm','农夫')+btn('guard','守门')+btn('cargo','脚夫')+btn('temple','香客')+'</section><small>13:00 至 16:19 可跟随东屯渡货车。居民回家后，镜头停在门口。</small></div>'+
  '<div><h3>一日光景</h3><input aria-label="调整时辰" type="range" min="0" max="1439" step="1"><section>'+btn('pause','暂停')+btn('speed','流速')+btn('dawn','睡到明早')+'</section><section>'+hours.map(([a,b])=>btn('h'+a,bell(a)+' '+b)).join('')+'</section><article></article><section>'+btn('stop','今日停航')+'</section><small>拖动时刻后时钟暂停。停航仅在首班前切换。过江时可选择直接靠岸。按住方向键仍可在暂停时探索。</small></div></div>'
  el.append(ui)
@@ -122,13 +122,20 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
   uniforms.night.value=night
   const p=focus(),target=model.render(t,s,day.poses,p,night)
   const q=day.courts.at(p)
-  const fov=limit(52/Math.pow(camera.aspect/1.53,.39),47,73)
-  if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix()}
   const weight=q?T.MathUtils.smoothstep(15-q.z,0,3):0
   target.y+=.034+.011*weight
   const rider=day.poses[s.follow]?.boat!=null||s.ride!=null
   const d=(rider?Math.max(.485,s.zoom):s.zoom)*(camera.aspect<1?1.18:1),v=new T.Vector3(Math.sin(s.bearing)*Math.cos(s.pitch),Math.sin(s.pitch),Math.cos(s.bearing)*Math.cos(s.pitch))
-  const room=inRoom(p,.68)
+  const underEaves=Math.abs(p[0]-450.65)<1.22&&Math.abs(p[1]-616.93)<1.2
+  // Frame the second roof above the player on the forecourt.
+  const sight=limit((p[1]-617.93)/.26,0,1)*limit((619.39-p[1])/.66,0,1)*limit((2.7-Math.abs(p[0]-450.65))/1.66,0,1)
+  const lift=.085*sight*limit(v.z*1.35,0,1)*limit((d-.14)/.21,0,1)
+  const gardenView=T.MathUtils.smoothstep(lift,0,.085)
+  const normalFov=limit(52/Math.pow(camera.aspect/1.53,.39),47,73)
+  const fov=T.MathUtils.lerp(normalFov,camera.aspect<1?86:79,gardenView)
+  if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix()}
+  target.y+=lift
+  const room=underEaves||inRoom(p,.68)
   let range=room?Math.min(.134,d):d,interior=!!room
   if(room){
    v.y=limit(v.y,.03,.39);v.normalize()
@@ -136,17 +143,22 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
   }
   for(let r=.045;r<=range;r+=.009){
    const x=p[0]+v.x*r/.08182,z=p[1]+v.z*r/.08312
+   if(Math.abs(x-450.65)<1.52&&Math.abs(z-616.93)<1.52&&target.y+v.y*r>.947){
+    range=Math.max(.035,r-.014);interior=true;break
+   }
    const hit=yards.obstruct(x,z,target.y+v.y*r)
    if(hit!=null){
     if(hit){range=Math.max(.018,r-.012);interior=true;break}
     continue
    }
-   if((geo.blocked(x,z)&&target.y+v.y*r<geo.base(x,z)+.22)||geo.base(x,z)>target.y+v.y*r-.009){
+   const railing=Math.abs(x-455.25)<1.36&&Math.abs(z-618.2)<.65
+   if((!railing&&geo.blocked(x,z)&&target.y+v.y*r<geo.base(x,z)+.22)||geo.base(x,z)>target.y+v.y*r-.009){
     range=room?Math.max(.019,r-.017):Math.max(.086,r-.025);break
    }
   }
   model.hero.visible=s.follow<0&&range>.039
-  if(!interior&&!q&&range<d*.65){range=d*.74;v.y+=1.36;v.normalize()}
+  if(lift>0&&range<.29)target.y-=lift*limit(1-range/.29,0,1)
+  if(!interior&&!q&&range<d*.65&&lift<.01){range=d*.74;v.y+=1.36;v.normalize()}
   if(rider)target.x+=.028
   camera.position.copy(target).addScaledVector(v,range);ctl.target.copy(target);camera.lookAt(target)
   model.uncover(target,camera.position)

@@ -44,6 +44,8 @@ inspectRooms(d,geo)
 import {inspectMap} from './atlas-test.mjs'
 inspectMap(d,view.district.land)
 inspectRidges(d,geo)
+import {inspectGorge} from './gorge-test.mjs'
+inspectGorge(d,geo)
 import {inspectRoads} from './roads-test.mjs'
 inspectRoads(d,geo)
 d.restore()

@@ -1,3 +1,4 @@
+import {aiwan,inGorge} from './gorge.js'
 import {host,inRoom} from './lodgings.js'
 import {tradeAt} from './fair.js'
 import {field,accounts} from './harvest.js'
@@ -27,7 +28,15 @@ export function calendar(geo){
    delete s.room
   }
   if(rimDistance(...s.player)<=0&&!s.ride)s.player=start.player.slice()
-  if(!s.ride&&(s.player[2]>.78||geo.relief.nearest(...s.player)))s.player[2]=geo.floor(...s.player)??s.player[2]
+  if(!s.ride&&(inGorge(...s.player)||s.player[2]>.78||geo.relief.nearest(...s.player))){
+   // An older save can now coincide with a column or a bridge rail.
+   const y=geo.floor(...s.player)
+   if(y!=null)s.player[2]=y
+   else if(inGorge(...s.player)){
+    const near=geo.hill.reduce((a,b)=>dist(a,s.player)<dist(b,s.player)?a:b)
+    if(dist(near,s.player)<1)s.player=near.slice(0,3)
+   }
+  }
   s.player[2]??=geo.floor(...s.player)??geo.base(...s.player)+.0023
   s.moving=false;s.path=null;s.phase=0
   update()
@@ -108,7 +117,10 @@ export function calendar(geo){
   const court=courts.places.find(o=>o.title.site===i)
   if(court)s.bearing=court.angle
   s.yaw=s.bearing+Math.PI;s.pitch=court?(court.plan.tomb?.25:.12):.42;s.zoom=court?.184:.268
-  if(i>=46){s.bearing=i===46?-1.98:-1.3;s.yaw=s.bearing+Math.PI;s.pitch=.27;s.zoom=.56}
+  if(i>=51){
+   const [bearing,pitch,zoom]=[[1.58,.23,.41],[.08,.16,.399],[-1.72,.24,.32]][i-51]
+   Object.assign(s,{bearing,pitch,zoom,yaw:bearing+Math.PI})
+  }else if(i>=46){s.bearing=i===46?-1.98:-1.3;s.yaw=s.bearing+Math.PI;s.pitch=.27;s.zoom=.56}
   if(i===39){s.pitch=.41;s.zoom=.61;s.bearing=-.41}
   if(i>=41&&i<=43){s.pitch=.19;s.zoom=.216}
   const stop=named.find(v=>v.name===name)
@@ -163,10 +175,13 @@ export function calendar(geo){
    s.player=geo.move(p,dx,dz,gate?gateState(gate,s.t,s.player,s.hold)==='闭':s.t<360||s.t>=1140)
    s.yaw=Math.atan2(dx,dz)
   }else if(s.path){
-   s.travel=Math.min(s.path.length,s.travel+dt*2.9)
+   const view=s.path.garden?limit(1-dist(p,aiwan)/3.3,0,1):0
+   s.travel=Math.min(s.path.length,s.travel+dt*(2.9-1.86*view))
    const q=s.path.at(s.travel/s.path.length)
    s.player=q.p.slice(0,3);s.yaw=q.yaw
-   s.bearing+=Math.atan2(Math.sin(q.yaw+Math.PI-s.bearing),Math.cos(q.yaw+Math.PI-s.bearing))*Math.min(1,dt*6)
+   const turn=q.yaw+Math.PI
+   const aim=turn-Math.atan2(Math.sin(turn),Math.cos(turn))*view
+   s.bearing+=Math.atan2(Math.sin(aim-s.bearing),Math.cos(aim-s.bearing))*Math.min(1,dt*6)
    if(s.travel>=s.path.length)s.path=null
   }
   const len=dist(p,s.player)
@@ -178,9 +193,26 @@ export function calendar(geo){
   const nodes=(crest?geo.ascent:geo.hill).map(p=>p.slice(0,3))
   if(down&&dist(s.player,geo.ascent.at(-1))<2)nodes.push(...geo.ascent.slice(1))
   if(down)nodes.reverse()
-  s.path=line(nodes);s.travel=0;s.player=nodes[0];s.follow=-1;s.bearing=down?Math.PI:0;s.zoom=crest?.261:.337;s.pitch=crest?.31:.55
+  if(!crest){
+   // Continue from the current bend when the player stopped to explore.
+   let start=0,near=.8
+   for(let i=0;i<nodes.length-1;i++){
+    const d=dist(s.player,nodes[i])
+    if(d<near){near=d;start=i}
+   }
+   if(start&&dist(s.player,nodes.at(-1))>.82)nodes.splice(0,start)
+   else if(!down&&dist(s.player,sites[9][1])<.7){
+    const [x,z]=sites[9][1],[u,v]=nodes[0]
+    for(let i=9;i>=0;i--){
+     const a=x+(u-x)*i/10,b=z+(v-z)*i/10
+     nodes.unshift([a,b,geo.floor(a,b)])
+    }
+   }
+  }
+  s.path=line(nodes);s.travel=0;s.player=nodes[0];s.follow=-1;s.bearing=down?Math.PI:0;s.zoom=crest?.261:.358;s.pitch=crest?.31:.297
+  s.path.garden=!crest
   if(crest)return '麓山寺至岳麓山顶 · 推动方向可接管'
-  return down?'下山 · 推动方向可接管':'上山 · 推动方向可接管'
+  return down?'下山 · 推动方向可接管':'清风峡 → 爱晚亭 → 半山观景台 → 麓山寺 · 推动方向可接管'
  }
  function save(){const {path,...rest}=s;return JSON.stringify({v:1,state:rest})}
  function load(txt){

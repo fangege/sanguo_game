@@ -43,33 +43,6 @@ export function wall(x,z,closed){
   return dist(p,[x,z])<.84
  })
 }
-// The north bypass leaves the academy forecourt clear. The landings are
-// levelled before enforcing a maximum grade in both directions.
-const bends=[[461,625.31],[461,618],[457,617.6],[447,617.6],[445.9,618.6],[445.9,628.6],[444.55,628.6],[444.55,618.6],[443.2,618.6],[443.2,628.6],[441.85,628.6],[441.85,618.6],[440.5,618.6],[440.5,626.5],[439,626.5],[439,623],[438.45,623]]
-function staircase(base){
- const t=[]
- for(let j=1;j<bends.length;j++){
-  const a=bends[j-1],b=bends[j],n=Math.ceil(dist(a,b)/.154)
-  for(let k=j===1?0:1;k<=n;k++){
-   const [x,z]=blend(a,b,k/n),pad=j>=5&&(n<12||k<3||k>n-3)
-   const w=pad?.48:.392
-   const y=Math.max(...[-w,0,w].flatMap(i=>[-w,0,w].map(l=>base(x+i,z+l))))+.003
-   t.push([x,z,y,pad?1:0])
-  }
- }
- for(let n=0;n<2;n++){
-  for(let i=1;i<t.length;i++){
-   const a=t[i-1],b=t[i]
-   b[2]=Math.max(b[2],a[2]-dist(a,b)*(a[3]&&b[3]?.001:.037))
-  }
-  t.reverse()
- }
- for(let k=0;k<8;k++){
-  const [x,z]=t[k]
-  t[k][2]=base(x,z)+.0023+(t[k][2]-base(x,z)-.0023)*k/8
- }
- return t
-}
 function gridIndex(nodes,width,key){
  for(let j=1;j<nodes.length;j++){
   const a=nodes[j-1],b=nodes[j]
@@ -80,7 +53,8 @@ function gridIndex(nodes,width,key){
 export function geography(district){
  const {base,group,streets}=district,trip=itinerary(base)
  const ascent=district.relief.lines[0].map(([x,z])=>[x,z,base(x,z)+.002])
- const hill=staircase(base),paths=new Map(),blocks=new Map(),houses=[]
+ const hill=district.relief.lower.map(([x,z,y,s,kind])=>[x,z,Math.max(base(x,z),y)+.0023,s,kind])
+ const paths=new Map(),blocks=new Map(),houses=[]
  const key=(x,z)=>Math.floor(x)*2048+Math.floor(z)
  function add(map,x,z,o){
   const k=key(x,z)
@@ -89,7 +63,7 @@ export function geography(district){
  }
  for(const deck of bridges(base))gridIndex(deck,.57,(x,z,o)=>add(paths,x,z,o))
  const way=[hill,...trip.piers,...trip.roads]
- for(let i=0;i<way.length;i++)gridIndex(way[i],i===0?.37:i<=3?.35:.36,(x,z,o)=>add(paths,x,z,o))
+ for(let i=0;i<way.length;i++)gridIndex(way[i],i===0?.46:i<=3?.35:.36,(x,z,o)=>add(paths,x,z,o))
  function track(x,z){
   let y,near=Infinity
   for(const [a,b,width] of paths.get(key(x,z))||[]){
@@ -121,6 +95,10 @@ export function geography(district){
    if(Math.abs((x-u)*c-(z-v)*s)<w&&Math.abs((x-u)*s+(z-v)*c)<d)return true
   return false
  }
+ for(const x of [-1,1])for(const z of [-1,1]){
+  obstacle(450.65+x*.068/stepX,616.93+z*.068/stepZ,.148,.148,0)
+ }
+ for(const z of [-1,1])obstacle(455.25,618.2+z*.53,1.31,.074,0)
  collide(obstacle)
  let courtyards
  function floor(x,z,closed=false){

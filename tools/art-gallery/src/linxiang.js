@@ -1,3 +1,4 @@
+import {garden} from './aiwan.js'
 import {highlands} from './highlands.js'
 import * as T from 'three'
 
@@ -108,6 +109,7 @@ export function buildWalls(model,tufts,parts){
  for(const m of new Set(types.map(p=>p.material)))m.dispose()
  const layer=layers[0]
  const district=parts.length>3?city(model,parts,graded,eras[0].ring,layer.anchors):null
+ const disposeGarden=district&&garden(district)
  if(district){district.relief=relief;district.land=bench;group.add(district.group)}
  const base=(x,z)=>height(world([x,z]))
  function select(period){
@@ -155,5 +157,5 @@ export function buildWalls(model,tufts,parts){
    if(!tag.hidden){tag.style.left=x+'px';tag.style.top=y+'px';placed.push([x,y])}
   })
  }
- return {group,select,annotate,base,district,dispose(){(loam.geometry===survey?bench:survey).dispose();district?.surface.dispose();district?.paving.map.dispose();district?.paving.trails.dispose();labels.forEach(t=>t.remove());group.traverse(m=>m.dispose?.())}}
+ return {group,select,annotate,base,district,dispose(){disposeGarden?.();(loam.geometry===survey?bench:survey).dispose();district?.surface.dispose();district?.paving.map.dispose();district?.paving.trails.dispose();labels.forEach(t=>t.remove());group.traverse(m=>m.dispose?.())}}
 }

@@ -1,3 +1,4 @@
+import {approach,inGorge} from './gorge.js'
 import * as T from 'three'
 import {ridgeways} from './ridgeways.js'
 
@@ -82,6 +83,7 @@ function profiles(base){
 // Preserve surveyY for contours, including every interpolated vertex.
 export function highlands(g,base){
  const {nearest,lines,shoulder,binsNear}=profiles(base)
+ const lower=approach(base)
  const {position:p,color,surveyY}=g.attributes
  const xs=[],zs=[],ys=[],raw=[],colors=[],mid=new Map()
  for(let i=0;i<p.count;i++){
@@ -90,9 +92,9 @@ export function highlands(g,base){
  }
  function split(a,b){
   const l=(xs[a]-xs[b])**2+(zs[a]-zs[b])**2
-  if(l<.071)return -1
+  if(l<.024)return -1
   const x=(xs[a]+xs[b])/2,z=(zs[a]+zs[b])/2,h=(ys[a]+ys[b])/2
-  if(h<1.28&&!binsNear(x,z))return -1
+  if(h<1.28&&!binsNear(x,z)&&!inGorge(x,z))return -1
   const k=min(a,b)*2097152+max(a,b)
   if(mid.has(k))return mid.get(k)
   const trail=nearest(x,z)
@@ -101,6 +103,7 @@ export function highlands(g,base){
    const fine=trail.id===0
    width=min(width,(fine?.27:.43)+max(0,trail.d-.71)*.81)
   }
+  width=min(width,lower.width(x,z))
   if(l<=width*width)return -1
   const v=xs.length
   mid.set(k,v);xs.push(x);zs.push(z);ys.push(h);raw.push((raw[a]+raw[b])/2)
@@ -151,6 +154,7 @@ export function highlands(g,base){
    const w=(1-smooth(t.d,main?.64:.84,main?1.31:2.48))*smooth(h,.015,.045)
    y=mix(y,t.y,w)
   }
+  y=lower.shape(x,z,y)
   pos[3*i]=(x-576)*.08182;pos[3*i+1]=y;pos[3*i+2]=(z-540)*.08312
  }
  g.setAttribute('position',new T.BufferAttribute(pos,3))
@@ -158,5 +162,5 @@ export function highlands(g,base){
  g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
  g.deleteAttribute('normal');g.deleteAttribute('_dye')
  g.setIndex(triangles);g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere()
- return {nearest,lines}
+ return {nearest,lines,lower:lower.nodes}
 }

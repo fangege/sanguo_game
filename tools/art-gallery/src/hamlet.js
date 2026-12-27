@@ -1,3 +1,4 @@
+import {brook} from './aiwan.js'
 import {pass} from './pass.js'
 import {wardrobe} from './cast.js'
 import {wildlife} from './harvest.js'
@@ -104,18 +105,36 @@ export function hamlet(district,geo,people){
  }
  const animateFields=wildlife(root,group,geo,blocks,beam,kit)
  const hill=geo.hill
+ const water=brook(root,geo,stones,beam)
  for(let i=1;i<hill.length;i++){
   const a=hill[i-1],b=hill[i],p=loc(a).lerp(loc(b),.5)
-  const angle=Math.atan2(b[0]-a[0],b[1]-a[1]),w=b[3]?.081:.068
-  const depth=Math.max(.017,p.y-geo.base(b[0],b[1])+.015)
-  beam(stones,p.clone().add(new T.Vector3(0,-depth/2-.003,0)),w*.94,depth,.016,0x777261,angle)
-  beam(stones,p.clone().add(new T.Vector3(0,-.002,0)),w,.005,.0136,[0xc0b598,0xb7af97,0xb5a98e,0xcac1ab][i%4],angle)
-  if(i<120||b[3])continue
-  for(const s of [-1,1]){
-   const q=p.clone().add(new T.Vector3(Math.cos(angle)*s*w*.49,.023,-Math.sin(angle)*s*w*.49))
-   if(i%5===0)beam(stones,q.clone().add(new T.Vector3(0,-.012,0)),.004,.034,.004,wood,angle)
-   beam(stones,q,.003,.003,.015,0x854d31,angle,-Math.atan2(b[2]-a[2],.013))
+  const angle=Math.atan2(b[0]-a[0],b[1]-a[1]),kind=b[4]
+  const long=dist(a,b)*.083,steps=kind==='stairs',bridge=kind==='bridge'
+  const width=bridge?.084:kind==='court'?.098:kind==='look'?.14:.078+.003*Math.cos(i)
+  if(kind!=='earth'&&kind!=='look'&&kind!=='court'){
+   const h=bridge?.011:steps?.015:.009
+   beam(stones,p.clone().add(new T.Vector3(0,-h/2,0)),width,h,long+.002,
+    [0xa1977f,0x999780,0xb5a98e,0xbcb59d][i%4],angle,steps?0:-Math.atan2(b[2]-a[2],long))
   }
+  if((steps&&i%14===0)||i===27||i===50){
+   const x=a[0]+.59*Math.cos(angle),z=a[1]-.59*Math.sin(angle),v=loc([x,z,geo.base(x,z)])
+   for(const [w,h,y,c] of [[.021,.009,.003,0x615e4c],[.009,.029,.019,0x797764],[.018,.004,.034,0x594e3c],[.021,.004,.048,0x3c453d],[.013,.004,.052,0x5d6452]]){
+    beam(stones,v.clone().add(new T.Vector3(0,y,0)),w,h,w,c,angle)
+   }
+   beam(lights,v.clone().add(new T.Vector3(0,.041,0)),.011,.011,.011,0xffc553)
+  }
+ }
+ for(const [x,z,y,w,d] of [[450.65,618.29,.851,7,2],[449.45,633.6,1.34,4,5]]){
+  for(let i=0;i<w;i++)for(let j=0;j<d;j++){
+   const a=x+(i-(w-1)/2)*.431,b=z+(j-(d-1)/2)*.403
+   const h=Math.max(.016,y-geo.base(a,b)+.029)
+   beam(stones,loc([a,b,y+.002-h/2]),.03515,h,.0333,[0x948a74,0xa69884,0xaea489][(i+j*2)%3])
+  }
+ }
+ for(let j=-2;j<=2;j++){
+  const v=loc([450.35,633.6+j*.4,1.34])
+  beam(stones,v.clone().add(new T.Vector3(0,.003,0)),.009,.073,.009,wood)
+  if(j<2)for(const y of [.014,.033])beam(stones,v.clone().add(new T.Vector3(0,y,.0166)),.005,.005,.034,wood)
  }
  pass(geo,stones,beam)
  const windows=new Set()
@@ -124,11 +143,6 @@ export function hamlet(district,geo,people){
   windows.add(o.house)
   const [x,z]=o.home
   beam(lights,loc([x,z,geo.base(x,z)+.047]),.009,.013,.009,0xffb54a)
- }
- for(let i=12;i<hill.length;i+=33){
-  const p=loc(hill[i]);p.x+=.035;p.y+=.018
-  beam(stones,p,.007,.04,.007,wood)
-  p.y+=.026;beam(lights,p,.009,.012,.009,0xffb24f)
  }
  const shadows=pool(new T.CircleGeometry(1,16),people.length+16,new T.MeshBasicMaterial({color:0x241e18,transparent:true,opacity:.22,depthWrite:false,side:T.DoubleSide}))
  const playerLamp=new T.PointLight(0xffc275,.028,.47,1.8)
@@ -150,7 +164,7 @@ export function hamlet(district,geo,people){
   return loc([x,z,y??geo.track(x,z)??geo.base(x,z)+.0023])
  }
  function render(t,state,poses,focus,night){
-  signs.update(focus);nearby(focus);district.forest?.update(focus)
+  water.tick(t);signs.update(focus);nearby(focus);district.forest?.update(focus)
   const target=position(focus),freight=grain(t)
   for(const o of [blocks,round,shadows])o.count=0
   animateFields(state,focus)
@@ -249,5 +263,5 @@ export function hamlet(district,geo,people){
   for(const o of old)o.visible=!enable
   cargo.setMatrixAt(0,enable?empty:original);cargo.instanceMatrix.needsUpdate=true
  }
- return {show,render,root,position,uncover,chunks,signs,hero:hero.root,dispose(){kit.dispose();hero.dispose()}}
+ return {show,render,root,position,uncover,chunks,signs,hero:hero.root,dispose(){water.dispose();kit.dispose();hero.dispose()}}
 }
