@@ -111,7 +111,8 @@ func tags(h):
 	var anchors=[]
 	for t in g.sim.state.convoys:
 		var n=fleet.get(t.id)
-		if not is_instance_valid(n) or t.side!=g.sim.player:continue
+		if not is_instance_valid(n):continue
+		if t.side!=g.sim.player and not g.sim.sight.seen(t.p):continue
 		var v=g.screen(n.position+Vector3.UP*4.6)
 		if v.y<85 or v.y>632 or v.x<36 or v.x>1400:continue
 		var area=Rect2(v.x-34,v.y-15,68,28)
@@ -120,6 +121,12 @@ func tags(h):
 			v.y+=31 if v.y<570 else -93
 			area.position.y=v.y-15
 		anchors.append(area)
+		if t.side!=g.sim.player:
+			var faction=g.sim.side_name(t.side)
+			h.box(area.position.x,area.position.y,68,28,Color("112736ec"),h.team(t.side))
+			h.center(v.x,v.y-12,faction.left(2)+"·运",15,h.white)
+			h.explain(area,faction+"运输队")
+			continue
 		h.box(area.position.x,area.position.y,68,28,Color("1a6656") if is_same(cart,t) else Color("112736ec"),h.gold if is_same(cart,t) else h.amber)
 		h.center(v.x,v.y-12,"运 %03d"%t.id,15,h.gold)
 		h.buttons.push_front([area,"选运/"+str(t.id)])

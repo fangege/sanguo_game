@@ -1,0 +1,112 @@
+extends RefCounted
+
+# AI only sets orders. All stock changes, movement, costs and capture go
+# through the same freight code as a manually dispatched convoy.
+const LOW_DAYS=20
+const TARGET_DAYS=50
+const LOW_MEN=2000
+const TARGET_MEN=3500
+const FRONT_MEN=5000
+const CASH_FLOOR=200
+
+func threatened(s,c):
+	for a in s.armies.values():
+		if a.side==c.side or a.men<=0 or a.retreat or a.port>=0:continue
+		if not s.peace.fighting(s,c.side,a.side):continue
+		if s.point(c.p).distance_to(s.point(a.p))<=3.01*s.STEP:return true
+	return false
+
+func burn(s,men,posted):
+	return ceili(men*s.economy.RESERVE_FOOD*.001)+posted
+
+func request(s,c):
+	if c.type!="gate" or c.side==s.player or c.side in s.state.defeated or not s.freight.open(s,c,c.side):return {}
+	var arriving=s.freight.incoming(s,c.p)
+	var men=c.guard+arriving[3]
+	var grain=c.grain+arriving[4]
+	var front=threatened(s,c)
+	var goal=FRONT_MEN if front else TARGET_MEN if men<LOW_MEN else men
+	var posted=s.economy.raw_ledger(s,c).posted_food
+	var daily=burn(s,maxi(men,goal),posted)
+	if goal<=men and grain>=daily*LOW_DAYS:return {}
+	var space=s.freight.room(s,c)
+	var troops=mini(space[3],maxi(0,goal-men)+s.freight.LOT[3]-1)
+	troops-=troops%s.freight.LOT[3]
+	var need=burn(s,men+troops,posted)
+	var food=mini(space[4],maxi(0,need*TARGET_DAYS-grain)+s.freight.LOT[4]-1) if grain<need*LOW_DAYS else 0
+	food-=food%s.freight.LOT[4]
+	if not troops and not food:return {}
+	var days=float(grain)/maxi(need,1)
+	return {p=c.p,troops=troops,food=food,grain=grain,men=men,posted=posted,
+		priority=(200 if front else 0)+(100 if days<5 else 0)+maxf(0,LOW_DAYS-days)}
+
+func surplus(s,c):
+	var b=s.economy.raw_ledger(s,c)
+	var keep_food=maxi(4000,(b.mouths+b.army)*8)
+	var keep_men=maxi(LOW_MEN,ceili(c.guard*.4))
+	return [maxi(0,c.guard-keep_men),maxi(0,c.grain-keep_food)]
+
+func choose(s,d,r,cash):
+	var f=s.freight
+	var best={}
+	for c in s.cities.values():
+		if c.type!="city" or not f.open(s,c,d.side) or threatened(s,c):continue
+		var stock=surplus(s,c)
+		var food=mini(r.food,stock[1])
+		food-=food%f.LOT[4]
+		var troops=mini(r.troops,stock[0])
+		troops-=troops%f.LOT[3]
+		# Do not send more mouths into a shortage without rations.
+		while troops>0 and r.grain+food<LOW_DAYS*burn(s,r.men+troops,r.posted):
+			troops-=f.LOT[3]
+		if not troops and not food:continue
+		var path=f.route(s,c.side,c.p,d.p)
+		if not path:continue
+		var cargo=[0,0,0,troops,food]
+		var trip=f.estimate(c.p,path,cargo)
+		if trip.cost>cash:continue
+		var coverage=float(troops)/maxi(1,r.troops)+float(food)/maxi(1,r.food)
+		var score=coverage*10.-trip.days-trip.cost*.001
+		if not best or score>best.score:best={score=score,origin=c.p,cargo=cargo,cost=trip.cost}
+	return best
+
+func plan(s):
+	if not s.economy.modern or not s.economy.rules.ai.active or s.state.ends or s.event:return
+	if s.state.get("supply_day",-1)==s.state.day:return
+	s.state.supply_day=s.state.day
+	var cash=s.economy.funds.duplicate()
+	for t in s.state.convoys:
+		if t.side==s.player:continue
+		var rest=s.freight.estimate(t.node,t.path,t.cargo).cost if t.path else s.freight.price(t)
+		cash[t.side]-=rest
+	var needs=[]
+	for c in s.cities.values():
+		var r=request(s,c)
+		if r:needs.append(r)
+	needs.sort_custom(func(a,b):return a.priority>b.priority if a.priority!=b.priority else a.p<b.p)
+	for r in needs:
+		var c=s.cities[r.p]
+		if cash[c.side]<=CASH_FLOOR or s.economy.payroll(s,c.side).days:continue
+		var choice=choose(s,c,r,cash[c.side]-CASH_FLOOR)
+		if not choice:continue
+		if s.freight.dispatch(s,c.side,choice.origin,c.p,choice.cargo)>0:
+			cash[c.side]-=choice.cost
+
+# Divert stranded AI cargo to an open home town. Never teleport cargo.
+func recover(s,t):
+	var f=s.freight
+	var best={}
+	for c in s.cities.values():
+		if c.type!="city" or not f.open(s,c,t.side):continue
+		var path=f.route(s,t.side,t.node,c.p,true)
+		if not path and t.node!=c.p:continue
+		var room=f.room(s,c,t.id)
+		var fits=room[3]>=t.cargo[3] and room[4]>=t.cargo[4]
+		var score=f.estimate(t.node,path,t.cargo).days+(0 if fits else 100)
+		if not best or score<best.score:best={p=c.p,path=path,score=score}
+	if not best:return
+	t.dest=best.p
+	t.path=best.path
+	t.progress=0
+	t.status="返程"
+	t.retry=false

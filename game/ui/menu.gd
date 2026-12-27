@@ -140,7 +140,7 @@ func drop(h):
 		match row[1]:
 			"待命队":text=str(g.turns.pending(s).size())
 			"部队列表":text=str(s.my_units().size())
-			"运输总览":text=str(s.state.convoys.size())
+			"运输总览":text=str(s.state.convoys.filter(func(t):return t.side==s.player).size())
 			"告急":text=str(g.turns.threats(s).size())
 			"回看":text="J" if g.turns.reports else "0"
 			"前线":text="X"

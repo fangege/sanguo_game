@@ -20,10 +20,10 @@ func go():
 	for day in normal.days:
 		s.daily()
 		var t=f.find(s,id)
-		if s.state.next_cart!=id+1 or (not t)!=(day+1==normal.days):
+		if s.state.convoys.any(func(cart):return cart.side==s.player and cart.id!=id) or (not t)!=(day+1==normal.days):
 			print("FAIL unexpected creation or ETA ",t)
 			quit(1)
 			return
 		if t:print("turn ",day+1," ",t.status," tile ",t.p," paid ",t.paid)
-	print("PASS daily ETA, no AI dispatch")
+	print("PASS daily ETA, no extra player dispatch")
 	quit()

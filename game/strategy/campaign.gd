@@ -777,6 +777,7 @@ func daily():
 	if economy.modern:
 		feed_armies()
 		war.tick(self)
+		freight.supply.plan(self)
 		regent.plan(self)
 	else:
 		regent.plan(self)

@@ -20,6 +20,7 @@ class Network extends AStar2D:
 		connect_points(u,v,false)
 
 var graph=Network.new()
+var supply=preload("res://game/strategy/gate_supply.gd").new()
 func build(s):
 	if graph.get_point_count():return
 	districts.build(s)
@@ -55,7 +56,7 @@ func route(s,side,start,goal,actual=false,manual=false):
 		if s.river.owner(s,p)!=side:disabled[p]=true
 	for a in s.armies.values():
 		if a.side==side or a.men<=0:continue
-		if not actual and not s.sight.army(s,a):continue
+		if not actual and side==s.player and not s.sight.army(s,a):continue
 		disabled[a.p+(SEA if a.port>=0 else 0)]=true
 	if goal in disabled:return []
 	disabled.erase(start)
@@ -148,7 +149,7 @@ func issue(s,side,origin,dest,v,path):
 	if (estimate(origin,path,v).first if d else fee(v,false))>s.economy.funds[side]:return "国库不足以支付首轮运费"
 	return ""
 
-# The AI can use this same validated entry point in a later release.
+# Shared by manual dispatch and AI gate resupply.
 func dispatch(s,side,origin,dest,v,auto_store=true):
 	var path=route(s,side,origin,dest) if dest!=-1 else []
 	var reason=issue(s,side,origin,dest,v,path)
@@ -454,6 +455,8 @@ func advance(s):
 		var prev=t.status
 		t.age+=1
 		prepare_leg(s,t)
+		if t.side!=s.player and t.dest>=0 and not t.path and (t.node!=t.dest or not open(s,s.cities.get(t.dest),t.side)):
+			supply.recover(s,t)
 		if charge(s,t):
 			if t.dest<0:
 				if not parked(s,t):t.status="待命"
