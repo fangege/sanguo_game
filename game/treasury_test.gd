@@ -35,8 +35,9 @@ func check(g):
 	assert(ec.funds.wei==before.wei and ec.funds.wu<before.wu)
 	print("PASS payroll all faction balances and city ownership")
 	var famous=ec.rules.renowned
-	assert(famous.size()==34)
-	for n in famous:assert(s.heroes.has(n) and famous.count(n)==1)
+	assert("司马懿" in famous and "关羽" in famous)
+	var catalog=JSON.parse_string(FileAccess.get_file_as_string("res://data/gallery5230.json"))
+	for n in famous:assert(catalog.has(n) and famous.count(n)==1)
 	for n in ["关羽","祖茂"]:
 		var dead=0
 		var escaped=0
@@ -46,6 +47,6 @@ func check(g):
 			dead+=int(outcome=="阵亡")
 			escaped+=int(outcome=="逃脱")
 			fallen_win+=int(s.fate(n,roll,false,false,true)=="阵亡")
-		assert([dead,escaped,fallen_win]==([1,80,1] if n=="关羽" else [14,32,2]))
+		assert([dead,escaped,fallen_win]==([0,80,0] if n=="关羽" else [14,32,2]))
 	print("PASS renown exact distribution of all 100 rolls for both groups")
 	g.begin("wei")

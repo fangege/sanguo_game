@@ -1191,10 +1191,10 @@ func ruler(n):
 func fate(n,roll,defeat,removed,can_die):
 	if ruler(n):return "负伤" if removed or roll<23 else "平安"
 	var rates=economy.rules.fates
-	var rate=rates.renowned if n in economy.rules.renowned else rates.ordinary
-	var risk=rate.deathLoss if defeat else rate.deathWin
-	if defeat and n in economy.rules.renowned:risk=mini(1,risk)
-	if can_die and roll<risk:return "阵亡"
+	# A battlefield defeat can still lead to captivity. Execution is a separate command.
+	var famous=n in economy.rules.renowned
+	var rate=rates.renowned if famous else rates.ordinary
+	if can_die and not famous and roll<(rate.deathLoss if defeat else rate.deathWin):return "阵亡"
 	if removed:return "逃脱" if roll>=100-rate.escape-armory.bonus(heroes.get(n,{})).get("escape",0) else "被俘"
 	return "负伤" if roll<23 else "平安"
 

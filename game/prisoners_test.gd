@@ -5,10 +5,13 @@ func check(g):
 	var s=g.sim
 	var ec=s.economy
 	ec.rules.fates.renowned.deathLoss=99
+	ec.rules.fates.renowned.deathWin=99
 	for name in ec.rules.renowned:
 		for roll in 100:
-			assert((s.fate(name,roll,true,true,true)=="阵亡")==(roll==0 and not s.ruler(name)))
-	ec.rules.fates.renowned.deathLoss=1
+			assert(s.fate(name,roll,true,true,true)!="阵亡")
+			assert(s.fate(name,roll,false,false,true)!="阵亡")
+	ec.rules.fates.renowned.deathLoss=0
+	ec.rules.fates.renowned.deathWin=0
 	var c=s.cities[s.home()]
 	var enemy=s.cities.values().filter(func(t):return t.side=="shu" and t.pool.filter(func(n):return not s.ruler(n)).size()>=3).front()
 	var ns=enemy.pool.filter(func(n):return not s.ruler(n)).slice(0,3)
