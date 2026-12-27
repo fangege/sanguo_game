@@ -157,12 +157,68 @@ func supply(s,a,c):
 	var other=ceili(float(c.get("siege_food",0))/consumption(s,c))
 	return "攻粮 %d 轮 · 守粮 %d 轮"%[own,other]
 
+# Include only reinforcements that can actually join the battle. Do not
+# consume their turn or count a column still on its way as present.
 func estimate(s,a,c,early=false):
-	c=s.muster.defense(s,c)
-	var line=s.economy.line(s,c)
-	var atk=s.economy.army_force(s,a,c)*s.growth.factor(s.growth.best(s,a.names))
-	var defense=line.power*s.growth.factor(line.plan)*c.guard/maxi(1,line.men)
-	return s.economy.odds(atk,defense,a.men,c.guard)
+	var post=s.muster.defense(s,c)
+	var line=s.economy.line(s,post)
+	var plan=s.growth.best(s,a.names)
+	var base=s.economy.army_force(s,a,post)
+	var defense=line.power*s.growth.factor(line.plan)
+	if not early and s.ai.level(s)>0 and a.side!=s.player and a.has("block"):
+		var e={kind="提示",bots=true,id=a.id,f=-1,p=c.p,own=a.men,other=line.men,
+			reserve=post.guard-line.men,plan=plan,force_left=base,force_right=defense}
+		s.muster.scan(s,e)
+		if e.aids:return s.muster.odds(s,e)
+	return s.economy.odds(base*s.growth.factor(plan),defense*post.guard/maxi(1,line.men),a.men,post.guard)
+
+func incoming(s,a,c,enemy):
+	var side=c.side if enemy else a.side
+	for b in s.armies.values():
+		if b.side!=side or b.id==a.id or b.men<maxi(200,int(a.men*.15)):continue
+		if b.port>=0 or b.retreat or b.get("returning",false) or b.has("block") or not b.path:continue
+		var goal=b.get("objective",b.path.back())
+		if goal!=c.p and goal!=a.p:continue
+		var center=c.p if enemy else a.p
+		if b.p==center or (b.p in s.links[center] and s.edge(b.p,center) not in s.crossings):continue
+		if b.path.size()<=3 and s.travel_days(b.p,b.path,b.mix)<=1:return true
+	return false
+
+# Compare *remaining* paid turns after upkeep. Never wait through a
+# settlement that would empty our stores. Negative means withdraw.
+func decide(level,odds,waited,own,other,allies,relief,engines,weak):
+	if level==0:
+		if odds>=55 or (odds>=49 and (waited>0 or own<=1)):return 1
+		return 0 if own>1 and waited==0 and odds>=46 else -1
+	var hard=level>=2
+	var threshold=50
+	if hard:
+		threshold=52-(4 if engines else 0)-(4 if weak else 0)-(5 if relief else 0)
+		threshold=maxi(43,threshold)
+	if own>1 and not relief:
+		if other<=2 and own>other+1 and odds>=36 and odds<60:return 0
+		if allies and waited<2 and odds>=34 and odds<60:return 0
+	if odds>=threshold:return 1
+	if hard and relief:return -1
+	if odds>=(45 if hard else 48) and (own<=2 or waited>=1):return 1
+	if own<=2 or waited>=1 or odds<42:return -1
+	return 0
+
+func siege_decision(s,a,c):
+	var level=s.ai.level(s)
+	var odds=estimate(s,a,c)
+	var own=ceili(float(a.grain)/maxi(1,s.economy.ration(a,s)))
+	var other=ceili(float(c.siege_food)/consumption(s,c)) if level>0 else 0
+	return decide(level,odds,a.elapsed-a.need,own,other,
+		level>0 and incoming(s,a,c,false),level>=2 and incoming(s,a,c,true),
+		a.mix[6]*10>=a.men,c.wall*2<=WALL[tier(c)])
+
+func disengage(s,a,c):
+	if c.side==s.player:
+		var note="%s部撤离%s，围城解除"%[a.names[0],c.title]
+		s.bulletin(c.p,"围城",note)
+		s.msg(note)
+	cancel(s,a)
 
 # Count the round just settled. Before the minimum, a starving army
 # lifts the siege even if both sides ran out of food together.
@@ -255,11 +311,22 @@ func tick(s):
 		var batter=a.get("wall_phase",false) and not remaining(a)
 		c.wall=maxi(0,c.wall-(wall_damage(s,a) if batter else 2))
 		a.erase("ready")
+		if a.side!=s.player and c.type=="city" and a.grain>0:
+			var cost=s.economy.ration(a,s)
+			# Guard against an extra travel turn or a delayed crossing.
+			if remaining(a)>0 and a.grain<=cost*remaining(a) and c.siege_food>0:
+				disengage(s,a,c)
+				continue
+			if not remaining(a) and c.siege_food>0 and s.muster.strength_at(s,c):
+				var decision=siege_decision(s,a,c)
+				if decision<0:
+					disengage(s,a,c)
+					continue
+				if decision>0:a.ready=true
 		if not c.siege_food or not a.grain or not s.muster.strength_at(s,c):continue
-		if a.side!=s.player and not remaining(a):
-			var odds=estimate(s,a,c)
-			var low=a.grain<=s.economy.ration(a,s)
-			if odds>=70 or (low and odds>=50):a.ready=true
+		if a.side!=s.player and c.type!="city" and not remaining(a):
+			var odds=estimate(s,a,c,true)
+			if odds>=70 or (a.grain<=s.economy.ration(a,s) and odds>=50):a.ready=true
 		if c.side!=s.player and c.guard>a.men*1.35 and not a.get("ready",false):
 			a.counter=true
 	process_ready(s)

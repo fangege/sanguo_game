@@ -53,11 +53,13 @@ func execute(s,side,r,budget,choices,status,paired=false):
 			var threat=s.war.current(s,d)
 			if d.side!=side and (not s.alliance.linked(s,side,d.side) or not threat or not s.peace.fighting(s,side,threat.side)):continue
 			if not threat or threat.p!=option.goal or s.at_peace(side,threat.side):continue
-		var path=s.path(c.p,option.goal,side)
-		if not path:continue
 		var group=option.names
 		var mix=s.corps.plan(s,c,null,group,option.men)
-		if s.economy.modern and (reinforcing or option.goal!=d.p or d.guard<=0 or d.wall<=0):
+		var relief=reinforcing or option.goal!=d.p
+		var path=[]
+		if s.economy.modern and (relief or d.guard<=0 or d.wall<=0):
+			path=s.path(c.p,option.goal,side)
+			if not path:continue
 			var land=[s.terrain_at(c.p),s.terrain_at(option.goal)]
 			for p in path:land.append(s.terrain_at(p))
 			var rough=land.count(2)+land.count(3)
@@ -73,11 +75,11 @@ func execute(s,side,r,budget,choices,status,paired=false):
 			if s.corps.total(preferred)==s.corps.total(mix) and s.corps.total(preferred)>0 and not s.corps.issue(s,group,preferred,stock) and not s.corps.conflict(c,preferred):
 				mix=preferred
 		if s.corps.total(mix)<500 or s.corps.conflict(c,mix):continue
-		path=s.path(c.p,option.goal,side,mix)
-		if not path:continue
 		var mission_food=0
-		if s.economy.modern:
-			var relief=reinforcing or option.goal!=d.p
+		if not s.economy.modern:
+			path=s.path(c.p,option.goal,side,mix)
+			if not path:continue
+		else:
 			if not relief and s.muster.strength_at(s,d)>0 and d.wall>0:mix=difficulty.prepare_siege(s,c,group,mix)
 			if s.corps.conflict(c,mix):continue
 			var need=s.corps.total(mix)
@@ -85,6 +87,14 @@ func execute(s,side,r,budget,choices,status,paired=false):
 			var cost=s.war.equipment(mix)
 			var rounds=0 if relief else s.war.days(d,mix,need)+int(s.muster.strength_at(s,d)>0)
 			if not relief and s.armies.values().any(func(b):return b.side==d.side and s.point(b.p).distance_to(s.point(d.p))<40 and b.men>need and not b.has("block")):continue
+			var defended=not relief and d.type=="city" and s.muster.strength_at(s,d)>0
+			if defended:
+				# Check the actual equipped force before debiting any stock.
+				var column={names=group,men=need,mix=mix,morale=88,side=side,kind="普通步兵"}
+				var odds=s.war.estimate(s,column,d,true)
+				var floor_odds=[46,41,40,40][level]
+				if paired:floor_odds=30
+				if odds<floor_odds:continue
 			path=s.path(c.p,option.goal,side,mix)
 			if not path:continue
 			# Evaluate the actual route after siege equipment changes its cost.
@@ -102,7 +112,11 @@ func execute(s,side,r,budget,choices,status,paired=false):
 				reserve+=4*e.wage(need,mix,180)+6*(e.scale.salary*c.pool.size()+e.captive_cost()*c.captives.size())
 			if e.funds[side]<reserve+cost+rounds*e.wage(need,mix,180)+travel*e.wage(need,mix,120):continue
 			mission_food=rounds*e.upkeep(need,mix,e.FOOD,180)+travel*e.upkeep(need,mix,e.FOOD,120)
-			if mini(c.grain,24*e.upkeep(need,mix,e.FOOD))<mission_food:continue
+			var ceiling=mini(c.grain,24*e.upkeep(need,mix,e.FOOD))
+			if defended:
+				# Keep one more ration for a decision or the first return step.
+				mission_food+=mini(maxi(0,ceiling-mission_food),e.upkeep(need,mix,e.FOOD,180))
+			if ceiling<mission_food:continue
 			s.economy.funds[side]-=cost
 		s.corps.equip(c,mix)
 		for n in group:
