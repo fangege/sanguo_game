@@ -165,55 +165,30 @@ export function blocksFor(district,old,cargo){
  return {update,tiles,root,dispose(){update();root.removeFromParent();rim.geometry.dispose();rim.material.dispose();mat.dispose();for(const g of far.values())g.dispose()}}
 }
 
-// Page foliage indices independently of the continuous elevation and river
-// surfaces. Keep the vertex attributes shared with the gallery/palette.
+
+// The aerial tree masses belong to the overview only. Suppress both meshes
+// without touching the historical periods' indices or palette attributes.
 export function forestPages(model,tufts,district,uniforms){
  const canopy=model.getObjectByName('Canopy').geometry
- const fringe=tufts.mesh.geometry
- let center,active=false,grove
- const near=new Uint8Array(canopy.attributes.position.count/12)
- function split(geometry,ref,range){
-  const pos=canopy.attributes.position,bins=new Map(),initial=geometry.index
-  const indices=initial.array
-  for(let i=0;i<indices.length;i+=3){
-   const j=Math.floor((ref?ref[indices[i]]:indices[i])/12)*12
-   const x=Math.floor((pos.getX(j)/stepX+576)/32),z=Math.floor((pos.getZ(j)/stepZ+540)/32)
-   const k=x*256+z
-   if(!bins.has(k))bins.set(k,{x:x*32+16,z:z*32+16,data:[]})
-   const a=bins.get(k).data
-   a.push(indices[i],indices[i+1],indices[i+2])
+ const survey=[canopy,tufts.mesh.geometry]
+ let center,grove,ranges,version
+ function update(p){
+  if(!p){
+   if(!ranges)return
+   survey.forEach((g,i)=>g.setDrawRange(ranges[i].start,ranges[i].count))
+   ranges=center=undefined
+   grove.update()
+   return
   }
-  for(const entry of bins.values())entry.data=Uint32Array.from(entry.data)
-  const g=new T.BufferGeometry(),packed=new T.BufferAttribute(new Uint32Array(indices.length),1).setUsage(T.DynamicDrawUsage)
-  g.setIndex(packed)
-  return {update(p){
-   if(!p){geometry.setIndex(initial);geometry.setDrawRange(0,Infinity);return}
-   let count=0
-   for(const cell of bins.values()){
-    if(Math.hypot(cell.x-p[0],cell.z-p[1])>range)continue
-    if(Math.hypot(cell.x-p[0],cell.z-p[1])>78){
-     packed.array.set(cell.data,count);count+=cell.data.length
-    }else{
-     const a=cell.data
-     for(let i=0;i<a.length;i+=3){
-      if(near[Math.floor((ref?ref[a[i]]:a[i])/12)])continue
-      packed.array[count++]=a[i];packed.array[count++]=a[i+1];packed.array[count++]=a[i+2]
-     }
-    }
-   }
-   geometry.setIndex(packed);geometry.setDrawRange(0,count)
-   packed.clearUpdateRanges();if(count)packed.addUpdateRange(0,count)
-   packed.needsUpdate=true
-  },dispose(){g.dispose()}}
+  if(!ranges){
+   ranges=survey.map(g=>({...g.drawRange}))
+   grove??=woodland(district,canopy,uniforms)
+   for(const g of survey)g.setDrawRange(0,0)
+  }
+  const dirty=version!==canopy.attributes.color.version
+  if(!dirty&&center&&Math.hypot(p[0]-center[0],p[1]-center[1])<2.5)return
+  center=p.slice();version=canopy.attributes.color.version
+  grove.update(center,dirty)
  }
- let sets
- return {sight(target){grove?.sight(target)},update(p){
-  if(!p&&!active)return
-  if(p&&center&&Math.hypot(p[0]-center[0],p[1]-center[1])<2.5)return
-  active=!!p;center=p?.slice()
-  grove??=woodland(district,canopy,uniforms,near)
-  grove.update(p)
-  sets??=[split(canopy,null,200),split(fringe,tufts.refs,68)]
-  for(const s of sets)s.update(p)
- },dispose(){grove?.dispose();for(const s of sets||[])s.dispose()}}
+ return {sight(target){grove?.sight(target)},update,dispose(){update();grove?.dispose()}}
 }

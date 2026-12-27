@@ -1,17 +1,18 @@
 import {forks} from './byways.js'
 import {roads} from './county.js'
 import {links} from './links.js'
-// The survey crowns are landscape masses. In walking range replace each
-// one, including its fringe, with a rooted tree in the same survey cell.
 import * as T from 'three'
 import {onTrail} from './paving.js'
 import {stepX,stepZ} from './walk.js'
 const tau=2*Math.PI, {sin,cos}=Math
 function rng(seed){return ()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)}
-function treeForm(pine,detail){
- const rand=rng(pine?803:731),pos=[],tint=[],index=[],part=[],uv=[]
- const vertex=(x,y,z,c,k,u=0,v=0)=>{
-  pos.push(x,y,z);tint.push(c.r,c.g,c.b);uv.push(u,v);return part.push(k)-1
+// Build the silhouette once. The two optional layers add detail to the
+// very same crown centres without consuming the layout's random stream.
+function treeForm(pine,layer){
+ const shape=rng(pine?803:731),rand=rng(731+layer),pos=[],tint=[],index=[],part=[],uv=[],pivot=[]
+ const vertex=(x,y,z,c,k,u=0,v=0,cx=0,cy=y,cz=0)=>{
+  pos.push(x,y,z);tint.push(c.r,c.g,c.b);uv.push(u,v);pivot.push(cx,cy,cz)
+  return part.push(k)-1
  }
  function tube(rings,n){
   const first=part.length
@@ -24,29 +25,36 @@ function treeForm(pine,detail){
    }
   }
  }
- tube(detail?[[0,-.093,0,.087],[0,.008,0,.069],[.008,.102,.008,.047],[-.008,.31,.019,.035],[.018,.477,0,.031],[.007,.61,-.028,.018],[0,.79,0,.006]]:[[0,-.087,0,.063],[0,.44,0,.033],[0,.78,0,.009]],detail?11:6)
- if(detail)for(let i=0;i<6;i++){
+ if(!layer)tube([[0,-.093,0,.087],[0,.008,0,.069],[.008,.102,.008,.047],[-.008,.31,.019,.035],[.018,.477,0,.031],[.007,.61,-.028,.018],[0,.79,0,.006]],7)
+ if(layer===2)for(let i=0;i<6;i++){
   const a=i*2.4,r=.093+.066*rand()
   tube([[cos(a)*r,-.037,sin(a)*r,.025],[cos(a)*.068,.022,sin(a)*.068,.039],[.006,.09+rand()*.11,.007,.023]],5)
  }
+ const hull=new T.IcosahedronGeometry(1,0)
  function crown(x,y,z,w,h,c){
-  const g=new T.IcosahedronGeometry(1,detail?1:0),p=g.attributes.position
-  for(let i=0;i<p.count;i++){
-   const u=p.getX(i),v=p.getY(i),f=p.getZ(i)
-   const q=1+.09*sin(u*8+v*11)+.04*cos(f*13-u*7)
-   const col=c.clone().multiplyScalar((.85+v*.32)*q)
-   index.push(vertex(x+u*q*w,y+v*q*h,z+f*q*w*.91,col,1))
+  if(!layer){
+   // Share the twelve vertices of each lobe, including its smooth normals.
+   const seen=new Map(),p=hull.attributes.position
+   for(let i=0;i<p.count;i++){
+    const u=p.getX(i),v=p.getY(i),f=p.getZ(i),key=[u,v,f].join()
+    if(!seen.has(key)){
+     const q=1.09+.066*sin(u*8+v*11)+.04*cos(f*13-u*7)
+     const col=c.clone().multiplyScalar((.85+v*.32)*q)
+     seen.set(key,vertex(x+u*q*w,y+v*q*h,z+f*q*w*.91,col,1))
+    }
+    index.push(seen.get(key))
+   }
+   return
   }
-  g.dispose()
-  if(!detail)return
-  // Small crossed sprays break the silhouette without lowering the canopy.
-  for(let j=0;j<20;j++){
-   const a=j*2.399,b=rand()*1.7-.81,t=Math.sqrt(1-b*b),size=w*(.21+rand()*.135)
+  // Leaf sprays recede into their parent lobe before a layer is unloaded.
+  const count=layer===1?7:15
+  for(let j=0;j<count;j++){
+   const a=j*2.399+layer*1.49,b=rand()*1.7-.81,t=Math.sqrt(1-b*b),size=w*(.21+rand()*.135)
    const cx=x+w*t*cos(a),cz=z+w*.91*t*sin(a),cy=y+h*b
    const q=a+rand()*.86-.43,m=.35*cos(a*8),start=part.length
    for(const [u,v] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
     const col=c.clone().multiplyScalar((1+b*.25+v*.21)*(.91+.25*rand()))
-    vertex(cx+size*(u*sin(q)+m*v*cos(q)),cy+size*v*.82,cz+size*(-u*cos(q)+m*v*sin(q)),col,2,u,v)
+    vertex(cx+size*(u*sin(q)+m*v*cos(q)),cy+size*v*.82,cz+size*(-u*cos(q)+m*v*sin(q)),col,2,u,v,x,y,z)
    }
    index.push(start,start+1,start+2,start,start+2,start+3)
   }
@@ -54,14 +62,16 @@ function treeForm(pine,detail){
  const count=pine?5:7
  for(let j=0;j<count;j++){
   const a=j*2.399,q=j/count,r=pine?0:.19*(1-q*.48)
-  const x=r*cos(a),z=r*sin(a),y=(pine?.535:.58)+q*.32+.024*rand()
-  if(detail&&!pine)tube([[.002,.345+q*.219,.011,.024],[x*.63,y-.077,z*.68,.017],[x,y,z,.009]],5)
-  if(detail||j%2===0)crown(x,y,z,pine?.295-q*.241:.198+rand()*.054,pine?.106:.125+rand()*.04,
-   new T.Color(pine?0x245637:0x397734).lerp(new T.Color(pine?0x50854b:0x88b83e),.7*q+.2*rand()))
+  const x=r*cos(a),z=r*sin(a),y=(pine?.535:.58)+q*.32+.024*shape()
+  if(layer===1&&!pine)tube([[.002,.345+q*.219,.011,.024],[x*.63,y-.077,z*.68,.017],[x,y,z,.009]],5)
+  crown(x,y,z,pine?.295-q*.241:.198+shape()*.054,pine?.106:.125+shape()*.04,
+   new T.Color(pine?0x245637:0x397734).lerp(new T.Color(pine?0x50854b:0x88b83e),.7*q+.2*shape()))
  }
+ hull.dispose()
  if(!pine)crown(.02,.895,-.012,.235,.145,new T.Color(0x86b93f))
  const g=new T.BufferGeometry()
  for(const [key,data,n] of [['position',pos,3],['color',tint,3],['woodPart',part,1],['uv',uv,2]])g.setAttribute(key,new T.Float32BufferAttribute(data,n))
+ if(layer)g.setAttribute('pivot',new T.Float32BufferAttribute(pivot,3))
  g.setIndex(index);g.computeVertexNormals()
  // Smooth lobe normals across the triangulated volume.
  const normal=g.attributes.normal
@@ -72,25 +82,34 @@ function treeForm(pine,detail){
  }
  return g
 }
-function foliage(uniforms,target){
- const m=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+// End the visual transition before the spatial cache releases a layer.
+// Distances here refer to the focus, as does the collision / shadow system.
+const bands=[[173,200,204],[28,48,52],[10,18,22]]
+function foliage(uniforms,target,layer){
+ const m=new T.MeshLambertMaterial({vertexColors:true,side:layer?T.DoubleSide:T.FrontSide})
+ const [start,end]=bands[layer]
+ m.customProgramCacheKey=()=> 'woodland-'+layer
  m.onBeforeCompile=s=>{
   Object.assign(s.uniforms,{time:uniforms.time,storm:uniforms.storm,grain:uniforms.grain,subject:{value:target}})
-  const vars='varying vec3 site; varying float piece; varying vec2 leaf;\n'
-  s.vertexShader=vars+'attribute float woodPart;uniform float time,storm;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+  const vars='varying float veil; varying vec3 site; varying float piece; varying vec2 leaf;\n'
+  s.vertexShader=vars+(layer?'attribute vec3 pivot;':'')+'uniform vec3 subject;attribute float woodPart;uniform float time,storm;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
    piece=woodPart;leaf=uv;
    // Autumn tint belongs to the leaves only.
    #ifdef USE_INSTANCING_COLOR
     if(woodPart<.5)vColor.xyz=color.xyz;
    #endif
    vec3 base=instanceMatrix[3].xyz;
+   float range=length((base.xz-subject.xz)/vec2(.08182,.08312));
+   float fade=smoothstep(${start}.,${end}.,range);
+   ${layer?'transformed=mix(transformed,pivot,fade);veil=0.;':'veil=fade;'}
    if(woodPart>.5){
-    float breeze=sin(9.*base.z+time*1.58+position.y*1.7)+.42*cos(time*2.62+base.x*12.);
-    transformed.x+=.014*breeze*(1.+storm)*position.y;
-    transformed.z+=.009*cos(3.*position.x+time*1.73+base.x)*position.y;
+    float breeze=sin(9.*base.z+time*1.58+transformed.y*1.7)+.42*cos(time*2.62+base.x*12.);
+    transformed.x+=.014*breeze*(1.+storm)*transformed.y;
+    transformed.z+=.009*cos(3.*transformed.x+time*1.73+base.x)*transformed.y;
    }
    site=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;`)
   s.fragmentShader=vars+'uniform sampler2D grain;uniform vec3 subject;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+   if(veil>0.&&fract(52.982*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))<veil)discard;
    // Cut only foreground fragments along the camera-to-subject segment.
    // Trees behind the subject and their shadows stay intact.
    vec3 ray=subject-cameraPosition;
@@ -167,15 +186,21 @@ function understory(district,uniforms){
  }
  return {mesh,update,dispose(){mesh.dispose();m.dispose();g.dispose()}}
 }
-export function woodland(district,canopy,uniforms,near){
- const p=canopy.attributes.position,bins=new Map(),target=new T.Vector3()
+export function woodland(district,canopy,uniforms){
+ const p=canopy.attributes.position,bins=new Map(),target=new T.Vector3(),tile=48
  const grass=understory(district,uniforms)
- const root=new T.Group(),material=foliage(uniforms,target),groups=new Map()
+ const root=new T.Group(),materials=bands.map((_,k)=>foliage(uniforms,target,k))
+ const shapes=materials.map((_,k)=>[treeForm(false,k),treeForm(true,k)])
  root.add(grass.mesh);root.name='长沙府 · 林下';district.group.add(root)
  function register(tree){
-  const {x,z}=tree,k=Math.floor(x/16)*256+Math.floor(z/16)
-  if(!bins.has(k))bins.set(k,[])
-  bins.get(k).push(tree)
+  const {x,z,i}=tree
+  if(forks.some(f=>Math.hypot(f.p[0]-x,f.p[1]-z)<4.6))return
+  if(i!=null&&district.relief.nearest(x,z)&&onTrail(x,z))return
+  if(Math.abs(x-450.65)<2.57&&z>618.5&&z<624)return
+  if(x>453&&x<457.5&&z>617.4&&z<619.2)return
+  const u=Math.floor(x/tile),v=Math.floor(z/tile),k=u*256+v
+  if(!bins.has(k))bins.set(k,{x:(u+.5)*tile,z:(v+.5)*tile,trees:[[],[]],meshes:[]})
+  bins.get(k).trees[tree.pine?1:0].push({...tree})
  }
  for(const i of new Set(Array.from(canopy.index.array,j=>Math.floor(j/12)))){
   const j=i*12,x=p.getX(j)/stepX+576,z=p.getZ(j)/stepZ+540
@@ -273,52 +298,86 @@ export function woodland(district,canopy,uniforms,near){
    plant(u,v,1.54+maple()*2,1+Math.floor(4*maple()));break
   }
  }
- function update(focus){
+ // All layers copy one transform and tint per tree. Aerial palette edits
+ // are sampled from the upper ring, not applied to the trunk.
+ const palette=canopy.attributes.color,shade=new T.Color()
+ function prepare(tree){
+  const {x,z,size,i,fall}=tree
+  if(!tree.matrix){
+   tree.y??=district.base(x,z)
+   const h=i!=null?T.MathUtils.clamp(.226+size*.062,.34,.56):T.MathUtils.clamp(.157+size*.085,.239,.39)
+   const scale=(i!=null?h*(.9+.20*cos(x*8)):Math.min(h*.89,.116*size+.031))*(tree.verge?.76:1)
+   tree.matrix=new T.Matrix4().makeRotationY(x*17+z*2)
+    .scale(new T.Vector3(scale,h,scale*(.95+.13*sin(z*11)))).setPosition((x-576)*stepX,tree.y,(z-540)*stepZ)
+   tree.tint=new T.Color()
+  }
+  if(i!=null){
+   tree.tint.setRGB(0,0,0)
+   for(let j=6;j<12;j++)tree.tint.add(shade.fromBufferAttribute(palette,12*i+j))
+   tree.tint.multiplyScalar(1/6).multiply(new T.Color().setRGB(6.6,2.95,14))
+  }else if(fall&&fall<4)tree.tint.setRGB(...[[5.2,.24,.25],[4.27,.42,.29],[3.6,.89,.28]][fall-1])
+  else if(tree.alpine&&!tree.pine&&sin(x+z*.44)>.54)tree.tint.setRGB(3.35,.61,.31)
+  else tree.tint.setRGB(.91+.15*cos(x*7),.97+.1*sin(z*9),.94+.14*sin(x+z))
+ }
+ function batch(mesh,trees,k,species,capacity=trees.length){
+  if(!trees.length){if(mesh)mesh.count=0;return mesh}
+  if(!mesh||trees.length>mesh.instanceMatrix.count){
+   if(mesh){mesh.removeFromParent();mesh.dispose()}
+   mesh=new T.InstancedMesh(shapes[k][species],materials[k],k?2**Math.ceil(Math.log2(trees.length)):capacity)
+   mesh.name=['林木','枝叶','根须与细叶'][k]+(species?' · 松':' · 阔叶')
+   mesh.userData.layer=k;mesh.userData.species=species
+   mesh.frustumCulled=!k;mesh.castShadow=!k;mesh.receiveShadow=true
+   root.add(mesh)
+  }
+  mesh.count=trees.length
+  trees.forEach(({matrix,tint},j)=>{mesh.setMatrixAt(j,matrix);mesh.setColorAt(j,tint)})
+  if(!k){mesh.computeBoundingSphere();mesh.boundingSphere.radius+=.05}
+  mesh.instanceMatrix.needsUpdate=true
+  if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true
+  return mesh
+ }
+ // Spatially cull fixed trunks and crowns as a unit. Only the local
+ // branch, root and horizon lists need repacking while the traveller moves.
+ const details=[null,[null,null],[null,null]]
+ function update(focus,dirty){
   root.visible=!!focus
   if(!focus)return
-  near.fill(0)
-  const local=[],lists=[[],[],[],[]],cx=Math.floor(focus[0]/16),cz=Math.floor(focus[1]/16)
-  for(let u=cx-4;u<=cx+4;u++)for(let v=cz-4;v<=cz+4;v++){
-   for(const tree of bins.get(u*256+v)||[]){
-    const {x,z,size,i,pine}=tree,d=Math.hypot(x-focus[0],z-focus[1])
-    if(d>52)continue
-    if(i!=null)near[i]=1
-    if(forks.some(f=>Math.abs(f.p[0]-x)<5&&Math.abs(f.p[1]-z)<5&&Math.hypot(f.p[0]-x,f.p[1]-z)<4.6))continue
-    if(i!=null&&district.relief.nearest(x,z)&&onTrail(x,z))continue
-    if(Math.abs(x-450.65)<2.57&&z>618.5&&z<624)continue
-    if(x>453&&x<457.5&&z>617.4&&z<619.2)continue
-    tree.y??=district.base(x,z)
-    if((i!=null||tree.alpine)&&d<12)local.push(tree)
-    const h=i!=null?T.MathUtils.clamp(.226+size*.062,.34,.56):T.MathUtils.clamp(.157+size*.085,.239,.39)
-    const scale=i!=null?h*(.9+.20*cos(x*8)):Math.min(h*.89,.116*size+.031)
-    const key=(pine?2:0)+(d<16?1:0)
-    lists[key].push({x,z,fall:tree.fall,y:tree.y,h,scale:tree.verge?scale*.76:scale,amber:tree.alpine&&!pine&&sin(x+z*.44)>.54})
+  const local=[],lists=[null,[[],[]],[[],[]]]
+  for(const cell of bins.values()){
+   const d=Math.hypot(Math.max(0,Math.abs(cell.x-focus[0])-tile/2),Math.max(0,Math.abs(cell.z-focus[1])-tile/2))
+   if(dirty)cell.ready=false
+   const visible=d<bands[0][2]
+   // Only the tiles straddling the outer radius need individual clipping.
+   // Keep four cells of slack past the fade to cover the update interval.
+   const edge=d+tile*Math.SQRT2>=bands[0][2]
+   if(visible&&(!cell.ready||cell.edge||edge)){
+    cell.trees.forEach((trees,i)=>{
+     if(!trees.length)return
+     if(!cell.ready)trees.forEach(prepare)
+     const active=edge?trees.filter(t=>Math.hypot(t.x-focus[0],t.z-focus[1])<bands[0][2]):trees
+     const mesh=batch(cell.meshes[i],active,0,i,trees.length)
+     if(mesh)cell.meshes[i]=mesh
+    })
+    cell.ready=true;cell.edge=edge
    }
+   cell.meshes.forEach(mesh=>{mesh.visible=visible&&mesh.count>0})
+   if(d>=bands[1][2])continue
+   cell.trees.forEach((trees,i)=>{
+    for(const tree of trees){
+     const dist=Math.hypot(tree.x-focus[0],tree.z-focus[1])
+     if(dist<bands[1][2])lists[1][i].push(tree)
+     if(dist<bands[2][2])lists[2][i].push(tree)
+     if(dist<12&&(tree.i!=null||tree.alpine))local.push(tree)
+    }
+   })
   }
   grass.update(local,focus)
-  lists.forEach((list,k)=>{
-   let mesh=groups.get(k)
-   if(!mesh&&!list.length)return
-   if(!mesh||list.length>mesh.instanceMatrix.count){
-    const g=mesh?.geometry||treeForm(k>=2,!!(k%2))
-    if(mesh){mesh.removeFromParent();mesh.dispose()}
-    mesh=new T.InstancedMesh(g,material,Math.max(32,2**Math.ceil(Math.log2(list.length))))
-    mesh.name='林木 '+k;mesh.frustumCulled=false;mesh.castShadow=mesh.receiveShadow=true
-    root.add(mesh);groups.set(k,mesh)
-   }
-   mesh.count=list.length
-   const mat=new T.Matrix4(),vec=new T.Vector3(),color=new T.Color()
-   list.forEach(({x,z,y,h,scale,amber,fall},j)=>{
-    mat.makeRotationY(x*17+z*2).scale(vec.set(scale,h,scale*(.95+.13*sin(z*11)))).setPosition((x-576)*stepX,y,(z-540)*stepZ)
-    mesh.setMatrixAt(j,mat)
-    mesh.setColorAt(j,fall&&fall<4?color.setRGB(...[[5.2,.24,.25],[4.27,.42,.29],[3.6,.89,.28]][fall-1]):amber?color.setRGB(3.35,.61,.31):color.setRGB(.91+.15*cos(x*7),.97+.1*sin(z*9),.94+.14*sin(x+z)))
-   })
-   mesh.instanceMatrix.needsUpdate=true
-   if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true
-  })
+  for(const k of [1,2])for(const i of [0,1])details[k][i]=batch(details[k][i],lists[k][i],k,i)
  }
  return {update,sight:p=>target.copy(p),dispose(){
-  root.removeFromParent();material.dispose();grass.dispose()
-  for(const mesh of groups.values()){mesh.geometry.dispose();mesh.dispose()}
+  root.removeFromParent();grass.dispose()
+  for(const mesh of root.children)if(mesh!==grass.mesh)mesh.dispose()
+  for(const g of shapes.flat())g.dispose()
+  for(const m of materials)m.dispose()
  }}
 }
