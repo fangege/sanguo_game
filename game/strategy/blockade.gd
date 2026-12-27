@@ -225,7 +225,7 @@ func process_ready(s):
 			if s.event or s.state.ends:return
 			continue
 		if c.guard and (c.get("siege_food",1)<=0 or a.get("counter",false)) and c.get("sortie_day",-1)!=s.state.day:
-			sortie(s,c)
+			sortie(s,c,true)
 		elif a.get("ready",false) or not a.grain:
 			launch(s,a)
 		elif not c.guard and not c.get("siege_food",1) and not remaining(a):
@@ -264,19 +264,33 @@ func tick(s):
 			a.counter=true
 	process_ready(s)
 
-func sortie(s,c):
+func can_cancel_sortie(s):
+	var e=s.event
+	return e.get("kind")=="提示" and e.get("sortie",false) and e.get("voluntary",false) and e.get("protect",false) and s.encounter.pending.is_empty()
+
+func cancel_sortie(s):
+	if not can_cancel_sortie(s):return false
+	# A preview never spent the sortie or changed the besieger's orders.
+	s.event={}
+	return true
+
+func commit_sortie(s,a,c):
+	c.sortie_day=s.state.day
+	a.erase("counter")
+
+func sortie(s,c,forced=false):
 	var a=current(s,c)
 	if s.event or not a or not c.guard or c.get("sortie_day",-1)==s.state.day:return
 	if lift_if_starved(s,a,c):return
-	c.sortie_day=s.state.day
-	a.erase("counter")
+	var voluntary=c.side==s.player and not forced and c.get("siege_food",1)>0
+	if not voluntary:commit_sortie(s,a,c)
 	var line=s.economy.line(s,c)
 	var force=s.power(line.names,c.guard,c.spirit)*s.corps.weight(c,s.economy,"power")
 	var enemy=s.economy.army_force(s,a)
 	var atk=s.growth.best(s,a.names)
 	var home=c.side==s.player
 	if home or a.side==s.player:
-		var e={kind="提示",sortie=true,starved=c.get("siege_food",1)<=0,protect=home,id=a.id,f=a.id if home else -1,p=c.p,
+		var e={kind="提示",sortie=true,voluntary=voluntary,starved=c.get("siege_food",1)<=0,protect=home,id=a.id,f=a.id if home else -1,p=c.p,
 			left=(line.names if home else a.names).duplicate(),right=(a.names if home else line.names).duplicate(),
 			title=c.title+"城外",own=c.guard if home else a.men,other=a.men if home else c.guard,
 			force_left=force if home else enemy,enemy_plan=atk if home else line.plan}

@@ -160,7 +160,7 @@ func city(h):
 		btn(h,927,511,375,"预备兵","预备兵")
 		btn(h,136,620,370,"物资运输","物资运输","select")
 		btn(h,530,620,370,"征召武将","招募" if not siege else "")
-		btn(h,927,620,375,"出城迎战 · 自动" if siege else "编队出征",("守军出击" if c.get("sortie_day",-1)!=s.state.day else "") if siege else "出征","primary")
+		btn(h,927,620,375,"出城野战" if siege else "编队出征",("守军出击" if c.get("sortie_day",-1)!=s.state.day else "") if siege else "出征","primary")
 
 func roster(h):
 	var g=h.g

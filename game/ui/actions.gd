@@ -117,6 +117,10 @@ func action(g, key):
 		match key:
 			"战上一页":g.sim.event.list_page=maxi(0,g.sim.event.get("list_page",0)-1)
 			"战下一页":g.sim.event.list_page=g.sim.event.get("list_page",0)+1
+			"取消出击":
+				if g.sim.war.cancel_sortie(g.sim):
+					g.hud.buttons.clear()
+					g.hud.queue_redraw()
 			"撤退":g.sim.retreat()
 			"战术":
 				if g.sim.event.kind=="提示":g.sim.growth.forecast(g.sim.event,(g.sim.event.plan+1)%(g.sim.event.rank+1))

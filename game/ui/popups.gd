@@ -189,7 +189,11 @@ func meet(h):
 			h.button(282,561,98,"军阵回合","军阵回合",h.jade,e.own>0 and e.other>0,40)
 			h.button(178,605,202,"六角战场","六角战场",h.red,e.own>0 and e.other>0,38)
 		else:h.button(178,561,202,"军阵回合","军阵回合",h.jade,e.own>0 and e.other>0,40)
-		if e.get("sortie",false):return
+		if e.get("sortie",false):
+			if h.s.war.can_cancel_sortie(h.s):
+				h.button(178,648,202,"取消出击" if h.g.mobile.enabled else "取消出击  Esc","取消出击",h.pale,true,38)
+				h.explain(Rect2(178,648,202,38),"继续守城，保留本回合出击机会")
+			return
 		if not e.get("protect",false) and not e.get("forced_assault",false):h.button(178,648,202,"撤退")
 		elif site and e.get("protect",false):
 			h.button(178,648,202,"突围","突围",h.pale,true,36)

@@ -62,6 +62,7 @@ func _input(g, e):
 				if e.keycode==KEY_ESCAPE:g.action("取消选将")
 				if e.keycode in [KEY_ENTER,KEY_KP_ENTER]:g.action("确认选将")
 				return
+			if e.keycode==KEY_ESCAPE and g.sim.war.can_cancel_sortie(g.sim):g.action("取消出击");return
 			if e.keycode==KEY_ESCAPE and g.sim.event.has("escape"):g.action("取消突围");return
 			if e.keycode==KEY_ESCAPE and g.sim.event.kind=="战报":g.action("返回地图")
 			return
@@ -149,6 +150,9 @@ func _input(g, e):
 			g.pitch=clampf(g.pitch+e.relative.y*.004,.34,1.5)
 		else:g.slide(-e.relative*g.distance*.0012)
 	if not e is InputEventMouseButton:return
+	if e.pressed and e.button_index==MOUSE_BUTTON_RIGHT and g.sim.war.can_cancel_sortie(g.sim):
+		g.action("取消出击")
+		return
 	if e.button_index==MOUSE_BUTTON_MIDDLE:
 		g.middle=e.pressed
 		return

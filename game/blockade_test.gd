@@ -114,8 +114,9 @@ func check(g):
 	await draw(g)
 	var population=c.pop
 	hit_button(g,"出城迎敌")
-	assert(c.pop==population and c.sortie_day==s.state.day and s.event.sortie)
-	assert(s.resolve() and c.pop==population)
+	assert(c.pop==population and c.get("sortie_day",-1)!=s.state.day and s.event.sortie)
+	assert(w.can_cancel_sortie(s))
+	assert(s.resolve() and c.pop==population and c.sortie_day==s.state.day)
 	var soldiers=c.guard
 	w.sortie(s,c)
 	assert(c.guard==soldiers and c.pop==population)

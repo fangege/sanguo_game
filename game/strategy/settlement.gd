@@ -97,6 +97,7 @@ func apply(s,manual):
 	else:s.growth.reconcile(s,b)
 	finish_battle(s,e,a,win)
 func resolve_sortie(s,e,a,c,manual):
+	if e.get("voluntary",false):s.war.commit_sortie(s,a,c)
 	var home=e.protect
 	var relieved=manual.win==home
 	e.manual=manual.duplicate(true)
@@ -164,7 +165,18 @@ func finish_battle(s,e,a,win):
 	if e.f>=0 and s.armies.has(e.f):s.corps.sync(s.armies[e.f])
 
 	if e.f==-1:s.corps.sync(s.cities[e.p])
-	if win:absorb(s,e,a,s.cities[e.p] if e.f==-1 else null)
+	if win:
+		absorb(s,e,a,s.cities[e.p] if e.f==-1 else null)
+		# Only the surviving assault column enters a captured city. Nearby
+		# reinforcements, field victories and ford battles keep their positions.
+		if e.f==-1 and a.id in s.armies and a.men>0:
+			var town=s.cities[e.p]
+			if town.type=="city" and town.side==a.side and a.p==town.p and a.port<0:
+				if s.room_for(town,a):
+					s.regent.stand(s,a,town)
+					e.impact=(e.get("impact","")+" · " if e.get("impact","") else "")+a.names[0]+"部已入驻"+town.title
+				else:
+					e.impact=(e.get("impact","")+" · " if e.get("impact","") else "")+"驻位已满，城外待命"
 	elif e.f>=0 and e.f in s.armies:
 		var besieger=s.armies[e.f]
 		absorb(s,e,besieger)
