@@ -223,14 +223,21 @@ func popup(h):
 		"渡口":
 			var p=h.g.selected_build
 			var side=h.s.river.owner(h.s,p)
-			h.window(h.s.river.docks[p]+"    ·    "+h.s.side_name(side)+"军")
-			h.center(720,231,"守军 %d 人"%h.s.state.fords[p].men if p in h.s.state.fords else "归属"+h.s.cities[p].title,22,h.gold)
-			if p in h.s.river.seaports:
-				h.center(720,304,h.s.river.coasts[p]+" · "+h.s.cities[h.s.river.seaports[p]].title+"方向",20,h.white)
+			var river=h.s.river
+			var neutral=river.public_bank(h.s,p)
+			h.window(river.docks[p]+"    ·    "+("公共渡口" if neutral else h.s.side_name(side)+"军"))
+			if neutral:
+				h.center(720,231,river.bank_label(h.s,p),21,h.gold)
+				h.center(720,304,"右键"+river.docks[river.opposite[p]]+"过河。遇敌军驻守时需交战。",20,h.white)
+				h.center(720,359,"己方部队停在岸边即可驻防。长途水运请前往港口。",19,h.mist)
+			elif p in river.seaports:
+				h.center(720,231,"海港守军 %d 人"%h.s.state.fords[p].men,22,h.gold)
+				h.center(720,304,river.coasts[p]+" · "+h.s.cities[river.seaports[p]].title+"方向",20,h.white)
 				h.center(720,359,"抵达己方海港后，右键另一座海港直航。敌港需先攻占。",19,h.mist)
 			else:
-				h.center(720,304,"己方渡口可登船，选中队伍后右键河道。" if side==h.s.player else "选中队伍，右键攻占该渡口。",20,h.white)
-				h.center(720,359,"沿河行军消耗减半，右键另一处渡口登陆。",19,h.mist)
+				h.center(720,231,"所在据点 · "+h.s.cities[p].title,22,h.gold)
+				if p in river.opposite:h.center(720,304,"可渡至"+river.docks[river.opposite[p]]+"，无需造船。",20,h.white)
+				h.center(720,359,"己方港口造船后可远航，右键其他港口登陆。" if p in river.ports else "此处只通对岸，长途水运请前往港口。",19,h.mist)
 			h.center(720,407,"上岸后本回合行动点归零。",20,h.gold)
 			h.button(620,517,200,"返回地图","关闭")
 		"帮助":
@@ -238,7 +245,7 @@ func popup(h):
 			if not Profile.lite:
 				h.style_choices(404,626)
 				h.text(303,634,"主题 F10",16,h.gold)
-			var lines=["左键选队，右键立即移动。每队每回合 64 点，耗尽后下回合续行。","右键友军跟随。右键己城入驻，入城后可恢复体力、养伤、调兵。Z 查看队伍。","从己方渡口右键河道下水，水上耗点减半。右键渡口上岸，敌方渡口须先攻占。","登陆清空本回合行动点，余程下轮续行。F 定位起始港，港口直航消耗一艘船。","鼠标移到边缘或中键拖图，滚轮缩放。Shift + 中键旋转，W D 俯仰。","I 敌军，L 军务，V 范围，青色当轮，金色后续。空格待命队，回车结束回合。","左下小地图左键定位、右键下令。Home 本营，N 回正，M 全图，G 天下，R 重开。","Shift + 回车连行至多五轮。行动中空格加速，Esc 本轮停。J 回看战报。","B 查看己方城池，U 查看天下。城市自动发展，预估胜率达 80% 时自动战斗必胜。"]
+			var lines=["左键选队，右键立即移动。每队每回合 64 点，耗尽后下回合续行。","右键友军跟随。右键己城入驻，入城后可恢复体力、养伤、调兵。Z 查看队伍。","普通渡口只通对岸，空岸直接过河，有敌军驻守才交战。港口可远航。","登陆清空本回合行动点，余程下轮续行。F 定位起始港，港口直航消耗一艘船。","鼠标移到边缘或中键拖图，滚轮缩放。Shift + 中键旋转，W D 俯仰。","I 敌军，L 军务，V 范围，青色当轮，金色后续。空格待命队，回车结束回合。","左下小地图左键定位、右键下令。Home 本营，N 回正，M 全图，G 天下，R 重开。","Shift + 回车连行至多五轮。行动中空格加速，Esc 本轮停。J 回看战报。","B 查看己方城池，U 查看天下。城市自动发展，预估胜率达 80% 时自动战斗必胜。"]
 			lines.append("系统可单独换菜单皮肤。势力栏左键定位、右键外交。点城关窗后可用城令。")
 			if Profile.lite:
 				lines[4]="中键拖图，滚轮缩放。触屏点按查看，长按下令，双指缩放。"

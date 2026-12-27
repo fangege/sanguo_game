@@ -169,12 +169,14 @@ func go():
 	unit=s.armies[0]
 	var shore=-1
 	var water=-1
-	for p in s.river.berths:
+	for p in s.river.ports:
 		if s.river.owner(s,p)!=s.player or s.hostile(p) or s.occupied(unit,p):continue
 		if not s.river.berths[p]:continue
 		shore=p
 		water=s.river.berths[p][0]
 		break
+	check(shore in s.river.ports,"owned port")
+	if shore in s.cities:s.cities[shore].ships=1
 	unit.p=shore
 	unit.pos=s.point(shore)
 	check(s.river.launch(s,unit,water),"launch")

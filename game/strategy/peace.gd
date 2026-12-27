@@ -69,7 +69,7 @@ func reach(s,x,y,demand):
 			if s.protected_at(x,p):continue
 			if a.p==p:return true
 			var boat=a.port>=0
-			if boat and p not in s.river.docks:continue
+			if boat and p not in s.river.ports:continue
 			var route=s.river.route(a.p,p) if boat else s.path(a.p,p,x,s.march_mix(a),true)
 			if not route:continue
 			if not demand:

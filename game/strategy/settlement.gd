@@ -84,7 +84,7 @@ func apply(s,manual):
 	for n in a.names:s.heroes[n].energy=maxi(mini(10,s.heroes[n].energy),s.heroes[n].energy-16)
 	s.casualties(a.names,not win,a.men==0,s.player,b.side,e.p,e.fates)
 	if e.f==-2:
-		e.rtext="渡口守军"
+		e.rtext="海港守军"
 		b.men=maxi(1,b.men-e.kill)
 		finish_battle(s,e,a,win)
 		return
@@ -133,7 +133,7 @@ func resolve_sortie(s,e,a,c,manual):
 
 func finish_battle(s,e,a,win):
 	if e.get("hold_block",false) and (not win or (a.has("block") and a.men<s.war.minimum(s.cities[a.block]))):s.war.clear(s,a)
-	if win and (s.stationed(a) or e.get("hold_block",false)) and e.f>=0:
+	if win and (s.stationed(a) or e.get("hold_block",false) or e.get("hold_bank",false)) and e.f>=0:
 		# A defending formation holds its city instead of pursuing a defeated attacker.
 		a.pos=s.point(a.p)
 	elif win and not s.occupied(a,e.p):
@@ -153,7 +153,7 @@ func finish_battle(s,e,a,win):
 		elif win:
 			if s.hostile(a.p):
 				a.voyage=[a.p]
-				a.mode="夺取渡口"
+				a.mode="清理登陆点"
 			else:s.river.land(s,a)
 	if s.armies.has(a.id):
 		s.growth.reconcile(s,a)
@@ -179,6 +179,7 @@ func finish_battle(s,e,a,win):
 					e.impact=(e.get("impact","")+" · " if e.get("impact","") else "")+"驻位已满，城外待命"
 	elif e.f>=0 and e.f in s.armies:
 		var besieger=s.armies[e.f]
+		if e.get("hold_bank",false) and a.id in s.armies:s.river.separate(s,besieger,a)
 		absorb(s,e,besieger)
 		if besieger.has("block"):
 			var city=s.cities[besieger.block]
@@ -305,7 +306,9 @@ func field(s,a,b,p):
 	if loser.has("block"):
 		s.war.clear(s,loser)
 		s.state.relief=s.state.get("relief",0)+1
-	if loser.men>0:s.regent.withdraw(s,loser)
+	if loser.men>0:
+		s.river.separate(s,winner,loser)
+		s.regent.withdraw(s,loser)
 	else:
 		s.regent.resettle(s,loser.side,loser.names,0,loser.grain,loser.p)
 		s.armies.erase(loser.id)

@@ -54,7 +54,7 @@ func relocate(s,a):
 	while head<queue.size():
 		var p=queue[head]
 		head+=1
-		if s.legal(p) and p not in taken and p not in s.cities and p not in s.state.fords:return p
+		if s.legal(p) and p not in taken and p not in s.cities and p not in s.river.docks:return p
 		for n in s.links[p]:
 			if n in seen or (not s.legal(n) and n not in s.frontier and n not in s.barriers):continue
 			seen[n]=true

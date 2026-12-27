@@ -35,7 +35,8 @@ func _initialize():
 		c.guard=500
 		s.corps.sync(c)
 		c.grain=8000
-		s.state.fords[bank].side=side
+		if action=="old":s.state.fords[bank].side=side
+		else:check(bank not in s.state.fords,"public bank")
 		var name=s.cities[s.by_id[s.cfg.starts[side].capital]].pool.pop_back()
 		var a=s.armies[s.spawn(bank,[name],1800,side,"普通步兵",90000)]
 		a.mix=[1800,0,0,0,0,0,0]

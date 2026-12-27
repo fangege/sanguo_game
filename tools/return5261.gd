@@ -29,7 +29,8 @@ func go():
 	var h=s.home()
 	var dp=-1
 	for d in s.cities.values():
-		if d.title=="广陵":dp=d.p
+		if d.title=="宛城":h=d.p
+		if d.title=="北海":dp=d.p
 	var a=s.cities[h]
 	var b=s.cities[dp]
 	for c in [a,b]:

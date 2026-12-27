@@ -33,7 +33,15 @@ func build(s):
 	for p in s.river.water.get_point_ids():
 		for q in s.river.water.get_point_connections(p):
 			graph.link(SEA+p,SEA+q,maxi(1,ceili(s.point(p).distance_to(s.point(q))*5./s.STEP-.001)))
-	for p in s.river.berths:
+	# A shuttle has the same world coordinate as the channel, but no
+	# connection to it. Only a port can transfer a cart onto a through ship.
+	for w in s.piers:
+		var shuttle=2*SEA+w
+		graph.add_point(shuttle,s.point(w))
+		for p in s.piers[w]:
+			graph.link(p,shuttle,5)
+			graph.link(shuttle,p,5)
+	for p in s.river.ports:
 		for q in s.river.berths[p]:
 			graph.link(p,SEA+q,5)
 			graph.link(SEA+q,p,5)
@@ -57,7 +65,9 @@ func route(s,side,start,goal,actual=false,manual=false):
 	for a in s.armies.values():
 		if a.side==side or a.men<=0:continue
 		if not actual and side==s.player and not s.sight.army(s,a):continue
-		disabled[a.p+(SEA if a.port>=0 else 0)]=true
+		var node=army_node(s,a)
+		if node>=0:disabled[node]=true
+		if node>=SEA and node%SEA in s.piers:disabled[node+SEA]=true
 	if goal in disabled:return []
 	disabled.erase(start)
 	for p in disabled:
@@ -409,7 +419,7 @@ func intercept(s):
 		if not occupants.has(node):occupants[node]=[]
 		occupants[node].append(a)
 	for t in s.state.convoys.duplicate():
-		var here=occupants.get(t.node,[])
+		var here=occupants.get(SEA+t.p if t.node>=SEA else t.node,[])
 		if not here or here.any(func(a):return a.side==t.side):continue
 		if t.node in s.cities and s.cities[t.node].side==t.side:continue
 		for a in here:
@@ -513,8 +523,27 @@ func valid(s,data):
 		if typeof(t.get("charged",false))!=TYPE_BOOL or typeof(t.get("direct",false))!=TYPE_BOOL:return false
 		var p=t.node
 		for q in t.path:
-			if typeof(q)!=TYPE_INT or not graph.weights.get(p,{}).has(q):return false
+			if typeof(q)!=TYPE_INT:return false
+			if not graph.weights.get(p,{}).has(q):
+				# Accept only previously valid boarding edges when migrating.
+				var bank=mini(p,q)
+				var w=maxi(p,q)-SEA
+				if bank not in s.river.opposite or bank not in s.piers.get(w,[]):return false
 			p=q
 		if t.path and p!=t.dest:return false
 	return true
 
+
+func replan_legacy(s):
+	for t in s.state.get("convoys",[]):
+		var prev=t.node
+		for q in t.path:
+			if not graph.weights.get(prev,{}).has(q):
+				# An old shuttle stopped halfway must finish locally.
+				if prev==t.node and prev>=SEA and q in s.piers.get(prev-SEA,[]):
+					t.node=2*SEA+t.p
+				t.path=[]
+				t.progress=0
+				prepare_leg(s,t)
+				break
+			prev=q

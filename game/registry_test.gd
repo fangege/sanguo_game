@@ -85,23 +85,13 @@ func check_water():
 	foe.objective=start
 	foe.path=[start,end]
 	s.regent.move(s,foe,.125)
-	assert(s.event.kind=="提示" and s.event.protect and not foe.voyage)
-	s.resolve()
-	assert(s.event.kind=="战报" and not s.event.win and s.river.owner(s,end)==foe.side)
-	s.event={}
-	s.regent.move(s,foe,.125)
+	assert(not s.event and s.river.owner(s,end)=="")
 	assert(foe.voyage==[water,start])
 	for i in 50:
 		s.regent.move(s,foe,.125)
 		if foe.p==start:break
-	assert(foe.p==start and foe.port<0)
-	assert(s.event.get("protect",false) and s.event.p==start)
-	s.resolve()
-	assert(s.event.kind=="战报" and not s.event.win)
-	s.event={}
-	s.regent.move(s,foe,.125)
-	assert(foe.p==start and foe.port<0 and s.points(foe)==0)
-	assert(s.river.owner(s,start)==foe.side)
+	assert(not s.event and foe.p==start and foe.port<0 and s.points(foe)==0)
+	assert(s.river.owner(s,start)=="" and s.enemy(start)==foe.id)
 	check_boat()
 	s.reset()
 	s.save_path="user://migration3161.test"
@@ -123,38 +113,30 @@ func check_boat():
 	var dest=s.piers[water][1]
 	a.p=src
 	a.pos=s.point(src)
-	s.state.fords[src].side="wu"
+	assert(src not in s.state.fords and dest not in s.state.fords)
 	assert(not s.travel([0],water))
-	assert(s.command(a,src))
-	s.run(.125,"player")
-	assert(s.event.f==-2 and not s.event.get("landing",false))
-	s.event.chance=100
-	s.resolve()
-	assert(s.river.owner(s,src)==s.player)
-	s.event={}
-	s.state.day+=1
-	s.state.fords[dest].side="wu"
+	src=s.by_id["mp"]
+	s.cities[src].side=s.player
+	s.cities[src].ships=1
+	water=s.river.berths[src][0]
+	a.p=src
+	a.pos=s.point(src)
 	assert(s.travel([0],water))
-	for j in 18:s.run(.125,"player")
-	assert(a.p==water and a.port==src and not a.voyage)
-	assert(not s.command(a,s.home()))
+	for j in 40:s.run(.125,"player")
+	assert(a.p==water and a.port==src and not a.voyage and not s.cities[src].ships)
+	assert(not s.command(a,dest))
 	var next=s.river.water.get_point_connections(water)[0]
 	assert(s.travel([0],next))
-	for i in 16:s.run(.125,"player")
+	for i in 40:s.run(.125,"player")
 	assert(a.p==next and a.port>=0)
 	s.save_path="user://boat3162.test"
 	assert(s.save_game() and s.load_game())
 	a=s.armies[0]
-	assert(a.p==next and a.port==src and s.river.owner(s,dest)=="wu")
-	assert(s.travel([0],dest))
-	for j in 32:s.run(.125,"player")
-	assert(s.event.get("landing",false) and s.event.f==-2)
-	s.event.chance=100
-	s.resolve()
-	assert(a.p==dest and s.river.owner(s,dest)==s.player and s.points(a)==0)
-	s.event={}
-	assert(not s.travel([0],water))
+	assert(a.p==next and a.port==src and not s.river.owner(s,dest))
+	assert(s.travel([0],src))
+	for j in 80:s.run(.125,"player")
+	assert(a.p==src and a.port<0 and s.points(a)==0)
 	s.state.day+=1
 	assert(s.points(a)>0)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(s.save_path))
-	print("PASS navigation ownership, stop on water, redirect, saved voyage, assault, landing lock")
+	print("PASS neutral banks, port voyage, water redirect, save, return and landing lock")

@@ -16,12 +16,75 @@ func plan(s):
 		if s.economy.modern:
 			var totals=s.recruits.balance(s,side)
 			budget=s.ai.economists[s.ai.profile(s,side)].budget(s.economy.funds[side],totals,budget)
+		if s.economy.modern and ford_watch(s,side,r,budget):
+			s.state.ai_status[side]="增援渡口"
+			continue
 		s.state.ai_status[side]=launch(s,side,r,budget)
 		if s.ai.level(s)>0 and s.eras.year_of(s.state)!="legacy" and s.total(side)>=10 and s.state.ai_status[side]=="已出征":
 			var b=s.recruits.balance(s,side)
 			if b.net>0 and s.economy.funds[side]>=20*(b.field+b.salary+b.custody):
 				for front in mini(4,int(s.total(side)/7)):
 					if launch(s,side,r,int(b.net)+600)!="已出征":break
+
+# Defend the near bank of a threatened crossing, never a permanent
+# garrison. The ordinary expedition code pays for men, equipment and food.
+func pressure(s,side,p,enemies):
+	var far=s.river.opposite[p]
+	var best=0
+	for b in enemies:
+		var pos=s.point(b.p)
+		var dist=pos.distance_to(s.point(far))/s.STEP
+		if dist>6.:continue
+		if pos.distance_to(s.point(p))<=dist*s.STEP:continue
+		var incoming=far in b.path and p in b.path and b.path.find(far)<b.path.find(p)
+		if not incoming and dist>3.5:continue
+		best=maxi(best,roundi(100.-dist*12.)+mini(40,int(b.men/100))+(90 if incoming else 0))
+	return best
+
+func ford_watch(s,side,r,budget):
+	var active=0
+	var watch=null
+	var enemies=[]
+	for a in s.armies.values():
+		if a.side==side:
+			if a.has("objective"):active+=1
+			if a.has("ford_watch"):watch=a
+		elif a.men>=500 and not a.retreat and not a.get("returning",false) and not a.has("block") and s.peace.fighting(s,side,a.side):
+			enemies.append(a)
+	if watch:
+		var p=watch.ford_watch
+		var home=s.cities.get(watch.origin)
+		if pressure(s,side,p,enemies)>0:watch.last_threat=s.state.day
+		var ration=s.economy.upkeep(watch.men,s.corps.sync(watch),s.economy.FOOD,120)
+		var days=s.travel_days(home.p,s.path(home.p,p,side),watch.mix) if home else 1
+		if not home or home.side!=side or s.war.current(s,home) or watch.grain<=ration*(days+1) or watch.men<400 or s.state.day-watch.last_threat>=2 or (not watch.path and watch.p!=p):
+			withdraw(s,watch)
+		return false
+	if not enemies or budget<30 or active>=maxi(2,ceili(s.total(side)*.65)):return false
+	if s.state.day<s.state.get("next_watch",{}).get(side,0):return false
+	var towns=[]
+	for c in s.cities.values():
+		if c.side!=side or c.type!="city" or c.guard<maxi(2400,int(r.reserve)+800) or c.pool.size()<2 or s.war.current(s,c):continue
+		if enemies.any(func(b):return b.p in s.links[c.p]):continue
+		var officers=c.pool.filter(func(n):return n!=c.gov and s.heroes[n].injury<=0)
+		if not officers:continue
+		officers.sort_custom(func(x,y):return s.heroes[x].command>s.heroes[y].command)
+		var group=[officers[0]]
+		var men=mini(1800,mini(s.capacity(group),int(c.guard/300)*100))
+		if men>=800:towns.append([c,group,men])
+	if not towns:return false
+	var choices=[]
+	for p in s.river.opposite:
+		if not s.river.public_bank(s,p):continue
+		var threat=pressure(s,side,p,enemies)
+		if threat<=0 or s.armies.values().any(func(b):return b.p==p or b.get("objective",-1)==p):continue
+		for row in towns:
+			var c=row[0]
+			var dist=s.point(c.p).distance_to(s.point(p))
+			if dist>6*s.STEP or dist>=s.point(c.p).distance_to(s.point(s.river.opposite[p])):continue
+			choices.append({score=threat-dist/s.STEP*9,origin=c.p,target=c.p,goal=p,names=row[1],men=row[2]})
+	choices.sort_custom(func(a,b):return a.score>b.score)
+	return execute(s,side,r,budget,choices,"",false,true)=="已出征"
 
 func launch(s,side,r,budget=99999):
 	if budget<30:return "保留军费，暂停扩军"
@@ -32,7 +95,7 @@ func launch(s,side,r,budget=99999):
 		choices=difficulty.rank(s,side,choices,r,budget)
 	return execute(s,side,r,budget,choices,proposal.status)
 
-func execute(s,side,r,budget,choices,status,paired=false):
+func execute(s,side,r,budget,choices,status,paired=false,watch=false):
 	var level=s.ai.level(s)
 	for option in choices:
 		if not option is Dictionary or not option.has_all(["origin","target","goal","names","men"]):continue
@@ -45,7 +108,9 @@ func execute(s,side,r,budget,choices,status,paired=false):
 		if option.names.any(func(n):return n not in c.pool or s.heroes[n].injury>0):continue
 		if option.men>s.capacity(option.names):continue
 		var reinforcing=option.get("reinforce",false)
-		if reinforcing:
+		if watch:
+			if c.p!=d.p or not s.river.public_bank(s,option.goal) or c.gov in option.names:continue
+		elif reinforcing:
 			if level<2 or d.side!=side or option.goal!=d.p or s.war.current(s,d):continue
 		elif option.goal==d.p:
 			if d.side==side or s.at_peace(side,d.side):continue
@@ -100,6 +165,16 @@ func execute(s,side,r,budget,choices,status,paired=false):
 			# Evaluate the actual route after siege equipment changes its cost.
 			# Skip this candidate before spending anything, then try the next.
 			if not relief and difficulty.exposed_route(s,side,d,path,need):continue
+			if watch:
+				if path.size()>7 or need<800:continue
+				var prev=c.p
+				var safe=true
+				for hex in path:
+					if s.edge(prev,hex) in s.crossings or not safe_step(s,{side=side},hex):
+						safe=false
+						break
+					prev=hex
+				if not safe:continue
 			var travel=s.travel_days(c.p,path,mix)
 			var e=s.economy
 			var allowed=budget
@@ -116,6 +191,9 @@ func execute(s,side,r,budget,choices,status,paired=false):
 			if defended:
 				# Keep one more ration for a decision or the first return step.
 				mission_food+=mini(maxi(0,ceiling-mission_food),e.upkeep(need,mix,e.FOOD,180))
+			if watch:
+				mission_food=maxi(e.provisions(need,mix),(travel*2+5)*e.upkeep(need,mix,e.FOOD,120))
+				if c.grain<mission_food*2 or e.funds[side]<cost+10*e.wage(need,mix,120):continue
 			if ceiling<mission_food:continue
 			s.economy.funds[side]-=cost
 		s.corps.equip(c,mix)
@@ -134,19 +212,26 @@ func execute(s,side,r,budget,choices,status,paired=false):
 		a.departure=s.state.day
 		a.origin=c.p
 		a.objective=option.goal
-		if reinforcing:
+		if watch:
+			a.ford_watch=option.goal
+			a.last_threat=s.state.day
+			if not s.state.has("next_watch"):s.state.next_watch={}
+			s.state.next_watch[side]=s.state.day+5
+			s.state.ford_orders=s.state.get("ford_orders",0)+1
+		elif reinforcing:
 			a.reinforce=true
 			s.state.reinforcements=s.state.get("reinforcements",0)+1
 		elif option.goal!=d.p:
 			a.relief=true
 			s.state.aid_orders=s.state.get("aid_orders",0)+1
 		a.mode=("支援" if reinforcing else "解围" if option.goal!=d.p else "进攻")+d.title
+		if watch:a.mode="驰援"+s.river.docks[option.goal]
 		a.path=path
 		s.state.ai_orders+=1
 		if s.sight.enabled:s.sight.refresh(s)
-		var message="%s军 %s 率 %d 人自%s出征，目标%s"%[s.side_name(side),group[0],men,c.title,d.title]
+		var message="%s军 %s 率 %d 人自%s出征，目标%s"%[s.side_name(side),group[0],men,c.title,s.river.docks[option.goal] if watch else d.title]
 		if s.sight.seen(c.p):
-			if not s.sight.seen(d.p):message="%s军 %s 率 %d 人自%s出征"%[s.side_name(side),group[0],men,c.title]
+			if not s.sight.seen(option.goal if watch else d.p):message="%s军 %s 率 %d 人自%s出征"%[s.side_name(side),group[0],men,c.title]
 			s.msg(message)
 			s.bulletin(c.p,"出征",message,uid)
 		if paired:
@@ -216,7 +301,7 @@ func secure(s,a,p,manual={}):
 # Do not use the player's retreat flag: a returning AI is still a legal target.
 func stand(s,a,c):
 	s.stop(a)
-	for k in ["objective","relief","reinforce","returning","retry_day","origin","rest","departure","bank","rush"]:
+	for k in ["ford_watch","last_threat","objective","relief","reinforce","returning","retry_day","origin","rest","departure","bank","rush"]:
 		a.erase(k)
 	a.p=c.p
 	a.pos=s.point(c.p)
@@ -256,7 +341,7 @@ func safe_step(s,a,p):
 func withdraw(s,a):
 	if a.id not in s.armies:return
 	s.stop(a)
-	for k in ["relief","reinforce","objective","station","rest","rush","departure"]:
+	for k in ["ford_watch","last_threat","relief","reinforce","objective","station","rest","rush","departure"]:
 		a.erase(k)
 	a.returning=true
 	a.camp=false
@@ -315,6 +400,9 @@ func move(s,a,dt,after_tick=false):
 		if a.has("rest"):a.rest-=dt
 		return
 	var p=a.path.front()
+	if a.has("ford_watch") and (s.occupied(a,a.ford_watch) or s.edge(a.p,p) in s.crossings):
+		withdraw(s,a)
+		return
 	if s.barred(a,p):s.peace.cancel(s,a);return
 	var landed=false
 	if s.occupied(a,p):
@@ -334,7 +422,7 @@ func move(s,a,dt,after_tick=false):
 				withdraw(s,a)
 				return
 			if a.p in s.state.fords and offer(s,a,a.p):return
-			if not secure(s,a,a.p):return
+			if not s.river.public_bank(s,a.p) and not secure(s,a,a.p):return
 			a.bank=a.p
 			a.port=a.p
 			a.voyage=s.passage(a.p,p)
@@ -392,7 +480,10 @@ func move(s,a,dt,after_tick=false):
 	a.path.pop_front()
 	if a.path.is_empty():
 		s.scouting[a.id]={action="收兵",p=p,men=a.men,place=s.cities[p].title if p in s.cities else "抵达目的地"}
-		if returning:
+		if a.get("ford_watch",-1)==p:
+			a.mode="驻守渡口"
+			s.scouting[a.id]={action=a.mode,p=p,men=a.men,place=s.river.docks[p]}
+		elif returning:
 			homecoming(s,a,s.cities[p])
 		elif p in s.cities and s.cities[p].side==a.side:
 			resettle(s,a.side,a.names,a.men,a.grain,p,s.corps.sync(a))

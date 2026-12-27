@@ -2,6 +2,8 @@ extends RefCounted
 
 var water=AStar2D.new()
 var docks={}
+var opposite={}
+var ports={}
 var berths={}
 var seaports={}
 var coasts={}
@@ -60,6 +62,10 @@ func setup(s):
 		courses.append({title=s.map.walk.sea_names[index],line=line,bounds=bounds.grow(11.)})
 	for f in s.map.walk.crossings:
 		var w=s.idx(f.water)
+		var x=s.idx(f.banks[0])
+		var y=s.idx(f.banks[1])
+		opposite[x]=y
+		opposite[y]=x
 		for xy in f.banks:
 			var p=s.idx(xy)
 			var delta=s.point(p)-s.point(w)
@@ -69,6 +75,7 @@ func setup(s):
 	for site in s.map.sites:
 		if site.type!="port":continue
 		var p=s.idx(site.at)
+		ports[p]=true
 		if p not in docks:
 			docks[p]=site.name
 			berths[p]=[]
@@ -77,6 +84,7 @@ func setup(s):
 
 	for site in s.map.walk.seaports:
 		var p=s.idx(site.at)
+		ports[p]=true
 		seaports[p]=s.by_id[site.home]
 		coasts[p]=site.coast
 		docks[p]=site.name
@@ -84,23 +92,32 @@ func setup(s):
 
 func init_owners(s):
 	if not s.state.has("fords"):s.state.fords={}
-	for p in docks:
-		if p in s.cities or p in s.state.fords:continue
-		var closest=null
-		for c in s.cities.values():
-			if closest==null or s.point(c.p).distance_to(s.point(p))<s.point(closest.p).distance_to(s.point(p)):closest=c
-		if p in seaports:closest=s.cities[seaports[p]]
-		s.state.fords[p]={side=closest.side,men=300,title=docks[p]}
+	# Keep the old save key for coastal ports only. A ferry is a link,
+	# never a claim, including where its landing shares a settlement.
+	for p in s.state.fords.keys():
+		if p not in seaports:s.state.fords.erase(p)
+	for p in seaports:
+		if p not in s.state.fords:
+			s.state.fords[p]={side=s.cities[seaports[p]].side,men=300,title=docks[p]}
+
+func public_bank(s,p):
+	return p in opposite and p not in s.cities and p not in ports
+
+func bank_label(s,p):
+	var info="公共渡口 · 仅渡对岸"
 	for a in s.armies.values():
-		if a.port<0 and a.p in s.state.fords:s.state.fords[a.p].side=a.side
+		if a.p==p and a.port<0 and a.men>0 and s.sight.army(s,a):
+			return info+" · "+a.names[0]+"部 "+str(a.men)+"人"
+	return info
 
 func owner(s,p):
 	if p in s.cities:return s.cities[p].side
-	return s.state.fords[p].side if p in s.state.fords else ""
+	return s.state.fords[p].side if p in seaports and p in s.state.fords else ""
 
 func route(src,dest):
 	var best=[]
 	if src==dest or src<0 or dest<0:return best
+	if (src in opposite and src not in ports) or (dest in opposite and dest not in ports):return best
 	for x in berths.get(src,[src]):
 		if not water.has_point(x):continue
 		for y in berths.get(dest,[dest]):
@@ -115,16 +132,19 @@ func route(src,dest):
 func launch(s,a,dest):
 	if s.protected_at(a.side,dest) and not s.borrowed(a.side,dest):return false
 	if a.side!=s.player or s.event or a.voyage or a.retreat:return false
-	if a.port<0:
-		if a.p not in docks or (owner(s,a.p)!=a.side and not s.borrowed(a.side,a.p)) or a.pos.distance_to(s.point(a.p))>.1:
-			s.msg("请先率军抵达己方渡口，再右键河道下水")
-			return false
-		if s.hostile(a.p):
-			s.msg("须先击退渡口敌军")
-			return false
-	elif dest not in docks and not water.has_point(dest):
-		s.msg("请右键港口或渡口上岸")
+	if dest not in ports and not water.has_point(dest):
+		s.msg("远航须在港口上岸，普通渡口只通对岸")
 		return false
+	if a.port<0:
+		if a.p not in ports or owner(s,a.p)!=a.side or a.pos.distance_to(s.point(a.p))>.1:
+			s.msg("渡口只能到对岸，远航须从己方港口出发")
+			return false
+		if s.hostile(a.p) or (a.p in s.cities and s.war.current(s,s.cities[a.p])):
+			s.msg("港口受阻，无法启航")
+			return false
+		if a.p in s.cities and s.cities[a.p].ships<=0:
+			s.msg("请先在港口造船")
+			return false
 	if s.occupied(a,dest,true):s.msg("水路终点已有友军");return false
 	var course=route(a.p,dest)
 	if not course:
@@ -136,6 +156,7 @@ func launch(s,a,dest):
 	a.erase("station")
 	s.stop(a)
 	if a.port<0:
+		if a.p in s.cities:s.cities[a.p].ships-=1
 		a.port=a.p
 		a.trail=[]
 	a.outbound=a.get("trail",[]).duplicate()+course
@@ -169,4 +190,29 @@ func capture(s,p,side):
 	post.side=side
 	post.men=300
 	s.revision+=1
-	if announce:s.bulletin(p,"渡口",s.cfg.factions[side]+"军占领"+post.title)
+	if announce:s.bulletin(p,"海港",s.cfg.factions[side]+"军占领"+post.title)
+
+# An AI crossing reaches the defender's tile before field combat. Clear
+# the landing without converting survivors into a permanent garrison.
+func free_shore(s,a):
+	for q in s.links[a.p]:
+		if q in s.cities or q in docks or not s.war.land_edge(s,q,a.p):continue
+		if s.armies.values().any(func(b):return b.p==q and b.port<0):continue
+		return q
+	return -1
+
+func separate(s,winner,loser):
+	if winner.p!=loser.p or not public_bank(s,loser.p) or loser.men<=0:return
+	var q=free_shore(s,loser)
+	if q<0:
+		# No safe adjacent hex. The landing cannot be completed this turn.
+		q=winner.get("bank",-1)
+		if opposite.get(winner.p,-2)!=q:return
+		winner.p=q
+		winner.pos=s.point(q)
+		s.regent.withdraw(s,winner)
+		return
+	s.stop(loser)
+	loser.p=q
+	loser.pos=s.point(q)
+	s.revision+=1

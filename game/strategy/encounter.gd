@@ -55,7 +55,7 @@ func build(s,trial=false):
 		siege=not e.get("sortie",false) and e.p in s.cities and (e.f==-1 or defending)
 		var core=s.muster.primary(s,e)
 		factions=[s.player,core[1].side]
-		arena=e.title+" · "+("守城" if siege and defending else "攻城" if siege else "渡口" if e.p in s.state.fords else "野战")
+		arena=e.title+" · "+("守城" if siege and defending else "攻城" if siege else "海港" if e.p in s.state.fords else "渡口野战" if s.river.public_bank(s,e.p) else "野战")
 		names=[e.left,e.right]
 		groups=s.muster.detachments(s,e)
 		if siege:wall=s.cities[e.p].wall

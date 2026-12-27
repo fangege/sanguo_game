@@ -732,7 +732,7 @@ func run(dt,phase="all"):
 		var n=a.path.front()
 		if barred(a,n):peace.cancel(self,a);continue
 		if edge(a.p,n) in crossings:
-			if (river.owner(self,a.p)!=a.side and not borrowed(a.side,a.p)) or hostile(a.p):
+			if hostile(a.p):
 				contact(a,a.p)
 				break
 			a.port=a.p
@@ -1092,6 +1092,7 @@ func contact(a,p,foe_id=-1,prepared=false):
 		msg("前方有敌军，仅武将无法交战")
 		return
 	var f=enemy(p) if foe_id<0 else foe_id
+	if f<0 and p not in cities and p not in state.fords:return
 	if protected_at(a.side,p) or (f in armies and at_peace(a.side,armies[f].side)):return
 	if interactive_step and foe_id<0 and not prepared:
 		var side=armies[f].side if f>=0 else river.owner(self,p)
@@ -1125,7 +1126,9 @@ func contact(a,p,foe_id=-1,prepared=false):
 	growth.forecast(event,growth.best(self,a.names))
 	if f>=0 and a.has("block"):event.hold_block=true
 	else:stop(a)
-	if foe_id>=0:notify_attack(foe.side,p,a.id)
+	if foe_id>=0:
+		if river.public_bank(self,a.p):event.hold_bank=true
+		notify_attack(foe.side,p,a.id)
 func retreat():
 	if event.get("forced_assault",false) or event.get("sortie",false):return
 	encounter.cancel()
@@ -1141,6 +1144,17 @@ func retreat():
 		course.append(a.port)
 		a.voyage=course
 		a.mode="返航"
+		event={}
+		return
+	if event.get("hold_bank",false) and event.p==a.p:
+		var shore=river.free_shore(self,a)
+		if shore<0:
+			msg("岸边没有退路，请迎战")
+			return
+		a.p=shore
+		a.pos=point(shore)
+		stop(a)
+		revision+=1
 		event={}
 		return
 	var away=(point(a.p)-point(event.p)).normalized()
@@ -1246,7 +1260,7 @@ func chronicle(e,side,other_side):
 			if u.status in counts:counts[u.status]+=1
 			e.roster[n]=u
 		e.totals.append(counts)
-	var loc=cities[e.p].title if e.p in cities else state.fords[e.p].title if e.p in state.fords else "野战"
+	var loc=cities[e.p].title if e.p in cities else state.fords[e.p].title if e.p in state.fords else river.docks.get(e.p,"野战")
 	e.note="%s · %s胜   %s损%d  %s损%d"%[loc,e.sides[0 if e.win else 1],e.sides[0],e.lost,e.sides[1],e.kill]
 	if e.has("surrender"):
 		var row=e.surrender
@@ -1538,6 +1552,7 @@ func load_game(path=save_path):
 	for a in armies.values():
 		if a.has("block"):peace.engage(self,a.side,cities[a.block].side)
 	river.init_owners(self)
+	freight.replan_legacy(self)
 	migrate_barriers()
 	for i in state.buildings.keys():
 		if state.buildings[i]=="桥梁":state.buildings.erase(i)
@@ -1610,7 +1625,7 @@ func reinforce(a):
 
 func place_name(p):
 	if p in cities:return cities[p].title
-	if p in state.fords:return state.fords[p].title
+	if p in river.docks:return river.docks[p]
 	return "（%d，%d）"%[p%w+1,int(p/w)+1]
 
 # Player movement occurs before daily(), scheduled freight after day advances.

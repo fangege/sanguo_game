@@ -132,7 +132,7 @@ func treaty(h):
 	h.text(578,267,"我方 %d 兵      %s      国库 %d 金"%[stats[me].men,strength(h,side,stats[side].men),s.economy.funds[me]],19)
 	if a.linked(s,me,side):
 		h.text(578,339,"同盟剩余 %d 回合，到期双方重新决定是否续盟"%a.remaining(s,me),21,h.gold)
-		h.text(578,407,"正在共享视野，可借道盟城与渡口，相邻盟军自动援战。" if s.sight.enabled else "可借道盟城、渡口，相邻盟军自动支援共同战争。",18)
+		h.text(578,407,"正在共享视野，可借道盟城与海港，相邻盟军自动援战。" if s.sight.enabled else "可借道盟城、海港，相邻盟军自动支援共同战争。",18)
 		h.text(578,460,"各自议和，和约优先。盟友的胜仗不能用于索款。",18)
 		h.text(578,566,notice,18,h.gold)
 		return

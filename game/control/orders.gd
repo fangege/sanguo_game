@@ -25,7 +25,7 @@ func intent(g,pos,merge=false):
 		mode="入城" if not g.sim.hostile(p) else "攻城"
 	elif id>=0:
 		var b=g.sim.armies[id]
-		if b.port>=0:g.sim.msg("船队在水上，请改选渡口或河道");return {}
+		if b.port>=0:g.sim.msg("船队在水上，请改选港口或河道");return {}
 		p=b.p
 		target=id
 		mode="追击" if b.side!=g.sim.player else "合并" if merge else "跟随"

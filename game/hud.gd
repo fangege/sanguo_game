@@ -285,12 +285,20 @@ func ferries(full):
 		dock_hits[p]=rect
 		if not full:continue
 		var ours=side==s.player
-		draw_circle(spot,d+1,gold if ours else coral)
-		draw_circle(spot,d,team(side).darkened(.3))
-		center(spot.x,spot.y-d,"渡",11 if full else 18,white)
-		var hint=s.river.docks[p]+"  ·  "+s.side_name(side)+"军"
+		var neutral=s.river.public_bank(s,p)
+		var port=p in s.river.ports
+		draw_circle(spot,d+1,mist if neutral else gold if ours else coral)
+		draw_circle(spot,d,Color("28525d") if neutral else team(side).darkened(.3))
+		center(spot.x,spot.y-d,"港" if port else "渡",11 if full else 18,white)
+		var hint=s.river.docks[p]+"  ·  "
+		if neutral:
+			explain(rect,hint+s.river.bank_label(s,p))
+			continue
+		hint+=s.side_name(side)+"军"
 		if p in s.state.fords:hint+="  守军 "+str(s.state.fords[p].men)
-		explain(rect,hint+("  ·  右键抵达，随后右键河道下水" if ours else "  ·  右键攻占后方可通行"))
+		if p in s.river.opposite:hint+=" · 可渡对岸"
+		if port:hint+=" · 港口可远航"
+		explain(rect,hint)
 # Sample in campaign space so each dash follows the same ground as the riders.
 func trail(start,end,color,preview):
 	var steps=clampi(ceili(start.distance_to(end)/3.),1,32)
@@ -474,7 +482,9 @@ func tags():
 		var side=s.river.owner(s,bank)
 		var title=s.river.docks[bank]
 		if bank in s.state.fords:title+="  ·  守军 "+str(s.state.fords[bank].men)
-		tag(g.screen(g.world.dock_point(bank))+Vector2.UP*23,title,team(side),g.hover,side)
+		if s.river.public_bank(s,bank):title+=" · "+s.river.bank_label(s,bank)
+		elif bank in s.river.ports:title+=" · 港口可远航"
+		tag(g.screen(g.world.dock_point(bank))+Vector2.UP*23,title,team(side) if side else Color("28525d"),g.hover,side)
 	if g.hover in s.armies:
 		var a=s.armies[g.hover]
 		var xy=g.unit_xy(a)
@@ -1482,7 +1492,8 @@ func march_info(full=false):
 			if id in s.armies:p=s.armies[id].p
 			elif id>=10000:p=id%10000
 		if p>=0 and (a.port>=0 or s.river.water.has_point(p) or (a.p in s.river.seaports and p in s.river.seaports)):
-			route=s.river.route(a.p,p)
+			if (a.port>=0 or a.p in s.river.ports) and (p in s.river.ports or s.river.water.has_point(p)):
+				route=s.river.route(a.p,p)
 			probe=true
 		elif a.port<0 and p!=a.p and s.legal(p):
 			route=s.ferry(a.p,p) if a.p in s.cities and p in s.destinations(a.p) and s.cities[a.p].side==s.player else march.hover(s,a,p)
@@ -1499,6 +1510,7 @@ func march_info(full=false):
 		if ship and goal in s.river.docks:caption="登陆"+s.river.docks[goal]+(" · 先攻占" if s.known_hostile(goal) else "")+" · 上岸行动点归零"
 		elif ship:caption="水路行军 · 固定速度180 · 预计消耗 %d 点"%cost
 		elif goal in s.river.seaports and a.p in s.river.seaports:caption="渡海至"+s.river.docks[goal]+" · 登陆后本轮行动点归零"
+		elif s.river.public_bank(s,goal):caption=("迎战驻军" if s.known_hostile(goal) else "前往")+s.river.docks[goal]+" · 仅渡对岸"
 		elif goal in s.river.docks and s.known_hostile(goal):caption="攻占"+s.river.docks[goal]+"  ·  约 %d 回合"%plan.days
 		if not s.sight.seen(goal):caption="探索未知区域    ·    预计 %d 回合    ·    遇敌可能中断"%plan.days
 		if direct and not s.cities[a.p].ships:caption="港口缺船，需先造船"
@@ -1523,9 +1535,9 @@ func march_info(full=false):
 	if s.points(a)==0:caption="移动力 0  ·  下回合自动续行" if a.path or a.voyage else "移动力 0  ·  回车结束回合"
 	elif s.moving(a):caption="行军中    ·    剩余移动力 %d    ·    S 停止"%s.points(a)
 	if a.get("landed",-1)==s.state.day:caption="已登陆 · 行动点归零 · 下回合可行动"
-	elif a.port>=0 and not a.voyage and not route:caption="水上耗点减半 · 右键水道行船，右键港口或渡口上岸"
+	elif a.port>=0 and not a.voyage and not route:caption="水上耗点减半 · 右键水道行船，右键港口上岸"
 	elif a.port>=0 and a.voyage:caption="航行中 · 水上耗点减半 · 上岸后行动点归零"
-	elif not route and a.p in s.river.docks and not s.moving(a):caption="已抵达海港 · 右键另一座海港直航" if a.p in s.river.seaports else "已抵达渡口 · 右键河道下水，或右键对岸渡口"
+	elif not route and a.p in s.river.docks and not s.moving(a):caption="已抵达海港 · 右键另一座海港直航" if a.p in s.river.seaports else "港口 · 造船后可远航" if a.p in s.river.ports else "渡口 · 右键对岸过河，上岸行动点归零"
 	var y=751 if full else 72
 	skin("tip",265 if full else 447,y,351 if full else 546,40)
 	center(441 if full else 720,y+9,caption,14 if full else 16,gold)
