@@ -8,6 +8,7 @@ const LOW_MEN=2000
 const TARGET_MEN=3500
 const FRONT_MEN=5000
 const CASH_FLOOR=200
+var frontlines=preload("res://game/strategy/front_supply.gd").new()
 
 func threatened(s,c):
 	for a in s.armies.values():
@@ -46,11 +47,11 @@ func surplus(s,c):
 	var keep_men=maxi(LOW_MEN,ceili(c.guard*.4))
 	return [maxi(0,c.guard-keep_men),maxi(0,c.grain-keep_food)]
 
-func choose(s,d,r,cash):
+func choose(s,d,r,cash,ranks={}):
 	var f=s.freight
 	var best={}
 	for c in s.cities.values():
-		if c.type!="city" or not f.open(s,c,d.side) or threatened(s,c):continue
+		if c.type!="city" or c.p in ranks or not f.open(s,c,d.side) or threatened(s,c):continue
 		var stock=surplus(s,c)
 		var food=mini(r.food,stock[1])
 		food-=food%f.LOT[4]
@@ -79,6 +80,7 @@ func plan(s):
 		if t.side==s.player:continue
 		var rest=s.freight.estimate(t.node,t.path,t.cargo).cost if t.path else s.freight.price(t)
 		cash[t.side]-=rest
+	var ranks=frontlines.classify(s)
 	var needs=[]
 	for c in s.cities.values():
 		var r=request(s,c)
@@ -87,10 +89,11 @@ func plan(s):
 	for r in needs:
 		var c=s.cities[r.p]
 		if cash[c.side]<=CASH_FLOOR or s.economy.payroll(s,c.side).days:continue
-		var choice=choose(s,c,r,cash[c.side]-CASH_FLOOR)
+		var choice=choose(s,c,r,cash[c.side]-CASH_FLOOR,ranks)
 		if not choice:continue
 		if s.freight.dispatch(s,c.side,choice.origin,c.p,choice.cargo)>0:
 			cash[c.side]-=choice.cost
+	frontlines.plan(s,ranks,cash)
 
 # Divert stranded AI cargo to an open home town. Never teleport cargo.
 func recover(s,t):
@@ -101,7 +104,9 @@ func recover(s,t):
 		var path=f.route(s,t.side,t.node,c.p,true)
 		if not path and t.node!=c.p:continue
 		var room=f.room(s,c,t.id)
-		var fits=room[3]>=t.cargo[3] and room[4]>=t.cargo[4]
+		var fits=true
+		for i in 5:
+			if room[i]<t.cargo[i]:fits=false
 		var score=f.estimate(t.node,path,t.cargo).days+(0 if fits else 100)
 		if not best or score<best.score:best={p=c.p,path=path,score=score}
 	if not best:return
