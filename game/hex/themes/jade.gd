@@ -133,15 +133,23 @@ func coin(h,p,r,tint,rim):
 
 func face(h,name,c,r,tint):
 	coin(h,c,r+3,tint,GOLD)
-	if not h.portraits.has(name):
-		h.center(c.x,c.y-r*.72,name.left(1),maxi(14,int(r*.88)),LIGHT)
-		return
-	var entry=h.portraits[name]
-	var sheet=h.sheets[int(entry[0])]
-	var columns=2 if int(entry[0])==3 else 6
-	var k=int(entry[1])
-	var cell=sheet.get_width()/float(columns)
-	var src=Vector2(k%columns+.5,int(k/columns)+.48)*cell
+	var sheet
+	var cell
+	var src
+	if h.portraits.has(name):
+		var entry=h.portraits[name]
+		sheet=h.sheets[int(entry[0])]
+		var columns=2 if int(entry[0])==3 else 6
+		var k=int(entry[1])
+		cell=sheet.get_width()/float(columns)
+		src=Vector2(k%columns+.5,int(k/columns)+.48)*cell
+	else:
+		sheet=preload("res://game/portraits5277.gd").texture(name)
+		if not sheet:
+			h.center(c.x,c.y-r*.72,name.left(1),maxi(14,int(r*.88)),LIGHT)
+			return
+		cell=sheet.get_width()
+		src=Vector2(.5,.48)*cell
 	var pos=PackedVector2Array()
 	var uv=PackedVector2Array()
 	for i in 48:

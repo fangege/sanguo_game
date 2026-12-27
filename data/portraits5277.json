@@ -1,0 +1,1162 @@
+{
+ "公孙瓒": {
+  "slot": 1,
+  "model": "HERO-020"
+ },
+ "典韦": {
+  "slot": 2,
+  "model": "HERO-026"
+ },
+ "司马懿": {
+  "slot": 3,
+  "model": "HERO-053"
+ },
+ "吕布": {
+  "slot": 4,
+  "model": "HERO-059"
+ },
+ "夏侯惇": {
+  "slot": 5,
+  "model": "HERO-080"
+ },
+ "祝融": {
+  "slot": 6,
+  "model": "HERO-243"
+ },
+ "荀彧": {
+  "slot": 7,
+  "model": "HERO-265"
+ },
+ "董卓": {
+  "slot": 8,
+  "model": "HERO-270"
+ },
+ "袁术": {
+  "slot": 9,
+  "model": "HERO-291"
+ },
+ "袁绍": {
+  "slot": 10,
+  "model": "HERO-293"
+ },
+ "贾诩": {
+  "slot": 11,
+  "model": "HERO-314"
+ },
+ "郭嘉": {
+  "slot": 12,
+  "model": "HERO-327"
+ },
+ "陈宫": {
+  "slot": 13,
+  "model": "HERO-349"
+ },
+ "高顺": {
+  "slot": 14,
+  "model": "HERO-388"
+ },
+ "刘度": {
+  "slot": 15,
+  "model": "HERO-501"
+ },
+ "刘虞": {
+  "slot": 16,
+  "model": "HERO-501"
+ },
+ "司马炎": {
+  "slot": 17,
+  "model": "HERO-501"
+ },
+ "孙休": {
+  "slot": 18,
+  "model": "HERO-501"
+ },
+ "韩馥": {
+  "slot": 19,
+  "model": "HERO-501"
+ },
+ "高定": {
+  "slot": 20,
+  "model": "HERO-501"
+ },
+ "严白虎": {
+  "slot": 21,
+  "model": "HERO-501"
+ },
+ "公孙康": {
+  "slot": 22,
+  "model": "HERO-501"
+ },
+ "孙皓": {
+  "slot": 23,
+  "model": "HERO-501"
+ },
+ "赵范": {
+  "slot": 24,
+  "model": "HERO-501"
+ },
+ "金旋": {
+  "slot": 25,
+  "model": "HERO-501"
+ },
+ "刘勋": {
+  "slot": 26,
+  "model": "HERO-501"
+ },
+ "刘辟": {
+  "slot": 27,
+  "model": "HERO-501"
+ },
+ "韩玄": {
+  "slot": 28,
+  "model": "HERO-501"
+ },
+ "刘璋": {
+  "slot": 29,
+  "model": "HERO-501"
+ },
+ "刘焉": {
+  "slot": 30,
+  "model": "HERO-501"
+ },
+ "刘表": {
+  "slot": 31,
+  "model": "HERO-501"
+ },
+ "陶谦": {
+  "slot": 32,
+  "model": "HERO-501"
+ },
+ "关平": {
+  "slot": 33,
+  "model": "HERO-502"
+ },
+ "孙静": {
+  "slot": 34,
+  "model": "HERO-502"
+ },
+ "张济": {
+  "slot": 35,
+  "model": "HERO-502"
+ },
+ "孙桓": {
+  "slot": 36,
+  "model": "HERO-502"
+ },
+ "吴景": {
+  "slot": 37,
+  "model": "HERO-502"
+ },
+ "张勋": {
+  "slot": 38,
+  "model": "HERO-502"
+ },
+ "李傕": {
+  "slot": 39,
+  "model": "HERO-502"
+ },
+ "傅佥": {
+  "slot": 40,
+  "model": "HERO-503"
+ },
+ "华雄": {
+  "slot": 41,
+  "model": "HERO-503"
+ },
+ "曹豹": {
+  "slot": 42,
+  "model": "HERO-503"
+ },
+ "文丑": {
+  "slot": 43,
+  "model": "HERO-503"
+ },
+ "潘凤": {
+  "slot": 44,
+  "model": "HERO-503"
+ },
+ "邢道荣": {
+  "slot": 45,
+  "model": "HERO-503"
+ },
+ "高览": {
+  "slot": 46,
+  "model": "HERO-503"
+ },
+ "关兴": {
+  "slot": 47,
+  "model": "HERO-503"
+ },
+ "孟优": {
+  "slot": 48,
+  "model": "HERO-503"
+ },
+ "张卫": {
+  "slot": 49,
+  "model": "HERO-503"
+ },
+ "纪灵": {
+  "slot": 50,
+  "model": "HERO-503"
+ },
+ "臧霸": {
+  "slot": 51,
+  "model": "HERO-503"
+ },
+ "雷铜": {
+  "slot": 52,
+  "model": "HERO-503"
+ },
+ "颜良": {
+  "slot": 53,
+  "model": "HERO-503"
+ },
+ "胡轸": {
+  "slot": 54,
+  "model": "HERO-503"
+ },
+ "卑衍": {
+  "slot": 55,
+  "model": "HERO-504"
+ },
+ "管亥": {
+  "slot": 56,
+  "model": "HERO-504"
+ },
+ "胡车儿": {
+  "slot": 57,
+  "model": "HERO-504"
+ },
+ "吕旷": {
+  "slot": 58,
+  "model": "HERO-504"
+ },
+ "武安国": {
+  "slot": 59,
+  "model": "HERO-504"
+ },
+ "陈兰": {
+  "slot": 60,
+  "model": "HERO-504"
+ },
+ "严舆": {
+  "slot": 61,
+  "model": "HERO-504"
+ },
+ "侯成": {
+  "slot": 62,
+  "model": "HERO-504"
+ },
+ "俞涉": {
+  "slot": 63,
+  "model": "HERO-504"
+ },
+ "孙贲": {
+  "slot": 64,
+  "model": "HERO-504"
+ },
+ "李蒙": {
+  "slot": 65,
+  "model": "HERO-504"
+ },
+ "杨任": {
+  "slot": 66,
+  "model": "HERO-504"
+ },
+ "杨欣": {
+  "slot": 67,
+  "model": "HERO-504"
+ },
+ "眭固": {
+  "slot": 68,
+  "model": "HERO-504"
+ },
+ "吕翔": {
+  "slot": 69,
+  "model": "HERO-504"
+ },
+ "张遵": {
+  "slot": 70,
+  "model": "HERO-504"
+ },
+ "成廉": {
+  "slot": 71,
+  "model": "HERO-504"
+ },
+ "杨奉": {
+  "slot": 72,
+  "model": "HERO-504"
+ },
+ "桥蕤": {
+  "slot": 73,
+  "model": "HERO-504"
+ },
+ "沈莹": {
+  "slot": 74,
+  "model": "HERO-504"
+ },
+ "郭汜": {
+  "slot": 75,
+  "model": "HERO-504"
+ },
+ "孙辅": {
+  "slot": 76,
+  "model": "HERO-505"
+ },
+ "朱灵": {
+  "slot": 77,
+  "model": "HERO-505"
+ },
+ "杨祚": {
+  "slot": 78,
+  "model": "HERO-505"
+ },
+ "董旻": {
+  "slot": 79,
+  "model": "HERO-505"
+ },
+ "刘磐": {
+  "slot": 80,
+  "model": "HERO-505"
+ },
+ "夏侯尚": {
+  "slot": 81,
+  "model": "HERO-505"
+ },
+ "焦触": {
+  "slot": 82,
+  "model": "HERO-505"
+ },
+ "董袭": {
+  "slot": 83,
+  "model": "HERO-505"
+ },
+ "魏续": {
+  "slot": 84,
+  "model": "HERO-505"
+ },
+ "严纲": {
+  "slot": 85,
+  "model": "HERO-505"
+ },
+ "夏侯恩": {
+  "slot": 86,
+  "model": "HERO-505"
+ },
+ "文聘": {
+  "slot": 87,
+  "model": "HERO-505"
+ },
+ "朱异": {
+  "slot": 88,
+  "model": "HERO-505"
+ },
+ "田楷": {
+  "slot": 89,
+  "model": "HERO-505"
+ },
+ "黄崇": {
+  "slot": 90,
+  "model": "HERO-505"
+ },
+ "周昕": {
+  "slot": 91,
+  "model": "HERO-505"
+ },
+ "牵弘": {
+  "slot": 92,
+  "model": "HERO-505"
+ },
+ "王基": {
+  "slot": 93,
+  "model": "HERO-505"
+ },
+ "孙河": {
+  "slot": 94,
+  "model": "HERO-505"
+ },
+ "曹性": {
+  "slot": 95,
+  "model": "HERO-506"
+ },
+ "孙韶": {
+  "slot": 96,
+  "model": "HERO-506"
+ },
+ "张任": {
+  "slot": 97,
+  "model": "HERO-506"
+ },
+ "潘璋": {
+  "slot": 98,
+  "model": "HERO-506"
+ },
+ "关索": {
+  "slot": 99,
+  "model": "HERO-506"
+ },
+ "王建": {
+  "slot": 100,
+  "model": "HERO-506"
+ },
+ "孙綝": {
+  "slot": 101,
+  "model": "HERO-506"
+ },
+ "郭奕": {
+  "slot": 102,
+  "model": "HERO-506"
+ },
+ "孙峻": {
+  "slot": 103,
+  "model": "HERO-506"
+ },
+ "蒋斌": {
+  "slot": 104,
+  "model": "HERO-506"
+ },
+ "司马昭": {
+  "slot": 105,
+  "model": "HERO-506"
+ },
+ "罗尚": {
+  "slot": 106,
+  "model": "HERO-506"
+ },
+ "蔡瑁": {
+  "slot": 107,
+  "model": "HERO-506"
+ },
+ "朱然": {
+  "slot": 108,
+  "model": "HERO-506"
+ },
+ "卞喜": {
+  "slot": 109,
+  "model": "HERO-507"
+ },
+ "张横": {
+  "slot": 110,
+  "model": "HERO-507"
+ },
+ "文鸯": {
+  "slot": 111,
+  "model": "HERO-507"
+ },
+ "杨昂": {
+  "slot": 112,
+  "model": "HERO-507"
+ },
+ "胡班": {
+  "slot": 113,
+  "model": "HERO-507"
+ },
+ "陈武": {
+  "slot": 114,
+  "model": "HERO-507"
+ },
+ "单经": {
+  "slot": 115,
+  "model": "HERO-507"
+ },
+ "吴兰": {
+  "slot": 116,
+  "model": "HERO-507"
+ },
+ "吴质": {
+  "slot": 117,
+  "model": "HERO-507"
+ },
+ "成宜": {
+  "slot": 118,
+  "model": "HERO-507"
+ },
+ "曹纯": {
+  "slot": 119,
+  "model": "HERO-507"
+ },
+ "牛金": {
+  "slot": 120,
+  "model": "HERO-507"
+ },
+ "蔡阳": {
+  "slot": 121,
+  "model": "HERO-507"
+ },
+ "费诗": {
+  "slot": 122,
+  "model": "HERO-507"
+ },
+ "韩德": {
+  "slot": 123,
+  "model": "HERO-507"
+ },
+ "冯习": {
+  "slot": 124,
+  "model": "HERO-507"
+ },
+ "张嶷": {
+  "slot": 125,
+  "model": "HERO-507"
+ },
+ "张闿": {
+  "slot": 126,
+  "model": "HERO-507"
+ },
+ "杨秋": {
+  "slot": 127,
+  "model": "HERO-507"
+ },
+ "陈震": {
+  "slot": 128,
+  "model": "HERO-507"
+ },
+ "龚都": {
+  "slot": 129,
+  "model": "HERO-507"
+ },
+ "宋宪": {
+  "slot": 130,
+  "model": "HERO-507"
+ },
+ "张燕": {
+  "slot": 131,
+  "model": "HERO-507"
+ },
+ "蔡和": {
+  "slot": 132,
+  "model": "HERO-507"
+ },
+ "郭援": {
+  "slot": 133,
+  "model": "HERO-507"
+ },
+ "樊稠": {
+  "slot": 134,
+  "model": "HERO-508"
+ },
+ "侯选": {
+  "slot": 135,
+  "model": "HERO-508"
+ },
+ "李堪": {
+  "slot": 136,
+  "model": "HERO-508"
+ },
+ "公孙越": {
+  "slot": 137,
+  "model": "HERO-508"
+ },
+ "韩遂": {
+  "slot": 138,
+  "model": "HERO-508"
+ },
+ "梁兴": {
+  "slot": 139,
+  "model": "HERO-508"
+ },
+ "马休": {
+  "slot": 140,
+  "model": "HERO-508"
+ },
+ "马玩": {
+  "slot": 141,
+  "model": "HERO-508"
+ },
+ "马铁": {
+  "slot": 142,
+  "model": "HERO-508"
+ },
+ "吕范": {
+  "slot": 143,
+  "model": "HERO-509"
+ },
+ "朱治": {
+  "slot": 144,
+  "model": "HERO-509"
+ },
+ "张允": {
+  "slot": 145,
+  "model": "HERO-509"
+ },
+ "孙瑜": {
+  "slot": 146,
+  "model": "HERO-509"
+ },
+ "审配": {
+  "slot": 147,
+  "model": "HERO-510"
+ },
+ "张苞": {
+  "slot": 148,
+  "model": "HERO-510"
+ },
+ "沮授": {
+  "slot": 149,
+  "model": "HERO-510"
+ },
+ "羊祜": {
+  "slot": 150,
+  "model": "HERO-510"
+ },
+ "蒯良": {
+  "slot": 151,
+  "model": "HERO-510"
+ },
+ "鲁芝": {
+  "slot": 152,
+  "model": "HERO-510"
+ },
+ "司马师": {
+  "slot": 153,
+  "model": "HERO-510"
+ },
+ "李儒": {
+  "slot": 154,
+  "model": "HERO-510"
+ },
+ "杜预": {
+  "slot": 155,
+  "model": "HERO-510"
+ },
+ "田丰": {
+  "slot": 156,
+  "model": "HERO-510"
+ },
+ "胡奋": {
+  "slot": 157,
+  "model": "HERO-510"
+ },
+ "蒋济": {
+  "slot": 158,
+  "model": "HERO-510"
+ },
+ "蒯越": {
+  "slot": 159,
+  "model": "HERO-510"
+ },
+ "陆凯": {
+  "slot": 160,
+  "model": "HERO-510"
+ },
+ "荀攸": {
+  "slot": 161,
+  "model": "HERO-510"
+ },
+ "徐庶": {
+  "slot": 162,
+  "model": "HERO-510"
+ },
+ "张松": {
+  "slot": 163,
+  "model": "HERO-511"
+ },
+ "荀勖": {
+  "slot": 164,
+  "model": "HERO-511"
+ },
+ "马隆": {
+  "slot": 165,
+  "model": "HERO-511"
+ },
+ "徐质": {
+  "slot": 166,
+  "model": "HERO-511"
+ },
+ "朵思大王": {
+  "slot": 167,
+  "model": "HERO-511"
+ },
+ "荀谌": {
+  "slot": 168,
+  "model": "HERO-511"
+ },
+ "董允": {
+  "slot": 169,
+  "model": "HERO-511"
+ },
+ "董昭": {
+  "slot": 170,
+  "model": "HERO-511"
+ },
+ "许攸": {
+  "slot": 171,
+  "model": "HERO-511"
+ },
+ "逢纪": {
+  "slot": 172,
+  "model": "HERO-511"
+ },
+ "陆机": {
+  "slot": 173,
+  "model": "HERO-511"
+ },
+ "卫瓘": {
+  "slot": 174,
+  "model": "HERO-511"
+ },
+ "辛评": {
+  "slot": 175,
+  "model": "HERO-511"
+ },
+ "王戎": {
+  "slot": 176,
+  "model": "HERO-511"
+ },
+ "阎圃": {
+  "slot": 177,
+  "model": "HERO-511"
+ },
+ "王累": {
+  "slot": 178,
+  "model": "HERO-512"
+ },
+ "王肃": {
+  "slot": 179,
+  "model": "HERO-512"
+ },
+ "糜竺": {
+  "slot": 180,
+  "model": "HERO-512"
+ },
+ "韩嵩": {
+  "slot": 181,
+  "model": "HERO-512"
+ },
+ "司马攸": {
+  "slot": 182,
+  "model": "HERO-512"
+ },
+ "士壹": {
+  "slot": 183,
+  "model": "HERO-512"
+ },
+ "阎象": {
+  "slot": 184,
+  "model": "HERO-512"
+ },
+ "陈琳": {
+  "slot": 185,
+  "model": "HERO-512"
+ },
+ "张休": {
+  "slot": 186,
+  "model": "HERO-512"
+ },
+ "王朗": {
+  "slot": 187,
+  "model": "HERO-512"
+ },
+ "华核": {
+  "slot": 188,
+  "model": "HERO-513"
+ },
+ "孙邵": {
+  "slot": 189,
+  "model": "HERO-513"
+ },
+ "李丰": {
+  "slot": 190,
+  "model": "HERO-513"
+ },
+ "杨仪": {
+  "slot": 191,
+  "model": "HERO-513"
+ },
+ "杨松": {
+  "slot": 192,
+  "model": "HERO-513"
+ },
+ "王晟": {
+  "slot": 193,
+  "model": "HERO-513"
+ },
+ "许靖": {
+  "slot": 194,
+  "model": "HERO-513"
+ },
+ "陈珪": {
+  "slot": 195,
+  "model": "HERO-513"
+ },
+ "陈骞": {
+  "slot": 196,
+  "model": "HERO-513"
+ },
+ "鲍信": {
+  "slot": 197,
+  "model": "HERO-513"
+ },
+ "严畯": {
+  "slot": 198,
+  "model": "HERO-513"
+ },
+ "刘先": {
+  "slot": 199,
+  "model": "HERO-513"
+ },
+ "刘巴": {
+  "slot": 200,
+  "model": "HERO-513"
+ },
+ "向朗": {
+  "slot": 201,
+  "model": "HERO-513"
+ },
+ "士徽": {
+  "slot": 202,
+  "model": "HERO-513"
+ },
+ "崔琰": {
+  "slot": 203,
+  "model": "HERO-513"
+ },
+ "张邈": {
+  "slot": 204,
+  "model": "HERO-513"
+ },
+ "樊建": {
+  "slot": 205,
+  "model": "HERO-513"
+ },
+ "步协": {
+  "slot": 206,
+  "model": "HERO-513"
+ },
+ "潘濬": {
+  "slot": 207,
+  "model": "HERO-513"
+ },
+ "董厥": {
+  "slot": 208,
+  "model": "HERO-513"
+ },
+ "裴頠": {
+  "slot": 209,
+  "model": "HERO-513"
+ },
+ "诸葛融": {
+  "slot": 210,
+  "model": "HERO-513"
+ },
+ "赵累": {
+  "slot": 211,
+  "model": "HERO-513"
+ },
+ "孙乾": {
+  "slot": 212,
+  "model": "HERO-513"
+ },
+ "荀顗": {
+  "slot": 213,
+  "model": "HERO-513"
+ },
+ "董和": {
+  "slot": 214,
+  "model": "HERO-513"
+ },
+ "郤正": {
+  "slot": 215,
+  "model": "HERO-513"
+ },
+ "阚泽": {
+  "slot": 216,
+  "model": "HERO-513"
+ },
+ "陆瑁": {
+  "slot": 217,
+  "model": "HERO-513"
+ },
+ "陈矫": {
+  "slot": 218,
+  "model": "HERO-513"
+ },
+ "士武": {
+  "slot": 219,
+  "model": "HERO-513"
+ },
+ "孟达": {
+  "slot": 220,
+  "model": "HERO-513"
+ },
+ "张温": {
+  "slot": 221,
+  "model": "HERO-513"
+ },
+ "张超": {
+  "slot": 222,
+  "model": "HERO-513"
+ },
+ "是仪": {
+  "slot": 223,
+  "model": "HERO-513"
+ },
+ "李福": {
+  "slot": 224,
+  "model": "HERO-513"
+ },
+ "王恺": {
+  "slot": 225,
+  "model": "HERO-513"
+ },
+ "王粲": {
+  "slot": 226,
+  "model": "HERO-513"
+ },
+ "袁胤": {
+  "slot": 227,
+  "model": "HERO-513"
+ },
+ "许贡": {
+  "slot": 228,
+  "model": "HERO-513"
+ },
+ "顾荣": {
+  "slot": 229,
+  "model": "HERO-513"
+ },
+ "骆统": {
+  "slot": 230,
+  "model": "HERO-513"
+ },
+ "曹爽": {
+  "slot": 231,
+  "model": "HERO-514"
+ },
+ "桓范": {
+  "slot": 232,
+  "model": "HERO-514"
+ },
+ "蔡中": {
+  "slot": 233,
+  "model": "HERO-514"
+ },
+ "诸葛瞻": {
+  "slot": 234,
+  "model": "HERO-514"
+ },
+ "辛毗": {
+  "slot": 235,
+  "model": "HERO-514"
+ },
+ "韩浩": {
+  "slot": 236,
+  "model": "HERO-514"
+ },
+ "刘晔": {
+  "slot": 237,
+  "model": "HERO-514"
+ },
+ "吕凯": {
+  "slot": 238,
+  "model": "HERO-514"
+ },
+ "吾彦": {
+  "slot": 239,
+  "model": "HERO-514"
+ },
+ "张悌": {
+  "slot": 240,
+  "model": "HERO-514"
+ },
+ "王浑": {
+  "slot": 241,
+  "model": "HERO-514"
+ },
+ "程秉": {
+  "slot": 242,
+  "model": "HERO-514"
+ },
+ "蒋义渠": {
+  "slot": 243,
+  "model": "HERO-514"
+ },
+ "袁涣": {
+  "slot": 244,
+  "model": "HERO-514"
+ },
+ "裴秀": {
+  "slot": 245,
+  "model": "HERO-514"
+ },
+ "邓芝": {
+  "slot": 246,
+  "model": "HERO-514"
+ },
+ "马邈": {
+  "slot": 247,
+  "model": "HERO-514"
+ },
+ "全怿": {
+  "slot": 248,
+  "model": "HERO-514"
+ },
+ "句扶": {
+  "slot": 249,
+  "model": "HERO-514"
+ },
+ "张南": {
+  "slot": 250,
+  "model": "HERO-514"
+ },
+ "张承": {
+  "slot": 251,
+  "model": "HERO-514"
+ },
+ "张著": {
+  "slot": 252,
+  "model": "HERO-514"
+ },
+ "李严": {
+  "slot": 253,
+  "model": "HERO-514"
+ },
+ "毛玠": {
+  "slot": 254,
+  "model": "HERO-514"
+ },
+ "王濬": {
+  "slot": 255,
+  "model": "HERO-514"
+ },
+ "糜芳": {
+  "slot": 256,
+  "model": "HERO-514"
+ },
+ "胡济": {
+  "slot": 257,
+  "model": "HERO-514"
+ },
+ "蒋琬": {
+  "slot": 258,
+  "model": "HERO-514"
+ },
+ "薛综": {
+  "slot": 259,
+  "model": "HERO-514"
+ },
+ "诸葛乔": {
+  "slot": 260,
+  "model": "HERO-514"
+ },
+ "费祎": {
+  "slot": 261,
+  "model": "HERO-514"
+ },
+ "郭图": {
+  "slot": 262,
+  "model": "HERO-514"
+ },
+ "陆云": {
+  "slot": 263,
+  "model": "HERO-514"
+ },
+ "陈式": {
+  "slot": 264,
+  "model": "HERO-514"
+ },
+ "顾谭": {
+  "slot": 265,
+  "model": "HERO-514"
+ },
+ "马良": {
+  "slot": 266,
+  "model": "HERO-514"
+ },
+ "鲜于辅": {
+  "slot": 267,
+  "model": "HERO-514"
+ },
+ "傅士仁": {
+  "slot": 268,
+  "model": "HERO-514"
+ },
+ "傅肜": {
+  "slot": 269,
+  "model": "HERO-514"
+ },
+ "刘封": {
+  "slot": 270,
+  "model": "HERO-514"
+ },
+ "刘馥": {
+  "slot": 271,
+  "model": "HERO-514"
+ },
+ "吴班": {
+  "slot": 272,
+  "model": "HERO-514"
+ },
+ "孙礼": {
+  "slot": 273,
+  "model": "HERO-514"
+ },
+ "孙秀": {
+  "slot": 274,
+  "model": "HERO-514"
+ },
+ "山简": {
+  "slot": 275,
+  "model": "HERO-514"
+ },
+ "王修": {
+  "slot": 276,
+  "model": "HERO-514"
+ },
+ "王济": {
+  "slot": 277,
+  "model": "HERO-514"
+ },
+ "王连": {
+  "slot": 278,
+  "model": "HERO-514"
+ },
+ "秦宓": {
+  "slot": 279,
+  "model": "HERO-514"
+ },
+ "苏飞": {
+  "slot": 280,
+  "model": "HERO-514"
+ },
+ "诸葛尚": {
+  "slot": 281,
+  "model": "HERO-514"
+ },
+ "诸葛恪": {
+  "slot": 282,
+  "model": "HERO-514"
+ },
+ "诸葛诞": {
+  "slot": 283,
+  "model": "HERO-514"
+ },
+ "陆景": {
+  "slot": 284,
+  "model": "HERO-514"
+ },
+ "杜琼": {
+  "slot": 285,
+  "model": "HERO-515"
+ },
+ "许慈": {
+  "slot": 286,
+  "model": "HERO-515"
+ },
+ "谯周": {
+  "slot": 287,
+  "model": "HERO-515"
+ },
+ "董扶": {
+  "slot": 288,
+  "model": "HERO-515"
+ },
+ "马腾": {
+  "slot": 289,
+  "model": "HERO-378"
+ },
+ "张鲁": {
+  "slot": 290,
+  "model": "HERO-515"
+ }
+}

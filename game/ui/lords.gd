@@ -43,6 +43,13 @@ func caption(h,x,y,title,size,color):
 	h.draw_string(font,Vector2(round(x-w*.5),y),title,HORIZONTAL_ALIGNMENT_LEFT,-1,size,color)
 
 func portrait(h,name,r):
+	if not h.portraits.has(name):
+		var painting=preload("res://game/portraits5277.gd").texture(name)
+		if painting:
+			var size=painting.get_size()
+			var crop=Vector2(minf(size.x,size.y*r.size.aspect()),minf(size.y,size.x/r.size.aspect()))
+			h.draw_texture_rect_region(painting,r,Rect2((size-crop)*.5,crop))
+			return
 	var index=PORTRAITS.find(name)
 	if index<0 or not faces:
 		var d=minf(r.size.x,r.size.y)

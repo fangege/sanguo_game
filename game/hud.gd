@@ -123,7 +123,7 @@ func button(x,y,w,caption,key="",color=pale,enabled=true,h=38):
 func portrait(n,x,y,d):
 	skin("chip",x-2,y-2,d+4,d+4,Color("75684e"))
 	if not portraits.has(n):
-		var face=preload("res://game/themes/gallery_assets.gd").portrait(n)
+		var face=preload("res://game/portraits5277.gd").texture(n)
 		if face:
 			draw_texture_rect(face,Rect2(x,y,d,d),false)
 			return
