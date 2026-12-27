@@ -111,7 +111,20 @@ export function precinct(id,embedded){
  }
  function court(){
   const stones=[0xbcae95,0xb6ac98,0xb4aa96,0xc9baa1,0xbcaf9a]
-  box(0,-.53,.81,16.9,1.04,22.72,0x736e5f)
+  // Sample the perimeter once on mounting, including all four corners.
+  // Keep the walking surface fixed and bury the bottom at least 12 cm.
+  function footing(x,top,z,w,depth,d,color){
+   if(!embedded){box(x,top-depth/2,z,w,depth,d,color);return}
+   let bottom=top-depth
+   const sample=(u,v)=>{bottom=Math.min(bottom,embedded.groundAt(x+u,z+v)-.12)}
+   const nx=Math.ceil(w*2),nz=Math.ceil(d*2)
+   for(const side of sides){
+    for(let i=0;i<nx;i++)sample(side*w*(i/nx-.5),side*d/2)
+    for(let j=0;j<nz;j++)sample(side*w/2,side*d*(.5-j/nz))
+   }
+   box(x,(top+bottom)/2,z,w,top-bottom,d,color)
+  }
+  footing(0,-.01,.81,16.9,1.04,22.72,0x736e5f)
   paving(0,4.68,16,15,0,stones)
   for(const s of sides)box(2.28*s,.005,4.64,.15,.018,14.9,grey)
   for(let i=0;i<5;i++)box(0,.062+i*.124,-1.785-i*.35,13.7,.126,.369,stones[i])
@@ -121,6 +134,8 @@ export function precinct(id,embedded){
   box(0,5.72,-6.65,13.45,.34,6.6,oak)
   for(const s of sides){
    box(6.76*s,3.03,-6.69,.32,5,6.6,plaster)
+   // The side walls overhang the slab at both the flank and the gate.
+   if(embedded)footing(8.7*s,-.01,1.85,1.8,.22,24,0x736e5f)
    box(8.7*s,1.99,1.85,1.8,4,24,plaster)
    box(8.64*s,4.06,1.85,2.7,.22,24,tile)
    for(let i=-2;i<=3;i++){
@@ -190,7 +205,7 @@ export function precinct(id,embedded){
   roof(0,12,4.36,6.48,2.42,1.1)
   scroll(0,3.82,12.36,2.69,.67,school?'岳麓书院':office?'巡抚署':'开福寺')
   const lift=(embedded?.lift||0)/.032
-  for(let j=0;j<7;j++)box(0,-.37-lift*(j+.5)/7,12.01+(j+.5)*3/7,3.93,.74,.44,grey)
+  for(let j=0;j<7;j++)footing(0,-lift*(j+.5)/7,12.01+(j+.5)*3/7,3.93,.74,.44,grey)
   glow(0,3,-5.7,temple?6:14,8,0xffc276)
  }
  function shrine(){

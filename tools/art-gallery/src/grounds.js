@@ -36,7 +36,10 @@ export function grounds(geo){
    else clear=plan.clear(x,Math.min(z,9.6))
    return {x,z,clear,place,inside:z<12.54,y:height(z)}
   }
-  const place={title,origin,angle,map,local,locate,plan,height,x0,z0,lift}
+  // Bare graded terrain in local metres. The walkable floor already includes
+  // the raised courtyard and cannot serve as a foundation datum.
+  const groundAt=(x,z)=>(geo.base(...map(x,z))-y)/unit
+  const place={title,origin,angle,map,local,locate,plan,height,x0,z0,lift,groundAt}
   return place
  })
  function at(p){

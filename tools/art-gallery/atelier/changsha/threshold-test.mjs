@@ -1,3 +1,4 @@
+import {inspectFoundations} from './foundation-test.mjs'
 import {doors,findDoor,enter} from '../../src/thresholds.js'
 import {dist} from '../../src/walk.js'
 import {rimDistance} from '../../src/marches.js'
@@ -7,6 +8,7 @@ export function inspectDoors(day,geo){
  for(const door of doors){
   day.place(door.site)
   const place=day.courts.places.find(o=>o.title===door)
+  inspectFoundations(place,geo)
   const back=day.s.player.slice()
   assert.equal(findDoor(day.s),door)
   const checkpoints=[]
