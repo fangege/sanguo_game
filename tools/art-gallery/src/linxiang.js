@@ -1,3 +1,4 @@
+import {highlands} from './highlands.js'
 import * as T from 'three'
 
 // Coordinates refer to the half-resolution raster in survey.py. North is -Z.
@@ -33,7 +34,9 @@ function trimmed(geo,skip){
 }
 export function buildWalls(model,tufts,parts){
  const loam=model.getObjectByName('Loam'),survey=loam.geometry,height=sampler(survey)
- const bench=terraces(survey,height),graded=sampler(bench)
+ const bench=terraces(survey,height)
+ const initial=sampler(bench)
+ const relief=highlands(bench,(x,z)=>initial(world([x,z]))),graded=sampler(bench)
  const canopy=model.getObjectByName('Canopy').geometry,fringe=tufts.mesh.geometry
  const full=[canopy.index,fringe.index]
  const group=new T.Group(),labels=[]
@@ -105,7 +108,7 @@ export function buildWalls(model,tufts,parts){
  for(const m of new Set(types.map(p=>p.material)))m.dispose()
  const layer=layers[0]
  const district=parts.length>3?city(model,parts,graded,eras[0].ring,layer.anchors):null
- if(district){district.land=bench;group.add(district.group)}
+ if(district){district.relief=relief;district.land=bench;group.add(district.group)}
  const base=(x,z)=>height(world([x,z]))
  function select(period){
   loam.geometry=period===0?bench:survey

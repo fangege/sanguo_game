@@ -78,10 +78,35 @@ const textures={
  diffuseColor.rgb*=mix(vec3(.74,1.,.89),vec3(1.23,1.01,.71),soil);
  diffuseColor.rgb*=.51+.48*n.x+.28*detail.y+.23*big.r;
  if(changsha>.5){
-   float face=1.-clamp(vFace.y,0.,1.);
+   float face=1.-clamp(normalize(vFace).y,0.,1.);
    float stone=smoothstep(.32,.68,face+.45*(n.r-.51)+.38*(detail.b-.48))*smoothstep(.75,2.,vSite.y);
    vec3 slab=texture2D(grain,vec2(vSite.x+vSite.z*.32,vSite.y*.43)*.67).rgb;
    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.34,.365,.32)*(.23+.91*slab.g+.25*detail.g+.23*texture2D(grain,vec2(vSite.x+vSite.z*.85,vSite.y*.4)*2.1).b),stone*.81);
+   // Use oblique jointing and warm planes on the cliffs. Grass follows
+   // the slope and collects on ledges rather than coating vertical rock.
+   vec3 surf=cross(dFdx(vSite),dFdy(vSite));
+   float incline=1.-abs(normalize(surf).y);
+   float mass=smoothstep(.4,1.03,vSite.y);
+   if(mass>.001){
+    vec2 wall=vec2(vSite.x*.83+vSite.z*.71,vSite.y);
+    vec3 split=texture2D(grain,wall*vec2(.62,.085)+slab.r*.024).rgb;
+    vec3 fleck=texture2D(grain,vSite.xz*1.72+vSite.y*.47).rgb;
+    float f=wall.y*6.4+wall.x*.54+1.6*slab.b+.45*split.b;
+    float seam=abs(fract(f)-.5);
+    float joint=1.-smoothstep(.012,.087,seam);
+    float ledge=smoothstep(.29,.55,face*.42+incline*.58+.34*(split.b-.5)+.22*(fleck.r-.5));
+    float tone=.58*split.r+.27*fleck.g+.15*n.b;
+    vec3 slate=mix(vec3(.105,.142,.163),vec3(.445,.419,.319),smoothstep(.24,.79,tone));
+    slate*=.81+.21*smoothstep(.36,.6,split.g)+.11*fract(f)-.22*joint;
+    float turf=smoothstep(.32,.68,.48*n.g+.25*slab.b+.27*detail.x);
+    vec3 grass=mix(vec3(.047,.178,.065),vec3(.285,.475,.078),turf);
+    grass*=.68+.46*fleck.y+.19*split.g;
+    vec3 lichens=texture2D(grain,wall*vec2(4.5,2.4)).rgb;
+    float moss=smoothstep(.43,.64,lichens.g*.39+split.r*.38+.23*slab.b-.29*incline+.12);
+    slate=mix(slate*(.73+.53*lichens.r),grass*vec3(.75,.74,.91),moss*.87);
+    vec3 rock=mix(grass,slate,ledge);
+    diffuseColor.rgb=mix(diffuseColor.rgb,rock,mass*.94);
+   }
    diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.64,.73,.35),vec3(.26,.46,.25),smoothstep(.0,4.8,vSite.y)),iso*.83);
    if(streets>.5){
      diffuseColor.rgb=mix(diffuseColor.rgb,streetFinish(diffuseColor.rgb,vSite,n),1.-iso*.68);
@@ -328,7 +353,7 @@ export function valleyViewer(el,cam,id){
    light.shadow.camera.updateProjectionMatrix();light.shadow.normalBias=tight?.003:.032
    light.shadow.bias=tight?-.000014:-.00022;renderer.shadowMap.needsUpdate=true
   }
-  const coords=poses[stage]
+  const coords=cs&&stage===3&&cam.period===0?[-7.45,5.75,10.22,-11.72,2.77,6.14]:poses[stage]
   ctl.target.fromArray(coords,3);camera.position.fromArray(coords)
   base=camera.position.distanceTo(ctl.target)
   if(i)camera.position.copy(ctl.target).add(new T.Vector3(...[[0,cs?.53:0,1],[0,.44,1],[1,.64,0],[.01,1,.02],[0,.54,-1]][i]).normalize().multiplyScalar(base))

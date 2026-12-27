@@ -12,7 +12,7 @@ export function checkForest(terrain,canopy,fringe,refs,district){
  const rootAt=i=>[canopy.attributes.position.getX(i)/stepX+576,canopy.attributes.position.getZ(i)/stepZ+540]
  const ids=new Set(Array.from(original.array,i=>Math.floor(i/12)*12))
  let max=0,clear=Infinity,min=Infinity
- for(const focus of [[946.52,674.64],[775.5,405.6],[636.8,580.6],[565.8,581.36],[425,604],[598,337],...district.trees.filter(t=>t.pine).map(t=>[t.x,t.z])]){
+ for(const focus of [[946.52,674.64],[775.5,405.6],[636.8,580.6],[565.8,581.36],[425,604],[435,612],[352,622],[384,736],[732,36],[884,897],[598,337],...district.trees.filter(t=>t.pine).map(t=>[t.x,t.z])]){
   forest.update(focus)
   const root=district.group.getObjectByName('长沙府 · 林下')
   let count=0

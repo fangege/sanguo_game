@@ -79,6 +79,7 @@ function gridIndex(nodes,width,key){
 }
 export function geography(district){
  const {base,group,streets}=district,trip=itinerary(base)
+ const ascent=district.relief.lines[0].map(([x,z])=>[x,z,base(x,z)+.002])
  const hill=staircase(base),paths=new Map(),blocks=new Map(),houses=[]
  const key=(x,z)=>Math.floor(x)*2048+Math.floor(z)
  function add(map,x,z,o){
@@ -200,6 +201,6 @@ export function geography(district){
   return nodes
  }
  const west=legs[2],fork=west.findIndex(p=>p[0]===461)
- return {afloat:(x,z)=>track(x,z)==null&&base(x,z)<=.001,connect(g){courtyards=g},base,trip,hill,route,move,track,floor,houses,blocked,
+ return {afloat:(x,z)=>track(x,z)==null&&base(x,z)<=.001,connect(g){courtyards=g},base,trip,hill,ascent,relief:district.relief,route,move,track,floor,houses,blocked,
   west:west.slice(0,fork+1),clear(){trees.clear();weights.clear()}}
 }

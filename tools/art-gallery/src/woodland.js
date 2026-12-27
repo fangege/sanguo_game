@@ -141,8 +141,8 @@ function understory(district,uniforms){
   mesh.count=0
   for(const tree of trees){
    const {x,z,i}=tree
-   if(i==null||Math.hypot(x-focus[0],z-focus[1])>11)continue
-   const rand=rng(i*8191+353)
+   if(i==null&&!tree.alpine||Math.hypot(x-focus[0],z-focus[1])>11)continue
+   const rand=rng((i??Math.floor(x*273+z*102))*8191+353)
    for(let j=0;j<66&&mesh.count<mesh.instanceMatrix.count;j++){
     const a=rand()*tau,r=.4+Math.sqrt(rand())*3.89
     const u=x+r*cos(a),w=z+r*sin(a),h=.41+.59*rand()
@@ -175,7 +175,41 @@ export function woodland(district,canopy,uniforms,near){
   const size=Math.hypot(p.getX(j+1)-p.getX(j),p.getZ(j+1)-p.getZ(j))/.082
   register({x,z,size,i})
  }
- for(const t of district.trees)register(t)
+ for(const t of district.trees)if(!district.relief.nearest(t.x,t.z)||!onTrail(t.x,t.z))register(t)
+ // Small groups of wind-shaped pines and broadleaf trees along the
+ // ridges. Leave the steeper face and the view from each summit open.
+ const rand=rng(8704)
+ for(const line of district.relief.lines)for(let k=4;k<line.length-6;k+=3){
+  const [a,b]=line[k]
+  for(let j=0;j<4;j++){
+   const x=a+14*rand()-7,z=b+14*rand()-7
+   if(onTrail(x,z)||Math.hypot(x-425,z-605)<4||Math.abs(x-443)<16&&Math.abs(z-624)<7)continue
+   const y=district.base(x,z)
+   if(y<.8||Math.abs(district.base(x+.5,z)-district.base(x-.5,z))>.043||
+      Math.abs(district.base(x,z+.5)-district.base(x,z-.5))>.043)continue
+   register({x,z,y,pine:rand()<.54,size:1.04+rand()*1.47,alpine:true})
+  }
+ }
+ // Intermittent windbreaks at the outer lip of the trail. Keep the
+ // straight stretches over the river open and place trunks off the tread.
+ const seed=rng(297)
+ for(const [id,line] of district.relief.lines.entries()){
+  let next=6
+  for(const [x,z,h,s] of line){
+   if(s<next||s>line.at(-1)[3]-3||h<.53)continue
+   next=s+(id?3.5:2)+seed()*2.9
+   if(id===0&&(s<9||s>40&&s<53))continue
+   for(let j=0;j<9;j++){
+    const a=seed()*tau,r=.86+seed()*.46,u=x+cos(a)*r,v=z+sin(a)*r
+    const t=district.relief.nearest(u,v)
+    if(!t||t.d<.815||Math.abs(t.s-s)>2)continue
+    const y=district.base(u,v)
+    if(y>h+.12||y<h-.21)continue
+    register({x:u,z:v,y,pine:seed()<.69,size:.94+seed()*1.23,alpine:true,verge:true})
+    break
+   }
+  }
+ }
  function update(focus){
   root.visible=!!focus
   if(!focus)return
@@ -186,12 +220,13 @@ export function woodland(district,canopy,uniforms,near){
     const {x,z,size,i,pine}=tree,d=Math.hypot(x-focus[0],z-focus[1])
     if(d>52)continue
     if(i!=null)near[i]=1
+    if(i!=null&&district.relief.nearest(x,z)&&onTrail(x,z))continue
     tree.y??=district.base(x,z)
-    if(i!=null&&d<12)local.push(tree)
+    if((i!=null||tree.alpine)&&d<12)local.push(tree)
     const h=i!=null?T.MathUtils.clamp(.226+size*.062,.34,.56):T.MathUtils.clamp(.157+size*.085,.239,.39)
     const scale=i!=null?h*(.9+.20*cos(x*8)):Math.min(h*.89,.116*size+.031)
     const key=(pine?2:0)+(d<16?1:0)
-    lists[key].push({x,z,y:tree.y,h,scale})
+    lists[key].push({x,z,y:tree.y,h,scale:tree.verge?scale*.76:scale,amber:tree.alpine&&!pine&&sin(x+z*.44)>.54})
    }
   }
   grass.update(local,focus)
@@ -207,10 +242,10 @@ export function woodland(district,canopy,uniforms,near){
    }
    mesh.count=list.length
    const mat=new T.Matrix4(),vec=new T.Vector3(),color=new T.Color()
-   list.forEach(({x,z,y,h,scale},j)=>{
+   list.forEach(({x,z,y,h,scale,amber},j)=>{
     mat.makeRotationY(x*17+z*2).scale(vec.set(scale,h,scale*(.95+.13*sin(z*11)))).setPosition((x-576)*stepX,y,(z-540)*stepZ)
     mesh.setMatrixAt(j,mat)
-    mesh.setColorAt(j,color.setRGB(.91+.15*cos(x*7),.97+.1*sin(z*9),.94+.14*sin(x+z)))
+    mesh.setColorAt(j,amber?color.setRGB(3.35,.61,.31):color.setRGB(.91+.15*cos(x*7),.97+.1*sin(z*9),.94+.14*sin(x+z)))
    })
    mesh.instanceMatrix.needsUpdate=true
    if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true

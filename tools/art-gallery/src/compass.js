@@ -1,3 +1,4 @@
+import {ridgeways} from './ridgeways.js'
 import {banks} from './county.js'
 import {lanes} from './villages.js'
 import {gates,dist} from './walk.js'
@@ -29,7 +30,7 @@ export function compass(ui,geo,district){
    paper.strokeStyle=color;paper.lineWidth=w;paper.stroke()
   }
   for(const [a,b,u,v,r] of district.streets)path([[a,b],[u,v]],'#c5b98d',r*1.6)
-  for(const arr of [geo.hill,...geo.trip.roads,...geo.trip.piers])path(arr,'#ffe0a2',.53)
+  for(const arr of [geo.hill,...ridgeways,...geo.trip.roads,...geo.trip.piers])path(arr,'#ffe0a2',.53)
   for(const ps of lanes)path(ps,'#e6c690',.65)
   const ring=eras[0].ring
   path([...ring,ring[0]],'#262e27',.93)

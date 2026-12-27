@@ -1,3 +1,4 @@
+import {ridgeways} from './ridgeways.js'
 import {links,streets} from './links.js'
 import {roads,banks} from './county.js'
 import {legs} from './ferry.js'
@@ -27,7 +28,7 @@ export function network(geo){
    a=b
   }
  }
- for(const ps of [...links,...streets,...roads,legs[1],legs[2],geo.hill])road(ps)
+ for(const ps of [...links,...streets,...roads,legs[1],legs[2],geo.hill,...ridgeways])road(ps)
  for(const [i,v] of villages.entries())road([[v.x,v.z],sites[25+i][1]])
  road([east,west],true);road(banks,true)
 

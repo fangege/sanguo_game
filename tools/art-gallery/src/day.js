@@ -27,6 +27,7 @@ export function calendar(geo){
    delete s.room
   }
   if(rimDistance(...s.player)<=0&&!s.ride)s.player=start.player.slice()
+  if(!s.ride&&(s.player[2]>.78||geo.relief.nearest(...s.player)))s.player[2]=geo.floor(...s.player)??s.player[2]
   s.player[2]??=geo.floor(...s.player)??geo.base(...s.player)+.0023
   s.moving=false;s.path=null;s.phase=0
   update()
@@ -107,6 +108,7 @@ export function calendar(geo){
   const court=courts.places.find(o=>o.title.site===i)
   if(court)s.bearing=court.angle
   s.yaw=s.bearing+Math.PI;s.pitch=court?(court.plan.tomb?.25:.12):.42;s.zoom=court?.184:.268
+  if(i>=46){s.bearing=i===46?-1.98:-1.3;s.yaw=s.bearing+Math.PI;s.pitch=.27;s.zoom=.56}
   if(i===39){s.pitch=.41;s.zoom=.61;s.bearing=-.41}
   if(i>=41&&i<=43){s.pitch=.19;s.zoom=.216}
   const stop=named.find(v=>v.name===name)
@@ -171,11 +173,13 @@ export function calendar(geo){
   s.moving=len>.0001;s.phase+=len*13
   if(s.paused&&s.moving)update()
  }
- function trail(down){
+ function trail(down,crest=false){
   if(s.ride)return '请先靠岸'
-  const nodes=geo.hill.map(p=>p.slice(0,3))
+  const nodes=(crest?geo.ascent:geo.hill).map(p=>p.slice(0,3))
+  if(down&&dist(s.player,geo.ascent.at(-1))<2)nodes.push(...geo.ascent.slice(1))
   if(down)nodes.reverse()
-  s.path=line(nodes);s.travel=0;s.player=nodes[0];s.follow=-1;s.bearing=down?Math.PI:0;s.zoom=.337;s.pitch=.55
+  s.path=line(nodes);s.travel=0;s.player=nodes[0];s.follow=-1;s.bearing=down?Math.PI:0;s.zoom=crest?.261:.337;s.pitch=crest?.31:.55
+  if(crest)return '麓山寺至岳麓山顶 · 推动方向可接管'
   return down?'下山 · 推动方向可接管':'上山 · 推动方向可接管'
  }
  function save(){const {path,...rest}=s;return JSON.stringify({v:1,state:rest})}

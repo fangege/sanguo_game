@@ -1,3 +1,4 @@
+import {pass} from './pass.js'
 import {wardrobe} from './cast.js'
 import {wildlife} from './harvest.js'
 import {skiff} from './county.js'
@@ -95,7 +96,7 @@ export function hamlet(district,geo,people){
   mesh.count=0;mesh.frustumCulled=false;mesh.receiveShadow=true;root.add(mesh)
   return mesh
  }
- const stones=pool(new T.BoxGeometry(),2800),blocks=pool(new T.BoxGeometry(),2700),lights=pool(new T.SphereGeometry(1,9,6),300,lit)
+ const stones=pool(new T.BoxGeometry(),4200),blocks=pool(new T.BoxGeometry(),2700),lights=pool(new T.SphereGeometry(1,9,6),300,lit)
  const round=pool(new T.SphereGeometry(.5,10,7),people.length*3)
  const beam=(pool,p,w,h,d,c,yaw=0,tilt=0)=>{
   tmp.rotation.set(tilt,yaw,0,'YXZ');tmp.position.copy(p);tmp.scale.set(w,h,d);tmp.updateMatrix()
@@ -116,6 +117,7 @@ export function hamlet(district,geo,people){
    beam(stones,q,.003,.003,.015,0x854d31,angle,-Math.atan2(b[2]-a[2],.013))
   }
  }
+ pass(geo,stones,beam)
  const windows=new Set()
  for(const o of people){
   if(windows.has(o.house))continue

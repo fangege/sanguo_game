@@ -1,3 +1,4 @@
+import {peaks} from './ridgeways.js'
 import {rooms} from './lodgings.js'
 import * as T from 'three'
 import {absolute,named} from './villages.js'
@@ -8,7 +9,8 @@ import {loc} from './walk.js'
 export function waymarks(root,geo){
  const cube=new T.BoxGeometry(),plane=new T.PlaneGeometry(.104,.041)
  const frame=new T.MeshLambertMaterial({color:0x68472c})
- const boards=[...named,...rooms.map(r=>({...r,sign:[0,1.4*r.f]}))].map(v=>{
+ const markers=peaks.map(([name,[x,z]])=>({name,x,z,sign:[0,.89]}))
+ const boards=[...markers,...named,...rooms.map(r=>({...r,sign:[0,1.4*r.f]}))].map(v=>{
   const [x,z]=absolute(v,v.sign)
   const g=new T.Group()
   g.position.copy(loc([x,z,geo.base(x,z)]))

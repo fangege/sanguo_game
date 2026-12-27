@@ -1,3 +1,4 @@
+import {inspectRidges} from './ridge-test.mjs'
 import {inspectRoute} from './route-test.mjs'
 import {readFileSync as read} from 'node:fs'
 import assert from 'node:assert/strict'
@@ -42,6 +43,7 @@ inspectTrade(d,geo)
 inspectRooms(d,geo)
 import {inspectMap} from './atlas-test.mjs'
 inspectMap(d,view.district.land)
+inspectRidges(d,geo)
 import {inspectRoads} from './roads-test.mjs'
 inspectRoads(d,geo)
 d.restore()
