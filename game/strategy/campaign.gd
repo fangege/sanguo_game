@@ -432,6 +432,16 @@ func stop(a):
 	a.retreat=false
 	a.camp=stationed(a)
 	a.mode="驻城" if a.camp else "待命"
+func supply_departure(a):
+	if a.side!=player or a.men<=0 or a.p not in cities or a.pos.distance_to(point(a.p))>=.1:return
+	var c=cities[a.p]
+	if c.side!=a.side or war.current(self,c):return
+	var food=economy.departure_food(c,a.men,a.get("mix",[]),a.grain)
+	if food<=0:return
+	c.grain-=food
+	a.grain+=food
+	revision+=1
+
 func command(a,p,append=false,mode="行军",target=-1,remaining=[]):
 	if p in barriers:
 		msg(barrier_notice(p))
@@ -453,9 +463,11 @@ func command(a,p,append=false,mode="行军",target=-1,remaining=[]):
 	if mode=="入城" and not remaining and p in cities and cities[p].side==a.side and not room_for(cities[p],a):
 		msg(cities[p].title+"驻队已满，可先调出或解散一队")
 		return false
-	if a.port>=0 or (p>=0 and river.water.has_point(p)):return river.launch(self,a,p)
-	if not append and a.p!=p and a.p in river.seaports and p in river.seaports and target<0:
-		return river.launch(self,a,p)
+	if a.port>=0 or (p>=0 and river.water.has_point(p)) or (not append and a.p!=p and a.p in river.seaports and p in river.seaports and target<0):
+		var leaving=a.port<0 and a.p!=p
+		if not river.launch(self,a,p):return false
+		if leaving:supply_departure(a)
+		return true
 	if target==a.id:return false
 	if mode=="合并":
 		msg("互调需要两队同城驻扎，或在相邻陆地停下")
@@ -478,6 +490,7 @@ func command(a,p,append=false,mode="行军",target=-1,remaining=[]):
 	a.erase("station")
 	stop(a)
 	a.path=route
+	if route and a.p!=p:supply_departure(a)
 	a.queue=remaining.duplicate()
 	a.target=target
 	a.mode=mode
@@ -1005,7 +1018,7 @@ func dispatch(c,group,count,kind,chosen=[]):
 		msg("统军能力不足，最多可带 %d 兵"%cap)
 		return -1
 	var mix=chosen if chosen else corps.plan(self,c,null,group,count)
-	var grain=economy.provisions(count,mix)
+	var grain=economy.departure_food(c,count,mix)
 	var shortage=corps.conflict(c,mix)
 	if shortage:
 		msg(shortage)
@@ -1284,6 +1297,7 @@ func port_action(c,key,selection,dest=-1):
 			selection.erase(uid)
 			selection.push_front(uid)
 			c.ships-=1
+			supply_departure(a)
 			msg("启航前往"+cities[route.back()].title)
 			return true
 	msg("先选中港口内已出征的部队")

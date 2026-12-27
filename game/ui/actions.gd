@@ -51,7 +51,6 @@ func action(g, key):
 		g.hud.buttons.clear()
 		g.hud.queue_redraw()
 		return
-	if g.panel=="出城粮草":g.orders.answer(g,key);return
 	if g.sim.event.has("escape"):
 		if key=="取消突围":g.sim.event.erase("escape")
 		elif key=="确认突围":

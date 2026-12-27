@@ -75,6 +75,7 @@ func execute(s,side,r,budget,choices,status,paired=false):
 		if s.corps.total(mix)<500 or s.corps.conflict(c,mix):continue
 		path=s.path(c.p,option.goal,side,mix)
 		if not path:continue
+		var mission_food=0
 		if s.economy.modern:
 			var relief=reinforcing or option.goal!=d.p
 			if not relief and s.muster.strength_at(s,d)>0 and d.wall>0:mix=difficulty.prepare_siege(s,c,group,mix)
@@ -100,8 +101,8 @@ func execute(s,side,r,budget,choices,status,paired=false):
 			if not relief and s.total(side)<=6:
 				reserve+=4*e.wage(need,mix,180)+6*(e.scale.salary*c.pool.size()+e.captive_cost()*c.captives.size())
 			if e.funds[side]<reserve+cost+rounds*e.wage(need,mix,180)+travel*e.wage(need,mix,120):continue
-			var supply=rounds*e.upkeep(need,mix,e.FOOD,180)+travel*e.upkeep(need,mix,e.FOOD,120)
-			if mini(c.grain,e.provisions(need,mix))<supply:continue
+			mission_food=rounds*e.upkeep(need,mix,e.FOOD,180)+travel*e.upkeep(need,mix,e.FOOD,120)
+			if mini(c.grain,24*e.upkeep(need,mix,e.FOOD))<mission_food:continue
 			s.economy.funds[side]-=cost
 		s.corps.equip(c,mix)
 		for n in group:
@@ -111,7 +112,7 @@ func execute(s,side,r,budget,choices,status,paired=false):
 		var men=s.corps.total(mix)
 		c.guard-=men
 		s.corps.refresh(c)
-		var supplies=mini(c.grain,s.economy.provisions(men,mix))
+		var supplies=mini(c.grain,maxi(mission_food,s.economy.provisions(men,mix)))
 		c.grain-=supplies
 		var uid=s.spawn(c.p,group,men,side,"普通步兵",supplies)
 		var a=s.armies[uid]

@@ -86,7 +86,14 @@ func upkeep(men,mix,prices,location=60):
 		if count==men:base=weighted
 	return int((base*location+59999)/60000)
 func ration(a,s=null):return upkeep(a.men,a.get("mix",[]),FOOD,rate(s,a) if s else 60)
-func provisions(men,mix=[]):return upkeep(men,mix,FOOD)*(24 if modern else 8)
+const MARCH_TURNS=10
+func provisions(men,mix=[]):
+	# Round once per day before multiplying, just as feed_armies does.
+	if modern:return upkeep(men,mix,FOOD,90)*MARCH_TURNS
+	return upkeep(men,mix,FOOD)*8
+
+func departure_food(c,men,mix,carried=0):
+	return mini(maxi(0,c.grain),maxi(0,provisions(men,mix)-carried))
 func wage(men,mix=[],location=60):return upkeep(men,mix,PAY,location)
 func home_for(s,a):
 	var best=null

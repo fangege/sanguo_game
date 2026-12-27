@@ -197,14 +197,15 @@ func roster(h):
 	else:
 		var limit=mini(c.guard,g.draft_limit())
 		var mix=g.layout.saved if g.layout.saved and s.corps.total(g.layout.saved)==g.troops else s.corps.plan(s,c,null,g.draft,g.troops) if g.draft else []
-		var food=s.economy.provisions(g.troops,mix)
+		var food=s.economy.departure_food(c,g.troops,mix)
 		var fee=s.war.equipment(mix) if g.draft and s.economy.modern else 0
-		var ok=g.draft and g.troops>=0 and g.troops<=limit and s.economy.funds[c.side]>=fee and c.grain>=food
+		var ok=g.draft and g.troops>=0 and g.troops<=limit and s.economy.funds[c.side]>=fee
 		var msg="请点选最多三名健康武将，第一位为主将"
 		if g.draft:
 			msg="兵力 %d / %d    %d 金  %d 粮   "%[g.troops,limit,fee,food]+"、".join(g.draft)
+			if food<s.economy.provisions(g.troops,mix):msg+="  余粮全带"
 			if not g.troops:msg="仅调将 · 不可进攻    "+"、".join(g.draft)
-			if not ok:msg+="    兵力或钱粮不足"
+			if not ok:msg+="    兵力或金钱不足"
 		h.text(80,602,msg,27,h.gold,1250)
 		var keys=["@上","@下","减兵","加兵","全军","分兵","确认出征"]
 		var valid=[page>0,(page+1)*5<names.size(),g.troops>0,g.troops<limit,limit>0,not g.draft.is_empty(),ok]

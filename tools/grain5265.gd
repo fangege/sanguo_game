@@ -25,7 +25,7 @@ func run():
 		var price=[100,120,120,120,180,240,150][i]
 		for rate in [60,90,120,180]:
 			check(e.upkeep(1000,v,e.FOOD,rate)==int(price*rate/60),"army "+str(i)+" @"+str(rate))
-		check(e.provisions(1000,v)==24*price,"initial provisions")
+		check(e.provisions(1000,v)==15*price,"initial provisions")
 	check(e.upkeep(7,[1,1,1,1,1,1,1],e.FOOD)==2,"round after summing")
 	var gate
 	var ports=0

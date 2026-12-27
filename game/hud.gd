@@ -860,7 +860,8 @@ func dispatch():
 	var limit=mini(cap,c.guard)
 	var manual=g.layout.saved and s.corps.total(g.layout.saved)==g.troops
 	var mix=g.layout.saved if manual else (s.corps.plan(s,c,null,g.draft,g.troops) if g.draft else [])
-	var food=s.economy.provisions(g.troops,mix)
+	var goal=s.economy.provisions(g.troops,mix)
+	var food=s.economy.departure_food(c,g.troops,mix)
 	var fee=s.war.equipment(mix) if g.draft and s.economy.modern else 0
 	var issue=""
 	if not g.draft:issue="请先选择武将"
@@ -868,7 +869,6 @@ func dispatch():
 	elif s.corps.total(mix)!=g.troops:issue="可带兵力不足，请调整"
 	elif s.corps.conflict(c,mix):issue=s.corps.conflict(c,mix)
 	elif s.economy.funds[c.side]<fee:issue="国库金钱不足"
-	elif c.grain<food:issue="出征还缺 %d 粮，请减兵"%(food-c.grain)
 	button(178,403,202,"分兵调配","分兵",jade,not g.draft.is_empty())
 	text(180,442,"统军合计   %d"%cap,16,muted)
 	troop_bar(189,476,180,g.troops,cap,0,limit)
@@ -878,9 +878,11 @@ func dispatch():
 	button(178,535,97,"仅武将","仅武将",jade,g.troops>0)
 	button(282,535,98,"全军","全军",pale,limit>0)
 	var projected=s.recruits.preview(s,c,g.draft,[],g.troops,null,mix)
-	text(180,580,"粮 %d   净金 %+d"%[food,projected],15,coral if projected<0 else muted)
+	text(180,580,"携粮 %d   净金 %+d"%[food,projected],15,coral if projected<0 or food<goal else muted)
+	if food<goal:center(745,648,"本城余粮全带 · 缺 %d 粮"%(goal-food),15,coral)
+	explain(Rect2(178,575,205,24),"自动备足 10 回合普通行军粮。粮少时带走余粮，敌境和围城耗粮更快。")
 	text(180,603,"仅武将 · 速度 %d · 不可进攻"%s.Terrain.OFFICER_PACE if not g.troops else "装备 %d 金 · "%fee+("自选配兵" if manual else "自动配兵"),14,amber)
-	explain(Rect2(178,575,205,54),"每千人装备费 · 民兵100 盾250 枪200 弓300 轻骑400 重骑600 投石800。投石占5%、10%、20%分别少等1、2、3轮")
+	explain(Rect2(178,600,205,29),"每千人装备费 · 民兵100 盾250 枪200 弓300 轻骑400 重骑600 投石800。投石占5%、10%、20%分别少等1、2、3轮")
 	if mix:
 		var cost_=s.corps.cost(mix)
 		text(338,648,"耗马 %d  铁 %d  木 %d"%cost_,15,amber)
@@ -1062,9 +1064,6 @@ func draw_game():
 	if g.panel=="城市建设":
 		g.builder.draw(self)
 		paint_hint()
-		return
-	if g.panel=="出城粮草":
-		g.orders.warning_panel(self)
 		return
 	if g.panel=="外交":
 		g.diplomacy.draw(self)
