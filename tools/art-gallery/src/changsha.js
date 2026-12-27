@@ -167,7 +167,6 @@ export function city(model,parts,height,ring,gates){
   [[579,613],[594,614]],[[562,616],[573,616]],[[581,594],[580,617]]
  ])road(ps,.62)
  road([g[0],[576,500],[581,482],[583,464],[586,455]],1.02,'path')
- road([[484,628],[467,626],[461,625.31],[459.93,625]],.88,'path')
  // Districts, courtyards, masonry and timber facades. Measurements below are in grid cells.
  function shade(x,z,w,d,r=0){
   // Soft contact darkening anchors each foundation without a hard decal.

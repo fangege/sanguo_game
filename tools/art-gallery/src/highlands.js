@@ -1,3 +1,4 @@
+import {bankBed} from './bankways.js'
 import {byways,forks} from './byways.js'
 import {approach,inGorge} from './gorge.js'
 import * as T from 'three'
@@ -113,8 +114,8 @@ export function highlands(g,base){
   const l=(xs[a]-xs[b])**2+(zs[a]-zs[b])**2
   if(l<.024)return -1
   const x=(xs[a]+xs[b])/2,z=(zs[a]+zs[b])/2,h=(ys[a]+ys[b])/2
-  const pad=landing(x,z)
-  if(!pad&&h<1.28&&!binsNear(x,z)&&!inGorge(x,z))return -1
+  const pad=landing(x,z),bed=bankBed(x,z)
+  if(!bed&&!pad&&h<1.28&&!binsNear(x,z)&&!inGorge(x,z))return -1
   const k=min(a,b)*2097152+max(a,b)
   if(mid.has(k))return mid.get(k)
   const trail=nearest(x,z)
@@ -123,7 +124,8 @@ export function highlands(g,base){
    const fine=trail.id===0
    width=min(width,(fine?.27:.43)+max(0,trail.d-.71)*.81)
   }
-  width=min(width,lower.width(x,z),pad?.41:Infinity)
+  width=min(width,bed?.width??Infinity,lower.width(x,z),pad?.41:Infinity)
+  if(Math.abs(x-496.56)<2.6&&Math.abs(z-632.67)<2.5)width=min(width,.29)
   if(l<=width*width)return -1
   const v=xs.length
   mid.set(k,v);xs.push(x);zs.push(z);ys.push(h);raw.push((raw[a]+raw[b])/2)
@@ -177,6 +179,15 @@ export function highlands(g,base){
   const pad=landing(x,z)
   if(pad&&h>.015)y=mix(y,pad.y,1-smooth(pad.edge,0,2.1))
   y=lower.shape(x,z,y)
+  const bed=bankBed(x,z)
+  if(bed){
+   // Fade into the original academy forecourt and gorge path at the fork.
+   const join=inGorge(x,z)?max(smooth(x,461,461.9),smooth(z,624.12,624.87)*smooth(x,459.37,459.9)):1
+   y=mix(y,bed.y,bed.weight*join)
+  }
+  // Keep the riverside hut and its front stoop on a single shallow bench.
+  const quay=max(Math.abs(x-496.56)-1.04,Math.abs(z-632.67)-.78)
+  if(quay<.94)y=mix(y,.077,smooth(z,631.72,631.99)*(1-smooth(quay,0,.94)))
   pos[3*i]=(x-576)*.08182;pos[3*i+1]=y;pos[3*i+2]=(z-540)*.08312
  }
  g.setAttribute('position',new T.BufferAttribute(pos,3))

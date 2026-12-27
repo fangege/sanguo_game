@@ -1,3 +1,4 @@
+import {academyRoad,riverWalk,northBank,southBank} from './bankways.js'
 import {byways} from './byways.js'
 import {footway} from './gorge.js'
 import {ridgeways} from './ridgeways.js'
@@ -11,10 +12,12 @@ let cached
 function trails(){
  if(cached)return cached
  const w=3456,h=3240,data=new Uint8Array(w*h)
- for(const [i,ps] of [...lanes,...ridgeways,footway,...byways].entries())for(let j=1;j<ps.length;j++){
+ for(const [i,ps] of [...lanes,...ridgeways,footway,...byways,academyRoad,riverWalk].entries())for(let j=1;j<ps.length;j++){
   const [x,z]=ps[j-1],[u,v]=ps[j],a=x*3,b=z*3,c=(u-x)*3,d=(v-z)*3
   const side=byways.includes(ps),main=ps.length>4&&Math.hypot(u-x,v-z)>4
-  const r=side?.345:i>=lanes.length?.52:main?.69:.49,n=Math.ceil(Math.max(Math.abs(c),Math.abs(d)))||1
+  const r=ps===riverWalk?.41:ps===academyRoad?.49:ps===northBank||ps===southBank?.64:
+   side?.345:i>=lanes.length?.52:main?.69:.49
+  const n=Math.ceil(Math.max(Math.abs(c),Math.abs(d)))||1
   for(let k=0;k<=n;k++){
    const X=Math.floor(a+c*k/n),Y=Math.floor(b+d*k/n)
    for(let m=X-8;m<=X+8;m++)for(let l=Y-8;l<=Y+8;l++){

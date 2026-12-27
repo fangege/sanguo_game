@@ -1,3 +1,4 @@
+import {northBank,southBank,connector} from './bankways.js'
 // Coordinates in survey cells. Paths terminate on the landward side of each dock.
 export const banks=[[819.55,555.12],[833.2,555.12]]
 export const market=[683,572]
@@ -14,9 +15,9 @@ export const roads=[
  [banks[1],[837,550],[843,546],[843,538]],
  [banks[1],[849,556],[850,569],[860,569]],
  [[458,519],[468,519],[482,526],[494,535],[503,537.3]],
- [[503,537.3],[492,546],[477,565],[467,583],[472,604],[479,604]],
- [[484,628],[486,649],[481,664],[481,678],[491,678]],
- [[479,627.05],[484,628]],
+ northBank,
+ southBank,
+ connector,
  [[491,678],[501,678],[503,677]]
 ]
 export const byBank=([x,z])=>banks.findIndex(([u,v])=>Math.hypot(u-x,v-z)<1.56)

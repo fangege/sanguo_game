@@ -1,3 +1,4 @@
+import {academyRoad} from './bankways.js'
 import * as T from 'three'
 import {forks,byways} from './byways.js'
 import {ridgeways} from './ridgeways.js'
@@ -216,7 +217,7 @@ export function roadside(root,geo){
  // Verges are clustered by map tile. Foliage and stones never need one
  // draw call per stalk. Avoid bridge decks, village courtyards and water.
  const bins=new Map()
- for(const path of [...ridgeways.slice(1),...byways,...lanes]){
+ for(const path of [...ridgeways.slice(1),...byways,...lanes,academyRoad]){
   const road=line(path)
   if(road.length<30)continue
   for(let i=1.7;i<road.length-1;i+=.25+random()*.77){

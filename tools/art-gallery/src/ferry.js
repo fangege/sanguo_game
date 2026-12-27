@@ -1,11 +1,11 @@
+import {academyRoad,riverWalk} from './bankways.js'
 // All times are minutes after midnight. Route vertices use the same survey grid
 // as changsha.js. Each landing uses a waterline berth, not a landmark's centre.
 import * as T from 'three'
 import {wardrobe,traveler as scholar} from './cast.js'
 export const legs=[
  [[559.83,591.45],[559.45,591.63],[557.72,591.52]],
- [[557.72,591.52],[555.52,591.38],[554.91,594],[555.11,598.8],[554.85,602.13],[553.38,607.71],[553.73,611.4],[552.72,616],[552.77,621.3],[551.63,625.9],[551.28,629.97],[550.47,631.23]],
- [[498.45,631.23],[496.83,631.28],[495.86,630.37],[493.25,630.59],[491.4,630.12],[487.6,629.26],[484,628],[467,626],[461,625.31],[459.93,625]]
+ riverWalk,academyRoad
 ]
 export const berths=[547.58,528.97,520.26,501.48]
 export const crossings=[[berths[0],berths[1]],[berths[3],berths[2]]]
@@ -99,9 +99,9 @@ export function itinerary(base){
 export {scholar}
 
 export function approach(parts,path,base){
- // Surface ribbons share their centre samples with the walking track.
+ // Only timber sits above the terrain. The dirt paths use its material.
  const xyz=[],rgb=[],idx=[]
- function strip(pts,w,planks){
+ function strip(pts,w){
   const pos=i=>foot(pts[Math.max(0,Math.min(pts.length-1,i))])
   function vertex(p,c){
    xyz.push(...p.toArray());rgb.push(...c.toArray())
@@ -110,9 +110,8 @@ export function approach(parts,path,base){
    const p=pos(i),d=pos(i+1).sub(pos(i-1)),n=new T.Vector3(-d.z,0,d.x).normalize()
    for(const k of [-1,-.77,0,.77,1]){
     const q=p.clone().addScaledVector(n,w*k)
-    if(!planks&&k)q.y=base(q.x/.08182+576,q.z/.08312+540)+.002
-    const c=new T.Color(planks?(Math.abs(k)===1?0x673b25:0xb27844):Math.abs(k)===1?0x898058:0xc2a675)
-    c.multiplyScalar(.94+.092*Math.cos(i*(planks?2.36:.31)+k))
+    const c=new T.Color(Math.abs(k)===1?0x673b25:0xb27844)
+    c.multiplyScalar(.94+.092*Math.cos(i*2.36+k))
     vertex(q,c)
     if(i>0&&k>-1){
      let a=xyz.length/3-1;idx.push(a-6,a-5,a-1,a-1,a-5,a)
@@ -120,8 +119,7 @@ export function approach(parts,path,base){
    }
   }
  }
- for(const r of path.roads)strip(r,.032,false)
- for(const r of path.piers)strip(r,.034,true)
+ for(const r of path.piers)strip(r,.034)
  const geo=new T.BufferGeometry()
  geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
  geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3));geo.setIndex(idx);geo.computeVertexNormals()

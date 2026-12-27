@@ -48,6 +48,8 @@ import {inspectGorge} from './gorge-test.mjs'
 inspectGorge(d,geo)
 import {inspectRoads} from './roads-test.mjs'
 inspectRoads(d,geo)
+import {inspectBanks} from './bankways-test.mjs'
+inspectBanks(geo)
 import {inspectByways} from './byways-test.mjs'
 inspectByways(d,geo,view.district)
 d.restore()

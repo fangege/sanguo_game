@@ -137,6 +137,17 @@ export function hamlet(district,geo,people){
   beam(stones,v.clone().add(new T.Vector3(0,.003,0)),.009,.073,.009,wood)
   if(j<2)for(const y of [.014,.033])beam(stones,v.clone().add(new T.Vector3(0,y,.0166)),.005,.005,.034,wood)
  }
+ // Short runs of worn stones at the quay and academy approach. The
+ // intervening road is bare earth, written directly into the terrain.
+ const approachRoad=geo.trip.roads[2]
+ for(let i=2;i<approachRoad.length;i+=2){
+  const a=approachRoad[i-2],b=approachRoad[i]
+  if(a[0]<495.3&&(a[0]>466.9||a[0]<463.4))continue
+  const p=loc(a).lerp(loc(b),.5),yaw=Math.atan2(b[0]-a[0],b[1]-a[1])
+  p.y-=.005
+  beam(stones,p,.071+.004*Math.cos(i),.015,dist(a,b)*.083+.001,
+   [0x968975,0xb7aa8d,0xa6967f][i%3],yaw+.019*Math.cos(i))
+ }
  pass(geo,stones,beam)
  const windows=new Set()
  for(const o of people){

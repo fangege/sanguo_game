@@ -220,7 +220,7 @@ export function woodland(district,canopy,uniforms,near){
  // Irregular groves on long rural corridors. Leave the opposite bank
  // open and the bridges, cultivated plots and village entrances clear.
  const grove=rng(529)
- for(const road of [roads[2],roads[5],roads[7],roads[11],links[3],...forks.map(f=>f.path)]){
+ for(const road of [roads[2],roads[5],roads[7],roads[11],roads[12],links[3],...forks.map(f=>f.path)]){
   for(let j=1;j<road.length;j++){
    const [x,z]=road[j-1],[u,v]=road[j],l=Math.hypot(u-x,v-z)
    for(let s=2;s<l;s+=6+grove()*10){
@@ -251,6 +251,18 @@ export function woodland(district,canopy,uniforms,near){
   register({x,z,size,y,pine:false,alpine:true,fall})
  }
  for(const [x,z,r] of [[447.96,616.42,3.8],[448.82,615.1,2.35],[452.9,615.64,3.47],[453.54,620,2.32],[458.2,616.64,3.1],[456.84,620.4,2.12],[446.6,616.4,2.7],[451.4,614.56,2.9],[459.62,622.4,2.7]])plant(x,z,r,1+Math.floor(maple()*3))
+ // Break up the exposed spur above the west landing. Leave a view to
+ // the hut from the ferry and a clear corridor along the road.
+ for(const [x,z,r] of [[495,633.9,2.1],[497.7,634.6,2.34],[493.8,633,2.65],
+  [491.1,632.6,1.58],[489,631.7,2.58],[487.6,632.8,2.74],[485.2,631,2.04],
+  [490.4,627.6,2.22],[488.5,625.9,1.68],[486.9,625.6,2.42],[482,625,2.4],
+  [491.4,638,2.35],[487,639,3.8],[484.4,639.6,2.94],[481,643.6,3.22],
+  [481.4,649,2.6],[482,654,3.4],[474.2,647,2.7],[476,644,2.06],
+  [475,651.5,2.25],[473,656,2.1],[466,650,2.8],[466,648,2.12],
+  [478,665,2.82],[481,665,3.14],[484,664,2.53],[487,661,1.91],
+  [489,666,2.22],[483,669,1.7],[476,668,2.82],[472,666,2.14]]){
+  if(!onTrail(x,z)&&district.base(x,z)>.05)plant(x,z,r)
+ }
  const line=district.relief.lower
  for(let i=7;i<line.length-10;i+=9){
   const [x,z,y,s]=line[i]
