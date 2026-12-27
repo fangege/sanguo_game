@@ -135,6 +135,8 @@ func go():
 	if t:print("FRONT ",t.cargo)
 	setup()
 	enemy=s.my_units()[0]
+	enemy.p=s.links[gate.p].filter(func(q):return s.war.land_edge(s,q,gate.p) and q not in s.cities)[0]
+	enemy.pos=s.point(enemy.p)
 	enemy.block=gate.p
 	gate.besieger=enemy.id
 	ai.plan(s)
@@ -150,6 +152,8 @@ func go():
 	t=convoy()
 	f.advance(s)
 	enemy=s.my_units()[0]
+	enemy.p=s.links[gate.p].filter(func(q):return s.war.land_edge(s,q,gate.p) and q not in s.cities)[0]
+	enemy.pos=s.point(enemy.p)
 	enemy.block=gate.p
 	gate.besieger=enemy.id
 	f.advance(s)

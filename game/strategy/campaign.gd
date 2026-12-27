@@ -331,6 +331,19 @@ func path(src,dest,side="",mix=[],full_intel=false):
 	for i in blocked:graph.set_point_disabled(i,true)
 	for t in 4:graph.rates[t]=60./Terrain.score(mix,t)
 	var route=Array(graph.get_id_path(src,dest))
+	# Keep friendly crossings intact. Reroute only when the last ferry
+	# has no usable landing. Restore the shared graph before returning.
+	var removed=[]
+	while route.size()>1 and edge(route[-2],dest) in crossings:
+		if masked and not sight.seen(dest):break
+		if not war.defended_bank(self,side,dest):break
+		var bank=route[-2]
+		var via=passage(bank,dest)
+		if via.size()>1 and war.shore(self,dest,via[-2],masked)>=0:break
+		graph.disconnect_points(bank,dest)
+		removed.append(bank)
+		route=Array(graph.get_id_path(src,dest))
+	for bank in removed:graph.connect_points(bank,dest)
 	for i in blocked:graph.set_point_disabled(i,false)
 	if route:route.pop_front()
 	return route
@@ -661,6 +674,7 @@ func run(dt,phase="all"):
 			if phase=="player":spend(a)
 			var pier=a.voyage.front()
 			if protected_at(a.side,pier) and not borrowed(a.side,pier):peace.cancel(self,a);continue
+			if a.mode!="返航" and war.beach(self,a,pier,dt,state.day!=initial_day):continue
 			var v=point(pier)
 			a.dir=(v-a.pos).normalized()
 			a.pos=a.pos.move_toward(v,dt*sailing(a))
@@ -1558,6 +1572,13 @@ func load_game(path=save_path):
 				a.erase("objective")
 				a.erase("reinforce")
 				a.erase("relief")
+	# M5.27.4 and earlier could save a cross-river blockade, including
+	# ready assaults. Clear before settlement or any pending combat prompt.
+	for a in armies.values():
+		if a.has("block") and not war.positioned(self,a,a.block):
+			var c=cities[a.block]
+			war.cancel(self,a)
+			if player in [a.side,c.side]:bulletin(c.p,"围城",c.title+"围军未在相邻陆地，已解除围城")
 	# Earlier versions could leave friendly prisoners behind after recapture.
 	for town in cities.values():free_compatriots(town)
 	economy.restore(self)

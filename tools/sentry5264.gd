@@ -149,6 +149,9 @@ func go():
 	var enemy=s.cities.values().filter(func(c):return c.side!=s.player and c.type=="city").front()
 	unit.men=20000
 	unit.grain=30000
+	# Put the fixture at the destination approach before testing the notice.
+	unit.p=s.links[enemy.p].filter(func(q):return s.war.land_edge(s,q,enemy.p) and q not in s.cities)[0]
+	unit.pos=s.point(unit.p)
 	s.war.start(s,unit,enemy)
 	check(s.arrivals().size()==1 and s.arrivals()[0].p==enemy.p,"siege reached")
 	g.begin("wei","228")

@@ -53,9 +53,71 @@ func wall_damage(s,a):
 	var force=v[0]+v[1]+v[2]+int((v[4]+v[5])*.22)+4*v[6]
 	return clampi(10+int(force/250),10,50)
 
+# Only actual hex neighbours count. A ferry is a route, not a land edge.
+func land_edge(s,q,p):
+	return q in s.links[p] and s.legal(q) and not s.river.water.has_point(q) and s.edge(q,p) not in s.crossings
+
+func positioned(s,a,p):
+	return a.port<0 and not a.voyage and land_edge(s,a.p,p) and s.nearest(a.pos)==a.p
+
+func defended_bank(s,side,p):
+	if not s.economy.modern or p not in s.cities:return false
+	var c=s.cities[p]
+	return c.side!=side and not s.at_peace(side,c.side) and s.muster.strength_at(s,c)>0
+
+# A shore hex must touch both the final water waypoint and the city.
+# Never jump behind the city, onto a garrison or through an occupied hex.
+func shore(s,p,water,masked=false):
+	if not s.river.water.has_point(water):return -1
+	for q in s.links[p]:
+		if q not in s.links[water] or not land_edge(s,q,p):continue
+		if q in s.cities or q in s.state.fords:continue
+		if s.armies.values().any(func(b):return b.port<0 and b.p==q and (not masked or s.sight.army(s,b))):continue
+		return q
+	return -1
+
+func return_course(a):
+	var route=a.get("outbound",[]).duplicate()
+	if route:route.pop_back()
+	route.reverse()
+	route.append(a.port)
+	return route
+
+# Handle the final leg before the normal dock/field-battle code. The boat
+# actually travels to the shore and only then converts to a land unit.
+func beach(s,a,p,dt,after_tick=false):
+	if a.voyage.size()!=1 or a.voyage.front()!=p or not defended_bank(s,a.side,p):return false
+	var player=a.side==s.player
+	var course=a.get("outbound",[]) if player else s.passage(a.port,p)
+	var water=course[-2] if course.size()>1 else a.p
+	var q=shore(s,p,water)
+	if q<0 or a.men<=0:
+		if player:
+			s.stop(a)
+			a.erase("local_ferry")
+			a.voyage=return_course(a)
+			a.mode="返航"
+			s.msg("%s岸边无法登陆围城，已返航，请改走陆路或其他渡口"%s.cities[p].title)
+		else:s.regent.withdraw(s,a)
+		return true
+	var dest=s.point(q)
+	a.dir=(dest-a.pos).normalized()
+	a.pos=a.pos.move_toward(dest,dt*s.sailing(a))
+	if a.pos.distance_to(dest)>.001:return true
+	a.voyage=[]
+	a.p=q
+	a.pos=dest
+	a.erase("bank")
+	s.river.land(s,a)
+	s.stop(a)
+	s.revision+=1
+	if player:s.contact(a,p)
+	else:start(s,a,s.cities[p],false,after_tick)
+	return true
+
 func current(s,c):
 	var a=s.armies.get(c.get("besieger",-1))
-	if not a or a.get("block",-1)!=c.p or a.side==c.side or s.at_peace(a.side,c.side):return null
+	if not a or a.get("block",-1)!=c.p or a.side==c.side or s.at_peace(a.side,c.side) or not positioned(s,a,c.p):return null
 	return a
 
 func clear(s,a):
@@ -74,20 +136,24 @@ func clear(s,a):
 func cancel(s,a):
 	var landing=a.get("landing_siege",false)
 	clear(s,a)
-	if (landing or a.voyage) and a.side==s.player:
-		a.voyage=[a.port]
+	if a.port>=0 and a.side==s.player and (landing or a.voyage):
+		a.voyage=return_course(a)
 		a.erase("local_ferry")
 		a.mode="返航"
 	elif a.side!=s.player:s.regent.withdraw(s,a)
 	else:s.stop(a)
 
 func start(s,a,c,landing=false,after_tick=false):
+	if not positioned(s,a,c.p):
+		if a.side==s.player:s.msg("围城须先在目标相邻的陆地上站稳")
+		if a.has("block"):cancel(s,a)
+		elif a.port<0 and not a.voyage:
+			if a.side==s.player:s.stop(a)
+			else:s.regent.withdraw(s,a)
+		return
 	if is_same(current(s,c),a):return
 	if current(s,c) or a.men<minimum(c) or a.grain<=0:
 		if a.side==s.player:s.msg("已有围城部队，请先撤围再派新军" if current(s,c) else "围城至少需 %d 兵并携带军粮"%minimum(c))
-		if landing:
-			a.voyage=[a.port]
-			a.erase("local_ferry")
 		cancel(s,a)
 		return
 	s.stop(a)
@@ -103,7 +169,7 @@ func start(s,a,c,landing=false,after_tick=false):
 	a.need=days(c,s.corps.sync(a),a.men)
 	if a.need<DAYS[tier(c)]:s.state.reduced=s.state.get("reduced",0)+1
 	a.mode="围城"
-	a.landing_siege=landing
+	a.landing_siege=false
 	c.besieger=a.id
 	reserve(s,c)
 	if s.player in [a.side,c.side]:

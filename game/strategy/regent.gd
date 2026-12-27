@@ -339,6 +339,7 @@ func move(s,a,dt,after_tick=false):
 			a.port=a.p
 			a.voyage=s.passage(a.p,p)
 			return
+		if s.war.beach(s,a,p,dt,after_tick):return
 		var waypoint=s.point(a.voyage.front())
 		a.dir=(waypoint-a.pos).normalized()
 		a.pos=a.pos.move_toward(waypoint,dt*s.sailing(a))
@@ -371,9 +372,6 @@ func move(s,a,dt,after_tick=false):
 		return
 	if p in s.cities and s.cities[p].side!=a.side and not s.borrowed(a.side,p):
 		if s.economy.modern and s.muster.strength_at(s,s.cities[p])>0:
-			if landed:
-				a.p=a.get("bank",a.p)
-				a.pos=s.point(a.p)
 			var lead=s.war.current(s,s.cities[p])
 			if lead and lead.side==a.side and s.ai.level(s)>=2 and not landed and a.port<0:
 				# Stay on the approach and join via the usual adjacent reinforcement checks.

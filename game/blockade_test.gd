@@ -83,6 +83,8 @@ func check(g):
 	g.begin("wei","228")
 	a=s.armies[0]
 	c=s.cities[p]
+	a.p=s.links[p].filter(func(q):return w.land_edge(s,q,p) and q not in s.cities)[0]
+	a.pos=s.point(a.p)
 	c.guard=500
 	s.corps.sync(c)
 	a.men=3000
@@ -123,6 +125,8 @@ func check(g):
 	g.begin("wei","228")
 	a=s.armies[0]
 	c=s.cities[p]
+	a.p=s.links[p].filter(func(q):return w.land_edge(s,q,p) and q not in s.cities)[0]
+	a.pos=s.point(a.p)
 	c.guard=500
 	s.contact(a,p)
 	assert(a.need>1)
