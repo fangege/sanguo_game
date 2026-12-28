@@ -34,6 +34,8 @@ import {checkExhibits} from "./exhibits.mjs"
 checkExhibits(all)
 import {inspectDoors} from './threshold-test.mjs'
 inspectDoors(d,geo)
+import {inspectLandmarkGates} from "./landmark-gates-test.mjs"
+inspectLandmarkGates(view.district,d,geo)
 import {inspectSettlements} from './settlements-test.mjs'
 inspectSettlements(d,geo)
 import {inspectCounty,inspectFarm,inspectTrade,inspectRooms} from './county-test.mjs'

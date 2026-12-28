@@ -9,7 +9,7 @@ export function campus(id){
   plan:()=>campusPlan(scholar),build:kit=>buildCampus(kit,scholar)}
 }
 function buildCampus(kit,school){
- const {plan,C,rnd,tint,put,ball,box,post,ring,line,path,face,plaque,roof,lantern,col,figure,lotus}=kit
+ const {gateOnly,plan,C,rnd,tint,put,ball,box,post,ring,line,path,face,plaque,roof,lantern,col,figure,lotus}=kit
  const {ground,half,deck,box:block}=plan,pm=[-1,1],{sin,cos,PI}=Math
  const stone=0x9a998c,basalt=0x616569,brick=0x757a78,wall=school?C.white:0xb24430,ink='#171e24',gold='#f5d99a'
  const sign=(x,y,z,w,h,t,bg=ink,fg=gold)=>plaque(x,y,z,w,h,t,bg,fg,h>w)
@@ -317,10 +317,16 @@ function buildCampus(kit,school){
  function academyGate(z,w,name,verse,h=5.46){
   const f=z+1.3,base=verse?1.26:0
   if(verse){
-   box(0,base/2,z,24.2,base,4.44,brick)
-   deck(0,z,24.2,4.44,base+.03)
-   steps(0,z+2.22,6.1,3.29,base,0,8)
-   for(let j=0;j<8;j++){
+   // The street supplies its own approach steps. Cut back the centre landing.
+   if(gateOnly){
+    box(0,base/2,z-.94,24.2,base,2.56,brick)
+    for(const s of pm)box(s*7.09,base/2,z+1.28,10.02,base,1.88,brick)
+   }else{
+    box(0,base/2,z,24.2,base,4.44,brick)
+    deck(0,z,24.2,4.44,base+.03)
+   }
+   if(!gateOnly)steps(0,z+2.22,6.1,3.29,base,0,8)
+   if(!gateOnly)for(let j=0;j<8;j++){
     const y=base*(1-j/8),b=z-2.22-(j+.5)*.38
     box(0,y/2,b,6.1,y,.39,stone)
     deck(0,b,6.1,.39,y+.03)
@@ -334,7 +340,7 @@ function buildCampus(kit,school){
     slab(s*3.34,z+2.31,.56,.47,base,.59,stone)
     put('post',s*3.34,base+.73,z+2.47,.38,.37,.38,stone,PI/2)
     ring(s*3.34,base+.73,z+2.68,.299,0xc3b899)
-    hedge(7*s,z+3.56,6.31,2.07)
+    if(!gateOnly)hedge(7*s,z+3.56,6.31,2.07)
    }
   }
   for(const s of pm){
@@ -373,6 +379,7 @@ function buildCampus(kit,school){
   roof(0,h+.11,z,w+2.97,5.54,2.36)
   block(0,z,w+2.9,5.55,h+3,h-1.52,false)
  }
+ function mainGate(){academyGate(31,24,'岳麓書院',['惟楚有材','於斯為盛'],6.94)}
  function academyYard(){
   pond(0,-34,21,12);bridge(0,-34,4.71,12)
   pond(-41,-42,26,28);bridge(-41,-32.6,3.37,9.33)
@@ -385,7 +392,7 @@ function buildCampus(kit,school){
   pond(-35,53,20,13)
   paving(-78,83,0)
   academyGate(64,20,'千年學府')
-  academyGate(31,24,'岳麓書院',['惟楚有材','於斯為盛'],6.94)
+  mainGate()
   academyGate(15,20,'名山壇席',null,4.84)
   for(const s of pm)surround(s*(10+half)/2,64,half-10,.5,0,2.87)
   // Open theatre with the stage raised between two narrow staircases.
@@ -483,10 +490,12 @@ function buildCampus(kit,school){
  function monasteryGate(){
   const z=64,blue=0x78838b
   for(const s of pm){
-   surround(s*24.5,z,29,.57,0,3.83)
+   if(!gateOnly){
+    surround(s*24.5,z,29,.57,0,3.83)
+    tree(s*14.22,69,14.8,s===1?'ginkgo':'green')
+    tree(s*16.2,59,14.6)
+   }
    elephant(s*10.52,66.74,s)
-   tree(s*14.22,69,14.8,s===1?'ginkgo':'green')
-   tree(s*16.2,59,14.6)
    for(const k of [3.02,8.7]){
     slab(k*s,z,k>5?2.71:2.05,1.48,0,k>5?7.41:9.28,blue)
     for(const y of [.32,4.94,5.28,7.1])box(k*s,y,z,2.15,.18,1.65,basalt)
@@ -597,6 +606,7 @@ function buildCampus(kit,school){
   for(let k=0;k<43;k++)post(rnd()-.5,a+2.54,1+rnd()-.5,.019,1.06+rnd()*.41,0xb04f2c)
   block(0,1,2.81,2.81,a+3.2,a)
  }
+ if(gateOnly)return school?mainGate():monasteryGate()
  if(school)academyYard();else monasteryYard()
  // Frame the gate with a paved approach, backed by low woodland.
  box(0,-.49,90,half*2,1,14,stone)

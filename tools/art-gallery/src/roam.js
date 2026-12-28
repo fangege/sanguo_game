@@ -155,7 +155,17 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
   const lift=.085*sight*limit(v.z*1.35,0,1)*limit((d-.14)/.21,0,1)
   const gardenView=T.MathUtils.smoothstep(lift,0,.085)
   const normalFov=limit(52/Math.pow(camera.aspect/1.53,.39),47,73)
-  const fov=T.MathUtils.lerp(normalFov,camera.aspect<1?86:79,gardenView)
+  // Ease the aim above the visitor only while facing a landmark from the steps.
+  let fov=T.MathUtils.lerp(normalFov,camera.aspect<1?86:79,gardenView)
+  const gate=precinct(p)
+  if(gate){
+   const site=gate===8?9:gate===9?10:4
+   const facing=limit(((site===4?v.z:v.x)-.55)/.4,0,1)
+   const approach=1-T.MathUtils.smoothstep(dist(p,sites[site][1]),.32,1.68)
+   const framing=approach*facing*T.MathUtils.smoothstep(d,.16,site===9?.337:.46)
+   target.y+=(site===9?.074:.11)*framing
+   if(site===9)fov+=12*framing
+  }
   if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix()}
   target.y+=lift
   const room=underEaves||inRoom(p,.68)
@@ -269,6 +279,7 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
   paint(dt)
  }
  function active(enable){
+  yards.walk(enable)
   show=enable;if(!show&&map.visible)map.close();ui.hidden=!show;model.show(show);ctl.enabled=!show
   keys.clear();stick=[0,0];toggle(-1)
   if(!show){yards.remove();ui.classList.remove('indoors');uniforms.night.value=0;camera.fov=limit(40/Math.pow(camera.aspect/1.53,.59),34,74);camera.near=.033;camera.updateProjectionMatrix();return}

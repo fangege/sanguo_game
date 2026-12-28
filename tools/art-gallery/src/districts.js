@@ -1,10 +1,22 @@
 import * as T from 'three'
 import {precinct} from './precinct.js'
-import {unit} from './grounds.js'
+import {unit,sideDoor} from './grounds.js'
 
 // No second camera, scene render or avatar. Everything lives below city.group.
 export function districts(group,courts,uniforms,renderer){
  let live
+ // Keep the same object in both distance bands. During roaming the walking
+ // datum, rather than the city model's stepped base, defines the threshold.
+ const gates=courts.places.flatMap(spot=>{
+  const gate=group.getObjectByName('门楼 · '+spot.title.name)
+  if(!gate)return []
+  const at=new T.Vector3(0,0,12*unit).applyAxisAngle(new T.Vector3(0,1,0),spot.angle).add(spot.origin)
+  return [{gate,far:gate.position.clone(),at}]
+ })
+ function walk(active){
+  for(const {gate,far,at} of gates)gate.position.copy(active?at:far)
+  renderer.shadowMap.needsUpdate=true
+ }
  function remove(){
   if(!live)return
   live.node.removeFromParent()
@@ -41,10 +53,13 @@ export function districts(group,courts,uniforms,renderer){
    if(b>12.95)return false
    if(b< -7.76||a>(b>4.5?1.67:6)||h>5.95||h<(spot.height(b)-spot.origin.y)/unit+.13)return true
   }else{
-   if(b>11.52&&b<12.62&&(a>1.7||h>3.32))return true
+   const temple=spot.title.id==='temple'
+   if(temple&&b>12.48&&b<14.3&&(Math.abs(a-4.16)<.69||Math.abs(a-7.98)<.69)&&h<2.32)return true
+   if(spot.title.id==='school'&&b>11.61&&b<13.68&&a>1.67&&a<4.05)return true
+   if(b>11.32&&b<12.73&&(a>1.7||h>3.32)&&!(temple&&Math.abs(a-sideDoor)<1&&h<2.11))return true
    if(b< -9.45||a>7.38||b< -1.65&&h>4.82)return true
   }
   return spot.plan.barriers.some(o=>Math.abs(q.x-o.x)<o.w/2+.11&&Math.abs(q.z-o.z)<o.d/2+.11&&h<o.h+.32)
  }
- return {update,remove,obstruct}
+ return {update,remove,obstruct,walk}
 }

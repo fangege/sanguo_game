@@ -4,14 +4,14 @@ import {halls,precinctPlan} from './kaifu-plan.js'
 const baseColors={tile:0xe78732,tip:0x693829,slate:0x475660,red:0xa12c20,scarlet:0xc34022,wood:0x52281e,gold:0xf7bd55,
  teal:0x21605e,blue:0x26485a,cream:0xffe7b5,white:0xefece1,grey:0xb9b4a4,base:0x736d66,black:0x382423}
 const sides=[-1,1],pi=Math.PI,{sin,cos}=Math
-export function kaifu(site){
+export function kaifu(site,gateOnly=false){
  const C=site?{...baseColors,...site.colors}:baseColors
  const plan=site?site.plan():precinctPlan(),root=new T.Group(),batches=new Map(),tmp=new T.Object3D(),white=new T.Color()
  let seed=331
  const rnd=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
  const tint=(c,q)=>new T.Color(c).multiplyScalar(q)
  const mat=new T.MeshStandardMaterial({roughness:.83})
- const shape={box:new T.BoxGeometry(),ball:new T.SphereGeometry(1,8,5),post:new T.CylinderGeometry(1,1,1,12),
+ const shape={box:new T.BoxGeometry(),ball:new T.SphereGeometry(1,gateOnly?6:8,gateOnly?4:5),post:new T.CylinderGeometry(1,1,1,12),
   cup:new T.CylinderGeometry(.68,1,1,12),leaf:new T.IcosahedronGeometry(1,0),ring:new T.TorusGeometry(1,.075,5,28),
   line:new T.CylinderGeometry(1,1,1,5,1,true)}
  shape.leaf.computeVertexNormals()
@@ -56,7 +56,7 @@ export function kaifu(site){
   chars.forEach((s,i)=>g.fillText(s,vertical?W/2:W-27-(i+.5)*pitch,vertical?27+(i+.5)*pitch:H*.515))
   const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
   const panel=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map}))
-  panel.position.set(x,y,z);root.add(panel)
+  panel.name=name;panel.position.set(x,y,z);root.add(panel)
  }
  // Each hip sweeps outwards at the corners. Narrow, raised seams are
  // generated in the roof surface rather than flat strips across the eaves.
@@ -127,7 +127,7 @@ export function kaifu(site){
   }
  }
  function gate(){
-  for(const [x,w] of [[-28,36],[50,80]]){
+  if(!gateOnly)for(const [x,w] of [[-28,36],[50,80]]){
    box(x,1.68,75,w,3.36,.66,0xd76750)
    box(x,.32,75,w,.62,.77,C.base)
    for(let i=0;i<w;i++){
@@ -361,8 +361,10 @@ export function kaifu(site){
   for(const s of sides)ring(s*1.22,2.06,z,.36,0x78623e)
   for(let j=0;j<34;j++)post(rnd()-.5,2.59,z+rnd()-.5,.022,.81+rnd()*.36,0xde6d36)
  }
- if(site){
-  site.build({plan,C,rnd,tint,put,ball,box,post,ring,line,path,face,plaque,roof,lantern,col,figure,lotus})
+ if(gateOnly&&!site){
+  gate()
+ }else if(site){
+  site.build({gateOnly,plan,C,rnd,tint,put,ball,box,post,ring,line,path,face,plaque,roof,lantern,col,figure,lotus})
  }else{
  gate()
  halls.forEach(hall)
@@ -498,7 +500,7 @@ export function kaifu(site){
  }
  }
  // A shallow jade pool, with broken reflections and bands of light.
- const water=new T.ShaderMaterial({uniforms:{time:{value:0}},
+ const water=gateOnly?null:new T.ShaderMaterial({uniforms:{time:{value:0}},
  vertexShader:'varying vec3 world;void main(){world=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);}',
  fragmentShader:`uniform float time;varying vec3 world;
  void main(){
@@ -511,7 +513,7 @@ export function kaifu(site){
   gl_FragColor=vec4(c,1.);
   #include <colorspace_fragment>
  }`})
- for(const [x,y,z,w,d] of site?plan.ponds:[[22,-.48,46,136,50]]){
+ for(const [x,y,z,w,d] of gateOnly?[]:site?plan.ponds:[[22,-.48,46,136,50]]){
   const lake=new T.Mesh(new T.PlaneGeometry(w,d),water)
   lake.rotation.x=-pi/2;lake.position.set(x,y,z);root.add(lake)
  }
@@ -519,10 +521,11 @@ export function kaifu(site){
  g.setAttribute('position',new T.Float32BufferAttribute(surfaces,3));g.setAttribute('color',new T.Float32BufferAttribute(shades,3));g.computeVertexNormals()
  const tiles=new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.64}))
  root.add(tiles)
- const colors=new Float32Array(g.attributes.color.array),meshes=[]
+ const meshes=[]
  // Cull distant courtyards in walking mode without splitting by material.
  function* chunks(){
   for(const [type,items] of batches){
+   if(gateOnly){yield [type,items];continue}
    const cells=new Map()
    for(const item of items){
     const e=item[0].elements,key=Math.floor((e[12]+22)/44)*100+Math.floor((e[14]+8)/44)
@@ -538,6 +541,8 @@ export function kaifu(site){
   mesh.name=type;meshes.push([mesh,list]);root.add(mesh)
  }
  root.traverse(o=>{if(o.isMesh&&o.material!==water&&!o.material.map)o.castShadow=o.receiveShadow=true})
+ if(gateOnly)return root
+ const colors=new Float32Array(g.attributes.color.array)
  function apply(values){
   const changes=new Map(),out={}
   for(const [id,,c] of palettes)if(/^#[\da-f]{6}$/i.test(values[id])){

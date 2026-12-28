@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {sideDoor} from './grounds.js'
 import {scholar} from './ferry.js'
 import {doors,floorPlan} from './thresholds.js'
 
@@ -135,10 +136,11 @@ export function precinct(id,embedded){
   for(const s of sides){
    box(6.76*s,3.03,-6.69,.32,5,6.6,plaster)
    // The side walls overhang the slab at both the flank and the gate.
-   if(embedded)footing(8.7*s,-.01,1.85,1.8,.22,24,0x736e5f)
-   box(8.7*s,1.99,1.85,1.8,4,24,plaster)
-   box(8.64*s,4.06,1.85,2.7,.22,24,tile)
-   for(let i=-2;i<=3;i++){
+   const sharedGate=embedded&&!office,wallZ=sharedGate?.85:1.85,wallD=sharedGate?22:24
+   if(embedded)footing(8.7*s,-.01,wallZ,1.8,.22,wallD,0x736e5f)
+   box(8.7*s,1.99,wallZ,1.8,4,wallD,plaster)
+   box(8.64*s,4.06,wallZ,2.7,.22,wallD,tile)
+   for(let i=-2;i<=(sharedGate?2:3);i++){
     const z=i*3.5
     post(7.84*s,1.9,z,.14,3.8,wood)
     box(7.71*s,2.14,z+1.62,.08,1.95,2.22,oak)
@@ -192,20 +194,26 @@ export function precinct(id,embedded){
   box(0,5.48,-3.1,14.8,.14,1.36,0x244444)
   roof(0,-6.58,5.77,school?13.5:15.2,9.64,temple?2.12:1.55)
   if(temple)roof(0,-6.68,7.31,11.86,6.77,1.84)
-  scroll(0,4.69,-2.66,3.56,.91,temple?'大雄宝殿':school?'岳麓书院':'湖南巡抚署')
-  for(const s of sides){
-   box(s*5.28,1.49,12.05,6.38,3.04,.4,plaster)
-   box(s*5.28,3.03,12.05,6.54,.18,.64,tile)
-   box(s*5.28,.27,12.05,6.44,.55,.49,grey)
-   post(s*2,2.02,12,.2,4.18,wood)
-   post(s*2,.24,12,.35,.47,grey,.8)
-   lantern(s*2.52,3.13,12.73)
+  scroll(0,4.69,-2.66,3.56,.91,temple?'大雄宝殿':school?(embedded?'講堂':'岳麓书院'):'湖南巡抚署')
+  if(!embedded||office){
+   for(const s of sides){
+    box(s*5.28,1.49,12.05,6.38,3.04,.4,plaster)
+    box(s*5.28,3.03,12.05,6.54,.18,.64,tile)
+    box(s*5.28,.27,12.05,6.44,.55,.49,grey)
+    post(s*2,2.02,12,.2,4.18,wood)
+    post(s*2,.24,12,.35,.47,grey,.8)
+    lantern(s*2.52,3.13,12.73)
+   }
+   box(0,3.92,12,5.72,.72,.47,wood)
+   roof(0,12,4.36,6.48,2.42,1.1)
+   scroll(0,3.82,12.36,2.69,.67,school?'岳麓书院':office?'巡抚署':'开福寺')
   }
-  box(0,3.92,12,5.72,.72,.47,wood)
-  roof(0,12,4.36,6.48,2.42,1.1)
-  scroll(0,3.82,12.36,2.69,.67,school?'岳麓书院':office?'巡抚署':'开福寺')
   const lift=(embedded?.lift||0)/.032
-  for(let j=0;j<7;j++)footing(0,-lift*(j+.5)/7,12.01+(j+.5)*3/7,3.93,.74,.44,grey)
+  for(let j=0;j<7;j++){
+   const top=-lift*(j+.5)/7,z=12.01+(j+.5)*3/7
+   footing(0,top,z,3.93,.74,.44,grey)
+   if(embedded&&temple)for(const s of sides)footing(s*sideDoor,top,z,2.32,.74,.44,grey)
+  }
   glow(0,3,-5.7,temple?6:14,8,0xffc276)
  }
  function shrine(){

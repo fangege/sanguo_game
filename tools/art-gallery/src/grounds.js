@@ -4,7 +4,7 @@ import {stepX,stepZ,limit,line} from './walk.js'
 import {world} from './changsha.js'
 // Local metres and survey-grid units meet here. Both collision and rendering
 // use these exact transforms. The player always stays in the survey grid.
-export const unit=.032,front=15
+export const unit=.032,front=15,sideDoor=6.48*.0304/unit
 export function grounds(geo){
  const places=doors.map(title=>{
   const [x0,z0]=sites[title.site][1],plan=floorPlan(title.id)
@@ -29,10 +29,13 @@ export function grounds(geo){
    if(Math.abs(x0-u)>11||Math.abs(z0-v)>11)return
    const {x,z}=local(u,v)
    if(z>front+.00001||z<(plan.tomb?-8.45:-10.21))return
-   if(z>12.54&&Math.abs(x)>1.95)return
+   const a=Math.abs(x),side=title.id==='temple'?Math.abs(a-sideDoor):Infinity
+   if(title.id==='temple'&&z>=12.5&&z<14.32&&(Math.abs(a-4.16)<.71||Math.abs(a-7.98)<.71))return {x,z,clear:false,place}
+   if(east&&z>=12.54&&z<13.69&&a<3.99&&a>1.95)return {x,z,clear:false,place}
+   if(z>12.54&&a>1.95&&side>1.16)return
    if(Math.abs(x)>(plan.tomb?6.62:8.45))return
    let clear
-   if(z>=(plan.tomb?4.4:11.42))clear=Math.abs(x)<(plan.tomb?1.44:1.55)
+   if(z>=(plan.tomb?4.4:11.42))clear=a<(plan.tomb?1.44:1.55)||side<.88
    else clear=plan.clear(x,Math.min(z,9.6))
    return {x,z,clear,place,inside:z<12.54,y:height(z)}
   }

@@ -33,7 +33,8 @@ export function inspectFoundations(place,geo){
    assert.fail('Missing support at '+[x,z,top])
   }
   check(0,.81,16.9,22.72,-.01)
-  for(const s of [-1,1])check(s*8.7,1.85,1.8,24,-.01)
+  const office=place.title.id==='office'
+  for(const s of [-1,1])check(s*8.7,office?1.85:.85,1.8,office?24:22,-.01)
   for(let i=0;i<7;i++)check(0,12.01+(i+.5)*3/7,3.93,.44,-place.lift/unit*(i+.5)/7)
   console.log('PASS',place.title.name,checks,'probes, minimum embed (m)',min.toFixed(3))
  }finally{room.dispose()}

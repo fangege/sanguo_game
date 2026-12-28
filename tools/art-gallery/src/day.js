@@ -126,6 +126,7 @@ export function calendar(geo){
   const court=courts.places.find(o=>o.title.site===i)
   if(court)s.bearing=court.angle
   s.yaw=s.bearing+Math.PI;s.pitch=court?(court.plan.tomb?.25:.12):.42;s.zoom=court?.184:.268
+  if(i===4||i===9||i===10){s.pitch=.13;s.zoom=i===9?.342:.54}
   if(i>=54){
    const {bearing}=forks[i-54]
    Object.assign(s,{bearing,pitch:.27,zoom:.44,yaw:bearing+Math.PI})

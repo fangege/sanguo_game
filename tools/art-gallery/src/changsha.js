@@ -1,3 +1,4 @@
+import {cityGate} from './city-gates.js'
 import {clearWay} from './ferry.js'
 import {lots,reserve,countryside,countryVisits} from './countryside.js'
 import * as T from 'three'
@@ -205,6 +206,7 @@ export function city(model,parts,height,ring,gates){
   draw('Hall',x,z,y+.01,w/8.35,h/5.16,w/8.2,r)
  }
  function court(name,x,z,w,d,angle=0,temple=false){
+  const portal=cityGate(name)
   yard=['巡抚署','开福寺','岳麓书院'].includes(name)
   const cos=Math.cos(angle),sin=Math.sin(angle)
   const at=(u,v)=>[x+cos*u+sin*v,z-sin*u+cos*v]
@@ -229,21 +231,27 @@ export function city(model,parts,height,ring,gates){
    const [hx,hz]=at(0,v-d*.068)
    if(i===0&&name.endsWith('署'))draw(cs(12),hx,hz,y+.004,w*.65,w*.335,Math.min(w*.49,d*.34),angle)
    else if(i<2)hall(hx,hz,w*(i===0?.61:.52),y,angle,w*(temple?.34:.27))
-   else home(hx,hz,w*.50,w*.24,w*.225,angle,y+.018,true)
+   else if(!portal)home(hx,hz,w*.50,w*.24,w*.225,angle,y+.018,true)
    for(const side of [-1,1]){
     const [sx,sz]=at(side*w*.477,v)
     box(sx,sz,y+.027,.14,.67,d/3,temple?0xca843d:0xe3d5b9,angle)
     box(sx,sz,y+.056,.21,.105,d/3,0x42464a,angle)
     const [u,t]=at(side*w*.362,v+d*.03)
     if(i===1||i===0)home(u,t,d*.29,w*.18,w*.17,angle+PI/2,y+.012,true)
-    else tree(u,t,w*.18,y)
+    else if(!portal)tree(u,t,w*.18,y)
+    else tree(...at(side*w*.38,d*.213),w*.125,y)
    }
-   for(let j=0;j<4;j++){
+   if(!portal||i<2)for(let j=0;j<4;j++){
     const [a,b]=at(0,v+d*(.029+.014*j))
     box(a,b,y+.008-j*.002,w*.19,.22,.21,0xd7cdc1,angle)
    }
   }
-  for(const side of [-1,1]){
+  if(portal){
+   const atGate=world(at(0,d/2-.15))
+   atGate.y=entry
+   portal.position.copy(atGate);portal.rotation.y=angle
+   group.add(portal)
+  }else for(const side of [-1,1]){
    const [a,b]=at(side*w*.31,d*.45)
    box(a,b,entry+.04,w*.34,.97,.16,temple?0xc3863d:0xf1dfc9,angle)
    box(a,b,entry+.082,w*.35,.14,.28,0x4c4947,angle)
@@ -251,7 +259,11 @@ export function city(model,parts,height,ring,gates){
   for(let j=0;j<7;j++){
    const [a,b]=at(0,d/2+.065+j*.13)
    const top=T.MathUtils.lerp(entry,base(a,b),j/7)+.002
-   box(a,b,top-.049,w*.24,1.2,.145,0xb7aa94,angle)
+   if(name==='麓山寺'){
+    // Broad treads below all three arches, clear of the summit trail.
+    box(a,b,top-.049,w*.82,1.2,.145,0x988f80,angle)
+    for(const s of [-1,1])box(a,b+s*w*.414,top-.039,.095,1.24,.145,0xb3ad9d,angle)
+   }else box(a,b,top-.049,w*.24,1.2,.145,0xb7aa94,angle)
   }
   if(hill||name==='开福寺'){
    const old=seed
