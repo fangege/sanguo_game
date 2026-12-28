@@ -70,7 +70,7 @@ export function Winter(){
   if(['meet','chest','porcelain','ink','talk','take','put','unload','cook','recipe','rescue','debt','repair','extend','jar','help','box'].includes(op))here('home')
   if(['buy','sell','basket','gear','bulk'].includes(op)){check(shop,'请先到东屯渡集或太平街');check(s.t>=480&&s.t<1080,'铺子每日 08:00 至 18:00 营业')}
   switch(op){
-  case 'meet':s.met=true;cook(s);msg='娘把米淘好了。饭熟后，一起坐下吧。';break
+  case 'meet':if(k==='veg')s.recipe='veg';s.met=true;cook(s);msg='娘把米淘好了。饭熟后，一起坐下吧。';break
   case 'jar':s.looked=!!s.rested;msg='家有米 '+rice(s)+' 份，柴 '+wood(s)+' 捆';break
   case 'ink':s.ink=true;msg='父亲留下的砚台，收在书箱里了。';break
   case 'chest':s.read=true;msg='旧账里夹着半页田契。落款是东屯渡沈家。';break
