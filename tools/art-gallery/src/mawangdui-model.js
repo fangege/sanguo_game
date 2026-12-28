@@ -1,3 +1,4 @@
+import {deck,landing,run,top,level,rings as ledges} from './mawangdui-path.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -114,7 +115,7 @@ export function excavation(){
  box(0,-.58,-6,23,1.16,12,0x81563d,soil)
  box(0,-1.18,-6,23.1,.075,12.1,0x9b734a)
  box(0,-1.39,-6,23.3,.35,12.3,0x423328,wood)
- const rings=[[4.12,5.02,0],[4.46,5.48,4.96],[5.21,6.27,4.96],[5.46,6.54,7.85],[6.2,7.22,7.85],[6.47,7.47,10.7],[7.24,8.15,10.7],[7.49,8.43,13.38],[8.26,9.05,13.38],[8.9,9.75,16],[11.5,12,16]]
+ const rings=[...ledges,[11.5,12,16]]
  for(let i=1;i<rings.length;i++){
   const [u,v,h]=rings[i-1],[x,z,y]=rings[i],level=h===y,top=i===rings.length-1
   const c=top?0x809052:level?0xcd9964:0xb68054
@@ -328,6 +329,96 @@ export function excavation(){
  g.translate(-.5,-.5,0).rotateX(pi/2)
  mesh(g,0xffffff,0,1.764,0,.93,1,2.1,silk)
  finish()
- return {groups,pit,cut,lime,carbon,sealed,base,lid,goods,trays,coffins,banner,
+ // Reuse the four ledges on all sides. The north notch opens onto a longer
+ // slope. The timber stairs, rails and viewing floor are museum additions.
+ const walk=begin('考古漫游 · 参观栈道')
+ const rail=0x70412a
+ for(const s of pm){
+  for(let j=1;j<rings.length-1;j++){
+   const [a,b,h]=rings[j-1],[x,z,y]=rings[j],flat=y===h
+   const p=(u,v,k)=>[u*s,k,v]
+   const col=flat?0xcf965c:0xc18a58
+   quad(p(a,-b,h),p(x,-z,y),p(x,z,y),p(a,b,h),col)
+   quad(p(a,b,h),p(x,z,y),[0,y,z],[0,h,b],col)
+   quad(p(a,-b,h),p(x,-z,y),p(1.55,-z,y),p(1.55,-b,h),col)
+   const low=q=>level(-q)-.35
+   const edge=j===1?low(b):h
+   quad(p(1.55,-b,edge),p(1.55,-z,y),p(1.55,-z,low(z)),p(1.55,-b,low(b)),0x9d6542)
+   if(flat){
+    for(let k=0;k<30;k++){
+     const r=.045+random()*.084
+     mesh(new T.DodecahedronGeometry(1),[0xa2704a,0xcb9459,0xa9774f][k%3],s*(a+.12+.43*random()),h,(random()-.5)*b*1.95,r,r*.64,r*.85,null,k)
+    }
+   }
+  }
+  quad([s*1.55,16,-9.75],[s*1.55,16,top],[s*1.55,15.65,top],[s*1.55,level(-9.75)-.35,-9.75],0xb68054)
+  // The longer sides of the ramp are exposed sediment, broken by horizontal strata.
+  for(let j=0;j<12;j++){
+   const y=5.23+j*.89
+   const z=landing-run*(y-deck)/ (16-deck)
+   if(z>=-9.75)continue
+   const x=s*1.545
+   quad([x,y,z],[x,y,-9.75],[x,y+.075,-9.75],[x,y+.075,z-.14],j%2?0x976540:0xcf9567)
+  }
+  box(s*24.45,15.87,0,31.1,.26,19.5,0x8b995a,stone)
+  box(s*20.775,15.87,(top-9.75)/2,38.45,.26,-top-9.75,0x90995b,stone)
+ }
+ box(0,15.87,24.75,80,.26,30,0x87934c,stone)
+ box(0,15.87,top-12,80,.26,24,0x87934c,stone)
+ // Planks on a ring leave the entire well exposed.
+ for(let i=0;i<36;i++){
+  const z=-5.04+(i+.5)*.28
+  if(Math.abs(z)>3.36)timber(0,deck-.085,z,8.41,.17,.274,0xb07a48)
+  else for(const s of pm)timber(s*3.33,deck-.085,z,1.69,.17,.274,0xb07a48)
+ }
+ for(let i=0;i<81;i++){
+  const z=landing-(i+.5)*run/81
+  timber(0,level(z)-.19,z,3.1,.38,run/81-.004,i%2?0xba8350:0xb78050)
+  timber(0,level(z)-.013,z+.133,3,.026,.043,0xe5b372)
+ }
+ function post(x,z,y){
+  timber(x,y+.48,z,.114,1.05,.114,rail)
+  box(x,y+.91,z,.128,.052,.128,amber)
+  box(x,y+1.04,z,.14,.076,.14,0x452e21)
+ }
+ for(const s of pm){
+  for(let j=0;j<=22;j++){
+   const z=landing-j*1.5
+   post(s*1.27,z,level(z))
+   if(j>0)for(const h of [.45,.91]){
+    const y=level(z),l=level(z+1.5),a=Math.atan2(l-y,1.5)
+    mesh(new T.BoxGeometry(.079,.081,Math.hypot(1.5,l-y)).rotateX(-a),rail,s*1.27,h+(y+l)/2,z+.75,1,1,1,wood)
+   }
+  }
+  for(let j=0;j<=12;j++){
+   post(9.25*s,-10+j*1.67,16)
+   post(s*(1.71+j*.63),-10,16)
+  }
+  for(const h of [.45,.91]){
+   timber(9.25*s,16+h,0,.08,.078,20,rail)
+   timber(5.48*s,16+h,-10,7.57,.078,.08,rail)
+  }
+  for(let j=0;j<23;j++){
+   const x=s*(5+random()*18),z=-12-random()*28,h=2.3+random()*3
+   pot(x,16+h/2,z,.1,.26,h,rail,8)
+   for(let k=0;k<4;k++){
+    const r=1.3+random()
+    mesh(new T.IcosahedronGeometry(1,1),[0x546d3c,0x82964b,0x718736,0x96a552][k],x+Math.sin(k*2)*1.3,16+h+k*.54,z+Math.cos(k*2)*1.3,r,r*.79,r,null,j)
+   }
+  }
+ }
+ for(let i=0;i<40;i++){
+  const a=i*pi/20,r=4+random()*7
+  mesh(new T.IcosahedronGeometry(1,1),[0x7d9d82,0x668a74,0x98ab83][i%3],52*Math.sin(a),15,57*Math.cos(a)-10,14,r,14,null,a)
+ }
+ for(const x of [-3.73,3.73])for(const z of [-4.54,4.54]){
+  timber(x,deck+.44,z,.149,.88,.149,rail)
+  box(x,deck+.92,z,.37,.10,.37,0x482e23)
+  box(x,deck+1.155,z,.283,.38,.283,0xffcf80)
+  box(x,deck+1.38,z,.42,.07,.42,rail)
+  for(const i of pm)for(const j of pm)timber(x+i*.14,deck+1.152,z+j*.14,.027,.4,.027,rail)
+ }
+ finish()
+ return {groups,walk,pit,cut,lime,carbon,sealed,base,lid,goods,trays,coffins,banner,
   dispose(){for(const g of groups)g.traverse(o=>o.geometry?.dispose());for(const m of materials.values())m.dispose();textures.forEach(t=>t.dispose())}}
 }

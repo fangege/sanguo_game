@@ -1,3 +1,4 @@
+import {pitWalk} from './mawangdui-walk.js'
 import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {excavation} from './mawangdui-model.js'
@@ -62,12 +63,27 @@ const css=`
 @container(max-width:850px){.mwd .md-head{padding:8px 12px;gap:6px}.mwd .md-head b{font-size:17px}.mwd button{padding:5px 7px;font-size:12px}.mwd .md-nav,.mwd .md-pages{gap:1px}.mwd .md-help,.mwd .md-meta{display:none}.mwd .md-foot{padding:8px 12px;font-size:12px}.mwd .md-pages{padding:4px}.mwd .md-tools{right:5px;bottom:4px}}
 @container(max-width:620px){.mwd .md-nav{order:3;width:100%;justify-content:center}.mwd .md-foot{gap:5px}.mwd .md-pages button{min-height:27px}.mwd .md-foot strong{font-size:15px}.mwd .md-tag{font-size:11px;padding:3px 5px}}
 @container(max-height:490px){.mwd .md-head b,.mwd .md-meta,.mwd .md-help,.mwd .md-foot small{display:none}.mwd .md-head,.mwd .md-pages{padding:2px 6px}.mwd .md-nav{order:0;width:auto}.mwd button{padding:4px 6px;font-size:12px;min-height:26px}.mwd .md-foot{padding:5px 9px;font-size:12px}.mwd .md-foot strong,.mwd .md-foot p{display:inline;font-size:12px;line-height:1.4;margin-right:6px}}
+.mwd .md-head .md-switch{background:#eed69e;color:#27382b;border:1px solid #b99a5b;font-weight:bold}
+.mwd .md-walk,.mwd .md-pad{display:none}
+.mwd.walking .md-pages,.mwd.walking .md-tools,.mwd.walking .md-foot,.mwd.walking .md-help,.mwd.walking .md-meta,.mwd.walking .md-nav{display:none}
+.mwd.walking .md-walk{display:flex;align-items:center;gap:6px}
+.mwd .md-head .md-walk{margin-left:auto}
+.mwd .md-walk button{background:#274942;border-color:#e4c9944d;color:#fff7dc}
+.mwd .md-walk button:hover{background:#42675b}
+.mwd .md-walk.md-tip{position:absolute;bottom:15px;left:15px;padding:9px 12px;background:#142f2df0;border-left:3px solid #debc73;border-radius:4px;color:#f9edcc;font-size:13px;pointer-events:none;flex-wrap:wrap;max-width:62%}
+.mwd .md-point{font:600 17px serif;color:#fcd797}
+.mwd .md-keys{display:block;font-size:12px;width:100%;color:#e7e9d9}
+.mwd .md-walk.md-inspect{position:absolute;right:14px;bottom:16px;color:#292f20;background:#f7dd9e;box-shadow:0 2px 10px #301e0b55;border-color:#fff7e4}
+.mwd .md-pad{position:absolute;left:16px;bottom:16px;width:92px;height:92px;border:2px solid #fff8;border-radius:50%;background:#14372c88;touch-action:none}
+.mwd .md-pad i{position:absolute;left:28px;top:28px;width:32px;height:32px;background:#fff0cc;border-radius:50%}
+@media(pointer:coarse){.mwd.walking .md-pad{display:block}.mwd .md-walk.md-tip{bottom:auto;top:9px;left:9px}.mwd .md-keys{display:none}}
+@container(max-width:720px){.mwd.walking .md-head b,.mwd .md-keys{display:none}.mwd .md-head .md-walk{margin-left:0;gap:3px}.mwd .md-head{padding:6px;gap:4px}.mwd .md-head button{padding:4px 5px}.mwd .md-walk.md-tip{font-size:11px;padding:6px;left:6px;bottom:8px}.mwd .md-point{font-size:13px}.mwd .md-walk.md-inspect{right:6px;bottom:8px}}
 `
 export function mawangdui(el,cam,exit){
  const root=document.createElement('div'),abort=new AbortController()
  const buttons=(a,k)=>a.map((s,i)=>'<button data-'+k+'="'+i+'">'+s+'</button>').join('')
  root.className='mwd'
- root.innerHTML='<style>'+css+'</style><div class="md-head"><b><i>西汉</i>马王堆一号汉墓</b><div class="md-nav">'+buttons(pages.map(a=>a[0]),'chapter')+'</div>'+(exit?'<button class="md-exit">返回长沙府</button>':'')+'</div><div class="md-pages"></div><div class="md-stage"><div class="md-meta"><strong>长沙 · 辛追墓</strong>三维考古示意</div><span class="md-help">拖动旋转　滚轮缩放　右键平移</span><div class="md-tools"><button title="缩小">−</button><button title="放大">＋</button><button title="回到初始视角">复位</button><button title="显示或隐藏标注">标注</button></div></div><div class="md-foot"><div class="md-info"><strong></strong><p></p><small>结构按资料复原，器物、纹样与陈列位置为示意</small></div><button></button></div>'
+ root.innerHTML='<style>'+css+'</style><div class="md-head"><b><i>西汉</i>马王堆一号汉墓</b><div class="md-walk"><button class="md-top">坑口</button><button class="md-bottom">直达井椁</button><button class="md-center">回正</button></div><button class="md-switch">进入漫游</button><div class="md-nav">'+buttons(pages.map(a=>a[0]),'chapter')+'</div>'+(exit?'<button class="md-exit">返回长沙府</button>':'')+'</div><div class="md-pages"></div><div class="md-stage"><div class="md-walk md-tip"><b class="md-point"></b><span class="md-route"></span><span class="md-keys">WASD / 方向键行走　Shift 快走　拖动转向　滚轮缩放</span></div><div class="md-pad"><i></i></div><button class="md-walk md-inspect"></button><div class="md-meta"><strong>长沙 · 辛追墓</strong>三维考古示意</div><span class="md-help">拖动旋转　滚轮缩放　右键平移</span><div class="md-tools"><button title="缩小">−</button><button title="放大">＋</button><button title="回到初始视角">复位</button><button title="显示或隐藏标注">标注</button></div></div><div class="md-foot"><div class="md-info"><strong></strong><p></p><small>结构按资料复原，器物、纹样与陈列位置为示意</small></div><button></button></div>'
  el.append(root)
  const $=q=>root.querySelector(q),area=$('.md-stage'),scene=new T.Scene(),eye=new T.OrthographicCamera(-1,1,1,-1,.02,220)
  const renderer=new T.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true})
@@ -88,6 +104,23 @@ export function mawangdui(el,cam,exit){
  shade.rotation.x=-Math.PI/2;scene.add(shade)
  const {pit,cut,lime,carbon,sealed,base,lid,goods,coffins,banner}=model
  let chapter=0,step=0,labels=true,tags=[],w=0,h=0,dead=false,frame=0,span=1,width=1
+ let walking=false
+ const tour=pitWalk({canvas,root,scene,signal:abort.signal,redraw,inspect:pick})
+ function switchMode(on){
+  walking=on;ctl.enabled=!on;tour.activate(on)
+  $('.md-switch').textContent=on?'看剖面':'进入漫游'
+  if(!on)return
+  for(const [b] of tags)b.remove()
+  tags=[]
+  for(const g of model.groups)g.visible=false
+  for(const g of [model.walk,base,...goods,...coffins[0]])g.visible=true
+  shade.visible=false
+  sun.target.position.set(0,2,-11);sun.position.set(-8,51,-14)
+  Object.assign(sun.shadow.camera,{left:-24,right:24,top:24,bottom:-24,near:.5,far:90})
+  sun.shadow.camera.updateProjectionMatrix();renderer.shadowMap.needsUpdate=true
+  canvas.focus({preventScroll:true});resize()
+ }
+ $('.md-switch').onclick=()=>walking?pick():switchMode(true)
  function add(word,x,y,z,c,i){
   const b=document.createElement('button');b.className='md-tag';b.textContent=word
   b.onclick=()=>pick(c,i);area.insertBefore(b,$('.md-tools'))
@@ -95,12 +128,21 @@ export function mawangdui(el,cam,exit){
  }
  function paint(){
   frame=0;if(dead||!w||!h)return
+  if(walking){renderer.render(scene,tour.tick());return}
   renderer.render(scene,eye)
   const placed=[]
   for(const [el,pos] of tags){
-   const p=pos.clone().project(eye),x=(p.x+1)*w/2,y=(1-p.y)*h/2
-   el.hidden=!labels||x<36||x>w-36||y<15||y>h-22||placed.some(([a,b])=>Math.abs(a-x)<79&&Math.abs(b-y)<27)
-   if(!el.hidden){el.style.left=x+'px';el.style.top=y+'px';placed.push([x,y])}
+   const p=pos.clone().project(eye),px=(p.x+1)*w/2,py=(1-p.y)*h/2
+   el.hidden=true
+   if(!labels||px<0||px>w||py<0||py>h)continue
+   // Nudge neighbouring hotspots on short screens instead of losing the case link.
+   const x=T.MathUtils.clamp(px,40,w-40),y=T.MathUtils.clamp(py,16,h-18)
+   for(const [u,v] of [[0,0],[35,0],[-35,0],[0,-32],[0,32]]){
+    const a=x+u,b=y+v
+    if(a<37||a>w-37||b<15||b>h-16||a>w-184&&b>h-53)continue
+    if(placed.some(([l,t])=>Math.abs(l-a)<79&&Math.abs(t-b)<30))continue
+    el.hidden=false;el.style.left=a+'px';el.style.top=b+'px';placed.push([a,b]);break
+   }
   }
   cam.angle=Math.round(ctl.getAzimuthalAngle()*180/Math.PI);cam.zoom=Math.round(eye.zoom*100)
  }
@@ -109,12 +151,13 @@ export function mawangdui(el,cam,exit){
   w=Math.max(1,area.clientWidth);h=Math.max(1,area.clientHeight)
   const r=w/h,k=Math.max(span,width/r)*.5
   Object.assign(eye,{left:-k*r,right:k*r,top:k,bottom:-k});eye.updateProjectionMatrix()
-  renderer.setSize(w,h,false);redraw()
+  tour.size(w,h);renderer.setSize(w,h,false);redraw()
  }
  const obs=new ResizeObserver(resize);obs.observe(area)
  ctl.addEventListener('change',redraw)
  function pick(c=0,i=0){
   if(!pages[c]?.[2]?.[i])return
+  switchMode(false)
   chapter=c;step=i
   const [title,items,notes]=pages[c]
   root.querySelectorAll('[data-chapter]').forEach((a,j)=>a.setAttribute('aria-pressed',c===j))
@@ -134,7 +177,7 @@ export function mawangdui(el,cam,exit){
    span=i?30.5:27.5;width=29
    if(!i){add('北侧墓道',0,13,-10.35,0,1);add('四级台阶',6.91,10.7,-2.3,0,1)}
    else add('夯实封土',0,19,-4,0,0)
-   add('封护层',-3.51,3,.1,1,1);add('井椁',1.7,1.75,.15,2,0)
+   add('井椁',1.7,1.75,.15,2,0);add('封护层',-3.51,3,.1,1,1)
   }else if(c===1){
    show(cut)
    if(i<3)show(carbon)
@@ -191,7 +234,7 @@ export function mawangdui(el,cam,exit){
   m.position.set(0,4.79+n*.28,-2.48);soilCap.add(m)
  }
  model.groups.push(soilCap);scene.add(soilCap)
- const zoom=f=>{eye.zoom=T.MathUtils.clamp(eye.zoom*f,.54,7);eye.updateProjectionMatrix();redraw()}
+ const zoom=f=>{if(walking)return tour.zoom(f);eye.zoom=T.MathUtils.clamp(eye.zoom*f,.54,7);eye.updateProjectionMatrix();redraw()}
  const reset=()=>pick(chapter,step)
  const toggle=()=>{labels=!labels;$('.md-tools button:last-child').setAttribute('aria-pressed',labels);redraw()}
  root.querySelectorAll('[data-chapter]').forEach((a,j)=>a.onclick=()=>pick(j))
@@ -202,31 +245,40 @@ export function mawangdui(el,cam,exit){
   const panel=el.closest('.model-pane')
   if(panel&&document.querySelectorAll('.model-pane').length>1&&!panel.classList.contains('active'))return
   if(e.target.matches?.('input,textarea,select'))return
-  if(e.key==='Escape'&&exit){exit();return}
+  if(e.key==='Escape'){
+   if(exit)exit()
+   else if(!walking)switchMode(true)
+   return
+  }
+  if(e.metaKey||e.ctrlKey||e.altKey||e.isComposing)return
+  if(walking){tour.press(e);return}
   if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
    e.preventDefault();pick((chapter+(e.key==='ArrowRight'?1:3))%4)
   }
  },{signal:abort.signal})
  function show(item={}){
-  pick();paint()
+  switchMode(true);paint()
   if(exit)canvas.focus({preventScroll:true})
   else{
    item.tris=model.groups.reduce((a,g)=>{g.traverse(o=>{if(o.isMesh)a+=(o.geometry.index?.count||o.geometry.attributes.position.count)/3});return a},0).toLocaleString('en-US')
-   item.dim='一号墓 · 剖面';item.img=canvas.toDataURL('image/webp',.8)
+   item.dim='一号墓 · 漫游';item.img=canvas.toDataURL('image/webp',.8)
   }
   return true
  }
- const snapshot=()=>({stage:23,mawangdui:true,chapter,step,labels,eye:eye.position.toArray(),focus:ctl.target.toArray(),zoom:eye.zoom})
+ const snapshot=()=>({stage:23,mawangdui:true,...tour.snapshot(),chapter,step,labels,eye:eye.position.toArray(),focus:ctl.target.toArray(),zoom:eye.zoom})
  function restore(s){
   if(!s?.mawangdui)return
-  labels=s.labels;$('.md-tools button:last-child').setAttribute('aria-pressed',labels);pick(s.chapter,s.step);eye.position.fromArray(s.eye);ctl.target.fromArray(s.focus);eye.zoom=s.zoom;eye.updateProjectionMatrix();ctl.update();redraw()
+  tour.restore(s)
+  labels=s.labels;$('.md-tools button:last-child').setAttribute('aria-pressed',labels)
+  if(s.walking){switchMode(true);return}
+  pick(s.chapter,s.step);eye.position.fromArray(s.eye);ctl.target.fromArray(s.focus);eye.zoom=s.zoom;eye.updateProjectionMatrix();ctl.update();redraw()
  }
  function destroy(){
   dead=true;cancelAnimationFrame(frame);obs.disconnect();abort.abort();ctl.dispose()
-  sun.shadow.dispose();model.dispose();soilCap.children.forEach(o=>o.material.dispose())
+  tour.dispose();sun.shadow.dispose();model.dispose();soilCap.children.forEach(o=>o.material.dispose())
   shade.geometry.dispose();shade.material.dispose();shadowMap.dispose()
   renderer.dispose();renderer.forceContextLoss();root.remove()
  }
- return {show,init:resize,reset:()=>pick(),look:reset,zoom,mode:i=>pick(i),restore,snapshot,destroy,isValley:true,
+ return {show,init:resize,reset:()=>{tour.place();switchMode(true)},look:()=>walking?tour.place():reset(),zoom,mode:i=>pick(i),restore,snapshot,destroy,isValley:true,
   clips:()=>[],paletteRows:()=>[],applyPalette:()=>({})}
 }

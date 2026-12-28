@@ -119,8 +119,8 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
   const place=!o&&!s.ride&&!s.path&&precinct(p)
   if(place===23){
    $('strong').textContent='马王堆一号汉墓'
-   $('.task span').textContent='按 E 观展 · 墓坑、井椁与四重套棺'
-   cmd('act').textContent='观展'
+   $('.task span').textContent='按 E 进入 · 沿北侧墓道下坑漫游'
+   cmd('act').textContent='进入汉墓'
   }else if(place){
    $('strong').textContent=place===8?'岳麓书院 · 大门':place===9?'古麓山寺 · 山门':'古开福寺 · 山门'
    $('.task span').textContent=place===8?'按 E 入院 · 讲堂、御书楼与文庙':place===9?'按 E 入寺 · 大雄宝殿、六朝松与观音阁':'按 E 进入独立寺院 · 三进佛殿与碧浪湖'
