@@ -246,6 +246,7 @@ export function mawangdui(el,cam,exit){
   if(panel&&document.querySelectorAll('.model-pane').length>1&&!panel.classList.contains('active'))return
   if(e.target.matches?.('input,textarea,select'))return
   if(e.key==='Escape'){
+   if(walking&&tour.closeDialog()){e.preventDefault();return}
    if(exit)exit()
    else if(!walking)switchMode(true)
    return
