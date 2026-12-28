@@ -22,6 +22,7 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
  const onFoot=()=>day.s.follow<0&&!day.s.ride&&!geo.afloat(...day.s.player)
  const ui=document.createElement('div')
  ui.className='cs-life'
+ window.__ice?.link({sim:day,f:geo,act:motion,camera,group:district.group,render:renderer,world:district,ui,draw:redraw,clear:()=>{keys.clear();stick=[0,0]},map:()=>openMap(),paint:()=>paint()})
  const btn=(k,v)=>'<button data-cmd="'+k+'">'+v+'</button>'
  const options=rows=>rows.map((n,i)=>'<option value="'+i+'">'+n+'</option>').join('')
  const yards=districts(district.group,day.courts,uniforms,renderer)
@@ -288,13 +289,14 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
  on(window,'keyup',e=>keys.delete(e.key.toLowerCase()))
  on(window,'blur',()=>{keys.clear();stick=[0,0]})
  function advance(dt){
-  if(!show||map.visible)return
+  if(!show||map.visible||window.__ice?.hold())return
   const s=day.s,held=(a,b)=>Number(keys.has(a)||keys.has(b))
   const x=stick[0]+held('d','arrowright')-held('a','arrowleft'),z=stick[1]+held('s','arrowdown')-held('w','arrowup')
   const sprint=run||keys.has('shift')
   day.walk(dt,x,z,sprint)
   motion.advance(dt,s.moving&&onFoot(),sprint&&!s.path)
-  if(!s.paused)day.advance(dt*s.rate,true)
+  if(window.__ice)window.__ice.tick(dt)
+  else if(!s.paused)day.advance(dt*s.rate,true)
   paint(dt)
  }
  function active(enable){
@@ -306,6 +308,6 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
   hint.hidden=false;clearTimeout(hideHint);hideHint=setTimeout(()=>hint.hidden=true,6700)
   paint();redraw()
  }
- return {active,advance,paint,held:()=>show&&(map.visible||day.s.paused&&!motion.busy&&!keys.size&&!stick[0]&&!stick[1]&&!day.s.path),
+ return {active,advance,paint,held:()=>show&&(window.__ice?.hold()||map.visible||day.s.paused&&!motion.busy&&!keys.size&&!stick[0]&&!stick[1]&&!day.s.path),
   snapshot:()=>day.save(),restore:txt=>{motion.reset();if(txt)day.load(txt);paint()},destroy(){map.destroy();model.dispose();model.signs.dispose();model.chunks.dispose();yards.remove();clearTimeout(hideHint);clearTimeout(timeout);abort.abort();ui.remove()}}
 }
