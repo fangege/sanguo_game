@@ -219,6 +219,7 @@ export function atlas(ui,geo,district,day,on,resume){
   const ordered=[0,52,51,53,46,47,48,49,50,44,45,4,9,14,25,39,12,26,3,6,7,10,2,27,36,37,5,11,15,13,28,29,30,31,32,33,34,35]
   const order=id=>ordered.includes(id)?ordered.indexOf(id):100+id
   const visible=points.filter(a=>a.id!==o?.id).sort((a,b)=>order(a.id)-order(b.id))
+  if(window.__ice)visible.unshift(...window.__ice.places)
   if(o)visible.unshift(o)
   for(const m of visible){
    const [a,b]=xy(m.p),sel=m===o
