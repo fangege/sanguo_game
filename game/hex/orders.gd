@@ -3,6 +3,184 @@ extends RefCounted
 const LINE=[0,1,2,4,5]
 const FIRE=[3,6]
 
+# Occupation ends the battle instantly. If enemy line troops can reach the
+# keep next turn, secure it before considering any pursuit beyond the breach.
+func protect_keep(b):
+	if not b.breached():return false
+	var id=b.occupant(b.city)
+	if id>=0:return false
+	var routes=null
+	var urgent=false
+	for v in b.units.values():
+		if v.s==b.phase or v.k not in LINE:continue
+		var pace=b.MOVE[v.k]+b.arts.move_bonus(v)
+		if b.dist(v.p,b.city)>pace:continue
+		if routes==null:routes=b.brain.distances(b,b.city)
+		if routes.get(v.p,99)<=pace:
+			urgent=true
+			break
+	if not urgent:return false
+	var pick=null
+	var high=0.
+	for u in b.units.values():
+		if not b.active(u) or u.moved or u.k not in LINE or b.column(u.p)<b.WALL_X:continue
+		if b.city not in b.reach(u):continue
+		var score=b.army.count[u.id]/b.Army.ARMOR[u.k]
+		if u.k in [1,2]:score*=1.5
+		if score>high:
+			high=score
+			pick=u
+	if pick and b.move(pick,b.city):
+		b.note=pick.title+" 坚守主城"
+		return true
+	return false
+
+# Compare the current shot with legal wall moves before a nearby decoy consumes
+# the archer's action. A catapult never fires after moving. No board mutation
+# for hypothetical shots and no changes to range, damage or action points.
+func counter_fire(b,tier):
+	if invaded(b):return false
+	var enemies=threats(b)
+	var bow=b.units.get(7*b.phase+3)
+	if not bow or not b.active(bow) or bow.moved or bow.mp<=0:return false
+	var area=b.reach(bow)
+	var best=bow.p
+	var top=-INF
+	var bow_target=false
+	for p in area:
+		if p!=bow.p and (not b.on_wall(p) or p in b.arts.fires):continue
+		var candidate=bow.duplicate()
+		candidate.p=p
+		candidate.moved=p!=bow.p
+		var score=-2.*area[p]
+		if b.on_wall(p):score+=38.
+		var hit=0.
+		for foe in enemies:
+			var row=b.preview(candidate,foe.p)
+			if not row or row[0]!="攻击":continue
+			var weight=1. if foe.k==3 else 1.15
+			if b.dist(p,foe.p)==1:weight*=.6
+			hit=maxf(hit,200.+weight*row[1])
+		if hit>0.:
+			score+=hit
+			bow_target=true
+		elif not enemies.is_empty():continue
+		else:
+			# Before contact, cover the enemy approach instead of waiting at
+			# the spawn section, even if an enemy is one step beyond range.
+			var focus=b.gate.y
+			var near=99
+			for enemy in b.units.values():
+				if enemy.s==b.phase or enemy.k>=7:continue
+				var distance=b.WALL_X-b.column(enemy.p)-int(enemy.k in FIRE)*2
+				if distance<near:
+					near=distance
+					focus=enemy.p.y
+			score-=absi(p.y-focus)*7.
+			if b.breached() or b.turn>2:continue
+		if tier==2:score-=danger(b,bow,p)*12.
+		if score>top:
+			top=score
+			best=p
+	if best!=bow.p and (bow_target or not b.on_wall(bow.p) or b.turn==1):
+		if b.move(bow,best):
+			b.note="弓兵登墙 · 压制城外远程" if bow_target else "弓兵登墙 · 控制来路"
+			return true
+	return false
+
+# Reverse distance to an interception tile. The intact gate has a two-step
+# ground exit, while rubble and bridges are ordinary terrain. Ignore friendly
+# congestion here, then filter every actual destination through movement().
+func pursuit_field(b,target):
+	var cost={}
+	var queue=[]
+	for d in b.DIR:
+		var p=target.p+d
+		if b.land.get(p,"山峰") in ["山峰","护城河"] or b.on_wall(p) or b.hostile(p,b.phase):continue
+		cost[p]=0
+		queue.append(p)
+	while queue:
+		var p=queue.pop_front()
+		var edges=[]
+		for d in b.DIR:edges.append(p+d)
+		if b.on_wall(b.gate):edges.append_array(b.door_exits(p))
+		for q in edges:
+			if b.land.get(q,"山峰") in ["山峰","护城河"] or b.on_wall(q) or b.hostile(q,b.phase):continue
+			var step=cost[p]+b.dist(p,q)
+			if step>=cost.get(q,99):continue
+			cost[q]=step
+			queue.append(q)
+	return cost
+
+func covered_by_fire(b,target):
+	for v in b.units.values():
+		if v.s!=b.phase or v.k not in FIRE or b.dist(v.p,target.p)>b.radius(v):continue
+		if v.k==3 and not b.clear_shot(v.p,target.p):continue
+		if b.screened(v.p,target.p) and not b.bow_cover(v,target.p):continue
+		if b.damage(v,target)>=b.army.count[target.id]*.12:return true
+	return false
+
+# Once the curtain has a hole, defenders may intercept across several turns.
+# Leave a line unit behind and avoid sending the last commander out as bait.
+func counter_push(b,tier):
+	if invaded(b) or b.raid_turn==b.turn:return false
+	var targets=threats(b)
+	if not targets:return false
+	var count=0
+	var outside=0
+	var near=false
+	var can_capture=false
+	var ready=false
+	for v in b.units.values():
+		if v.k not in LINE:continue
+		if v.s==b.phase:
+			count+=1
+			if b.active(v) and not v.moved and v.mp>0:ready=true
+			if b.column(v.p)<=b.WALL_X:outside+=1
+		else:
+			can_capture=true
+			if b.column(v.p)>=b.WALL_X-2:near=true
+	var cap=mini(count-int(can_capture or count>1),2 if tier>0 and not near else 1)
+	if cap<=0 or not ready:return false
+	var best=null
+	var score=-INF
+	for target in targets:
+		var covered=covered_by_fire(b,target)
+		if covered and near:continue
+		var pikes=tier>0 and near and b.units.values().any(func(v):return v.s!=b.phase and v.k==2 and b.dist(v.p,target.p)<=1)
+		var field=pursuit_field(b,target)
+		for u in b.units.values():
+			if u.k not in LINE or not b.active(u) or u.moved or u.mp<=0 or u.p not in field:continue
+			if u.p==b.city and can_capture:continue
+			var deployed=b.column(u.p)<=b.WALL_X
+			if not deployed and outside>=cap:continue
+			var passenger=b.units.get(b.companion(u))
+			if passenger and (b.brain.last_officer(b,passenger) or passenger.hp<=50):continue
+			if b.army.count[u.id]<maxi(20,ceili(b.army.initial[u.id]*.15)):continue
+			if field[u.p]==0:continue
+			var area=b.reach(u)
+			for p in area:
+				if p not in field or field[p]>=field[u.p] or p in b.arts.fires or b.occupant(p,true)>=0:continue
+				var immediate=field[p]==0
+				if covered and not immediate and not deployed:continue
+				if passenger and b.brain.exposure(b,passenger,p,u)+25.>=passenger.hp:continue
+				var risk=danger(b,u,p)
+				var value=-field[p]*20.-risk*(6.+tier*3.)-area[p]*.3
+				if deployed:value+=30.
+				if u.k in [4,5]:value+=(-80.*tier if pikes else 16.)
+				if target.k==3:value+=10.
+				if immediate:
+					value+=120.+minf(65.,b.damage(u,target)*.12)
+				elif not deployed and near and b.column(p)<b.WALL_X:continue
+				if value>score:
+					best={unit=u,dest=p,target=target}
+					score=value
+	if not best or not b.move(best.unit,best.dest):return false
+	b.raid_turn=b.turn
+	b.note=best.unit.title+" 反击 · 逼近"+best.target.title
+	return true
+
+
 func reserve(b,tier):
 	# Keep one fast unit fresh until there is a lane, or the assault needs it.
 	var pick=-1
@@ -162,11 +340,13 @@ func post(b,u,tier,gap):
 	return [b.at(10,y),b.at(9,y),b.at(9,y+1),keep,b.at(10,y-1),b.at(9,y-1)][u.k]
 
 func attack_score(b,u,p,kind,tier):
-	if tier==0:return 0.
 	if kind=="破墙":return 0.
 	var target=b.units.get(b.occupant(p))
 	if target==null or target.s==u.s:return 0.
 	var value=0.
+	if b.urban() and u.s!=b.army.attacker and target.k in FIRE and b.column(target.p)<b.WALL_X and not invaded(b):
+		if u.k in FIRE or u.k in LINE:value+=300.+tier*65.
+	if tier==0:return value
 	if b.urban():
 		if u.s!=b.army.attacker:
 			if target.k in LINE:
@@ -196,7 +376,7 @@ func description(b):
 	var tier=b.brain.level(b)
 	if not b.urban():
 		return ["就近追击，骑兵先行","步兵掩护，远程保持射距","骑兵寻侧翼，预判反击后集火"][tier]
-	return ["骑兵抢先，守军反击落单远程","集中破门，出城截击与避射","压制墙头，识别伏兵，纵深换防"][tier]
+	return ["骑兵抢先，守军登墙还击","集中破门，守军追击城外射手","压制墙头，守军截击与换防"][tier]
 
 func nearest(b,u,origin):
 	var best=origin
@@ -323,6 +503,9 @@ func reserve_count(b,side):
 func recall(b,tier):
 	for u in b.units.values():
 		if u.k not in LINE or not b.active(u) or u.moved or b.column(u.p)>=b.WALL_X:continue
+		# Keep pressure after breaching while shooters remain within siege range.
+		if b.breached() and not invaded(b) and threats(b) and (reserve_count(b,u.s)>0 or not b.units.values().any(func(v):return v.s!=u.s and v.k in LINE)) and b.army.count[u.id]*5>=b.army.initial[u.id]:
+			if b.companion(u)<0:continue
 		var retreat=b.breached() or invaded(b) or reserve_count(b,u.s)==0
 		if not retreat:
 			retreat=true
@@ -348,7 +531,8 @@ func recall(b,tier):
 	return false
 
 func sortie(b,tier):
-	if b.raid_turn==b.turn or b.breached() or invaded(b) or reserve_count(b,b.phase)<2:return false
+	if b.breached():return counter_push(b,tier)
+	if b.raid_turn==b.turn or invaded(b) or reserve_count(b,b.phase)<2:return false
 	for v in b.units.values():
 		if v.s==b.phase and v.k in LINE and b.column(v.p)<b.WALL_X:return false
 	var plans=[]

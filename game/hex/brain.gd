@@ -12,7 +12,10 @@ func step(b):
 	if b.urban() and tier>0:
 		if orders.capture(b):return
 		if tier==2 and b.breached() and orders.rotate(b):return
-	if b.urban() and b.phase!=b.army.attacker and orders.recall(b,tier):return
+	if b.urban() and b.phase!=b.army.attacker:
+		if orders.protect_keep(b):return
+		if orders.counter_fire(b,tier):return
+		if orders.recall(b,tier):return
 	var candidates=attacks(b,tier)
 	# A finishing strike that returns to safety need not wait for an escort.
 	for option in candidates:
@@ -181,7 +184,9 @@ func choose(b,options,tier):
 		for action in options:
 			if action.id!=id:continue
 			var d=b.dist(pos,action.p)-b.dist(pos,first.p)
-			if d<0 or (d==0 and action.score>first.score):first=action
+			if b.urban() and b.phase!=b.army.attacker and b.units[id].k in [3,6] and not orders.invaded(b):
+				if action.score>first.score:first=action
+			elif d<0 or (d==0 and action.score>first.score):first=action
 		return first
 	options.sort_custom(func(a,c):return a.score>c.score)
 	if tier<2 or options.size()==1:return options[0]
@@ -326,6 +331,9 @@ func redeploy(b,u,passenger):
 	return b.move(u,best)
 
 func siege_move(b,u,home,passenger,tier):
+	if home and u.k in orders.LINE and u.p==b.city and b.breached() and b.units.values().any(func(v):return v.s!=u.s and v.k in orders.LINE and b.dist(v.p,b.city)<=b.MOVE[v.k]+b.arts.move_bonus(v)):
+		b.hold(u,true)
+		return
 	if home and u.k in [3,6] and redeploy(b,u,passenger):return
 	if home and u.k in orders.LINE and orders.take_cover(b,u,passenger):return
 	var broken=b.breached()
@@ -579,7 +587,7 @@ func shelter(b,hero):
 	if b.urban() and hero.s!=b.army.attacker and hero.p==b.city:return false
 	if hero.s!=b.army.attacker and b.wall_hp(hero.p)>0:return false
 	var escort=b.escort_of(hero)
-	var screen=b.urban() and hero.s!=b.army.attacker and not b.breached() and not orders.threats(b).is_empty()
+	var screen=b.urban() and hero.s!=b.army.attacker and not orders.invaded(b) and not orders.threats(b).is_empty()
 	var point=assault_unit(b)
 	var release=escort!=null and escort.id==point
 	var risk=exposure(b,hero,hero.p,escort)
