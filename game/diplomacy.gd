@@ -31,6 +31,10 @@ func action(g,k):
 	if s.alliance.pending(s):
 		if k in ["接受盟约","拒绝盟约","关闭"]:
 			s.alliance.answer(s,k=="接受盟约")
+			if s.alliance.pending(s):
+				g.hud.buttons.clear()
+				open(g)
+				return
 			g.panel="处置俘将" if s.prisoners() else ""
 			g.chosen=""
 			g.execution=""
@@ -76,7 +80,7 @@ func draw(h):
 		var willing=s.alliance.score(s,q.side,s.player,stats)>=45
 		h.center(720,362,"同盟共享视野、借道和援战，已有和约优先。" if s.sight.enabled else "双方共享战争、允许借道、自动援战。已有和约优先。",19)
 		h.center(720,414,risk_text(s,q.side),17,h.gold)
-		h.center(720,464,"对方愿意签约" if willing else "对方决定不续盟，双方将恢复未交战",18)
+		h.center(720,464,"对方愿意签约" if willing else "对方决定不续盟" if q.renew else "对方已撤回提议",18)
 		if willing:h.button(474,535,220,"同意续盟" if q.renew else "接受结盟","接受盟约",h.jade)
 		h.button(746 if willing else 610,535,220,("不再续盟" if q.renew else "拒绝结盟") if willing else "知道了","拒绝盟约")
 		h.center(720,615,"关闭视为拒绝",16,h.muted)
@@ -86,14 +90,14 @@ func draw(h):
 		return
 	h.window("外交",112)
 	h.button(962,133,168,"天下关系","天下关系",h.jade)
-	h.text(354,141,"盟约与和约均为 10 回合    ·    同盟共享战争，独立议和",17,h.muted)
+	h.text(354,141,"我方盟友 %d / %d    ·    盟期 10 回合，独立续盟"%[s.alliance.partners(s,s.player).size(),s.alliance.LIMIT],17,h.muted)
 	var y=204
 	for x in rivals(s):
 		var days=s.peace.remaining(s,s.player,x)
 		var status="和约剩 %d 回合"%days if days else "交战中" if s.peace.fighting(s,s.player,x) else "未交战"
-		var friend=s.alliance.partner(s,x)
-		if friend==s.player:status="同盟剩 %d 回合"%s.alliance.remaining(s,x)
-		elif friend:status+=" · 盟"+s.cfg.factions.get(friend,"")
+		var friends=s.alliance.partners(s,x)
+		if s.player in friends:status="同盟剩 %d 回合"%s.alliance.remaining(s,x,s.player)
+		elif friends:status+=" · %d盟"%friends.size()
 		h.button(180,y,348,"%s    %s%d 城    %s"%[s.side_name(x),"见" if s.sight.enabled and not s.sight.shared(s,x) else "",s.sight.count_sites(s,x),status],"议和/"+x,h.jade if side==x else h.pale,true,36)
 		y+=41
 	if not s.peace.fighting(s,s.player,side):
@@ -131,7 +135,7 @@ func treaty(h):
 	h.text(578,211,s.side_name(side)+"   ·   "+("盟约生效" if a.linked(s,me,side) else "和约剩 %d 回合"%left if left else "未交战"),25,h.gold)
 	h.text(578,267,"我方 %d 兵      %s      国库 %d 金"%[stats[me].men,strength(h,side,stats[side].men),s.economy.funds[me]],19)
 	if a.linked(s,me,side):
-		h.text(578,339,"同盟剩余 %d 回合，到期双方重新决定是否续盟"%a.remaining(s,me),21,h.gold)
+		h.text(578,339,"同盟剩余 %d 回合，到期双方重新决定是否续盟"%a.remaining(s,me,side),21,h.gold)
 		h.text(578,407,"正在共享视野，可借道盟城与海港，相邻盟军自动援战。" if s.sight.enabled else "可借道盟城、海港，相邻盟军自动支援共同战争。",18)
 		h.text(578,460,"各自议和，和约优先。盟友的胜仗不能用于索款。",18)
 		h.text(578,566,notice,18,h.gold)
@@ -140,7 +144,8 @@ func treaty(h):
 	if why:
 		h.text(578,342,why,20,h.gold)
 		for x in [me,side]:
-			if a.partner(s,x):h.text(578,402 if x==me else 454,s.side_name(x)+"的盟友为"+s.side_name(a.partner(s,x)),19)
+			var names=a.partners(s,x).map(func(y):return s.side_name(y))
+			if names:h.text(578,402 if x==me else 454,s.side_name(x)+"的盟友　"+"、".join(names),19,h.white,657)
 		return
 	h.text(578,322,risk_text(s,side),17,h.gold,665)
 	h.text(578,365,"共享视野、战争、借道和援战。十回合后可续盟。" if s.sight.enabled else "共享战争、借道和援战。独立议和，十回合后可续盟。",17)
@@ -153,7 +158,7 @@ func treaty(h):
 	h.text(578,606,notice if notice else "赠金仅在同意后支付。已有双方和约将升级为同盟。",17,h.muted)
 
 func relation(s,a,b):
-	if s.alliance.linked(s,a,b):return "同盟 "+str(s.alliance.remaining(s,a))
+	if s.alliance.linked(s,a,b):return "同盟 "+str(s.alliance.remaining(s,a,b))
 	var days=s.peace.remaining(s,a,b)
 	if days:return "和约 "+str(days)
 	return "交战" if s.peace.fighting(s,a,b) else "未交战"

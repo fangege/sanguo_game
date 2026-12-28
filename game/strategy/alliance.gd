@@ -1,35 +1,61 @@
 extends RefCounted
 const TERM=10
+const LIMIT=3
 
+# Direct bilateral treaties, indexed in both directions by expiry day.
+func partners(s,x):
+	return s.state.get("allies",{}).get(x,{}).keys()
+
+# Compatibility for older callers that only test for any partner.
 func partner(s,x):
-	return s.state.get("allies",{}).get(x,{}).get("side","")
+	var ids=partners(s,x)
+	return ids[0] if ids else ""
 
 func linked(s,x,y):
-	return x!="" and y!="" and partner(s,x)==y
+	return x!="" and y!="" and y in s.state.get("allies",{}).get(x,{})
 
-func remaining(s,x):
-	return maxi(0,s.state.get("allies",{}).get(x,{}).get("end",0)-s.state.day)
+func remaining(s,x,y=""):
+	if not y:y=s.player if linked(s,x,s.player) else partner(s,x)
+	return maxi(0,s.state.get("allies",{}).get(x,{}).get(y,0)-s.state.day)
 
 func pending(s):
 	return s.state.get("invitation",{})
 
+func next_renewal(s):
+	if pending(s):return
+	for y in partners(s,s.player):
+		if remaining(s,s.player,y)==0:
+			s.state.invitation={side=y,renew=true}
+			return
+
 func valid(state,starts):
-	var pairs=state.get("allies",{})
+	var raw=state.get("allies",{})
 	var ask=state.get("invitation",{})
-	if not pairs is Dictionary or not ask is Dictionary:return false
+	if not raw is Dictionary or not ask is Dictionary:return false
+	var pairs={}
+	for x in raw:
+		var row=raw[x]
+		if x not in starts or x in state.defeated or not row is Dictionary or not row:return false
+		if row.has("side"):
+			# M5.27.11 single-partner saves. No new term or gift on migration.
+			if row.size()!=2 or not row.side is String or not row.has("end"):return false
+			row={row.side:row.end}
+		if row.size()>LIMIT:return false
+		pairs[x]=row
 	for x in pairs:
-		var row=pairs[x]
-		if x not in starts or not row is Dictionary or typeof(row.get("end"))!=TYPE_INT:return false
-		var y=row.get("side","")
-		if x==y or y not in starts or x in state.defeated or not pairs.get(y) is Dictionary:return false
-		if pairs[y].get("side")!=x or pairs[y].get("end")!=row.end:return false
-		if row.end<state.day or row.end>state.day+TERM:return false
-		if row.end==state.day and (not ask.get("renew",false) or state.player not in [x,y]):return false
+		for y in pairs[x]:
+			var until=pairs[x][y]
+			if x==y or y not in pairs or typeof(until)!=TYPE_INT or pairs[y].get(x)!=until:return false
+			if until<state.day or until>state.day+TERM:return false
+			if until==state.day and (ask.get("renew")!=true or state.player not in [x,y]):return false
 	if ask:
 		var y=ask.get("side","")
 		if y not in starts or y==state.player or y in state.defeated or typeof(ask.get("renew"))!=TYPE_BOOL:return false
-		if ask.renew:return pairs.get(state.player,{}).get("side")==y and pairs[y].end==state.day
-		if state.player in pairs or y in pairs:return false
+		var mine=pairs.get(state.player,{})
+		if ask.renew:
+			if mine.get(y)!=state.day:return false
+		elif y in mine or mine.size()>=LIMIT or pairs.get(y,{}).size()>=LIMIT:return false
+	if raw:state.allies=pairs
 	return true
 
 # Derived wars never manufacture battle reports, losses or a right to demand gold.
@@ -41,22 +67,30 @@ func war(s,x,y):
 	if not records:return false
 	if s.peace.key(x,y) in records:return true
 	if not s.state.get("allies",{}):return false
-	for a in [x,partner(s,x)]:
-		if not a:continue
-		for b in [y,partner(s,y)]:
-			if b and s.peace.key(a,b) in records and not s.at_peace(a,b):return true
+	for side in [x]+partners(s,x):
+		if shares_front(s,side,y):return true
+	return false
+
+# An ally contributes its own fronts, not fronts it merely inherited.
+func shares_front(s,side,other):
+	var records=s.state.get("fronts",{})
+	if not records:return false
+	for enemy in [other]+partners(s,other):
+		if side!=enemy and s.peace.key(side,enemy) in records and not s.at_peace(side,enemy):return true
 	return false
 
 func risks(s,x,y):
 	var list=[]
 	for other in s.cfg.starts:
 		if other in [x,y] or other in s.state.defeated or s.at_peace(x,other):continue
-		if war(s,y,other) and not war(s,x,other):list.append(s.side_name(other))
+		if shares_front(s,y,other) and not war(s,x,other):list.append(s.side_name(other))
 	return list
 
 func blocked(s,x,y):
 	if x==y or x not in s.cfg.starts or y not in s.cfg.starts or x in s.state.defeated or y in s.state.defeated:return "势力不可用"
-	if partner(s,x) or partner(s,y):return "每方只能有一个盟友"
+	if linked(s,x,y):return "双方已结盟"
+	for side in [x,y]:
+		if partners(s,side).size()>=LIMIT:return ("我方" if side==s.player else s.side_name(side))+"已有 %d 个盟友，名额已满"%LIMIT
 	if war(s,x,y):return "交战双方须先议和"
 	return ""
 
@@ -86,14 +120,20 @@ func announce(s,line):
 	s.msg(line)
 
 func ratify(s,x,y,renew=false):
+	if renew:
+		if not linked(s,x,y) or remaining(s,x,y)>0:return false
+	elif blocked(s,x,y):return false
 	if not s.state.has("allies"):s.state.allies={}
-	s.state.allies[x]={side=y,end=s.state.day+TERM}
-	s.state.allies[y]={side=x,end=s.state.day+TERM}
+	for side in [x,y]:
+		if not s.state.allies.has(side):s.state.allies[side]={}
+	s.state.allies[x][y]=s.state.day+TERM
+	s.state.allies[y][x]=s.state.day+TERM
 	s.sight.refresh(s)
 	if s.state.has("truces"):s.state.truces.erase(s.peace.key(x,y))
 	for a in s.armies.values():
 		if a.side in [x,y] and s.peace.conflicts(s,a):s.peace.cancel(s,a)
 	announce(s,s.side_name(x)+"与"+s.side_name(y)+("续盟" if renew else "结盟")+"十回合")
+	return true
 
 func propose(s,y,gold):
 	var x=s.player
@@ -101,22 +141,24 @@ func propose(s,y,gold):
 	var why=blocked(s,x,y)
 	if why:return why
 	if score(s,y,x,situation(s),gold)<45:return "对方拒绝，结盟收益不足或参战风险过高"
+	if not ratify(s,x,y):return "盟约条件已改变"
 	s.economy.funds[x]-=gold
 	s.economy.funds[y]+=gold
-	ratify(s,x,y)
 	return "已结盟 · 赠送 %d 金"%gold if gold else "已结盟"
 
-func end(s,x):
-	var y=partner(s,x)
-	if not y:return
-	s.state.allies.erase(x)
-	s.state.allies.erase(y)
+func end(s,x,y):
+	if not linked(s,x,y):return
+	s.state.allies[x].erase(y)
+	s.state.allies[y].erase(x)
+	for side in [x,y]:
+		if not s.state.allies[side]:s.state.allies.erase(side)
 	s.sight.refresh(s)
 	announce(s,s.side_name(x)+"与"+s.side_name(y)+"解除同盟")
 
 func eliminate(s,x):
 	if pending(s).get("side")==x or x==s.player:s.state.erase("invitation")
-	end(s,x)
+	for y in partners(s,x):end(s,x,y)
+	if x!=s.player:next_renewal(s)
 
 func answer(s,accept):
 	var q=pending(s)
@@ -126,23 +168,23 @@ func answer(s,accept):
 	s.state.erase("invitation")
 	if accept and (q.renew or not blocked(s,x,y)) and score(s,y,x,situation(s))>=45:
 		ratify(s,x,y,q.renew)
-	elif q.renew:end(s,x)
+	elif q.renew:end(s,x,y)
 	else:announce(s,"未与"+s.side_name(y)+"结盟")
 	s.state.next_invite=s.state.day+5
+	next_renewal(s)
 
 func daily(s):
 	var stats={}
 	var unavailable=[]
+	next_renewal(s)
 	for x in s.state.get("allies",{}).keys():
-		var y=partner(s,x)
-		if not y or x>y or remaining(s,x)>0:continue
-		unavailable.append_array([x,y])
-		if s.player in [x,y]:
-			s.state.invitation={side=partner(s,s.player),renew=true}
-			continue
-		if not stats:stats=situation(s)
-		if score(s,x,y,stats)>=45 and score(s,y,x,stats)>=45:ratify(s,x,y,true)
-		else:end(s,x)
+		for y in partners(s,x):
+			if x>y or remaining(s,x,y)>0:continue
+			unavailable.append_array([x,y])
+			if s.player in [x,y]:continue
+			if not stats:stats=situation(s)
+			if score(s,x,y,stats)>=45 and score(s,y,x,stats)>=45:ratify(s,x,y,true)
+			else:end(s,x,y)
 	if not s.economy.rules.ai.active or s.state.day%3 or s.state.ends:return
 	if not stats:stats=situation(s)
 	var choices=[]

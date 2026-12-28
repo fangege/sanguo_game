@@ -115,7 +115,7 @@ func top(h):
 	var day=s.state.day
 	h.text(936,8,"第 %d 回合"%[day+1],16,h.gold)
 	h.text(936,32,s.eras.date_label(s.state)+("  ·  雾" if s.sight.enabled else ""),15)
-	if s.sight.enabled:h.explain(Rect2(930,4,138,53),"战争迷雾 · 据点 4 格，队伍 3 格"+("，与"+s.side_name(s.sight.ally)+"共享视野" if s.sight.ally else ""))
+	if s.sight.enabled:h.explain(Rect2(930,4,138,53),"战争迷雾 · 据点 4 格，队伍 3 格"+("，与"+"、".join(s.sight.allies.map(func(x):return s.side_name(x)))+"共享视野" if s.sight.allies else ""))
 	if h.g.turns.active:return
 	h.button(1073,11,54,"连行","连行")
 	h.button(1132,8,163,"结束回合","结束回合",h.red,true,46)
@@ -190,7 +190,7 @@ func sidebar(h):
 		var label="未交战"
 		var color=h.muted
 		if x==s.player:label="我方";color=h.gold
-		elif s.alliance.linked(s,s.player,x):label="同盟 %d"%s.alliance.remaining(s,x);color=Color("86e8af")
+		elif s.alliance.linked(s,s.player,x):label="同盟 %d"%s.alliance.remaining(s,s.player,x);color=Color("86e8af")
 		elif truce:label="议和 %d"%truce;color=Color("91caff")
 		elif s.peace.fighting(s,s.player,x):label="交战";color=h.coral
 		if h.control(r,"势力定位/"+x):h.draw_rect(r,Color(h.gold,.13))

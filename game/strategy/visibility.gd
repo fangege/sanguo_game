@@ -4,7 +4,7 @@ extends RefCounted
 const SITE_RADIUS=4
 const ARMY_RADIUS=3
 var enabled=false
-var ally=""
+var allies=[]
 var lit={}
 var sources=[]
 var revision=0
@@ -13,13 +13,13 @@ func seen(p):
 	return not enabled or lit.has(p)
 
 func army(s,a):
-	return not enabled or a.side==s.player or a.side==ally or seen(tile(s,a))
+	return not enabled or a.side==s.player or a.side in allies or seen(tile(s,a))
 
 func tile(s,a):
 	return s.nearest(a.pos) if a.port>=0 else a.p
 
 func shared(s,side):
-	return side==s.player or side==ally
+	return side==s.player or side in allies
 
 func count_sites(s,side):
 	if not enabled:return s.total(side)
@@ -30,20 +30,20 @@ func count_sites(s,side):
 
 func refresh(s):
 	var on=s.state.get("fog",false) and s.player!=""
-	var partner=s.alliance.partner(s,s.player) if on else ""
-	var key=[s.player,partner] if on else []
+	var friends=s.alliance.partners(s,s.player) if on else []
+	var key=[s.player,friends] if on else []
 	if on:
 		for c in s.cities.values():
-			if c.side==s.player or c.side==partner:key.append(c.p)
+			if c.side==s.player or c.side in friends:key.append(c.p)
 		key.append(-1)
 		for a in s.armies.values():
-			if a.side==s.player or a.side==partner:key.append(tile(s,a))
+			if a.side==s.player or a.side in friends:key.append(tile(s,a))
 		key.append(-2)
 		for p in s.state.get("fords",{}):
-			if s.state.fords[p].side in [s.player,partner]:key.append(p)
+			if s.state.fords[p].side in [s.player]+friends:key.append(p)
 	if enabled==on and key==sources:return
 	enabled=on
-	ally=partner
+	allies=friends
 	sources=key
 	revision+=1
 	lit.clear()
