@@ -1,5 +1,5 @@
 import {junction} from './byways.js'
-import {clearSlope,gateCamera} from './roadview.js'
+import {followCamera} from './roadview.js'
 import {atlas} from './atlas.js'
 import {inRoom} from './lodgings.js'
 import {inventory} from './fair.js'
@@ -9,7 +9,7 @@ import {districts} from './districts.js'
 import {rimDistance} from './marches.js'
 import {compass} from './compass.js'
 import * as T from 'three'
-import {geography,gates,limit,dist,wall} from './walk.js'
+import {geography,gates,limit,dist,loc} from './walk.js'
 import {calendar} from './day.js'
 import {hamlet} from './hamlet.js'
 import {sites,east,west,bell,grain,goods,gateState} from './life.js'
@@ -17,12 +17,13 @@ import {sheet} from './roam-style.js'
 export const exploreStage=26
 export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,renderer,exit){
  const geo=geography(district),day=calendar(geo),model=hamlet(district,geo,day.people)
- const clipGate=gateCamera(district.ramparts)
  const ui=document.createElement('div')
  ui.className='cs-life'
  const btn=(k,v)=>'<button data-cmd="'+k+'">'+v+'</button>'
  const options=rows=>rows.map((n,i)=>'<option value="'+i+'">'+n+'</option>').join('')
  const yards=districts(district.group,day.courts,uniforms,renderer)
+ const cameraRange=followCamera(district.ramparts,geo,yards)
+ const doors=gates.map(g=>({...loc(g.p),u:g.u,v:g.v,top:geo.base(...g.p)+.13}))
  const pages=['行程','居民','时辰']
  const hours=[[350,'拂晓'],[362,'开城'],[394,'过江'],[530,'肉市'],[581,'卸粮'],[699,'午间'],[810,'货运'],[950,'下学'],[1138,'关城'],[1320,'入夜']]
  ui.innerHTML='<style>'+sheet+'</style><div class="bar"><div class="stamp"><span class="seal">长沙府</span><time></time></div>'+btn('map','地图')+pages.map((n,i)=>btn('tab'+i,n)).join('')+btn('exit','退出')+'</div>'+
@@ -118,7 +119,7 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
    summary.textContent='在家 '+day.poses.filter(o=>o.inside).length+' / '+day.people.length+'　九门 '+gates.filter(g=>gateState(g,t,s.player,s.hold)==='开').length+' 开　船上 '+day.poses.filter(o=>o.slot!=null).length+' 人　粮栈 '+f.store+' / 24 袋'
   }
  }
- function paint(){
+ function paint(dt=0){
   if(!show)return
   const s=day.s,t=s.t
   const night=1-T.MathUtils.smoothstep(t,297,395)*(1-T.MathUtils.smoothstep(t,1050,1180))
@@ -145,37 +146,15 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
   if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix()}
   target.y+=lift
   const room=underEaves||inRoom(p,.68)
-  let terrainHit=false,range=room?Math.min(.134,d):d,interior=!!room
+  let length=d
   if(room){
    v.y=limit(v.y,.03,.39);v.normalize()
-   range=Math.min(range,.066/Math.max(.001,v.y))
+   length=Math.min(.134,d,.066/Math.max(.001,v.y))
   }
-  for(let r=.045;r<=range;r+=.009){
-   const x=p[0]+v.x*r/.08182,z=p[1]+v.z*r/.08312
-   if(Math.abs(x-450.65)<1.52&&Math.abs(z-616.93)<1.52&&target.y+v.y*r>.947){
-    range=Math.max(.035,r-.014);interior=true;break
-   }
-   const hit=yards.obstruct(x,z,target.y+v.y*r)
-   if(hit!=null){
-    if(hit){range=Math.max(.018,r-.012);interior=true;break}
-    continue
-   }
-   const railing=Math.abs(x-455.25)<1.36&&Math.abs(z-618.2)<.65
-   const margin=x>554&&x<607&&z>510&&z<624?Math.min(.32,r*2.7):0
-   const obstruction=!railing&&(geo.blocked(x,z,margin)||wall(x,z,false))&&target.y+v.y*r<geo.base(x,z)+.31
-   if(obstruction||geo.base(x,z)>target.y+v.y*r-.009){
-    terrainHit=!obstruction
-    range=room?Math.max(.019,r-.017):obstruction?Math.max(.033,r-.024):Math.max(.086,r-.025);break
-   }
-  }
-  if(lift>0&&range<.29)target.y-=lift*limit(1-range/.29,0,1)
-  if(!interior&&!q){
-   if(terrainHit&&range<d*.65&&lift<.01)range=d*.81
-   if(gates.some(g=>dist(g.p,p)<5+d/.08182))range=clipGate(target,v,range)
-   clearSlope(geo.base,target,v,range)
-  }
-  model.hero.visible=s.follow<0&&range>.039
   if(rider)target.x+=.028
+  const closed=doors.filter((_,i)=>gateState(gates[i],t,s.player,s.hold)==='闭')
+  const range=cameraRange(target,v,length,{indoor:!!(room||q),closed,dt})
+  model.hero.visible=s.follow<0&&range>.039
   camera.position.copy(target).addScaledVector(v,range);ctl.target.copy(target);camera.lookAt(target)
   model.uncover(target,camera.position)
   chart(p,s.bearing,day.poses,map.hud(p,s.bearing))
@@ -272,13 +251,13 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
   const x=stick[0]+held('d','arrowright')-held('a','arrowleft'),z=stick[1]+held('s','arrowdown')-held('w','arrowup')
   day.walk(dt,x,z,run||keys.has('shift'))
   if(!s.paused)day.advance(dt*s.rate,true)
-  paint()
+  paint(dt)
  }
  function active(enable){
   show=enable;if(!show&&map.visible)map.close();ui.hidden=!show;model.show(show);ctl.enabled=!show
   keys.clear();stick=[0,0];toggle(-1)
   if(!show){yards.remove();ui.classList.remove('indoors');uniforms.night.value=0;camera.fov=limit(40/Math.pow(camera.aspect/1.53,.59),34,74);camera.near=.033;camera.updateProjectionMatrix();return}
-  camera.near=.006;camera.updateProjectionMatrix();last=null
+  camera.near=.002;camera.updateProjectionMatrix();last=null
   hint.hidden=false;clearTimeout(hideHint);hideHint=setTimeout(()=>hint.hidden=true,6700)
   paint();redraw()
  }

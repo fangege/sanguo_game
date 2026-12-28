@@ -52,6 +52,8 @@ import {inspectBanks} from './bankways-test.mjs'
 inspectBanks(geo)
 import {inspectByways} from './byways-test.mjs'
 inspectByways(d,geo,view.district)
+import {inspectCamera} from './camera-test.mjs'
+inspectCamera(view.district,geo)
 d.restore()
 for(const [job,id] of [['书院学子','school'],['开福香客','temple']]){
  const visitors=all.filter(o=>o.job===job)

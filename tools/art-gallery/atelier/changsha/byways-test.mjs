@@ -3,7 +3,7 @@ import * as T from 'three'
 import {forks,byways,junction} from '../../src/byways.js'
 import {ridgeways} from '../../src/ridgeways.js'
 import {network,nextStep} from '../../src/itineraries.js'
-import {clearSlope,gateCamera} from '../../src/roadview.js'
+import {clearSlope,followCamera} from '../../src/roadview.js'
 import {dist,loc,line} from '../../src/walk.js'
 import {sites} from '../../src/life.js'
 import {onTrail} from '../../src/paving.js'
@@ -60,7 +60,7 @@ export function inspectByways(day,geo,district){
  const target=loc([559,572.57,geo.floor(559,572.57)+.034])
  const boom=new T.Vector3(-.96,.257,-.106).normalize()
  district.ramparts.updateMatrixWorld(true)
- const gate=gateCamera(district.ramparts)
+ const gate=followCamera(district.ramparts,geo,{obstruct:()=>null})
  const range=gate(target,boom,.4)
  assert(range<.2&&range>.039&&boom.y>.5)
  assert(!new T.Raycaster(target,boom,0,range+.006).intersectObjects(district.ramparts.children,false).length)
