@@ -97,7 +97,7 @@ func morale_state():
 	for i in 2:
 		var side=b.army.attacker if i==0 else 1-b.army.attacker
 		sides.append({side=side,rect=MORALE[i],title="我方士气" if side==0 else "敌方士气",
-			bonus=b.morale(side,roster)})
+			marshal=b.marshal(side),bonus=b.morale(side,roster)})
 	return {roster=roster,sides=sides}
 
 func on_map(p):

@@ -454,7 +454,7 @@ func check_departure(a):
 	var now=Time.get_ticks_msec()
 	if now>=departure_until:departure_alerts.clear()
 	departure_alerts.erase(a.id)
-	var warning=economy.departure_warning(a.men,a.get("mix",[]),a.grain)
+	var warning=economy.departure_warning(a.men,a.get("mix",[]),a.grain,economy.court.rate(self,a.side).rations)
 	if not warning:return
 	departure_alerts[a.id]={body=a.names.front()+"队 · "+warning,ratio=float(a.grain)/grain_base(a)}
 	departure_until=now+5000
@@ -471,7 +471,7 @@ func supply_departure(a):
 	if a.side!=player or a.men<=0 or a.p not in cities or a.pos.distance_to(point(a.p))>=.1:return
 	var c=cities[a.p]
 	if c.side!=a.side or war.current(self,c):return
-	var food=economy.departure_food(c,a.men,a.get("mix",[]),a.grain)
+	var food=economy.departure_food(c,a.men,a.get("mix",[]),a.grain,economy.court.rate(self,a.side).rations)
 	if food>0:
 		c.grain-=food
 		a.grain+=food
@@ -854,7 +854,7 @@ func gate_warning(c,book):
 
 func grain_base(a):
 	if a.men==0:return 0
-	return maxi(1,economy.provisions(a.men,a.get("mix",[])))
+	return maxi(1,economy.provisions(a.men,a.get("mix",[]),economy.court.rate(self,a.side).rations))
 func supply_alarm(a):
 	if stationed(a) and war.current(self,cities[a.p]):return false
 	if a.men==0:return false
@@ -1060,7 +1060,7 @@ func dispatch(c,group,count,kind,chosen=[]):
 		msg("统军能力不足，最多可带 %d 兵"%cap)
 		return -1
 	var mix=chosen if chosen else corps.plan(self,c,null,group,count)
-	var grain=economy.departure_food(c,count,mix)
+	var grain=economy.departure_food(c,count,mix,0,economy.court.rate(self,c.side).rations)
 	var shortage=corps.conflict(c,mix)
 	if shortage:
 		msg(shortage)
@@ -1624,7 +1624,7 @@ func reinforce(a):
 		msg("靠近己方据点可补粮，补兵须先入城")
 		return false
 	if war.current(self,c):return false
-	var food=mini(maxi(0,economy.provisions(a.men,a.get("mix",[]))-a.grain),c.grain)
+	var food=mini(maxi(0,economy.provisions(a.men,a.get("mix",[]),economy.court.rate(self,a.side).rations)-a.grain),c.grain)
 	if food==0:
 		msg("携粮已足或城内余粮不足，补兵须入城调配")
 		return false

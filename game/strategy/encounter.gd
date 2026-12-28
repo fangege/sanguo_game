@@ -82,6 +82,7 @@ func build(s,trial=false):
 		branches=s.corps.K,ammo=maxi(1,int(s.economy.rules.catapultShots)),wall=wall,
 		gate_hp=1050. if trial else 0. if siege and wall<=0 else 550.+9.*wall,seconds=240,odds=odds}
 	if not trial:
+		spec.court_morale=factions.map(func(side):return s.economy.court.rate(s,side).morale)
 		spec.ground=s.terrain_at(e.p)
 		if spec.ground>3:spec.ground=0
 		spec.ground_seed=e.p

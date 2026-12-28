@@ -86,24 +86,29 @@ func upkeep(men,mix,prices,location=60):
 			count+=int(mix[i])
 		if count==men:base=weighted
 	return int((base*location+59999)/60000)
-func ration(a,s=null):return upkeep(a.men,a.get("mix",[]),FOOD,rate(s,a) if s else 60)
-const MARCH_TURNS=10
-func provisions(men,mix=[]):
-	# Round once per day before multiplying, just as feed_armies does.
-	if modern:return upkeep(men,mix,FOOD,90)*MARCH_TURNS
-	return upkeep(men,mix,FOOD)*8
+func field_food(men,mix,location,discount=0.):
+	return roundi(upkeep(men,mix,FOOD,location)*(1.-discount))
 
-func departure_warning(men,mix,food):
+func ration(a,s=null):
+	var discount=court.rate(s,a.side).rations if s else 0.
+	return field_food(a.men,a.get("mix",[]),rate(s,a) if s else 60,discount)
+
+const MARCH_TURNS=10
+func provisions(men,mix=[],discount=0.):
+	if modern:return field_food(men,mix,90,discount)*MARCH_TURNS
+	return field_food(men,mix,60,discount)*8
+
+func departure_warning(men,mix,food,discount=0.):
 	if not modern or men<=0:return ""
-	var target=provisions(men,mix)
+	var target=provisions(men,mix,discount)
 	if food>=target:return ""
 	var turns=int(food*MARCH_TURNS/target)
 	var time="仅够 %d 回合"%turns if turns else ("不足 1 回合" if food else "已断粮")
 	return "携粮 %d · 普通行军%s · 距 %d 回合缺 %d 粮"%[food,time,MARCH_TURNS,target-food]
 
-func departure_food(c,men,mix,carried=0):
-	return mini(maxi(0,c.grain),maxi(0,provisions(men,mix)-carried))
-func wage(men,mix=[],location=60):return upkeep(men,mix,PAY,location)
+func departure_food(c,men,mix,carried=0,discount=0.):
+	return mini(maxi(0,c.grain),maxi(0,provisions(men,mix,discount)-carried))
+func wage(men,mix=[],location=60,discount=0.):return roundi(upkeep(men,mix,PAY,location)*(1.-discount))
 func home_for(s,a):
 	var best=null
 	var dist=INF
@@ -139,7 +144,7 @@ func raw_ledger(s,c,staff=null):
 	var harvest=roundi(z.crop*factor*Works.factor(c,"水利")*s.armory.multiplier(book,"农书"))
 	if modern and c.type=="city":harvest=250+roundi(harvest*.5)
 	gross=roundi(gross*(1.+staff.civil))
-	harvest=roundi(harvest*(1.+staff.civil))
+	harvest=roundi(harvest*(1.+staff.crop))
 	var coin=roundi(gross*[1.,.7,.2][stage])
 	var crop=roundi(harvest*[1.,.6,.2][stage])
 	if modern and stage:
@@ -147,6 +152,7 @@ func raw_ledger(s,c,staff=null):
 		crop=0
 	var mouths=0 if c.type=="gate" else ceili(c.pop*(5 if modern else 2)/1000.)
 	var army=ceili(c.guard*(RESERVE_FOOD if modern else scale.guardFood)*[10,13,15][stage]/10000.)
+	army=roundi(army*(1.-staff.rations))
 	var pay=ceili(c.guard*scale.guardPay*.001)
 	var headcount=c.pool.size()
 	var salary=0
@@ -156,7 +162,7 @@ func raw_ledger(s,c,staff=null):
 	var posted_food=0
 	for a in s.armies.values():
 		if a.side!=c.side:continue
-		if a.p==c.p and s.stationed(a):posted_food+=ration(a)
+		if a.p==c.p and s.stationed(a):posted_food+=field_food(a.men,a.get("mix",[]),60,staff.rations)
 		var base=home_for(s,a)
 		if base and base.p==c.p:
 			field+=wage(a.men,a.get("mix",[]),rate(s,a))
@@ -164,7 +170,7 @@ func raw_ledger(s,c,staff=null):
 			for n in a.names:salary+=court.pay(s,n,"",staff.posts)
 	field=roundi(field*(1.-staff.military))
 	pay=roundi(pay*(1.-staff.military))
-	return {headcount=headcount,training=1.+staff.military,z=z,book=book,birth_factor=Works.factor(c,"民居")*s.armory.multiplier(book,"民书"),stage=stage,coin=coin,crop=crop,mouths=mouths,army=army+posted_food,posted_food=posted_food,pay=pay,salary=salary,custody=custody,field=field,gold=coin-pay-salary-field-custody,food=0 if modern and stage else crop-mouths-army-posted_food,pol=pol,bonus=bonus}
+	return {headcount=headcount,training=1.+staff.training,resources=staff.resources,repair=staff.repair,z=z,book=book,birth_factor=(1.+staff.birth)*Works.factor(c,"民居")*s.armory.multiplier(book,"民书"),stage=stage,coin=coin,crop=crop,mouths=mouths,army=army+posted_food,posted_food=posted_food,pay=pay,salary=salary,custody=custody,field=field,gold=coin-pay-salary-field-custody,food=0 if modern and stage else crop-mouths-army-posted_food,pol=pol,bonus=bonus}
 # Per-turn gross city output. Each row sets the rate on the excess only.
 # Rates are in tenths of a percent, including fractional food rates.
 const GOLD_BANDS=[[0,0],[2000,100],[5000,200],[10000,350],[20000,500],[30000,650]]
@@ -195,7 +201,7 @@ func deduct(books,plots,resource,net,loss,bands):
 		l[resource]-=amount
 		l[net]-=amount
 
-func accounts(s,side=null,replacement=null,opening=false):
+func accounts(s,side=null,replacement=null,opening=false,proposed=null):
 	var books={}
 	var groups={}
 	var territories={}
@@ -203,7 +209,7 @@ func accounts(s,side=null,replacement=null,opening=false):
 	for town in s.cities.values():
 		var c=replacement if replacement!=null and replacement.p==town.p else town
 		if side!=null and c.side!=side:continue
-		if not staff.has(c.side):staff[c.side]=court.rate(s,c.side)
+		if not staff.has(c.side):staff[c.side]=proposed if proposed!=null and c.side==side else court.rate(s,c.side)
 		# Preserve scenario army sizes without appointing the captains.
 		if opening:
 			c=c.duplicate()
@@ -446,12 +452,16 @@ func collect(s,c,l):
 	if forecast.has("trained"):c.trained=forecast.trained
 	c.pop+=forecast.net
 	c.guard+=forecast.men
-	if not l.stage and not l.shortage:corps.produce(c,l.bonus,l.incoming)
+	if not l.stage and not l.shortage:corps.produce(c,l.bonus,l.incoming,l.resources)
 	corps.refresh(c)
 	if modern:
 		war.update(c)
 		if not l.stage:
-			var repair=mini(5,mini(limits(c).wall-c.wall,int(funds[c.side]/10)))
+			# Carry sub-point repair across turns so +30% is 13 HP per two turns.
+			var due=5.*(1.+l.repair)+c.get("repair_fraction",0.)
+			var repair=clampi(floori(due+.000001),0,maxi(0,mini(limits(c).wall-c.wall,int(funds[c.side]/10))))
+			if repair>0 and c.wall+repair<limits(c).wall and l.repair>0.:c.repair_fraction=maxf(0.,due-floori(due+.000001))
+			else:c.erase("repair_fraction")
 			c.wall+=repair
 			funds[c.side]-=repair*10
 	elif not l.stage:c.wall=mini(l.z.wall,c.wall+4+int(l.pol/25))

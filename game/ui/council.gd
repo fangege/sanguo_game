@@ -33,6 +33,7 @@ func handle(g,key):
 			g.panel=""
 			g.action("运输总览")
 		return true
+	if g.turns.active or s.event or s.encounter.pending:return true
 	if key in court.JOBS:
 		job=key
 		page=0
@@ -43,6 +44,9 @@ func handle(g,key):
 		if court.appoint(s,s.player,job,n):
 			s.msg(n+"出任"+job if n else job+"已空缺")
 			s.bulletin(s.home(),"内政",s.note)
+		else:s.msg("请核对净金、伤势和现有官职")
+	g.hud.buttons.clear()
+	g.hud.queue_redraw()
 	return true
 
 func draw(h):
@@ -54,50 +58,54 @@ func draw(h):
 	var court=e.court
 	var people=court.available(s,s.player)
 	var posts=court.appointments(s,s.player)
-	var salary=int(e.scale.salary)
-	var governors=[]
-	for c in s.cities.values():
-		if c.side==s.player and e.governed(s,c):governors.append(c.gov)
+	var governors=court.governors(s,s.player)
 	var current=posts.get(job,"")
-	var status=s.recruits.balance(s,s.player)
-	h.window("中枢任免",112)
-	h.text(425,144,"国库 %d 金    每回合净金 %+d    俸禄合计 %d 金"%[e.funds[s.player],status.net,status.salary],17,h.gold)
-	for j in 2:
+	var books=e.accounts(s,s.player)
+	var net=e.governor_net(s,s.player,books)
+	var salary=0
+	for l in books.values():salary+=l.salary
+	h.window("中枢任免  ·  一相三公",112)
+	h.text(565,144,"国库 %d 金     每轮净金 %+d     俸禄合计 %d 金"%[e.funds[s.player],net,salary],17,h.gold)
+	for j in 4:
 		var role=court.JOBS[j]
 		var n=posts.get(role,"")
-		var x=185+j*545
-		h.button(x,199,132,role,role,h.jade if role==job else h.pale,true,46)
-		h.text(x+150,203,n if n else "空缺",20,h.gold if n else h.mist,125)
-		var value=court.strength(s,n,role)*.1
-		var text="全境税收、粮产 +%.1f%%"%value if j==0 else "补兵 +%.1f%%  军饷 −%.1f%%"%[value,value]
-		h.text(x+270,206,text if n else ("按政治提高全境税收与粮产" if j==0 else "按统率加快补兵、降低军饷"),16,h.white)
-	h.text(190,258,"普通 %d   太守 %d   两职各 %d 金 / 轮    ·    兼任太守按最高职计薪，负伤暂停加成"%[salary,salary*5,salary*15],16,h.mist)
-	h.button(1110,247,138,"卸任","卸任",h.pale,current!="",37)
+		var x=185+j*269
+		h.button(x,191,257,"%s  ·  %s  %d金"%[role,n if n else "空缺",court.SALARY[role]],role,h.jade if role==job else h.pale,true,46)
+	var power=court.strength(s,current,job)
+	var prefix="负伤暂停" if current and not power else "当前效果" if current else "满值效果"
+	h.text(190,251,court.FORMULA[job],17,h.amber)
+	h.text(421,251,prefix+"    "+court.effect(job,power if current else 100.),17,h.white)
+	h.button(1110,245,138,"卸任","卸任",h.pale,current!="",37)
 	var list=people.keys()
-	var stat=court.STAT[job]
-	list.sort_custom(func(a,b):return s.heroes[a][stat]>s.heroes[b][stat])
+	var scores={}
+	for n in list:scores[n]=court.strength(s,n,job)
+	list.sort_custom(func(a,b):return scores[a]>scores[b] if scores[a]!=scores[b] else a<b)
 	var pages=maxi(1,ceili(list.size()/6.))
 	page=clampi(page,0,pages-1)
-	for col in [[274,"人选"],[451,"所在"],[608,"职务"],[737,"政治" if job=="丞相" else "统率"],[850,"全局加成"],[997,"俸禄净增 / 轮"],[1176,"任免"]]:
+	var heading={"丞相":"税收","太尉":"军饷","司空":"建造费","司徒":"人口增长"}[job]
+	for col in [[274,"人选"],[451,"所在"],[608,"职务"],[737,"任职能力"],[850,heading],[997,"俸禄净增 / 轮"],[1176,"任免"]]:
 		h.center(col[0],293,col[1],16,h.amber)
 	if not list:h.center(720,445,"暂无在役武将",18,h.mist)
 	for i in mini(6,list.size()-page*6):
 		var n=list[page*6+i]
 		var y=319+49*i
 		var role=posts.find_key(n)
-		var extra=salary*(10 if n in governors else 14)
-		if current:extra-=salary*(10 if current in governors else 14)
+		var extra=court.extra(s,job,n,current,governors)
+		var ok=net>=maxi(0,extra)
 		h.skin("quiet",180,y,1078,46)
 		h.portrait(n,193,y+3,40)
 		h.text(246,y+10,n,18,h.gold,121)
 		h.center(451,y+11,people[n],16)
 		h.center(608,y+11,role if role else "太守" if n in governors else "在役",16,h.mist)
-		h.center(737,y+11,str(s.heroes[n][stat]),17)
-		h.center(850,y+11,"%.1f%%"%(court.strength(s,n,job)*.1),17,h.gold)
-		h.center(997,y+11,"—" if role else "%+d"%extra,17,h.coral if extra>status.net else h.white)
+		h.center(737,y+11,"%.1f"%scores[n],17)
+		var ratio={"丞相":.15,"太尉":-.15,"司空":-.2,"司徒":.25}[job]
+		h.center(850,y+11,"%+.1f%%"%(scores[n]*ratio),17,h.gold)
+		h.explain(Rect2(692,y,215,46),court.effect(job,scores[n]))
+		h.center(997,y+11,"—" if role else "%+d"%extra,17,h.coral if not ok else h.white)
 		var injured=s.heroes[n].injury>0
-		h.button(1110,y+4,131,"负伤" if injured else "现任" if n==current else "已任他职" if role else "任命","授职/"+n,h.jade,not injured and not role)
-	h.text(189,635,"两职各限一人。换任自动卸下原职，全局加成最高 10%。",16,h.mist)
+		var action="负伤" if injured else "现任" if n==current else "已任他职" if role else "净金不足" if not ok else "换任" if current else "任命"
+		h.button(1110,y+4,131,action,"授职/"+n,h.jade,not injured and not role and ok)
+	h.text(189,635,"一人一职，可兼太守，按最高俸禄计。随军有效，负伤暂停。",16,h.mist)
 	pager(h,page,pages,"官")
 
 func pager(h,index,total,prefix):

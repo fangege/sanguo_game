@@ -57,7 +57,7 @@ func ford_watch(s,side,r,budget):
 		var p=watch.ford_watch
 		var home=s.cities.get(watch.origin)
 		if pressure(s,side,p,enemies)>0:watch.last_threat=s.state.day
-		var ration=s.economy.upkeep(watch.men,s.corps.sync(watch),s.economy.FOOD,120)
+		var ration=s.economy.field_food(watch.men,s.corps.sync(watch),120,s.economy.court.rate(s,side).rations)
 		var days=s.travel_days(home.p,s.path(home.p,p,side),watch.mix) if home else 1
 		if not home or home.side!=side or s.war.current(s,home) or watch.grain<=ration*(days+1) or watch.men<400 or s.state.day-watch.last_threat>=2 or (not watch.path and watch.p!=p):
 			withdraw(s,watch)
@@ -99,6 +99,7 @@ func launch(s,side,r,budget=99999):
 
 func execute(s,side,r,budget,choices,status,paired=false,watch=false):
 	var level=s.ai.level(s)
+	var cabinet=s.economy.court.rate(s,side)
 	for option in choices:
 		if not option is Dictionary or not option.has_all(["origin","target","goal","names","men"]):continue
 		if not option.names is Array or not option.men is int:continue
@@ -138,7 +139,7 @@ func execute(s,side,r,budget,choices,status,paired=false,watch=false):
 		if s.economy.modern:
 			var budget_left=budget
 			if c.gov in group:budget_left-=ceili(s.economy.limits(c).coin*s.heroes[c.gov].politics*.0011)
-			if s.economy.wage(option.men,mix)>budget_left or s.war.equipment(mix)*2>s.economy.funds[side]:
+			if s.economy.wage(option.men,mix,60,cabinet.military)>budget_left or s.war.equipment(mix)*2>s.economy.funds[side]:
 				mix=s.corps.plan(s,c,null,group,option.men,"thrifty")
 			if s.corps.issue(s,group,mix,s.corps.stock(s,c)):continue
 		if s.corps.total(mix)<500 or s.corps.conflict(c,mix):continue
@@ -180,22 +181,22 @@ func execute(s,side,r,budget,choices,status,paired=false,watch=false):
 			var e=s.economy
 			var allowed=budget
 			if c.gov in group:allowed-=ceili(e.limits(c).coin*s.heroes[c.gov].politics*.0011)
-			if e.wage(need,mix)>allowed:continue
+			if e.wage(need,mix,60,cabinet.military)>allowed:continue
 			var reserve=0
 			if level>=2 and not relief:
-				reserve=e.wage(need,mix,120)*(1 if level==2 else 2)
+				reserve=e.wage(need,mix,120,cabinet.military)*(1 if level==2 else 2)
 			if not relief and s.total(side)<=6:
-				reserve+=4*e.wage(need,mix,180)+6*(e.raw_ledger(s,c).salary+e.captive_cost()*c.captives.size())
-			if e.funds[side]<reserve+cost+rounds*e.wage(need,mix,180)+travel*e.wage(need,mix,120):continue
-			mission_food=rounds*e.upkeep(need,mix,e.FOOD,180)+travel*e.upkeep(need,mix,e.FOOD,120)
+				reserve+=4*e.wage(need,mix,180,cabinet.military)+6*(e.raw_ledger(s,c).salary+e.captive_cost()*c.captives.size())
+			if e.funds[side]<reserve+cost+rounds*e.wage(need,mix,180,cabinet.military)+travel*e.wage(need,mix,120,cabinet.military):continue
+			mission_food=rounds*e.field_food(need,mix,180,cabinet.rations)+travel*e.field_food(need,mix,120,cabinet.rations)
 			# Limit by ordinary marching rations, not the cheaper stationed rate.
-			var ceiling=mini(c.grain,24*e.upkeep(need,mix,e.FOOD,90))
+			var ceiling=mini(c.grain,24*e.field_food(need,mix,90,cabinet.rations))
 			if defended:
 				# Keep one more ration for a decision or the first return step.
-				mission_food+=mini(maxi(0,ceiling-mission_food),e.upkeep(need,mix,e.FOOD,180))
+				mission_food+=mini(maxi(0,ceiling-mission_food),e.field_food(need,mix,180,cabinet.rations))
 			if watch:
-				mission_food=maxi(e.provisions(need,mix),(travel*2+5)*e.upkeep(need,mix,e.FOOD,120))
-				if c.grain<mission_food*2 or e.funds[side]<cost+10*e.wage(need,mix,120):continue
+				mission_food=maxi(e.provisions(need,mix,cabinet.rations),(travel*2+5)*e.field_food(need,mix,120,cabinet.rations))
+				if c.grain<mission_food*2 or e.funds[side]<cost+10*e.wage(need,mix,120,cabinet.military):continue
 			if ceiling<mission_food:continue
 			s.economy.funds[side]-=cost
 		s.corps.equip(c,mix)
@@ -206,7 +207,7 @@ func execute(s,side,r,budget,choices,status,paired=false,watch=false):
 		var men=s.corps.total(mix)
 		c.guard-=men
 		s.corps.refresh(c)
-		var supplies=mini(c.grain,maxi(mission_food,s.economy.provisions(men,mix)))
+		var supplies=mini(c.grain,maxi(mission_food,s.economy.provisions(men,mix,cabinet.rations)))
 		c.grain-=supplies
 		var uid=s.spawn(c.p,group,men,side,"普通步兵",supplies)
 		var a=s.armies[uid]
@@ -240,7 +241,7 @@ func execute(s,side,r,budget,choices,status,paired=false,watch=false):
 			s.state.joint_orders=s.state.get("joint_orders",0)+1
 		elif level>=2 and not reinforcing and option.goal==d.p and d.guard>men*(.85 if level==2 else .6) and s.economy.modern:
 			# A second paid march from another origin. Both routes must be feasible.
-			var left=budget-s.economy.wage(men,mix)
+			var left=budget-s.economy.wage(men,mix,60,cabinet.military)
 			var partners=choices.filter(func(v):return v is Dictionary and v.has("origin") and v.origin!=c.p and v.get("goal")==d.p and v.get("target")==d.p)
 			if left>=30 and partners and s.ai.profile(s,side) not in s.ai.planners:
 				execute(s,side,r,left,partners,status,true)

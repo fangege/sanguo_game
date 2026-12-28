@@ -197,7 +197,7 @@ func roster(h):
 	else:
 		var limit=mini(c.guard,g.draft_limit())
 		var mix=g.layout.saved if g.layout.saved and s.corps.total(g.layout.saved)==g.troops else s.corps.plan(s,c,null,g.draft,g.troops) if g.draft else []
-		var food=s.economy.departure_food(c,g.troops,mix)
+		var food=s.economy.departure_food(c,g.troops,mix,0,s.economy.court.rate(s,c.side).rations)
 		var fee=s.war.equipment(mix) if g.draft and s.economy.modern else 0
 		var ok=g.draft and g.troops>=0 and g.troops<=limit and s.economy.funds[c.side]>=fee
 		var msg="请点选最多三名健康武将，第一位为主将"
@@ -205,7 +205,7 @@ func roster(h):
 			msg="兵力 %d / %d    %d 粮   "%[g.troops,limit,food]+"、".join(g.draft)
 			if not g.troops:msg="仅调将 · 不可进攻    "+"、".join(g.draft)
 			if not ok:msg+="    兵力不足"
-		var shortage=s.economy.departure_warning(g.troops,mix,food) if ok else ""
+		var shortage=s.economy.departure_warning(g.troops,mix,food,s.economy.court.rate(s,c.side).rations) if ok else ""
 		h.text(80,590 if shortage else 602,msg,27,h.gold,1250)
 		if shortage:
 			h.box(78,627,1272,42,Color("601e1b"),h.amber)

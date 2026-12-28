@@ -115,6 +115,9 @@ static func paused(s,c):
 	return ""
 
 # old alone = dismantle, both names = replace, target alone = build/upgrade.
+static func price(s,c,n):
+	return roundi(PRICE[n]*(1.-s.economy.court.rate(s,c.side).build))
+
 static func quote(s,c,target,old=""):
 	if c.type!="city" or not c.side in s.economy.funds:return {error="仅城市可建设"}
 	if c.has("project"):return {error="已有工程"}
@@ -133,8 +136,9 @@ static func quote(s,c,target,old=""):
 		if occupied(c)>slots(c):return {error="请先腾出超额地块"}
 	elif not eligible(c,target,n):
 		return {error="建筑暂停使用" if n>1 else "用地已满，请选已有建筑改建"}
-	var cost=PRICE[n]-back
-	return {error="金钱不足" if cost>s.economy.funds[c.side] else "",tier=n,days=duration(s,c,n),price=PRICE[n],back=back,net=cost}
+	var charge=price(s,c,n)
+	var cost=charge-back
+	return {error="金钱不足" if cost>s.economy.funds[c.side] else "",tier=n,days=duration(s,c,n),price=charge,back=back,net=cost}
 
 static func order(s,c,side,target,old=""):
 	if not c or c.side!=side or not is_same(c,s.cities.get(c.p)):return false
@@ -187,7 +191,7 @@ static func automate(s,ledgers):
 			var b=books[x]
 			var reserve=maxi(3000,4*b.expense)+maxi(0,-b.net)*6
 			budgets[x]=mini(s.economy.funds[x]-reserve,int(s.economy.funds[x]*.4))
-		if budgets[x]<PRICE[1]:continue
+		if budgets[x]<price(s,c,1):continue
 		var data=s.corps.db.cities[c.id]
 		var danger=false
 		for a in s.armies.values():
@@ -209,13 +213,13 @@ static func automate(s,ledgers):
 		for i in KINDS.size():
 			var k=KINDS[i]
 			var n=c.get("structures",{}).get(k,0)+1
-			if not eligible(c,k,n) or PRICE[n]>budgets[x]:continue
+			if not eligible(c,k,n) or price(s,c,n)>budgets[x]:continue
 			var score=priority[i]/(1.+.45*(n-1))+minf(8.,c.pop/20000.)
 			if score>picks.get(x,{}).get("score",-1):picks[x]={city=c,kind=k,score=score}
 	for x in picks:
 		var o=picks[x]
 		if order(s,o.city,x,o.kind) and x==s.player:
-			s.bulletin(o.city.p,"内政","%s太守开工 · %s %d 级，花费 %d 金"%[o.city.title,o.kind,o.city.project.tier,PRICE[o.city.project.tier]])
+			s.bulletin(o.city.p,"内政","%s太守开工 · %s %d 级，花费 %d 金"%[o.city.title,o.kind,o.city.project.tier,price(s,o.city,o.city.project.tier)])
 
 static func teach(s,c,n,amount):
 	var bonus=level(c,"学宫")

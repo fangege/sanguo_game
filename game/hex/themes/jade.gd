@@ -322,8 +322,14 @@ func morale_panel(h,item):
 	h.draw_colored_polygon(edge,GOLD)
 	h.draw_colored_polygon(PackedVector2Array([shield+Vector2(0,-6),shield+Vector2(5,-4),
 		shield+Vector2(4,1),shield+Vector2(0,5)]),tint)
-	h.center(x+152,y-12,"攻+%d%%"%item.bonus.x,18,LIGHT)
-	h.center(x+240,y-12,"防+%d%%"%item.bonus.y,18,LIGHT)
+	if item.get("marshal",0.)>0:
+		h.center(x+152,y-11,"攻+%.1f%%"%item.bonus.x,14,LIGHT)
+		h.center(x+240,y-11,"防+%.1f%%"%item.bonus.y,14,LIGHT)
+		plaque(h,Rect2(x+72,y+16,134,23),tint.darkened(.5),GOLD,5.)
+		h.center(x+139,y+17,"含太尉 +%.1f%%"%item.marshal,14,LIGHT)
+	else:
+		h.center(x+152,y-12,"攻+%d%%"%item.bonus.x,18,LIGHT)
+		h.center(x+240,y-12,"防+%d%%"%item.bonus.y,18,LIGHT)
 
 func command_row(h,info):
 	var applied=info.applied>0

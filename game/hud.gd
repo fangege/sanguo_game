@@ -819,7 +819,7 @@ func city():
 	var caps=s.freight.limits(s,c)
 	var bases=s.corps.base_depot(c)+[z.guard,s.Works.base_storage(c)]
 	var stars=[d.horses,d.iron,d.wood,0,c.get("agri",1)]
-	var gains=s.corps.output(c,l.bonus) if not l.stage and not l.get("shortage",c.grain+l.food<0) else [0,0,0]
+	var gains=s.corps.output(c,l.bonus,l.resources) if not l.stage and not l.get("shortage",c.grain+l.food<0) else [0,0,0]
 	gains+=[forecast.men,l.food]
 	for i in 5:
 		var x=467+143*i
@@ -889,8 +889,8 @@ func dispatch():
 	var limit=mini(cap,c.guard)
 	var manual=g.layout.saved and s.corps.total(g.layout.saved)==g.troops
 	var mix=g.layout.saved if manual else (s.corps.plan(s,c,null,g.draft,g.troops) if g.draft else [])
-	var goal=s.economy.provisions(g.troops,mix)
-	var food=s.economy.departure_food(c,g.troops,mix)
+	var goal=s.economy.provisions(g.troops,mix,s.economy.court.rate(s,c.side).rations)
+	var food=s.economy.departure_food(c,g.troops,mix,0,s.economy.court.rate(s,c.side).rations)
 	var fee=s.war.equipment(mix) if g.draft and s.economy.modern else 0
 	var issue=""
 	if not g.draft:issue="请先选择武将"
@@ -909,7 +909,7 @@ func dispatch():
 	var projected=s.recruits.preview(s,c,g.draft,[],g.troops,null,mix)
 	text(180,580,"携粮 %d   净金 %+d"%[food,projected],15,coral if projected<0 or food<goal else muted)
 	if g.draft and not issue and food<goal:
-		var warning=s.economy.departure_warning(g.troops,mix,food)
+		var warning=s.economy.departure_warning(g.troops,mix,food,s.economy.court.rate(s,c.side).rations)
 		if warning:
 			box(584,640,423,40,Color("601e1b"),amber)
 			center(795,649,warning,15,white)

@@ -579,12 +579,15 @@ func open_line(a,p,left):
 	return false
 
 # Derive the total from living officers. No permanent bonus on the campaign army.
+func marshal(side):
+	return spec.court_morale[side] if spec.has("court_morale") else 0.
+
 func morale(side,roster=null):
 	if roster==null:roster=units
 	var total=Vector2i.ZERO
 	for v in roster.values():
 		if v.k==7 and v.s==side and v.hp>0:total+=v.spirit
-	return total
+	return Vector2(total)+Vector2.ONE*marshal(side) if marshal(side)>0 else total
 
 func escort_of(hero):
 	var troop=units.get(hero.bound)

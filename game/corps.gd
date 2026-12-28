@@ -108,9 +108,12 @@ func depot(c):
 	return [Works.specialized(base[0],d.horses,Works.factor(c,"马厩")),
 		Works.specialized(base[1],d.iron,Works.factor(c,"铁匠铺")),Works.specialized(base[2],d.wood)]
 
-func output(c,bonus=0.):
+func output(c,bonus=0.,effects=null):
 	if c.type=="gate":return [0,0,0]
-	return yield_at_site(c,bonus)
+	var amounts=yield_at_site(c,bonus)
+	if effects!=null:
+		for j in 3:amounts[j]=roundi(amounts[j]*(1.+effects[j]))
+	return amounts
 
 # Opening stores and legacy inventory migration are one-off allocations.
 func yield_at_site(c,bonus=0.):
@@ -144,8 +147,8 @@ func prepare(c,migrate=false):
 			for j in 3:c.material[j]=maxi(c.material[j],issued[j])
 	refresh(c)
 
-func produce(c,bonus,booked=[0,0,0]):
-	var y=output(c,bonus)
+func produce(c,bonus,booked=[0,0,0],effects=null):
+	var y=output(c,bonus,effects)
 	var cap_=depot(c)
 	for j in 3:c.material[j]+=mini(y[j],maxi(0,cap_[j]-c.material[j]-booked[j]))
 

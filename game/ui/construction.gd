@@ -179,7 +179,7 @@ func detail(h,c,v,p,stopped):
 		var y=325+(j-1)*38
 		var col=h.gold if j==Works.level(c,chosen) else h.white if j<=Works.ceiling(c) else h.dim
 		h.text(884,y,"%d 级    %s"%[j,effect(i,j)],18,col)
-		var status="已建" if j<=lv else "城级不足" if j>Works.ceiling(c) else "%d 金"%Works.PRICE[j]
+		var status="已建" if j<=lv else "城级不足" if j>Works.ceiling(c) else "%d 金"%Works.price(s,c,j)
 		h.center(1221,y,status,17,col)
 	h.draw_line(Vector2(882,441),Vector2(1276,441),h.hair)
 	if p:

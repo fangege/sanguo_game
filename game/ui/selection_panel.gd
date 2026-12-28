@@ -124,5 +124,5 @@ func draw(h,city):
 		h.center(x+w*.5,764,mix[i],13 if w<50 else 16)
 		var e=s.economy
 		var tip=s.corps.K[i]+"  "+str(mix[i])+" 人"
-		if e.modern:tip+=" · 驻城每千人 %d金 %d粮 · 全队本轮 %d金 %d粮"%[e.PAY[i],e.FOOD[i],e.wage(a.men,mix,e.rate(s,a)),e.ration(a,s)]
+		if e.modern:tip+=" · 基础每千人 %d金 %d粮 · 全队本轮 %d金 %d粮"%[e.PAY[i],e.FOOD[i],e.wage(a.men,mix,e.rate(s,a),e.court.rate(s,a.side).military),e.ration(a,s)]
 		h.explain(Rect2(x,671,w,121),tip)
