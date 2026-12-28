@@ -1,3 +1,8 @@
+import * as THREE from 'three'
+import {start} from './winter/start.js'
+import {loc} from './walk.js'
+import {wardrobe} from './cast.js'
+import {exploreStage} from './roam.js'
 import {unpackModel} from './assemble.mjs'
 import {useMotion} from './motion.js'
 import {createApp,reactive,computed,ref,onMounted,nextTick,onUnmounted,watch} from 'vue'
@@ -26,7 +31,9 @@ async function readResponse(r){
  if(!r.ok)throw Error([401,403].includes(r.status)?'请刷新页面确认设备授权':'审核服务暂不可用')
  return unpack(await r.json())
 }
-createApp({render,setup(){
+if(location.search.includes('zhuxi')||window.ZXoffline){
+ start({scene:valleyViewer,mode:exploreStage,vec:loc,Group:THREE.Group,Mesh:THREE.Mesh,box:THREE.BoxGeometry,sphere:THREE.SphereGeometry,cylinder:THREE.CylinderGeometry,rock:THREE.DodecahedronGeometry,mat:THREE.MeshLambertMaterial,basic:THREE.MeshBasicMaterial,people:wardrobe,inst:THREE.InstancedMesh,obj:THREE.Object3D,color:THREE.Color,scaleX:.08182,scaleZ:.08312})
+}else createApp({render,setup(){
  const initial=Math.max(0,findId(items,location.hash.slice(1)))
  let sequence=1
  function makePane(id,tab=-1){return {id,lod:0,member:0,motion:null,tabs:tab<0?[]:[tab],selected:tab,ready:false,err:'',mode:0,cam:{angle:0,zoom:100,spin:false,wire:false},request:0,colors:{},paletteRows:[],paletteOpen:false,paletteTarget:'',schemeName:'',schemeChoice:''}}
