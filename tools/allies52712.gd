@@ -77,6 +77,7 @@ func run():
 	a.eliminate(s,me)
 	check(not s.state.allies,"all three removed")
 	s.reset(me,"190",false,true)
+	s.state.renewal_seed=3 # Exercise two accepts and one manual rejection deterministically.
 	var active=s.economy.rules.ai.active
 	s.economy.rules.ai.active=false
 	for side in [me]+MATES:

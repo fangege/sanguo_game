@@ -77,9 +77,10 @@ func draw(h):
 		h.window("续盟请求" if q.renew else "结盟请求",112)
 		h.center(720,236,s.side_name(q.side)+("的盟约已到期" if q.renew else "提议与我方结盟"),28,h.gold)
 		h.center(720,306,"我方 %d 兵      %s      盟约 10 回合"%[stats[s.player].men,strength(h,q.side,stats[q.side].men)],20)
-		var willing=s.alliance.score(s,q.side,s.player,stats)>=45
+		var decision=s.alliance.renewal(s,q.side,s.player,stats) if q.renew else {}
+		var willing=decision.willing if q.renew else s.alliance.score(s,q.side,s.player,stats)>=45
 		h.center(720,362,"同盟共享视野、借道和援战，已有和约优先。" if s.sight.enabled else "双方共享战争、允许借道、自动援战。已有和约优先。",19)
-		h.center(720,414,risk_text(s,q.side),17,h.gold)
+		h.center(720,414,"续盟考量　"+decision.reason if q.renew else risk_text(s,q.side),17,h.gold)
 		h.center(720,464,"对方愿意签约" if willing else "对方决定不续盟" if q.renew else "对方已撤回提议",18)
 		if willing:h.button(474,535,220,"同意续盟" if q.renew else "接受结盟","接受盟约",h.jade)
 		h.button(746 if willing else 610,535,220,("不再续盟" if q.renew else "拒绝结盟") if willing else "知道了","拒绝盟约")

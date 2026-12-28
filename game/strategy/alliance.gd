@@ -55,7 +55,10 @@ func valid(state,starts):
 		if ask.renew:
 			if mine.get(y)!=state.day:return false
 		elif y in mine or mine.size()>=LIMIT or pairs.get(y,{}).size()>=LIMIT:return false
-	if raw:state.allies=pairs
+	if typeof(state.get("renewal_seed",0))!=TYPE_INT:return false
+	if raw:
+		state.allies=pairs
+		if not state.has("renewal_seed"):state.renewal_seed=state.get("seed_state",0)
 	return true
 
 # Derived wars never manufacture battle reports, losses or a right to demand gold.
@@ -114,6 +117,60 @@ func situation(s):
 func score(s,x,y,stats,gift=0):
 	return s.ai.diplomats[s.ai.profile(s,x)].score(s,x,y,stats,gift)+s.regent.difficulty.coalition(s,x,y,stats)
 
+# Shared wars alone should not perpetuate a treaty. Only treat a front
+# recorded for both signatories as a direct common enemy.
+func renewal_context(s,x,y,stats):
+	var fronts=s.state.get("fronts",{})
+	var direct=false
+	var indirect=false
+	for z in stats:
+		if z in [x,y] or z in s.state.defeated or s.at_peace(x,z) or s.at_peace(y,z):continue
+		if s.peace.key(x,z) in fronts and s.peace.key(y,z) in fronts:
+			if stats[z].men>maxi(stats[x].men,stats[y].men):return "strong"
+			direct=true
+		elif not direct and not indirect and war(s,x,z) and war(s,y,z):indirect=true
+	return "direct" if direct else "indirect" if indirect else "none"
+
+func renewal_risk(s,x,y,stats,context):
+	var style=s.ai.profile(s,x)
+	var rate={"none":30,"indirect":22,"direct":15,"strong":2}[context]
+	if context=="strong":
+		return {rate=rate,reason="共同强敌仍在，双方需要彼此支援"}
+	var reason={"none":"暂无共同敌人","indirect":"只有同盟牵连，缺少共同战线","direct":"双方正与同一敌军交战"}[context]
+	var us=stats[x]
+	var them=stats[y]
+	if them.men>maxi(1,us.men)*3 or them.cities.size()>=s.cities.size()*.4:
+		rate+=6
+		reason="对方担心我方势力过强"
+	if y in us.near:
+		var open_flank=false
+		for other in us.near:
+			if other!=y and other not in s.state.defeated and not s.at_peace(x,other):
+				open_flank=true
+				break
+		if not open_flank:
+			rate+=6
+			reason="对方扩张受限，希望保留进军方向"
+	if style=="ally":rate-=5
+	if style=="rush":rate+=4
+	if s.regent.difficulty.coalition(s,x,y,stats)>0:rate-=4
+	return {rate=clampi(rate,5,60),reason=reason}
+
+# One stable treaty roll. A second AI gets a veto at its own threshold
+# without rolling a second time. UI previews never advance the campaign RNG.
+func renewal(s,x,y,stats):
+	var context=renewal_context(s,x,y,stats)
+	var result=renewal_risk(s,x,y,stats,context)
+	if y!=s.player:
+		var other=renewal_risk(s,y,x,stats,context)
+		if other.rate>result.rate:result=other
+	var dice=RandomNumberGenerator.new()
+	var due=s.state.allies[x][y]
+	dice.seed=hash([s.state.get("renewal_seed",0),s.state.get("era","legacy"),s.player,s.peace.key(x,y),due])
+	result.willing=dice.randi_range(0,99)>=result.rate
+	result.context=context
+	return result
+
 func announce(s,line):
 	s.revision+=1
 	s.bulletin(s.home(),"外交",line)
@@ -123,6 +180,7 @@ func ratify(s,x,y,renew=false):
 	if renew:
 		if not linked(s,x,y) or remaining(s,x,y)>0:return false
 	elif blocked(s,x,y):return false
+	if not s.state.has("renewal_seed"):s.state.renewal_seed=s.rng.seed
 	if not s.state.has("allies"):s.state.allies={}
 	for side in [x,y]:
 		if not s.state.allies.has(side):s.state.allies[side]={}
@@ -166,7 +224,11 @@ func answer(s,accept):
 	var x=s.player
 	var y=q.side
 	s.state.erase("invitation")
-	if accept and (q.renew or not blocked(s,x,y)) and score(s,y,x,situation(s))>=45:
+	var willing=false
+	if accept:
+		var stats=situation(s)
+		willing=renewal(s,y,x,stats).willing if q.renew else (not blocked(s,x,y) and score(s,y,x,stats)>=45)
+	if willing:
 		ratify(s,x,y,q.renew)
 	elif q.renew:end(s,x,y)
 	else:announce(s,"未与"+s.side_name(y)+"结盟")
@@ -183,7 +245,7 @@ func daily(s):
 			unavailable.append_array([x,y])
 			if s.player in [x,y]:continue
 			if not stats:stats=situation(s)
-			if score(s,x,y,stats)>=45 and score(s,y,x,stats)>=45:ratify(s,x,y,true)
+			if renewal(s,x,y,stats).willing:ratify(s,x,y,true)
 			else:end(s,x,y)
 	if not s.economy.rules.ai.active or s.state.day%3 or s.state.ends:return
 	if not stats:stats=situation(s)

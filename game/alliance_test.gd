@@ -4,6 +4,7 @@ func check(g):
 	var s=g.sim
 	var al=s.alliance
 	g.begin("wei","228")
+	s.state.renewal_seed=3
 	for i in 3:s.daily()
 	assert(al.linked(s,"shu","wu") and al.linked(s,"wu","shu"))
 	assert(al.remaining(s,"shu")==10)
@@ -20,6 +21,7 @@ func check(g):
 	g.action("拒绝盟约")
 	assert(not al.partner(s,"dong"))
 	g.begin("shu","228")
+	s.state.renewal_seed=3
 	var ai=s.economy.rules.ai
 	var active=ai.active
 	ai.active=false
