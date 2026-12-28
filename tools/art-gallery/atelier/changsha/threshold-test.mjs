@@ -11,6 +11,21 @@ export function inspectDoors(day,geo){
   inspectFoundations(place,geo)
   const back=day.s.player.slice()
   assert.equal(findDoor(day.s),door)
+  if(place.portal){
+   for(let j=0;j<24;j++)day.walk(.08,0,-1,true)
+   const here=place.local(...day.s.player)
+   assert(here.z>12.73&&here.z<13.1,door.name)
+   assert.equal(findDoor(day.s),door)
+   enter(day.s);day.load(day.save())
+   assert(!day.s.room&&dist(day.s.player,back)<.001)
+   for(const z of [12,7,-5]){
+    day.s.player=[...place.map(0,z),place.height(z)]
+    day.load(day.save())
+    assert(dist(day.s.player,back)<.001)
+   }
+   console.log('PASS',door.name,'closed threshold and old saves restored outside')
+   continue
+  }
   const checkpoints=[]
   function go(x,z){
    const dest=place.map(x,z)
@@ -27,7 +42,6 @@ export function inspectDoors(day,geo){
    assert(place.plan.nearby(place.local(...day.s.player)).title.includes('北边箱'))
    go(-2.87,-5.52);go(-2.87,1.56);go(0,1.56)
   }else{
-   if(door.id==='temple'){go(-1.35,7.9);go(-1.35,.2);go(0,.2)}
    go(0,-6.14)
   }
   assert(place.plan.nearby(place.local(...day.s.player)))

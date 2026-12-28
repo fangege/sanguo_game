@@ -9,7 +9,7 @@ export function campus(id){
   plan:()=>campusPlan(scholar),build:kit=>buildCampus(kit,scholar)}
 }
 function buildCampus(kit,school){
- const {gateOnly,plan,C,rnd,tint,put,ball,box,post,ring,line,path,face,plaque,roof,lantern,col,figure,lotus}=kit
+ const {gateOnly,shut,plan,C,rnd,tint,put,ball,box,post,ring,line,path,face,plaque,roof,lantern,col,figure,lotus}=kit
  const {ground,half,deck,box:block}=plan,pm=[-1,1],{sin,cos,PI}=Math
  const stone=0x9a998c,basalt=0x616569,brick=0x757a78,wall=school?C.white:0xb24430,ink='#171e24',gold='#f5d99a'
  const sign=(x,y,z,w,h,t,bg=ink,fg=gold)=>plaque(x,y,z,w,h,t,bg,fg,h>w)
@@ -371,6 +371,7 @@ function buildCampus(kit,school){
    }else lantern(s*w*.297,h-1.06,f+.48)
    for(let k=0;k<4;k++)beam(s*(2.74+k*.25),h-.46+k*.14,f,.32,.27,1.46,C.red)
   }
+  if(gateOnly)shut(0,z,2.32,base,h-1.2,0x583122)
   box(0,h-.61,z,4.74,1.22,1.15,C.white)
   beam(0,h-.57,z+.72,5.01,1.54,1.27,C.red)
   for(let k=-7;k<=7;k++)beam(k*.345,h-1.24,z+.63,.081,.15,1.46)
@@ -505,6 +506,7 @@ function buildCampus(kit,school){
   for(const j of [-1,0,1]){
    const x=j*5.71,H=j?7.42:10.34,W=j?5.82:8.13,r=j?1.65:2
    arch(x,0,z,r,2.55,H,blue)
+   if(gateOnly)shut(x,z,r,0,2.55+r,0x782d22)
    for(const s of pm)box(x+s*(W/4+r/2),H*.5,z,W/2-r,H,1.02,blue)
    for(const y of [H-.28,H-2.36,H-2.1])beam(x,y,z+.57,W,.145,.38,0x564835)
    box(x,H-1.24,z+.55,W-.37,1.6,.19,0xe0d2ae)

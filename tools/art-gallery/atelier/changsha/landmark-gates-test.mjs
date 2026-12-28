@@ -23,11 +23,18 @@ export function inspectLandmarkGates({group},day,geo){
   })
   const bounds=new T.Box3().setFromObject(gate),size=bounds.getSize(new T.Vector3())
   assert(size.y>.19&&size.y<.62&&Math.max(size.x,size.z)>.45,name)
+  // Test the actual meshes at eye level, including all four side doors.
+  gate.updateWorldMatrix(true,true)
+  for(const offset of site===9?[0]:[-1,0,1]){
+   const u=offset*(site===4?6.48*.0304:5.71*.0234)
+   const ray=new T.Raycaster(gate.localToWorld(new T.Vector3(u,.043,.09)),new T.Vector3(0,0,-1).applyQuaternion(gate.quaternion),0,.11)
+   assert(ray.intersectObject(gate,true).length>0,name+' door '+offset)
+  }
   yards.update(p)
   const spot=day.courts.places.find(o=>o.title.site===site)
   if(spot){
    const hit=(x,z,h)=>yards.obstruct(...spot.map(x,z),spot.origin.y+h*unit)
-   assert.equal(hit(0,12,1.65),false)
+   assert.equal(hit(0,12,1.65),true)
    assert.equal(hit(0,12,4),true)
    assert.equal(hit(2.56,12,1.3),true)
    assert.equal(gate.position.y,spot.origin.y)
@@ -36,8 +43,9 @@ export function inspectLandmarkGates({group},day,geo){
      assert.equal(hit(s*a,13.54,1),true)
      assert.equal(geo.floor(...spot.map(s*a,13.54)),undefined)
     }
-    assert.equal(hit(s*sideDoor,12,1.6),false)
-    for(let z=10;z<=15;z+=.25)assert(Math.abs(geo.floor(...spot.map(s*sideDoor,z))-spot.height(z))<1e-6)
+    assert.equal(hit(s*sideDoor,12,1.6),true)
+    assert.equal(geo.floor(...spot.map(s*sideDoor,12)),undefined)
+    for(let z=13;z<=15;z+=.25)assert(Math.abs(geo.floor(...spot.map(s*sideDoor,z))-spot.height(z))<1e-6)
    }
   }
   yards.remove()

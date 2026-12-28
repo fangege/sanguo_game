@@ -60,19 +60,16 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict')
  }
  for(const [id,index,name] of [['temple',4,'开福寺'],['school',9,'岳麓书院'],['office',2,'衙门'],['tomb',14,'马王堆地宫']]){
   await view(index,id)
-  assert.equal(await screen.locator('[data-cmd=act]').textContent(),'导览')
+  const portal=id==='school'||id==='temple'
+  assert.equal(await screen.locator('[data-cmd=act]').textContent(),portal?(id==='school'?'入院':'入寺'):'导览')
   if(!gallery||id==='school')await snap(id+'-gate')
-  if(id==='school'){
-   await p.keyboard.down('w')
-   await p.waitForFunction(()=>document.querySelector('.cs-life.indoors'))
-   await p.keyboard.up('w')
-   await run('save')
-   const data=await p.evaluate(()=>JSON.parse(localStorage['changsha-life-1']))
-   assert(!data.state.room&&data.state.player[0]<459)
-   await p.keyboard.down('s')
-   await p.waitForFunction(()=>!document.querySelector('.cs-life.indoors'))
-   await p.keyboard.up('s')
-   console.log('PASS walk through actual gate in both directions')
+  if(portal){
+   await run('act')
+   await p.waitForSelector('.kf.walk')
+   await p.locator('.kf .return').evaluate(e=>e.click())
+   await view(index,id,1)
+   assert.equal(await screen.locator('.seal').textContent(),'长沙府')
+   continue
   }
   await view(index,id,1);await snap(id)
   assert.equal(await screen.locator('.seal').textContent(),name)

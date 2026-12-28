@@ -8,6 +8,7 @@ export const unit=.032,front=15,sideDoor=6.48*.0304/unit
 export function grounds(geo){
  const places=doors.map(title=>{
   const [x0,z0]=sites[title.site][1],plan=floorPlan(title.id)
+  const portal=title.id==='school'||title.id==='temple'
   const east=title.id==='school',angle=east?Math.PI/2:0
   const toe=geo.track(x0,z0)??geo.base(x0,z0)+.002
   const lift=east?.028:plan.tomb?0:.012
@@ -29,6 +30,7 @@ export function grounds(geo){
    if(Math.abs(x0-u)>11||Math.abs(z0-v)>11)return
    const {x,z}=local(u,v)
    if(z>front+.00001||z<(plan.tomb?-8.45:-10.21))return
+   if(portal&&z>=11.4&&z<=12.73&&Math.abs(x)<(east?11:9.3))return {x,z,clear:false,place}
    const a=Math.abs(x),side=title.id==='temple'?Math.abs(a-sideDoor):Infinity
    if(title.id==='temple'&&z>=12.5&&z<14.32&&(Math.abs(a-4.16)<.71||Math.abs(a-7.98)<.71))return {x,z,clear:false,place}
    if(east&&z>=12.54&&z<13.69&&a<3.99&&a>1.95)return {x,z,clear:false,place}
@@ -42,7 +44,7 @@ export function grounds(geo){
   // Bare graded terrain in local metres. The walkable floor already includes
   // the raised courtyard and cannot serve as a foundation datum.
   const groundAt=(x,z)=>(geo.base(...map(x,z))-y)/unit
-  const place={title,origin,angle,map,local,locate,plan,height,x0,z0,lift,groundAt}
+  const place={title,portal,origin,angle,map,local,locate,plan,height,x0,z0,lift,groundAt}
   return place
  })
  function at(p){
@@ -71,7 +73,7 @@ export function visitorRoutes(people,courts){
     const inbound=t-begin<end-t
     const f=limit((inbound?t-begin:end-t)/(7+i),0,1)
     const {p:[x,z],yaw}=route.at(f)
-    return {activity:event.activity,p:[...site.map(x,z),site.height(z)],yaw:site.angle+(f===1?Math.PI:yaw+(inbound?0:Math.PI)),walk:f<1}
+    return {activity:event.activity,inside:z<13.05&&z>10.92,p:[...site.map(x,z),site.height(z)],yaw:site.angle+(f===1?Math.PI:yaw+(inbound?0:Math.PI)),walk:f<1}
    }
   }
  }

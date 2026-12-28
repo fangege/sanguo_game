@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {precinct} from './precinct.js'
-import {unit,sideDoor} from './grounds.js'
+import {unit} from './grounds.js'
 
 // No second camera, scene render or avatar. Everything lives below city.group.
 export function districts(group,courts,uniforms,renderer){
@@ -43,8 +43,7 @@ export function districts(group,courts,uniforms,renderer){
   uniforms.burial.value=spot.plan.tomb?1:0
   renderer.shadowMap.needsUpdate=true
  }
- // Leave the opening clear in both directions. Shorten the boom in a wall
- // or under a lintel instead of lifting it through the roof.
+ // Closed landmark doors stop the camera. The office and tomb remain walkable.
  function obstruct(x,z,y){
   if(!live)return null
   const spot=live.spot,q=spot.local(x,z),a=Math.abs(q.x),b=q.z,h=(y-spot.origin.y)/unit
@@ -56,7 +55,7 @@ export function districts(group,courts,uniforms,renderer){
    const temple=spot.title.id==='temple'
    if(temple&&b>12.48&&b<14.3&&(Math.abs(a-4.16)<.69||Math.abs(a-7.98)<.69)&&h<2.32)return true
    if(spot.title.id==='school'&&b>11.61&&b<13.68&&a>1.67&&a<4.05)return true
-   if(b>11.32&&b<12.73&&(a>1.7||h>3.32)&&!(temple&&Math.abs(a-sideDoor)<1&&h<2.11))return true
+   if(b>11.32&&b<12.73&&(spot.portal||a>1.7||h>3.32))return true
    if(b< -9.45||a>7.38||b< -1.65&&h>4.82)return true
   }
   return spot.plan.barriers.some(o=>Math.abs(q.x-o.x)<o.w/2+.11&&Math.abs(q.z-o.z)<o.d/2+.11&&h<o.h+.32)

@@ -39,6 +39,27 @@ export function kaifu(site,gateOnly=false){
   const col=white.set(color)
   for(const p of [a,b,c,a,c,d]){surfaces.push(...p);shades.push(col.r,col.g,col.b)}
  }
+ // The closed leaves are recessed behind the arch or timber jambs. The
+ // lintel masks their upper corners, including on the smaller side doors.
+ function shut(x,z,r,bottom,top,paint){
+  const h=top-bottom,mid=bottom+h/2,bronze=0xd2a45b
+  box(x,mid,z,2*r+.075,h+.08,.14,0x311916)
+  for(const s of sides){
+   for(let j=0;j<5;j++){
+    const u=x+s*r*(j+.5)/5
+    box(u,mid,z+.074,r*.197,h,.048,j%2?paint:tint(paint,.89))
+   }
+   const u=x+s*r*.5
+   for(const y of [.12,.72]){
+    box(u,bottom+h*y,z+.117,r*.98,.106,.071,0x53251c)
+    for(const k of [-1,0,1])box(u+k*r*.36,bottom+h*y,z+.159,.066,.066,.047,bronze)
+   }
+   const a=x+s*r*.187,b=bottom+h*.437
+   box(a,b,z+.12,.26,.26,.06,0xa77b40,0,0,pi/4)
+   box(a,b,z+.18,.1,.1,.13,bronze)
+   ring(a,b-.137,z+.23,.143,bronze)
+  }
+ }
  function plaque(x,y,z,w,h,name,bg='#352520',ink='#ffdb84',vertical=false){
   if(!globalThis.document)return
   const canvas=document.createElement('canvas'),g=canvas.getContext('2d')
@@ -138,12 +159,14 @@ export function kaifu(site,gateOnly=false){
   }
   for(const s of [0,-1,1]){
    const x=s*6.48,r=s?1.38:1.98,h=s?2.00:2.59,w=s?6.52:7.86,top=s?7.14:10.72
+   if(gateOnly)shut(x,75,r,0,h+r,0x972f25)
    for(const sign of sides){
     const a=x+sign*(r/2+w/4)
     box(a,top/2,75,w/2-r,top,1.34,C.white)
     box(a,.47,75,w/2-r,.94,1.4,C.red)
     box(x+sign*(w/2-.15),top*.55,75.73,.22,top*.9,.17,C.red)
     box(x+sign*(r+.055),h/2,75.7,.13,h,.15,0xa59379)
+    if(gateOnly)continue
     // Open inward, with studs and ring pulls on both red leaves.
     box(x+sign*(r-.08),h*.65,74.55,.14,h*1.28,r,C.red)
     for(let k=0;k<5;k++)for(let t=0;t<3;t++)ball(x+sign*(r-.17),.48+k*.48,74.55+(t-1)*r*.35,.042,.042,.042,C.gold)
@@ -364,7 +387,7 @@ export function kaifu(site,gateOnly=false){
  if(gateOnly&&!site){
   gate()
  }else if(site){
-  site.build({gateOnly,plan,C,rnd,tint,put,ball,box,post,ring,line,path,face,plaque,roof,lantern,col,figure,lotus})
+  site.build({gateOnly,shut,plan,C,rnd,tint,put,ball,box,post,ring,line,path,face,plaque,roof,lantern,col,figure,lotus})
  }else{
  gate()
  halls.forEach(hall)

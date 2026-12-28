@@ -117,7 +117,7 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
   }
   const place=!o&&!s.ride&&!s.path&&precinct(p)
   if(place){
-   $('strong').textContent=place===8?'岳麓书院 · 头门':place===9?'古麓山寺 · 山门':'古开福寺 · 山门'
+   $('strong').textContent=place===8?'岳麓书院 · 大门':place===9?'古麓山寺 · 山门':'古开福寺 · 山门'
    $('.task span').textContent=place===8?'按 E 入院 · 讲堂、御书楼与文庙':place===9?'按 E 入寺 · 大雄宝殿、六朝松与观音阁':'按 E 进入独立寺院 · 三进佛殿与碧浪湖'
    cmd('act').textContent=place===8?'入院':'入寺'
   }

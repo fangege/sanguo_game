@@ -117,14 +117,23 @@ export function templeViewer(el,cam,exit,stage=10){
   camera.rotateX(.085*Math.min(1,actual/4))
   describe()
  }
- function setView(i,index=0){
+ // Keep the approach and the camera on the inner side of the threshold.
+ const arrival=stage===8?7.7:stage===9?56:65
+ function setView(i,index){
   currentView=i;camera.zoom=1;camera.updateProjectionMatrix()
   walking=i===2;ctl.enabled=!walking;hero.root.visible=walking;keys.clear();stick=[0,0];actual=0;info=-1;down=null
   ui.classList.toggle('walk',walking)
   ui.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.view)===i))
   if(walking){
-   const [,x,z]=destinations[index]
-   pos.set(x,0,z);pan=site?(destinations[index][4]||0):index===destinations.length-2?-Math.PI/2:(index===4||index===5)?.29:0;pitch=destinations[index][5]??-.042;distance=6.35
+   if(nested&&index==null){
+    pos.set(0,0,arrival);pan=0;pitch=.185;distance=5.7
+   }else{
+    index??=0
+    const [,x,z,,heading,elevation]=destinations[index]
+    pos.set(x,0,z)
+    pan=site?(heading||0):index===destinations.length-2?-Math.PI/2:(index===4||index===5)?.29:0
+    pitch=elevation??-.042;distance=6.35
+   }
    hero.root.rotation.y=Math.PI+pan
    walk(0)
   }else{
@@ -151,7 +160,7 @@ export function templeViewer(el,cam,exit,stage=10){
  const resize=()=>{size();setView(0)}
  function tick(t){
   if(dead)return
-  frame=requestAnimationFrame(t)
+  frame=requestAnimationFrame(tick)
   if(t-last<31&&!changed)return
   const dt=Math.min(.08,(t-last)/1000);last=t
   if(!paused){time+=dt;water.uniforms.time.value=time}
@@ -175,15 +184,16 @@ export function templeViewer(el,cam,exit,stage=10){
  on(pad,'pointerdown',e=>{pad.setPointerCapture(e.pointerId);pressed=true;drag(e)})
  on(pad,'pointermove',e=>{if(pressed)drag(e)})
  on(pad,'lostpointercapture',()=>{pressed=false;stick=[0,0];pad.firstChild.style.transform=''})
+ const keyName=e=>/^Key[WASD]$/.test(e.code)?e.code.slice(-1).toLowerCase():e.key.toLowerCase()
  on(window,'keydown',e=>{
   if(e.target.matches?.('input,textarea,select')||e.ctrlKey||e.metaKey)return
   const pane=el.closest('.model-pane')
   if(pane&&document.querySelectorAll('.model-pane').length>1&&!pane.classList.contains('active'))return
-  const k=e.key.toLowerCase()
+  const k=keyName(e)
   if(k==='escape'){if(nested)exit();else setView(0)}
   if(walking&&/^(w|a|s|d|shift|arrowup|arrowdown|arrowleft|arrowright)$/.test(k)){keys.add(k);e.preventDefault()}
  })
- on(window,'keyup',e=>keys.delete(e.key.toLowerCase()));on(window,'blur',()=>keys.clear())
+ on(window,'keyup',e=>keys.delete(keyName(e)));on(window,'blur',()=>keys.clear())
  function snapshot(){return {valley:true,kaifu:true,stage,currentView,walking,pos:pos.toArray(),pan,pitch,distance,camera:camera.position.toArray(),aim:ctl.target.toArray()}}
  function restore(s){
   if(!s?.kaifu||(s.stage??10)!==stage)return
@@ -193,8 +203,11 @@ export function templeViewer(el,cam,exit,stage=10){
   changed=true
  }
  function show(item={}){
-  size();setView(nested?1:0);draw()
-  item.tris=renderer.info.render.triangles.toLocaleString('en-US');item.dim='独立院落';item.img=canvas.toDataURL('image/webp',.8)
+  size();setView(nested?2:0);draw()
+  if(nested){canvas.tabIndex=-1;canvas.focus({preventScroll:true})}
+  else{
+   item.tris=renderer.info.render.triangles.toLocaleString('en-US');item.dim='独立院落';item.img=canvas.toDataURL('image/webp',.8)
+  }
   frame=requestAnimationFrame(tick)
   return true
  }

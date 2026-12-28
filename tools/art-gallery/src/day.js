@@ -28,6 +28,13 @@ export function calendar(geo){
    s.bearing=a.bearing+g.angle;s.yaw=a.yaw+g.angle;s.pitch=a.pitch;s.zoom=Math.max(.16,a.zoom*unit)
    delete s.room
   }
+  // People saved in the old walk-through courtyard must not be trapped.
+  const threshold=courts.at(s.player)
+  if(!s.ride&&threshold?.place.portal&&threshold.z<=12.73){
+   const {x0,z0,angle}=threshold.place
+   s.player=[x0,z0,geo.floor(x0,z0)]
+   s.bearing=angle;s.yaw=angle+Math.PI;s.zoom=.4;s.pitch=.13
+  }
   if(rimDistance(...s.player)<=0&&!s.ride)s.player=start.player.slice()
   if(!s.ride){
    const f=forks.find(f=>dist(f.p,s.player)<7)

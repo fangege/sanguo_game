@@ -372,7 +372,6 @@ export function valleyViewer(el,cam,id){
    else mode(0)
   },place)
   temple.show()
-  if(fromStreet)temple.mode(2,place===8?2:0)
  }
  function mode(i){
   if(temple){temple.destroy();temple=null;ctl.enabled=true}
