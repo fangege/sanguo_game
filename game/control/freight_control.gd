@@ -57,6 +57,15 @@ func target(g,pos):
 		return g.sim.nearest(a.pos) if a.port>=0 else a.p
 	return g.hit(pos)
 
+func send_food(g,uid):
+	var t=active(g)
+	if not t:return
+	var s=g.sim
+	if not s.freight.recipient(s,t.side,uid):s.msg("只能给己方有兵的部队送粮")
+	elif not t.cargo[4]:s.msg("车上没有粮食，请先装粮")
+	elif not s.freight.food_order(s,t.id,uid):s.msg("暂时无法会合，请检查通路和围城状态")
+	elif t.has("recipient"):s.msg("已下令向%s运粮 · 随目标改道"%goal(s,t) if t.status!="欠费停运" else "欠费停运")
+
 func order(g,p):
 	var t=active(g)
 	if not t:return false
@@ -93,6 +102,7 @@ func action(g,k):
 	return true
 
 func goal(s,t):
+	if t.has("recipient"):return s.freight.army_label(s,t.side,t.recipient)
 	if s.freight.parked(s,t):return s.cities[t.p].title
 	if t.dest<0:return "原地待命"
 	if t.dest in s.cities:return s.cities[t.dest].title
@@ -111,7 +121,7 @@ func footer(h,t):
 		var x=300+i*154
 		h.skin("quiet",x,704,146,43)
 		h.center(x+73,714,f.NAMES[i]+"  "+str(t.cargo[i]),16,h.gold if t.cargo[i] else h.mist)
-	h.text(300,757,"右键地块待命，右键前往己城   ·   同格友军护卫可防截获",15,h.mist)
+	h.text(300,757,"右键己方军队送粮，右键己城送货，右键地块待命   ·   同格友军可护卫",15,h.mist)
 	h.text(300,782,"已付 %d 金   ·   本轮%s %d 金"%[t.paid,"已扣" if t.get("charged",false) else "预计",t.last_fee if t.get("charged",false) else f.price(t)],14,h.gold)
 	h.button(1105,665,150,"待命  S","运输停",h.jade,t.dest>=0)
 	h.button(1269,665,152,"返回原城" if not home else "原城停靠","运输返")

@@ -1,6 +1,8 @@
 extends RefCounted
 var origin=-1
 var dest=-1
+var uid=-1
+var armies=false
 var current=-1
 var page=0
 var path=[]
@@ -22,6 +24,8 @@ func open_panel(g,key):
 	var p=g.city_id if previous=="城池" else g.hud.menu.city
 	origin=p if p in s.cities and s.cities[p].side==s.player else s.home()
 	dest=-1
+	uid=-1
+	armies=false
 	current=-1
 	path=[]
 	cargo=s.freight.EMPTY.duplicate()
@@ -113,9 +117,19 @@ func action(g,k):
 			page=menu_page
 			mode="总览"
 		"运新":
+			if mode!="装运":
+				uid=-1
+				dest=-1
+				path=[]
+				cargo=f.EMPTY.duplicate()
+			current=-1
 			mode="装运"
 			page=0
+		"运军","运城":
+			armies=k=="运军"
+			page=0
 		"运源","运终","运改":
+			armies=k!="运源" and (uid>=0 if k=="运终" else t!=null and t.has("recipient"))
 			mode={"运源":"出发地","运终":"目的地","运改":"改道"}[k]
 			page=0
 		"运返":mode="详情" if mode=="改道" else "装运"
@@ -141,14 +155,19 @@ func action(g,k):
 					message="已在原城卸货"
 			else:message="原城不可达或被围"
 		"运发":
-			var id=f.dispatch(s,s.player,origin,dest,cargo,auto_store)
+			var id=f.dispatch(s,s.player,origin,dest,cargo,auto_store,uid)
 			if id>0:
 				current=id
+				uid=-1
 				mode="详情"
 				cargo=f.EMPTY.duplicate()
 				dest=-1
 				path=[]
-				if f.find(s,id).dest<0:
+				if not f.find(s,id):
+					mode="总览"
+					current=-1
+					message=s.note
+				elif f.find(s,id).dest<0:
 					g.action("运定位")
 				else:message="已装货，结束回合后启程"
 			else:message=s.note
@@ -158,6 +177,30 @@ func action(g,k):
 				current=id
 				menu_page=page
 				mode="详情"
+			if k.begins_with("运给/"):
+				if mode=="改道":
+					if not t or t.cargo[4]<=0:message="车上没有粮食"
+					elif f.food_order(s,current,id):
+						mode="详情" if f.find(s,current) else "总览"
+						message="已改为随队送粮" if t.has("recipient") else s.note
+					else:message="无法会合，请检查通路"
+					return true
+				if mode!="目的地":return true
+				var node=f.supply_node(s,f.recipient(s,s.player,id))
+				if node<0:
+					message="该队暂时无法接粮"
+					return true
+				var route=f.route(s,s.player,origin,node,false,true)
+				if node!=origin and not route:
+					message="没有可用通路"
+					return true
+				uid=id
+				dest=node
+				path=route
+				if cargo.slice(0,4).max():message="只运粮食，其他物资未装车"
+				for i in 4:cargo[i]=0
+				mode="装运"
+				return true
 			if k.begins_with("运选/"):
 				if mode=="改道":
 					if f.redirect(s,current,id):
@@ -165,6 +208,7 @@ func action(g,k):
 						message="已调整目的地"
 					else:message="请检查路线与围城状态"
 					return true
+				uid=-1
 				if mode=="出发地":
 					origin=id
 					dest=-1
@@ -180,6 +224,7 @@ func action(g,k):
 	return true
 
 func max_cargo(s,i):
+	if uid>=0 and i!=4:return 0
 	var f=s.freight
 	var cap=f.assets(s.cities[origin])[i]
 	return floori(float(cap)/f.LOT[i])*f.LOT[i]
@@ -241,20 +286,25 @@ func draw(h):
 		h.text(207,474,"已付 %d 金     最近扣费 %d 金     陆运 %d 金 / 轮     水运 %d 金 / 轮"%[t.paid,t.last_fee,f.fee(t.cargo,false),f.fee(t.cargo,true)],19)
 		var dock=f.parked(s,t)
 		var ok=dock and f.open(s,s.cities[t.p],t.side)
-		h.button(205,519,230,"抵达自动入库  "+("开" if t.get("auto_store",true) else "关"),"运自动",h.jade if t.get("auto_store",true) else h.pale)
+		if t.has("recipient"):
+			h.text(205,528,"随军送粮 · 抵达自动交粮，其他货物留车。",17,h.gold)
+		else:h.button(205,519,230,"抵达自动入库  "+("开" if t.get("auto_store",true) else "关"),"运自动",h.jade if t.get("auto_store",true) else h.pale)
 		if dock:
 			h.button(451,519,172,"全部入库" if f.handling_limit(s,t,false)==t.cargo else "尽量入库","运全卸",h.jade,ok and f.handling_limit(s,t,false).max()>0)
 			h.button(637,519,172,"部分入库","运部分",h.pale,ok)
 			h.button(823,519,172,"追加装载","运追加",h.pale,ok)
 			h.text(1010,529,("下轮自动补卸" if t.get("retry",false) else "驻城仍计费") if ok else "围城暂停装卸",16,h.gold)
-		else:h.text(464,528,"定位后右键下令，S 键待命。待命照付运费，关闭自动入库可带货驻城。",16,h.mist)
+		elif not t.has("recipient"):h.text(464,528,"定位后右键下令，S 键待命。待命照付运费，关闭自动入库可带货驻城。",16,h.mist)
 		var home=f.at_origin(s,t)
 		h.button(205,580,186,"定位到地图","运定位",h.jade)
 		h.button(412,580,186,"继续出发" if dock else "更改目的地","运改")
 		h.button(619,580,186,"原城停靠" if home else "召回原城","运召回",h.pale,not (dock and home))
 		h.button(826,580,186,"运输总览","运览")
 		if not home and not dock:h.button(1033,580,186,"销毁运输队","运销毁",h.red)
+	elif armies and mode in ["目的地","改道"]:
+		army_rows(h)
 	else:
+		if mode in ["目的地","改道"]:h.button(1070,190,168,"军队  ·  送粮","运军",h.jade)
 		var list=s.cities.values().filter(func(c):return c.side==s.player and (mode!="目的地" or c.p!=origin))
 		list.sort_custom(func(a,b):return s.point(a.p).distance_squared_to(s.point(origin))<s.point(b.p).distance_squared_to(s.point(origin)))
 		pager(h,list.size())
@@ -271,7 +321,40 @@ func draw(h):
 			h.button(1110,y+2,130,"选择" if ok else "围城中","运选/"+str(c.p),h.jade,ok)
 	if message:h.center(574 if mode not in ["装运","详情"] else 720,647 if mode not in ["装运","详情"] else 634,message,16,h.amber)
 
+func army_rows(h):
+	var s=h.s
+	var f=s.freight
+	var list=[]
+	var booked={}
+	for t in s.state.convoys:
+		if t.side==s.player and t.has("recipient") and (mode!="改道" or t.id!=current):
+			booked[t.recipient]=booked.get(t.recipient,0)+t.cargo[4]
+	for a in s.armies.values():
+		if not f.recipient(s,s.player,a.id):continue
+		var cost=maxi(1,s.economy.ration(a,s))
+		list.append({army=a,cost=cost,days=float(a.grain)/cost})
+	list.sort_custom(func(a,b):return a.days<b.days)
+	pager(h,list.size())
+	h.button(183,630,135,"返回","运返")
+	h.button(1070,190,168,"切换到据点","运城",h.jade)
+	h.text(190,201,"军队送粮    ·    按携粮可用轮数排序，驻城军平时消耗城粮",17,h.gold)
+	if not list:h.center(720,372,"暂无带兵的己方军队",20,h.mist)
+	for j in mini(8,list.size()-page*8):
+		var row=list[page*8+j]
+		var a=row.army
+		var y=237+47*j
+		h.skin("quiet",180,y,1078,43)
+		h.text(196,y+10,a.names[0]+"队",17,h.gold,135)
+		h.text(342,y+10,"%d 兵"%a.men,16)
+		h.text(473,y+10,"携粮 %d"%a.grain,16)
+		h.text(634,y+10,"轮耗 %d"%row.cost,16)
+		h.text(774,y+10,"%.1f 轮"%row.days,16,h.coral if row.days<2 else h.gold)
+		h.text(885,y+10,"在途 %d"%booked.get(a.id,0),16,h.mist)
+		var ok=f.supply_node(s,a)>=0
+		h.button(1110,y+2,130,"选择" if ok else "暂不可达","运给/"+str(a.id),h.jade,ok)
+
 func route_label(s,t):
+	if t.has("recipient"):return s.cities[t.origin].title+" → "+s.freight.army_label(s,t.side,t.recipient)
 	if s.freight.parked(s,t):return s.cities[t.p].title+" · 驻城"
 	if t.dest<0:return s.cities[t.origin].title+" · 原地待命"
 	if t.dest not in s.cities:
@@ -291,10 +374,10 @@ func manifest(h):
 	var s=h.s
 	var f=s.freight
 	var c=s.cities[origin]
-	var d=s.cities.get(dest)
+	var d=s.cities.get(dest) if uid<0 else null
 	h.button(184,200,268,"出发   "+c.title,"运源")
 	h.center(481,205,"→",22,h.gold)
-	h.button(511,200,268,"送往   "+(d.title if d else "选择目的地"),"运终",h.jade)
+	h.button(511,200,268,"送往   "+(f.army_label(s,s.player,uid) if uid>=0 else d.title if d else "选择目的地"),"运终",h.jade)
 	var plan=f.estimate(origin,path,cargo)
 	if path:h.text(815,209,"预计 %d 轮  ·  %s  ·  共 %d 金"%[plan.days,"水陆联运" if plan.water and plan.water<plan.days else "水运" if plan.water else "陆运",plan.cost],17,h.gold)
 	for col in [[255,"物资"],[394,"现有"],[543,"可接收"],[689,"每批"],[935,"装载数量"]]:h.center(col[0],254,col[1],16,h.mist)
@@ -305,20 +388,24 @@ func manifest(h):
 		h.skin("quiet",181,y,1076,46)
 		h.center(255,y+10,f.NAMES[i],18,h.gold)
 		h.center(394,y+10,str(supply[i]),17)
-		h.center(543,y+10,str(space[i]) if d else "—",17)
+		h.center(543,y+10,str(space[i]) if d else "全部" if uid>=0 and i==4 else "—",17)
 		h.center(689,y+10,str(f.LOT[i]),17,h.mist)
+		if uid>=0 and i<4:
+			h.center(935,y+10,"军队仅接收粮食",16,h.mist)
+			continue
 		h.center(935,y+9,str(cargo[i]),19,h.gold)
 		h.button(784,y+4,65,"−","运货/%d/-1"%i,h.pale,cargo[i]>0)
 		h.button(1020,y+4,65,"+","运货/%d/1"%i,h.jade,cargo[i]<max_cargo(s,i))
 		h.button(1100,y+4,138,"装满","运货/%d/2"%i,h.pale,cargo[i]!=max_cargo(s,i))
-	var reason=f.issue(s,s.player,origin,dest,cargo,path)
+	var reason=f.issue(s,s.player,origin,dest,cargo,path,uid)
 	h.text(187,555,"每轮费用    陆运 %d 金    水运 %d 金"%[f.fee(cargo,false),f.fee(cargo,true)],16,h.mist)
-	h.button(580,547,215,"抵达自动入库  "+("开" if auto_store else "关"),"运自动",h.jade if auto_store else h.pale)
+	if uid>=0:h.text(582,555,"跟随部队自动改道，抵达同格后全部交粮，卸空撤队。",16,h.gold)
+	else:h.button(580,547,215,"抵达自动入库  "+("开" if auto_store else "关"),"运自动",h.jade if auto_store else h.pale)
 	var overflow=d and range(5).any(func(i):return cargo[i]>space[i])
-	h.text(809,555,"预计仓位不足，余货留车并按轮补卸" if auto_store and overflow else "卸空即撤队，余货驻城仍计费" if auto_store else "带货驻城，手动入库，按轮计费",16,h.amber)
+	if uid<0:h.text(809,555,"预计仓位不足，余货留车并按轮补卸" if auto_store and overflow else "卸空即撤队，余货驻城仍计费" if auto_store else "带货驻城，手动入库，按轮计费",16,h.amber)
 	h.button(184,606,160,"清空","运清")
-	h.center(685,601,reason if reason else "发车后立即从本城扣除" if d else "不选目的地即可装车待命，随后在地图上下令",17,h.amber if reason else h.gold)
-	h.button(1046,605,208,"确认发车" if d else "装车待命","运发",h.jade,not reason,46)
+	h.center(685,601,reason if reason else "发车后立即从本城扣除" if d or uid>=0 else "不选目的地即可装车待命，随后在地图上下令",17,h.amber if reason else h.gold)
+	h.button(1046,605,208,"确认发车" if d or uid>=0 else "装车待命","运发",h.jade,not reason,46)
 
 
 func handling(h,t):

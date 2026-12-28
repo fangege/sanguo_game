@@ -83,7 +83,7 @@ func limits(s,c):return s.corps.depot(c)+[s.economy.limits(c).guard,Works.storag
 func incoming(s,p,skip=-1):
 	var v=EMPTY.duplicate()
 	for t in s.state.convoys:
-		if not t.get("auto_store",true) or t.id==skip or t.dest!=p or t.side!=s.cities[p].side:continue
+		if t.has("recipient") or not t.get("auto_store",true) or t.id==skip or t.dest!=p or t.side!=s.cities[p].side:continue
 		for i in 5:v[i]+=t.cargo[i]
 	return v
 
@@ -144,25 +144,30 @@ func valid_cargo(v,whole=true):
 		if typeof(v[i])!=TYPE_INT or v[i]<0 or v[i]>10000000 or (whole and v[i]%LOT[i]):return false
 	return v.max()>0
 
-func issue(s,side,origin,dest,v,path):
+func issue(s,side,origin,dest,v,path,uid=-1):
 	if s.event or s.state.ends:return "当前不能调运"
-	if origin==dest:return "请选择其他据点"
+	if uid<0 and origin==dest:return "请选择其他据点"
 	var c=s.cities.get(origin)
 	var d=s.cities.get(dest)
-	if not open(s,c,side) or (dest!=-1 and not open(s,d,side)):return "仅限未被围困的己方据点"
-	if dest!=-1 and not path:return "没有安全通路，请检查沿途辖区及渡口"
+	if not open(s,c,side) or (uid<0 and dest!=-1 and not open(s,d,side)):return "仅限未被围困的己方据点"
+	if uid>=0:
+		if dest<0 or supply_node(s,recipient(s,side,uid))!=dest:return "受粮队伍已移动或不可达"
+		if not valid_cargo(v) or not v[4]:return "请至少装载 1,000 粮食"
+		if v.slice(0,4).max():return "直接给军队发车只能装粮食"
+	if dest!=-1 and dest!=origin and not path:return "没有安全通路，请检查沿途辖区及渡口"
 	if not valid_cargo(v):return "请按批次装货"
-	if not d and stationed(s,origin).size()>=s.economy.team_limit(c):return "运输驻位已满，可选目的地直接发车"
+	if uid<0 and not d and stationed(s,origin).size()>=s.economy.team_limit(c):return "运输驻位已满，可选目的地直接发车"
 	var stock=assets(c)
 	for i in 5:
 		if v[i]>stock[i]:return c.title+NAMES[i]+"不足"
-	if (estimate(origin,path,v).first if d else fee(v,false))>s.economy.funds[side]:return "国库不足以支付首轮运费"
+	if (estimate(origin,path,v).first if path else fee(v,false))>s.economy.funds[side]:return "国库不足以支付首轮运费"
 	return ""
 
 # Shared by manual dispatch and AI gate resupply.
-func dispatch(s,side,origin,dest,v,auto_store=true):
-	var path=route(s,side,origin,dest) if dest!=-1 else []
-	var reason=issue(s,side,origin,dest,v,path)
+func dispatch(s,side,origin,dest,v,auto_store=true,uid=-1):
+	if uid>=0:dest=supply_node(s,recipient(s,side,uid))
+	var path=route(s,side,origin,dest,false,uid>=0) if dest!=-1 else []
+	var reason=issue(s,side,origin,dest,v,path,uid)
 	if reason:
 		if side==s.player:s.msg(reason)
 		return -1
@@ -174,6 +179,11 @@ func dispatch(s,side,origin,dest,v,auto_store=true):
 	c.grain-=v[4]
 	s.corps.refresh(c)
 	s.state.convoys.append({id=id,side=side,origin=origin,dest=dest,p=origin,node=origin,cargo=v.duplicate(),path=path,paid=0,age=0,auto_store=auto_store,status="驻城" if dest==-1 else "已装车",heading=0.,last_fee=0})
+	if uid>=0:
+		var t=s.state.convoys.back()
+		t.recipient=uid
+		t.status="运粮"
+		if dest==origin and charge(s,t):deliver(s,t)
 	s.revision+=1
 	return id
 
@@ -194,11 +204,100 @@ func destroy(s,id):
 	s.bulletin(t.p,"运输","运输队 %03d 已销毁，损失 "%id+label(t.cargo)+"，已付 %d 金"%t.paid)
 	return true
 
+# Army IDs and map node IDs are independent. Never treat a lost army as a city order.
+func recipient(s,side,uid):
+	var a=s.armies.get(uid)
+	return a if a and a.side==side and a.men>0 and a.names else null
+
+func army_label(s,side,uid):
+	var a=recipient(s,side,uid)
+	return a.names[0]+"队" if a else "目标已撤编"
+
+func supply_node(s,a):
+	if not a:return -1
+	var node=army_node(s,a)
+	if node in s.cities and not open(s,s.cities[node],a.side):return -1
+	return node
+
+func food_order(s,id,uid):
+	var t=find(s,id)
+	if not t or s.event or s.state.ends or t.cargo[4]<=0:return false
+	var node=supply_node(s,recipient(s,t.side,uid))
+	if node<0:return false
+	var path=route(s,t.side,t.node,node,false,true)
+	if t.node!=node and not path:return false
+	t.retry=false
+	t.dest=node
+	t.recipient=uid
+	t.direct=true
+	t.path=path
+	t.progress=0
+	t.status="运粮"
+	if t.node==node and charge(s,t):deliver(s,t)
+	s.revision+=1
+	return true
+
+func rest(s,t):
+	t.erase("recipient")
+	t.retry=false
+	t.path=[]
+	t.direct=false
+	t.progress=0
+	if t.node in s.cities and s.cities[t.node].side==t.side:
+		park(s,t)
+		if t.dest>=0:t.auto_store=false
+	else:
+		t.dest=-1
+		t.status="待命"
+
+func deliver(s,t,settled=false):
+	var a=recipient(s,t.side,t.get("recipient",-1))
+	if not a or t.node!=supply_node(s,a) or not t.charged or not t.cargo[4]:return false
+	var amount=t.cargo[4]
+	a.grain+=amount
+	t.cargo[4]=0
+	t.erase("recipient")
+	var detail="卸空撤队"
+	if t.cargo.max()>0:
+		rest(s,t)
+		detail="余货留车"
+	else:
+		s.state.convoys.erase(t)
+	s.revision+=1
+	if t.side==s.player:
+		var body="运输队 %03d 向%s队补给 %d 粮，现携粮 %d · %s"%[t.id,a.names[0],amount,a.grain,detail]
+		s.arrival(t.p,body,a.id,-1,settled)
+		s.msg(body)
+	return true
+
+func track(s,t):
+	var a=recipient(s,t.side,t.recipient)
+	if not a:
+		rest(s,t)
+		s.revision+=1
+		if t.side==s.player:
+			var body="运输队 %03d 的受粮部队已失效，货物留车待命"%t.id
+			s.bulletin(t.p,"运输",body)
+			s.msg(body)
+		return false
+	var node=supply_node(s,a)
+	if node<0:
+		t.status="等待会合"
+		t.path=[]
+		t.progress=0
+		return false
+	if node!=t.dest:
+		t.dest=node
+		t.progress=0
+		t.path=[]
+	return true
+
 func redirect(s,id,dest):
 	var t=find(s,id)
 	if not t or s.event or s.state.ends or not open(s,s.cities.get(dest),s.player):return false
 	var path=route(s,t.side,t.node,dest,false,true)
 	if t.node!=dest and not path:return false
+	t.erase("recipient")
 	t.retry=false
 	t.dest=dest
 	t.direct=true
@@ -260,6 +359,7 @@ func transfer(s,id,v,loading=false):
 	return true
 
 func park(s,t,retry=false):
+	t.erase("recipient")
 	t.path=[]
 	t.direct=false
 	t.progress=0
@@ -272,7 +372,7 @@ func park(s,t,retry=false):
 	t.status="待腾仓" if retry else "驻城"
 
 func unload(s,t,arriving=false):
-	if t.node!=t.dest or t.p!=t.dest or not s.state.convoys.any(func(item):return is_same(item,t)):return false
+	if t.has("recipient") or t.node!=t.dest or t.p!=t.dest or not s.state.convoys.any(func(item):return is_same(item,t)):return false
 	var c=s.cities.get(t.dest)
 	if not open(s,c,t.side):return false
 	var auto=t.get("auto_store",true)
@@ -295,6 +395,7 @@ func hold(s,id):
 		park(s,t)
 		s.revision+=1
 		return true
+	t.erase("recipient")
 	t.path=[]
 	t.dest=-1
 	t.direct=false
@@ -313,6 +414,7 @@ func order(s,id,p):
 	if t.node==goal:return hold(s,id)
 	var path=route(s,t.side,t.node,goal,false,true)
 	if not path:return false
+	t.erase("recipient")
 	t.retry=false
 	t.dest=goal
 	t.path=path
@@ -354,6 +456,7 @@ func charge(s,t):
 	return true
 
 func prepare_leg(s,t):
+	if t.has("recipient") and not track(s,t):return
 	if t.dest<0:return
 	var d=s.cities.get(t.dest)
 	if d and not open(s,d,t.side):
@@ -362,7 +465,7 @@ func prepare_leg(s,t):
 		t.progress=0
 		return
 	if t.node==t.dest:return
-	var path=route(s,t.side,t.node,t.dest,true,t.get("direct",false))
+	var path=route(s,t.side,t.node,t.dest,true,t.has("recipient") or t.get("direct",false))
 	if not path:
 		t.status="道路受阻"
 		t.progress=0
@@ -380,6 +483,9 @@ func step(s,t,settled=false):
 	t.status="返程" if t.dest==t.origin else "水运" if q>=SEA else "陆运"
 	s.revision+=1
 	if t.node!=t.dest:return
+	if t.has("recipient"):
+		if not deliver(s,t,settled):prepare_leg(s,t)
+		return
 	if t.dest in s.cities:
 		var goods=label(t.cargo)
 		var retired=unload(s,t,true)
@@ -396,7 +502,16 @@ func step(s,t,settled=false):
 # settlement uses only the unspent part of that same budget.
 func tick(s):
 	for t in s.state.convoys.duplicate():
-		if not t.get("direct",false) or not can_step(t) or t.status=="欠费停运":continue
+		if not t.get("direct",false) or t.status=="欠费停运":continue
+		if t.has("recipient"):
+			var a=recipient(s,t.side,t.recipient)
+			if not a or supply_node(s,a)!=t.dest:
+				prepare_leg(s,t)
+				if not t.has("recipient"):continue
+			if t.node==supply_node(s,a):
+				if charge(s,t):deliver(s,t)
+				continue
+		if not can_step(t):continue
 		if not t.get("progress",0):
 			prepare_leg(s,t)
 			if not can_step(t) or not charge(s,t):continue
@@ -465,7 +580,7 @@ func advance(s):
 		var prev=t.status
 		t.age+=1
 		prepare_leg(s,t)
-		if t.side!=s.player and t.dest>=0 and not t.path and (t.node!=t.dest or not open(s,s.cities.get(t.dest),t.side)):
+		if not t.has("recipient") and t.side!=s.player and t.dest>=0 and not t.path and (t.node!=t.dest or not open(s,s.cities.get(t.dest),t.side)):
 			supply.recover(s,t)
 		if charge(s,t):
 			if t.dest<0:
@@ -476,7 +591,9 @@ func advance(s):
 					if unload(s,t):continue
 				else:t.status="驻城"
 			elif t.node==t.dest:
-				if unload(s,t):continue
+				if t.has("recipient"):
+					if deliver(s,t,true) and t not in s.state.convoys:continue
+				elif unload(s,t):continue
 			else:
 				while can_step(t):
 					step(s,t,true)
@@ -518,6 +635,7 @@ func valid(s,data):
 		if typeof(t.node)!=TYPE_INT or not graph.has_point(t.node) or t.p!=t.node%SEA or not t.path is Array:return false
 		if t.dest!=-1 and not graph.has_point(t.dest):return false
 		if t.dest==-1 and t.path:return false
+		if t.has("recipient") and (typeof(t.recipient)!=TYPE_INT or t.recipient<0 or t.dest<0 or t.cargo[4]<=0 or t.get("retry",false)):return false
 		if typeof(ap(t))!=TYPE_INT or ap(t)<0 or ap(t)>AP:return false
 		if typeof(t.get("progress",0))!=TYPE_INT or t.get("progress",0)<0 or t.get("progress",0)>14:return false
 		if typeof(t.get("charged",false))!=TYPE_BOOL or typeof(t.get("direct",false))!=TYPE_BOOL:return false

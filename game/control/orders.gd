@@ -2,7 +2,10 @@ extends RefCounted
 
 func order(g, pos,shift=false,merge=false):
 	if g.carts.active(g):
-		g.carts.order(g,g.carts.target(g,pos))
+		var uid=g.pick(pos)
+		if uid in g.sim.armies and uid<10000:
+			g.carts.send_food(g,uid)
+		else:g.carts.order(g,g.carts.target(g,pos))
 		return
 	if g.selected.is_empty():
 		g.sim.msg("请先左键选择我军")
