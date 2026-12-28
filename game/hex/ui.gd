@@ -508,6 +508,7 @@ func display_state(u,hover,ok):
 		var id=b.occupant(hover)
 		if id>=0:label+="  "+b.units[id].title
 		var row=b.preview(u,hover,area) if ok else []
+		var ally=b.joint_officer(u,row[0]) if row else null
 		if ok and u.skill in b.arts.RANGE:
 			var r=b.arts.forecast(b,u,hover)
 			if r:
@@ -568,6 +569,7 @@ func display_state(u,hover,ok):
 				if u.k in [3,6]:hint+=" · 射程 %d"%b.radius(u,hover)
 		if ok and u.k==3 and b.urban() and u.s==b.army.attacker and not combat and hover==b.gate and b.wall_hp(hover)>0:
 			hint="火箭已备 · 靠近城门再射击" if b.fire_support(u) else "智力≥80的军师同格，弓兵可射城门"
+		if ally:hint=ally.title+"合击 · "+hint
 		var officer=b.occupant(hover,true)
 		if officer>=0 and not combat and (not ok or not u.skill):
 			var hero=b.units[officer]

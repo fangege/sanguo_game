@@ -105,6 +105,31 @@ func offer_food(g):
 	g.panel="军粮告急"
 	return true
 
+# Rebuild from live sieges after mandatory dialogs. The day marker survives
+# a manual save, while the pre-dialog autosave still has an outstanding alert.
+var defenses=[]
+func defense_checks(s):
+	var rows=[]
+	for c in s.cities.values():
+		if c.side!=s.player or not c.has("besieger"):continue
+		var a=s.war.current(s,c)
+		if not a or s.war.remaining(a)>2:continue
+		rows.append({p=c.p,title=c.title,days=s.war.remaining(a),status=s.war.countdown(a),
+			food=c.get("siege_food",0),wall=c.wall})
+	rows.sort_custom(func(a,b):return a.days<b.days if a.days!=b.days else a.p<b.p)
+	return rows
+
+func offer_defense(g):
+	var s=g.sim
+	if active or s.event or g.panel or s.state.ends or s.state.get("defense_review",-1)==s.state.day:return false
+	defenses=defense_checks(s)
+	s.state.defense_review=s.state.day
+	if not defenses:return false
+	g.hud.council.warning_page=0
+	g.hud.buttons=[]
+	g.panel="守城告急"
+	return true
+
 var siege_id=-1
 func offer_siege(g):
 	var s=g.sim
@@ -120,7 +145,7 @@ func offer_siege(g):
 
 func start(g,repeat_days=false):
 	var s=g.sim
-	if active or s.event or s.state.ends or g.panel or offer_siege(g) or offer_food(g):return
+	if active or s.event or s.state.ends or g.panel or offer_defense(g) or offer_siege(g) or offer_food(g):return
 	g.leave_map()
 	g.hidden=false
 	g.middle=false
@@ -164,7 +189,7 @@ func advance(g,dt):
 	var s=g.sim
 	if s.event or s.state.ends:return
 	if not active:
-		if offer_siege(g) or offer_food(g):return
+		if offer_defense(g) or offer_siege(g) or offer_food(g):return
 		if not s.marching():
 			player_time=0.
 			return
@@ -214,7 +239,7 @@ func advance(g,dt):
 			var captives=s.prisoners()
 			check_sieges=not s.war.notices(s).is_empty()
 			var low_gate=s.state.get("gate_warning_day",-1)==s.state.day
-			if not low_gate and not s.arrivals() and s.state.get("last_convoy_loss",-2)<s.state.day-1 and not check_sieges and not s.alliance.pending(s) and not captives and s.state.day<until_day and not wages.days and not todo and not hungry and not besieged and not dangers and not s.state.ends and not reports:
+			if not low_gate and not s.arrivals() and s.state.get("last_convoy_loss",-2)<s.state.day-1 and not check_sieges and not s.alliance.pending(s) and not captives and s.state.day<until_day and not wages.days and not todo and not hungry and not besieged and not defense_checks(s) and not dangers and not s.state.ends and not reports:
 				observe(s)
 				remaining=s.cfg.initial.daySeconds
 				finishing=s.marching()
@@ -232,7 +257,7 @@ func advance(g,dt):
 				g.execution=""
 				g.page=0
 				return
-			if offer_siege(g) or offer_food(g):return
+			if offer_defense(g) or offer_siege(g) or offer_food(g):return
 			if not s.state.ends and auto_focus and not besieged:
 				if dangers:focus_at(g,dangers[0]);s.msg(s.cities[dangers[0]].title+" 周边敌情  ·  K 查看")
 				elif wages.days:s.msg(s.economy.payroll_summary(wages))

@@ -12,9 +12,21 @@ func handle(g,key):
 		job="丞相"
 		page=0
 		return true
-	if g.panel not in ["中枢任免","军粮告急"]:return false
+	if g.panel not in ["中枢任免","军粮告急","守城告急"]:return false
 	if key=="关闭":
 		g.panel=""
+		return true
+	if g.panel=="守城告急":
+		if key=="守前":warning_page=maxi(0,warning_page-1)
+		if key=="守后":warning_page+=1
+		if key.begins_with("查围/"):
+			var city=s.cities.get(int(key.get_slice("/",1)))
+			if city and city.side==s.player:
+				g.panel=""
+				g.carts.selected=null
+				g.turns.focus_at(g,city.p)
+				var enemy=s.war.current(s,city)
+				s.msg(city.title+" · "+(s.war.countdown(enemy) if enemy else "围城已解除"))
 		return true
 	if g.panel=="军粮告急":
 		if key=="粮前":warning_page=maxi(0,warning_page-1)
@@ -50,6 +62,9 @@ func handle(g,key):
 	return true
 
 func draw(h):
+	if h.g.panel=="守城告急":
+		defense_warnings(h)
+		return
 	if h.g.panel=="军粮告急":
 		warnings(h)
 		return
@@ -136,3 +151,23 @@ func warnings(h):
 	h.button(188,625,165,"查看运输队","粮车",h.jade)
 	h.text(374,635,"驻城看城粮，围城看守粮，野外看携粮。",16,h.mist)
 	pager(h,warning_page,pages,"粮")
+
+func defense_warnings(h):
+	var rows=h.g.turns.defenses
+	h.window("守城告急   ·   %d 处"%rows.size(),112)
+	h.text(532,142,"敌军即将具备强攻条件，请及时增援或解围",18,h.gold)
+	for col in [[292,"被围据点"],[531,"敌军围城进度"],[767,"城防耐久"],[967,"守粮"],[1175,"查看"]]:
+		h.center(col[0],204,col[1],17,h.amber)
+	var pages=maxi(1,ceili(rows.size()/7.))
+	warning_page=clampi(warning_page,0,pages-1)
+	for i in mini(7,rows.size()-warning_page*7):
+		var r=rows[warning_page*7+i]
+		var y=235+53*i
+		h.skin("quiet",180,y,1078,49)
+		h.center(292,y+12,r.title,19,h.gold)
+		h.center(531,y+12,"敌军可强攻" if r.status=="可攻城" else r.status,18,h.coral if r.days<=1 else h.gold)
+		h.center(767,y+12,str(r.wall),17)
+		h.center(967,y+12,str(r.food),17)
+		h.button(1110,y+5,131,"定位","查围/"+str(r.p),h.jade)
+	h.text(196,635,"倒计时结束后，敌军可以强攻，也可能继续围困。",16,h.mist)
+	pager(h,warning_page,pages,"守")

@@ -232,7 +232,7 @@ func begin():
 		u.moved=false
 
 # A single officer can accompany a friendly formation, even if its type
-# is not a command speciality. The formation owns movement, not attacks.
+# is not a command speciality. The formation can spend its escort’s unused basic attack.
 func companion(u, roster=null):
 	if roster==null:roster=units
 	if u.k>=7:return -1
@@ -724,7 +724,7 @@ func disruption(u):
 	if "迷阵" in u.effects:penalty=maxf(penalty,u.effects["迷阵"].penalty)
 	return penalty
 
-func damage(u,v):
+func damage(u,v,cover_percent=0):
 	var kind=attack_type(u,v.p)
 	var base=army.count[u.id]*[.28,.32,.38,.32,.38,.44,.49][kind] if u.k<7 else (145. if u.k==8 else 45.+u.aura*4.)
 	var factor=Army.ARMOR[v.k]*army.power[u.s]/army.power[v.s]
@@ -736,11 +736,25 @@ func damage(u,v):
 		if weapon(u,v.p)=="射箭":factor*=Army.MATCH[3][v.k]*.01
 	if land[v.p] in ["树林","丘陵"]:factor*=.8
 	if kind==3:factor*=1.-bow_cover(u,v.p)*.01
+	elif cover_percent:factor*=1.-cover_percent*.01
 	if v.guard:factor*=.72
 	factor*=1.-disruption(u)
 	if v.effects:factor*=1.+disruption(v)
 	if u.k in [4,5] and u.moved:factor*=1.2
 	return clampi(roundi(base*factor*(1.+command_bonus(u)*.01)*100./(100.+aura(v))),1,army.count[v.id])
+
+# Only a direct order against a living target spends the escort's action.
+# Use the formation's legal reach and cover, never the officer's selected skill.
+func joint_officer(u,kind):
+	if u.k>=7 or kind not in ["攻击","伤将"] or not active(u):return null
+	var hero=units.get(companion(u))
+	if not hero or not active(hero) or hero.mp<=0 or hero.hp<=0:return null
+	return hero
+
+func joint_damage(hero,v,cover_percent):
+	var basic=hero.duplicate()
+	basic.skill=""
+	return damage(basic,v,cover_percent)
 
 func preview(u,p,area=null):
 	var kind=target(u,p,area)
@@ -748,6 +762,7 @@ func preview(u,p,area=null):
 	if kind in arts.RANGE:
 		var r=arts.forecast(self,u,p)
 		return [kind,roundi(r.value*(1.-r.odds*.005)),0]
+	var ally=joint_officer(u,kind)
 	var id=occupant(p)
 	var hit=0
 	var back=0
@@ -760,6 +775,7 @@ func preview(u,p,area=null):
 				rate*=1.+u.get("gear",{}).get("shot",0)*.01
 				rate*=1.-hero.get("gear",{}).get("evade",0)*.01
 				amount=maxi(1,floori(amount*rate))
+			if ally:amount+=officer_hit(ally,hero)
 			hit=mini(hero.hp,amount)
 			if kind=="斩将":back=escort_hit(u,hero)
 		"破墙":
@@ -770,6 +786,7 @@ func preview(u,p,area=null):
 		"攻击":
 			var v=units[id]
 			hit=damage(u,v)
+			if ally:hit=mini(army.count[id],hit+joint_damage(ally,v,bow_cover(u,p)))
 			if u.k<7 and attack_type(u,p) not in [3,6] and v.k not in [3,6] and hit<army.count[id]:
 				back=mini(army.count[u.id]-1,roundi(damage(v,u)*.45))
 	return [kind,hit,back]
@@ -798,6 +815,10 @@ func attack(u,p):
 	var id=occupant(p)
 	trace=[u.p,p]
 	trace_actor=u.id
+	var ally=joint_officer(u,row[0])
+	if ally:
+		ally.skill=""
+		hold(ally,false)
 	hold(u,false)
 	note=u.title+" · "+(weapon(u,p) if u.k==7 or close_combat(u,p) else row[0])+" %d  反击 %d"%[row[1],row[2]]
 	match row[0]:
@@ -833,6 +854,7 @@ func attack(u,p):
 		"攻击":
 			hurt(id,row[1])
 			if row[2]:hurt(u.id,row[2])
+	if ally:note=ally.title+"合击 · "+note
 	check_rout(1-u.s)
 	return true
 

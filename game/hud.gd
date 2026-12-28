@@ -1096,7 +1096,7 @@ func draw_game():
 		g.layout.draw(self)
 		paint_hint()
 		return
-	if g.panel in ["中枢任免","军粮告急"] and not s.event:
+	if g.panel in ["中枢任免","军粮告急","守城告急"] and not s.event:
 		council.draw(self)
 		return
 	if g.panel=="队间互调":
