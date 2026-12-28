@@ -29,12 +29,11 @@ func verify(g):
 	var uid=s.armies[1].id
 	key(g,KEY_B)
 	c.gov=""
-	g.action("全境择优")
-	assert(c.gov==s.economy.best_officer(s,c) and c.gov!="")
+	assert(s.economy.govern(s,c,c.pool[0]) and c.gov==c.pool[0])
 	await draw(g)
 	key(g,KEY_ESCAPE)
 	for j in 8:s.bulletin(c.p,"内政","测试记录")
-	print("PASS governance automatic appointments")
+	print("PASS explicit governor appointment")
 	s.armies[uid].grain=0
 	key(g,KEY_L)
 	await draw(g)

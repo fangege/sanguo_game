@@ -13,6 +13,7 @@ func plan(s):
 	for side in s.cfg.starts:
 		if side==s.player or side in s.state.defeated:continue
 		s.economy.court.ai(s,side)
+		s.economy.plan_governors(s,side)
 		var budget=s.recruits.plan(s,side) if s.eras.year_of(s.state)!="legacy" else 99999
 		if s.economy.modern:
 			var totals=s.recruits.balance(s,side)

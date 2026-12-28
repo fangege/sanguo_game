@@ -179,7 +179,7 @@ static func automate(s,ledgers):
 	for c in s.cities.values():
 		if c.type!="city" or c.has("project") or c.side in s.state.defeated:continue
 		if c.side==s.player:
-			if not c.get("steward",false):continue
+			if not c.get("steward",false) or not s.economy.governed(s,c):continue
 		elif not s.economy.rules.ai.active or s.state.day<2:continue
 		if c.side not in books or s.economy.siege(s,c):continue
 		var x=c.side

@@ -26,7 +26,7 @@ func check(g):
 			var start=s.cfg.starts[f]
 			var home=s.by_id[start.capital]
 			capitals.append(home)
-			assert(s.heroes[s.cities[home].gov].politics>=90)
+			assert(s.heroes[s.cfg.captains[s.cities[home].id]].politics>=90)
 			for n in start.reserve:assert(n in s.cities[home].pool)
 			for n in start.reinforcements:
 				var base=s.cities[s.by_id[start.reinforcements[n]]]
@@ -46,7 +46,7 @@ func check(g):
 		assert(g.focus==s.armies[0].pos and s.armies[0].men+s.armies[1].men==11900)
 		var fronts=[]
 		for c in s.cities.values():
-			assert(c.gov in c.pool and s.economy.team_limit(c)>0)
+			assert(not c.gov and s.cfg.captains[c.id] in c.pool and s.economy.team_limit(c)>0)
 			for n in c.pool:
 				assert(not posts.has(n))
 				posts[n]=c.p

@@ -19,7 +19,7 @@ func check(g):
 	var horse=s.corps.output(c)[0]
 	d.horses=1
 	assert(ec.forecast(s,c).additions==first.additions and s.corps.output(c)[0]<horse)
-	ec.appoint(s,c)
+	assert(ec.govern(s,c,c.pool[0]))
 	assert(ec.forecast(s,c).rate>first.rate)
 	var expected=ec.forecast(s,c)
 	var books=ec.close_books(s)

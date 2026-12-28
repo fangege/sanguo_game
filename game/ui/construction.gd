@@ -45,7 +45,7 @@ func action(g,key):
 		return
 	if key=="太守建设":
 		c.steward=not c.get("steward",false)
-		notice="委任太守建造、升级，保留军费，绝不拆改。" if c.steward else "已转为手动，在建工程继续施工。"
+		notice=("委任太守建造、升级，保留军费，绝不拆改。" if s.economy.governed(s,c) else "太守空缺，任命后自动建设。") if c.steward else "已转为手动，在建工程继续施工。"
 		s.revision+=1
 		return
 	if key.begins_with("建筑/"):
@@ -109,12 +109,13 @@ func draw(h):
 	var n=Works.occupied(c)
 	var cap=Works.slots(c)
 	var auto=c.get("steward",false)
+	var waiting=auto and not h.s.economy.governed(h.s,c)
 	h.draw_rect(Rect2(0,0,1440,810),Color("061416bb"))
 	h.plate(94,71,1252,668)
 	h.title(135,96,c.title+" · 城市建设",32,h.gold)
 	h.text(519,105,"国库  %d 金"%s.economy.funds[c.side],20,h.white)
-	h.button(939,94,189,"太守自动建设  "+("开" if auto else "关"),"太守建设",h.jade if auto else h.pale,true,46)
-	h.explain(Rect2(939,94,189,46),"仅本城生效。太守只建造和升级，留足军费，不会拆除或改建。")
+	h.button(939,94,189,"太守自动建设  "+("待任" if waiting else "开" if auto else "关"),"太守建设",h.jade if auto else h.pale,true,46)
+	h.explain(Rect2(939,94,189,46),"太守空缺时暂停新建和升级，在建工程照常。")
 	h.button(1146,94,157,"返回城池" if not replace and not remove and not abandon else "取消操作","关闭",h.pale,true,46)
 	h.draw_line(Vector2(133,155),Vector2(1305,155),h.brass,1)
 	h.text(136,169,"用地 %d / %d    ·    城墙独立    ·    最高 %d 级"%[n,cap,Works.ceiling(c)],18,h.amber)

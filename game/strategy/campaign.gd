@@ -172,9 +172,9 @@ func reset(side="wei",year="legacy",observe=false,fog=false):
 		var i=idx(site.at)
 		var lv=int(cfg.levels.get(site.id,1))
 		var owner=eras.owners[year][site.id]
-		var gov=cfg.captains[site.id]
-		cities[i]={id=site.id,p=i,title=site.name,type=site.type,side=owner,level=lv,guard=int(cfg.garrison[site.id]),pop=0 if site.type=="gate" else 8000*lv,wall=30+lv*10,gov=gov,pool=[gov],captives=[],built=[],ships=int(cfg.get("ships",{}).get(site.id,0))}
-		officer(gov)
+		var captain=cfg.captains[site.id]
+		cities[i]={id=site.id,p=i,title=site.name,type=site.type,side=owner,level=lv,guard=int(cfg.garrison[site.id]),pop=0 if site.type=="gate" else 8000*lv,wall=30+lv*10,gov="",pool=[captain],captives=[],built=[],ships=int(cfg.get("ships",{}).get(site.id,0))}
+		officer(captain)
 	for faction in cfg.starts:
 		var start=cfg.starts[faction]
 		var base=cities[by_id[start.capital]]

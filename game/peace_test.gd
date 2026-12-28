@@ -119,7 +119,7 @@ func check(g):
 				troop.pos=s.point(origin)
 			s.cities[dest].guard=3000
 			var approach=s.links[dest].filter(func(q):return s.war.land_edge(s,q,dest) and q not in s.cities)[0]
-			var unit=s.armies[s.spawn(approach,[s.cities[p].gov],10000,"shu","普通步兵",40000)]
+			var unit=s.armies[s.spawn(approach,[s.cities[p].pool[0]],10000,"shu","普通步兵",40000)]
 			unit.path=[dest]
 			unit.objective=dest
 			s.state.clock=s.cfg.initial.daySeconds-.001

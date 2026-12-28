@@ -216,7 +216,7 @@ func draw(h):
 	var reason=issue(s,g.draft)
 	var tip="确认后生效 · 城内余 %d 兵、全国余 %d 粮"%[stats[0][1],stats[2][1]]
 	if plan.retired:tip=summary(plan)
-	if c.gov and c.gov in g.draft:tip+=" · 将更换太守"
+	if c.gov and c.gov in g.draft:tip+=" · 太守离任后空缺"
 	if c.leaders.any(func(n):return n in g.draft):tip+=" · 将撤下守将"
 	h.center(830,584,reason if reason else tip,15 if tip.length()>40 else 16,h.amber if reason or plan.retired else h.white)
 	var net=s.recruits.preview(s,c,g.draft,a.names,soldiers,a,desired(s,a,c,g.draft),after)

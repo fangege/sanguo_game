@@ -91,13 +91,14 @@ func check(g):
 	t.soldiers=s.capacity(g.draft)+1
 	assert(not t.commit(s,g.draft))
 	t.soldiers=a.men
+	c.gov=c.pool[0]
 	c.leaders=[c.gov]
 	var gov=c.gov
 	g.draft[2]=gov
 	s.heroes[gov].march_day=s.state.day
 	s.heroes[gov].mp=19
 	assert(t.commit(s,g.draft))
-	assert(c.gov!=gov and gov not in c.leaders and s.points(a)==19)
+	assert(not c.gov and gov not in c.leaders and s.points(a)==19)
 	t.leave(g)
 	var old=s.save_path
 	s.save_path="user://transfer3165.test"

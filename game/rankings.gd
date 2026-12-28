@@ -82,7 +82,6 @@ func draw(h):
 		return
 	var data=rows(h,people)
 	var cols=PEOPLE if people else CITIES
-	if not people:h.button(1049,133,103,"全境择优","全境择优",h.jade)
 	if h.s.cfg.starts.size()==3:
 		var sides=["","wei","shu","wu","other"]
 		for j in (5 if people else 4):

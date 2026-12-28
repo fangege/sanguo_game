@@ -5,8 +5,8 @@ func check(g):
 	var s=g.sim
 	var c=s.cities[s.by_id.zt]
 	var ec=s.economy
-	var governor=c.gov
-	assert(governor)
+	var governor=c.pool[0]
+	c.gov=governor
 	c.pool.erase(governor)
 	ec.appoint(s,c)
 	assert(c.gov!=governor)
@@ -14,8 +14,10 @@ func check(g):
 	c.gov=""
 	var natural=ec.forecast(s,c)
 	ec.appoint(s,c)
+	assert(not c.gov)
+	c.gov=governor
 	assert(c.gov and natural.growth>0 and ec.forecast(s,c).growth>=natural.growth)
-	print("PASS governor fallback and natural growth")
+	print("PASS governor vacancy and natural growth")
 
 	var enemy=s.cities.values().filter(func(t):return t.side=="wei" and t.pool.filter(func(n):return not s.ruler(n)).size()>=3).front()
 	var group=enemy.pool.filter(func(n):return not s.ruler(n)).slice(0,3)
@@ -68,7 +70,7 @@ func check(g):
 	uid=s.spawn(enemy.p,[lead],1000,"wei","普通步兵",300)
 	s.regent.siege(s,s.armies[uid],target)
 	assert(s.event.kind=="战报" and not s.event.win and s.event.sides==["吴军","魏军"])
-	assert(s.event.roster.size()==s.event.left.size()+s.event.left_bench.size()+1 and target.gov==lead)
+	assert(s.event.roster.size()==s.event.left.size()+s.event.left_bench.size()+1 and not target.gov and lead in target.pool)
 	await draw(g)
 	g.action("返回地图")
 	var post=s.state.fords.keys()[0]

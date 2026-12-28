@@ -13,7 +13,7 @@ func check(g):
 			assert(s.armies.size()==2 and s.state.era==year)
 			var assigned=s.state.ready.duplicate()
 			for c in s.cities.values():
-				assert(c.side in scenarios and c.gov in c.pool)
+				assert(c.side in scenarios and c.gov=="" and s.cfg.captains[c.id] in c.pool)
 				assigned.append_array(c.pool)
 			for a in s.armies.values():
 				assert(a.side==side and a.men>0 and s.cities[a.p].side==side)

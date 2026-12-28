@@ -195,7 +195,7 @@ func deduct(books,plots,resource,net,loss,bands):
 		l[resource]-=amount
 		l[net]-=amount
 
-func accounts(s,side=null,replacement=null):
+func accounts(s,side=null,replacement=null,opening=false):
 	var books={}
 	var groups={}
 	var territories={}
@@ -204,6 +204,10 @@ func accounts(s,side=null,replacement=null):
 		var c=replacement if replacement!=null and replacement.p==town.p else town
 		if side!=null and c.side!=side:continue
 		if not staff.has(c.side):staff[c.side]=court.rate(s,c.side)
+		# Preserve scenario army sizes without appointing the captains.
+		if opening:
+			c=c.duplicate()
+			c.gov=s.cfg.captains[c.id]
 		var l=raw_ledger(s,c,staff[c.side])
 		l.coin_loss=0
 		l.crop_loss=0

@@ -225,9 +225,9 @@ func dismiss(s,c,n):
 	s.revision+=1
 	return true
 
-func balance(s,side,replacement=null):
+func balance(s,side,replacement=null,opening=false):
 	var b={coin_loss=0,crop_loss=0,guard_pay=0,gross=0,salary=0,custody=0,field=0,food=0,crop=0,men=0,mix=s.corps.ZERO.duplicate(),net=0,count=0}
-	for l in s.economy.accounts(s,side,replacement).values():
+	for l in s.economy.accounts(s,side,replacement,opening).values():
 		b.coin_loss+=l.coin_loss
 		b.crop_loss+=l.crop_loss
 		b.guard_pay+=l.pay

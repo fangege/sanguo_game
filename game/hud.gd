@@ -710,10 +710,11 @@ func city():
 		officer_table(rows,places,"city")
 		if not rows:center(820,354,"本城暂无驻将",21,muted)
 	Art.facet(self,Rect2(176,196,207,423),Color("1c384b"),Color("0c2132"),Color(brass,.63),9)
-	var l=ec.ledger(s,c)
+	var books=ec.accounts(s,c.side)
+	var l=books[c.p]
 	var forecast=ec.forecast(s,c)
 	var d=s.corps.db.cities[c.id]
-	var lines=["太守 %s  +%.1f%%"%[c.gov,l.bonus*100.] if c.gov else "无太守 · 自然发展","人口 %d（%+d）"%[c.pop,forecast.net],"自然 +%d   征兵 −%d"%[forecast.growth,forecast.men],"净金 %+d   净粮 %+d"%[l.gold,l.food],"城防 %d/%d  驻军 %d"%[c.wall,l.z.wall,c.guard],"农牧 %d   商业 %d   满仓 %d轮"%[d.agri,d.commerce,s.war.store_turns(c)] if d.has("agri") and ec.modern else "特产等级（最高五星）","战马 %d   铁矿 %d   木材 %d"%[d.horses,d.iron,d.wood],forecast.reason if forecast.reason else "下轮补兵 +%d"%forecast.men]
+	var lines=["太守 %s  +%.1f%%"%[c.gov,l.bonus*100.] if c.gov else "太守空缺 · 自然发展","人口 %d（%+d）"%[c.pop,forecast.net],"自然 +%d   征兵 −%d"%[forecast.growth,forecast.men],"净金 %+d   净粮 %+d"%[l.gold,l.food],"城防 %d/%d  驻军 %d"%[c.wall,l.z.wall,c.guard],"农牧 %d   商业 %d   满仓 %d轮"%[d.agri,d.commerce,s.war.store_turns(c)] if d.has("agri") and ec.modern else "特产等级（最高五星）","战马 %d   铁矿 %d   木材 %d"%[d.horses,d.iron,d.wood],forecast.reason if forecast.reason else "下轮补兵 +%d"%forecast.men]
 	if c.type=="port":
 		lines[5]="港口 · 水陆中转"
 		lines[6]="粮、马、铁、木独立存放"
@@ -842,7 +843,24 @@ func city():
 	else:center(1180,538,"本地库存",16,mist)
 	if own:
 		if g.prison:appeal_button(names,c)
-		else:button(398,582,210,"任太守 · 200金","任命",pale,g.chosen in c.pool and not s.heroes[g.chosen].injury,39)
+		else:
+			var ready=not g.team_tab and ec.eligible(s,c,g.chosen)
+			var remove=ready and g.chosen==c.gov
+			var posts=ec.court.appointments(s,c.side)
+			var extra=ec.governor_cost(s,c,g.chosen,posts) if ready else 0
+			var net=ec.governor_net(s,c.side,books)
+			var ok=remove or net>=maxi(0,extra)
+			var label="任太守" if not c.gov else "更换太守"
+			var tip="先在驻将中选一人任命，选中现任太守可撤任。"
+			if remove:
+				label="撤任太守"
+				tip="卸任后仍为驻将，职位保留空缺。"
+			elif ready:
+				label+=(" · +%d金/轮"%extra if extra>0 else " · 不加俸")
+				tip="势力净金 %+d / 轮，任命需至少 %d 金 / 轮。兼任中枢按最高职位计薪。"%[net,maxi(0,extra)]
+				if not ok:label="净金不足 · 需%d"%extra if extra>0 else "净金为负 · 暂不可任"
+			button(398,582,210,label,"任命",pale,ready and ok,39)
+			explain(Rect2(398,582,210,39),tip)
 		button(615,582,210,"征召武将 %d"%s.recruits.available(s,s.player).size(),"招募",jade,not s.war.current(s,c),39)
 		button(832,582,210,"劝降 · 200金","劝降",pale,g.chosen in c.captives and s.heroes[g.chosen].get("appeal_day",-1)!=s.state.day,39)
 		if s.war.current(s,c):button(1049,582,210,"出城野战","守军出击",red,c.guard>0 and c.get("sortie_day",-1)!=s.state.day,39)

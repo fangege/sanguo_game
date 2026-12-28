@@ -292,10 +292,6 @@ func action(g, key):
 		"定位本城":
 			g.panel=""
 			g.turns.focus_at(g,c.p)
-		"全境择优":
-			for town in g.sim.cities.values():
-				if town.side==g.sim.player:town.gov=g.sim.economy.best_officer(g.sim,town)
-			g.sim.msg("已为各城选择政治最高的健康驻将")
 		"军务":g.turns.open_agenda(g)
 		"自动定位":g.turns.auto_focus=not g.turns.auto_focus
 		"结束回合":g.turns.start(g)
@@ -336,8 +332,10 @@ func action(g, key):
 			else:g.orders.travel(g,g.sim.destinations(c.p)[g.berth],false,"启航",-1,c.p)
 		"换港":g.berth=(g.berth+1)%g.sim.destinations(c.p).size()
 		"任命":
-			if c.side==g.sim.player and g.chosen in c.pool and not g.sim.heroes[g.chosen].injury:c.gov=g.chosen;g.sim.revision+=1;g.sim.msg(g.chosen+"出任太守")
-			else:g.sim.msg("请先点击一名城内武将")
+			if g.panel=="城池" and not g.team_tab and not g.prison:
+				g.sim.economy.govern(g.sim,c,g.chosen)
+				g.hud.buttons.clear()
+				g.hud.queue_redraw()
 		"仅武将":g.troops=0;g.layout.saved=[]
 		"减兵":g.troops=maxi(0,g.troops-100)
 		"加兵":g.troops=mini(g.draft_limit(),mini(c.guard,g.troops+100))

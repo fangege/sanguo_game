@@ -52,7 +52,7 @@ func draw(h):
 		if selected in s.economy.court.appointments(s,c.side).values():
 			h.center(720,415,"同时卸下中枢职位，移除全局加成，停止支付该将俸禄",17)
 		else:h.center(720,415,"预计每回合净金 %+d"%[r.preview(s,c,[selected],[])+pay],17)
-		if c.gov==selected:h.center(720,460,"此人为太守，离任后将重新选任，收入可能变化。",16,h.amber)
+		if c.gov==selected:h.center(720,460,"此人为太守，离任后职位空缺，收入可能变化。",16,h.amber)
 		h.button(493,543,208,"取消","关闭",h.pale)
 		h.button(739,543,208,"确认遣散","确认遣散",h.red)
 		return

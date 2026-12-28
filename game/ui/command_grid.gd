@@ -65,4 +65,4 @@ func draw(h,city):
 		elif key.begins_with("指令/"):h.explain(r,"点击后左键选取目标，Esc 取消。也可直接右键下令")
 		elif key=="居中":h.explain(r,"将镜头移到当前对象")
 		elif key=="取消选择":h.explain(r,"收起城市信息或取消队伍选择")
-		elif key.begins_with("城令/"):h.explain(r,{"太守":"在驻将中选人，再点击任命","调配":"选择驻城队伍调配兵将","造船":"打开港口详情，在城内确认造船"}.get(cmd[0],"查看本城"+cmd[0]))
+		elif key.begins_with("城令/"):h.explain(r,{"太守":"选驻将任命，选现任太守撤任","调配":"选择驻城队伍调配兵将","造船":"打开港口详情，在城内确认造船"}.get(cmd[0],"查看本城"+cmd[0]))
