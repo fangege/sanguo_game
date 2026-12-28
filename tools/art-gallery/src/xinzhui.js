@@ -1,6 +1,5 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {deck} from './mawangdui-path.js'
 
 // Original fictional elder. Portrait is painted in local facial coordinates.
 function portrait(){
@@ -44,11 +43,12 @@ function portrait(){
  return map
 }
 const pi=Math.PI
-export function apparition(){
+export function apparition(lid){
  const root=new T.Group(),parts=[],opacity={value:0},map=portrait()
  root.name='辛追 · 灯下幽魂'
- root.position.set(1.34,deck+.08,-3.88)
- root.rotation.y=Math.atan2(-1.18,-.73)
+ lid.getCenter(root.position)
+ root.position.y=lid.max.y+.06
+ root.rotation.y=Math.PI
  const silk=0x438984,deep=0x234457,pearl=0xe3fff0,gold=0xffdb8f,plum=0x884359,hair=0xb8dadc
  function add(g,color){
   const b=g.index?g.toNonIndexed():g

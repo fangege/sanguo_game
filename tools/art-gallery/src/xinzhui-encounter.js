@@ -22,8 +22,9 @@ const css=`
 @container(max-width:700px){.mwd .xz-dialog p{font:14px/1.6 serif;margin:6px 0 8px;padding-top:6px;min-height:0}.mwd .xz-dialog button{font-size:12px;padding:4px 7px}.mwd.walking.xz-near:not(.xz-open) .xz-talk{right:6px;bottom:53px}}
 @container(max-aspect-ratio:1/1){.mwd.xz-open .xz-dialog{width:92%;top:auto;bottom:3%;transform:none;max-height:45%}}
 `
-export function encounter(root,scene,redraw,stop){
- const spirit=apparition()
+export function encounter(root,scene,redraw,stop,outerLid){
+ const lid=new T.Box3().setFromObject(outerLid)
+ const spirit=apparition(lid)
  scene.add(spirit.root);spirit.show(0)
  const area=root.querySelector('.md-stage')
  const panel=document.createElement('div')
@@ -31,7 +32,7 @@ export function encounter(root,scene,redraw,stop){
  area.append(panel)
  const ui=q=>panel.querySelector(q),next=ui('.xz-next'),leave=ui('.xz-leave')
  const closeup=new T.PerspectiveCamera(40,1,.05,90)
- closeup.position.copy(spirit.root.position).add(new T.Vector3(-1.14,1.49,-.81))
+ closeup.position.copy(spirit.root.position).add(new T.Vector3(-.1,1.49,-1.39))
  closeup.lookAt(spirit.root.position.clone().add(new T.Vector3(0,1.39,0)))
  let line=-1,near=false,amount=0
  function change(i){
@@ -51,10 +52,12 @@ export function encounter(root,scene,redraw,stop){
  ui('.xz-talk').onclick=open
  next.onclick=()=>change(line+1);leave.onclick=()=>change(-1)
  function update(pos,dt){
-  const d=Math.hypot(pos.x-spirit.root.position.x,pos.z-spirit.root.position.z)
-  const visible=pos.z<-3.49&&pos.z>-5.45&&d<3.28
+  // The coffin is inaccessible. Measure from its nearest edge to the surrounding walkway.
+  const dx=Math.max(lid.min.x-pos.x,0,pos.x-lid.max.x)
+  const dz=Math.max(lid.min.z-pos.z,0,pos.z-lid.max.z)
+  const visible=Math.hypot(dx,dz)<3.45
   if(near!==visible){near=visible;root.classList.toggle('xz-near',near)}
-  const desired=line>=0?1:T.MathUtils.smoothstep(pos.z,-7.85,-5.25)*T.MathUtils.smoothstep(d,.25,.87)
+  const desired=line>=0?1:T.MathUtils.smoothstep(pos.z,-7.85,-5.25)
   amount=dt?T.MathUtils.lerp(amount,desired,1-Math.exp(-dt*6)):desired
   if(line>=0)amount=1
   if(Math.abs(desired-amount)>.01)redraw()
@@ -71,7 +74,7 @@ export function encounter(root,scene,redraw,stop){
  function reset(){
   change(-1);near=false;amount=0;spirit.show(0);root.classList.remove('xz-near')
  }
- return {update,size,reset,open,close(){if(line<0)return false;change(-1);return true},
+ return {position:spirit.root.position,update,size,reset,open,close(){if(line<0)return false;change(-1);return true},
   get talking(){return line>=0},
   press(e,k){
    if(line<0&&(!near||k!=='f'))return false

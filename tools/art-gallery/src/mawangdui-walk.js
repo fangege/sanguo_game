@@ -4,7 +4,7 @@ import {traveler} from './cast.js'
 import {move,blocked,station,level,landing,lamps,spawn} from './mawangdui-path.js'
 
 const clamp=T.MathUtils.clamp
-export function pitWalk({canvas,root,scene,signal,redraw,inspect}){
+export function pitWalk({canvas,root,scene,outerLid,signal,redraw,inspect}){
  const ui=q=>root.querySelector(q),pad=ui('.md-pad'),keys=new Set()
  const camera=new T.PerspectiveCamera(61,1,.045,154),hero=traveler()
  const pos=new T.Vector3(),target=new T.Vector3(),ray=new T.Vector3(),fog=new T.FogExp2(0x1f120f,.046)
@@ -45,12 +45,12 @@ export function pitWalk({canvas,root,scene,signal,redraw,inspect}){
  function stop(){
   keys.clear();down=null;stick=[0,0];pad.firstChild.style.transform=''
  }
- const guest=encounter(root,scene,redraw,stop)
+ const guest=encounter(root,scene,redraw,stop,outerLid)
  const on=(el,name,fn)=>el.addEventListener(name,fn,{signal,passive:false})
  function place(atBase=false){
   guest.reset();stop();started=true;actual=0;phase=0
   pos.set(0,0,atBase?-4.3:spawn)
-  pitch=atBase?.51:.29;yaw=Math.PI;distance=atBase?3.25:2.65
+  pitch=atBase?.28:.29;yaw=Math.PI;distance=atBase?3.25:2.65
   hero.root.rotation.y=0
   move(pos,0,0);redraw()
  }
@@ -76,9 +76,13 @@ export function pitWalk({canvas,root,scene,signal,redraw,inspect}){
   shadow.position.copy(pos);shadow.position.y+=.017
   shadow.rotation.x=-Math.PI/2+(pos.z<landing?Math.atan(.29):0)
   target.copy(pos);target.y+=1.36
+  // Ease over the shoulder at the tunnel mouth so the traveler does not mask the coffin.
+  const approach=T.MathUtils.smoothstep(pos.z,-6.1,-4.4)*(1-T.MathUtils.smoothstep(pos.z,-3.7,-3.3))
+  const shoulder=.29*approach*(1-T.MathUtils.smoothstep(Math.abs(pos.x),.08,.72))*T.MathUtils.smoothstep(-Math.cos(yaw),.85,1)
+  const boom=yaw+shoulder
   // Test the full camera boom against the tunnel walls, ceiling and timber case.
   function probe(a){
-   ray.set(Math.sin(yaw)*Math.cos(a),Math.sin(a),Math.cos(yaw)*Math.cos(a))
+   ray.set(Math.sin(boom)*Math.cos(a),Math.sin(a),Math.cos(boom)*Math.cos(a))
    let r=.12
    for(;r<distance+.1;r+=.05){
     if(blocked(target.x+ray.x*r,target.y+ray.y*r,target.z+ray.z*r))break
@@ -97,7 +101,7 @@ export function pitWalk({canvas,root,scene,signal,redraw,inspect}){
   }
   actual=actual&&safe>actual?T.MathUtils.lerp(actual,safe,1-Math.exp(-dt*12)):safe
   camera.position.copy(target).addScaledVector(ray,actual)
-  camera.lookAt(target);camera.rotateX(.055)
+  camera.lookAt(target);camera.rotateY(-shoulder*.32);camera.rotateX(.055)
   hero.root.visible=actual>1.03
   const [name]=station(pos.x,pos.z)
   if(info!==name){
@@ -143,8 +147,8 @@ export function pitWalk({canvas,root,scene,signal,redraw,inspect}){
  ui('.md-inspect').onclick=detail
  ui('.md-top').onclick=()=>place()
  ui('.md-bottom').onclick=()=>place(true)
- ui('.md-center').onclick=()=>{yaw=Math.PI;pitch=pos.z<landing?.29:.51;distance=pos.z<landing?2.65:3.25;redraw()}
- function snapshot(){return {underground:true,walking:active,started,pos:pos.toArray(),yaw,pitch,distance,rotation:hero.root.rotation.y,camera:camera.position.toArray()}}
+ ui('.md-center').onclick=()=>{yaw=Math.PI;pitch=pos.z<landing?.29:.28;distance=pos.z<landing?2.65:3.25;redraw()}
+ function snapshot(){return {underground:true,walking:active,started,xinzhui:guest.position.toArray(),pos:pos.toArray(),yaw,pitch,distance,rotation:hero.root.rotation.y,camera:camera.position.toArray()}}
  function restore(s){
   if(!s.started||!s.underground)return
   started=true;pos.fromArray(s.pos);yaw=s.yaw;pitch=s.pitch;distance=s.distance;hero.root.rotation.y=s.rotation;actual=0

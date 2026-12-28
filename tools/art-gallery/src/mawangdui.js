@@ -105,7 +105,7 @@ export function mawangdui(el,cam,exit){
  const {pit,cut,lime,carbon,sealed,base,lid,goods,coffins,banner}=model
  let chapter=0,step=0,labels=true,tags=[],w=0,h=0,dead=false,frame=0,span=1,width=1
  let walking=false
- const tour=pitWalk({canvas,root,scene,signal:abort.signal,redraw,inspect:pick})
+ const tour=pitWalk({canvas,root,scene,outerLid:coffins[0][1],signal:abort.signal,redraw,inspect:pick})
  function switchMode(on){
   // Only the cutaway has daylight. The low, warm bounce simulates the oil lamps.
   sky.intensity=on?.21:1.82;sun.visible=!on
