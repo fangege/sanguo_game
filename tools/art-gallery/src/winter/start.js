@@ -68,7 +68,7 @@ function sleepUI(fee){
  return head('歇一晚')+tip((s.ate?'吃饱了':'今天还没有吃饭')+' · '+(fee?'房钱 '+fee+' 文':'在家免费')+' · 睡满七小时恢复最好')+row(b('睡到明早','sleep'),s.t>1380?soft('睡足七小时','sleep long'):'',fee&&s.cash<fee?soft('记账抵房钱','sleep work'):'')
 }
 function home(){
- if(!s.met)return show('娘，我回来了',say('「回来就好。先坐，娘把饭焖上。」')+'父亲走后，家里只剩一间老院、三亩荒田和一口淤塘。米缸和柴垛还够两日。'+row(hot('进屋见娘','meet')), '第一年　·　'+date())
+ if(!s.met)return show('娘，我回来了',say('「回来就好。先坐，娘把饭焖上。」')+'父亲走后，家里只剩一间老院、三亩荒田和一口淤塘。米缸和柴垛还够两日。'+row(hot('进屋见娘','meet'),b('进屋见娘 · 添冬菜','meet veg'))+tip('白饭只用米柴。添冬菜每锅另用两份菜，往后可在灶房换食单。'), '第一年　·　'+date())
  let r=s.me,ready=r&&r.at<=s.t,m=s.mom
  show('竹溪老宅',say(s.advice||(!s.ate?(r?'「吃了再出门，天黑之前记得回来。」':'「把米柴收进西厢，娘来生火。」'):'「走累了，回屋烤烤火。」'))+
  tip('家仓 · 米 '+W.rice(s)+' 份，柴 '+W.wood(s)+' 捆，够两人再吃 '+Math.min(Math.floor(W.rice(s)/2),W.wood(s))+' 天。娘'+(m?.place==='吃过'?'已经吃过':m?'有饭':'还没饭'))+
