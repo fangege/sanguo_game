@@ -15,7 +15,7 @@ import {hamlet} from './hamlet.js'
 import {sites,east,west,bell,grain,goods,gateState} from './life.js'
 import {sheet} from './roam-style.js'
 export const exploreStage=26
-export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,renderer,exit){
+export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,renderer,exit,enterTemple){
  const geo=geography(district),day=calendar(geo),model=hamlet(district,geo,day.people)
  const ui=document.createElement('div')
  ui.className='cs-life'
@@ -55,6 +55,7 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
  function focus(){
   return day.s.follow<0?day.s.player:day.poses[day.s.follow].p
  }
+ function byTemple(p){return day.courts.at(p)?.place.title.id==='temple'||dist(p,sites[4][1])<2}
  function labels(){
   const s=day.s,t=s.t,pose=day.poses[s.follow],p=focus(),o=day.people[s.follow]
   const nearest=sites.slice().sort((a,b)=>dist(p,a[1])-dist(p,b[1]))[0]
@@ -107,6 +108,11 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
    $('strong').textContent='小径通往'+fork.name
    $('.task span').textContent='两端接回大路 · E 标记'
    cmd('act').textContent='标记小径'
+  }
+  if(!o&&!s.ride&&byTemple(p)){
+   $('strong').textContent='古开福寺 · 山门'
+   $('.task span').textContent='按 E 进入独立寺院 · 三进佛殿与碧浪湖'
+   cmd('act').textContent='入寺'
   }
   if(tab===0)$('.purse').textContent=inventory(s)
   if(tab===1){
@@ -180,6 +186,7 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
   else{
    toggle(-1)
    if(k==='act'){
+    if(s.follow<0&&!s.ride&&byTemple(s.player)){enterTemple();return}
     const q=s.follow<0&&!s.ride&&day.courts.at(s.player)
     const fork=s.follow<0&&!s.ride&&!s.path&&junction(s.player)
     if(fork){

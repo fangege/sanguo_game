@@ -17,7 +17,7 @@ const ids=new Set(),assets=new Map(),imports=[],records=[]
 for(const [i,m] of catalog.entries()){
  if(!/^[A-Z]{2,12}-[0-9]{3,}$/.test(m.id)||ids.has(m.id)||!m.name?.trim()||!m.folder?.trim()||!Number.isSafeInteger(m.version)||m.version<1)throw Error('Invalid or duplicate catalog entry: '+m.id)
  ids.add(m.id)
- if(m.cast){
+ if(m.cast||m.procedural){
   records.push(JSON.stringify([m.id,{key:m.id+'@v'+m.version}]))
   continue
  }
@@ -59,7 +59,7 @@ for(const id of assets.keys()){
  write('out/'+id+'.glb.gz',bytes)
 }
 const header='<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>三国资源馆 · 模型库</title><style>'+read('src/style.css')+'</style><div id="app"></div>'
-write('out/index.html',header+'<script src="/gallery.js?v=1.53.3"></script></html>')
+write('out/index.html',header+'<script src="/gallery.js?v=1.54.0"></script></html>')
 for(const f of ['index.html','gallery.js'])write('out/'+f+'.gz',gzipSync(read('out/'+f),{level:9}))
 if(!clientOnly)write('out/Sanguo-Gallery-V1.html',header+'<script>window.pack='+JSON.stringify(pack)+'</script><script>'+read('out/gallery.js','utf8').replaceAll(/<\/script/gi,'<\\/script')+'</script></html>')
 

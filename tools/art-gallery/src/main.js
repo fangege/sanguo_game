@@ -1,6 +1,7 @@
 import {unpackModel} from './assemble.mjs'
 import {useMotion} from './motion.js'
 import {createApp,reactive,computed,ref,onMounted,nextTick,onUnmounted,watch} from 'vue'
+import {templeViewer} from './kaifu-view.js'
 import {valleyViewer} from './valley.js'
 import {viewer} from './view.js'
 import {render} from './template.js'
@@ -106,9 +107,9 @@ createApp({render,setup(){
   if(p.request!==request||!panes.includes(p))return
   try{
    let v=views.get(p.id)
-   const valley=['SCENE-001','SCENE-002'].includes(items[index].id)
+   const valley=['SCENE-001','SCENE-002','SCENE-003'].includes(items[index].id)
    if(v&&(valley||v.isValley)){v.destroy();views.delete(p.id);v=null}
-   if(!v){const el=document.getElementById('view-'+p.id);if(!el)return;v=(valley?valleyViewer:viewer)(el,p.cam,items[index].id);views.set(p.id,v);v.init()}
+   if(!v){const el=document.getElementById('view-'+p.id);if(!el)return;v=(items[index].id==='SCENE-003'?templeViewer:valley?valleyViewer:viewer)(el,p.cam,items[index].id);views.set(p.id,v);v.init()}
    v.reset();p.mode=0
    const state=cache(p).get(index)
    p.lod=state?.lod??0;p.member=state?.member??0

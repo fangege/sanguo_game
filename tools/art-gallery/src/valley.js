@@ -1,4 +1,5 @@
 import {placeholder,detailCache,forestPages} from './stream.js'
+import {templeViewer} from './kaifu-view.js'
 import {roam,exploreStage} from './roam.js'
 import {pavingFunctions} from './paving.js'
 import {schoolStage,schoolUI} from './school-ui.js'
@@ -254,7 +255,7 @@ export function valleyViewer(el,cam,id){
  scene.add(sky,light,hemi,rain)
  if(cs)scene.background=new T.Color(0xe4e9d8)
  scene.fog=new T.Fog(0x9bd5ed,23,101)
- let life,journey,walls,dead=false,model,palette,tufts,frame=0,last=0,stage=0,weatherIndex=0,playing=true,base=1
+ let temple,life,journey,walls,dead=false,model,palette,tufts,frame=0,last=0,stage=0,weatherIndex=0,playing=true,base=1
  const poses=cs?[[0,0,0,0,0,0],[0,0,0,0,0,0],[1,28,30,-1,1,-1],[5,11,15,-9,2,5],[2,14,1,6,1,-17],[0,133,4,0,.4,0]]:[[0,12.4,34,0,6.51,-1],[5.65,4.38,12.5,1.7,3.54,-1],[1,37,29,0,1.6,-1.5],[1,55,44,0,2.8,-3]]
  function fog(){
   const d=camera.position.distanceTo(ctl.target)
@@ -279,7 +280,7 @@ export function valleyViewer(el,cam,id){
  }
  function tick(t){
   frame=0
-  if(dead)return
+  if(dead||temple)return
   if(playing&&t-last<31){redraw();return}
   const dt=Math.min(.09,(t-last)*.001);last=t
   if(playing){
@@ -359,17 +360,33 @@ export function valleyViewer(el,cam,id){
   if(i)camera.position.copy(ctl.target).add(new T.Vector3(...[[0,cs?.53:0,1],[0,.44,1],[1,.64,0],[.01,1,.02],[0,.54,-1]][i]).normalize().multiplyScalar(base))
   ctl.update();redraw()
  }
+ function openTemple(fromStreet){
+  if(temple)return
+  if(fromStreet)life.active(false)
+  ctl.enabled=false
+  temple=templeViewer(el,{},()=>{
+   temple.destroy();temple=null;ctl.enabled=true
+   if(fromStreet){life.active(true);redraw();return}
+   const menu=el.parentNode.querySelector('select[aria-label="访古地点"]')
+   if(menu){menu.value=menu.id==='visit'?'0':'';menu.dispatchEvent(new Event('change',{bubbles:true}))}
+   else mode(0)
+  })
+  temple.show()
+  if(fromStreet)temple.mode(2)
+ }
  function mode(i){
+  if(temple){temple.destroy();temple=null;ctl.enabled=true}
   if(cs&&i>=6)period(0)
   if(stage===exploreStage&&life){life.active(false);weather(weatherIndex)}
   journey?.active(false)
+  if(cs&&walls&&i===10){stage=i;openTemple(false);return}
   if(cs&&walls&&i===exploreStage){
    stage=i;ctl.autoRotate=cam.spin=false;playing=true;cam.paused=false
    life??=roam(el,walls.district,ctl,camera,redraw,routeShadow,light,hemi,uniforms,renderer,()=>{
     const menu=el.parentNode.querySelector('select[aria-label="访古地点"]')
     if(menu){menu.value=menu.id==='visit'?'0':'';menu.dispatchEvent(new Event('change',{bubbles:true}))}
     else mode(0)
-   })
+   },()=>openTemple(true))
    life.active(true);base=ctl.getDistance();redraw();return
   }
   if(journey&&i===schoolStage){
@@ -396,11 +413,13 @@ export function valleyViewer(el,cam,id){
   if(cs){period(0);contour(false)}
   cam.wire=false;cam.spin=false;cam.paused=false;playing=true;ctl.autoRotate=false;weather(0);mode(0)
  }
- function snapshot(){return {valley:true,journey:journey?.snapshot(),life:stage===exploreStage?life?.snapshot():null,period:cam.period,isolines:!!cam.isolines,focus:cs?ctl.target.toArray():null,direction:camera.position.clone().sub(ctl.target).normalize().toArray(),zoom:base/ctl.getDistance(),stage,weather:weatherIndex,paused:!playing,wire:cam.wire,spin:ctl.autoRotate,light:light.position.x}}
+ function snapshot(){return {valley:true,temple:temple?.snapshot(),journey:journey?.snapshot(),life:stage===exploreStage?life?.snapshot():null,period:cam.period,isolines:!!cam.isolines,focus:cs?ctl.target.toArray():null,direction:camera.position.clone().sub(ctl.target).normalize().toArray(),zoom:base/ctl.getDistance(),stage,weather:weatherIndex,paused:!playing,wire:cam.wire,spin:ctl.autoRotate,light:light.position.x}}
  function restore(state,viewOnly=false){
   if(!state||(!state.valley&&!viewOnly))return
   if(!viewOnly){if(cs)period(state.period??0);mode(state.stage);if(state.stage===schoolStage)journey?.active(true,state.journey);if(cs)contour(!!state.isolines);weather(state.weather);playing=!state.paused;cam.paused=!playing;cam.spin=ctl.autoRotate=state.spin;light.position.x=state.light;renderer.shadowMap.needsUpdate=true;wire(state.wire)}
-  if(stage===exploreStage){life?.restore(state.life);redraw();return}
+  if(stage===exploreStage){life?.restore(state.life);if(state.temple)openTemple(true);temple?.restore(state.temple);redraw();return}
+  if(temple){temple.restore(state.temple);return}
+  if(state.kaifu)return
   if(cs&&state.focus)ctl.target.fromArray(state.focus)
   camera.position.copy(ctl.target).add(new T.Vector3(...state.direction).multiplyScalar(base/state.zoom));ctl.update();redraw()
  }
@@ -443,7 +462,7 @@ export function valleyViewer(el,cam,id){
   return true
  }
  function destroy(){
-  dead=true;life?.destroy();journey?.destroy();walls?.district?.forest?.dispose();walls?.district?.stream?.dispose();walls?.dispose();observer.disconnect();cancelAnimationFrame(frame);ctl.dispose()
+  dead=true;temple?.destroy();life?.destroy();journey?.destroy();walls?.district?.forest?.dispose();walls?.district?.stream?.dispose();walls?.dispose();observer.disconnect();cancelAnimationFrame(frame);ctl.dispose()
   scene.traverse(o=>{o.geometry?.dispose();o.material?.dispose()})
   light.shadow.map?.dispose();uniforms.grain.value.dispose();renderer.dispose();renderer.forceContextLoss();canvas.remove()
  }
