@@ -55,7 +55,13 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
  function focus(){
   return day.s.follow<0?day.s.player:day.poses[day.s.follow].p
  }
- function byTemple(p){return day.courts.at(p)?.place.title.id==='temple'||dist(p,sites[4][1])<2}
+ function precinct(p){
+  const site=day.courts.at(p)?.place.title.site
+  if(site===9||dist(p,sites[9][1])<2)return 8
+  if(site===10||dist(p,sites[10][1])<2)return 9
+  if(site===4||dist(p,sites[4][1])<2)return 10
+  return 0
+ }
  function labels(){
   const s=day.s,t=s.t,pose=day.poses[s.follow],p=focus(),o=day.people[s.follow]
   const nearest=sites.slice().sort((a,b)=>dist(p,a[1])-dist(p,b[1]))[0]
@@ -109,10 +115,11 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
    $('.task span').textContent='两端接回大路 · E 标记'
    cmd('act').textContent='标记小径'
   }
-  if(!o&&!s.ride&&byTemple(p)){
-   $('strong').textContent='古开福寺 · 山门'
-   $('.task span').textContent='按 E 进入独立寺院 · 三进佛殿与碧浪湖'
-   cmd('act').textContent='入寺'
+  const place=!o&&!s.ride&&!s.path&&precinct(p)
+  if(place){
+   $('strong').textContent=place===8?'岳麓书院 · 头门':place===9?'古麓山寺 · 山门':'古开福寺 · 山门'
+   $('.task span').textContent=place===8?'按 E 入院 · 讲堂、御书楼与文庙':place===9?'按 E 入寺 · 大雄宝殿、六朝松与观音阁':'按 E 进入独立寺院 · 三进佛殿与碧浪湖'
+   cmd('act').textContent=place===8?'入院':'入寺'
   }
   if(tab===0)$('.purse').textContent=inventory(s)
   if(tab===1){
@@ -186,7 +193,8 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
   else{
    toggle(-1)
    if(k==='act'){
-    if(s.follow<0&&!s.ride&&byTemple(s.player)){enterTemple();return}
+    const place=s.follow<0&&!s.ride&&!s.path&&precinct(s.player)
+    if(place){enterTemple(place);return}
     const q=s.follow<0&&!s.ride&&day.courts.at(s.player)
     const fork=s.follow<0&&!s.ride&&!s.path&&junction(s.player)
     if(fork){

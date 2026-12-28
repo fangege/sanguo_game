@@ -1,7 +1,8 @@
 import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {kaifu} from './kaifu.js'
-import {destinations} from './kaifu-plan.js'
+import {campus} from './yuelu.js'
+import {destinations as kaifuStops} from './kaifu-plan.js'
 import {traveler} from './cast.js'
 
 const style=`
@@ -23,10 +24,12 @@ const style=`
 @container (max-width:690px){.kf .kt{left:7px;right:7px;top:7px;gap:4px}.kf .kname,.kf button,.kf select{font-size:12px;letter-spacing:0;padding:5px 7px;min-height:30px}.kf .ktip{font-size:12px;padding:5px 8px}.kf .kname{display:none}}
 `
 const limit=T.MathUtils.clamp
-export function templeViewer(el,cam,exit){
+export function templeViewer(el,cam,exit,stage=10){
+ const site=stage===10?null:campus(stage),destinations=site?.guide||kaifuStops
+ const title=site?.name||'古開福寺',tour=stage===8?'院内导览':'逐殿导览'
  const nested=typeof exit==='function',ui=document.createElement('div')
  ui.className='kf'+(nested?' embedded':'')
- ui.innerHTML='<style>'+style+'</style><div class="kt"><div class="kname">古開福寺</div><button data-view="0">鸟瞰</button><button data-view="1">山门</button><button data-view="2">漫游</button><select aria-label="开福寺导览"><option value="">逐殿导览</option>'+destinations.map(([name],i)=>'<option value="'+i+'">'+name+'</option>').join('')+'</select>'+(nested?'<button class="return">返回长沙府</button>':'')+'</div><div class="stick"><i></i></div><div class="kb"><div class="ktip"></div></div>'
+ ui.innerHTML='<style>'+style+'</style><div class="kt"><div class="kname">'+title+'</div><button data-view="0">鸟瞰</button><button data-view="1">'+(stage===8?'大门':'山门')+'</button><button data-view="2">漫游</button><select aria-label="'+(site?.name||'开福寺')+'导览"><option value="">'+tour+'</option>'+destinations.map(([name],i)=>'<option value="'+i+'">'+name+'</option>').join('')+'</select>'+(nested?'<button class="return">返回长沙府</button>':'')+'</div><div class="stick"><i></i></div><div class="kb"><div class="ktip"></div></div>'
  el.append(ui)
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(48,1,.06,640)
  scene.background=new T.Color(0xc4e0ef);scene.fog=new T.FogExp2(0xcfdfe5,.00172)
@@ -37,7 +40,7 @@ export function templeViewer(el,cam,exit){
  ui.prepend(canvas)
  const ctl=new OrbitControls(camera,canvas),abort=new AbortController()
  Object.assign(ctl,{minDistance:3,maxDistance:320,maxPolarAngle:Math.PI*.487,screenSpacePanning:false})
- const {root,plan,water,apply,rows}=kaifu(),hero=traveler(),sun=new T.DirectionalLight(0xffedcf,2.1)
+ const {root,plan,water,apply,rows}=kaifu(site),hero=traveler(),sun=new T.DirectionalLight(0xffedcf,2.1)
  const hemi=new T.HemisphereLight(0xe2f4ff,0xf7d6b6,1.56)
  scene.add(root,hero.root,sun,sun.target,hemi);hero.root.scale.setScalar(.96)
  sun.castShadow=true
@@ -47,7 +50,7 @@ export function templeViewer(el,cam,exit){
  sun.shadow.bias=-.00012;sun.shadow.normalBias=.048
  hero.root.traverse(o=>{if(o.isMesh)o.castShadow=false})
  const shadowPoint=new T.Vector3(0,0,1000)
- let flip=1,walking=false,phase=0,pan=0,pitch=.165,distance=5.8,actual=0,last=0,frame=0,dead=false,pressed=false,down,point,info=-1
+ let currentView=0,flip=1,walking=false,phase=0,pan=0,pitch=.165,distance=5.8,actual=0,last=0,frame=0,dead=false,pressed=false,down,point,info=-1
  let paused=false,spinning=false,changed=true,stick=[0,0],time=0
  const keys=new Set(),pos=new T.Vector3(0,0,91),way=new T.Vector3(),target=new T.Vector3()
  const find=q=>ui.querySelector(q),menu=find('select'),tip=find('.ktip'),pad=find('.stick')
@@ -81,7 +84,7 @@ export function templeViewer(el,cam,exit){
   const [name,,,note]=destinations[id]
   tip.innerHTML='<b>'+name+'</b>'+note+'<br>WASD / 方向键行走　拖动转向　滚轮缩放　Shift 快走'
   menu.value=''
-  menu.options[0].textContent='逐殿导览 · '+name
+  menu.options[0].textContent=tour+' · '+name
  }
  function walk(dt){
   const dx=+keys.has('d')+keys.has('arrowright')-keys.has('a')-keys.has('arrowleft')+stick[0]
@@ -115,24 +118,31 @@ export function templeViewer(el,cam,exit){
   describe()
  }
  function setView(i,index=0){
+  currentView=i;camera.zoom=1;camera.updateProjectionMatrix()
   walking=i===2;ctl.enabled=!walking;hero.root.visible=walking;keys.clear();stick=[0,0];actual=0;info=-1;down=null
   ui.classList.toggle('walk',walking)
   ui.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.view)===i))
   if(walking){
    const [,x,z]=destinations[index]
-   pos.set(x,0,z);pan=index===destinations.length-2?-Math.PI/2:(index===4||index===5)?.29:0;pitch=-.042;distance=6.35
+   pos.set(x,0,z);pan=site?(destinations[index][4]||0):index===destinations.length-2?-Math.PI/2:(index===4||index===5)?.29:0;pitch=destinations[index][5]??-.042;distance=6.35
    hero.root.rotation.y=Math.PI+pan
    walk(0)
   }else{
-   menu.value='';menu.options[0].textContent='逐殿导览'
+   menu.value='';menu.options[0].textContent=tour
    const factor=Math.max(1,1.17/camera.aspect)
    if(i===0){
-    ctl.target.set(14,1,-3)
-    camera.position.set(39,119,160).sub(ctl.target).multiplyScalar(.99*factor).add(ctl.target)
-    tip.innerHTML='<b>寺院全景</b>南起山门，北至毗卢殿。拖动环看，选择「逐殿导览」步行入殿。'
+    ctl.target.set(site?0:14,stage===9?5:1,site?8:-3)
+    camera.position.set(site?18:39,site?129:119,site?145:160).sub(ctl.target).multiplyScalar(.99*factor).add(ctl.target)
+    tip.innerHTML=site?'<b>'+title+'</b>'+site.intro:'<b>寺院全景</b>南起山门，北至毗卢殿。拖动环看，选择「逐殿导览」步行入殿。'
    }else{
-    ctl.target.set(0,5.4,75);camera.position.set(1,4.6,75+19*factor)
-    tip.innerHTML='<b>古开福寺</b>取材于今日寺院格局，建筑比例与塑像为艺术复原。'
+    if(stage===8){
+     ctl.target.set(0,3.71,31);camera.position.set(0,2.68,42.8)
+     camera.zoom=.82/Math.min(1.9,factor);camera.updateProjectionMatrix()
+    }else if(site){
+     ctl.target.set(0,5.2,64)
+     camera.position.set(.36,3.76,64+22.1*factor)
+    }else{ctl.target.set(0,5.4,75);camera.position.set(1,4.6,75+19*factor)}
+    tip.innerHTML='<b>'+title+'</b>参照现状复原，建筑比例与室内陈设为示意。'
    }
    ctl.update()
   }
@@ -174,10 +184,10 @@ export function templeViewer(el,cam,exit){
   if(walking&&/^(w|a|s|d|shift|arrowup|arrowdown|arrowleft|arrowright)$/.test(k)){keys.add(k);e.preventDefault()}
  })
  on(window,'keyup',e=>keys.delete(e.key.toLowerCase()));on(window,'blur',()=>keys.clear())
- function snapshot(){return {valley:true,kaifu:true,walking,pos:pos.toArray(),pan,pitch,distance,camera:camera.position.toArray(),aim:ctl.target.toArray()}}
+ function snapshot(){return {valley:true,kaifu:true,stage,currentView,walking,pos:pos.toArray(),pan,pitch,distance,camera:camera.position.toArray(),aim:ctl.target.toArray()}}
  function restore(s){
-  if(!s?.kaifu)return
-  setView(s.walking?2:0)
+  if(!s?.kaifu||(s.stage??10)!==stage)return
+  setView(s.walking?2:s.currentView||0)
   if(s.walking){pos.fromArray(s.pos);pan=s.pan;pitch=s.pitch;distance=s.distance;actual=0;walk(0)}
   else{camera.position.fromArray(s.camera);ctl.target.fromArray(s.aim);ctl.update()}
   changed=true

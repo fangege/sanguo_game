@@ -1,11 +1,12 @@
 import * as T from 'three'
 import {halls,precinctPlan} from './kaifu-plan.js'
 
-const C={tile:0xe78732,tip:0x693829,slate:0x475660,red:0xa12c20,scarlet:0xc34022,wood:0x52281e,gold:0xf7bd55,
+const baseColors={tile:0xe78732,tip:0x693829,slate:0x475660,red:0xa12c20,scarlet:0xc34022,wood:0x52281e,gold:0xf7bd55,
  teal:0x21605e,blue:0x26485a,cream:0xffe7b5,white:0xefece1,grey:0xb9b4a4,base:0x736d66,black:0x382423}
 const sides=[-1,1],pi=Math.PI,{sin,cos}=Math
-export function kaifu(){
- const plan=precinctPlan(),root=new T.Group(),batches=new Map(),tmp=new T.Object3D(),white=new T.Color()
+export function kaifu(site){
+ const C=site?{...baseColors,...site.colors}:baseColors
+ const plan=site?site.plan():precinctPlan(),root=new T.Group(),batches=new Map(),tmp=new T.Object3D(),white=new T.Color()
  let seed=331
  const rnd=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
  const tint=(c,q)=>new T.Color(c).multiplyScalar(q)
@@ -14,7 +15,7 @@ export function kaifu(){
   cup:new T.CylinderGeometry(.68,1,1,12),leaf:new T.IcosahedronGeometry(1,0),ring:new T.TorusGeometry(1,.075,5,28),
   line:new T.CylinderGeometry(1,1,1,5,1,true)}
  shape.leaf.computeVertexNormals()
- const palettes=[['roof','琉璃瓦',C.tile],['flag','朱柱',C.red],['paint','彩枋',C.teal],['wall','墙身',0xd76750]]
+ const palettes=site?.palette||[['roof','琉璃瓦',C.tile],['flag','朱柱',C.red],['paint','彩枋',C.teal],['wall','墙身',0xd76750]]
  function stamp(type,color){
   if(!batches.has(type))batches.set(type,[])
   tmp.updateMatrix()
@@ -75,7 +76,7 @@ export function kaifu(){
      }
      const a=f(u,0),b=f(v,0)
      line(a,b,.121,C.tip);line([a[0],a[1]-.19,a[2]],[b[0],b[1]-.19,b[2]],.094,C.wood)
-     if(detail)ball(...a,.09,.09,.09,C.gold)
+     if(detail&&!site?.scholar)ball(...a,.09,.09,.09,C.gold)
     }
    }
    for(const k of sides){
@@ -84,7 +85,7 @@ export function kaifu(){
     edge.unshift([p[0]+s*.42,p[1]+.72,p[2]+k*.42],[p[0]+s*.24,p[1]+.23,p[2]+k*.24])
     path(edge,.16,C.tip)
     path(edge.map(([u,v,w])=>[u,v+.15,w]),.067,C.gold)
-    if(detail){
+    if(detail&&!site?.scholar){
      for(let i=1;i<4;i++)ball(...edge[i].map((v,j)=>v+(j===1?.28:0)),.115,.19,.12,C.tip)
      post(p[0],p[1]-.46,p[2],.024,.84,C.wood)
      post(p[0],p[1]-.91,p[2],.13,.25,C.gold,'cup')
@@ -95,7 +96,7 @@ export function kaifu(){
    box(x,y+h,z,R*2+.3,.42,.44,C.tip);box(x,y+h+.21,z,R*2+.5,.1,.37,C.gold)
    for(const s of sides)for(let j=0;j<3;j++)ball(x+s*(R-.38+j*.22),y+h+.24+j*.15,z,.22,.2,.21,C.tip)
   }
-  if(spire||detail){
+  if(!site?.scholar&&(spire||detail)){
    for(let i=0;i<4;i++)post(x,y+h+.22+i*.17,z,.38-i*.07,.22,C.gold,'cup')
    ball(x,y+h+1,z,.16,.27,.16,C.gold)
   }
@@ -360,6 +361,9 @@ export function kaifu(){
   for(const s of sides)ring(s*1.22,2.06,z,.36,0x78623e)
   for(let j=0;j<34;j++)post(rnd()-.5,2.59,z+rnd()-.5,.022,.81+rnd()*.36,0xde6d36)
  }
+ if(site){
+  site.build({plan,C,rnd,tint,put,ball,box,post,ring,line,path,face,plaque,roof,lantern,col,figure,lotus})
+ }else{
  gate()
  halls.forEach(hall)
  tower(-18,46,false);tower(18,46,true)
@@ -492,6 +496,7 @@ export function kaifu(){
   if(!plan.water(x,z)&&Math.abs(x)>12&&z>21&&z<73)
    put('leaf',x,.34,z,.82,.58,.79,i%2?0x447834:0x789545)
  }
+ }
  // A shallow jade pool, with broken reflections and bands of light.
  const water=new T.ShaderMaterial({uniforms:{time:{value:0}},
  vertexShader:'varying vec3 world;void main(){world=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);}',
@@ -506,8 +511,10 @@ export function kaifu(){
   gl_FragColor=vec4(c,1.);
   #include <colorspace_fragment>
  }`})
- const lake=new T.Mesh(new T.PlaneGeometry(136,50),water)
- lake.rotation.x=-pi/2;lake.position.set(22,-.48,46);root.add(lake)
+ for(const [x,y,z,w,d] of site?plan.ponds:[[22,-.48,46,136,50]]){
+  const lake=new T.Mesh(new T.PlaneGeometry(w,d),water)
+  lake.rotation.x=-pi/2;lake.position.set(x,y,z);root.add(lake)
+ }
  const g=new T.BufferGeometry()
  g.setAttribute('position',new T.Float32BufferAttribute(surfaces,3));g.setAttribute('color',new T.Float32BufferAttribute(shades,3));g.computeVertexNormals()
  const tiles=new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.64}))
@@ -530,7 +537,7 @@ export function kaifu(){
   list.forEach(([m,c],j)=>{mesh.setMatrixAt(j,m);mesh.setColorAt(j,c)})
   mesh.name=type;meshes.push([mesh,list]);root.add(mesh)
  }
- root.traverse(o=>{if(o.isMesh&&o!==lake&&!o.material.map)o.castShadow=o.receiveShadow=true})
+ root.traverse(o=>{if(o.isMesh&&o.material!==water&&!o.material.map)o.castShadow=o.receiveShadow=true})
  function apply(values){
   const changes=new Map(),out={}
   for(const [id,,c] of palettes)if(/^#[\da-f]{6}$/i.test(values[id])){

@@ -55,27 +55,6 @@ export function precinctPlan(){
   for(const dx of [-r,r])for(const dz of [-r,r])if(water(x+dx,z+dz))return false
   return !blocks.some(o=>o.y<1.9&&Math.abs(x-o.x)<o.a+r&&Math.abs(z-o.z)<o.b+r)
  }
- function move(p,dx,dz){
-  const count=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.14))
-  for(let i=0;i<count;i++){
-   if(clear(p.x+dx/count,p.z))p.x+=dx/count
-   if(clear(p.x,p.z+dz/count))p.z+=dz/count
-  }
- }
- // Slab intersections include the lintels and the undersides of roofs.
- function camera(p,v,len){
-  for(const o of blocks){
-   let lo=0,hi=len
-   for(const [u,t,a,b] of [[p.x,v.x,o.x-o.a-.18,o.x+o.a+.18],[p.z,v.z,o.z-o.b-.18,o.z+o.b+.18],[p.y,v.y,o.y-.18,o.h+.18]]){
-    if(Math.abs(t)<1e-7){if(u<a||u>b){hi=-1;break}continue}
-    const m=(a-u)/t,n=(b-u)/t
-    lo=Math.max(lo,Math.min(m,n));hi=Math.min(hi,Math.max(m,n))
-    if(lo>hi)break
-   }
-   if(lo<=hi)len=Math.max(.04,lo-.06)
-  }
-  return len
- }
  for(const [name,x,z,w,d,h,t,kind] of halls){
   const y=t===2?.74:.44
   deck(x,z,w+1.8,d+1.8,y)
@@ -110,5 +89,30 @@ export function precinctPlan(){
  for(const x of [-8.4,-4.38,4.38,8.4])box(x,76.9,.84,1.18,2.2)
  for(const s of [-1,1])for(const t of [-1,1])box(74+s*3,45+t*3,.4,.4,5)
  box(74,45,9,9,10,4.45)
- return {blocks,clear,move,floor,water,camera,box,pools}
+ return {blocks,clear,floor,water,box,pools,...navigation(blocks,clear)}
+}
+
+export function navigation(blocks,clear){
+ function move(p,dx,dz){
+  const count=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.14))
+  for(let i=0;i<count;i++){
+   if(clear(p.x+dx/count,p.z))p.x+=dx/count
+   if(clear(p.x,p.z+dz/count))p.z+=dz/count
+  }
+ }
+ // Slab intersections include the lintels and the undersides of roofs.
+ function camera(p,v,len){
+  for(const o of blocks){
+   let lo=0,hi=len
+   for(const [u,t,a,b] of [[p.x,v.x,o.x-o.a-.18,o.x+o.a+.18],[p.z,v.z,o.z-o.b-.18,o.z+o.b+.18],[p.y,v.y,o.y-.18,o.h+.18]]){
+    if(Math.abs(t)<1e-7){if(u<a||u>b){hi=-1;break}continue}
+    const m=(a-u)/t,n=(b-u)/t
+    lo=Math.max(lo,Math.min(m,n));hi=Math.min(hi,Math.max(m,n))
+    if(lo>hi)break
+   }
+   if(lo<=hi)len=Math.max(.04,lo-.06)
+  }
+  return len
+ }
+ return {move,camera}
 }

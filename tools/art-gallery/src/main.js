@@ -107,9 +107,10 @@ createApp({render,setup(){
   if(p.request!==request||!panes.includes(p))return
   try{
    let v=views.get(p.id)
-   const valley=['SCENE-001','SCENE-002','SCENE-003'].includes(items[index].id)
+   const valley=['SCENE-001','SCENE-002','SCENE-003','SCENE-004','SCENE-005'].includes(items[index].id)
    if(v&&(valley||v.isValley)){v.destroy();views.delete(p.id);v=null}
-   if(!v){const el=document.getElementById('view-'+p.id);if(!el)return;v=(items[index].id==='SCENE-003'?templeViewer:valley?valleyViewer:viewer)(el,p.cam,items[index].id);views.set(p.id,v);v.init()}
+   if(!v){const el=document.getElementById('view-'+p.id);if(!el)return;const id=items[index].id,stage={'SCENE-003':10,'SCENE-004':8,'SCENE-005':9}[id]
+    v=stage?templeViewer(el,p.cam,null,stage):(valley?valleyViewer:viewer)(el,p.cam,id);views.set(p.id,v);v.init()}
    v.reset();p.mode=0
    const state=cache(p).get(index)
    p.lod=state?.lod??0;p.member=state?.member??0

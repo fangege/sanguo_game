@@ -360,7 +360,7 @@ export function valleyViewer(el,cam,id){
   if(i)camera.position.copy(ctl.target).add(new T.Vector3(...[[0,cs?.53:0,1],[0,.44,1],[1,.64,0],[.01,1,.02],[0,.54,-1]][i]).normalize().multiplyScalar(base))
   ctl.update();redraw()
  }
- function openTemple(fromStreet){
+ function openTemple(fromStreet,place=10){
   if(temple)return
   if(fromStreet)life.active(false)
   ctl.enabled=false
@@ -370,7 +370,7 @@ export function valleyViewer(el,cam,id){
    const menu=el.parentNode.querySelector('select[aria-label="访古地点"]')
    if(menu){menu.value=menu.id==='visit'?'0':'';menu.dispatchEvent(new Event('change',{bubbles:true}))}
    else mode(0)
-  })
+  },place)
   temple.show()
   if(fromStreet)temple.mode(2)
  }
@@ -379,14 +379,14 @@ export function valleyViewer(el,cam,id){
   if(cs&&i>=6)period(0)
   if(stage===exploreStage&&life){life.active(false);weather(weatherIndex)}
   journey?.active(false)
-  if(cs&&walls&&i===10){stage=i;openTemple(false);return}
+  if(cs&&walls&&[8,9,10].includes(i)){stage=i;openTemple(false,i);return}
   if(cs&&walls&&i===exploreStage){
    stage=i;ctl.autoRotate=cam.spin=false;playing=true;cam.paused=false
    life??=roam(el,walls.district,ctl,camera,redraw,routeShadow,light,hemi,uniforms,renderer,()=>{
     const menu=el.parentNode.querySelector('select[aria-label="访古地点"]')
     if(menu){menu.value=menu.id==='visit'?'0':'';menu.dispatchEvent(new Event('change',{bubbles:true}))}
     else mode(0)
-   },()=>openTemple(true))
+   },place=>openTemple(true,place))
    life.active(true);base=ctl.getDistance();redraw();return
   }
   if(journey&&i===schoolStage){
@@ -417,7 +417,7 @@ export function valleyViewer(el,cam,id){
  function restore(state,viewOnly=false){
   if(!state||(!state.valley&&!viewOnly))return
   if(!viewOnly){if(cs)period(state.period??0);mode(state.stage);if(state.stage===schoolStage)journey?.active(true,state.journey);if(cs)contour(!!state.isolines);weather(state.weather);playing=!state.paused;cam.paused=!playing;cam.spin=ctl.autoRotate=state.spin;light.position.x=state.light;renderer.shadowMap.needsUpdate=true;wire(state.wire)}
-  if(stage===exploreStage){life?.restore(state.life);if(state.temple)openTemple(true);temple?.restore(state.temple);redraw();return}
+  if(stage===exploreStage){life?.restore(state.life);if(state.temple)openTemple(true,state.temple.stage);temple?.restore(state.temple);redraw();return}
   if(temple){temple.restore(state.temple);return}
   if(state.kaifu)return
   if(cs&&state.focus)ctl.target.fromArray(state.focus)
