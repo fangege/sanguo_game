@@ -12,7 +12,7 @@ var last=[]
 var page=0
 
 func context(g):
-	return [g.era_pick,drawer,expanded,aiming,plan.get("p",-1),g.archives.pending,g.selected.duplicate(),g.sim.state.day,g.sim.event.get("kind",""),g.panel,g.layout.mode,g.options,g.rts,g.turns.active,g.sim.state.ends]
+	return [g.era_pick,drawer,expanded,aiming,plan.get("p",-1),g.archives.pending,g.archives.history,g.selected.duplicate(),g.sim.state.day,g.sim.event.get("kind",""),g.panel,g.layout.mode,g.options,g.rts,g.turns.active,g.sim.state.ends]
 
 func pan(delta):
 	offset=(offset+delta).clamp(Vector2(1440,810)*(1.-scale),Vector2.ZERO)
@@ -117,7 +117,8 @@ func archives(h):
 	var a=h.g.archives
 	h.plate(55,18,1330,775)
 	btn(h,1140,36,206,"返回","关闭")
-	h.text(105,54,"战役档案   "+a.notice,31,h.gold,1000)
+	h.text(105,54,("自动存档" if a.history else "战役档案"),31,h.gold,195)
+	h.text(307,60,a.notice,19,h.gold,820)
 	if a.pending:
 		var writing=a.pending.begins_with("写档/")
 		h.center(720,284,"覆盖已有存档？" if writing else "加载后将失去当前未保存的进度",35,h.gold)
@@ -125,13 +126,21 @@ func archives(h):
 		btn(h,438,492,264,"取消","取消操作")
 		btn(h,737,492,264,"确认覆盖" if writing else "确认加载","档案确认","primary")
 		return
-	for i in a.slots.size():
+	var visible=a.rows()
+	for index in visible.size():
+		var i=visible[index]
 		var r=a.slots[i]
-		var y=148+i*102
+		var y=134+index*92
 		h.text(112,y+7,a.label(i)+"   "+r.description,26,h.white,768)
-		h.text(112,y+47,r.stamp,23,h.amber)
-		if a.origin!="选国":btn(h,894,y,212,"保存","写档/"+str(i))
-		btn(h,1120,y,224,"加载","读档/"+str(i) if r.valid else "","select")
+		h.text(112,y+45,r.stamp,22,h.amber)
+		if i>=a.AUTO:
+			if not a.history:btn(h,894,y,212,"近 5 回合","自动历史","normal",78)
+		elif a.origin!="选国":btn(h,894,y,212,"保存","写档/"+str(i),"normal",78)
+		btn(h,1120,y,224,"加载","读档/"+str(i) if r.valid else "","select",78)
+	if a.history:
+		h.text(112,620,"各战役共用，最多保留最近 5 次结算。",25,h.mist)
+		if not OS.has_feature("web") and a.slots[a.auto_ids[0]].valid:
+			btn(h,1010,612,334,"导出存档包","导出存档包","primary")
 
 func city(h):
 	var s=h.s
