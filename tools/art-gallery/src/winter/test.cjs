@@ -3,9 +3,9 @@ const W=Function(fs.readFileSync(require('node:path').join(__dirname,'winter-cor
 let s
 function act(...a){s=W.act(s,...a)[0]}
 function go(k){act('go',k)}
-function init(hard=false){s=W.fresh(hard);act('meet');act('eat');act('chest')}
+function init(hard=false,veg=false){s=W.fresh(hard);act('meet',veg?'veg':null);act('eat');act('chest')}
 for(const mode of ['standard','hard','basic','rice','ricehard']){
- init(mode.includes('hard'));act('lock')
+ init(mode.includes('hard'),!mode.startsWith('rice'));act('lock')
  for(let i=0;i<7;i++){
  let [w,r,f,sw,j,days,gear]=[[5,2,2,4,0,4],[5,3,1,2,1,0],[6,0,2,4,0,4],[4,4,0,1,2,0,'hoe'],[5,2,2,2,0,6],[5,2,1,3,3,0,'pail'],[5,2,2,2,0,0,'seed']][i]
  if(i)act('eat')
@@ -19,7 +19,7 @@ for(const mode of ['standard','hard','basic','rice','ricehard']){
  if(gear)gear==='seed'?act('buy','seed',12):act('gear',gear)
  go('home');act('unload','all');act('sleep')
  }
- console.log(mode,s.cash,W.rice(s),W.wood(s),s.days.length);assert.equal(s.cash,({standard:280,hard:114,basic:232,rice:364,ricehard:198})[mode]);assert.equal(s.days.length,14);assert(s.days.every(d=>d.food&&d.mom));assert.equal(W.rice(s),4);assert.equal(W.wood(s),5);assert.equal(Object.keys(s.goals).length,8)
+ console.log(mode,s.cash,W.rice(s),W.wood(s),s.days.length);assert.equal(s.cash,({standard:280,hard:114,basic:232,rice:364,ricehard:198})[mode]);if(!mode.startsWith('rice'))assert.equal(W.count(s.store,'veg'),4);assert.equal(s.days.length,14);assert(s.days.every(d=>d.food&&d.mom));assert.equal(W.rice(s),4);assert.equal(W.wood(s),5);assert.equal(Object.keys(s.goals).length,8)
 }
 init();s.store=[];act('sleep','none');assert.equal(s.power,40);act('rescue','twig');act('rescue','scribe');go('wild');act('gather','wild');go('home');act('put','wild',2);act('eat');assert(s.thin)
 init();s.store=[{k:'rice',n:4},{k:'wood',n:3}];s.cash=100;go('inn');act('sleep');act('meal');act('sleep');assert.equal(W.rice(s),2);assert.equal(W.wood(s),1);assert(!s.advice);assert.equal(s.cash,64)
