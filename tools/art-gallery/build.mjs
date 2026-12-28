@@ -11,7 +11,8 @@ write('src/template.js',compile(read('src/ui.html','utf8'),{mode:'module'}).code
 // Use a compact copy of the existing game foliage in the private bundle.
 const leaves=execFileSync('convert',['../../art/hero_boughs.webp','-resize','768x384','-quality','85','webp:-'])
 await build({entryPoints:['src/main.js'],bundle:true,minify:true,legalComments:'inline',outfile:'out/gallery.js',define:{__BOUGHS__:JSON.stringify('data:image/webp;base64,'+leaves.toString('base64')),'process.env.NODE_ENV':'"production"',__VUE_OPTIONS_API__:'false',__VUE_PROD_DEVTOOLS__:'false',__VUE_PROD_HYDRATION_MISMATCH_DETAILS__:'false'}})
-const catalog=JSON.parse(read('catalog.json','utf8'))
+import {withMawangdui} from './src/mawangdui-record.mjs'
+const catalog=withMawangdui(JSON.parse(read('catalog.json','utf8')))
 const pack={}
 const ids=new Set(),assets=new Map(),imports=[],records=[]
 for(const [i,m] of catalog.entries()){
@@ -59,7 +60,7 @@ for(const id of assets.keys()){
  write('out/'+id+'.glb.gz',bytes)
 }
 const header='<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>三国资源馆 · 模型库</title><style>'+read('src/style.css')+'</style><div id="app"></div>'
-write('out/index.html',header+'<script src="/gallery.js?v=1.55.2"></script></html>')
+write('out/index.html',header+'<script src="/gallery.js?v=1.56.0"></script></html>')
 for(const f of ['index.html','gallery.js'])write('out/'+f+'.gz',gzipSync(read('out/'+f),{level:9}))
 if(!clientOnly)write('out/Sanguo-Gallery-V1.html',header+'<script>window.pack='+JSON.stringify(pack)+'</script><script>'+read('out/gallery.js','utf8').replaceAll(/<\/script/gi,'<\\/script')+'</script></html>')
 

@@ -22,6 +22,12 @@ export function calendar(geo){
   s.farm??=accounts()
   const m=s.marker
   if(m&&(!Number.isInteger(m.id)||m.id< -1||m.id>=sites.length||!Array.isArray(m.p)||m.p.length!==2||!m.p.every(Number.isFinite)))delete s.marker
+  // Pre-1.56 saved either a room or the old below-grade walking coordinates.
+  if(!s.ride&&(s.room?.id==='tomb'||(!s.room&&Math.abs(s.player[0]-752)<2.9&&s.player[1]>=496&&s.player[1]<505.69&&s.player[2]<(geo.floor(...s.player)??Infinity)-.008))){
+   const p=sites[14][1]
+   s.player=[...p,geo.floor(...p)];delete s.room
+   s.bearing=0;s.pitch=.35;s.zoom=.45;s.yaw=Math.PI
+  }
   if(s.room){
    const a=s.room,g=courts.places.find(o=>o.title.id===a.id)
    s.player=[...g.map(a.x,a.z),g.height(a.z)]
@@ -132,7 +138,7 @@ export function calendar(geo){
   s.bearing=[6,8,9,10,5].includes(i)?Math.PI/2:i===7?-Math.PI/2:0
   const court=courts.places.find(o=>o.title.site===i)
   if(court)s.bearing=court.angle
-  s.yaw=s.bearing+Math.PI;s.pitch=court?(court.plan.tomb?.25:.12):.42;s.zoom=court?.184:.268
+  s.yaw=s.bearing+Math.PI;s.pitch=court?.12:.42;s.zoom=court?.184:.268
   if(i===4||i===9||i===10){s.pitch=.13;s.zoom=i===9?.342:.54}
   if(i>=54){
    const {bearing}=forks[i-54]
@@ -141,6 +147,7 @@ export function calendar(geo){
    const [bearing,pitch,zoom]=[[1.58,.23,.41],[.08,.16,.399],[-1.72,.24,.32]][i-51]
    Object.assign(s,{bearing,pitch,zoom,yaw:bearing+Math.PI})
   }else if(i>=46){s.bearing=i===46?-1.98:-1.3;s.yaw=s.bearing+Math.PI;s.pitch=.27;s.zoom=.56}
+  if(i===14){s.bearing=0;s.pitch=.33;s.zoom=.48;s.yaw=Math.PI}
   if(i===39){s.pitch=.41;s.zoom=.61;s.bearing=-.41}
   if(i>=41&&i<=43){s.pitch=.19;s.zoom=.216}
   const stop=named.find(v=>v.name===name)

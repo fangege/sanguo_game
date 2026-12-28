@@ -11,9 +11,8 @@ export function grounds(geo){
   const portal=title.id==='school'||title.id==='temple'
   const east=title.id==='school',angle=east?Math.PI/2:0
   const toe=geo.track(x0,z0)??geo.base(x0,z0)+.002
-  const lift=east?.028:plan.tomb?0:.012
-  const rise=plan.tomb?2.84:0
-  const y=toe+lift-rise*unit
+  const lift=east?.028:.012
+  const y=toe+lift
   function map(x,z){
    return [x0+(east?z-front:x)*unit/stepX,z0+(east?-x:z-front)*unit/stepZ]
   }
@@ -23,21 +22,20 @@ export function grounds(geo){
   }
   const origin=world(map(0,0));origin.y=y
   function height(z){
-   if(plan.tomb)return y+unit*limit((z-4.45)*.34,0,rise)
    return y+plan.height(z)*unit-lift*limit((z-12)/3,0,1)
   }
   function locate(u,v){
    if(Math.abs(x0-u)>11||Math.abs(z0-v)>11)return
    const {x,z}=local(u,v)
-   if(z>front+.00001||z<(plan.tomb?-8.45:-10.21))return
+   if(z>front+.00001||z< -10.21)return
    if(portal&&z>=11.4&&z<=12.73&&Math.abs(x)<(east?11:9.3))return {x,z,clear:false,place}
    const a=Math.abs(x),side=title.id==='temple'?Math.abs(a-sideDoor):Infinity
    if(title.id==='temple'&&z>=12.5&&z<14.32&&(Math.abs(a-4.16)<.71||Math.abs(a-7.98)<.71))return {x,z,clear:false,place}
    if(east&&z>=12.54&&z<13.69&&a<3.99&&a>1.95)return {x,z,clear:false,place}
    if(z>12.54&&a>1.95&&side>1.16)return
-   if(Math.abs(x)>(plan.tomb?6.62:8.45))return
+   if(Math.abs(x)>8.45)return
    let clear
-   if(z>=(plan.tomb?4.4:11.42))clear=a<(plan.tomb?1.44:1.55)||side<.88
+   if(z>=11.42)clear=a<1.55||side<.88
    else clear=plan.clear(x,Math.min(z,9.6))
    return {x,z,clear,place,inside:z<12.54,y:height(z)}
   }

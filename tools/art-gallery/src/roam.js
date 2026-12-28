@@ -29,7 +29,7 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
  ui.innerHTML='<style>'+sheet+'</style><div class="bar"><div class="stamp"><span class="seal">长沙府</span><time></time></div>'+btn('map','地图')+pages.map((n,i)=>btn('tab'+i,n)).join('')+btn('exit','退出')+'</div>'+
  '<div class="hint">M 地图　WASD 行走　拖动转向　E 查看或交谈</div>'+
  '<div class="task"><strong></strong><span></span></div><div class="pad"><i></i></div><div class="actions">'+btn('run','跑步')+btn('act','交谈')+'</div><div class="toast" hidden></div>'+
- '<div class="book" hidden><div><h3>长沙行程</h3><small class="purse"></small><section>'+btn('farmplot','试田')+btn('fair','东郊集')+btn('gateStore','收货行')+btn('barge','浏阳河')+'</section><section>'+btn('hut','农舍')+btn('store','杂货铺')+btn('inn','客栈')+'</section><section class="country-links">'+['东屯渡','鸭子铺','柏树下','鹅湖'].map((n,i)=>btn('rural'+i,n)).join('')+'</section><select aria-label="前往地点">'+options(sites.map(([n])=>n==='黎圫水乡'?'黎圫水乡 · 鹅湖':n==='巡抚署'?'巡抚署（衙门）':n==='马王堆'?'马王堆地宫':n))+'</select><section>'+btn('go','前往')+btn('up','古道至寺')+btn('crest','登岳麓山顶')+btn('down','下山')+'</section><small>试田按 E 劳作、收获，去东郊集交售，再进货送到收货行。屋前向前走入门。浏阳河西埠 06:00 至 17:30，东埠晚一刻。</small><section>'+btn('pier','文津候船')+btn('market','太平街')+btn('port','看卸粮')+'</section><h3>旅人手记</h3><section>'+btn('save','保存进度')+btn('load','读取进度')+btn('reset','重新开始')+'</section><small>进度保存在当前浏览器。拖动调整视角，滚轮缩放。按 E 互动，空格暂停时钟。</small></div>'+
+ '<div class="book" hidden><div><h3>长沙行程</h3><small class="purse"></small><section>'+btn('farmplot','试田')+btn('fair','东郊集')+btn('gateStore','收货行')+btn('barge','浏阳河')+'</section><section>'+btn('hut','农舍')+btn('store','杂货铺')+btn('inn','客栈')+'</section><section class="country-links">'+['东屯渡','鸭子铺','柏树下','鹅湖'].map((n,i)=>btn('rural'+i,n)).join('')+'</section><select aria-label="前往地点">'+options(sites.map(([n])=>n==='黎圫水乡'?'黎圫水乡 · 鹅湖':n==='巡抚署'?'巡抚署（衙门）':n==='马王堆'?'马王堆汉墓':n))+'</select><section>'+btn('go','前往')+btn('up','古道至寺')+btn('crest','登岳麓山顶')+btn('down','下山')+'</section><small>试田按 E 劳作、收获，去东郊集交售，再进货送到收货行。屋前向前走入门。浏阳河西埠 06:00 至 17:30，东埠晚一刻。</small><section>'+btn('pier','文津候船')+btn('market','太平街')+btn('port','看卸粮')+'</section><h3>旅人手记</h3><section>'+btn('save','保存进度')+btn('load','读取进度')+btn('reset','重新开始')+'</section><small>进度保存在当前浏览器。拖动调整视角，滚轮缩放。按 E 互动，空格暂停时钟。</small></div>'+
  '<div><h3>长沙户簿 · '+day.people.length+' 人</h3><select aria-label="查看居民">'+options(day.people.map(o=>o.name+' · '+o.job+(o.village?' · '+o.village:'')+(o.post?' · '+o.post:'')))+'</select><section>'+btn('wagon','跟货车')+btn('follow','跟随此人')+btn('return','回到旅人')+'</section><article></article><section>'+btn('student','书生')+btn('meat','肉贩')+btn('farm','农夫')+btn('guard','守门')+btn('cargo','脚夫')+btn('temple','香客')+'</section><small>13:00 至 16:19 可跟随东屯渡货车。居民回家后，镜头停在门口。</small></div>'+
  '<div><h3>一日光景</h3><input aria-label="调整时辰" type="range" min="0" max="1439" step="1"><section>'+btn('pause','暂停')+btn('speed','流速')+btn('dawn','睡到明早')+'</section><section>'+hours.map(([a,b])=>btn('h'+a,bell(a)+' '+b)).join('')+'</section><article></article><section>'+btn('stop','今日停航')+'</section><small>拖动时刻后时钟暂停。停航仅在首班前切换。过江时可选择直接靠岸。按住方向键仍可在暂停时探索。</small></div></div>'
  el.append(ui)
@@ -56,6 +56,7 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
   return day.s.follow<0?day.s.player:day.poses[day.s.follow].p
  }
  function precinct(p){
+  if(dist(p,sites[14][1])<3.2)return 23
   const site=day.courts.at(p)?.place.title.site
   if(site===9||dist(p,sites[9][1])<2)return 8
   if(site===10||dist(p,sites[10][1])<2)return 9
@@ -116,7 +117,11 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
    cmd('act').textContent='标记小径'
   }
   const place=!o&&!s.ride&&!s.path&&precinct(p)
-  if(place){
+  if(place===23){
+   $('strong').textContent='马王堆一号汉墓'
+   $('.task span').textContent='按 E 观展 · 墓坑、井椁与四重套棺'
+   cmd('act').textContent='观展'
+  }else if(place){
    $('strong').textContent=place===8?'岳麓书院 · 大门':place===9?'古麓山寺 · 山门':'古开福寺 · 山门'
    $('.task span').textContent=place===8?'按 E 入院 · 讲堂、御书楼与文庙':place===9?'按 E 入寺 · 大雄宝殿、六朝松与观音阁':'按 E 进入独立寺院 · 三进佛殿与碧浪湖'
    cmd('act').textContent=place===8?'入院':'入寺'
@@ -158,7 +163,7 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
   // Ease the aim above the visitor only while facing a landmark from the steps.
   let fov=T.MathUtils.lerp(normalFov,camera.aspect<1?86:79,gardenView)
   const gate=precinct(p)
-  if(gate){
+  if(gate&&gate!==23){
    const site=gate===8?9:gate===9?10:4
    const facing=limit(((site===4?v.z:v.x)-.55)/.4,0,1)
    const approach=1-T.MathUtils.smoothstep(dist(p,sites[site][1]),.32,1.68)

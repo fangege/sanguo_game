@@ -6,7 +6,10 @@ import {valleyViewer} from './valley.js'
 import {viewer} from './view.js'
 import {render} from './template.js'
 const offline=!!window.pack
-import catalog from '../catalog.json'
+import records from '../catalog.json'
+import {withMawangdui} from './mawangdui-record.mjs'
+import {mawangdui} from './mawangdui.js'
+const catalog=withMawangdui(records)
 import {useCatalog,findId} from './folders.js'
 const items=reactive(catalog.map((o,index)=>({...o,index,key:o.id+'@v'+o.version,note:'',history:[],state:'pending'})))
 const labels={pending:'待审核',revise:'需修改',approved:'已通过'}
@@ -107,10 +110,10 @@ createApp({render,setup(){
   if(p.request!==request||!panes.includes(p))return
   try{
    let v=views.get(p.id)
-   const valley=['SCENE-001','SCENE-002','SCENE-003','SCENE-004','SCENE-005'].includes(items[index].id)
+   const valley=['SCENE-001','SCENE-002','SCENE-003','SCENE-004','SCENE-005','SCENE-006'].includes(items[index].id)
    if(v&&(valley||v.isValley)){v.destroy();views.delete(p.id);v=null}
    if(!v){const el=document.getElementById('view-'+p.id);if(!el)return;const id=items[index].id,stage={'SCENE-003':10,'SCENE-004':8,'SCENE-005':9}[id]
-    v=stage?templeViewer(el,p.cam,null,stage):(valley?valleyViewer:viewer)(el,p.cam,id);views.set(p.id,v);v.init()}
+    v=id==='SCENE-006'?mawangdui(el,p.cam):stage?templeViewer(el,p.cam,null,stage):(valley?valleyViewer:viewer)(el,p.cam,id);views.set(p.id,v);v.init()}
    v.reset();p.mode=0
    const state=cache(p).get(index)
    p.lod=state?.lod??0;p.member=state?.member??0

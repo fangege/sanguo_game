@@ -6,7 +6,7 @@ import {doors,floorPlan} from './thresholds.js'
 // Metre-scale interiors share one renderer. Static details are instanced by
 // primitive, including each course of tiles and individual wooden lattice bars.
 export function precinct(id,embedded){
- const plan=floorPlan(id),temple=id==='temple',office=id==='office',school=id==='school',tomb=plan.tomb
+ const plan=floorPlan(id),temple=id==='temple',office=id==='office',school=id==='school'
  const title=doors.find(d=>d.id===id),scene=new T.Scene(),hero=scholar()
  const camera=new T.PerspectiveCamera(54,1,.045,100)
  const sky=new T.Color(0xb7dbe0),dark=new T.Color(0x182439)
@@ -303,96 +303,7 @@ export function precinct(id,embedded){
   }
   box(-1.48,1.68,-7.96,.28,.35,.3,red)
  }
- function vault(){
-  const beams=[0x754735,0x67432c,0x7d5037,0x633827],lacquer=0x2b1615
-  scene.background.setHex(0x1d1415);scene.fog=new T.Fog(0x3c211a,11,24)
-  sun.visible=false;hemi.color.setHex(0xffdcad);hemi.groundColor.setHex(0xaa5a44);hemi.intensity=.93
-  box(0,-.21,-1.7,13.07,.34,13.5,ink)
-  for(let i=-14;i<=14;i++)box(i*.45,-.06,-2.14,.443,.116,14,pick(beams))
-  box(0,1.29,8.83,3.93,.22,9.24,oak,-Math.atan(.34))
-  for(let i=0;i<25;i++)box(0,Math.min(2.84,.147*i)-.105,4.45+i*.432,3.9,.2,.437,pick(beams))
-  if(embedded){
-   for(const s of sides){
-    for(let i=0;i<6;i++)box(s*(6.85+i*.62),4.4-i*.36,-1.7,.78,4.6-i*.72,13.61-i*.49,i<3?0x887044:0x678034)
-   }
-   box(0,6.33,-1.7,13.45,.52,13.83,0x6a5a36)
-   for(let j=0;j<6;j++)box(0,6.7+j*.41,-1.7,13.72-j*1.82,.48,14-j*1.86,j>2?0x667434:0x7b6743)
-   box(0,6.45,8.4,5.05,.51,8.7,0x554539)
-   box(0,6.83,8.46,4.1,.29,8.71,0x58683b)
-   for(const s of sides){
-    box(s*2.26,4.59,12.5,.84,3.78,1.02,grey)
-    box(s*2.16,4.66,9,.48,3.53,7.23,0x68513a)
-   }
-   box(0,6.39,12.62,5.47,.69,1.17,0x6c6453)
-   for(const s of sides)lantern(s*1.52,5.21,12.56)
-  }
-  box(0,6.1,-2,14,.4,14,oak)
-  for(let i=0;i<17;i++){
-   box(0,i*.374,-8.25,13.3,.366,.49,pick(beams))
-   for(const s of sides){
-    box(s*6.44,i*.374,-2,.45,.366,13.52,pick(beams))
-    box(s*4.18,i*.374,4.78,4.36,.366,.45,pick(beams))
-    box(s*1.98,i*.374,8.66,.41,.366,7.93,pick(beams))
-   }
-  }
-  for(const s of sides){
-   for(let i=0;i<5;i++){
-    box(6.11*s,3,-7.7+i*3,.37,6,.45,oak)
-    box(0,5.54,-7.7+i*3,12.41,.55,.41,oak)
-   }
-   for(const z of [4.87,7.44,10,12.5]){
-    const y=plan.height(z)
-    box(1.73*s,y+2.25,z,.21,4.52,.25,oak)
-    box(0,y+4.46,z,3.7,.26,.26,oak)
-   }
-   for(const z of [-5.77,2.42,6.53]){
-    const x=(z>4?1.52:4.39)*s,y=1.96+plan.height(z)
-    post(x,y-.58,z,.063,1.54,brass)
-    post(x,y+.13,z,.128,.21,brass,1.82)
-    oval(x,y+.38,z,.095,.253,.095,0xffd659,true)
-    glow(x,y+.48,z,10.8,6.9)
-   }
-  }
-  glow(0,4.61,.3,25,9,0xffcc88);glow(0,3.9,-5,12,7)
-  function chest(x,z,w,d){
-   box(x,.29,z,w,.54,d,ink)
-   for(const s of sides){
-    box(x,.64,z+s*(d/2-.055),w,.47,.12,0x935835)
-    box(x+s*(w/2-.055),.64,z,.12,.47,d,0x935835)
-   }
-   for(let i=0;i<Math.floor(Math.max(w,d)/.74);i++){
-    const u=x+(w>d?i*.74-w/2+.5:0),v=z+(w<d?i*.74-d/2+.47:0)
-    if(z< -6){
-     box(u,.91,v,.63,.74,.72,0xaf7034)
-     for(let j=0;j<7;j++)box(u,.63+j*.09,v,.65,.023,.75,0x704428)
-    }else{
-     const c=x<0?lacquer:0xb66843
-     oval(u,.94,v,.316,.428,.32,c);post(u,1.31,v,.156,.23,c)
-     for(const a of [.849,1.012,1.4])post(u,a,v,a>1.3?.21:.316,.049,x<0?red:oak)
-    }
-   }
-  }
-  chest(0,-6.93,8,1.18)
-  for(const s of sides){chest(3*s,3.53,2,1.18);chest(5.25*s,-1.7,1.86,8.35)}
-  box(0,.23,-1.7,3.52,.46,5.1,oak)
-  for(let i=0;i<4;i++){
-   const w=3.27-i*.33,d=4.88-i*.29,y=.56+i*.29
-   box(0,y,-1.7,w,.31,d,i%2?0x8c1f17:lacquer)
-   box(0,y+.105,-1.7,w+.03,.043,d+.03,brass)
-   for(let j=-4;j<=4;j++)box(j*.22,y-.024,-1.692+d/2,.112,.112,.02,i%2?ink:red,0,0,.785)
-  }
-  for(let i=-6;i<=6;i++)box(i*.169,1.59+.209*Math.cos(i*.242),-1.7,.175,.1,3.99,lacquer,0,0,-i*.056)
-  for(let j=-4;j<=4;j++)for(const s of sides)ring(.48*s,1.799,-1.7+j*.394,.173,.11,j%2?brass:red,Math.PI/2)
-  for(const s of sides){
-   box(s*1.48,2.99,-7.81,.59,4.9,.06,0x832823)
-   for(let i=0;i<11;i++)box(s*1.48,1+i*.397,-7.76,.231,.231,.052,brass,0,0,.785)
-  }
-  ring(0,3.4,-7.92,1.38,.055,brass);ring(0,3.4,-7.85,1.17,.064,red)
-  for(let j=0;j<16;j++)box(1.58*Math.sin(j*Math.PI/8),3.4+1.58*Math.cos(j*Math.PI/8),-7.81,.24,.24,.06,red,0,0,.785)
-  oval(0,3.4,-7.88,.65,.65,.091,0xd18a33)
- }
- if(tomb)vault()
- else{court();if(temple)shrine();else if(school)lecture();else hearing()}
+ court();if(temple)shrine();else if(school)lecture();else hearing()
  for(const [k,{items,geo}] of batches){
   const m=new T.InstancedMesh(geo,k==='lit'?lit:mat,items.length)
   items.forEach(([a,c],i)=>{m.setMatrixAt(i,a);m.setColorAt(i,c)})
@@ -404,8 +315,8 @@ export function precinct(id,embedded){
  function pose(a,aspect,night){
   const y=plan.height(a.z)
   hero.root.position.set(a.x,y,a.z);hero.root.rotation.y=a.yaw;hero.pose(a.phase,a.moving)
-  shadow.position.set(a.x,y+.026,a.z);shadow.rotation.x=-Math.PI/2-(tomb&&a.z>4.45?Math.atan(.34):0)
-  if(!tomb){
+  shadow.position.set(a.x,y+.026,a.z);shadow.rotation.x=-Math.PI/2
+  {
    hemi.intensity=1.49-night*.93;sun.intensity=2.2-night*1.91
    sun.color.setHex(0xffedcd).lerp(new T.Color(0x85afff),night)
    scene.background.copy(sky).lerp(dark,night);scene.fog.color.copy(scene.background)
@@ -416,8 +327,7 @@ export function precinct(id,embedded){
   let r=.42
   for(;r<a.zoom;r+=.064){
    const x=a.x+r*v.x,z=a.z+r*v.z,h=target.y+r*v.y
-   if(tomb?(Math.abs(x)>(z>4.44?1.55:5.82)||z< -7.52||h>plan.height(z)+4.2||z>12.26):
-      (Math.abs(x)>(z< -2.94?6.39:7.41)||z< -9.32||z>11.87||z< -1.65&&h>4.97))break
+   if((Math.abs(x)>(z< -2.94?6.39:7.41)||z< -9.32||z>11.87||z< -1.65&&h>4.97))break
    if(plan.barriers.some(b=>Math.abs(x-b.x)<b.w/2+.12&&Math.abs(z-b.z)<b.d/2+.12&&h<b.h+.22))break
   }
   hero.root.visible=shadow.visible=r>1.22

@@ -40,18 +40,14 @@ export function districts(group,courts,uniforms,renderer){
   })
   group.add(node);live={node,content,spot}
   uniforms.yard.value.set(spot.origin.x,spot.origin.z,Math.cos(spot.angle),Math.sin(spot.angle))
-  uniforms.burial.value=spot.plan.tomb?1:0
   renderer.shadowMap.needsUpdate=true
  }
- // Closed landmark doors stop the camera. The office and tomb remain walkable.
+ // Closed landmark doors stop the camera. The office remains walkable.
  function obstruct(x,z,y){
   if(!live)return null
   const spot=live.spot,q=spot.local(x,z),a=Math.abs(q.x),b=q.z,h=(y-spot.origin.y)/unit
   if(a>8.6||b>16||b< -10.35)return null
-  if(spot.plan.tomb){
-   if(b>12.95)return false
-   if(b< -7.76||a>(b>4.5?1.67:6)||h>5.95||h<(spot.height(b)-spot.origin.y)/unit+.13)return true
-  }else{
+  {
    const temple=spot.title.id==='temple'
    if(temple&&b>12.48&&b<14.3&&(Math.abs(a-4.16)<.69||Math.abs(a-7.98)<.69)&&h<2.32)return true
    if(spot.title.id==='school'&&b>11.61&&b<13.68&&a>1.67&&a<4.05)return true

@@ -37,13 +37,7 @@ export function inspectDoors(day,geo){
   go(0,15);go(0,12.2)
   assert(day.courts.at(day.s.player).inside)
   go(0,7.9)
-  if(place.plan.tomb){
-   go(0,1.58);go(2.94,1.58);go(2.94,-5.52);go(0,-5.52)
-   assert(place.plan.nearby(place.local(...day.s.player)).title.includes('北边箱'))
-   go(-2.87,-5.52);go(-2.87,1.56);go(0,1.56)
-  }else{
-   go(0,-6.14)
-  }
+  go(0,-6.14)
   assert(place.plan.nearby(place.local(...day.s.player)))
   const expected=day.s.player.slice()
   day.load(day.save());assert.deepEqual(day.s.player,expected)
@@ -56,6 +50,19 @@ export function inspectDoors(day,geo){
   day.load(day.save());assert(!day.s.room);assert(dist(day.s.player,migrated)<.001)
   console.log('PASS',door.name,'continuous walking both ways / collision / saves and 1.32 migration')
  }
+ day.place(14)
+ const approach=day.s.player.slice()
+ assert(!findDoor(day.s))
+ day.s.room={id:'tomb',x:0,z:1}
+ day.load(day.save())
+ assert(!day.s.room);assert.deepEqual(day.s.player,approach)
+ day.s.player=[752,501,approach[2]-.09]
+ day.load(day.save());assert.deepEqual(day.s.player,approach)
+ const near=[752,505.6,geo.floor(752,505.6)]
+ assert(Number.isFinite(near[2]))
+ day.s.player=near.slice()
+ day.load(day.save());assert.deepEqual(day.s.player,near)
+ console.log('PASS 马王堆 old room, buried positions and nearby surface save')
  let tests=0
  for(const [x,z,u,v,dx,dz] of [[0,0,1152,0,0,1],[1152,0,1152,1080,-1,0],[1152,1080,0,1080,0,-1],[0,1080,0,0,1,0]]){
   let walks=0

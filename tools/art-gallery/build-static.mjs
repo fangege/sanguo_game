@@ -1,7 +1,8 @@
 import {assemble} from './src/assemble.mjs'
 import {withSound} from './sound/build.mjs'
 import {readFileSync as read,writeFileSync as write,mkdirSync} from 'node:fs'
-const catalog=JSON.parse(read('catalog.json','utf8'))
+import {withMawangdui} from './src/mawangdui-record.mjs'
+const catalog=withMawangdui(JSON.parse(read('catalog.json','utf8')))
 // Large scenes remain private. Upload two chunks and reconstruct only after authentication.
 const sceneFile='SCENE-002.glb.gz'
 const payload=read('out/'+sceneFile),mid=Math.ceil(payload.length/2)

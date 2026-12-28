@@ -525,9 +525,7 @@ export function city(model,parts,height,ring,gates){
   obj.userData.yard=new Set()
   instances.forEach(([m,c,special],i)=>{
    obj.setMatrixAt(i,m);obj.setColorAt(i,c)
-   // Exclude the old burial mound and overlapping vegetation only in walk mode.
-   const u=m.elements[12]/.08182+576,v=m.elements[14]/.08312+540
-   if(special||key==='CS-052'||(key==='Leaves'||key==='Stone')&&Math.abs(u-752)<3.15&&v>495.75&&v<505.21)obj.userData.yard.add(i)
+   if(special)obj.userData.yard.add(i)
   })
   obj.castShadow=true;obj.receiveShadow=true
   group.add(obj)

@@ -58,7 +58,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict')
    e.querySelector('.toast').hidden=true
   },[index,id,phase])
  }
- for(const [id,index,name] of [['temple',4,'开福寺'],['school',9,'岳麓书院'],['office',2,'衙门'],['tomb',14,'马王堆地宫']]){
+ for(const [id,index,name] of [['temple',4,'开福寺'],['school',9,'岳麓书院'],['office',2,'衙门']]){
   await view(index,id)
   const portal=id==='school'||id==='temple'
   assert.equal(await screen.locator('[data-cmd=act]').textContent(),portal?(id==='school'?'入院':'入寺'):'导览')

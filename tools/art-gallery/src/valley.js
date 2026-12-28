@@ -1,4 +1,5 @@
 import {placeholder,detailCache,forestPages} from './stream.js'
+import {mawangdui} from './mawangdui.js'
 import {templeViewer} from './kaifu-view.js'
 import {roam,exploreStage} from './roam.js'
 import {pavingFunctions} from './paving.js'
@@ -45,7 +46,7 @@ function skyDome(uniforms){
  void main(){dir=position;gl_Position=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.);}`,
  fragmentShader:`varying vec3 dir;
  uniform float night,time,storm;
- uniform sampler2D grain,town; uniform float streets,burial; uniform vec4 yard;
+ uniform sampler2D grain,town; uniform float streets; uniform vec4 yard;
  uniform vec3 haze;
  void main(){
   vec3 ray=normalize(dir);
@@ -68,9 +69,7 @@ const textures={
  if(dot(yard.zw,yard.zw)>.5){
    vec2 r=(vSite.xz-yard.xy)/.032;
    vec2 q=vec2(dot(r,vec2(yard.z,-yard.w)),dot(r,yard.wz));
-   if(burial>.5){
-    if(q.y>=-8.15&&q.y<=12.64&&abs(q.x)<(q.y>4.75?1.985:6.37))discard;
-   }else if(q.y>-9.94&&q.y<12.08&&abs(q.x)<8.05)discard;
+   if(q.y>-9.94&&q.y<12.08&&abs(q.x)<8.05)discard;
  }
  vec3 n=texture2D(grain,vSite.xz*.19).rgb;
  vec3 detail=texture2D(grain,vSite.xz*.85).rgb;
@@ -165,7 +164,7 @@ function scenicMaterial(type,uniforms,tufts=false){
  m.customProgramCacheKey=()=>type+(tufts?'leaf':'')
  m.onBeforeCompile=shader=>{
   Object.assign(shader.uniforms,uniforms)
-  const vars='varying vec3 vSite,vFace; varying vec2 sUV; uniform float time,storm,iso,changsha; uniform sampler2D grain,town; uniform float streets,burial; uniform vec4 yard;\n'
+  const vars='varying vec3 vSite,vFace; varying vec2 sUV; uniform float time,storm,iso,changsha; uniform sampler2D grain,town; uniform float streets; uniform vec4 yard;\n'
   const wind=['Canopy','Bamboo','Grain','Meadow','Bloom'].includes(type)?
    `float wind=(sin(position.z*.78+time*1.6)+.38*cos(position.x*1.7+time*3.1))*(1.+storm*.92);
     transformed.x+=wind*${type==='Canopy'?'.051':'.023'};
@@ -244,7 +243,7 @@ export function valleyViewer(el,cam,id){
  el.append(canvas)
  const ctl=new OrbitControls(camera,canvas)
  Object.assign(ctl,{enablePan:cs,screenSpacePanning:!cs,minDistance:cs?.21:11,maxDistance:cs?280:94,maxPolarAngle:1.425,minPolarAngle:.025,autoRotateSpeed:.54})
- const uniforms={yard:{value:new T.Vector4()},burial:{value:0},night:{value:0},countyTrails:{value:null},streetMap:{value:null},town:{value:null},streets:{value:0},iso:{value:0},changsha:{value:cs?1:0},time:{value:0},storm:{value:0},grain:{value:noiseTile()},haze:{value:new T.Color()}}
+ const uniforms={yard:{value:new T.Vector4()},night:{value:0},countyTrails:{value:null},streetMap:{value:null},town:{value:null},streets:{value:0},iso:{value:0},changsha:{value:cs?1:0},time:{value:0},storm:{value:0},grain:{value:noiseTile()},haze:{value:new T.Color()}}
  const light=new T.DirectionalLight(),hemi=new T.HemisphereLight(),rain=rainCurtain()
  light.position.set(-24,30,19);if(cs)light.position.set(-43,52,27);light.castShadow=true
  light.shadow.mapSize.set(2048,2048)
@@ -364,7 +363,8 @@ export function valleyViewer(el,cam,id){
   if(temple)return
   if(fromStreet)life.active(false)
   ctl.enabled=false
-  temple=templeViewer(el,{},()=>{
+  const viewer=place===23?mawangdui:templeViewer
+  temple=viewer(el,{},()=>{
    temple.destroy();temple=null;ctl.enabled=true
    if(fromStreet){life.active(true);redraw();return}
    const menu=el.parentNode.querySelector('select[aria-label="访古地点"]')
@@ -378,7 +378,7 @@ export function valleyViewer(el,cam,id){
   if(cs&&i>=6)period(0)
   if(stage===exploreStage&&life){life.active(false);weather(weatherIndex)}
   journey?.active(false)
-  if(cs&&walls&&[8,9,10].includes(i)){stage=i;openTemple(false,i);return}
+  if(cs&&walls&&[8,9,10,23].includes(i)){stage=i;openTemple(false,i);return}
   if(cs&&walls&&i===exploreStage){
    stage=i;ctl.autoRotate=cam.spin=false;playing=true;cam.paused=false
    life??=roam(el,walls.district,ctl,camera,redraw,routeShadow,light,hemi,uniforms,renderer,()=>{
