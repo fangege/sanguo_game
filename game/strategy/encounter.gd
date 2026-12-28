@@ -68,6 +68,8 @@ func build(s,trial=false):
 			# Hex leadership is resolved per bound troop. Keep strategic power
 			# intact for other modes, including the pre-battle estimate.
 			group.hex_power=group.power/s.officer_factor(group.names)
+			if siege and group.index<0 and group.side==int(not defending):
+				group.hex_power/=Works.tower_factor(s.cities[e.p])
 			group.ai=s.ai.tactics(s,o.side,group.names)
 			group.origin={kind="army" if o.has("names") else "city" if o.has("guard") else "ford",key=o.id if o.has("names") else o.get("p",e.p)}
 	var heroes={}
@@ -88,6 +90,7 @@ func build(s,trial=false):
 		spec.waterway=e.p in s.state.fords
 	if siege:
 		if not trial:
+			spec.tower_level=Works.level(s.cities[e.p],"弩塔")
 			spec.outpost_hp=spec.gate_hp*.45
 			spec.gate_hp*=Works.factor(s.cities[e.p],"城墙")
 		spec.city_level=3 if trial else s.cities[e.p].level

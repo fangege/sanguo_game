@@ -90,6 +90,12 @@ func battery(b):
 
 func gun_goal(b,tier):
 	var main=b.brain.entry(b)
+	if tier>0 and b.tower_ready() and b.turn+3<b.limit:
+		var gunner=b.units.get(b.army.attacker*7+6)
+		if gunner and b.dist(gunner.p,b.tower)<=b.radius(gunner) and b.clear_shot(gunner.p,b.tower):
+			var left=b.wall_hp(b.tower)
+			if not b.breached() and (left<=b.wall_hp(main) or (tier==2 and b.tower_level>=2 and b.wall_hp(main)==b.wall_max[main])):return b.tower
+			if tier==2 and b.breached() and not b.units.values().any(func(v):return v.s==b.army.attacker and b.column(v.p)>b.WALL_X):return b.tower
 	if tier==0 and not b.breached():
 		var gun=b.units.get(b.army.attacker*7+6)
 		if gun:return b.at(b.WALL_X,gun.p.y)

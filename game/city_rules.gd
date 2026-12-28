@@ -471,7 +471,7 @@ func line(s,c):
 	if c.get("squads",[]):men=c.guard
 	var k=s.growth.best(s,ns)
 	var force=s.power(ns,men,c.spirit)*corps.weight(c,self,"power")*((1.+war.bonus(c)) if modern else (1.+c.wall*.004)*(1.+perk(c,"城防")*.01))
-	return {names=ns,men=men,plan=k,power=force}
+	return {names=ns,men=men,plan=k,power=force*Works.tower_factor(c)}
 func assault_weight(mix,wall):
 	var sum=0.
 	for i in 7:

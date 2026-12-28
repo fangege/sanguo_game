@@ -161,7 +161,7 @@ func depot(c):
 	if c.type!="city":return base
 	var d=db.cities[c.id]
 	return [Works.specialized(base[0],d.horses,Works.factor(c,"马厩")),
-		Works.specialized(base[1],d.iron),Works.specialized(base[2],d.wood)]
+		Works.specialized(base[1],d.iron,Works.factor(c,"铁匠铺")),Works.specialized(base[2],d.wood)]
 
 func output(c,bonus=0.):
 	if c.type=="gate":return [0,0,0]
@@ -171,7 +171,7 @@ func output(c,bonus=0.):
 func yield_at_site(c,bonus=0.):
 	var d=db.cities[c.id]
 	var f=clampf(float(c.pop)/60000.,.25,1.3)*(1.+bonus)
-	return [roundi(d.horses*44*f*Works.factor(c,"马厩")),roundi(d.iron*70*f),roundi(d.wood*110*f)]
+	return [roundi(d.horses*44*f*Works.factor(c,"马厩")),roundi(d.iron*70*f*Works.factor(c,"铁匠铺")),roundi(d.wood*110*f)]
 
 func cost(v):
 	var price=[0,0,0]
@@ -356,4 +356,3 @@ func summary(o):
 	for i in 7:
 		if v[i]:parts.append(K[i]+str(v[i]))
 	return "  ".join(parts)
-

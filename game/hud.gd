@@ -830,7 +830,7 @@ func city():
 		if i==3:hint+=(" · 关隘固定驻军容量" if c.type=="gate" else " · 当前人口的 8.5%")
 		elif c.type!="city":hint+=" · "+("港口中转仓" if c.type=="port" else "关隘军需仓")
 		else:
-			var kind=["马厩","","","","粮仓"][i]
+			var kind=["马厩","铁匠铺","","","粮仓"][i]
 			hint+=" · 基础 %d · %s %d 星 +%d%%"%[bases[i],"农牧" if i==4 else s.freight.NAMES[i],stars[i],s.Works.storage_bonus(stars[i])]
 			if kind and s.Works.level(c,kind)>0:hint+="\n按扩仓后容量再计%s +%d%%"%[kind,roundi(100*(s.Works.factor(c,kind)-1.))]
 		explain(Rect2(x-68,518,137,60),hint)

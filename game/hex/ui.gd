@@ -26,6 +26,9 @@ var auto_play=false
 var pace=1
 var stats_visible=false
 var timer=0.
+var shot_turn=0
+var shot_time=0.
+const FLIGHT=.78
 var selected=-1
 var b
 var area={}
@@ -38,6 +41,8 @@ func start(request,mouse):
 	trial=request.practice
 	pointer=mouse
 	b=Board.new(request)
+	shot_turn=0
+	shot_time=0.
 	if view==null:
 		view=SubViewport.new()
 		view.own_world_3d=true
@@ -112,7 +117,7 @@ func select(id):
 		else:area=b.movement(u,paths,b.officer_skill(u))
 
 func ready():
-	return not (scene.active() and (scene.action in ["斩将","射将"] or scene.action in b.arts.RANGE)) and not paused and not auto_play and not confirm and b.phase==0 and b.winner<0
+	return shot_time<=0 and not (scene.active() and (scene.action in ["斩将","射将"] or scene.action in b.arts.RANGE)) and not paused and not auto_play and not confirm and b.phase==0 and b.winner<0
 
 func advance(dt,_edge):
 	step_view(dt)
@@ -122,13 +127,50 @@ func step_view(dt):
 	if paused or confirm:return
 	scene.tick(dt*pace)
 	sound.tick(self,dt*pace)
+	if shot_time>0:
+		shot_time=maxf(0.,shot_time-dt*pace)
+		return
 	if b.winner>=0:return
 	timer=maxf(0.,timer-dt*pace)
 	if timer>0 or (not auto_play and b.phase==0):return
 	var saved=scene.snapshot()
 	b.brain.step(b)
+	show_shot()
 	timer=animate_order(saved)
 	select(-1)
+
+func show_shot():
+	if not b.volley or shot_turn==b.volley.turn:return
+	shot_turn=b.volley.turn
+	shot_time=FLIGHT
+	sound.play(3,scene.point(b.tower).x,-1.,.83)
+
+func tower_point(stage):
+	return stage.terrain.project(stage.wall_base(b.tower)+Vector3(-4.,Stage.Rampart.height(b)+2.2,0))
+
+func tower_overlay(h,stage,hover):
+	if not b.tower_ready():return
+	var start=tower_point(stage)
+	var badge=start+Vector2(-22,-21)
+	h.draw_rect(Rect2(badge,Vector2(50,21)),Color("172433"))
+	h.draw_rect(Rect2(badge,Vector2(50,21)),h.gold,false,1.)
+	h.center(badge.x+25,badge.y,"弩塔%d"%b.tower_level,14,h.gold)
+	if hover==b.tower:
+		for p in b.land:
+			if b.dist(p,b.tower)<=b.tower_range():outline(h,p,44.,Color("ffb853aa"),1.8)
+	if shot_time<=0:return
+	var t=1.-shot_time/FLIGHT
+	var dest=scene.point(b.volley.p)
+	if t<.54:
+		var f=t/.54
+		var tip=start.lerp(dest,f)+Vector2.UP*38.*sin(f*PI)
+		var tail=tip+(start-dest).normalized()*24.
+		h.draw_line(tail,tip,Color("913a15"),6.,true)
+		h.draw_line(tail,tip,Color("ffdf81"),3.,true)
+		h.draw_circle(tip,4.,Color("ffffd9"))
+	else:
+		h.draw_arc(dest,12.+31.*(t-.54),0.,TAU,32,h.gold,2.,true)
+		scene.number(h,dest,"弩塔 −%d"%b.volley.hit,t,h.gold)
 
 func animate_order(saved):
 	var delay=scene.animate(saved)
@@ -186,6 +228,7 @@ func command(key):
 			if ready():
 				sound.play(1,720.,-6.)
 				b.finish()
+				show_shot()
 				timer=maxf(timer,.25)
 				select(-1)
 		"撤退":
@@ -228,6 +271,7 @@ func point(p):
 # Resolve the projected footprint on the original hex lattice. The raised
 # battlements also accept hits at deck height, including an occupied tower.
 func siege_pick(stage):
+	if b.tower_ready() and Rect2(tower_point(stage)-Vector2(22,21),Vector2(50,21)).has_point((pointer-stage.screen_center)/stage.zoom+stage.shift):return b.tower
 	var v=stage.ground_under(pointer)
 	var ground=b.VOID
 	var best=INF
@@ -459,7 +503,10 @@ func display_state(u,hover,ok):
 		if b.urban() and hover in b.forts:
 			if b.wall_hp(hover)>0:
 				label+="  %d / %d"%[b.forts[hover],b.wall_max[hover]]
-				if hover==b.gate:
+				if hover==b.tower:
+					label="弩塔 %d 级 · %s"%[b.tower_level,label]
+					hint="射程 %d 格 · 每轮一射 · 破除此段可停火"%b.tower_range()
+				elif hover==b.gate:
 					hint="守方可穿门 · 消耗 2 点" if b.army.attacker!=0 else "薄弱处 · 耐久为同级城墙的 %d%%"%b.GATE_PERCENT
 				else:hint="守军可从城内登墙，沿墙换防"
 			else:hint="可通行 · 近战进占主城"
@@ -580,6 +627,7 @@ func draw(h):
 	scene.fx.ground(h,scene)
 	scene.tokens(h,selected)
 	scene.effects(h)
+	tower_overlay(h,stage,hover)
 	if ok and u.k<7 and not scene.active():
 		for d in b.DIR:
 			var p=u.p+d

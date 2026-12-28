@@ -12,6 +12,10 @@ var forts={}
 var city=VOID
 # City assaults have a separate capture point behind a line of independent tiles.
 var gate=VOID
+const Works=preload("res://game/strategy/construction.gd")
+var tower=VOID
+var tower_level=0
+var volley={}
 var wall_max={}
 # City weapons strike one section at a time. The gate is the weak point.
 const GATE_PERCENT=65
@@ -158,6 +162,8 @@ func build_city(level,hp):
 	city=at(11,4)
 	city_cells=[city]
 	gate=at(WALL_X,4)
+	tower_level=clampi(spec.get("tower_level",0),0,3)
+	if tower_level>0:tower=at(WALL_X,3)
 	for y in 9:
 		# Keep a walkable strip between the moat and the wall so every
 		# breach is reachable from the single bridge, even on mountain maps.
@@ -258,6 +264,7 @@ func finish():
 			u.weak=false
 	phase=1-phase
 	begin()
+	if phase!=army.attacker:fire_tower()
 
 func lose(s,why):
 	var rest=army.total(s)
@@ -510,9 +517,43 @@ func fire_support(troop,roster=null):
 func fire_description(k):
 	return "弓兵可射城门" if k==3 else "投石攻城 +%d%%"%FIRE_ENGINE_PERCENT
 
+static func weapon_reach(kind,elevated):
+	return RANGE[kind]+int(elevated)
+
+func tower_range():
+	return weapon_reach(6,true)
+
+func tower_ready():
+	return tower!=VOID and on_wall(tower)
+
+# Resolve before the first defender order. No virtual unit or extra action.
+func fire_tower():
+	if not tower_ready():return
+	var victim=null
+	var best=INF
+	for v in units.values():
+		if v.s!=army.attacker or v.k>=7:continue
+		var distance=dist(tower,v.p)
+		if distance>tower_range() or not clear_shot(tower,v.p):continue
+		# Nearest stack first, then a siege engine or archer, stable ties.
+		var score=distance*100+(0 if v.k==6 else 20 if v.k==3 else 40)+v.id
+		if score<best:
+			best=score
+			victim=v
+	if victim==null:return
+	var amount=Works.BOLTS[tower_level]*Army.ARMOR[victim.k]
+	if land[victim.p] in ["树林","丘陵"]:amount*=.8
+	if victim.guard:amount*=.72
+	amount/=(1.+morale(victim.s).y*.01)*(1.+aura(victim)*.01)
+	var hit=clampi(roundi(amount),1,army.count[victim.id])
+	volley={turn=turn,p=victim.p,id=victim.id,hit=hit}
+	note="弩塔 · %s −%d"%[victim.title,hit]
+	hurt(victim.id,hit)
+	check_rout(army.attacker)
+
 func radius(u,position=null):
 	if u.skill in arts.RANGE:return arts.reach(self,u)
-	if u.k<7:return maxi(1,RANGE[u.k]+int(high_bow(u,position))-u.effects.get("迷阵",{}).get("range_loss",0))
+	if u.k<7:return maxi(1,weapon_reach(u.k,high_bow(u,position))-u.effects.get("迷阵",{}).get("range_loss",0))
 	return RANGE[u.k]
 
 # Resolve contact against a unit separately from a shot at a structure.

@@ -50,7 +50,26 @@ func section(b,p):
 			slab(support,h*.5,edge+.18,.32,h,.32,INK)
 			bar(Vector3(support,h*.48,edge+.2),Vector3(support,h-.16,edge+1.9),.145,WOOD[3])
 		fence(4.79,edge,h)
+	if p==b.tower:ballista(b.tower_level)
 	return mesh("fortress",FINISH)
+
+# Cantilever the battery outwards so the walkway stays clear at all ranks.
+func ballista(tier):
+	var z=depth*.5+1.12
+	for x in [-1.5,1.5]:
+		bar(Vector3(x,h-1.73,z-1.42),Vector3(x,h+.94,z+1.12),.16,INK)
+		slab(x,h+.46,z-1.25,.28,1.42,.3,WOOD[3])
+	for i in 8:slab(0,h+.98,z-1.72+i*.45,4.56,.21,.439,WOOD[i%4])
+	slab(0,h+1.46,z,1.54,.83,1.54,INK)
+	slab(0,h+1.88,z,1.94,.19,1.97,BRONZE)
+	for side in [-1,1]:
+		var tip=Vector3(side*2.42,h+2.13,z-.35)
+		bar(Vector3(0,h+2.13,z+.78),tip,.22,"913620",.105)
+		bar(tip,Vector3(0,h+2.13,z-1.52),.048,"fce4a6")
+	for j in tier:
+		var x=(j-(tier-1)*.5)*.36
+		slab(x,h+2.18,z,.21,.24,3.65,WOOD[0])
+		bar(Vector3(x,h+2.18,z+1.82),Vector3(x,h+2.18,z+2.63),.3,BRONZE,.015)
 
 func fence(a,z,base):
 	for i in 6:
@@ -190,4 +209,3 @@ func wreckage(level):
 		if i%3==0 and level==2:slab(0,0,0,.88,.5,.72,"b48550")
 		else:bar(Vector3(-1.,0,0),Vector3(1.,0,0),.16,WOOD[i%4],.12)
 	return mesh()
-

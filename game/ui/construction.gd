@@ -1,16 +1,18 @@
 extends RefCounted
 const Works=preload("res://game/strategy/construction.gd")
 const INFO=[
-	"增强六角战场的主城，碉堡保持原有规模。",
+	"增强城墙与城门耐久，不占普通用地。",
 	"增加本城粮仓容量，围城时能多储备军粮。",
 	"提高本城粮产，实际入库受本城余量限制。",
 	"增加本城税收，实际收入需扣除损耗和军费。",
 	"提高自然增长速度，人口上限不变。",
 	"加快训练和补兵。每补 1 兵仍消耗 1 人口。",
 	"提高本城战马产量及储存上限。",
-	"太守、城内武将及驻城队伍中的武将受益。"]
-const SEALS=["防","储","农","商","民","军","骑","学"]
-const TINT=["b98153","a08647","388781","b58b47","498770","9a5142","86584c","517d98"]
+	"太守、城内武将及驻城队伍中的武将受益。",
+	"守方每轮自动射击一次，墙段被破即停火。",
+	"提高本城铁的产量和储量上限，叠加铁星级。"]
+const SEALS=["防","储","农","商","民","军","骑","学","弩","铁"]
+const TINT=["b98153","a08647","388781","b58b47","498770","9a5142","86584c","517d98","9e5135","536e84"]
 var chosen=""
 var replace=""
 var remove=false
@@ -92,6 +94,10 @@ func badge(h,x,y,i):
 	h.draw_arc(p,24,0,TAU,40,Color(h.white,.32),1,true)
 	h.center(x,y-17,SEALS[i],27,h.white)
 
+func effect(i,tier):
+	if Works.KINDS[i]=="弩塔":return "基础杀伤 %d"%Works.BOLTS[tier] if tier else "城墙自动射击"
+	return Works.EFFECT[i]+(" +%d%%"%(Works.RATE[i]*tier) if tier else "")
+
 func draw(h):
 	var s=h.s
 	var c=s.cities.get(h.g.city_id)
@@ -116,8 +122,8 @@ func draw(h):
 	for i in Works.KINDS.size():
 		var k=Works.KINDS[i]
 		var x=134+(i%2)*353
-		var y=218+int(i/2)*108
-		var r=Rect2(x,y,340,97)
+		var y=212+int(i/2)*88
+		var r=Rect2(x,y,340,80)
 		var enabled=not replace or (k!=Works.WALL and k not in v)
 		var sel=chosen==k
 		var hot=enabled and r.has_point(h.g.mouse)
@@ -125,15 +131,15 @@ func draw(h):
 		var real=Works.level(c,k)
 		h.Art.keycap(h,r,false,sel,enabled,1. if hot else 0.)
 		if enabled:h.buttons.append([r,"建筑/"+k])
-		badge(h,x+48,y+48,i)
-		h.title(x+93,y+11,k,24,h.white)
+		badge(h,x+48,y+40,i)
+		h.title(x+93,y+6,k,24,h.white)
 		var status="未建" if not lv else "%d 级"%lv
 		if lv>real:status="仅 %d 级生效"%real if real else "停用"
 		if p and p.kind==k:status=stopped if stopped else "施工 · %d 回合"%p.left
 		elif k==replace:status="待改建"
-		h.center(x+263,y+17,status,16,h.gold if lv or (p and p.kind==k) else h.mist)
-		h.text(x+94,y+54,Works.EFFECT[i]+" +%d%%"%(Works.RATE[i]*maxi(1,real)) if real else Works.EFFECT[i],17,h.mist)
-		for j in 3:h.draw_rect(Rect2(x+230+j*28,y+63,23,6),h.gold if j<real else h.brass if j<lv else Color("476168"))
+		h.center(x+263,y+12,status,16,h.gold if lv or (p and p.kind==k) else h.mist)
+		h.text(x+94,y+44,effect(i,real),17,h.mist)
+		for j in 3:h.draw_rect(Rect2(x+230+j*28,y+54,23,6),h.gold if j<real else h.brass if j<lv else Color("476168"))
 		if not enabled:h.draw_rect(r,Color("07161b99"))
 	h.Art.facet(h,Rect2(851,218,454,421),Color("193749"),Color("0a1a2c"),h.brass,12)
 	detail(h,c,v,p,stopped)
@@ -165,11 +171,12 @@ func detail(h,c,v,p,stopped):
 	var old=chosen if remove else replace
 	var q=Works.quote(s,c,"" if remove else chosen,old)
 	h.title(882,235,(replace+"  →  " if replace else "")+chosen,29,h.gold)
-	h.text(882,283,INFO[i],17,h.mist)
+	h.text(882,278,INFO[i],16,h.mist)
+	if chosen=="弩塔":h.text(882,300,"射程同城墙投石车 · 自动结算守城战力每级 +5%",15,h.amber)
 	for j in range(1,4):
 		var y=325+(j-1)*38
 		var col=h.gold if j==Works.level(c,chosen) else h.white if j<=Works.ceiling(c) else h.dim
-		h.text(884,y,"%d 级    %s +%d%%"%[j,Works.EFFECT[i],Works.RATE[i]*j],18,col)
+		h.text(884,y,"%d 级    %s"%[j,effect(i,j)],18,col)
 		var status="已建" if j<=lv else "城级不足" if j>Works.ceiling(c) else "%d 金"%Works.PRICE[j]
 		h.center(1221,y,status,17,col)
 	h.draw_line(Vector2(882,441),Vector2(1276,441),h.hair)
@@ -186,8 +193,9 @@ func detail(h,c,v,p,stopped):
 	if stopped:h.text(882,474,"围城期间暂停建设",20,h.coral);return
 	if old:
 		var loss=Works.RATE[Works.KINDS.find(old)]*Works.level(c,old)
-		h.text(882,454,"拆除%s · 失去 %d%% 加成 · 返还 %d 金"%[old,loss,Works.refund(v[old])],18,h.coral)
-		var tip="原有粮食保留，超额时暂停入库。" if old=="粮仓" else "原有战马保留，超额时暂停入库。" if old=="马厩" else "确认后原建筑立即拆除。"
+		var fee=Works.refund(v[old])
+		h.text(882,454,"撤去弩塔 · 返还 %d 金"%fee if old=="弩塔" else "拆除%s · 失去 %d%% 加成 · 返还 %d 金"%[old,loss,fee],18,h.coral)
+		var tip="原有粮食保留，超额时暂停入库。" if old=="粮仓" else "原有战马保留，超额时暂停入库。" if old=="马厩" else "保留现有铁，超额时暂停入库。" if old=="铁匠铺" else "确认后原建筑立即拆除。"
 		h.text(882,485,tip,16,h.mist)
 	elif q.has("days"):
 		h.text(882,462,"工期 %d 回合     费用 %d 金"%[q.days,q.price],20,h.amber)

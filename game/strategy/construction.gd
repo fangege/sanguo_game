@@ -3,9 +3,14 @@ extends RefCounted
 # A city's lots retain their order. A population drop suspends the last
 # lots and high tiers without deleting the investment.
 const WALL="城墙"
-const KINDS=["城墙","粮仓","水利","集市","民居","校场","马厩","学宫"]
-const EFFECT=["主城耐久","储粮容量","粮食产量","商业收入","人口增长","驻军补充","战马产储","驻将经验"]
-const RATE=[20,25,10,10,20,20,20,25]
+const KINDS=["城墙","粮仓","水利","集市","民居","校场","马厩","学宫","弩塔","铁匠铺"]
+const EFFECT=["主城耐久","储粮容量","粮食产量","商业收入","人口增长","驻军补充","战马产储","驻将经验","弩塔威力","铁产储"]
+const RATE=[20,25,10,10,20,20,20,25,0,20]
+const BOLTS=[0,60,90,120]
+
+# Abstract battles have no firing phase. Hex fights remove this estimate.
+static func tower_factor(c):
+	return 1.+.05*level(c,"弩塔") if c.get("wall",0)>0 else 1.
 const PRICE=[0,1000,3000,6000]
 const DAYS=[0,2,4,6]
 
@@ -192,9 +197,12 @@ static func automate(s,ledgers):
 		var b=books[x]
 		var full=c.grain>=storage(c)*.8
 		var hungry=b.food<=0 or c.grain<5000
+		var iron=c.get("material",[0,0,0])[1]
+		var scarce=iron<s.corps.depot(c)[1]*.3
 		var priority=[105 if danger else 30,85 if full else 15,28+4*data.agri+(70 if hungry else 0),
 			30+5*data.commerce+(55 if b.net<300 else 0),45 if c.pop<s.economy.limits(c).pop*.8 else 8,
-			55 if c.guard<s.economy.limits(c).guard*.65 else 22,10+data.horses*10,15+mini(56,c.pool.size()*14)]
+			55 if c.guard<s.economy.limits(c).guard*.65 else 22,10+data.horses*10,15+mini(56,c.pool.size()*14),
+			113 if danger else 21,12+data.iron*9+(38 if scarce else 0)]
 		for i in KINDS.size():
 			var k=KINDS[i]
 			var n=c.get("structures",{}).get(k,0)+1
