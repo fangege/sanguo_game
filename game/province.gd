@@ -103,9 +103,11 @@ func appoint(s,c):
 # Scale only the initial field detachments. Keep officers and the city roster intact.
 func fit_opening(s):
 	var b=s.recruits.balance(s,s.player)
-	# A food deficit draws on stocks. Only unaffordable wages reduce opening troops.
-	if b.net>=0:return
-	var factor=clampf(float(b.gross-b.salary-b.guard_pay-4)/maxi(1,b.field),0.,1.)
+	# Keep scenario troop counts independent of role premiums. These are
+	# charged normally from the first settlement, including initial governors.
+	var base_pay=b.count*int(scale.salary)
+	if b.net+b.salary-base_pay>=0:return
+	var factor=clampf(float(b.gross-base_pay-b.guard_pay-4)/maxi(1,b.field),0.,1.)
 	for a in s.armies.values():
 		a.men=floori(a.men*factor)
 		a.mix=corps.portion(a.mix,a.men)

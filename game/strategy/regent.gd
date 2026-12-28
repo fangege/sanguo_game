@@ -12,6 +12,7 @@ func plan(s):
 	s.state.ai_status={}
 	for side in s.cfg.starts:
 		if side==s.player or side in s.state.defeated:continue
+		s.economy.court.ai(s,side)
 		var budget=s.recruits.plan(s,side) if s.eras.year_of(s.state)!="legacy" else 99999
 		if s.economy.modern:
 			var totals=s.recruits.balance(s,side)
@@ -183,7 +184,7 @@ func execute(s,side,r,budget,choices,status,paired=false,watch=false):
 			if level>=2 and not relief:
 				reserve=e.wage(need,mix,120)*(1 if level==2 else 2)
 			if not relief and s.total(side)<=6:
-				reserve+=4*e.wage(need,mix,180)+6*(e.scale.salary*c.pool.size()+e.captive_cost()*c.captives.size())
+				reserve+=4*e.wage(need,mix,180)+6*(e.raw_ledger(s,c).salary+e.captive_cost()*c.captives.size())
 			if e.funds[side]<reserve+cost+rounds*e.wage(need,mix,180)+travel*e.wage(need,mix,120):continue
 			mission_food=rounds*e.upkeep(need,mix,e.FOOD,180)+travel*e.upkeep(need,mix,e.FOOD,120)
 			var ceiling=mini(c.grain,24*e.upkeep(need,mix,e.FOOD))

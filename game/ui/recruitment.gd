@@ -49,7 +49,9 @@ func draw(h):
 		h.window("遣散武将")
 		h.portrait(selected,667,227,106)
 		h.center(720,353,selected+"将离开"+c.title+"，其他势力也可征召。",21,h.gold)
-		h.center(720,415,"每回合节省俸禄 %d 金，预计净金 %+d"%[pay,r.preview(s,c,[selected],[])+pay],17)
+		if selected in s.economy.court.appointments(s,c.side).values():
+			h.center(720,415,"同时卸下中枢职位，移除全局加成，停止支付该将俸禄",17)
+		else:h.center(720,415,"预计每回合净金 %+d"%[r.preview(s,c,[selected],[])+pay],17)
 		if c.gov==selected:h.center(720,460,"此人为太守，离任后将重新选任，收入可能变化。",16,h.amber)
 		h.button(493,543,208,"取消","关闭",h.pale)
 		h.button(739,543,208,"确认遣散","确认遣散",h.red)
@@ -57,7 +59,7 @@ func draw(h):
 	h.window("征召武将",112)
 	var rows=r.available(s,s.player)
 	var cash=s.economy.funds[s.player]
-	h.text(409,141,"国库 %d 金    俸禄每人每回合 %d 金    候选 %d / %d"%[cash,pay,rows.size(),r.LIMIT],17,h.gold)
+	h.text(409,141,"国库 %d 金    每人基础俸禄 %d 金    候选 %d / %d"%[cash,pay,rows.size(),r.LIMIT],17,h.gold)
 	var cols=[278,393,477,560,644,730,820,925,1041,1174]
 	var labels=["武将","武力","统率","智力","政治","魅力","统军","特长","征召费","剩余"]
 	for j in cols.size():h.center(cols[j],199,labels[j],16,h.amber)
@@ -90,6 +92,6 @@ func draw(h):
 		h.portrait(selected,182,566,90)
 		h.text(297,573,"%s   等级 %d   体力 %d   忠诚 %d   %s"%[selected,u.level,u.energy,u.loyal,s.growth.profile(selected).skill],18,h.gold)
 		var net=r.preview(s,c,[],[selected])-pay
-		h.text(297,614,"每回合净金 %+d → %+d    俸禄 +%d"%[r.balance(s,s.player).net,net,pay],17,h.coral if net<0 else h.white)
+		h.text(297,614,"每回合净金 %+d → %+d    基础俸禄 +%d"%[r.balance(s,s.player).net,net,pay],17,h.coral if net<0 else h.white)
 	else:h.text(181,590,r.describe(s),14,h.muted)
 	h.button(1031,599,217,"确认征召","确认征召",h.jade,not reason,46)

@@ -805,6 +805,7 @@ func daily():
 		economy.appoint(self,c)
 		for n in c.pool:
 			if not heroes[n].injury:Works.teach(self,c,n,8 if c.gov==n else 2)
+	economy.court.clean(self)
 	var books=economy.close_books(self)
 	var net_gold=-shipping
 	var net_food=0
@@ -1025,6 +1026,7 @@ func manage(c,act,prisoner="",batch=false):
 				u.status="阵亡"
 				state.fallen.append(n)
 				result=n+"在"+c.title+"被斩首"
+			economy.court.revoke(self,n)
 			c.captives.erase(n)
 			u.erase("captured_from")
 			u.erase("appeal_day")
@@ -1203,6 +1205,7 @@ func casualties(ns,defeat,removed,side,victor,p,fates):
 		var hero=heroes[n]
 		var roll=rng.randi_range(0,99)
 		var outcome=fate(n,roll,defeat,removed,removed or ns.size()>1)
+		if outcome in ["阵亡","被俘"]:economy.court.revoke(self,n)
 		if removed and outcome=="负伤":
 			hero.injury=3
 			hero.status="负伤"
@@ -1479,6 +1482,7 @@ func read_campaign(path):
 	if year not in eras.campaigns:return {}
 	var starts=eras.campaigns[year].starts
 	if s.get("player","") not in starts:return {}
+	if not economy.court.valid(s,starts):return {}
 	if not s.get("truces",{}) is Dictionary:return {}
 	for pair in s.get("truces",{}):
 		if not pair is String or typeof(s.truces[pair])!=TYPE_INT:return {}
@@ -1598,6 +1602,7 @@ func load_game(path=save_path):
 	# Earlier versions could leave friendly prisoners behind after recapture.
 	for town in cities.values():free_compatriots(town)
 	economy.restore(self)
+	economy.court.clean(self)
 	for n in heroes:growth.refresh(n,heroes[n])
 	for a in armies.values():growth.reconcile(self,a)
 	rng.state=s.seed_state

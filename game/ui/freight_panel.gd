@@ -173,6 +173,10 @@ func action(g,k):
 			else:message=s.note
 		_:
 			var id=int(k.get_slice("/",1))
+			if k.begins_with("直达运队/"):
+				current=id
+				if f.find(s,id):action(g,"运定位")
+				return true
 			if k.begins_with("运看/"):
 				current=id
 				menu_page=page
@@ -260,6 +264,10 @@ func draw(h):
 	elif mode in ["入库","追加"]:handling(h,f.find(s,current))
 	elif mode in ["总览","本城"]:
 		var teams=f.stationed(s,origin) if mode=="本城" else s.state.convoys.filter(func(a):return a.side==s.player)
+		if mode=="总览":
+			var loaded=teams.filter(func(t):return t.cargo[4]>0)
+			teams=loaded+teams.filter(func(t):return t.cargo[4]<=0)
+			h.text(402,143,"运粮 %d 队"%loaded.size(),17,h.gold)
 		pager(h,teams.size())
 		h.text(191,203,"编号             起点  →  目的地                       装载物资                                                        状态               已付运费",16,h.gold)
 		if not teams:h.center(720,366,"暂无运输队，点击上方「新建运输队」选择起点和目的地",20,h.mist)
@@ -272,7 +280,8 @@ func draw(h):
 			h.text(481,y+10,f.label(t.cargo),15,h.white,418)
 			h.text(912,y+10,t.status,15,h.amber)
 			h.text(1020,y+10,"%d 金"%t.paid,16)
-			h.button(1120,y+2,130,"查看","运看/"+str(t.id),h.jade)
+			h.button(1100,y+2,71,"查看","运看/"+str(t.id),h.pale)
+			h.button(1177,y+2,71,"定位","直达运队/"+str(t.id),h.jade)
 	elif mode=="详情":
 		var t=f.find(s,current)
 		if not t:return

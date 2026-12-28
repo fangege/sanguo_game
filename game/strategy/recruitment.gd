@@ -211,6 +211,7 @@ func hire(s,c,n):
 	return true
 
 func release(s,n):
+	s.economy.court.revoke(s,n)
 	if n in s.state.fallen or n not in s.heroes:return
 	s.heroes[n].status="在野"
 	if n not in s.state.ready:s.state.ready.append(n)
@@ -232,6 +233,7 @@ func balance(s,side,replacement=null):
 		b.guard_pay+=l.pay
 		b.gross+=l.coin
 		b.salary+=l.salary
+		b.count+=l.headcount
 		b.custody+=l.custody
 		b.field+=l.field
 		b.net+=l.gold
@@ -242,7 +244,6 @@ func balance(s,side,replacement=null):
 		b.men+=a.men
 		b.mix=s.corps.add(b.mix,a.get("mix",s.corps.ZERO))
 		if not s.stationed(a):b.food-=s.economy.ration(a,s)
-	b.count=int(b.salary/s.economy.scale.salary)
 	return b
 
 func margin(s,side,b):
@@ -309,7 +310,7 @@ func plan(s,side):
 			var value=policy.value(u,c,fee)
 			if value>score:score=value;pick=n;host=c
 	if host and hire(s,host,pick):
-		room-=int(e.scale.salary)
+		room-=maxi(0,b.net-balance(s,side).net)
 		if e.modern:
 			if not s.state.has("next_ai_hire"):s.state.next_ai_hire={}
 			s.state.next_ai_hire[side]=s.state.day+AI_HIRE_GAP
@@ -325,9 +326,14 @@ func preview(s,c,remove,add,men=0,previous=null,mix=[],projected=null):
 	var current=balance(s,c.side)
 	var projected_balance=balance(s,c.side,after)
 	var change=projected_balance.gross-current.gross if projected==null else projected_balance.net-current.net+projected_balance.salary-current.salary
+	# Moving a name between city and army changes only the governor premium.
+	var staff=e.court.rate(s,c.side)
+	var premium=4*int(e.scale.salary)
+	if e.governed(s,c) and c.gov not in staff.posts.values():change+=premium
+	if e.governed(s,after) and after.gov not in staff.posts.values():change-=premium
 	var location=e.rate(s,previous) if previous else (90 if e.modern else 60)
 	var old=e.wage(previous.men,previous.mix,location) if previous else 0
-	return current.net+change-e.wage(men,mix,location)+old
+	return current.net+change+roundi((old-e.wage(men,mix,location))*(1.-staff.military))
 
 func support(e,b):
 	# A simultaneous expansion in 1-officer / 1000-soldier groups at home.

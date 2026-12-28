@@ -3,6 +3,7 @@ const Works=preload("res://game/strategy/construction.gd")
 var sites=JSON.parse_string(FileAccess.get_file_as_string("res://data/cities.json"))
 var scale=JSON.parse_string(FileAccess.get_file_as_string("res://data/city_rules.json"))
 var rules=JSON.parse_string(FileAccess.get_file_as_string("res://data/rules.json"))
+var court=preload("res://game/strategy/court.gd").new()
 var modern=false
 var war=preload("res://game/strategy/blockade.gd").new()
 var funds={}
@@ -123,7 +124,8 @@ func siege(s,c):
 func captive_cost():
 	return roundi(scale.salary*.5)
 
-func raw_ledger(s,c):
+func raw_ledger(s,c,staff=null):
+	if staff==null:staff=court.rate(s,c.side)
 	var z=limits(c)
 	var stage=siege(s,c)
 	var pol=politics(s,c)
@@ -136,6 +138,8 @@ func raw_ledger(s,c):
 	var gross=roundi(z.coin*factor*Works.factor(c,"集市")*s.armory.multiplier(book,"商书"))
 	var harvest=roundi(z.crop*factor*Works.factor(c,"水利")*s.armory.multiplier(book,"农书"))
 	if modern and c.type=="city":harvest=250+roundi(harvest*.5)
+	gross=roundi(gross*(1.+staff.civil))
+	harvest=roundi(harvest*(1.+staff.civil))
 	var coin=roundi(gross*[1.,.7,.2][stage])
 	var crop=roundi(harvest*[1.,.6,.2][stage])
 	if modern and stage:
@@ -144,7 +148,9 @@ func raw_ledger(s,c):
 	var mouths=0 if c.type=="gate" else ceili(c.pop*(5 if modern else 2)/1000.)
 	var army=ceili(c.guard*(RESERVE_FOOD if modern else scale.guardFood)*[10,13,15][stage]/10000.)
 	var pay=ceili(c.guard*scale.guardPay*.001)
-	var salary=c.pool.size()*int(scale.salary)
+	var headcount=c.pool.size()
+	var salary=0
+	for n in c.pool:salary+=court.pay(s,n,c.gov if active else "",staff.posts)
 	var custody=c.get("captives",[]).size()*captive_cost()
 	var field=0
 	var posted_food=0
@@ -154,8 +160,11 @@ func raw_ledger(s,c):
 		var base=home_for(s,a)
 		if base and base.p==c.p:
 			field+=wage(a.men,a.get("mix",[]),rate(s,a))
-			salary+=a.names.size()*int(scale.salary)
-	return {z=z,book=book,birth_factor=Works.factor(c,"民居")*s.armory.multiplier(book,"民书"),stage=stage,coin=coin,crop=crop,mouths=mouths,army=army+posted_food,posted_food=posted_food,pay=pay,salary=salary,custody=custody,field=field,gold=coin-pay-salary-field-custody,food=0 if modern and stage else crop-mouths-army-posted_food,pol=pol,bonus=bonus}
+			headcount+=a.names.size()
+			for n in a.names:salary+=court.pay(s,n,"",staff.posts)
+	field=roundi(field*(1.-staff.military))
+	pay=roundi(pay*(1.-staff.military))
+	return {headcount=headcount,training=1.+staff.military,z=z,book=book,birth_factor=Works.factor(c,"民居")*s.armory.multiplier(book,"民书"),stage=stage,coin=coin,crop=crop,mouths=mouths,army=army+posted_food,posted_food=posted_food,pay=pay,salary=salary,custody=custody,field=field,gold=coin-pay-salary-field-custody,food=0 if modern and stage else crop-mouths-army-posted_food,pol=pol,bonus=bonus}
 # Per-turn gross city output. Each row sets the rate on the excess only.
 # Rates are in tenths of a percent, including fractional food rates.
 const GOLD_BANDS=[[0,0],[2000,100],[5000,200],[10000,350],[20000,500],[30000,650]]
@@ -190,10 +199,12 @@ func accounts(s,side=null,replacement=null):
 	var books={}
 	var groups={}
 	var territories={}
+	var staff={}
 	for town in s.cities.values():
 		var c=replacement if replacement!=null and replacement.p==town.p else town
 		if side!=null and c.side!=side:continue
-		var l=raw_ledger(s,c)
+		if not staff.has(c.side):staff[c.side]=court.rate(s,c.side)
+		var l=raw_ledger(s,c,staff[c.side])
 		l.coin_loss=0
 		l.crop_loss=0
 		l.storage=0
@@ -325,7 +336,7 @@ func city_outlook(c,l,focus,reason,stock,caps):
 	var growth=population_gain(c.pop,l.z.pop,natural_rate(d),l.bonus,l.birth_factor,mode)
 	if l.stage or l.get("shortage",false):growth=0
 	var room=maxi(0,l.z.guard-c.guard)
-	var drill=Works.factor(c,"校场")
+	var drill=Works.factor(c,"校场")*l.get("training",1.)
 	var target=roundi(c.pop*.0015*[0.,1.,2.][mode]*drill)
 	var gain=roundi(l.z.guard*.025*[.5,1.,1.5][mode]*drill)
 	var trained=mini(room,corps.total(c.get("trained",corps.ZERO))+(0 if reason else gain))
@@ -343,7 +354,7 @@ func outlook(s,c,l):
 		var fraction=float(c.pop)/l.z.pop
 		var boost=3. if fraction<.3 else 2. if fraction<.5 else 1.5 if fraction<.7 else 1. if fraction<.9 else .5
 		growth=mini(maxi(0,l.z.pop-c.pop),ceili(growth*boost))
-	var refill=roundi(c.pop*.0005*rate*Works.factor(c,"校场"))
+	var refill=roundi(c.pop*.0005*rate*Works.factor(c,"校场")*l.get("training",1.))
 	var additions=corps.ZERO.duplicate()
 	var caps=corps.limits(c)
 	var stock=corps.sync(c)

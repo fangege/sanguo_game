@@ -31,6 +31,10 @@ func decide_prisoner(g, key):
 				if not g.sim.prisoners():g.panel=""
 
 func action(g, key):
+	if g.hud.council.handle(g,key):
+		g.hud.buttons.clear()
+		g.hud.queue_redraw()
+		return
 	if key in ["抵达速报","收起抵达"]:
 		if g.panel or g.sim.event or g.turns.active:return
 		if key=="抵达速报":g.turns.open_agenda(g,4)
@@ -259,6 +263,7 @@ func action(g, key):
 		var uid=int(key.substr(2))
 		if uid not in g.sim.armies or g.sim.armies[uid].side!=g.sim.player:return
 		g.panel=""
+		g.carts.selected=null
 		g.selected=[uid]
 		g.squad_page=int(g.sim.my_units().find(g.sim.armies[uid])/3)
 		g.focus=g.location(g.sim.armies[g.selected[0]])
@@ -333,7 +338,7 @@ func action(g, key):
 			else:g.orders.travel(g,g.sim.destinations(c.p)[g.berth],false,"启航",-1,c.p)
 		"换港":g.berth=(g.berth+1)%g.sim.destinations(c.p).size()
 		"任命":
-			if c.side==g.sim.player and g.chosen in c.pool and not g.sim.heroes[g.chosen].injury:c.gov=g.chosen;g.sim.msg(g.chosen+"出任太守")
+			if c.side==g.sim.player and g.chosen in c.pool and not g.sim.heroes[g.chosen].injury:c.gov=g.chosen;g.sim.revision+=1;g.sim.msg(g.chosen+"出任太守")
 			else:g.sim.msg("请先点击一名城内武将")
 		"仅武将":g.troops=0;g.layout.saved=[]
 		"减兵":g.troops=maxi(0,g.troops-100)

@@ -67,6 +67,44 @@ func review(g,details=true):
 	else:g.sim.msg(r.note)
 # Check once on restore, after turn settlement, or when another modal closes.
 var check_sieges=true
+var low_food=[]
+
+func food_checks(s):
+	var books={}
+	var rows=[]
+	for a in s.my_units():
+		if a.men<=0 or not a.names:continue
+		var stock=a.grain
+		var cost=maxi(1,s.economy.ration(a,s))
+		var source="随军粮"
+		if s.stationed(a):
+			var c=s.cities[a.p]
+			if s.war.current(s,c):
+				stock=c.get("siege_food",0)
+				source=c.title+" · 守粮"
+				cost=s.war.consumption(s,c)
+			else:
+				if not books:books=s.economy.accounts(s,s.player)
+				var row=books[c.p]
+				stock=c.grain
+				source=c.title+" · 城粮"
+				cost=maxi(0,-row.food)
+		if stock>2*cost:continue
+		rows.append({id=a.id,dry=a.get("empty_days",0),name=a.names[0],source=source,stock=stock,cost=cost,days=float(stock)/maxi(1,cost)})
+	rows.sort_custom(func(a,b):return a.days<b.days)
+	return rows
+
+func offer_food(g):
+	var s=g.sim
+	if active or s.event or g.panel or s.state.ends or s.state.get("food_alert_day",-1)!=s.state.day:return false
+	s.state.erase("food_alert_day")
+	low_food=food_checks(s)
+	if not low_food:return false
+	g.hud.council.warning_page=0
+	g.hud.buttons=[]
+	g.panel="军粮告急"
+	return true
+
 var siege_id=-1
 func offer_siege(g):
 	var s=g.sim
@@ -82,7 +120,7 @@ func offer_siege(g):
 
 func start(g,repeat_days=false):
 	var s=g.sim
-	if active or s.event or s.state.ends or g.panel or offer_siege(g):return
+	if active or s.event or s.state.ends or g.panel or offer_siege(g) or offer_food(g):return
 	g.leave_map()
 	g.hidden=false
 	g.middle=false
@@ -126,7 +164,7 @@ func advance(g,dt):
 	var s=g.sim
 	if s.event or s.state.ends:return
 	if not active:
-		if offer_siege(g):return
+		if offer_siege(g) or offer_food(g):return
 		if not s.marching():
 			player_time=0.
 			return
@@ -156,6 +194,7 @@ func advance(g,dt):
 		if remaining<=0.000001 or s.state.ends:
 			if not s.state.ends:
 				publish(g)
+				s.state.food_alert_day=s.state.day
 				g.archives.autosave(g)
 			var todo=pending(s)
 			var dangers=threats(s)
@@ -170,7 +209,7 @@ func advance(g,dt):
 				if besieged.size()>1:warning+=" · 共 %d 处新围城"%besieged.size()
 				s.msg(warning)
 				if auto_focus:focus_at(g,first.p)
-			var hungry=s.armies.values().filter(func(a):return a.side==s.player and s.supply_alarm(a))
+			var hungry=food_checks(s)
 			var wages=s.economy.payroll(s,s.player)
 			var captives=s.prisoners()
 			check_sieges=not s.war.notices(s).is_empty()
@@ -193,10 +232,9 @@ func advance(g,dt):
 				g.execution=""
 				g.page=0
 				return
-			if offer_siege(g):return
+			if offer_siege(g) or offer_food(g):return
 			if not s.state.ends and auto_focus and not besieged:
 				if dangers:focus_at(g,dangers[0]);s.msg(s.cities[dangers[0]].title+" 周边敌情  ·  K 查看")
-				elif hungry:focus_at(g,hungry[0].p,hungry[0].id);s.msg(hungry[0].names[0]+"部缺粮，请就近补给")
 				elif wages.days:s.msg(s.economy.payroll_summary(wages))
 				elif low_gate:s.msg(s.state.gate_warning_note)
 				elif todo:next(g,true)
@@ -226,9 +264,9 @@ func tasks(s):
 			continue
 		var direct=s.armies.values().any(func(a):return s.sight.army(s,a) and a.side!=s.player and a.get("objective",-1)==p)
 		rows.append({category="告急" if direct else "邻近",body=s.cities[p].title+(" 正遭敌军进攻" if direct else " 周边出现敌军"),p=p,id=-1})
-	for a in s.armies.values():
-		if a.side==s.player and s.supply_alarm(a):
-			rows.append({category="缺粮",body=a.names[0]+"部 "+s.supply_hint(a),p=a.p,id=a.id})
+	for alert in food_checks(s):
+		var a=s.armies[alert.id]
+		rows.append({category="缺粮",body=a.names[0]+"部 "+s.supply_hint(a),p=a.p,id=a.id})
 	for a in pending(s):
 		rows.append({category="待命",body=a.names[0]+"部   "+str(a.men)+" 兵，等待军令",p=a.p,id=a.id})
 	for c in s.cities.values():

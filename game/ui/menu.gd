@@ -238,6 +238,12 @@ func draw(h):
 		grid.draw(h,city)
 	if g.panel or s.event or s.state.ends:return
 	sidebar(h)
+	if not opened and not target:
+		var wagons=s.state.convoys.filter(func(a):return a.side==s.player)
+		h.button(12,74,114,"队伍  %d"%s.my_units().size(),"部队列表",h.jade)
+		h.button(132,74,128,"运粮队 %d/%d"%[wagons.filter(func(t):return t.cargo[4]>0).size(),wagons.size()],"运输总览",h.jade)
+		h.explain(Rect2(132,74,128,40),"载粮队数 / 全部运输队数，点击定位或改道")
+		h.button(266,74,114,"中枢任免","中枢任免")
 	if last_day!=s.state.day:
 		last_day=s.state.day
 		news_until=g.t+6

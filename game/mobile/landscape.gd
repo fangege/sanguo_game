@@ -173,7 +173,7 @@ func roster(h):
 	var names=rows.keys() if hire else c.pool
 	h.plate(26,14,1388,780)
 	h.text(79,56,c.title+" · "+("征召武将" if hire else "编队出征"),36,h.gold)
-	h.text(540,62,"国库 %d 金    俸禄 %d 金 / 人"%[s.economy.funds[s.player],s.economy.scale.salary] if hire else "驻军 %d   已选 %d / 3"%[c.guard,g.draft.size()],27)
+	h.text(540,62,"国库 %d 金    基础俸禄 %d 金"%[s.economy.funds[s.player],s.economy.scale.salary] if hire else "驻军 %d   已选 %d / 3"%[c.guard,g.draft.size()],27)
 	btn(h,1142,36,217,"返回","关闭" if hire else "城池")
 	for i in range(page*5,mini(names.size(),page*5+5)):
 		var n=names[i]
@@ -230,6 +230,11 @@ func world(h):
 		return
 	btn(h,15,5,190,"菜单","@菜单","select")
 	btn(h,968,5,194,"待命队","待命队")
+	if not drawer and not aiming:
+		var carts=s.state.convoys.filter(func(t):return t.side==s.player)
+		btn(h,12,105,181,"队伍 %d"%s.my_units().size(),"部队列表","select",62)
+		btn(h,201,105,199,"运粮队 %d/%d"%[carts.filter(func(t):return t.cargo[4]>0).size(),carts.size()],"运输总览","select",62)
+		btn(h,408,105,180,"中枢任免","中枢任免","normal",62)
 	btn(h,1174,5,252,"结束回合","结束回合","primary")
 	h.plate(0,697,1440,113)
 	var cart=g.carts.active(g)
@@ -267,9 +272,9 @@ func world(h):
 		h.arrival_strip(true)
 		h.departure_strip(true)
 	if s.timer>0 and s.note:
-		h.box(179,106,1082,63)
+		h.box(599,106,831,63)
 		var note="点部队后选行军，点目标再确认。双指可缩放。" if s.note.begins_with("空格切换") else s.note
-		h.text(204,117,note,26,h.gold,1038)
+		h.text(611,117,note,24,h.gold,799)
 	if drawer:
 		h.buttons=[]
 		h.draw_rect(Rect2(0,0,1440,810),Color("00000077"))

@@ -1,6 +1,7 @@
 extends Control
 const Art=preload("res://game/ui/imperial.gd")
 const Profile=preload("res://game/shared/profile.gd")
+var council=preload("res://game/ui/council.gd").new()
 var popups=preload("res://game/ui/popups.gd").new()
 var g
 var buttons=[]
@@ -841,7 +842,7 @@ func city():
 	else:center(1180,538,"本地库存",16,mist)
 	if own:
 		if g.prison:appeal_button(names,c)
-		else:button(398,582,210,"任命太守","任命",pale,g.chosen in c.pool and not s.heroes[g.chosen].injury,39)
+		else:button(398,582,210,"任太守 · 200金","任命",pale,g.chosen in c.pool and not s.heroes[g.chosen].injury,39)
 		button(615,582,210,"征召武将 %d"%s.recruits.available(s,s.player).size(),"招募",jade,not s.war.current(s,c),39)
 		button(832,582,210,"劝降 · 200金","劝降",pale,g.chosen in c.captives and s.heroes[g.chosen].get("appeal_day",-1)!=s.state.day,39)
 		if s.war.current(s,c):button(1049,582,210,"出城野战","守军出击",red,c.guard>0 and c.get("sortie_day",-1)!=s.state.day,39)
@@ -1077,6 +1078,9 @@ func draw_game():
 	if g.layout.mode:
 		g.layout.draw(self)
 		paint_hint()
+		return
+	if g.panel in ["中枢任免","军粮告急"] and not s.event:
+		council.draw(self)
 		return
 	if g.panel=="队间互调":
 		g.exchange.draw(self)
