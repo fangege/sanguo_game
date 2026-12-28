@@ -1,3 +1,5 @@
+import {scholar} from './scholar.js'
+import {clips as scholarClips,sampleScholar} from './scholar-motion.js'
 import * as T from 'three'
 import {wardrobe,costume} from './cast.js'
 import atlas from '../out/cast.json' with {type:'json'}
@@ -14,7 +16,14 @@ function actions(o,species){
  return clips
 }
 export function exhibit(cast,lod,member,redraw,stats){
- const {species}=cast,o=cast.members?.[member],kit=wardrobe(true)
+ const {species}=cast,o=cast.members?.[member]
+ if(o?.job==='旅人'){
+  const hero=scholar(lod)
+  stats(hero.mesh.geometry.index.count/3)
+  return {scene:hero.root,portraitBone:hero.bones.Head,actionHeight:2.6,animations:scholarClips,sample:(i,f)=>sampleScholar(hero,i,f),
+   palette:{rows:hero.rows,apply(input){const colors=hero.apply(input);redraw();return colors}},dispose:hero.dispose}
+ }
+ const kit=wardrobe(true)
  const actor=species?kit.beast(species):kit.person(o),clips=actions(o,species)
  const root=new T.Group()
  root.add(actor.root||actor.mesh)

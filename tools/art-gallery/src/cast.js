@@ -1,5 +1,6 @@
 // Changsha's modular Blender bake is bundled with the authenticated client.
 // One vertex-coloured draw per character. No material clones per garment.
+import {scholar} from './scholar.js'
 import * as T from 'three'
 import atlas from '../out/cast.json' with {type:'json'}
 const dyes=Object.keys(atlas.colors)
@@ -194,9 +195,7 @@ export function wardrobe(exhibit=false){
  }}
 }
 export function traveler(){
- const kit=wardrobe(),hero=kit.person({job:'旅人',i:0,id:'长沙旅人'})
+ const hero=scholar()
  hero.root.scale.setScalar(.03)
- const pose=(phase,walk=!!phase,t=phase)=>hero.pose(0,t,phase,walk)
- pose(0)
- return {root:hero.root,pose,dispose:kit.dispose}
+ return hero
 }

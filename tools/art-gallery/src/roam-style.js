@@ -14,7 +14,9 @@ export const sheet=`
 .cs-life .task{left:12px;bottom:15px;flex-direction:column;align-items:flex-start;max-width:48%;gap:1px}
 .cs-life .task strong{color:var(--brass);font-size:15px}
 .cs-life .hint{left:50%;transform:translateX(-50%);top:66px;background:#102921bb;padding:4px 12px;border-radius:24px;white-space:nowrap}
-.cs-life .actions{right:12px;bottom:15px}
+.cs-life .actions{right:12px;bottom:15px;max-width:50%;justify-content:flex-end;flex-wrap:wrap}
+.cs-life .actions button[hidden]{display:none}
+@container(max-width:570px){.cs-life .actions{max-width:calc(100% - 112px)}}
 .cs-life .actions button{min-height:40px}
 .cs-life .actions button:last-child{background:#ffdf9f;color:#19352e;font-weight:bold}
 .cs-life.indoors canvas.local-map,.cs-life:has(.book:not([hidden])) canvas.local-map{display:none}

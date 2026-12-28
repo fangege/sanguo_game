@@ -175,7 +175,7 @@ export function hamlet(district,geo,people){
   const [x,z,y]=p
   return loc([x,z,y??geo.track(x,z)??geo.base(x,z)+.0023])
  }
- function render(t,state,poses,focus,night){
+ function render(t,state,poses,focus,night,motion){
   water.tick(t);signs.update(focus);verges.update(focus);nearby(focus);district.forest?.update(focus)
   const target=position(focus),freight=grain(t)
   for(const o of [blocks,round,shadows])o.count=0
@@ -201,7 +201,7 @@ export function hamlet(district,geo,people){
   if(state.follow<0)beam(shadows,hero.root.position.clone().add(new T.Vector3(0,.0018,0)),.013,.009,1,0xffffff,0,-Math.PI/2)
   float.visible=hero.root.visible&&!state.ride&&geo.afloat(...state.player)
   if(float.visible){float.position.copy(hero.root.position);float.rotation.y=state.yaw}
-  hero.pose(state.phase,state.moving&&!float.visible,t*.5)
+  hero.pose(motion?.phase??state.phase,state.moving&&!float.visible,motion?.clock??t*.5,motion)
   pin.visible=false
   for(const o of people){
    const s=poses[o.i]

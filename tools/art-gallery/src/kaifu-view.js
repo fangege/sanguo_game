@@ -3,6 +3,7 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {kaifu} from './kaifu.js'
 import {campus} from './yuelu.js'
 import {destinations as kaifuStops} from './kaifu-plan.js'
+import {actions,actionKey} from './scholar-motion.js'
 import {traveler} from './cast.js'
 
 const style=`
@@ -50,8 +51,9 @@ export function templeViewer(el,cam,exit,stage=10){
  sun.shadow.bias=-.00012;sun.shadow.normalBias=.048
  hero.root.traverse(o=>{if(o.isMesh)o.castShadow=false})
  const shadowPoint=new T.Vector3(0,0,1000)
- let currentView=0,flip=1,walking=false,phase=0,pan=0,pitch=.165,distance=5.8,actual=0,last=0,frame=0,dead=false,pressed=false,down,point,info=-1
+ let currentView=0,flip=1,walking=false,pan=0,pitch=.165,distance=5.8,actual=0,last=0,frame=0,dead=false,pressed=false,down,point,info=-1
  let paused=false,spinning=false,changed=true,stick=[0,0],time=0
+ const motion=actions()
  const keys=new Set(),pos=new T.Vector3(0,0,91),way=new T.Vector3(),target=new T.Vector3()
  const find=q=>ui.querySelector(q),menu=find('select'),tip=find('.ktip'),pad=find('.stick')
  function on(o,k,f){o.addEventListener(k,f,{signal:abort.signal})}
@@ -91,10 +93,12 @@ export function templeViewer(el,cam,exit,stage=10){
   const dz=+keys.has('s')+keys.has('arrowdown')-keys.has('w')-keys.has('arrowup')+stick[1]
   const l=Math.hypot(dx,dz),r=dt*(keys.has('shift')?8:4.6)/Math.max(l,1)
   const u=dx*Math.cos(pan)+dz*Math.sin(pan),v=-dx*Math.sin(pan)+dz*Math.cos(pan)
+  const x=pos.x,z=pos.z
   if(l>.01){
-   plan.move(pos,u*r,v*r);phase+=dt*9;hero.root.rotation.y=Math.atan2(u,v)
+   plan.move(pos,u*r,v*r);hero.root.rotation.y=Math.atan2(u,v)
   }
-  hero.pose(phase,l>.01,time)
+  const a=motion.advance(dt,Math.hypot(pos.x-x,pos.z-z)>1e-6,keys.has('shift'))
+  hero.pose(a.phase,a.move>0,time,a)
   pos.y=plan.floor(pos.x,pos.z)
   hero.root.position.copy(pos)
   target.copy(pos);target.y+=1.42
@@ -121,7 +125,7 @@ export function templeViewer(el,cam,exit,stage=10){
  const arrival=stage===8?7.7:stage===9?56:65
  function setView(i,index){
   currentView=i;camera.zoom=1;camera.updateProjectionMatrix()
-  walking=i===2;ctl.enabled=!walking;hero.root.visible=walking;keys.clear();stick=[0,0];actual=0;info=-1;down=null
+  motion.reset();walking=i===2;ctl.enabled=!walking;hero.root.visible=walking;keys.clear();stick=[0,0];actual=0;info=-1;down=null
   ui.classList.toggle('walk',walking)
   ui.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.view)===i))
   if(walking){
@@ -190,6 +194,7 @@ export function templeViewer(el,cam,exit,stage=10){
   const pane=el.closest('.model-pane')
   if(pane&&document.querySelectorAll('.model-pane').length>1&&!pane.classList.contains('active'))return
   const k=keyName(e)
+  if(walking&&actionKey(k)){e.preventDefault();if(!e.repeat)motion.start(actionKey(k));return}
   if(k==='escape'){if(nested)exit();else setView(0)}
   if(walking&&/^(w|a|s|d|shift|arrowup|arrowdown|arrowleft|arrowright)$/.test(k)){keys.add(k);e.preventDefault()}
  })

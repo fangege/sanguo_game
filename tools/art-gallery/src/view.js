@@ -71,7 +71,7 @@ export function viewer(el,cam){
  function draw(){
   if(disposed)return
   if(portrait){
-   head.localToWorld(focus.set(0,.195,.073))
+   head.localToWorld(live?.portraitBone?focus.set(0,.19,.04):focus.set(0,.195,.073))
    camera.position.sub(ctl.target).add(focus)
    ctl.target.copy(focus)
   }
@@ -120,6 +120,8 @@ export function viewer(el,cam){
   const center=b.getCenter(new T.Vector3()),d=b.getSize(new T.Vector3())
   obj.position.set(-center.x,-b.min.y,-center.z)
   targetY=d.y/2;fit=it.cast?.species?10.7/Math.max(d.y,Math.hypot(d.x,d.z)):12/Math.max(d.x,d.y,d.z,1)
+  // Include the apex of the jump and the raised blade in the initial frame.
+  if(exhibitModel?.actionHeight){targetY=exhibitModel.actionHeight/2;fit=12/exhibitModel.actionHeight}
   ctl.minZoom=.42*fit;ctl.maxZoom=4*fit
   let count=0
   obj.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;[].concat(o.material||[]).forEach(m=>m.wireframe=!!cam.wire);count+=(o.geometry.index?.count||o.geometry.attributes.position.count)/3}})
@@ -133,7 +135,7 @@ export function viewer(el,cam){
    obj.traverse(o=>{if(o.isSkinnedMesh)o.frustumCulled=false})
    fit*=.91
   }
-  head=it.portrait?obj.getObjectByName('J_gaze'):null
+  head=live?.portraitBone||(it.portrait?obj.getObjectByName('J_gaze'):null)
   previewDirection=it.previewDirection;model=obj;palette=live?.palette||makePalette(model,redraw,it.paletteLabels);scene.add(model);look()
   const thumb=document.createElement('canvas'),len=Math.min(canvas.width,canvas.height)
   thumb.width=336;thumb.height=288

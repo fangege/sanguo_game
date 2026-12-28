@@ -1,3 +1,4 @@
+import {actions,actionKey} from './scholar-motion.js'
 import {encounter} from './xinzhui-encounter.js'
 import * as T from 'three'
 import {traveler} from './cast.js'
@@ -41,14 +42,15 @@ export function pitWalk({canvas,root,scene,outerLid,signal,redraw,inspect}){
   })
   if(!timer)timer=setTimeout(()=>{timer=0;if(active&&!signal.aborted&&!document.hidden)redraw()},155)
  }
- let yaw=Math.PI,pitch=.55,distance=4.4,phase=0,actual=0,down,active=false,started=false,last=0,stick=[0,0],info=''
+ let yaw=Math.PI,pitch=.55,distance=4.4,actual=0,down,active=false,started=false,last=0,stick=[0,0],info=''
  function stop(){
-  keys.clear();down=null;stick=[0,0];pad.firstChild.style.transform=''
+  motion.reset();keys.clear();down=null;stick=[0,0];pad.firstChild.style.transform=''
  }
+ const motion=actions()
  const guest=encounter(root,scene,redraw,stop,outerLid)
  const on=(el,name,fn)=>el.addEventListener(name,fn,{signal,passive:false})
  function place(atBase=false){
-  guest.reset();stop();started=true;actual=0;phase=0
+  guest.reset();stop();started=true;actual=0
   pos.set(0,0,atBase?-4.3:spawn)
   pitch=atBase?.28:.29;yaw=Math.PI;distance=atBase?3.25:2.65
   hero.root.rotation.y=0
@@ -71,8 +73,9 @@ export function pitWalk({canvas,root,scene,outerLid,signal,redraw,inspect}){
   const x=pos.x,z=pos.z
   move(pos,speed*(dx*Math.cos(yaw)+dz*Math.sin(yaw)),speed*(dz*Math.cos(yaw)-dx*Math.sin(yaw)))
   const travel=Math.hypot(pos.x-x,pos.z-z)
-  if(travel>1e-6){phase+=travel*2.38;hero.root.rotation.y=Math.atan2(pos.x-x,pos.z-z)}
-  hero.root.position.copy(pos);hero.pose(phase,travel>1e-6,now*.001)
+  if(travel>1e-6){hero.root.rotation.y=Math.atan2(pos.x-x,pos.z-z)}
+  const aMotion=motion.advance(dt,travel>1e-6,keys.has('shift'))
+  hero.root.position.copy(pos);hero.pose(aMotion.phase,travel>1e-6,now*.001,aMotion)
   shadow.position.copy(pos);shadow.position.y+=.017
   shadow.rotation.x=-Math.PI/2+(pos.z<landing?Math.atan(.29):0)
   target.copy(pos);target.y+=1.36
@@ -110,7 +113,7 @@ export function pitWalk({canvas,root,scene,outerLid,signal,redraw,inspect}){
    ui('.md-inspect').textContent=info==='盗洞'?'查看剖面':'近看'+info
    ui('.md-route').textContent=info==='盗洞'?'循长明灯下行 · 虚构探索':'绕井椁探索 · 按 E 近看'
   }
-  if(dx||dz||Math.abs(actual-safe)>.005)redraw()
+  if(motion.busy||dx||dz||Math.abs(actual-safe)>.005)redraw()
   return camera
  }
  function detail(){
@@ -120,6 +123,7 @@ export function pitWalk({canvas,root,scene,outerLid,signal,redraw,inspect}){
  function press(e){
   const k=key(e)
   if(guest.press(e,k))return
+  if(actionKey(k)){e.preventDefault();if(!e.repeat){motion.start(actionKey(k));last=performance.now();redraw()}return}
   if(k==='e'){if(!e.repeat)detail();e.preventDefault();return}
   if(/^(w|a|s|d|shift|arrowup|arrowdown|arrowleft|arrowright)$/.test(k)){
    keys.add(k);e.preventDefault();if(!e.repeat){last=performance.now();redraw()}
