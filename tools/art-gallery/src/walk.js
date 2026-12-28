@@ -99,6 +99,7 @@ export function geography(district){
  for(const x of [-1,1])for(const z of [-1,1]){
   obstacle(450.65+x*.068/stepX,616.93+z*.068/stepZ,.148,.148,0)
  }
+ obstacle(752,502.88,1.25,1.06,0)
  for(const [x,z] of [[748.06,502.871],[755.808,502.06]])obstacle(x,z,2.86,1.74,0)
  for(const s of [-1,1])obstacle(437.35+2.74*.014/stepX,623+s*10.52*.0234/stepZ,.42,.38,0)
  for(const z of [-1,1])obstacle(455.25,618.2+z*.53,1.31,.074,0)

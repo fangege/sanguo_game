@@ -514,6 +514,35 @@ export function city(model,parts,height,ring,gates){
  }
  const surface=new T.CanvasTexture(canvas);surface.flipY=false;surface.colorSpace=T.SRGBColorSpace;surface.anisotropy=4
  countryside({trade,base,box,draw,cs,rand,markTree})
+ // A rough, partly collapsed opening low in the turf between the two mounds.
+ // The dark throat is an opaque portal. The city terrain remains intact.
+ {
+  const geo=new T.BufferGeometry(),pts=[],colors=[],index=[],n=30
+  const rings=[[.001,.001,-.82,.04,0x080606],[.33,.21,-.32,.12,0x100c08],[.5,.38,.12,.23,0x322014],[.55,.43,.23,.23,0x805735],[.72,.52,.15,.24,0xa87c4d],[.86,.64,-.13,.19,0x697135],[1.34,.79,-.65,.09,0x788343],[2.21,.9,-1.61,-.08,0x6a7738],[2.28,1.1,-2.23,-1.25,0x637038]]
+  rings.forEach(([rx,ry,d,h,tint],j)=>{
+   for(let i=0;i<n;i++){
+    const a=2*Math.PI*i/n,s=Math.sin(a),r=1+.067*Math.sin(5*a+.52*j)+.038*Math.cos(a*9)
+    const x=rx*r*Math.cos(a),y=h+ry*r*s,z=d+.024*Math.sin(7*a+j)
+    pts.push(x*.08182,y*.082,z*.08312)
+    colors.push(...new T.Color(tint).multiplyScalar(.94+.12*Math.cos(11*a+j)))
+    if(j){
+     const b=j*n+i,c=j*n+(i+1)%n
+     index.push(b-n,b,c,c,c-n,b-n)
+    }
+   }
+  })
+  geo.setAttribute('position',new T.Float32BufferAttribute(pts,3))
+  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  geo.setIndex(index);geo.computeVertexNormals()
+  const hole=new T.Mesh(geo,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}))
+  hole.position.copy(world([752,503.69]));hole.position.y=base(752,503.69)
+  hole.name='马王堆 · 盗洞';hole.castShadow=hole.receiveShadow=true;group.add(hole)
+  for(let i=0;i<26;i++){
+   const x=752+Math.sin(i*5.5)*(.61+.036*i),z=504.06+.39*Math.sin(i*3.3)
+   const r=.058+.077*Math.abs(Math.sin(i*2))
+   draw('Leaves',x,z,base(x,z)+.001,r*1.33,r*.82,r,i,[0x8d6946,0x785037,0x795d3b,0x614730][i%4])
+  }
+ }
  const stats={}
  for(const [key,instances] of batches){
   if(!instances.length)continue

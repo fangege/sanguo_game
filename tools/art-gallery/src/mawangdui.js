@@ -83,7 +83,7 @@ export function mawangdui(el,cam,exit){
  const root=document.createElement('div'),abort=new AbortController()
  const buttons=(a,k)=>a.map((s,i)=>'<button data-'+k+'="'+i+'">'+s+'</button>').join('')
  root.className='mwd'
- root.innerHTML='<style>'+css+'</style><div class="md-head"><b><i>西汉</i>马王堆一号汉墓</b><div class="md-walk"><button class="md-top">坑口</button><button class="md-bottom">直达井椁</button><button class="md-center">回正</button></div><button class="md-switch">进入漫游</button><div class="md-nav">'+buttons(pages.map(a=>a[0]),'chapter')+'</div>'+(exit?'<button class="md-exit">返回长沙府</button>':'')+'</div><div class="md-pages"></div><div class="md-stage"><div class="md-walk md-tip"><b class="md-point"></b><span class="md-route"></span><span class="md-keys">WASD / 方向键行走　Shift 快走　拖动转向　滚轮缩放</span></div><div class="md-pad"><i></i></div><button class="md-walk md-inspect"></button><div class="md-meta"><strong>长沙 · 辛追墓</strong>三维考古示意</div><span class="md-help">拖动旋转　滚轮缩放　右键平移</span><div class="md-tools"><button title="缩小">−</button><button title="放大">＋</button><button title="回到初始视角">复位</button><button title="显示或隐藏标注">标注</button></div></div><div class="md-foot"><div class="md-info"><strong></strong><p></p><small>结构按资料复原，器物、纹样与陈列位置为示意</small></div><button></button></div>'
+ root.innerHTML='<style>'+css+'</style><div class="md-head"><b><i>西汉</i>马王堆一号汉墓</b><div class="md-walk"><button class="md-top">盗洞</button><button class="md-bottom">直达井椁</button><button class="md-center">回正</button></div><button class="md-switch">进入漫游</button><div class="md-nav">'+buttons(pages.map(a=>a[0]),'chapter')+'</div>'+(exit?'<button class="md-exit">返回长沙府</button>':'')+'</div><div class="md-pages"></div><div class="md-stage"><div class="md-walk md-tip"><b class="md-point"></b><span class="md-route"></span><span class="md-keys">WASD / 方向键行走　Shift 快走　拖动转向　滚轮缩放</span></div><div class="md-pad"><i></i></div><button class="md-walk md-inspect"></button><div class="md-meta"><strong>长沙 · 辛追墓</strong>三维考古示意</div><span class="md-help">拖动旋转　滚轮缩放　右键平移</span><div class="md-tools"><button title="缩小">−</button><button title="放大">＋</button><button title="回到初始视角">复位</button><button title="显示或隐藏标注">标注</button></div></div><div class="md-foot"><div class="md-info"><strong></strong><p></p><small>结构按资料复原，器物、纹样与陈列位置为示意</small></div><button></button></div>'
  el.append(root)
  const $=q=>root.querySelector(q),area=$('.md-stage'),scene=new T.Scene(),eye=new T.OrthographicCamera(-1,1,1,-1,.02,220)
  const renderer=new T.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true})
@@ -107,6 +107,9 @@ export function mawangdui(el,cam,exit){
  let walking=false
  const tour=pitWalk({canvas,root,scene,signal:abort.signal,redraw,inspect:pick})
  function switchMode(on){
+  // Only the cutaway has daylight. The low, warm bounce simulates the oil lamps.
+  sky.intensity=on?.21:1.82;sun.visible=!on
+  renderer.shadowMap.enabled=!on
   walking=on;ctl.enabled=!on;tour.activate(on)
   $('.md-switch').textContent=on?'看剖面':'进入漫游'
   if(!on)return
@@ -115,9 +118,6 @@ export function mawangdui(el,cam,exit){
   for(const g of model.groups)g.visible=false
   for(const g of [model.walk,base,...goods,...coffins[0]])g.visible=true
   shade.visible=false
-  sun.target.position.set(0,2,-11);sun.position.set(-8,51,-14)
-  Object.assign(sun.shadow.camera,{left:-24,right:24,top:24,bottom:-24,near:.5,far:90})
-  sun.shadow.camera.updateProjectionMatrix();renderer.shadowMap.needsUpdate=true
   canvas.focus({preventScroll:true});resize()
  }
  $('.md-switch').onclick=()=>walking?pick():switchMode(true)
