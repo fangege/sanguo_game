@@ -18,7 +18,7 @@ func handle(g,key):
 		var names=sys.roster(s,s.player)
 		hero=g.hero if origin and g.hero in names else names.front() if names else ""
 		people=maxi(0,names.find(hero))/8
-		tab=int(value) if value else -1
+		tab=-1 if key=="宝库" else int(value)
 		page=0
 		notice=""
 		g.panel="宝库"
@@ -56,8 +56,8 @@ func worn_detail(item,n,towns):
 	var location=towns[n].title if n in towns else "未生效"
 	return location+" · "+Gear.CIVIC[item.key]+" +%d%%"%Gear.CIVIC_RATE[item.q]
 
-func life(item):
-	return "永久" if item.q==3 else "余%d战"%item.left
+func life(_item):
+	return "永久"
 
 func pager(h,x,y,w,index,count,key):
 	h.button(x,y,62,"上页",key+str(index-1),h.pale,index>0,32)
@@ -70,7 +70,7 @@ func draw(h):
 	var stock=s.state.vaults[s.player]
 	var towns=s.armory.governors(s,s.player)
 	var items=stock.filter(func(i):return tab==-1 or Gear.slot(i)==tab)
-	items.sort_custom(func(a,b):return a.q>b.q if a.q!=b.q else a.left>b.left)
+	items.sort_custom(func(a,b):return a.q>b.q if a.q!=b.q else a.id<b.id)
 	var pages=maxi(1,ceili(items.size()/6.))
 	var groups=maxi(1,ceili(names.size()/8.))
 	people=clampi(people,0,groups-1)
@@ -109,7 +109,7 @@ func draw(h):
 		var y=246+58*j
 		h.skin("quiet",770,y,486,55)
 		h.text(782,y+4,Gear.QUALITY[item.q]+"  "+Gear.title(item),17,Color(Gear.COLORS[item.q]))
-		h.text(1030,y+5,life(item),14,h.coral if item.left==1 else h.muted)
+		h.text(1030,y+5,life(item),14,h.muted)
 		var desc=Gear.detail(item).replace("太守 · ","任太守时 ")
 		if item.key in Gear.CIVIC and hero not in towns:desc+="  ·  可先佩戴"
 		h.text(782,y+29,desc,15,h.white)
@@ -120,4 +120,4 @@ func draw(h):
 		h.center(1012,374,"暂无可赏赐的装备",21,h.gold)
 		h.center(1012,420,"城市每回合有机会献宝，也可俘将缴获",16,h.muted)
 	pager(h,833,602,364,page,pages,"库页/")
-	h.center(720,653,notice if notice else "每参战一次消耗 1 战，耗尽自动损毁。传世装备不损毁，被俘或阵亡时会被缴获。",16,h.gold if notice else h.muted)
+	h.center(720,653,notice if notice else "所有装备永久可用，参战不损耗。武将被俘或阵亡时，随身装备归胜方。",16,h.gold if notice else h.muted)

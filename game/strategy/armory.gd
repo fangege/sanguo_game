@@ -1,11 +1,12 @@
 extends RefCounted
-# Only the item identity, grade and remaining battles travel with the item.
+# Retain the old save field and use the permanent relic marker for all grades.
 const SLOTS=["武器","防具","坐骑","典籍"]
 const KIND={"刀":0,"枪":0,"剑":0,"弓":0,"木甲":1,"铁甲":1,"马":2,"兵书":3,"农书":3,"民书":3,"商书":3}
 const CIVIC={"农书":"产粮","民书":"人口增长","商书":"产金"}
 const CIVIC_RATE=[5,10,15]
 const QUALITY=["普通","精良","珍稀","传世"]
-const LIFE=[3,6,10,-1]
+const PERMANENT=-1
+const OLD_LIMITS=[3,6,10]
 const COLORS=["eee8d6","79cfff","e0a0ff","ffcf65"]
 const NAMES={
 	"农书":["农时录","耕作要诀","农桑经"],"民书":["编户录","安民策","养民经"],
@@ -86,7 +87,7 @@ static func hint(item):
 	var info=detail(item)
 	if item.key in CIVIC:
 		var scope={"农书":"每回合粮食产量","商书":"每回合产金","民书":"每回合新增人口，仍受人口上限约束"}
-		return info+" · 仅提高任职城市的"+scope[item.key]+"。治理不消耗耐久"
+		return info+" · 仅提高任职城市的"+scope[item.key]+"，卸下或离任后停止生效"
 	if f.has("shot"):return info+" · 获得射将，非神射武将基础伤害较低"
 	if f.has("armor"):return info+" · 仅减少自身物理伤害，无法抵消计策"
 	if f.has("move"):return info+" · 只改变武将单独行动，不改变部队和水运"
@@ -104,7 +105,7 @@ func roster(s,side):
 
 func create(st,key,q):
 	st.gear_serial+=1
-	return {id=st.gear_serial,key=key,q=q,left=LIFE[q]}
+	return {id=st.gear_serial,key=key,q=q,left=PERMANENT}
 
 func governors(s,side):
 	var towns={}
@@ -115,6 +116,12 @@ func governors(s,side):
 func init(s):
 	var st=s.state
 	if not st.has("vaults"):init_vaults(s)
+	else:
+		# Campaign validation has already checked IDs, relic uniqueness and old limits.
+		for stock in st.vaults.values():
+			for item in stock:item.left=PERMANENT
+		for u in s.heroes.values():
+			for item in u.get("loadout",{}).values():item.left=PERMANENT
 	if s.eras.year_of(st)=="legacy" or st.get("civic_grant",false):return
 	# A single starter per surviving faction, including saves from before civic books.
 	st.civic_grant=true
@@ -211,8 +218,8 @@ func valid_item(item,seen,unique,last):
 	if not item is Dictionary or not item.get("id") is int or item.id<1 or item.id>last or item.id in seen:return false
 	if not item.get("q") is int or item.q<0 or item.q>3 or not item.get("left") is int or not item.get("key") is String:return false
 	seen[item.id]=true
-	if item.q<3:return (item.key in KIND or item.key in LEGACY) and item.left>0 and item.left<=LIFE[item.q]
-	if item.key not in RELICS or item.key in unique or item.left!=-1:return false
+	if item.q<3:return (item.key in KIND or item.key in LEGACY) and (item.left==PERMANENT or (item.left>0 and item.left<=OLD_LIMITS[item.q]))
+	if item.key not in RELICS or item.key in unique or item.left!=PERMANENT:return false
 	unique[item.key]=true
 	return true
 
@@ -305,8 +312,8 @@ func daily(s):
 	for side in st.vaults:
 		if side!=s.player and st.vaults[side] and side not in st.defeated:assign(s,side)
 
-# Resolve once, before visibility can suppress the report. Benched captives
-# forfeit equipment too, but only participants pay a battle of durability.
+# Resolve ownership once, including benched captives and deployed relief forces.
+# Keep the empty broken list for readers of historical battle reports.
 func settle(s,e,left,right):
 	if e.has("gear_result"):return
 	var result={broken=[],taken=[],inherited=[]}
@@ -314,39 +321,25 @@ func settle(s,e,left,right):
 	var winner=left if e.win else right
 	var loser=right if e.win else left
 	var st=s.state
-	var fought={}
 	var fates=e.get("fates",{}).duplicate()
 	if not e.has("escape_result") and e.get("own",1)>0 and e.get("other",1)>0:
-		for n in e.left:fought[n]=left
-		for n in e.right:fought[n]=right
 		for r in e.get("manual",{}).get("aids",e.get("aids",[])):
-			if not r.get("on",true):continue
-			for n in r.names:fought[n]="" if r.get("allied",false) else left if r.side==0 else right
-			fates.merge(r.get("fates",{}),true)
-	var targets=fought.duplicate()
-	for n in fates:targets[n]=true
-	for n in targets:
-		if n not in s.heroes:continue
-		var u=s.heroes[n]
-		var loot=fates.get(n,{}).get("status","") in ["阵亡","被俘"] and winner in st.vaults
-		var changed=false
-		for k in u.loadout.keys():
-			var item=u.loadout[k]
-			if n in fought and item.q<3:item.left-=1
-			if item.left==0:
-				if fought.get(n)==s.player:result.broken.append(n+"·"+title(item))
-			elif loot:
+			if r.get("on",true):fates.merge(r.get("fates",{}),true)
+	if winner in st.vaults:
+		for n in fates:
+			if n not in s.heroes or fates[n].get("status","") not in ["阵亡","被俘"]:continue
+			var u=s.heroes[n]
+			if not u.loadout:continue
+			for item in u.loadout.values():
 				st.vaults[winner].append(item)
 				if winner==s.player:result.taken.append(title(item))
-			else:continue
-			u.loadout.erase(k)
-			changed=true
-		if changed:s.growth.refresh(n,u)
+			u.loadout.clear()
+			s.growth.refresh(n,u)
 	if loser in st.vaults and winner in st.vaults and winner!=loser and s.total(loser)==0:
 		for item in st.vaults[loser]:
 			if winner==s.player:result.inherited.append(title(item))
 			st.vaults[winner].append(item)
 		st.vaults[loser].clear()
-	for key in result:
+	for key in ["taken","inherited"]:
 		var names=result[key]
-		if names:s.bulletin(e.p,"内政",{"broken":"战损","taken":"缴获","inherited":"接收宝库"}[key]+"  "+"、".join(names.slice(0,4))+(" 等%d件"%names.size() if names.size()>4 else ""))
+		if names:s.bulletin(e.p,"内政",{"taken":"缴获","inherited":"接收宝库"}[key]+"  "+"、".join(names.slice(0,4))+(" 等%d件"%names.size() if names.size()>4 else ""))
