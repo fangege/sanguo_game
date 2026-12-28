@@ -10,11 +10,10 @@ func absorb(s,e,army=null,town=null):
 	for part in result.captured.values():stock=corps.add(stock,part)
 	var total=corps.total(stock)
 	var names=army.names if army!=null else (e.left if e.win else e.right)
-	var allowed=corps.cap(s,names)
+	
 	var joined=corps.ZERO.duplicate()
 	var reserve=corps.ZERO.duplicate()
-	for j in 7:
-		if allowed[j]<=0:stock[j]=0
+	
 	if army!=null and army.men<s.capacity(names):
 		var original=corps.sync(army)
 		var mix=corps.allocate(s,names,original,s.capacity(names),stock)
@@ -27,7 +26,7 @@ func absorb(s,e,army=null,town=null):
 		for j in 7:
 			reserve[j]=mini(stock[j],beds)
 			beds-=reserve[j]
-		town.guard+=corps.total(reserve)
+		corps.receive(town,reserve)
 		corps.refresh(town)
 	var added=corps.total(joined)
 	var stored=corps.total(reserve)
@@ -320,6 +319,7 @@ func occupy(s,a,c,garrison,fates,source):
 	c.erase("trained")
 	c.erase("steward")
 	c.side=a.side
+	s.corps.Drill.reset(c)
 	c.pool=[]
 	c.gov=""
 	c.leaders=[]
@@ -421,7 +421,7 @@ func escape(s):
 		for row in plan.beds:
 			var town=s.cities[row[0]]
 			var part=s.corps.portion(stock,row[1])
-			town.guard+=row[1]
+			s.corps.receive(town,part)
 			s.corps.refresh(town)
 			stock=s.corps.add(stock,part,-1)
 		refuge.pop=mini(s.economy.limits(refuge).pop,refuge.pop+plan.retired)

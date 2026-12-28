@@ -6,13 +6,13 @@ const INFO=[
 	"提高本城粮产，实际入库受本城余量限制。",
 	"增加本城税收，实际收入需扣除损耗和军费。",
 	"提高自然增长速度，人口上限不变。",
-	"加快训练和补兵。每补 1 兵仍消耗 1 人口。",
-	"提高本城战马产量及储存上限。",
+	"训练盾、枪、弓兵，加快民兵补充。",
+	"训练轻、重骑兵，提高战马产量及储量。",
 	"太守、城内武将及驻城队伍中的武将受益。",
 	"守方每轮自动射击一次，墙段被破即停火。",
-	"提高本城铁的产量和储量上限，叠加铁星级。"]
-const SEALS=["防","储","农","商","民","军","骑","学","弩","铁"]
-const TINT=["b98153","a08647","388781","b58b47","498770","9a5142","86584c","517d98","9e5135","536e84"]
+	"提高本城铁的产量和储量上限，叠加铁星级。","训练投石兵，每级提高容量及训练速度。"]
+const SEALS=["防","储","农","商","民","军","骑","学","弩","铁","械"]
+const TINT=["b98153","a08647","388781","b58b47","498770","9a5142","86584c","517d98","9e5135","536e84","936347"]
 var chosen=""
 var replace=""
 var remove=false
@@ -95,6 +95,7 @@ func badge(h,x,y,i):
 	h.center(x,y-17,SEALS[i],27,h.white)
 
 func effect(i,tier):
+	if i==10:return "容纳 %d 人"%[0,200,400,800][tier] if tier else "训练投石兵"
 	if Works.KINDS[i]=="弩塔":return "基础杀伤 %d"%Works.BOLTS[tier] if tier else "城墙自动射击"
 	return Works.EFFECT[i]+(" +%d%%"%(Works.RATE[i]*tier) if tier else "")
 
@@ -122,8 +123,8 @@ func draw(h):
 	for i in Works.KINDS.size():
 		var k=Works.KINDS[i]
 		var x=134+(i%2)*353
-		var y=212+int(i/2)*88
-		var r=Rect2(x,y,340,80)
+		var y=212+int(i/2)*73
+		var r=Rect2(x,y,340,67)
 		var enabled=not replace or (k!=Works.WALL and k not in v)
 		var sel=chosen==k
 		var hot=enabled and r.has_point(h.g.mouse)
@@ -131,15 +132,15 @@ func draw(h):
 		var real=Works.level(c,k)
 		h.Art.keycap(h,r,false,sel,enabled,1. if hot else 0.)
 		if enabled:h.buttons.append([r,"建筑/"+k])
-		badge(h,x+48,y+40,i)
+		badge(h,x+48,y+34,i)
 		h.title(x+93,y+6,k,24,h.white)
 		var status="未建" if not lv else "%d 级"%lv
 		if lv>real:status="仅 %d 级生效"%real if real else "停用"
 		if p and p.kind==k:status=stopped if stopped else "施工 · %d 回合"%p.left
 		elif k==replace:status="待改建"
 		h.center(x+263,y+12,status,16,h.gold if lv or (p and p.kind==k) else h.mist)
-		h.text(x+94,y+44,effect(i,real),17,h.mist)
-		for j in 3:h.draw_rect(Rect2(x+230+j*28,y+54,23,6),h.gold if j<real else h.brass if j<lv else Color("476168"))
+		h.text(x+94,y+36,effect(i,real),17,h.mist)
+		for j in 3:h.draw_rect(Rect2(x+230+j*28,y+47,23,6),h.gold if j<real else h.brass if j<lv else Color("476168"))
 		if not enabled:h.draw_rect(r,Color("07161b99"))
 	h.Art.facet(h,Rect2(851,218,454,421),Color("193749"),Color("0a1a2c"),h.brass,12)
 	detail(h,c,v,p,stopped)

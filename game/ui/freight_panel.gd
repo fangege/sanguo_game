@@ -1,4 +1,5 @@
 extends RefCounted
+var branch=-1
 var origin=-1
 var dest=-1
 var uid=-1
@@ -20,6 +21,7 @@ func open_panel(g,key):
 	var s=g.sim
 	if s.event or s.state.ends or g.turns.active:return
 	pending=null
+	branch=-1
 	previous=g.panel
 	var p=g.city_id if previous=="城池" else g.hud.menu.city
 	origin=p if p in s.cities and s.cities[p].side==s.player else s.home()
@@ -76,6 +78,9 @@ func action(g,k):
 		amounts[i]=cap if dir==2 else 0 if dir==0 else clampi(amounts[i]+dir*unit,0,cap)
 		return true
 	match k:
+		"运兵种":
+			branch=(branch+2)%8-1
+			cargo[3]=0
 		"运自动":
 			if mode=="装运":auto_store=not auto_store
 			elif t and not g.turns.active:
@@ -155,7 +160,7 @@ func action(g,k):
 					message="已在原城卸货"
 			else:message="原城不可达或被围"
 		"运发":
-			var id=f.dispatch(s,s.player,origin,dest,cargo,auto_store,uid)
+			var id=f.dispatch(s,s.player,origin,dest,cargo,auto_store,uid,branch)
 			if id>0:
 				current=id
 				uid=-1
@@ -231,6 +236,7 @@ func max_cargo(s,i):
 	if uid>=0 and i!=4:return 0
 	var f=s.freight
 	var cap=f.assets(s.cities[origin])[i]
+	if i==3 and branch>=0:cap=s.corps.sync(s.cities[origin])[branch]
 	return floori(float(cap)/f.LOT[i])*f.LOT[i]
 
 func pager(h,n):
@@ -292,6 +298,7 @@ func draw(h):
 		var loc=town.title+"附近" if town else ""
 		h.text(206,268,"当前位置  %s  (%d, %d)     %s     已行 %d 轮     %s"%[loc,t.p%s.w+1,int(t.p/s.w)+1,"货船" if t.node>=f.SEA else "载货马车",t.age,"预计还需 %d 轮"%d.days if d.days else "原地待命" if t.dest<0 else "等待通行或卸货"],18,h.mist)
 		loadout(h,f,t,327)
+		if t.cargo[3]:h.text(207,439,s.corps.summary({men=t.cargo[3],mix=t.troops}),16,h.gold)
 		h.text(207,474,"已付 %d 金     最近扣费 %d 金     陆运 %d 金 / 轮     水运 %d 金 / 轮"%[t.paid,t.last_fee,f.fee(t.cargo,false),f.fee(t.cargo,true)],19)
 		var dock=f.parked(s,t)
 		var ok=dock and f.open(s,s.cities[t.p],t.side)
@@ -395,7 +402,10 @@ func manifest(h):
 	for i in 5:
 		var y=286+52*i
 		h.skin("quiet",181,y,1076,46)
-		h.center(255,y+10,f.NAMES[i],18,h.gold)
+		if i==3 and uid<0:
+			h.button(190,y+4,130,("混编" if branch<0 else s.corps.K[branch])+"  ›","运兵种",h.jade)
+			if branch>=0:supply[i]=s.corps.sync(c)[branch]
+		else:h.center(255,y+10,f.NAMES[i],18,h.gold)
 		h.center(394,y+10,str(supply[i]),17)
 		h.center(543,y+10,str(space[i]) if d else "全部" if uid>=0 and i==4 else "—",17)
 		h.center(689,y+10,str(f.LOT[i]),17,h.mist)

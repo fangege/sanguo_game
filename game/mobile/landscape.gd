@@ -157,7 +157,7 @@ func city(h):
 	btn(h,136,511,370,"城池详情","@详情","select")
 	btn(h,530,511,370,"定位本城","定位本城")
 	if own:
-		btn(h,927,511,375,"预备兵","预备兵")
+		btn(h,927,511,375,"兵库与训练","预备兵")
 		btn(h,136,620,370,"物资运输","物资运输","select")
 		btn(h,530,620,370,"征召武将","招募" if not siege else "")
 		btn(h,927,620,375,"出城野战" if siege else "编队出征",("守军出击" if c.get("sortie_day",-1)!=s.state.day else "") if siege else "出征","primary")
@@ -202,9 +202,9 @@ func roster(h):
 		var ok=g.draft and g.troops>=0 and g.troops<=limit and s.economy.funds[c.side]>=fee
 		var msg="请点选最多三名健康武将，第一位为主将"
 		if g.draft:
-			msg="兵力 %d / %d    %d 金  %d 粮   "%[g.troops,limit,fee,food]+"、".join(g.draft)
+			msg="兵力 %d / %d    %d 粮   "%[g.troops,limit,food]+"、".join(g.draft)
 			if not g.troops:msg="仅调将 · 不可进攻    "+"、".join(g.draft)
-			if not ok:msg+="    兵力或金钱不足"
+			if not ok:msg+="    兵力不足"
 		var shortage=s.economy.departure_warning(g.troops,mix,food) if ok else ""
 		h.text(80,590 if shortage else 602,msg,27,h.gold,1250)
 		if shortage:

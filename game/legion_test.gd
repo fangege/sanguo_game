@@ -21,14 +21,16 @@ func check(g):
 	var h=s.heroes["赵云"]
 	var old=lib.rating(s,"赵云")
 	s.growth.award(s,"赵云",99999)
-	assert(h.command<=10000 and lib.rating(s,"赵云")[4]>old[4] and lib.rating(s,"赵云")[6]==0)
+	assert(h.command<=10000 and lib.rating(s,"赵云")[4]>old[4] and lib.rating(s,"赵云")[6]==h.command)
 	assert(lib.rating(s,"诸葛亮")[6]>0)
 	var stock=[0,0,0,0,8000,6000,0]
 	var n=lib.allocate(s,["赵云","刘备"],stock,14000)
-	assert(lib.total(n)==h.command and lib.issue(s,["赵云","刘备"],stock,stock))
+	assert(lib.total(n)==mini(14000,s.capacity(["赵云","刘备"])) and not lib.issue(s,["赵云","刘备"],n,stock))
 	print("PASS cadres 77 caps, iron, horses, specialty growth and no double counting")
 	g.begin("shu")
 	var base=s.cities[s.home()]
+	base.mix[0]-=100
+	base.mix[3]+=100
 	g.open_city(base.p)
 	await draw(g)
 	click(g,Vector2(1110,148))

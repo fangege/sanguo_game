@@ -46,6 +46,7 @@ func _input(g, e):
 					break
 		return
 	if g.hud.menu.input(g,e):return
+	if g.exchange.slide(g,e):return
 	if g.handle_slider(e):return
 	if g.turns.active and not g.sim.event:
 		if e is InputEventKey and e.pressed and not e.echo:

@@ -27,10 +27,7 @@ func days(c,mix,men):
 	var pct=mix[6]*100/maxi(men,1)
 	return maxi(1,DAYS[tier(c)]-(3 if pct>=20 else 2 if pct>=10 else 1 if pct>=5 else 0))
 
-func equipment(mix,old=[]):
-	var cost=0
-	for i in 7:cost+=COST[i]*maxi(0,mix[i]-(old[i] if old else 0))
-	return ceili(cost*.001)
+func equipment(_mix,_old=[]):return 0 # Paid during training.
 
 func minimum(c):
 	return maxi(1000,ceili(c.guard*.5)) if c.guard or (c.has("besieger") and c.type=="city" and c.wall>0) else 0

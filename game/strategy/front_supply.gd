@@ -45,8 +45,7 @@ func classify(s):
 # Ask the real defensive roster for an unrestricted loadout, without
 # modifying either its live inventory or its displayed garrison.
 func kit(s,count):
-	var virtual={guard=count,material=[100000,100000,100000]}
-	return s.corps.cost(s.corps.refresh(virtual))
+	return s.corps.cost(s.corps.portion([0,24,22,24,13,12,5],count))
 
 func lot(need,space,unit):
 	var amount=mini(space,ceili(float(maxi(0,need))/unit)*unit)

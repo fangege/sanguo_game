@@ -418,9 +418,9 @@ func disband(uid):
 	for n in a.names:
 		if n in c.pool:return false
 	c.pool.append_array(a.names)
-	corps.recover_material(c,corps.sync(a))
+	var back=corps.portion(corps.sync(a),plan.kept)
 	if plan.kept:
-		c.guard+=plan.kept
+		corps.receive(c,back)
 		corps.refresh(c)
 		if a.kind in c.gear:c.gear[a.kind]+=plan.kept
 	if plan.gain:
@@ -825,6 +825,9 @@ func daily():
 	armory.daily(self)
 	alliance.daily(self)
 	Works.tick(self)
+	var cash_before=economy.funds.get(player,0)
+	var trained=corps.Drill.tick(self)
+	if trained:bulletin(home(),"内政","本轮训练 %d 人 · 支出 %d 金"%[trained,cash_before-economy.funds[player]])
 	if economy.modern:
 		feed_armies()
 		war.tick(self)
@@ -1502,12 +1505,13 @@ func read_campaign(path):
 			if typeof(a.get("siege_notice",false))!=TYPE_BOOL or (a.get("siege_notice",false) and a.elapsed<a.need):return {}
 		if not a is Dictionary or not a.has_all(["p","id","names","pos","path","queue","mode","men"]):return {}
 		if a.get("side") not in starts:return {}
+		if a.has("mix") and not corps.valid_mix(a.mix):return {}
 		if a.names.size()<1 or a.names.size()>3 or a.p<0 or a.p>=cells.size():return {}
 		for n in a.names:
 			if not s.heroes.has(n):return {}
 	for p in cities:
 		var c=s.cities.get(p)
-		if not c is Dictionary or c.get("side") not in starts or c.get("id")!=cities[p].id or not Works.valid(c):return {}
+		if not c is Dictionary or c.get("side") not in starts or c.get("id")!=cities[p].id or not Works.valid(c) or not corps.Drill.valid(c,corps):return {}
 	if not freight.valid(self,s):return {}
 	return s
 

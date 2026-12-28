@@ -187,7 +187,8 @@ func execute(s,side,r,budget,choices,status,paired=false,watch=false):
 				reserve+=4*e.wage(need,mix,180)+6*(e.raw_ledger(s,c).salary+e.captive_cost()*c.captives.size())
 			if e.funds[side]<reserve+cost+rounds*e.wage(need,mix,180)+travel*e.wage(need,mix,120):continue
 			mission_food=rounds*e.upkeep(need,mix,e.FOOD,180)+travel*e.upkeep(need,mix,e.FOOD,120)
-			var ceiling=mini(c.grain,24*e.upkeep(need,mix,e.FOOD))
+			# Limit by ordinary marching rations, not the cheaper stationed rate.
+			var ceiling=mini(c.grain,24*e.upkeep(need,mix,e.FOOD,90))
 			if defended:
 				# Keep one more ration for a decision or the first return step.
 				mission_food+=mini(maxi(0,ceiling-mission_food),e.upkeep(need,mix,e.FOOD,180))
@@ -254,8 +255,10 @@ func resettle(s,side,names,men,grain,p,mix=[]):
 		if d<dist:dist=d;best=c
 	if best!=null:
 		var take=mini(men,s.economy.free_beds(best))
-		if mix:s.corps.recover_material(best,mix)
-		best.guard+=take
+		var remaining=s.corps.portion(mix if mix else s.corps.ZERO,men)
+		var part=s.corps.portion(remaining,take)
+		s.corps.receive(best,part)
+		remaining=s.corps.add(remaining,part,-1)
 		s.corps.sync(best)
 		var excess=men-take
 		for c in s.cities.values():
@@ -263,7 +266,9 @@ func resettle(s,side,names,men,grain,p,mix=[]):
 			if c.side!=side or c==best:continue
 			var number=mini(excess,s.economy.free_beds(c))
 			
-			c.guard+=number
+			part=s.corps.portion(remaining,number)
+			s.corps.receive(c,part)
+			remaining=s.corps.add(remaining,part,-1)
 			s.corps.refresh(c)
 			excess-=number
 		if excess:best.pop=mini(s.economy.limits(best).pop,best.pop+excess)
@@ -318,8 +323,7 @@ func homecoming(s,a,c):
 		stand(s,a,c)
 		return
 	var plan=s.disband_plan(c,a)
-	s.corps.recover_material(c,s.corps.sync(a))
-	c.guard+=plan.kept
+	s.corps.receive(c,s.corps.portion(s.corps.sync(a),plan.kept))
 	s.corps.refresh(c)
 	c.pop+=plan.gain
 	if c.type=="city" and s.economy.modern:s.war.update(c)

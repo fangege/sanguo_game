@@ -164,7 +164,23 @@ func issue(s,side,origin,dest,v,path,uid=-1):
 	return ""
 
 # Shared by manual dispatch and AI gate resupply.
-func dispatch(s,side,origin,dest,v,auto_store=true,uid=-1):
+func manifest(s,c,n,k=-1):
+	var stock=s.corps.sync(c)
+	if k>=0:
+		if k>=7 or stock[k]<n:return []
+		var picked=s.corps.ZERO.duplicate()
+		picked[k]=n
+		return picked
+	if c.side==s.player:return s.corps.portion(stock,n)
+	# Send a mixed specialist detachment but leave a local defensive core.
+	var experts=stock.duplicate()
+	experts[0]=0
+	var trained=s.corps.total(experts)
+	var part=s.corps.portion(experts,mini(trained,maxi(n-stock[0],mini(n,ceili(trained*.6)))))
+	part[0]=n-s.corps.total(part)
+	return part
+
+func dispatch(s,side,origin,dest,v,auto_store=true,uid=-1,k=-1):
 	if uid>=0:dest=supply_node(s,recipient(s,side,uid))
 	var path=route(s,side,origin,dest,false,uid>=0) if dest!=-1 else []
 	var reason=issue(s,side,origin,dest,v,path,uid)
@@ -172,13 +188,16 @@ func dispatch(s,side,origin,dest,v,auto_store=true,uid=-1):
 		if side==s.player:s.msg(reason)
 		return -1
 	var c=s.cities[origin]
+	var troops=manifest(s,c,v[3],k)
+	if not troops:return -1
+	c.mix=s.corps.add(c.mix,troops,-1)
 	var id=s.state.next_cart
 	s.state.next_cart+=1
 	for i in 3:c.material[i]-=v[i]
 	c.guard-=v[3]
 	c.grain-=v[4]
 	s.corps.refresh(c)
-	s.state.convoys.append({id=id,side=side,origin=origin,dest=dest,p=origin,node=origin,cargo=v.duplicate(),path=path,paid=0,age=0,auto_store=auto_store,status="驻城" if dest==-1 else "已装车",heading=0.,last_fee=0})
+	s.state.convoys.append({id=id,side=side,origin=origin,dest=dest,p=origin,node=origin,troops=troops,cargo=v.duplicate(),path=path,paid=0,age=0,auto_store=auto_store,status="驻城" if dest==-1 else "已装车",heading=0.,last_fee=0})
 	if uid>=0:
 		var t=s.state.convoys.back()
 		t.recipient=uid
@@ -331,6 +350,10 @@ func handling_limit(s,t,loading):
 # Transfer a previously validated vector. Only the empty wagon is retired.
 func exchange_stock(s,t,v,loading,arriving=false):
 	var c=s.cities[t.p]
+	var part=manifest(s,c,v[3]) if loading else s.corps.portion(t.troops,v[3])
+	var direction=1 if loading else -1
+	c.mix=s.corps.add(s.corps.sync(c),part,-direction)
+	t.troops=s.corps.add(t.troops,part,direction)
 	for i in 5:
 		var n=-v[i] if loading else v[i]
 		t.cargo[i]-=n
@@ -562,7 +585,7 @@ func seize(s,t,winner,local=null):
 		var space=free_space(s,depot) if local else room(s,depot)
 		for i in 5:haul[i]=mini(space[i],t.cargo[i])
 		for i in 3:depot.material[i]+=haul[i]
-		depot.guard+=haul[3]
+		s.corps.receive(depot,s.corps.portion(t.troops,haul[3]))
 		depot.grain+=haul[4]
 		s.corps.refresh(depot)
 	s.revision+=1
@@ -631,6 +654,7 @@ func valid(s,data):
 		for flag in ["partial","auto_store","retry"]:
 			if typeof(t.get(flag,false))!=TYPE_BOOL:return false
 		if t.side not in data.funds or t.origin not in data.cities or typeof(t.dest)!=TYPE_INT or not valid_cargo(t.cargo,not t.get("partial",false)):return false
+		if t.has("troops") and (not s.corps.valid_mix(t.troops) or s.corps.total(t.troops)!=t.cargo[3]):return false
 		build(s)
 		if typeof(t.node)!=TYPE_INT or not graph.has_point(t.node) or t.p!=t.node%SEA or not t.path is Array:return false
 		if t.dest!=-1 and not graph.has_point(t.dest):return false
@@ -654,6 +678,7 @@ func valid(s,data):
 
 func replan_legacy(s):
 	for t in s.state.get("convoys",[]):
+		if not t.has("troops"):t.troops=[t.cargo[3],0,0,0,0,0,0]
 		var prev=t.node
 		for q in t.path:
 			if not graph.weights.get(prev,{}).has(q):

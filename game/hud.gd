@@ -682,7 +682,7 @@ func city():
 	var ec=s.economy
 	var z=ec.limits(c)
 	var site=ec.sites[c.id]
-	button(1054,133,100,"预备兵","预备兵",jade)
+	button(1054,133,100,"兵库训练","预备兵",jade)
 	button(438,133,124,"定位本城","定位本城",jade)
 	var posted=s.armies.values().filter(func(a):return a.p==c.p and s.stationed(a))
 	button(570,133,106,"驻队 %d/%d"%[posted.size(),z.teams],"驻队",jade if g.team_tab else pale)
@@ -896,11 +896,10 @@ func dispatch():
 			box(584,640,423,40,Color("601e1b"),amber)
 			center(795,649,warning,15,white)
 	explain(Rect2(178,575,205,24),"自动备足 10 回合普通行军粮。粮少时带走余粮，敌境和围城耗粮更快。")
-	text(180,603,"仅武将 · 速度 %d · 不可进攻"%s.Terrain.OFFICER_PACE if not g.troops else "装备 %d 金 · "%fee+("自选配兵" if manual else "自动配兵"),14,amber)
-	explain(Rect2(178,600,205,29),"每千人装备费 · 民兵100 盾250 枪200 弓300 轻骑400 重骑600 投石800。投石占5%、10%、20%分别少等1、2、3轮")
+	text(180,603,"仅武将 · 速度 %d · 不可进攻"%s.Terrain.OFFICER_PACE if not g.troops else "兵库调入 · "+("自选配兵" if manual else "自动配兵"),14,amber)
+	explain(Rect2(178,600,205,29),"已训练兵种直接出征，无需再付费。投石占5%、10%、20%分别少等1、2、3轮")
 	if mix:
-		var cost_=s.corps.cost(mix)
-		text(338,648,"耗马 %d  铁 %d  木 %d"%cost_,15,amber)
+		text(338,648,"出征后城内剩 %d 人"%(c.guard-g.troops),15,amber)
 	if issue:center(1098,649,issue,16,gold)
 	else:button(1023,640,237,"确认调将" if not g.troops else "确认出征","确认出征",red)
 func meet():

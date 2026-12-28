@@ -87,7 +87,7 @@ func commit(s,names):
 	var delta=soldiers-a.men
 	var chosen=desired(s,a,c,names)
 	var plan=returns(s,soldiers)
-	s.corps.equip(c,chosen,a.mix)
+	s.corps.equip(c,chosen,a.mix,plan.retired)
 	s.economy.funds[c.side]-=fee(s,a,c,names)
 	a.mix=chosen.duplicate()
 	if delta>0:s.economy.take(c,a.kind,delta)
@@ -220,7 +220,7 @@ func draw(h):
 	if c.leaders.any(func(n):return n in g.draft):tip+=" · 将撤下守将"
 	h.center(830,584,reason if reason else tip,15 if tip.length()>40 else 16,h.amber if reason or plan.retired else h.white)
 	var net=s.recruits.preview(s,c,g.draft,a.names,soldiers,a,desired(s,a,c,g.draft),after)
-	h.center(830,607,"装备 %d 金  调配后每回合净金 %+d"%[fee(s,a,c,g.draft),net],15,h.coral if net<0 else h.gold)
+	h.center(830,607,"调配免费  ·  每回合净金 %+d"%net,15,h.coral if net<0 else h.gold)
 	h.officer_footer(pages)
 	h.button(180,640,174,"取消","取消调配")
 	h.button(1054,638,200,"确认调配","确认调配",h.red,not reason,42)

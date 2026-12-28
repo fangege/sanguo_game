@@ -565,7 +565,7 @@ func assign_fire_support(b):
 			if danger>=40. or danger+reserve_hp(b,hero)>=hero.hp:continue
 			var score=55. if kind==6 else 45.
 			if b.dist(troop.p,b.gate)<=b.radius(troop) and not troop.done:score+=24.
-			if b.leads(hero,troop):score+=12.
+			score+=7.*b.grade(hero,troop)
 			score-=routes[troop.p]+danger
 			if score>best:
 				best=score
@@ -607,7 +607,7 @@ func shelter(b,hero):
 		if fort:score-=50.
 		if troop:
 			score-=12.+minf(12.,b.army.count[troop.id]*.008)
-			if b.leads(hero,troop):score-=6.
+			score-=4.*b.grade(hero,troop)
 			if troop.k in [1,2,3,6]:score-=4.
 		if score<value:
 			value=score

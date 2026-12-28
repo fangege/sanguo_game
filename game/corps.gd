@@ -33,120 +33,65 @@ func aptitude(s,n):
 	var generic={"统御":[100,60,65,50,45,25,15],"骁勇":[100,50,60,35,75,55,0],"筹谋":[100,40,55,75,25,10,40],"治政":[100,45,50,60,20,10,25]}
 	return db.officers.get(n,generic[s.growth.profile(n).skill]).duplicate()
 
-func command_types(s,n):
-	var scores=aptitude(s,n)
-	var lead=s.heroes[n].lead if n in s.heroes else s.growth.profile(n).base[1]
-	var kinds=[]
-	for i in 7:
-		if scores[i]>0:kinds.append(i)
-	kinds.sort_custom(func(a,b):return scores[a]>scores[b] or (scores[a]==scores[b] and a<b))
-	var limit=1
-	for threshold in [50,70,80,85,90,95]:
-		if lead>=threshold:limit+=1
-	kinds.resize(mini(kinds.size(),limit))
-	kinds.sort()
-	return kinds
+const Drill=preload("res://game/strategy/training.gd")
+const GRADES=["D","C","B","A","S"]
+const ATTACK=[0,10,20,30,40]
+const DEFENSE=[0,5,12,20,25]
+const TALENT={"赵云":"BBSCSAD","关羽":"BSACASD","张飞":"BASDBAD","马超":"CCBDSSD",
+	"黄忠":"BBCSBCD","吕布":"CBAASSD","诸葛亮":"CCCSDDS",
+	"司马懿":"CBBADDS","周瑜":"BCBSDDA","郭嘉":"CDCADDA"}
 
 func mastery(s,n):
+	var out=ZERO.duplicate()
 	var scores=aptitude(s,n)
-	var bonus=ZERO.duplicate()
-	for k in range(1,7):bonus[k]=mini(4,int(scores[k]/20))*5
-	return bonus
+	var adviser=s.growth.profile(n).skill=="筹谋"
+	for k in 7:
+		if TALENT.has(n):out[k]=GRADES.find(TALENT[n][k])
+		elif adviser and k in [4,5]:out[k]=0
+		elif k==0:out[k]=1
+		else:out[k]=clampi(int(scores[k]/20),0,4)
+	return out
 
-func rating(s,n):
-	var z=aptitude(s,n)
-	for j in 7:
-		if j==6:z[j]=floori(s.heroes[n].command*z[j]*.01)
-		elif z[j]>0:z[j]=s.heroes[n].command
-	return z
+func command_types(s,n):
+	var ranks=mastery(s,n)
+	return range(7).filter(func(k):return ranks[k]>0)
+
+func rating(s,n):return cap(s,[n])
 func cap(s,names):
 	var z=ZERO.duplicate()
-	for n in names:z=add(z,rating(s,n))
+	z.fill(s.capacity(names))
 	return z
-# Residual paths can move a generalist's assignment to a specialist.
+
 func allocate(s,names,stock,goal,reinforce=[]):
-	var end=8+names.size()
-	var graph=[]
-	for i in end+1:
-		var row=[]
-		row.resize(end+1)
-		row.fill(0)
-		graph.append(row)
-	for j in 7:graph[0][1+j]=stock[j]
-	for i in names.size():
-		var z=rating(s,names[i])
-		for j in 7:graph[j+1][8+i]=z[j]
-		graph[8+i][end]=s.heroes[names[i]].command
-	# Assign survivors first. Extra paths can reroute an officer's assignments
-	# but cannot evict a soldier who was already in the formation.
-	var left=goal
+	var limit=mini(goal,s.capacity(names))
 	if reinforce:
-		var existing=total(stock)
-		if existing>goal or augment(graph,end,existing)>0:return stock.duplicate()
-		left-=existing
-		for j in 7:graph[0][1+j]+=reinforce[j]
-	augment(graph,end,left)
-	var result=ZERO.duplicate()
-	for j in 7:result[j]=graph[j+1][0]
-	return result
+		var free=maxi(0,limit-total(stock))
+		return add(stock,portion(reinforce,mini(free,total(reinforce))))
+	return portion(stock,mini(limit,total(stock)))
 
-func augment(graph,end,left):
-	while left>0:
-		var prev={0:-1}
-		var q=[0]
-		while q and not prev.has(end):
-			var u=q.pop_front()
-			for v in ([2,3,4,5,6,7,1] if u==0 else range(1,end+1)):
-				if graph[u][v]>0 and not prev.has(v):
-					prev[v]=u
-					q.append(v)
-		if not prev.has(end):break
-		var f=left
-		var k=end
-		while k!=0:
-			f=mini(f,graph[prev[k]][k])
-			k=prev[k]
-		k=end
-		while k!=0:
-			graph[prev[k]][k]-=f
-			graph[k][prev[k]]+=f
-			k=prev[k]
-		left-=f
-	return left
-
-func issue(s,names,v,stock):
+func issue(s,names,v,available):
 	if not names:return "请选择武将"
+	if not valid_mix(v):return "兵力数量无效"
 	if total(v)>s.capacity(names):return "超过总统军额度"
-	var z=cap(s,names)
 	for i in 7:
-		if v[i]<0 or v[i]>stock[i]:return K[i]+"兵源不足"
-		if v[i]>z[i]:
-			if not z[i]:return "所选武将不能统领"+K[i]
-			return K[i]+"可带 %d 人"%z[i]
-	if total(allocate(s,names,v,total(v)))!=total(v):return "同一武将的统军额度被占用，请调整兵种"
+		if v[i]>available[i]:return K[i]+"兵源不足"
 	return ""
+
+func valid_mix(v):
+	return v is Array and v.size()==7 and v.all(func(n):return typeof(n)==TYPE_INT and n>=0 and n<=10000000)
+
 func sync(o):
-	var town=o.has("guard")
-	if town and o.has("material") and not o.has("squads") and not o.has("roster"):return refresh(o)
-	var n=o.guard if town else o.men
-	if not o.has("mix"):
-		o.mix=ZERO.duplicate()
-		if town:
-			var z=limits(o)
-			var target=portion(z,n)
-			o.mix=target
-		else:o.mix[0]=n
+	var n=o.guard if o.has("guard") else o.men
+	if not o.has("mix"):o.mix=ZERO.duplicate()
 	var delta=n-total(o.mix)
 	if delta<0:o.mix=portion(o.mix,n)
-	elif delta>0:
-		var j=0
-		if town:
-			var z=limits(o)
-			for i in 7:
-				if z[i]>=o.mix[i]+delta and o.mix[i]*z[j]<o.mix[j]*z[i]:j=i
-		o.mix[j]+=delta
+	elif delta>0:o.mix[0]+=delta
 	return o.mix
-# c.guard is the single pool. c.mix is a temporary defensive allocation only.
+
+func receive(c,v):
+	c.mix=add(sync(c),v)
+	c.guard=total(c.mix)
+
 const MATERIAL=["战马","铁","木材"]
 const NEED=[[0,0,0],[0,10,0],[0,3,7],[0,0,10],[10,0,0],[10,12,0],[0,0,30]]
 const REFUND=[90,80,70]
@@ -182,10 +127,10 @@ func cost(v):
 	return price
 
 func recover_material(c,v):
-	var price=cost(v)
 	var cover=depot(c)
 	for j in 3:
-		var amount=floori(price[j]*REFUND[j]/100.)
+		var amount=0
+		for k in 7:amount+=floori(v[k]*NEED[k][j]*REFUND[j]/1000.)
 		c.material[j]+=mini(amount,maxi(0,cover[j]-c.material[j]))
 
 func prepare(c,migrate=false):
@@ -209,140 +154,51 @@ func max_kind(m,k,n):
 		if NEED[k][j]:n=mini(n,floori(m[j]*10./NEED[k][j]))
 	return n
 
-# Do not credit materials from a return until the same order is fully checked.
-func balance(c,v,old=ZERO):
-	var inc=ZERO.duplicate()
-	var back=ZERO.duplicate()
-	for k in 7:
-		inc[k]=maxi(0,v[k]-old[k])
-		back[k]=maxi(0,old[k]-v[k])
-	var spend=cost(inc)
-	var recover=cost(back)
-	var result=c.material.duplicate()
-	for j in 3:result[j]+=floori(recover[j]*REFUND[j]/100.)-spend[j]
-	return result
-
 func conflict(c,v,old=ZERO):
-	if not v is Array or v.size()!=7 or v.any(func(n):return typeof(n)!=TYPE_INT or n<0 or n>10000000):return "兵力数量无效"
-	if total(v)>c.guard+total(old):return "预备兵不足"
-	if v[6]>maxi(old[6],int(total(v)/5)):return "新增投石兵后占比不可超过 20%"
-	var after=balance(c,v,old)
-	for j in 3:
-		if after[j]<0:return MATERIAL[j]+"还缺 "+str(-after[j])
+	if not valid_mix(v):return "兵力数量无效"
+	var available=add(sync(c),old)
+	for k in 7:
+		if v[k]>available[k]:return K[k]+"库存不足"
 	return ""
 
-func equip(c,v,old=ZERO):
-	var after=balance(c,v,old)
-	var ceiling_=depot(c)
-	for j in 3:c.material[j]=mini(after[j],maxi(ceiling_[j],c.material[j]))
+# Caller updates guard in the same transaction. Only returned men can retire.
+func equip(c,v,old=ZERO,retired=0):
+	var back=ZERO.duplicate()
+	for k in 7:back[k]=maxi(0,old[k]-v[k])
+	c.mix=add(add(sync(c),old),v,-1)
+	if retired:c.mix=add(c.mix,portion(back,retired),-1)
 
-# Use an affordable combined-arms lineup in a siege without locking warehouse stock.
-# Reserve soldiers are not a fixed formation. The weights below are preferences.
-# Prices for a batch are rounded once, including any returned equipment.
-func refresh(c):
-	var v=ZERO.duplicate()
-	var left=c.guard
-	for k in [3,2,1,4,5,6,3,1,4]:
-		var limit=left if v[k] else mini(left,roundi(c.guard*[0,.26,.24,.23,.13,.10,.04][k]))
-		var n=max_kind(balance(c,v),k,limit)
-		v[k]+=n
-		left-=n
-		if left<=0:break
-	v[0]=left
-	c.mix=v
-	return v
-
-func stock(s,c,a=null):
-	var base=sync(a) if a else ZERO
-	var result=ZERO.duplicate()
-	for k in 7:
-		var retained=ZERO.duplicate()
-		retained[k]=base[k]
-		result[k]=base[k]+max_kind(balance(c,retained,base),k,c.guard+total(base)-base[k])
-	return result
+func refresh(c):return sync(c)
+func stock(_s,c,a=null):return add(sync(c),sync(a) if a else ZERO)
 
 func plan(s,c,a,names,count,style="",upgrade=false):
 	if not names or count<=0:return ZERO.duplicate()
-	var old=sync(a) if a else ZERO
-	var goal=mini(s.capacity(names),mini(count,c.guard+total(old)))
-	var base=portion(old,mini(goal,total(old))) if a else ZERO.duplicate()
-	if issue(s,names,base,base):base=ZERO.duplicate()
-	if upgrade:base[0]=0
-	if total(base)==goal:return base
-	var limits_=cap(s,names)
-	limits_[6]=mini(limits_[6],maxi(old[6],int(goal/5)))
-	var weights=[0,22,20,20,14,18,6]
-	var mounted=style=="ride" or (style not in ["rough","thrifty"] and (c.side=="ma" or names[0] in ["马超","马腾","庞德","赵云","吕布","公孙瓒"]))
-	if mounted:weights=[0,11,10,14,30,30,5]
-	if style=="rough":weights=[0,34,32,34,0,0,0]
-	if style=="siege":weights=[0,27,22,24,7,10,10] if not mounted else [0,18,14,18,20,20,10]
-	if style=="thrifty":weights=[0,32,46,22,0,0,0]
-	var best=ZERO.duplicate()
-	for name in names:
-		var skill=aptitude(s,name)
-		for k in range(1,7):best[k]=maxi(best[k],skill[k])
-	for k in range(1,7):
-		if not limits_[k]:weights[k]=0
-		elif weights[k]>0 and k!=6 and best[k]>=75:weights[k]+=9
-	var target=total(weights)
-	var goal_add=goal-total(base)
-	var wanted=ZERO.duplicate()
-	if target:
-		for k in range(1,7):wanted[k]=roundi(goal_add*weights[k]/float(target))
-		if style=="siege":wanted[6]=ceili(goal_add*.1)
-	# Try the desired mix, then give spare places to other eligible branches.
-	var extra=ZERO.duplicate()
-	var tmp=base.duplicate()
-	for k in [6,5,2,1,3,4]:
-		extra[k]=max_kind(balance(c,tmp,old),k,mini(wanted[k],maxi(0,limits_[k]-tmp[k])))
-		tmp[k]+=extra[k]
-	var v=allocate(s,names,base,goal,extra)
-	var order=[4,5,3,1,2] if mounted else [3,1,2,4,5]
-	if style=="thrifty":order=[2,1,3,4,5]
-	v=fill(s,c,names,v,old,limits_,goal,order)
-	# Heavy cavalry and engines compete for two stocks or several units of
-	# wood. Fall back to affordable single-material troops before using militia.
-	if total(v)<goal:
-		var plain=fill(s,c,names,base,old,limits_,goal,[3,1,4,2,5])
-		if total(plain)>total(v):v=plain
-	v[0]+=goal-total(v)
-	if s.economy.modern:
-		var cash=s.economy.funds.get(c.side,0)
-		if s.war.equipment(v,old)>cash:
-			var cheap=fill(s,c,names,base,old,limits_,goal,[2,1,3,4,5])
-			cheap[0]+=goal-total(cheap)
-			trim_budget(s,v,old,cash)
-			trim_budget(s,cheap,old,cash)
-			if cheap[0]<v[0]:v=cheap
-	return v
-
-func trim_budget(s,v,old,cash):
-	var rates=s.war.COST
-	var expense=0
-	for k in 7:expense+=rates[k]*maxi(0,v[k]-old[k])
-	for k in [6,5,4,3,1,2]:
-		if expense<=cash*1000:break
-		var add_=maxi(0,v[k]-old[k])
-		# Retaining existing militia incurs no new equipment fee.
-		var keep=mini(add_,mini(maxi(0,old[0]-v[0]),ceili((expense-cash*1000)/float(rates[k]))))
-		expense-=rates[k]*keep
-		var saving=rates[k]-rates[0]
-		var cut=mini(add_-keep,ceili(maxi(0,expense-cash*1000)/float(saving)))
-		expense-=saving*cut
-		v[k]-=keep+cut
-		v[0]+=keep+cut
-
-func fill(s,c,names,base,old,limits_,goal,order):
-	var v=base
+	var pool=stock(s,c,a)
+	var goal=mini(s.capacity(names),mini(count,total(pool)))
+	var v=portion(a.mix,mini(goal,a.men)) if a and not upgrade else ZERO.duplicate()
 	var left=goal-total(v)
+	if left<=0:return v
+	var weights=[0,22,20,20,14,18,6]
+	var mounted=style=="ride" or (c.side=="ma" and style=="")
+	if mounted:weights=[0,11,10,14,30,30,5]
+	if style in ["rough","thrifty"]:weights=[0,34,32,34,0,0,0]
+	if style=="siege":weights=[0,27,22,24,7,10,10]
+	var grades=ZERO.duplicate()
+	for name in names:
+		var skills=mastery(s,name)
+		for k in 7:grades[k]=maxi(grades[k],skills[k])
+	for k in range(1,7):weights[k]*=4+grades[k]
+	var wish=portion(weights,left)
+	var order=[1,2,3,4,5,6]
+	order.sort_custom(func(i,j):return weights[i]>weights[j])
 	for k in order:
-		if left<=0:break
-		if limits_[k]<=v[k]:continue
-		var add_=ZERO.duplicate()
-		add_[k]=max_kind(balance(c,v,old),k,mini(left,limits_[k]-v[k]))
-		if not add_[k]:continue
-		v=allocate(s,names,v,goal,add_)
-		left=goal-total(v)
+		var take=mini(pool[k]-v[k],wish[k])
+		v[k]+=take
+		left-=take
+	for k in order+[0]:
+		var take=mini(pool[k]-v[k],left)
+		v[k]+=take
+		left-=take
 	return v
 
 func weight(o,ec,k):

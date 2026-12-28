@@ -440,21 +440,13 @@ func command_info(shown):
 	if hero==null:return {}
 	var troop=b.units.get(hero.bound)
 	if troop!=null and b.companion(troop)!=hero.id:troop=null
-	var rate=hero.get("lead_war",hero.war)
 	var names=[]
-	for k in COMMAND_NAMES.size():
-		if k in hero.types:names.append(COMMAND_NAMES[k])
+	for k in 7:names.append(COMMAND_NAMES[k].left(1)+b.Corps.GRADES[hero.mastery[k] if hero.get("mastery",[]).size()==7 else 0])
 	var active_bonus=b.command_bonus(troop) if troop!=null else 0
 	var disabled=troop!=null and "离间" in troop.effects
-	var status="可加攻"
-	if names.is_empty() or rate<=0:
-		status="无额外加攻"
-		names.clear()
-	elif active_bonus>0:status="已加攻"
-	elif disabled:status="离间中"
-	elif troop!=null:status="未匹配"
-	return {names=names,rate=rate,status=status,applied=active_bonus,
-		current=COMMAND_NAMES[troop.k] if active_bonus>0 else "",disabled=disabled}
+	var status="离间中" if disabled else "兵种适性" if troop==null else "已生效" if active_bonus else "无加成"
+	return {names=names,rate=active_bonus,status=status,applied=active_bonus,
+		current=names[troop.k] if troop!=null else "",disabled=disabled}
 
 func unit_detail(u):
 	var detail="再次点击切换同格单位"
@@ -473,11 +465,11 @@ func unit_detail(u):
 		var leader=b.units[b.companion(u)]
 		if "离间" in u.effects:detail=leader.title+" · 离间中，同格加成暂停"
 		elif b.command_bonus(u)>0:detail=leader.title+" · 兵种匹配，额外加攻已生效"
-		else:detail=leader.title+" · 仅同格攻防生效"
+		else:detail=leader.title+" · D 级，无兵种加成"
 	if u.k==7 and not u.skill:
-		detail="移至友军同格加攻防 · 匹配兵种再加攻"
+		detail="同格领兵 · 按兵种适性增加攻防"
 		if u.bound>=0:
-			detail="随 "+b.units[u.bound].title+" · 同格攻防 +%d%%"%b.aura(b.units[u.bound])+" · 移出解绑"
+			detail="随 "+b.units[u.bound].title+" · "+b.bonus_label(b.bound_grade(b.units[u.bound]))+" · 移出解绑"
 			if "离间" in b.units[u.bound].effects:detail="离间中，同格加成暂停"
 		if not b.charge_origin(u):detail="城营内无法斩将 · 移出后可用"
 	if b.fire_adviser(u) and not u.skill:
@@ -561,13 +553,10 @@ func display_state(u,hover,ok):
 			hint=why
 		elif ok and u.k<7 and id>=0:hint=b.swap_plan(u,hover).get("hint","")
 		elif ok and hover in area and u.k==7 and id>=0:
-			var rank=u.get("mastery",[])
-			var extra=rank[b.units[id].k] if b.units[id].k>=0 and b.units[id].k<rank.size() else 0
-			var effect="同格攻防 +%d%%"%(u.aura+extra)
+			var effect=b.bonus_label(b.grade(u,b.units[id]))
 			if "离间" in b.units[id].effects:effect="离间中，同格加成暂停"
-			elif b.leads(u,b.units[id]) and u.get("lead_war",u.war)>0:effect+=" · 额外加攻 +%d%%"%u.get("lead_war",u.war)
 			if b.fire_adviser(u) and b.units[id].k in [3,6] and b.units[id].s==u.s and "离间" not in b.units[id].effects:
-				effect="同格火箭 · "+b.fire_description(b.units[id].k)
+				effect+=" · 被动火箭"
 			hint=effect
 		elif ok and hover in area:
 			hint="移动消耗 %d"%area[hover]+("  到达即停" if b.stopped(u,hover) else "")
@@ -626,6 +615,15 @@ func draw(h):
 	if hover!=b.VOID:outline(h,hover,43,h.white,1.8)
 	scene.fx.ground(h,scene)
 	scene.tokens(h,selected)
+	if ok and u.k==7 and not u.skill and not scene.active():
+		for troop in b.units.values():
+			if troop.k>=7 or troop.s!=u.s or b.army.count[troop.id]<=0:continue
+			var rank=b.grade(u,troop)
+			var at=path_point(troop.p)+Vector2(-29,-24)
+			var ink=Color(["adbaca","bce3bc","7bd7ff","ffd681","ffae58"][rank])
+			h.draw_circle(at,12,Color("102133"))
+			h.draw_arc(at,12,0,TAU,26,ink,1.5,true)
+			h.center(at.x,at.y-11,b.Corps.GRADES[rank],16,ink)
 	scene.effects(h)
 	tower_overlay(h,stage,hover)
 	if ok and u.k<7 and not scene.active():

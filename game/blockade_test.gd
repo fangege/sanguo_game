@@ -22,7 +22,7 @@ func check(g):
 	for j in 4:
 		var machines=[0,500,1000,2000][j]
 		assert(w.days(city,[10000-machines,0,0,0,0,0,machines],10000)==5-j)
-	assert(w.equipment([0,0,1000,0,0,0,0])==200)
+	assert(w.equipment([0,0,1000,0,0,0,0])==0)
 	assert(w.equipment([0,0,1000,0,0,0,0],[0,0,1000,0,0,0,0])==0)
 	for factor in [1,5,8]:
 		city.pop=250000

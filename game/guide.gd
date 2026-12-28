@@ -98,10 +98,10 @@ static func describe(g,k,enabled):
 	if k=="档案":return "查看快速档和五个手动档位"
 	if k.begins_with("读档/"):return "加载该档位的战役" if enabled else "此档位没有可加载的战役"
 	if k.begins_with("写档/"):return "保存当前进度，覆盖已有存档前会再次确认"
-	if k=="分兵":return "按将领专长分配七个兵种，应用后再确认出征或调配"
-	if k=="预备兵":return "查看本城预备兵、可配兵力及每百人的物资消耗"
+	if k=="分兵":return "按库存分配七个兵种，应用后再确认出征或调配"
+	if k=="预备兵":return "查看本城库存，安排训练或退役"
 	if k=="集结":return "查看双方援军。战前可选我方支援队伍，入场后由电脑指挥"
-	if k=="将才":return "常规兵种共用统军人数，查看兵种资格与同格攻防加成"
+	if k=="将才":return "各兵种共用统军人数，查看适性与同格攻防加成"
 	if k.begins_with("援/"):return "切换支援或调整城市出兵数，已参战的兵源当日不能再次支援"
 	if k.begins_with("分/"):return "每次调配 100 人，拖动可调整多队"
 	if k=="推荐":return "按实际库存和武将专长分配，优先使用专业兵种"
@@ -115,7 +115,7 @@ static func describe(g,k,enabled):
 	if k.begins_with("拨/"):
 		var step=int(k.get_slice("/",2))
 		var label=k.get_slice("/",1)
-		if not enabled:return "已到可调上限，检查库存、统军及换装费用" if step>0 else "无法再退回，检查城市容量和队伍余量"
+		if not enabled:return "已到可调上限，检查库存和总统军" if step>0 else "无法再退回，检查城市容量和队伍余量"
 		return ("退回城内" if step<0 else "调入队伍")+("最多可调的" if abs(step)>1000 else str(abs(step)))+label+"，不足时按实际可调数量"
 	if k=="全国武将":return "细作情报 · 全国武将排行 [P]  /  城池排行 [U]"
 	if k=="全国城池":return "查看各势力的城池、人口、收支与特产 [U]"
@@ -131,7 +131,7 @@ static func describe(g,k,enabled):
 	if k=="守将":return "守城时太守参战，另选三将。驻城队伍优先，指定守将补位，伤员不参战"
 	if k=="自动守城":return "清除手动指派，按统军能力自动选出三名健康驻将"
 	if k=="造船":return "由本港地域决定造价，购买一艘渡船"
-	if k=="兵种":return "选择出征兵种，已备装备优先抵扣，不足部分按本城价格购置"
+	if k=="兵种":return "按本城库存调兵，只在训练时消耗材料"
 	if k=="遣散":return "遣散后回到在野，停止支付俸禄" if enabled else "不能遣散君主"
 	if k=="成长":return "查看基础值与成长，管理随身装备"
 	if k=="返回武将":return "返回武将录，保留选中武将"

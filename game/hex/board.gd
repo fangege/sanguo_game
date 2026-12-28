@@ -701,22 +701,24 @@ func target(u,p,area=null):
 	return ""
 
 # Use the same binding for damage, previews and the pre-impact render snapshot.
-func aura(u, roster=null):
+const Corps=preload("res://game/corps.gd")
+func grade(hero,troop):
+	if hero.k!=7 or troop.k>=7 or hero.s!=troop.s:return 0
+	var grades=hero.get("mastery",[])
+	return grades[troop.k] if grades.size()==7 else 0
+
+func leads(hero,troop):return grade(hero,troop)>0
+
+func bound_grade(u,roster=null):
 	if "离间" in u.effects:return 0
 	if roster==null:roster=units
 	var id=companion(u,roster)
-	if id<0:return 0
-	var skills=roster[id].get("mastery",[])
-	return roster[id].aura+(skills[u.k] if u.k>=0 and u.k<skills.size() else 0)
+	return grade(roster[id],u) if id>=0 else 0
 
-func leads(hero,troop):
-	return hero.k==7 and troop.k<7 and hero.s==troop.s and troop.k in hero.types
-
-func command_bonus(u, roster=null):
-	if "离间" in u.effects:return 0
-	if roster==null:roster=units
-	var id=companion(u,roster)
-	return roster[id].get("lead_war",roster[id].war) if id>=0 and leads(roster[id],u) else 0
+func aura(u,roster=null):return Corps.DEFENSE[bound_grade(u,roster)]
+func command_bonus(u,roster=null):return Corps.ATTACK[bound_grade(u,roster)]
+func bonus_label(rank):
+	return Corps.GRADES[rank]+" 攻+%d%% 防+%d%%"%[Corps.ATTACK[rank],Corps.DEFENSE[rank]] if rank else "D 无加成"
 
 # Overlapping orders use the stronger penalty, never multiply two vulnerabilities.
 func disruption(u):
@@ -740,7 +742,7 @@ func damage(u,v):
 	factor*=1.-disruption(u)
 	if v.effects:factor*=1.+disruption(v)
 	if u.k in [4,5] and u.moved:factor*=1.2
-	return clampi(roundi(base*factor*(1.+command_bonus(u)*.01)*(100+aura(u))/(100.+aura(v))),1,army.count[v.id])
+	return clampi(roundi(base*factor*(1.+command_bonus(u)*.01)*100./(100.+aura(v))),1,army.count[v.id])
 
 func preview(u,p,area=null):
 	var kind=target(u,p,area)

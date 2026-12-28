@@ -5,6 +5,27 @@ var uid=-1
 var d={}
 var page=0
 var step=100
+var sliding=-1
+
+func slide(g,e):
+	if g.panel!="队间互调" or not d or d.has("merge_to") or g.sim.event:
+		sliding=-1
+		return false
+	if not e is InputEventMouse:return false
+	if sliding<0:
+		if not e is InputEventMouseButton or not e.pressed or e.button_index!=MOUSE_BUTTON_LEFT:return false
+		for i in 8:
+			if d.total[i] and Rect2(626,279+i*39,185,36).has_point(e.position):
+				sliding=i
+				break
+	if sliding<0:return false
+	var n=d.total[sliding]
+	var ratio=clampf((e.position.x-636.)/168.,0.,1.)
+	var amount=roundi(n*ratio)
+	if step and n>step and ratio>0 and ratio<1:amount=roundi(float(amount)/step)*step
+	d.left[sliding]=n-clampi(amount,0,n)
+	if e is InputEventMouseButton and not e.pressed:sliding=-1
+	return true
 
 func open(g,x,y=-1):
 	var s=g.sim
@@ -130,14 +151,15 @@ func draw(h):
 	for i in 8:
 		var y=278+i*39
 		h.skin("quiet",185,y,1067,37)
-		h.center(720,y+6,s.corps.K[i] if i<7 else "粮食",17,h.gold)
+		h.center(720,y+1,s.corps.K[i] if i<7 else "粮食",15,h.gold)
+		if not merging and d.total[i]:h.troop_bar(636,y+29,168,right[i],d.total[i],0,d.total[i])
 		h.center(350,y+6,"%d  →  %d"%[d.old[i],d.left[i]],17,h.white if d.old[i]==d.left[i] else h.amber)
 		h.center(1084,y+6,"%d  →  %d"%[d.other[i],right[i]],17,h.white if d.old[i]==d.left[i] else h.amber)
 		if merging:continue
 		h.button(516,y+1,107,"← 左调","互兵/%d/1"%i,h.jade,right[i]>0,35)
 		h.button(812,y+1,107,"右调 →","互兵/%d/-1"%i,h.jade,d.left[i]>0,35)
 	var error=rules.issue(s,d)
-	var tip="原兵种与装备随队转移，无需经过驻军"
+	var tip="拖动兵种下方滑条，或点箭头调配 · 兵种随队转移"
 	if merging:
 		var keep=a if d.merge_to==d.x else b
 		var drop=b if d.merge_to==d.x else a

@@ -39,6 +39,7 @@ func init(s):
 		c.grain=food
 		c.guard=mini(c.guard,limits(c).guard)
 		corps.prepare(c)
+		corps.Drill.start(s,c)
 		appoint(s,c)
 func treasury(s):
 	return [funds[s.player],total_food(s,s.player)]
@@ -88,6 +89,7 @@ func restore(s):
 			weights[c.side]-=size
 		setup(c)
 		corps.prepare(c,legacy)
+		if not c.has("training"):corps.Drill.init(c)
 		appoint(s,c)
 
 func best_officer(s,c):
