@@ -10,7 +10,7 @@ func reserve(b,tier):
 	var front=0
 	for v in b.units.values():
 		if v.s!=b.army.attacker or v.k not in LINE:continue
-		if b.column(v.p)>=b.WALL_X+int(tier==2):return -1
+		if b.column(v.p)>=b.WALL_X or (tier==2 and b.breached()):return -1
 		front+=1
 		if v.k not in [4,5]:continue
 		var score=b.army.count[v.id]*b.MOVE[v.k]
@@ -30,6 +30,7 @@ func priority(b,v,tier):
 	if tier==0:return [6,5,4,3,9,8,7][v.k]
 	if v.s==b.army.attacker:
 		if not b.breached() and v.k==6:return 90
+		if b.breached() and tier==2 and v.k in LINE and b.column(v.p)<b.WALL_X and b.dist(v.p,b.city)<=v.mp+2:return 68
 		if v.id==reserve(b,tier):return 1
 		# Move the head of the column first so later units can follow.
 		if v.k in LINE:return 20+b.column(v.p)*4+[1,4,3,0,0,2][v.k]
@@ -88,14 +89,42 @@ func battery(b):
 			risk=value
 	return best
 
+# Use the same legal damage preview as the player. Never count a shot
+# after movement or use a tower as an obstacle once its wall has fallen.
+func battery_target(b,tier,main):
+	if not b.tower_ready():return b.VOID
+	var gun=b.units.get(b.army.attacker*7+6)
+	if not gun or not b.active(gun) or gun.moved:return b.VOID
+	var hit=b.preview(gun,b.tower)
+	if not hit or hit[0]!="破墙":return b.VOID
+	var rounds=ceili(float(b.wall_hp(b.tower))/hit[1])
+	var left=b.limit-b.turn+1
+	if b.breached():
+		if tier==0 or left<=rounds+1:return b.VOID
+		if rounds==1:return b.tower
+		if tier==2 and rounds<=3 and not b.units.values().any(func(v):return v.s==b.army.attacker and v.k in LINE and b.column(v.p)>b.WALL_X):
+			return b.tower
+		return b.VOID
+	if main==b.tower:return main
+	var door=b.preview(gun,main)
+	if not door:return b.tower if rounds+2<=left else b.VOID
+	var push=ceili(float(b.wall_hp(main))/door[1])
+	if push==1:return main
+	if rounds==1:return b.tower
+	if tier==0 or rounds+3>left:return b.VOID
+	if rounds<=push:return b.tower
+	# Trade at most one extra salvo for ending sustained fire. Do not
+	# abandon a partially breached gate or split fire with nearby infantry.
+	if tier==2 and rounds==push+1 and b.wall_hp(main)==b.wall_max[main] and b.tower_level>=2:
+		for friend in b.units.values():
+			if friend.s==gun.s and friend.k in [0,1,2] and b.dist(friend.p,main)==1:return main
+		return b.tower
+	return b.VOID
+
 func gun_goal(b,tier):
 	var main=b.brain.entry(b)
-	if tier>0 and b.tower_ready() and b.turn+3<b.limit:
-		var gunner=b.units.get(b.army.attacker*7+6)
-		if gunner and b.dist(gunner.p,b.tower)<=b.radius(gunner) and b.clear_shot(gunner.p,b.tower):
-			var left=b.wall_hp(b.tower)
-			if not b.breached() and (left<=b.wall_hp(main) or (tier==2 and b.tower_level>=2 and b.wall_hp(main)==b.wall_max[main])):return b.tower
-			if tier==2 and b.breached() and not b.units.values().any(func(v):return v.s==b.army.attacker and b.column(v.p)>b.WALL_X):return b.tower
+	var pick=battery_target(b,tier,main)
+	if pick!=b.VOID:return pick
 	if tier==0 and not b.breached():
 		var gun=b.units.get(b.army.attacker*7+6)
 		if gun:return b.at(b.WALL_X,gun.p.y)

@@ -357,7 +357,7 @@ func siege_move(b,u,home,passenger,tier):
 					aim=v.p
 	if tier==0 and broken and not ranged and (home or b.column(u.p)>=b.WALL_X) and b.turn+6<b.limit:
 		aim=orders.nearest(b,u,aim)
-	var siege_gun=not home and u.k==6 and (tier!=1 or broken)
+	var siege_gun=not home and u.k==6
 	var fire_at=orders.gun_goal(b,tier) if siege_gun else b.VOID
 	if fire_at!=b.VOID:aim=fire_at
 	var field=distances(b,aim)
@@ -366,6 +366,15 @@ func siege_move(b,u,home,passenger,tier):
 	var cost=INF
 	var reserve=not home and tier>0 and u.id==orders.reserve(b,tier)
 	var post=orders.post(b,u,tier,gap) if home and not ranged else b.VOID
+	# Give a nearby shield or spear unit the bridge. A distant or stranded
+	# infantryman must not keep the cavalry waiting indefinitely.
+	var yield_bridge=false
+	if not home and tier>0 and not broken and b.moat and u.k in [4,5] and b.turn+3<b.limit and b.column(u.p)<b.BRIDGE_X:
+		var bridge=b.at(b.BRIDGE_X,b.gate.y)
+		for v in b.units.values():
+			if v.s==u.s and v.k in [1,2] and b.column(v.p)<b.WALL_X and b.dist(v.p,bridge)<=2:
+				yield_bridge=true
+				break
 	var inside=false
 	if home:
 		for foe in b.units.values():
@@ -390,7 +399,14 @@ func siege_move(b,u,home,passenger,tier):
 			if fire_at!=b.VOID and distance<=b.radius(u):
 				value-=90.
 				if b.dist(p,b.gate)<=b.radius(u):value-=15.
-				if b.column(p)==5:value-=8.
+				if tier==0:
+					if b.column(p)==5:value-=8.
+				else:
+					# Use maximum range and leave the crossing to melee troops.
+					value+=orders.danger(b,u,p)*15.+(b.radius(u)-distance)*12.
+					if b.tower_ready() and b.dist(p,b.tower)<=b.tower_range():
+						value+=8.*(b.tower_range()-b.dist(p,b.tower))
+					if tier==2 and b.tower_ready() and b.dist(p,b.tower)<=b.radius(u):value-=5.
 		elif home:
 			if not inside and (tier>0 or not broken):
 				value=b.dist(p,post)*10.+area[p]*.25
@@ -403,11 +419,14 @@ func siege_move(b,u,home,passenger,tier):
 			value=b.dist(p,b.at(4,6))*10.+area[p]*.25
 		elif tier>0:
 			if b.land[p]==b.bridge_name():value+=5.
+			if yield_bridge:
+				if b.column(p)>=b.BRIDGE_X:value+=80.
+				elif p==b.at(b.BRIDGE_X-1,b.gate.y):value+=25.
 			if p in b.forts and b.wall_hp(p)==0:value-=4.
 			if tier==2 and b.column(p)>=b.WALL_X:
 				value+=orders.danger(b,u,p)*5.
 				if b.column(p)>b.WALL_X:value-=12.
-		if not home and not broken and u.k!=6 and b.units.has(7*u.s+6) and p==b.at(5,4):value+=24.
+		if not home and not broken and u.k!=6 and b.units.has(7*u.s+6) and p==b.at(5,4) and tier==0:value+=24.
 		if p in b.arts.fires and tier>0:value+=10.
 		if passenger and p!=u.p:
 			var danger=exposure(b,passenger,p,u)

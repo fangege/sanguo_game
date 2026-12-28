@@ -6,7 +6,7 @@ const WALL="城墙"
 const KINDS=["城墙","粮仓","水利","集市","民居","校场","马厩","学宫","弩塔","铁匠铺"]
 const EFFECT=["主城耐久","储粮容量","粮食产量","商业收入","人口增长","驻军补充","战马产储","驻将经验","弩塔威力","铁产储"]
 const RATE=[20,25,10,10,20,20,20,25,0,20]
-const BOLTS=[0,60,90,120]
+const BOLTS=[0,35,55,75]
 
 # Abstract battles have no firing phase. Hex fights remove this estimate.
 static func tower_factor(c):
