@@ -29,11 +29,14 @@ func days(c,mix,men):
 
 func equipment(_mix,_old=[]):return 0 # Paid during training.
 
-func minimum(c):
-	return maxi(1000,ceili(c.guard*.5)) if c.guard or (c.has("besieger") and c.type=="city" and c.wall>0) else 0
+# An owned city must be invested even when its reserve and all posted
+# squads are gone. Ports and passes keep their existing empty-site rules.
+func required(s,c):
+	return s.economy.modern and (c.type=="city" or s.muster.strength_at(s,c)>0)
 
-# Only an active siege can enter this phase. A vacant town on the open
-# map still follows the normal empty-site rules.
+func minimum(c):
+	return maxi(1000,ceili(c.guard*.5)) if c.guard or c.type=="city" else 0
+
 func walls_only(s,c):
 	return c.type=="city" and c.wall>0 and s.muster.strength_at(s,c)==0
 
@@ -46,9 +49,20 @@ func mark_wall(s,a,c):
 	else:a.erase("wall_phase")
 
 func wall_damage(s,a):
-	var v=s.corps.sync(a)
+	return breach_rate(s.corps.sync(a))
+
+func breach_rate(v):
 	var force=v[0]+v[1]+v[2]+int((v[4]+v[5])*.22)+4*v[6]
 	return clampi(10+int(force/250),10,50)
+
+# Provision the arrival and the first breach hit in the ordinary siege
+# budget. Empty cities can need more hits after the minimum has elapsed.
+func supply_rounds(s,c,mix,men):
+	var wait=days(c,mix,men)
+	if not required(s,c):return wait
+	if not walls_only(s,c):return wait+1
+	var left=maxi(0,c.wall-2*(wait-1))
+	return wait+maxi(1,ceili(float(left)/breach_rate(mix)))
 
 # Only actual hex neighbours count. A ferry is a route, not a land edge.
 func land_edge(s,q,p):
@@ -60,7 +74,7 @@ func positioned(s,a,p):
 func defended_bank(s,side,p):
 	if not s.economy.modern or p not in s.cities:return false
 	var c=s.cities[p]
-	return c.side!=side and not s.at_peace(side,c.side) and s.muster.strength_at(s,c)>0
+	return c.side!=side and not s.at_peace(side,c.side) and required(s,c)
 
 # A shore hex must touch both the final water waypoint and the city.
 # Never jump behind the city, onto a garrison or through an occupied hex.
@@ -168,6 +182,7 @@ func start(s,a,c,landing=false,after_tick=false):
 	a.mode="围城"
 	a.landing_siege=false
 	c.besieger=a.id
+	mark_wall(s,a,c)
 	reserve(s,c)
 	if s.player in [a.side,c.side]:
 		var note="%s部围攻%s，抵达当回合不计，需围城 %d 回合"%[a.names[0],c.title,a.need]

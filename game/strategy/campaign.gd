@@ -1103,7 +1103,7 @@ func contact(a,p,foe_id=-1,prepared=false):
 	if interactive_step and foe_id<0 and not prepared:
 		var side=armies[f].side if f>=0 else river.owner(self,p)
 		if new_conflict(side):
-			if f<0 and p in cities and economy.modern and muster.strength_at(self,cities[p])>0:
+			if f<0 and p in cities and war.required(self,cities[p]):
 				var c=cities[p]
 				if war.current(self,c) or a.men<war.minimum(c) or a.grain<=0:
 					war.start(self,a,c,a.port>=0)
@@ -1114,7 +1114,7 @@ func contact(a,p,foe_id=-1,prepared=false):
 		river.contest(self,a,p)
 		return
 	var foe=armies[f] if f>=0 else cities[p]
-	if economy.modern and f<0 and muster.strength_at(self,foe)>0 and not prepared:
+	if f<0 and not prepared and war.required(self,foe):
 		war.start(self,a,foe,a.port>=0)
 		return
 	if f<0:foe=muster.defense(self,foe)

@@ -9,9 +9,9 @@ func check(ok,label):
 		print("FAIL ",label)
 func army(p,side,men=1500):
 	var c=s.cities[s.by_id[s.cfg.starts[side].capital]]
-	var a=s.armies[s.spawn(p,[c.gov],men,side,"普通步兵",80000)]
+	var a=s.armies[s.spawn(p,[c.pool.front()],men,side,"普通步兵",80000)]
 	a.mix=[men,0,0,0,0,0,0]
-	s.heroes[c.gov].erase("march_day")
+	s.heroes[c.pool.front()].erase("march_day")
 	return a
 func audit():
 	var f=s.freight
@@ -131,7 +131,7 @@ func patrol():
 	var origin=s.cities[a.origin]
 	var initial=before[a.origin]
 	check(a.p==origin.p and a.path and a.ford_watch==a.path.back(),"depart on foot")
-	check(origin.guard+a.men==initial[0] and origin.grain+a.grain==initial[1] and s.economy.funds[side]<gold,"paid")
+	check(origin.guard+a.men==initial[0] and origin.grain+a.grain==initial[1] and s.economy.funds[side]==gold,"troops and food conserved, no second training fee")
 	check(a.names[0] not in origin.pool and initial[2]==origin.gov,"leave governor")
 	check(not s.regent.ford_watch(s,side,r,5000),"no double dispatch")
 	for i in 380:

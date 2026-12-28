@@ -126,7 +126,7 @@ func execute(s,side,r,budget,choices,status,paired=false,watch=false):
 		var path=[]
 		var style="ride" if s.ai.entries[s.ai.profile(s,side)].style=="ride" else ""
 		if s.economy.modern:
-			if not relief and d.wall>0 and s.muster.strength_at(s,d)>0:
+			if not relief and d.wall>0 and s.war.required(s,d):
 				style="siege"
 			else:
 				path=s.path(c.p,option.goal,side)
@@ -152,7 +152,7 @@ func execute(s,side,r,budget,choices,status,paired=false,watch=false):
 			var need=s.corps.total(mix)
 			if not relief and need<s.war.minimum(d):continue
 			var cost=s.war.equipment(mix)
-			var rounds=0 if relief else s.war.days(d,mix,need)+int(s.muster.strength_at(s,d)>0)
+			var rounds=0 if relief else s.war.supply_rounds(s,d,mix,need)
 			if not relief and s.armies.values().any(func(b):return b.side==d.side and s.point(b.p).distance_to(s.point(d.p))<40 and b.men>need and not b.has("block")):continue
 			var defended=not relief and d.type=="city" and s.muster.strength_at(s,d)>0
 			if defended:
@@ -465,7 +465,7 @@ func move(s,a,dt,after_tick=false):
 		s.encounter.settlement.field(s,a,b,p)
 		return
 	if p in s.cities and s.cities[p].side!=a.side and not s.borrowed(a.side,p):
-		if s.economy.modern and s.muster.strength_at(s,s.cities[p])>0:
+		if s.war.required(s,s.cities[p]):
 			var lead=s.war.current(s,s.cities[p])
 			if lead and lead.side==a.side and s.ai.level(s)>=2 and not landed and a.port<0:
 				# Stay on the approach and join via the usual adjacent reinforcement checks.
