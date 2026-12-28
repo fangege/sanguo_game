@@ -180,15 +180,13 @@ func meet(h):
 	else:
 		var estimate=h.s.encounter.estimate(h.s,e)
 		var sure=estimate>=h.s.encounter.WIN_THRESHOLD
-		h.center(279,469,"预估胜率  %d%%"%estimate,20,h.gold)
+		h.center(279,469,"自动胜率  %d%%"%estimate,20,h.gold)
 		if e.has("reserve") and not siege:h.center(1095,685 if not Profile.lite and e.get("aids",[]) else 647,"预备 %d 兵 · 手动合战"%e.reserve,16,h.amber)
-		h.button(178,510,202,"自动战斗 · 100%胜" if sure else "自动战斗","自动战斗",h.jade if sure else h.red,true,44)
-		h.explain(Rect2(178,510,202,44),"预估达到 80% 时整场自动战斗必胜，仍有战损。手动战斗按实际战况结算。")
-		if not Profile.lite:
-			h.button(178,561,98,"即时战斗" if e.other>0 else "空营","手动战斗",h.jade,e.own>0 and e.other>0,40)
-			h.button(282,561,98,"军阵回合","军阵回合",h.jade,e.own>0 and e.other>0,40)
-			h.button(178,605,202,"六角战场","六角战场",h.red,e.own>0 and e.other>0,38)
-		else:h.button(178,561,202,"军阵回合","军阵回合",h.jade,e.own>0 and e.other>0,40)
+		var playable=e.own>0 and e.other>0
+		h.button(178,505,202,"六角战场  ·  推荐","六角战场",h.red,playable,50)
+		h.button(178,560,202,"即时战斗  RTS","手动战斗",h.jade,playable,39)
+		h.button(178,604,202,"自动结算 · 必胜" if sure else "自动结算","自动战斗",h.jade if sure or not playable else h.pale,true,38)
+		h.explain(Rect2(178,604,202,38),"自动胜率达到 80% 时自动结算必胜，仍有战损。六角与即时战斗按实际战况结算。")
 		if e.get("sortie",false):
 			if h.s.war.can_cancel_sortie(h.s):
 				h.button(178,648,202,"取消出击" if h.g.mobile.enabled else "取消出击  Esc","取消出击",h.pale,true,38)

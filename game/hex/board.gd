@@ -1,6 +1,6 @@
 extends RefCounted
 # Tactical coordinates are axial. The renderer alone needs pixel positions.
-const Army=preload("res://game/battle/formation.gd")
+const Army=preload("res://game/hex/army.gd")
 const Terrain=preload("res://game/shared/terrain.gd")
 const MOVE=[2,2,2,2,5,4,2]
 const RANGE=[1,1,1,3,1,1,4,2,2]
@@ -276,15 +276,10 @@ func lose(s,why):
 func end(s,why):
 	winner=s
 	reason=why
-	# Strategic capture removes the defeated garrison, but never its supporting armies.
-	army.winner=s
-	army.round_no=turn
-	army.reason=why
 
 func result():
 	if winner<0:return {}
-	var r=army.result()
-	r.mode="hex"
+	var r=army.result(winner)
 	r.reason="六角战场 %d 轮 · "%turn+reason
 	# An intact keep can still win on time even after the last defender falls.
 	if winner!=army.attacker and not breached() and Army.Protocol.total(r.survivors[-1-winner])==0:

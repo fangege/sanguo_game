@@ -79,7 +79,7 @@ func _input(g, e):
 			if e.keycode in [KEY_ENTER,KEY_KP_ENTER]:
 				g.action("出卷")
 				return
-			if scroll.popup and (e.keycode in [KEY_F3,KEY_F4,KEY_F5,KEY_F6,KEY_F7,KEY_F8,KEY_F9,KEY_F10,KEY_F11] or e.keycode in [KEY_1,KEY_2,KEY_3]):g.action("收卷")
+			if scroll.popup and (e.keycode in [KEY_F3,KEY_F5,KEY_F6,KEY_F7,KEY_F8,KEY_F9,KEY_F10,KEY_F11] or e.keycode in [KEY_1,KEY_2,KEY_3]):g.action("收卷")
 		if e.keycode==KEY_F11 and g.panel in ["选国","","帮助"] and not g.sim.state.ends:
 			g.action("配色")
 			return
@@ -93,7 +93,6 @@ func _input(g, e):
 		if g.panel=="选国":
 			match e.keycode:
 				KEY_F3:g.battles.open(g,"hex",1)
-				KEY_F4:g.open_field(1,true)
 				KEY_F5:g.open_field(4)
 				KEY_F6:g.open_field(3)
 				KEY_F7:g.open_field(2)

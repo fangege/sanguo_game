@@ -107,6 +107,7 @@ static func describe(g,k,enabled):
 	if k=="推荐":return "按实际库存和武将专长分配，优先使用专业兵种"
 	if k=="援军演武":return "双方各增派一支援军，蓝色援军由电脑独立指挥"
 	if k=="演武":return "进入独立演武场，练习框选、编队与战术，不影响战役"
+	if k=="六角战场":return "按格调兵、施放计策，亲自指挥六角战场" if enabled else "无兵可战，请直接自动结算"
 	if k=="手动战斗":return "亲自指挥实时战斗，攻城时预备队一并参战" if enabled else "无兵可战，请直接自动结算"
 	if k.begins_with("互调/"):return ACTION["互调"]
 	if k.begins_with("调配/"):return "调配本城与队伍之间的兵力、粮草、武将"

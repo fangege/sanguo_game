@@ -110,7 +110,7 @@ func opening(h):
 			h.text(x+104,top+77,"%s · %d 据点"%[h.s.cities[h.s.by_id[start.capital]].title,eras.owners[y].values().count(side)],24)
 			if g.ai_mode==3:btn(h,x+step-136,top+12,112,h.s.ai.entries[g.ai_choices.get(side,"v1")].title,"策略/"+side,"select",63)
 			h.buttons.append([Rect2(x,top,step-14,142),"起兵/"+str(i)])
-	for i in 3:btn(h,172+370*i,658,355,["加载档案","回合演武","势力配色"][i],["档案","回合演武","配色"][i])
+	for i in 4:btn(h,130+298*i,658,282,["加载档案","六角演武 · 推荐","即时演武 RTS","势力配色"][i],["档案","六角演武","演武","配色"][i],"primary" if i==1 else "normal")
 	if not OS.is_userfs_persistent():h.print_name(Vector2(720,777),"浏览器可能无法保留存档",23,h.coral,2)
 
 func archives(h):
@@ -291,52 +291,6 @@ func world(h):
 			var row=entries[i]
 			btn(h,137+i%4*295,202+int(i/4)*129,278,row[0],row[1] if row.size()<4 or not row[3] else "","select" if i%4==0 else "normal",111)
 
-func battle(h,t,id):
-	var m=t.model
-	h.plate(0,646,1440,164)
-	if m.winner>=0 and t.timer<=0:
-		h.center(720,665,("胜利" if m.winner==0 else "战败")+"    "+m.reason,32,h.gold)
-		btn(h,555,713,330,"退出演武" if t.trial else "查看战报","完成","primary")
-		return
-	if t.paused:
-		h.buttons=[]
-		h.center(720,656,"战斗已暂停",28,h.gold)
-		btn(h,530,708,380,"继续战斗","暂停","select")
-		return
-	if t.confirm:
-		h.center(720,657,"撤退将判负并结算战损",29,h.coral)
-		btn(h,430,710,270,"确认撤退","确认撤军","primary")
-		btn(h,735,710,270,"取消","取消撤军")
-		return
-	var valid=t.ready() and t.inspect in m.targets(id)
-	var label=t.message if m.last else "等待敌军行动"
-	if t.ready():
-		label=m.label(id)+"    "+(m.order+"    " if id>=15 else "")+("目标  "+m.label(t.inspect) if valid else "点选金框目标，再确认攻击")
-		if valid:
-			label+="    "+(t.summary(m.preview(id,m.order,t.inspect)) if id>=15 else "预计伤害 %d"%m.damage(id,t.inspect))
-		elif t.inspect>=0:label=t.describe(t.inspect)
-		elif id>=15 and not m.order:label=m.label(id)+"    先选技能，再点金框目标"
-	h.text(26,655,label,26,h.gold,1150)
-	if t.trial:
-		h.plate(0,0,1440,101)
-		h.text(26,27,"演武 · 第 %d 回合"%m.round_no,29,h.gold)
-		for i in 4:btn(h,348+i*185,6,172,t.TRIALS[i],"演/"+str(i),"normal",83)
-	if id>=15 and t.ready():
-		var skills=m.officers[id].skills
-		var w=700/skills.size() if skills else 1
-		for i in skills.size():
-			var k=skills[i]
-			btn(h,12+i*w,710,w-6,k,"技/"+k if m.options(id,k) else "","select" if k==m.order else "normal")
-	elif t.timer:btn(h,20,710,210,"跳过","跳过")
-	elif t.ready() and not t.trial and not m.attacker:btn(h,20,710,210,"撤军","撤军")
-	if t.trial:btn(h,1190,4,230,"退出演武","退出")
-	elif not t.ready() or m.attacker or id<15:btn(h,1225,5,190,"暂停","暂停")
-	elif t.ready() and not m.attacker and id>=15:btn(h,1225,5,190,"撤军","撤军")
-	btn(h,720,710,144,"防御","防御" if t.ready() else "")
-	btn(h,871,710,168,"手动" if t.auto_play else "托管","托管","select")
-	btn(h,1047,710,135,"×"+str(t.pace),"倍速")
-	btn(h,1190,710,236,"确认攻击","@攻击" if valid else "","primary")
-
 func tap(g,pos,held):
 	if last!=context(g) or not Rect2(0,0,1440,810).has_point(pos):return
 	var key=""
@@ -355,15 +309,13 @@ func tap(g,pos,held):
 			key=b[1]
 			break
 	if g.rts:
-		var t=g.rts
-		if key=="@攻击":
-			if t.ready() and t.inspect in t.model.targets(t.model.queue[0]):t.launch(t.inspect)
-		elif key:
-			if key in ["托管","防御"]:t.inspect=-1
-			t.command(key)
-		elif t.ready():
-			t.pointer=pos
-			t.inspect=t.pick()
+		var press=InputEventMouseButton.new()
+		press.position=pos
+		press.button_index=MOUSE_BUTTON_RIGHT if held and not key else MOUSE_BUTTON_LEFT
+		press.pressed=true
+		g.input_router._input(g,press)
+		press.pressed=false
+		if g.rts:g.input_router._input(g,press)
 		return
 	if key:
 		g.hud.buttons=[]

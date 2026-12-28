@@ -242,14 +242,14 @@ func handle_slider(e):
 	return input_router.handle_slider(self,e)
 var rts=null
 var battles=preload("res://game/control/battles.gd").new()
-func open_field(practice=false,formation=false):
-	return battles.open(self,"formation" if formation else "rts",practice)
+func open_field(practice=false):
+	return battles.open(self,"rts",practice)
 func close_field(answer):
 	battles.close(self,answer)
 var touch=preload("res://game/control/touch.gd").new()
 func _input(e):
 	if (Profile.lite or mobile.enabled) and touch.handle(self,e):return
-	if mobile.enabled and e is InputEventMouse:
+	if mobile.enabled and not rts and e is InputEventMouse:
 		if e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT:mobile.tap(self,e.position,false)
 		return
 	input_router._input(self,e)

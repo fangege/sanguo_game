@@ -5,14 +5,12 @@ var factories={}
 var themes
 var active_mode=""
 func _init():
-	if not Profile.lite:register("rts",load("res://game/battle/command.gd"))
-	if not Profile.lite:
-		themes=load("res://game/hex/themes/catalog.gd").new("" if "--test" in OS.get_cmdline_user_args() else "user://hex_theme.cfg")
-		register("hex",load("res://game/hex/ui.gd"))
-	register("formation",preload("res://game/battle/formation_ui.gd"))
+	themes=load("res://game/hex/themes/catalog.gd").new("" if "--test" in OS.get_cmdline_user_args() else "user://hex_theme.cfg")
+	register("hex",load("res://game/hex/ui.gd"))
+	register("rts",load("res://game/battle/command.gd"))
 
 func register(id,factory):
-	if id.is_empty() or id=="auto" or id in factories or not factory is Script or not factory.can_instantiate():return false
+	if id.is_empty() or id in ["auto","formation"] or id in factories or not factory is Script or not factory.can_instantiate():return false
 	for method in ["start","input","advance","draw"]:
 		if not factory.has_script_method(method):return false
 	if not factory.has_script_signal("completed"):return false
@@ -87,7 +85,7 @@ func close(g,answer):
 		g.sim.encounter.cancel()
 		g.sim.msg("战斗数据不一致，未结算，请重新进入战斗")
 	g.cam.current=true
-	g.world.show()
+	if not Profile.lite:g.world.show()
 	g.rts.field.queue_free()
 	g.rts=null
 	active_mode=""

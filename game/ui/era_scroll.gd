@@ -2,7 +2,7 @@ extends RefCounted
 
 # One shared title painting. Only the header, scenery, portrait crops, gilded
 # fittings and footer are sampled. Campaign text and selection are live.
-const DRILLS=["六角演武","回合演武","守城演武","攻城演武","援军演武","演武"]
+const DRILLS=["六角演武","守城演武","攻城演武","援军演武","演武"]
 const PEOPLE=["董卓 · 袁绍 · 孙坚 · 曹操","吕布 · 刘备 · 孙策 · 袁术","魏 · 蜀 · 吴 · 公孙渊 · 孟获"]
 const GOLD=Color("ffdd96")
 const BASE=Color("0b2929")
@@ -112,8 +112,9 @@ func dropdown(h):
 	h.draw_rect(Rect2(x-5,y-5,238,693-y),GOLD,false,1.5)
 	for i in options.size():
 		var id=options[i]
-		var title=("野战演武" if id=="演武" else id)+"   F"+str(3+i) if practice else ("◆ " if h.g.styles.current==id else "")+h.g.styles.themes[id].title
+		var title=["六角演武 · 推荐   F3","RTS 守城   F5","RTS 攻城   F6","RTS 援军   F7","RTS 野战   F8"][i] if practice else ("◆ " if h.g.styles.current==id else "")+h.g.styles.themes[id].title
 		var r=Rect2(x,y+i*48,228,48)
+		if practice and i==0:h.draw_rect(r,h.cinnabar)
 		if r.has_point(h.g.mouse):h.draw_rect(r,Color("366159"))
 		h.center(x+114,r.position.y+10,title,20,GOLD)
 		h.buttons.append([r,id if practice else "主题/"+id])

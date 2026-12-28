@@ -95,7 +95,7 @@ func button(x,y,w,caption,key="",color=pale,enabled=true,h=38):
 	var light=control(r,k,enabled)
 	var down=enabled and r.has_point(g.mouse) and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 	if down:y+=2
-	var primary=k in ["确认斩首","确认调配","确认解散","结束回合","确认出征","自动战斗","出征","重新出征","本轮停","撤退"]
+	var primary=k in ["确认斩首","确认调配","确认解散","结束回合","确认出征","六角战场","六角演武","出征","重新出征","本轮停","撤退"]
 	var secondary=k in ["关闭","城池","收报","上一页","下一页","驻上一页","驻下一页","战上一页","战下一页","旧报","新报","敌情"]
 	var active=color==jade or color==blue
 	var kind="primary" if primary else "select" if active else "normal"
@@ -1418,18 +1418,18 @@ func opening():
 				button(x+width-110,y+8,88,s.ai.entries[pick].title,"策略/"+side,jade,true,32)
 			buttons.append([r,"起兵/"+str(i)])
 	if Profile.lite:
-		button(412,674,220,"回合演武","回合演武",red,true,48)
-		button(644,674,220,"势力配色","配色",jade,true,48)
-		text(884,686,"英雄战纪  ·  流畅",18,gold)
+		button(412,674,220,"六角演武 · 推荐","六角演武",red,true,48)
+		button(644,674,220,"即时演武 RTS","演武",jade,true,48)
+		button(876,674,175,"势力配色","配色",jade,true,48)
+		text(1064,686,"英雄战纪  ·  流畅",18,gold)
 		if not OS.is_userfs_persistent():text(180,740,"本机保存失败",18,coral)
-	else:button(180,737,155,"回合演武 F4","回合演武",red,true,36)
 	button(180,674,220,"加载档案","档案",jade,true,48)
 	if not Profile.lite:
 		button(412,674,201,"守城演武    F5","守城演武",jade,true,48)
 		button(625,674,201,"攻城演武    F6","攻城演武",jade,true,48)
 		button(838,674,205,"援军演武    F7","援军演武",jade,true,48)
 		button(1055,674,205,"野战演武    F8","演武",jade,true,48)
-		button(347,737,144,"六角演武 F3","六角演武",red,true,36)
+		button(180,737,310,"六角演武 · 推荐   F3","六角演武",red,true,36)
 		style_choices(501,737)
 		button(1110,737,150,"配色  F11","配色",jade,true,36)
 	if s.timer>0 and s.note=="没有可用存档":center(720,640,s.note,16,gold)
