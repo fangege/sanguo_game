@@ -4,7 +4,12 @@ export function Winter(){
  const tools={hoe:['旧锄',96],pail:['田桶',80],saw:['木锯',30]}
  const tasks=[['劈柴入棚',240,32,54],['西院补墙',300,40,70],['重算短工钱',240,18,70],['替佃户写收据',180,15,70],['雨棚下抄单',60,5,22],['搬货',180,25,42],['点仓',180,18,46],['理草席',150,15,36]]
  const nodes={wood:[6,15,6,1],rock:[4,20,7,1],fruit:[2,15,4,3],wild:[2,10,2,2],log:[2,30,8,2],fish:[1,35,6,1]}
- const spots={home:['竹溪老宅',923,587,0],wood:['西坡枯木',910,580,15],rock:['塘后乱石',922,575,20],fruit:['向阳果林',936,581,25],wild:['路边野菜',914,591,10],fish:['芦苇塘',926,578,15],log:['山坳倒木',908,586,20],field:['三亩荒田',930,590,10],road:['新桥路口',860,569,50],town:['东屯渡集',837,556,120],manor:['沈家田庄',843,551,125],inn:['东埠客店',840,560,125],city:['太平街',565.85,581.36,300]}
+ const spots={home:['竹溪老宅',923,587,0],wood:['西坡枯木',910,580,15],rock:['塘后乱石',922,575,20],fruit:['向阳果林',936,581,25],wild:['路边野菜',914,591,10],fish:['芦苇塘',926,578,15],log:['山坳倒木',908,586,20],field:['三亩荒田',930,590,10],road:['新桥路口',860,564.8,50],town:['东屯渡集',837,556,120],manor:['沈家田庄',843,551,125],inn:['东埠客店',840,560,125],city:['太平街',565.85,581.36,300]}
+ Object.assign(spots,{
+  office:['巡抚署',582,540.5,321],school:['岳麓书院',457,625,395],peak:['麓山寺',438.45,623,425],
+  temple:['开福寺',586,456.6,366],tomb:['马王堆',752,505.7,193],dock:['湘江货栈',553.9,570.4,315],
+  east:['文津渡',554,630,333],west:['道岸渡',510,630,350],pier:['东屯渡西埠',819,556,142],port:['浏阳河东埠',833,556,126]
+ })
  const time=t=>[Math.floor(t/60)%24,Math.floor(t%60)].map(n=>String(n).padStart(2,'0')).join(':'),count=(b,k)=>b.reduce((a,x)=>a+(x.k===k?x.n:0),0),slots=b=>b.reduce((a,x)=>a+Math.ceil(x.n/items[x.k][1]),0)
  function check(ok,msg){if(!ok)throw Error(msg)}
  function give(b,k,n,exp=0){if(!n)return;let r=b.find(v=>v.k===k&&v.exp===exp);if(r)r.n+=n;else b.push({k,n,exp});b.sort((a,b)=>(a.exp||999)-(b.exp||999))}
@@ -47,7 +52,7 @@ export function Winter(){
   if(s.settle===s.day)s.log.unshift('账房捎信，周婶的半日工钱已补齐。')
   cook(s);s.t=wake;events(s);s.advice=sleep?advice(s):''
  }
- function fresh(hard=false){return {rev:159,day:1,t:780,cash:30,power:100,life:100,forMe:true,bag:[],locker:[],store:[{k:'rice',n:4,exp:0},{k:'veg',n:4,exp:7},{k:'wood',n:2,exp:0}],cap:10,size:24,tool:{},pos:spots.home.slice(1,3),job:-1,done:{},log:[],days:[],took:{},pot:0,recipe:'rice',hints:true,said:{},plants:[4,4,4],hard,lock:true,walk:0,ready:0,visits:{home:true}}}
+ function fresh(hard=false){return {rev:159,day:1,t:780,cash:30,power:100,life:100,forMe:true,bag:[],locker:[],store:[{k:'rice',n:4,exp:0},{k:'veg',n:4,exp:7},{k:'wood',n:2,exp:0}],cap:10,size:24,tool:{},pos:spots.home.slice(1,3),job:-1,done:{},log:[],days:[],took:{},pot:0,recipe:'rice',hints:true,said:{},plants:[4,4,4],hard,lock:true,walk:0,ready:0,story:{},visits:{home:true}}}
  function left(s,k){return nodes[k][0]-(s.took[k]||[]).filter(d=>d>s.day).length}
  const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]),xy=id=>spots[id].slice(1,3)
  function nearest(s){return Object.keys(spots).sort((a,b)=>dist(s.pos,xy(a))-dist(s.pos,xy(b)))[0]}
@@ -59,12 +64,14 @@ export function Winter(){
   if([a,id].every(k=>['town','inn','manor'].includes(k)))m=5
   return [Math.max(1,m),len<3?0:len>150?10:len>45?6:len>23?3:len>7?2:1]
  }
+ function zone(x){return x<533?0:x<826?1:2}
+ function fare(s,k){return 4*Math.abs(zone(s.pos[0])-zone(xy(k)[0]))}
  function price(s,k){return Math.floor((items[k][3]||0)*(s.hard&&['wood','rock','fruit'].includes(k)?.8:1))}
  const qlist=[['推门','回老宅与母亲相见',s=>s.met],['两只碗','在家吃团圆饭',s=>s.both],['一夜安睡','在家睡下，次晨查看米缸',s=>s.rested&&s.looked],['山里有物','采集两类山货',s=>Object.keys(s.took).length>=2],['东埠开市','卖出山货，买回米或菜',s=>s.bought&&s.sold],['手上有活','完成一份沈家差事',s=>Object.keys(s.done).length],['半页旧契','看家中旧账，去沈家查契',s=>s.deed],['有种可下','备齐锄、桶和至少三份菜种',s=>s.tool.hoe&&s.tool.pail&&count(s.store,'seed')+count(s.bag,'seed')>=3]]
  function mark(s){qlist.forEach(([,_,f],i)=>{if(f(s))(s.goals??={})[i]=true})}
  function act(state,op,k,n=1,force=false){
   const s=structuredClone(state);check(!s.end,'已到立春');check(Number.isInteger(n)&&n>0&&n<1000,'无效数量')
-  let msg='',start=s.cash,home=near(s,'home'),city=near(s,'city'),shop=near(s,'town')||city,inn=city||near(s,'inn'),here=id=>check(near(s,id),'请先到'+spots[id][0]),pay=a=>{check(s.cash>=a,'钱不够，试试领活或卖山货');s.cash-=a}
+  s.story??={};s.visits??={home:true};let h=s.story;let msg='',start=s.cash,home=near(s,'home'),city=near(s,'city'),shop=near(s,'town')||city,inn=city||near(s,'inn'),here=id=>check(near(s,id),'请先到'+spots[id][0]),pay=a=>{check(s.cash>=a,'钱不够，试试领活或卖山货');s.cash-=a}
   function receive(b,k,n){give(b,k,n,items[k][4]?s.day+items[k][4]-1:0)}
   function eat(){check(!s.ate,'今天已经吃过了');s.ate=true}
   if(['meet','chest','porcelain','ink','talk','take','put','unload','cook','recipe','rescue','debt','repair','extend','jar','help','box'].includes(op))here('home')
@@ -74,7 +81,7 @@ export function Winter(){
   case 'jar':s.looked=!!s.rested;msg='家有米 '+rice(s)+' 份，柴 '+wood(s)+' 捆';break
   case 'ink':s.ink=true;msg='父亲留下的砚台，收在书箱里了。';break
   case 'chest':s.read=true;msg='旧账里夹着半页田契。落款是东屯渡沈家。';break
-  case 'talk':check(s.chat!==s.day,'娘正忙着，明天再聊吧');spend(s,20);s.chat=s.day;msg=['你爹以前总留一捆干柴，雨天也不愁。','你在外头念书那年，院里这树结了好些果子。','沈家的账房，和你爹一块儿念过书。','米缸见底前就得动身，别等天黑了再赶路。'][s.day%4];break
+  case 'talk':check(s.chat!==s.day,'娘正忙着，明天再聊吧');spend(s,20);s.chat=s.day;msg=h.incense===s.day?'「你还惦记着娘。等开春，我们一道去看荷塘。」':['你爹以前总留一捆干柴，雨天也不愁。','你在外头念书那年，院里这树结了好些果子。','沈家的账房，和你爹一块儿念过书。','米缸见底前就得动身，别等天黑了再赶路。'][s.day%4];break
   case 'recipe':check(['rice','veg','egg','fish'].includes(k),'菜谱有误');s.recipe=k;msg='下一锅按这张食单。缺配菜时照常煮白饭。';break
   case 'cook':s.forMe=true;cook(s,true);check(s.me||s.ate,'等上一锅熟，或补齐米柴再添饭');msg='灶火已看过';break
   case 'box':case 'eat':{
@@ -98,14 +105,40 @@ export function Winter(){
    else {check(k==='borrow'&&!s.owe&&(!s.me||!s.mom),'上次借饭的人情还没还，或今天已有饭');s.owe=true;for(let p of ['me','mom'])if(!s[p]&&!(p==='me'&&s.ate))s[p]={dish:'邻家饭',at:s.t,place:'桌上',add:0}}
    s[k]=s.day;if(k!=='borrow'&&!(rice(s)===1&&s.forMe&&!s.mom&&!count(s.store,'wild')))cook(s);msg='街坊的人情记在心里';break
   case 'debt':check(s.owe,'不欠工');work(s,240,12,force);s.owe=false;msg='半日帮工，还清人情';break
-  case 'clear':here('field');check(s.plants[k]>0,'已清好');work(s,15,4,force);s.plants[k]--;msg='这亩田还剩 '+s.plants[k]+' 处杂草，来春再翻土';break
+  case 'clear':here('field');check(s.plants[k]>0,'已清好');work(s,15,h.learn?2:4,force);s.plants[k]--;msg='这亩田还剩 '+s.plants[k]+' 处杂草，来春再翻土';break
   case 'gather':{
    here(k);const [,mins,ep,amt]=nodes[k];check(left(s,k)>=n,'这一处要歇一歇');if(k==='log')check(s.tool.saw,'到镇上买一把木锯')
    work(s,n*mins,n*ep,force);receive(s.bag,k,n*amt);(s.took[k]??=[]).push(...Array(n).fill(s.day+(k==='fish'?1:2)));msg=items[k][0]+' +'+(n*amt);break}
-  case 'go':{
-   let [dt,de]=trip(s,k);let crossing=(s.pos[0]<826)!==(xy(k)[0]<826)
-   if(crossing){check(s.t>=360&&s.t+((s.pos[0]<826)?150:Math.max(0,dt-180))<=1050,'末班渡船已过，明早再走');pay(4)}
-   if(k==='city')check(s.t+dt<1140,'预计抵达时城门已关')
+  case 'water':here('home');check(h.water!==s.day,'今日已打水');spend(s,10);s.power=Math.min(100,s.power+4);h.water=s.day;msg='井水洗面，精神一振';break
+  case 'pledge':{
+   const [place,mins,ep,fee]=({incense:['temple',15,0,0],porridge:['temple',40,5,12],copy:['school',80,9,22],learn:['school',45,4,0],herb:['peak',35,7,0],spring:['peak',15,0,0],file:['office',30,4,0],write:['office',50,5,18],ghost:['tomb',15,0,0],song:['dock',20,0,0],returnSong:['tomb',15,0,0],tea:['home',10,0,0],parcel:['town',10,0,16],roadwork:['road',25,6,9]})[k]||[]
+   check(place,'找不到这桩事');here(place)
+   check(h[k]!==s.day,'今天已经做过了')
+   if(['ghost','song','returnSong','learn','file','parcel'].includes(k))check(!h[k],'这桩事情已办妥')
+   if(['copy','porridge','write'].includes(k))check(s.job<0&&s.t>=420&&s.t<960,'每日只领一份长工，七时至十六时前接')
+   if(k==='porridge'){check(h.incense,'先到大雄宝殿进香');take(s.bag,'rice',1);if(!s.ate)eat();msg='帮斋堂施粥，师父留下一碗热粥。'}
+   if(k==='incense'){h.bless=true;msg='为娘点一炷香。今日回家可陪她说起寺中见闻。'}
+   if(k==='copy'){msg='校抄一页书，先生认出了你。'}
+   if(k==='learn'){check(h.copy,'先去讲堂校抄一页书');msg='读完《农桑札记》，从此清草每处节省 2 点精力。'}
+   if(k==='herb'){h.herbs=(h.herbs||0)+1;msg='在松下采得一束山草，回家可以煮茶。'}
+   if(k==='tea'){check(h.herbs>0,'先到麓山寺六朝松下采一束山草');h.herbs--;s.power=Math.min(100,s.power+15);msg='陪娘饮一盏山茶，恢复至多 15 点精力。'}
+   if(k==='spring'){s.power=Math.min(100,s.power+12);msg='白鹤泉边歇脚，恢复至多 12 点精力。'}
+   if(k==='file'){check(s.read,'先看父亲书桌上的旧账');s.deed=true;msg='案卷上留着旧田的四至，原来是沈家西田。'}
+   if(k==='write'){check(s.deed,'先查田契，书吏才肯托付案卷');msg='为邻里代写呈文，书吏照例付了润笔。'}
+   if(k==='ghost')msg='辛追托你去湘江货栈听一回船歌。'
+   if(k==='song'){check(h.ghost,'先听辛追的托付');msg='你记住了船夫唱的词，回马王堆告诉辛追。'}
+   if(k==='returnSong'){check(h.song,'去湘江货栈听过船歌再回话');msg='辛追终于等到了归舟的消息，赠你一片漆绘书签。';h.bookmark=true}
+   if(k==='roadwork'){check(!h.post,'粮车已扶正，记得把信送到米行');h.post=true;msg='帮车夫扶起粮车，他托你将书信捎到东屯渡米行。'}
+   if(k==='parcel'){check(s.t>=480&&s.t<1080,'米行还没开门');check(h.post,'到新桥路口问问车夫');msg='信交到掌柜手里，收下车夫的谢礼。'}
+   if(['copy','porridge','write'].includes(k))s.job=8
+   work(s,mins,ep,force);h[k]=s.day;s.cash+=fee;break}
+  case 'ride':case 'go':{
+   check(spots[k]&&(op==='ride'||s.visits[k]),'初访请先沿路走一趟')
+   if(op==='ride'){check(near(s,'town')||near(s,'city')||near(s,'manor')||near(s,'inn')||near(s,'dock'),'请到集镇车行乘车');check(['town','city','temple','office','school','peak','tomb','dock','home'].includes(k),'这条路没有客车');check(s.t>=360&&s.t<=1020,'卯时发车，十七时收车');pay(8)}
+   
+   let [dt,de]=trip(s,k);let crossing=fare(s,k)
+   if(crossing){check(s.t>=360&&s.t+((s.pos[0]<826)?150:Math.max(0,dt-180))<=1050,'末班渡船已过，明早再走');pay(crossing)}
+   if(['city','office'].includes(k))check(s.t+dt<1140,'预计抵达时城门已关')
    spend(s,dt);s.power=Math.max(0,s.power-de);s.pos=xy(k);s.visits[k]=true;msg='抵达'+spots[k][0]+' · '+dt+' 分钟';break}
   case 'sell':case 'bulk':{
    let amt=0;for(let item of op==='bulk'?['wood','rock','fruit','fish','log']:[k]){
@@ -154,5 +187,5 @@ export function Winter(){
   if(msg)s.log.unshift((s.end?'立春':'冬'+(14+s.day))+'  '+time(s.t)+'  '+msg)
   return [s,msg]
  }
- return {fresh,act,energy,count,items,slots,left,spots,near,nearest,trip,price,nodes,time,qlist,tasks,tools,dist,rice,wood,xy}
+ return {fresh,act,fare,energy,count,items,slots,left,spots,near,nearest,trip,price,nodes,time,qlist,tasks,tools,dist,rice,wood,xy}
 }
