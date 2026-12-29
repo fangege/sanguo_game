@@ -134,63 +134,80 @@ for j in range(16):
 for j in range(11):
  x=R(-3.5,2.97);y=R(1.18,2.14)
  bush(x,y,R(4.83,5.51),R(.42,.96))
-# Mountain path.
-ivory='e2dac0';gray='a9a796';ink='535249';red='a1341b';gold='dca44c';wood='65331d'
+# Unpaved track. The walkable-looking surface, eroded shoulders and planted
+# banks are one continuous strip. This is scenery on an impassable peak.
+ivory='978b71'; red='773922'; gold='866444'; wood='513726'
 def slab(x,y,z,w,d,h=.16):
- box(x,y,z-h*.6-.063,w,d,h*1.2,'999380')
- box(x,y,z-.032,w+.055,d+.055,.064,'d6cdb3')
-def rail(a,b,ht=.34,rad=.032,colour=ivory):
+ box(x,y,z-h*.6-.063,w,d,h*1.2,'71644e')
+ box(x,y,z-.032,w+.055,d+.055,.064,'8e7758')
+def rail(a,b,ht=.34,rad=.032,colour=wood):
  a=v(a);b=v(b)
  rod(a,a+v((0,0,ht+.07)),rad*1.46,colour,4)
  box(*a+v((0,0,ht+.065)),rad*3.35,rad*3.35,.065,colour)
  for f in [.36,1]:rod(a+v((0,0,ht*f)),b+v((0,0,ht*f)),rad,colour,5)
-def stairs(way,N,width):
- path=PchipInterpolator(np.arange(len(way)),way)
- u=np.linspace(0,len(way)-1,401)
- ar=np.r_[0,np.cumsum(np.linalg.norm(np.diff(path(u),axis=0),axis=1))]
- pts=path(np.interp(np.linspace(0,ar[-1],N+1),ar,u))
- steps=[]
+
+def turf(x,y,z,r):
+ for j in range(6):
+  a=j*2.4+R(-.3,.3)
+  tip=v([x+r*.61*cos(a),y+r*.61*sin(a),z+r*R(.55,1.31)])
+  root=v([x+.025*cos(a),y+.025*sin(a),z-.051])
+  d=v([.019*sin(a),-.019*cos(a),0])
+  mesh([root-d,root+d,tip],[(0,1,2)],pick(['83853e','616d32','788143','9c843c']),2)
+
+def track(way,N,width):
+ curve=PchipInterpolator(np.arange(len(way)),way)
+ u=np.linspace(0,len(way)-1,601)
+ ar=np.r_[0,np.cumsum(np.linalg.norm(np.diff(curve(u),axis=0),axis=1))]
+ pts=curve(np.interp(np.linspace(0,ar[-1],N+1),ar,u))
+ lanes=[-2.75,-1.95,-1.39,-1.03,-.75,-.42,0,.43,.77,1.03,1.37,1.92,2.72]
+ palette=['465329','546531','716c39','805f3d','97754e','aa865e','ab865b','997449','805f40','73673b','546032','435329']
+ rows=[]
  for i,p in enumerate(pts):
   tangent=pts[min(N,i+1)]-pts[max(0,i-1)]
   normal=unit(v((-tangent[1],tangent[0],0)))
-  steps.append([p-normal*width*.5,p+normal*width*.5])
- for i,(a,b) in enumerate(steps[:-1]):
-  c,d=steps[i+1]
-  z=c[2]
-  f=[(x,y,z) for x,y,t in [a,c,d,b]]
-  loft([[(x,y,z-.53) for x,y,z in f],f],pick(['c7bca1','d6ccb1','c5b99f','d5ceb6']),4)
-  rod(f[0],f[3],.022,ivory,4)
+  half=width*.5*(1+.104*sin(.29*i)+.092*cos(.52*i+.7)+R(-.034,.034))
+  row=[]
+  for j,t in enumerate(lanes):
+   q=p+normal*half*(t+R(-.084,.084))
+   drop=max(0.,abs(t)-.98)
+   q[2]+=R(-.015,.015)+.014*cos(i*.57)-.023*(1.-abs(t))**2-.44*drop**1.65
+   if j in [0,len(lanes)-1]:q[2]=-.68
+   row.append(q)
+  rows.append(row)
+ for i in range(N):
+  one=rows[i];two=rows[i+1]
+  for j,c in enumerate(palette):
+   mesh([one[j],two[j],two[j+1],one[j+1]],[(0,1,2,3)],col(c,R(.93,1.05)*(.963+.047*sin(i*.46+width))),2)
+  if i<2 or i>N-4:continue
+  edge=pick([2,10])
+  if i%2==0:turf(*one[edge],R(.09,.23))
   if i%3==0:
-   for j in [0,1]:rail(steps[i][j],steps[min(N,i+3)][j],.27,.026)
-  if i%2==0:
-   x,y,h=pts[i];rock(x,y,-.59,.78,.76,h+.37,'667049',2,7,top=.83)
-   if i%4==0 and i>4:bush(x-.62,y-.55,h-.62,.47) if N>20 else bush(x-.66,y+.39,h-.7,.38)
-slab(-1.11,-5.05,1.01,4.69,1.41,.78)
-for j in range(5):
- slab(-2.26,-5.79-j*.18,1.01-.104*j,1.52,.19,.28)
-stairs([(1.,-5.06,1.01),(2.21,-4.97,1.38),(2.92,-4.21,1.78),(2.62,-3.31,2.24),(1.36,-2.9,2.71),(-.56,-2.34,3.36),(-2.21,-1.6,4.08),(-2.68,-.86,4.52)],58,1.01)
-slab(-2.83,.16,4.55,3.46,2.16,.31)
-rock(1.74,-.75,-.52,1.12,.99,4.37,'858371',1,12,top=.63)
-slab(1.74,-.75,3.93,1.68,1.45,.22)
-stairs([(.14,-2.12,3.18),(.46,-1.56,3.49),(1.31,-1.31,3.93)],11,.55)
-# Gateway with a taller central span and three carved stone crests.
-for s in [-1,1]:
- for a,h in [(.64,1.87),(1.37,1.27)]:
-  x=-2.27+s*a
-  box(x,-5.07,1.11,.26,.33,.22,'938e7c')
-  box(x,-5.07,1.04+h/2,.133,.16,h,ivory)
-  box(x,-5.07,1.+h,.235,.24,.11,gray)
-  rod((x,-5.07,1.04+h),(x,-5.07,1.29+h),.119,ivory,6,.019)
- for i in range(3):
-  rod((-2.27+s*(.55-.2*i),-5.085,2.37),(-2.27+s*(.40-.2*i),-5.085,2.62),.039,ivory,4)
-for i in [-1,0,1]:
- x=-2.27+i*1.006;w=.85 if i else 1.56;z=2.17 if i else 2.73
- box(x,-5.07,z-.19,w,.17,.103,ivory)
- box(x,-5.07,z,w,.21,.17,'c5bfab')
- for s in [-1,1]:
-  rod((x,-5.07,z+.19),(x+s*(.5*w+.06),-5.07,z+.09),.079,gray,5)
-  rod((x+s*.43*w,-5.07,z+.11),(x+s*.57*w,-5.07,z+.17),.047,ivory,4)
- if not i:rod((x,-5.07,z+.23),(x,-5.07,z+.46),.135,ivory,6,.005)
+   x,y,z=one[edge]
+   blob(x,y,z-.035,.16,.13,.095,pick(['685638','776543','706443','615c37']),1,6)
+  if i%4==0:
+   x,y,z=one[1 if edge==2 else 11]
+   bush(x,y,z-.1,R(.17,.34))
+  for j in range(2):
+   q=one[pick([3,4,5,7,8,9])]
+   r=R(.016,.046)
+   blob(*q,r*1.4,r,r*.68,pick(['83603e','976946','977451','af8657']),2,5)
+ return pts
+
+track([(-2.35,-6.91,.34),(-2.14,-6.35,.78),(-1.71,-5.78,1.01),(-.97,-5.53,1.13),(.15,-5.49,1.19),(1.31,-5.02,1.35),(2.33,-4.86,1.62),(2.89,-4.14,1.91),(2.5,-3.43,2.33),(1.41,-2.96,2.73),(.22,-2.64,3.18),(-.44,-2.32,3.46),(-1.71,-1.97,3.88),(-2.47,-1.55,4.19),(-2.76,-.92,4.55),(-2.9,-.22,4.56)],114,.73)
+track([(.18,-2.6,3.18),(.39,-2.07,3.42),(.84,-1.73,3.67),(1.58,-1.25,3.96)],25,.42)
+rock(-2.91,.29,2.68,1.8,1.35,1.79,'74613e',2,14,top=.83)
+slab(-2.89,.42,4.57,2.6,1.28,.19)
+rock(1.74,-.75,-.52,1.12,.99,4.37,'77705b',1,12,top=.63)
+slab(1.74,-.75,3.93,1.37,1.24,.18)
+# Start the roof and distant landscape at the original M5.31.3 random
+# sequence offset so editing the track cannot move the waterfall or ridges.
+def landscape_stream(offset):
+ global rng,R,pick
+ rng=random.Random(4207)
+ for _ in range(offset):rng.getrandbits(32)
+ R=rng.uniform
+ pick=rng.choice
+landscape_stream(121115)
 # Tiled roofs curve from a deep overhang to the ridge. Lift the corners.
 def roof(x,y,z,w,d,h,c):
  w*=.5;d*=.5
@@ -206,37 +223,40 @@ def roof(x,y,z,w,d,h,c):
    a=i/n;b=(i+1)/n
    for l in range(4):
     t=l/4;s=t+.25
-    mesh([at(j,a,t),at(j,b,t),at(j,b,s),at(j,a,s)],[(0,1,2,3)],col(c,R(.88,1.07)))
-    if not i:rod(at(j,a,t),at(j,a,s),.033,gold if c!='374649' else '818176',5)
+    aged=col(c,R(.81,1.10))
+    if (sin(2.4*i+.79*l+j*8)+cos(1.8*j+i*.7+l*.45)>1.18 and l<3):
+     aged=col('686036',.8+.1*l)
+    mesh([at(j,a,t),at(j,b,t),at(j,b,s),at(j,a,s)],[(0,1,2,3)],aged)
+    if not i:rod(at(j,a,t),at(j,a,s),.033,gold if c!='40453d' else '686655',5)
    p=at(j,a,0);q=at(j,b,0)
-   rod(p,q,.036,wood,5);rod(v(p)+[0,0,.022],v(q)+[0,0,.022],.018,'dfaf65',4)
+   rod(p,q,.036,wood,5);rod(v(p)+[0,0,.022],v(q)+[0,0,.022],.018,'806449',4)
   q=v(at(j,0,0))
-  rod(q,q+v([-.09 if q[0]<x else .09,-.069 if q[1]<y else .069,.128]),.035,'d7ac6a',5,.01)
+  rod(q,q+v([-.09 if q[0]<x else .09,-.069 if q[1]<y else .069,.128]),.035,'79593a',5,.01)
  rod((x-ridge-.04,y,z+h),(x+ridge+.04,y,z+h),.054,'75654c',6)
  for s in [-1,1]:
   rod((x+s*ridge,y,z+h),(x+s*(ridge+.066),y,z+h+.125),.048,gold,5,.018)
 def hall(x,y,z,w,d,h,c):
- box(x,y,z+h*.39,w*.9,d*.86,h*.78,'8b3019')
+ box(x,y,z+h*.39,w*.9,d*.86,h*.78,'703322')
  for i in range(5):
   u=x+(i-2)*w*.177
   box(u,y-d*.441,z+h*.36,w*.14,.07,h*.62,'52241b')
   for j in [-1,0,1]:
-   box(u+j*w*.035,y-d*.441-.042,z+.49*h,.014,.03,h*.31,'ca8645')
+   box(u+j*w*.035,y-d*.441-.042,z+.49*h,.014,.03,h*.31,'956034')
  for s in [-1,1]:
   for j in range(6):
    u=x+(j*.2-.5)*w
-   rod((u,y+s*d/2,z),(u,y+s*d/2,z+h*.92),.047,'b34220',7)
+   rod((u,y+s*d/2,z),(u,y+s*d/2,z+h*.92),.047,'853923',7)
    box(u,y+s*d/2,z+.8*h,.17,.15,.095,gold)
    box(u,y+s*d/2,z+.056,.144,.146,.111,ivory)
-  box(x,y+s*d*.5,z+h*.69,w+.093,.11,.092,'b04321')
+  box(x,y+s*d*.5,z+h*.69,w+.093,.11,.092,'803d29')
   box(x,y+s*d*.5,z+h*.85,w+.26,.16,.124,wood)
  roof(x,y,z+h*.85,w+.61,d+.59,h*.51,c)
- box(x,y,z+h*1.16,w*.82,d*.78,h*.37,'9b4427')
+ box(x,y,z+h*1.16,w*.82,d*.78,h*.37,'75422d')
  roof(x,y,z+h*1.31,w+.32,d+.32,h*.48,c)
-hall(-2.89,.42,4.57,2.34,1.02,.93,'b25425')
+hall(-2.89,.42,4.57,2.34,1.02,.93,'865032')
 slab(.46,2.25,10.13,2.16,1.64,.24)
-hall(.38,2.4,10.14,1.43,.81,.69,'374649')
-for j in range(5):rail((-.61+j*.43,1.46,10.13),(-.18+j*.43,1.46,10.13),.21,.017,'916336')
+hall(.38,2.4,10.14,1.43,.81,.69,'40453d')
+for j in range(5):rail((-.61+j*.43,1.46,10.13),(-.18+j*.43,1.46,10.13),.21,.017,'69472f')
 # Small lookout on the ledge above the road.
 def pavilion(x,y,z):
  for i in range(6):
@@ -249,10 +269,10 @@ def pavilion(x,y,z):
     t=n/4
     return (1-t)*v(P(i,k[0],k[1]))+t*v(P(i+1,k[0],k[1]))+v((0,0,(t*2-1)**4*.21*max(0,k[0]-.3)))
    for a,b in zip([(.91,.92),(.53,1.01),(.22,1.22)],[(.53,1.01),(.22,1.22),(.01,1.45)]):
-    mesh([pp(j,a),pp(j+1,a),pp(j+1,b),pp(j,b)],[(0,1,2,3)],'ab5929')
+    mesh([pp(j,a),pp(j+1,a),pp(j+1,b),pp(j,b)],[(0,1,2,3)],'79472e')
     if j==0:rod(pp(j,a),pp(j,b),.027,gold)
    rod(pp(j,(.91,.92)),pp(j+1,(.91,.92)),.032,gold)
- rod((x,y,z+1.41),(x,y,z+1.71),.087,'e2ae50',6,.007)
+ rod((x,y,z+1.41),(x,y,z+1.71),.087,'7e6640',6,.007)
 pavilion(1.74,-.75,3.94)
 # A bright stream in a narrow notch opening to a plunge pool.
 rock(4.5,1.16,-.57,1.16,1.66,5.87,'605f52',1,13,top=.7)
@@ -323,20 +343,8 @@ for j in range(13):
  x=R(-.12,3.47);y=R(-1.63,-.82)
  if x<1.42 or y< -1.52:continue
  bush(x,y,3.41,R(.35,.57))
-# Footpath cobbles and a continuous transition to the ground.
-for i in range(22):
- x=R(-3.1,1.14)
- if -3.1<x< -1.35:continue
- y=R(-6.17,-5.68)
- blob(x,y,.8,R(.28,.55),R(.25,.39),R(.16,.42),pick(stone),1)
- if i%2:bush(x,y,.87,R(.18,.38))
-for x in [-3.89,-3.44,-.75,-.46,.81,1.26]:
- bush(x,-4.21,1.05,.32)
-for i in range(6):
- x=-2.26+R(-.55,.55)
- box(-2.26+.244*(i-2.5),-6.7,.32,.241,.21,.32,gray)
-# Stepped aprons under the gate and the lookout. Side ledges interrupt
-# the vertical silhouettes beyond the summit when viewed from the west.
+# Restore the outer slopes from the pre-existing terrain seed.
+landscape_stream(244448)
 for i in range(10):
  x=R(-.67,.67)
  bush(x,-4.18,1.27,R(.31,.49))
@@ -363,6 +371,24 @@ for j in range(28):
 for j in range(12):
  x=R(3.85,5.12);y=R(-2.11,-1.51)
  blob(x,y,R(1.13,1.34),.31,.23,R(.14,.42),'c9e7df',3)
+# Irregular outcrops cover the cut below the trail. Leave the worn centre free.
+for x,y,z,r in [(-3.25,-5.4,.94,.51),(-2.84,-5.67,.79,.32),(-2.45,-5.04,1,.42),
+ (-1.78,-4.88,1.12,.37),(-1.45,-4.76,1.13,.33),(-.35,-4.65,1.17,.44),
+ (.65,-4.42,1.34,.31),(1.19,-4.1,1.51,.39),(1.72,-4.08,1.69,.51),
+ (1.22,-3.83,2.14,.43),(.34,-3.56,2.51,.59),(-.73,-3.13,2.91,.41),
+ (-1.23,-2.95,3.02,.57),(-2.12,-2.61,3.36,.56),(-2.87,-2.12,3.76,.38),
+ (1.83,-3.91,1.99,.33),(2.07,-3.82,2.09,.25),(2.59,-2.67,2.12,.36),
+ (.11,-1.78,3.28,.32),(1.41,-2.21,2.61,.35),(-.97,-1.41,3.67,.34),
+ (-1.87,-1.17,4.14,.21),(-3.42,-1.09,4.27,.34),(2.51,-5.27,1.3,.32)]:
+ rock(x,y,-.36,r*1.21,r*1.08,z+.35,pick(['676342','5d6234','69613f','525a30']),2,7,top=.56)
+ bush(x,y,z-.06,r)
+for x,y,z,r in [(-1.68,-2.73,3.35,.35),(-.07,-3.49,2.48,.38),(.81,-3.81,2.22,.35),
+ (2.18,-5.39,1.32,.29),(-2.96,-5.79,.93,.23),(-2.2,-5.21,1.05,.21),(-1.32,-6.14,.83,.29)]:
+ blob(x,y,z,r,r*.94,r*.62,pick(['706444','777253','826e50']),1)
+for j in range(21):
+ x=R(-1.26,-.14)
+ y=R(-5.11,-4.4)
+ turf(x,y,1.08,R(.14,.29))
 # Export compact indexed triangles. Bake hemispherical occlusion on vertices.
 positions=np.array(V,float);tri=np.array(F,np.int32);colors=np.array(C,np.uint8)
 xyz=positions[tri]
