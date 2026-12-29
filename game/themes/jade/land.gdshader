@@ -31,6 +31,7 @@ void fragment(){
  float frost=smoothstep(991.,1159.,q.x)*(1.-smoothstep(80.,160.,q.y));
  float humid=smoothstep(300.,532.,q.y);
  float h=world.y;
+ float distant=smoothstep(90.,250.,length(VERTEX));
  float slope=1.-abs(axis.y);
  float fleck=.7*fine.r+.3*brush.b;
  float moisture=smoothstep(.22,.74,.57*patchwork.r+.29*brush.r+.14*fleck);
@@ -41,7 +42,7 @@ void fragment(){
  ground=mix(ground,mix(vec3(.52,.365,.171),vec3(.74,.52,.222),patchwork.b+.11*ripple),west);
  float high=smoothstep(3.,9.,h+2.*(brush.r-.5));
  ground=mix(ground,ground*vec3(.48,.72,.69),high*(1.-west));
- ground*=.73+.25*brush.g+.28*fine.g;
+ ground*=.78+.24*brush.g+.18*fine.g;
  // Qingxi meadow under the crop, village, shore and road layers.
  float sun=smoothstep(.22,.77,.45*patchwork.b+.33*brush.g+.22*fine.g);
  vec3 meadow=mix(vec3(.072,.312,.12),vec3(.236,.537,.122),sun);
@@ -78,14 +79,19 @@ void fragment(){
  ground=mix(ground,mix(vec3(.44,.55,.633),vec3(.89,.914,.92),brush.r),snow*(1.-.66*ridge)*(1.-south));
  float r=texture(roads,UV+(fine.rb-.5)*vec2(.00039,.00072)).r;
  r=shore_paths(r,UV);
- float lane=smoothstep(.45,.82,r+.22*(fleck-.5));
+ // Keep the wheel tracks legible up close and reduce ochre at map scale.
+ float lane=smoothstep(.46,.84,r+.16*(fleck-.5)+.09*(brush.g-.5));
  float rut=1.-smoothstep(.02,.115,abs(r-.85));
  vec3 dust=mix(vec3(.427,.254,.101),vec3(.784,.575,.306),brush.g*.5+fine.g*.5);
  dust=mix(dust,vec3(.51,.341,.17)*(.78+.36*brush.g+.21*fine.b),south*.71);
- ground=mix(ground,dust*(1.-.22*rut),lane);
+ vec3 verge=mix(ground,dust,.26+.18*brush.r);
+ ground=mix(ground,verge,smoothstep(.24,.69,r)*(1.-lane));
+ ground=mix(ground,dust*(1.-.14*rut),lane*(.94-.38*distant));
  ground*=1.-.18*smoothstep(.04,.27,r)*(1.-lane);
- float beach=1.-smoothstep(.05,.58,h+.23*(fleck-.5));
- ground=mix(ground,vec3(.637,.503,.302)*(.75+.4*fine.b)*(.64+.36*smoothstep(.0,.23,h)),beach);
+ float beach=1.-smoothstep(.04,.68,h+.29*(fleck-.5));
+ float bank=1.-smoothstep(.35,1.48,h+.53*(brush.g-.5));
+ ground=mix(ground,ground*vec3(.61,.82,.79),bank*(1.-lane));
+ ground=mix(ground,vec3(.441,.391,.248)*(.74+.24*brush.g+.14*fine.b)*(.64+.36*smoothstep(.0,.23,h)),beach);
  ALBEDO=ground*(1.-.82*zone.r);
  vec3 gt=texture(ground_types,UV+(brush.rg-.5)*.0013).rgb;
  float hill=smoothstep(.2,.7,gt.r);
@@ -103,9 +109,11 @@ void fragment(){
  // Recolour decorative tributaries only inside their mapped footprint.
  float stream=texture(decor_water,decor_uv(UV*vec2(1458.,792.)-13.5)).r;
  float depth=smoothstep(.22,.89,stream+.11*(fine.r-.5));
- vec3 brook=mix(vec3(.49,.54,.31),vec3(.094,.44,.402),smoothstep(.19,.42,stream));
+ vec3 brook=mix(vec3(.247,.324,.178),vec3(.058,.286,.254),smoothstep(.19,.42,stream));
  brook=mix(brook,vec3(.028,.23,.323),depth);
- ALBEDO=mix(ALBEDO,brook*(.76+.4*fine.g),.92*south*smoothstep(.02,.33,stream)*(1.-smoothstep(.01,.66,lane)));
+ float wet=smoothstep(.004,.14,stream)*(1.-smoothstep(.02,.60,lane));
+ ALBEDO=mix(ALBEDO,brook*(.84+.31*fine.g),wet*(.92+.06*south));
+ ALBEDO=mix(ALBEDO,mix(ALBEDO,vec3(.24,.35,.29),.19),distant);
  float fringe=1.-smoothstep(.18,.85,texture(ground_types,UV).a);
  ALBEDO=mix(ALBEDO,vec3(.61,.68,.72)*dot(ALBEDO,vec3(.28,.59,.13)),fringe*.81);
 }

@@ -251,6 +251,10 @@ func tag(p,v,color,id,side=""):
 		r.position.x=menu.side_rect.position.x-w-6 if menu.side_rect.get_center().x>720 else menu.side_rect.end.x+6
 		p.x=r.get_center().x
 	if not menu.fold and menu.side_rect.intersects(r):return
+	if not g.mobile.enabled and not g.before_map:
+		if g.selected and Rect2(406,72,628,40).intersects(r):r.position.y=118
+		if Rect2(12,74,368,40).intersects(r):r.position.y=120
+		if ARRIVAL.intersects(r) and s.arrivals():r.position.y=ARRIVAL.end.y+6
 	for j in 4:
 		var overlap=false
 		for b in g.labels.values():
@@ -305,11 +309,14 @@ func trail(start,end,color,preview):
 	var steps=clampi(ceili(start.distance_to(end)/3.),1,32)
 	var lift=Vector3.UP*(.4 if preview else .17)
 	var prior=g.screen(g.world.at(start)+lift)
-	var offset=0.
+	var offset=fposmod(-g.t*18.,16.) if not preview else 0.
 	for j in range(1,steps+1):
 		var pt=g.screen(g.world.at(start.lerp(end,float(j)/steps))+lift)
 		if prior.x!=-1000 and pt.x!=-1000:
 			var length=prior.distance_to(pt)
+			if length<.001:
+				prior=pt
+				continue
 			if preview:draw_line(prior,pt,Color("173538"),4,true)
 			var dash=7. if preview else 8.
 			var x=-offset
@@ -376,13 +383,18 @@ func terrain_hint(full):
 func scroll_names():
 	var regions=g.labels.values()
 	if not menu.fold:regions.append(menu.side_rect)
-	if g.selected:regions.append(Rect2(432,65,576,50))
+	if g.selected:regions.append(Rect2(415,65,610,50))
+	regions.append(Rect2(6,65,382,52))
+	regions.append(Rect2(1347,76,90,90))
+	if s.arrivals():regions.append(ARRIVAL)
+	if s.timer>0:regions.append(Rect2(394,596,652,49))
 	for k in g.selected:
 		if not k in s.armies or g.hover==k:continue
 		var a=s.armies[k]
 		if s.stationed(a) or not s.sight.army(s,a):continue
 		var pos=g.screen(g.world.at(g.location(a)))
-		ink_name(regions,pos+Vector2.DOWN*42.,a.names[0]+"  "+str(a.men),a.side)
+		if g.distance>=44.:
+			ink_name(regions,pos+Vector2.DOWN*42.,a.names[0]+"  "+str(a.men),a.side)
 	for c in s.cities.values():
 		if g.hover==10000+c.p or 10000+c.p in g.labels or not s.sight.seen(c.p):continue
 		if g.distance>225. and c.type!="city":continue
@@ -396,7 +408,14 @@ func scroll_names():
 			var top=pole.global_position+g.cam.global_basis.y*pole.pixel_size*112.
 			if not g.cam.is_position_behind(top):
 				offset=maxf(32.,pt.y-g.screen(top).y)
-		ink_name(regions,Vector2(pt.x-31,maxf(87.,pt.y-offset-18.)),c.title,c.side)
+		var title=c.title
+		if c.side!=s.player and c.side!="none":
+			if s.peace.fighting(s,s.player,c.side):title="战 · "+title
+			elif s.alliance.linked(s,s.player,c.side):title="盟 · "+title
+			elif s.at_peace(s.player,c.side):title="和 · "+title
+		var above=Vector2(pt.x-20,maxf(87.,pt.y-offset-18.))
+		if not ink_name(regions,above,title,c.side):
+			ink_name(regions,pt+Vector2.DOWN*clampf(3800./g.distance,24.,94.),title,c.side)
 
 	natural_names(regions)
 
@@ -437,26 +456,57 @@ func natural_names(regions):
 func ink_name(regions,pos,label,side):
 	var w=font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x+31
 	var r=Rect2(pos-Vector2(w*.5,14),Vector2(w,28))
-	if not Rect2(4,69,1432,574).encloses(r):return
+	if not Rect2(4,69,1432,574).encloses(r):return false
 	for item in regions:
-		if item.intersects(r):return
+		if item.intersects(r):return false
 	regions.append(r.grow(2))
 	var p=r.position
 	var z=r.end
 	var panel=PackedVector2Array([p+Vector2(6,0),Vector2(z.x-6,p.y),Vector2(z.x,p.y+6),z-Vector2(0,6),z-Vector2(6,0),Vector2(p.x+6,z.y),Vector2(p.x,z.y-6),p+Vector2(0,6)])
-	draw_colored_polygon(panel,Color("092a2bf5"))
+	draw_colored_polygon(panel,Color(ink,.94))
 	panel.append(panel[0])
 	draw_polyline(panel,Color("513e28"),3.,true)
 	draw_polyline(panel,Color("e3bb6f"),1.4,true)
+	if side==s.player:draw_rect(Rect2(p+Vector2(5,5),Vector2(7,18)),Color.WHITE)
 	draw_rect(Rect2(p+Vector2(6,6),Vector2(5,16)),team(side))
 	center(pos.x+3,pos.y-11,label,17,Color("fff0bd"))
+	return true
+
+var arrival_key=[]
+var arrival_start=0.
+func mark_arrival():
+	var rows=s.arrivals()
+	if not rows:
+		arrival_key=[]
+		return
+	var r=rows[0]
+	var key=[r.day,r.p,r.body,rows.size()]
+	if key!=arrival_key:
+		arrival_key=key
+		arrival_start=g.t
+	var phase=(g.t-arrival_start)/1.35
+	if phase<0 or phase>=1 or r.p<0 or not s.sight.seen(r.p):return
+	var pt=g.screen(g.world.at(s.point(r.p)))
+	if not Rect2(0,110,1440,490).has_point(pt):return
+	var radius=clampf(3300./g.distance,11.,58.)+phase*24.
+	draw_arc(pt,radius,0,TAU,48,Color(ink,.65*(1.-phase)),5.,true)
+	draw_arc(pt,radius,0,TAU,48,Color(gold,1.-phase),2.5,true)
+
+func selection_ring(pos):
+	var radius=minf(3.65,g.distance*.13)
+	var ring=PackedVector2Array()
+	for j in 37:
+		var edge=pos+Vector2(radius,0).rotated(j*TAU/36)
+		ring.append(g.screen(g.world.at(edge)+.13*Vector3.UP))
+	return ring
 
 func tags():
 	g.labels={}
 	movement()
+	mark_arrival()
 	ferries(false)
 	g.hover=-1
-	if not g.panel and not g.options and not menu.opened and not menu.side_rect.has_point(g.mouse) and not s.event and g.mouse.y>64 and g.mouse.y<651 and g.drag==null:
+	if not g.panel and not g.options and not menu.opened and not command_overlay(g.mouse) and not s.event and g.mouse.y>64 and (g.mouse.y<651 or open_ground(g.mouse)) and g.drag==null:
 		g.hover=g.pick(g.mouse,true)
 	for k in g.selected:
 		if not k in s.armies:continue
@@ -468,8 +518,7 @@ func tags():
 			var tip=trail(start,target,gold,false)
 			if tip.x>0:draw_circle(tip,4,gold)
 			start=target
-		var ring=PackedVector2Array()
-		for j in 37:ring.append(g.screen(g.world.at(pos+Vector2(3.65,0).rotated(j*TAU/36))+.13*Vector3.UP))
+		var ring=selection_ring(pos)
 		if ring[0].x>-100:
 			if g.styles.current=="scroll":
 				draw_polyline(ring,Color("794c22d7"),5.,true)
@@ -508,12 +557,7 @@ func tags():
 			if g.hover!=id:passive.append(id)
 			var rect=g.labels[id]
 			gauge(rect.position.x+6,rect.end.y-4,rect.size.x-12,4,mini(siege.elapsed,siege.need),siege.need,coral)
-	if g.styles.current=="scroll":scroll_names()
-	elif not Profile.lite:
-		var avoid=g.labels.values()
-		if not menu.fold:avoid.append(menu.side_rect)
-		if g.selected:avoid.append(Rect2(432,65,576,50))
-		natural_names(avoid)
+	if not Profile.lite or g.styles.current=="scroll":scroll_names()
 	# Visible labels reserve space but must not redirect map orders.
 	for id in passive:g.labels.erase(id)
 	if g.distance<95:
@@ -523,7 +567,8 @@ func tags():
 	if g.hover>=0 and g.hover in s.armies and not g.selected:
 		var info=s.armies[g.hover]
 		box(549,73,342,36)
-		center(720,80,"%s    士气 %d    %s"%[info.kind,info.morale,"行军" if s.sight.enabled and not s.sight.shared(s,info.side) and info.path else "驻留" if s.sight.enabled and not s.sight.shared(s,info.side) else info.mode],15)
+		center(720,80,"%s    士气 %d    %s"%[s.corps.field_label(info),info.morale,"行军" if s.sight.enabled and not s.sight.shared(s,info.side) and info.path else "驻留" if s.sight.enabled and not s.sight.shared(s,info.side) else info.mode],15)
+		box(549,109,342,info.names.size()*40+4)
 		compact_list(info.names,549,110,342,40,"hover")
 	if g.drag!=null:
 		var rect=Rect2(g.drag,g.mouse-g.drag).abs()
@@ -551,7 +596,7 @@ func squad_book():
 		center(425,y+14,a.names[0]+"队",17,gold)
 		center(564,y+14,"断粮 %d/3"%a.empty_days if a.get("empty_days",0) and s.stationed(a) else s.unit_place(a),16,coral if a.get("empty_days",0) else mist)
 		explain(Rect2(672,y,94,40),s.corps.summary(a))
-		center(719,y+14,"混编",16,white)
+		center(719,y+14,s.corps.field_label(a),15,white)
 		center(857,y+4,"%d / %d"%[a.men,cap],16,white)
 		gauge(802,y+34,110,7,a.men,cap,HP)
 		center(1019,y+4,"%d / %d"%[points,s.allowance()],16,amber if points else dim)
@@ -648,7 +693,7 @@ func city_squads(units,own):
 		explain(row,"统军  "+" + ".join(hint)+("    点击选中并定位" if own else ""))
 		center(613,y+11,a.names[0]+"队",16,gold)
 		explain(Rect2(678,y,94,40),s.corps.summary(a))
-		center(725,y+11,"混编",15,white)
+		center(725,y+11,s.corps.field_label(a),15,white)
 		var cap=s.capacity(a.names)
 		center(858,y+3,"%d / %d"%[a.men,cap],15,white)
 		gauge(799,y+29,118,6,a.men,cap,HP)
@@ -1086,7 +1131,10 @@ func draw_game():
 	if g==null:return
 	s=g.sim
 	buttons=[]
-	news_rect=Rect2()
+	last_march=""
+	march_rect=Rect2()
+	if g.t>=menu.news_until or g.turns.folded or menu.opened or g.panel or g.before_map or g.hidden or menu.last_day!=s.state.get("day",-1):
+		news_rect=Rect2()
 	hint=""
 	if g.rts:
 		g.rts.draw(self)
@@ -1134,8 +1182,9 @@ func draw_game():
 			g.world.freight_view.tags(self)
 			march_info()
 			menu.draw(self)
-			river_hint(false)
-			terrain_hint(false)
+			if not command_overlay(g.mouse):
+				river_hint(false)
+				terrain_hint(false)
 			compass(Vector2(1387,123),g.yaw)
 		if not g.panel and not s.event and not s.state.ends and not g.options:departure_strip()
 	else:g.labels={}
@@ -1156,6 +1205,8 @@ const cinnabar=Color("963e29")
 func chart(p):return Vector2(9+p.x,7+14.8*p.y/s.DZ)
 func unchart(p):return Vector2(p.x-9,(p.y-7)*s.DZ/14.8)
 func map_pick(p):
+	for i in pinned:
+		if pinned[i].has_point(p):return i
 	for i in seals:
 		if seals[i].distance_to(p)<10:return i
 	for i in g.labels:
@@ -1243,6 +1294,41 @@ func compass(p,angle):
 		draw_colored_polygon(PackedVector2Array([p+u,p-u,p+v*j*22]),cinnabar if j==1 else charcoal)
 	draw_circle(p,2,paper)
 	print_name(p+v*38,"北",16,cinnabar)
+var pinned={}
+func siege_pins():
+	pinned.clear()
+	var occupied=g.labels.values()
+	for p in seals:
+		var c=s.cities[p]
+		if not c.has("besieger"):continue
+		var enemy=s.war.current(s,c)
+		if not enemy or not s.sight.army(s,enemy):continue
+		var point=seals[p]
+		var hot=Color("a22f20")
+		draw_arc(point,11,0,TAU,32,hot,3,true)
+		var left=s.war.remaining(enemy)
+		var label="围%d"%left if left else "破墙" if enemy.get("wall_phase",false) else "可攻"
+		var best=INF
+		var rect=Rect2()
+		for offset in [Vector2(-27,-21),Vector2(27,-21),Vector2(28,22),Vector2(-28,22),Vector2(0,-35),Vector2(0,35)]:
+			var trial=Rect2(point+offset-Vector2(22,12),Vector2(44,24))
+			if not Rect2(6,50,1428,622).encloses(trial):continue
+			var overlap=0.
+			for item in occupied:overlap+=trial.intersection(item).get_area()
+			for other in seals.values():
+				if trial.grow(6).has_point(other):overlap+=500.
+			if overlap<best:
+				best=overlap
+				rect=trial
+			if best==0:break
+		if not rect.has_area():continue
+		pinned[p]=rect
+		occupied.append(rect.grow(2))
+		draw_line(point,rect.get_center(),hot,1.8,true)
+		draw_rect(rect,hot)
+		draw_rect(rect,paper,false,1.2)
+		center(rect.get_center().x,rect.position.y+2,label,15,white)
+
 func overview():
 	g.labels={}
 	seals={}
@@ -1314,6 +1400,7 @@ func overview():
 			draw_circle(p,3,t)
 			draw_line(p,p+Vector2(0,-16),charcoal,1.5)
 			draw_colored_polygon(PackedVector2Array([p+Vector2(0,-16),p+Vector2(-12,-14),p+Vector2(0,-8)]),t)
+	siege_pins()
 	march_info(true)
 	var hot=map_pick(g.mouse) if atlas.has_point(g.mouse) else -1
 	if hot in seals:
@@ -1321,7 +1408,8 @@ func overview():
 		draw_arc(seals[hot],13,0,TAU,40,cinnabar,2,true)
 		var info=s.side_name(c.side)+" · "+c.title+"    守兵 "+str(s.muster.strength_at(s,c))
 		if c.type=="port":info+="    船 "+str(c.ships)
-		box(548,683,344,39)
+		if hot in pinned:info+=" · "+s.war.countdown(s.war.current(s,c))
+		box(466,683,508,39)
 		center(720,691,info,17,gold)
 	elif s.timer>0:
 		box(425,683,590,39)
@@ -1506,7 +1594,7 @@ func march_info(full=false):
 	if not a:return
 	var route=a.voyage if a.voyage else a.path
 	var probe=false
-	if not s.moving(a) and not a.voyage and not a.retreat and g.mouse.y>66 and g.mouse.y<(730 if full else 648) and (full or not menu.side_rect.has_point(g.mouse)):
+	if not s.moving(a) and not a.voyage and not a.retreat and (atlas.has_point(g.mouse) if full else (g.mouse.y>66 and g.mouse.y<648 and not command_overlay(g.mouse) and not menu.opened)):
 		var p=map_pick(g.mouse) if full else g.hit(g.mouse)
 		if not full:
 			var id=g.pick(g.mouse)
@@ -1535,22 +1623,33 @@ func march_info(full=false):
 		elif goal in s.river.docks and s.known_hostile(goal):caption="攻占"+s.river.docks[goal]+"  ·  约 %d 回合"%plan.days
 		if not s.sight.seen(goal):caption="探索未知区域    ·    预计 %d 回合    ·    遇敌可能中断"%plan.days
 		if direct and not s.cities[a.p].ships:caption="港口缺船，需先造船"
+		if not ship and s.sight.seen(goal) and not s.known_hostile(goal) and goal not in s.river.docks and plan.days==1 and cost<=s.points(a):
+			caption="%s  ·  %s    消耗 %d / %d    本轮可达 · 余 %d 点"%["预览" if probe else "军令",label,cost,s.points(a),s.points(a)-cost]
 		var origin=a.pos if full else g.location(a)
 		for j in plan.costs.size():
 			var target=s.point(route[j])
-			var color=Color("45ccb1") if plan.costs[j]<=march.points(s,a) else Color("f4b557")
+			var color=Color("75ffe0") if plan.costs[j]<=march.points(s,a) else Color("ffbd54")
+			var stop_here=plan.costs[j]<=s.points(a) and j+1<plan.costs.size() and plan.costs[j+1]>s.points(a)
+			var tip=chart(target) if full else Vector2.ZERO
 			if full:
 				draw_line(chart(origin),chart(target),Color("173538"),4,true)
 				draw_dashed_line(chart(origin),chart(target),color,2.7,7)
 			else:
-				var tip=trail(origin,target,color,true)
-				if g.styles.current=="scroll" and j==route.size()-1 and tip.x>=0 and origin.distance_to(target)>.01:
-					var unit=g.screen(g.world.at(origin)+Vector3.UP*.4).direction_to(tip)
-					var wing=unit.orthogonal()*7.
-					var base=tip-unit*16.
-					var arrow=PackedVector2Array([tip,base+wing,base-wing,tip])
-					draw_polyline(arrow,Color("583819"),4.,true)
-					draw_colored_polygon(arrow.slice(0,3),Color("ffe69a"))
+				tip=trail(origin,target,color,true)
+			if tip.x>=0 and tip.y>=0:
+				if stop_here:
+					draw_circle(tip,8,ink)
+					draw_circle(tip,6,Color("75ffe0"),false,2.5,true)
+					draw_circle(tip,2,white)
+				if j==plan.costs.size()-1:
+					var from_pt=chart(origin) if full else g.screen(g.world.at(origin)+Vector3.UP*.4)
+					if from_pt.x>=0 and tip.distance_to(from_pt)>8:
+						var unit=from_pt.direction_to(tip)
+						var wing=unit.orthogonal()*(4. if full else 7.)
+						var base=tip-unit*(9. if full else 16.)
+						var arrow=PackedVector2Array([tip,base+wing,base-wing,tip])
+						draw_polyline(arrow,ink,3.,true)
+						draw_colored_polygon(arrow.slice(0,3),color)
 			origin=target
 	elif probe:caption="陆路受阻，请检查沿途敌军或港口航线"
 	if s.points(a)==0:caption="移动力 0  ·  下回合自动续行" if a.path or a.voyage else "移动力 0  ·  回车结束回合"
@@ -1559,32 +1658,50 @@ func march_info(full=false):
 	elif a.port>=0 and not a.voyage and not route:caption="水上耗点减半 · 右键水道行船，右键港口上岸"
 	elif a.port>=0 and a.voyage:caption="航行中 · 水上耗点减半 · 上岸后行动点归零"
 	elif not route and a.p in s.river.docks and not s.moving(a):caption="已抵达海港 · 右键另一座海港直航" if a.p in s.river.seaports else "港口 · 造船后可远航" if a.p in s.river.ports else "渡口 · 右键对岸过河，上岸行动点归零"
-	var y=751 if full else 72
-	skin("tip",265 if full else 447,y,351 if full else 546,40)
-	center(441 if full else 720,y+9,caption,14 if full else 16,gold)
+	if full and not route and not probe:return
+	var y=8 if full else 72
+	last_march=caption
+	march_rect=Rect2(406,y,628,40)
+	skin("tip",406,y,628,40)
+	center(720,y+9,caption,16,gold)
+
+var last_march=""
+var march_rect=Rect2()
+const ARRIVAL=Rect2(12,121,368,72)
+func compact_footer():
+	return not g.selected and menu.city<0 and not g.carts.active(g) and not g.mobile.enabled
+func open_ground(pos):
+	return Rect2(276,655,814,75).has_point(pos) and compact_footer()
+func command_overlay(pos):
+	if g.mobile.enabled or g.hidden or g.before_map:return false
+	if menu.side_rect.has_point(pos) or news_rect.has_point(pos):return true
+	if g.selected and Rect2(406,72,628,40).has_point(pos):return true
+	if not menu.opened and not menu.target:
+		if Rect2(12,74,368,40).has_point(pos):return true
+		if ARRIVAL.has_point(pos) and s and s.arrivals():return true
+	return false
+func duplicate_news():
+	if not news_rect.has_area() or g.turns.folded:return false
+	for row in g.turns.latest(s).slice(0,3):
+		if s.note.begins_with("%s军 %s 率 %d 人自"%[s.side_name(row.side),row.name,row.men]):return true
+	return false
 
 func arrival_strip(mobile=false):
 	var rows=s.arrivals()
 	if not rows:return
-	var y=179 if mobile else 72
-	var height=66 if mobile else 46
-	var x=211 if mobile else 394
-	var width=1018 if mobile else 652
-	var size=24 if mobile else 17
-	var label="抵达 %d 条"%rows.size()
-	var close=106 if mobile else 67
-	var detail=149 if mobile else 96
-	plate(x,y,width,height)
-	var mid=y+(height-size-6)/2
-	text(x+14,mid,label,size,gold)
-	var offset=172 if mobile else 118
-	text(x+offset,mid,rows[0].body,size,white,width-offset-close-detail-26)
-	if mobile:
-		g.mobile.btn(self,x+width-close-detail-9,y+3,detail,"查看","抵达速报","select",height-6)
-		g.mobile.btn(self,x+width-close-4,y+3,close,"收起","收起抵达","normal",height-6)
-	else:
-		button(x+width-close-detail-9,y+4,detail,"查看","抵达速报",jade)
-		button(x+width-close-4,y+4,close,"收起","收起抵达",pale)
+	if not mobile:
+		plate(12,121,368,72)
+		text(25,128,"抵达  ·  %d 条"%rows.size(),16,gold)
+		text(25,158,rows[0].body,15,white,340)
+		button(220,126,75,"查看","抵达速报",jade,true,30)
+		button(300,126,69,"收起","收起抵达",pale,true,30)
+		explain(Rect2(15,156,361,34),rows[0].body)
+		return
+	plate(211,179,1018,66)
+	text(225,197,"抵达 %d 条"%rows.size(),24,gold)
+	text(383,197,rows[0].body,24,white,565)
+	g.mobile.btn(self,965,182,149,"查看","抵达速报","select",60)
+	g.mobile.btn(self,1119,182,106,"收起","收起抵达","normal",60)
 
 func agenda_panel():
 	window("军务    ·    第 %d 回合"%(s.state.day+1))
@@ -1710,6 +1827,12 @@ func paint_hint():
 	if hint_target.size.x>=850:y=138
 	if y<8:y=clampf(g.mouse.y+23,8,758)
 	y=minf(y,801-height)
+	if not g.panel and not s.event and not g.rts and not g.mobile.enabled:
+		var reserved=[march_rect,news_rect]
+		if not g.before_map and s.arrivals():reserved.append(ARRIVAL)
+		for area in reserved:
+			if area.has_area() and area.intersects(Rect2(x,y,w,height)):
+				y=area.position.y-height-6 if area.position.y>height+70 else area.end.y+6
 	hint_box=Rect2(x,y,w,height)
 	skin("tip",x,y+3,w,height,Color(0,0,0,.33))
 	skin("tip",x,y,w,height)

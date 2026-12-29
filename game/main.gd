@@ -147,7 +147,7 @@ func begin(side,year="legacy"):
 	turns=Turns.new()
 	focus=sim.armies[0].pos
 	smooth=focus
-	zoom=54
+	zoom=54 if Profile.lite else 116
 	distance=zoom
 	yaw=0.
 	pitch=.78
@@ -346,7 +346,7 @@ func restore_campaign(path):
 	smooth=focus
 	hidden=false
 	yaw=0.
-	zoom=54
+	zoom=54 if Profile.lite else 116
 	sim.msg("已恢复战役")
 	hud.sorts.clear()
 	labels={}

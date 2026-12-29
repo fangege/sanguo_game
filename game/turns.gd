@@ -42,9 +42,12 @@ func focus_at(g,p,id=-1):
 	g.pitch=.78
 	g.focus=g.sim.point(p)
 	g.smooth=g.focus
-	g.zoom=53.
+	g.zoom=53. if g.mobile.enabled else 102.
 	g.distance=g.zoom
 	g.selected=[id] if id in g.sim.armies and g.sim.armies[id].side==g.sim.player else []
+	if g.selected:
+		g.focus=g.location(g.sim.armies[id])
+		g.smooth=g.focus
 func next(g,first=false):
 	var s=g.sim
 	var units=pending(s)
@@ -119,12 +122,35 @@ func defense_checks(s):
 	rows.sort_custom(func(a,b):return a.days<b.days if a.days!=b.days else a.p<b.p)
 	return rows
 
+# Calculate once on opening the modal. Never interrupt an existing order.
+# The target is the visible besieger, not the isolated city's centre.
+func relief_options(s,c):
+	var enemy=s.war.current(s,c)
+	if not enemy or not s.sight.army(s,enemy):return []
+	var march=preload("res://game/march.gd").new()
+	var options=[]
+	for a in pending(s):
+		if a.men<=0 or a.port>=0 or a.p==c.p or a.queue:continue
+		if a.p in s.cities and s.war.current(s,s.cities[a.p]):continue
+		var route=s.path(a.p,enemy.p,a.side,s.march_mix(a))
+		if not route:continue
+		var plan=march.forecast(s,a,route)
+		if plan.costs.size()!=route.size():continue
+		var uncertain=route.any(func(p):return not s.sight.seen(p))
+		options.append({id=a.id,name=a.names[0],days=plan.days,cost=plan.ticks,uncertain=uncertain})
+	options.sort_custom(func(a,b):return a.cost<b.cost if a.days==b.days else a.days<b.days)
+	return options.slice(0,2)
+
 func offer_defense(g):
 	var s=g.sim
 	if active or s.event or g.panel or s.state.ends or s.state.get("defense_review",-1)==s.state.day:return false
 	defenses=defense_checks(s)
 	s.state.defense_review=s.state.day
 	if not defenses:return false
+	for row in defenses:
+		var town=s.cities[row.p]
+		row.supply_days=ceili(float(row.food)/s.war.consumption(s,town))
+		row.relief=relief_options(s,town)
 	g.hud.council.warning_page=0
 	g.hud.buttons=[]
 	g.panel="守城告急"

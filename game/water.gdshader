@@ -33,7 +33,11 @@ void fragment(){
   shallows=mix(smoothstep(.225,.52,bed),smoothstep(.04,.54,bed),south);
   foam=smoothstep(.37,.5,bed)*smoothstep(.44,.99,ribbons)*(.37+.6*a.x);
   glint=smoothstep(.67,.79,wave)*(.32+.68*b.x);
-  EMISSION=vec3(.34,.45,.43)*foam+vec3(.46,.51,.5)*glint;
+  float current=sin(p.y*.45+a.y*4.+p.x*.11-TIME*.46);
+  deep=mix(deep,vec3(.031,.143,.181),.37+.15*current);
+  pale=mix(pale,vec3(.108,.286,.218),.59);
+  foam*=.63+.23*current;
+  EMISSION=vec3(.19,.30,.28)*foam+vec3(.38,.44,.42)*glint;
  }
  if(style_id==5){
   deep=vec3(.092,.387,.446);pale=vec3(.39,.667,.553);

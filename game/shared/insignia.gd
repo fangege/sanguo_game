@@ -4,7 +4,7 @@ const FILE="user://insignia.cfg"
 const SWATCH=["2288ff","fa4739","ffc12b","18ca90","bd79ff","ff7caf","34dbea","e0e5eb","ff8724","85939f"]
 const DEFAULT={"own":0,"enemy":1,"aid":2,"none":9,"wei":0,"shu":1,"wu":3}
 static var picks=DEFAULT.duplicate()
-static var independent=false
+static var independent=true
 static var fixed_red=false
 static var economy=false
 static var revision=0
@@ -12,9 +12,9 @@ static var revision=0
 static func restore(path=FILE):
 	var cfg=ConfigFile.new()
 	cfg.load(path)
-	var mode=cfg.get_value("display","independent",false)
+	var mode=cfg.get_value("display","independent",true)
 	var quality=cfg.get_value("display","economy",false)
-	independent=mode is bool and mode
+	independent=mode if mode is bool else true
 	fixed_red=cfg.get_value("display","fixed_red",false)==true
 	economy=quality is bool and quality
 	for k in DEFAULT:

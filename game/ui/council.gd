@@ -19,6 +19,20 @@ func handle(g,key):
 	if g.panel=="守城告急":
 		if key=="守前":warning_page=maxi(0,warning_page-1)
 		if key=="守后":warning_page+=1
+		if key.begins_with("援军/"):
+			var p=int(key.get_slice("/",1))
+			var id=int(key.get_slice("/",2))
+			var c=s.cities.get(p)
+			if c and c.side==s.player and g.turns.relief_options(s,c).any(func(a):return a.id==id):
+				var a=s.armies[id]
+				g.panel=""
+				g.carts.selected=null
+				g.turns.focus_at(g,a.p,id)
+				g.focus=s.point(p)
+				g.smooth=g.focus
+				g.toggle_map()
+				s.msg(a.names[0]+"部待命 · 按 M 查看"+c.title+"，右键围城部队接战")
+			return true
 		if key.begins_with("查围/"):
 			var city=s.cities.get(int(key.get_slice("/",1)))
 			if city and city.side==s.player:
@@ -155,8 +169,8 @@ func warnings(h):
 func defense_warnings(h):
 	var rows=h.g.turns.defenses
 	h.window("守城告急   ·   %d 处"%rows.size(),112)
-	h.text(532,142,"敌军即将具备强攻条件，请及时增援或解围",18,h.gold)
-	for col in [[292,"被围据点"],[531,"敌军围城进度"],[767,"城防耐久"],[967,"守粮"],[1175,"查看"]]:
+	h.text(490,142,"选择援军查看全图，右键下令前不会调动部队",17,h.gold)
+	for col in [[249,"据点"],[415,"围城进度"],[558,"城防"],[687,"守粮 / 轮数"],[965,"待命援军 · 预计接战"],[1190,"查看"]]:
 		h.center(col[0],204,col[1],17,h.amber)
 	var pages=maxi(1,ceili(rows.size()/7.))
 	warning_page=clampi(warning_page,0,pages-1)
@@ -164,10 +178,15 @@ func defense_warnings(h):
 		var r=rows[warning_page*7+i]
 		var y=235+53*i
 		h.skin("quiet",180,y,1078,49)
-		h.center(292,y+12,r.title,19,h.gold)
-		h.center(531,y+12,"敌军可强攻" if r.status=="可攻城" else r.status,18,h.coral if r.days<=1 else h.gold)
-		h.center(767,y+12,str(r.wall),17)
-		h.center(967,y+12,str(r.food),17)
-		h.button(1110,y+5,131,"定位","查围/"+str(r.p),h.jade)
-	h.text(196,635,"倒计时结束后，敌军可以强攻，也可能继续围困。",16,h.mist)
+		h.center(249,y+12,r.title,18,h.gold)
+		h.center(415,y+12,"敌军可强攻" if r.status=="可攻城" else r.status,17,h.coral if r.days<=1 else h.gold)
+		h.center(558,y+12,str(r.wall),16)
+		h.center(687,y+12,"%d / %d轮"%[r.food,r.supply_days],16,h.coral if r.supply_days<=1 else h.white)
+		if not r.relief:h.center(965,y+12,"暂无可达的待命队伍",16,h.muted)
+		for j in r.relief.size():
+			var a=r.relief[j]
+			var eta="本轮" if a.days==1 else "%d轮"%a.days
+			h.button(784+182*j,y+5,176,a.name+" · "+eta+("?" if a.uncertain else ""),"援军/%d/%d"%[r.p,a.id],h.pale)
+		h.button(1151,y+5,91,"定位","查围/"+str(r.p),h.jade)
+	h.text(196,635,"接战含本轮，? 表示途经迷雾。敌军可能先攻。",16,h.mist)
 	pager(h,warning_page,pages,"守")

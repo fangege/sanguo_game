@@ -229,9 +229,9 @@ func draw(h):
 		var y=665+i*46
 		h.button(231,y,37,"" if art.icons else ["全图","天下","配色"][i],k,h.pale,true,40)
 		art.icon(h,[34,20,5][i],235,y+6,29)
-	art.panel(h,Rect2(276,655,814,155))
-	art.panel(h,Rect2(1090,655,350,155))
 	var cart=g.carts.active(g)
+	art.panel(h,Rect2(276,730,814,80) if h.compact_footer() else Rect2(276,655,814,155))
+	art.panel(h,Rect2(1090,655,350,155))
 	if cart:g.carts.footer(h,cart)
 	else:
 		info.draw(h,city)
@@ -249,7 +249,7 @@ func draw(h):
 		news_until=g.t+6
 	if not opened and not target:h.arrival_strip()
 	if g.t<news_until and not g.turns.folded and not opened:h.news_strip()
-	if target or s.timer>0:
+	if target or (s.timer>0 and not h.duplicate_news()):
 		h.skin("tip",398,599,644,43)
 		h.center(720,609,target+" · 左键选择目标，Esc 取消" if target else s.note,16,h.gold)
 	drop(h)
@@ -400,6 +400,7 @@ func input(g,e):
 					g.action("交涉/"+b[1].get_slice("/",1))
 		return e.button_index!=MOUSE_BUTTON_LEFT
 	if e.button_index not in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]:return false
+	if g.hud.command_overlay(g.mouse):return false
 	if e.button_index==MOUSE_BUTTON_RIGHT:
 		target=""
 		if (g.mouse.y>64 and g.mouse.y<655 and not g.hud.news_rect.has_point(g.mouse)) or g.hud.mapbox.has_point(g.mouse):city=-1

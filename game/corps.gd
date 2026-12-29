@@ -209,6 +209,19 @@ func weight(o,ec,k):
 	var v=sync(o)
 	for i in 7:sum+=v[i]*ec.scale.units[K[i]][k]
 	return sum/maxi(1,total(o.mix))
+# Read-only. Older saves may have only a class, without a roster.
+func field_label(a):
+	if a.men<=0:return "仅武将"
+	if not a.has("mix") or a.mix.size()!=K.size():return a.get("kind","部队")
+	var primary=-1
+	var kinds=0
+	for i in K.size():
+		if a.mix[i]<=0:continue
+		kinds+=1
+		if primary<0 or a.mix[i]>a.mix[primary]:primary=i
+	if primary<0:return "民兵"
+	return K[primary]+("为主" if kinds>1 else "")
+
 func summary(o):
 	var parts=[]
 	var v=sync(o)

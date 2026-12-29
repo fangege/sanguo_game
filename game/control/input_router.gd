@@ -180,7 +180,7 @@ func _input(g, e):
 	if e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 		g.zoom_in(.83 if e.button_index==MOUSE_BUTTON_WHEEL_UP else 1.21)
 		return
-	if not g.hidden and not g.before_map and (g.hud.menu.side_rect.has_point(g.mouse) or g.hud.news_rect.has_point(g.mouse)):return
+	if not g.hidden and not g.before_map and g.hud.command_overlay(g.mouse):return
 	if not g.hidden and not g.before_map and e.button_index==MOUSE_BUTTON_LEFT and g.mouse.distance_to(Vector2(1387,123))<30:
 		g.yaw=0.0
 		return
@@ -190,7 +190,7 @@ func _input(g, e):
 		elif e.button_index==MOUSE_BUTTON_RIGHT:
 			g.orders.travel(g,g.sim.nearest(pos),e.shift_pressed)
 		return
-	if not g.hidden and not g.before_map and (g.mouse.y<64 or g.mouse.y>655):return
+	if not g.hidden and not g.before_map and (g.mouse.y<64 or g.mouse.y>655 and not g.hud.open_ground(g.mouse)):return
 	if g.before_map and not g.hidden and g.hud.atlas.has_point(g.mouse):
 		if g.mouse.distance_to(Vector2(1364,78))<50 and e.button_index==MOUSE_BUTTON_LEFT:return
 		var target=g.hud.map_pick(g.mouse)

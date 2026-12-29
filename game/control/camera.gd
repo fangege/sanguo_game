@@ -6,7 +6,13 @@ func camera(g, dt):
 	g.focus=g.focus.clamp(Vector2(-1,-1),Vector2(g.sim.w*18-9,(g.sim.h-1)*g.sim.DZ))
 	g.smooth=g.smooth.lerp(g.focus,1-exp(-dt*9))
 	g.distance=lerpf(g.distance,g.zoom,1-exp(-dt*11))
-	var p=g.world.at(g.smooth)+Vector3.UP*2
+	var lift=2.
+	if g.distance<32 and g.selected and not g.hidden and not g.mobile.enabled:
+		var a=g.sim.armies[g.selected[0]]
+		if not g.sim.stationed(a):
+			var proximity=1.-smoothstep(0.,5.,g.smooth.distance_to(g.location(a)))
+			lift-=.83*proximity*(1.-smoothstep(14.,32.,g.distance))
+	var p=g.world.at(g.smooth)+Vector3.UP*lift
 	g.cam.position=p+Vector3(sin(g.yaw)*cos(g.pitch),sin(g.pitch),cos(g.yaw)*cos(g.pitch))*g.distance
 	g.cam.look_at(p)
 
@@ -41,6 +47,12 @@ func zoom_in(g, factor):
 	if g.before_map:
 		if factor<1:g.leave_map()
 		return
+	# A squad sharing a city tile is drawn beside its walls. Zoom on the
+	# displayed position only if the player has not panned away.
+	if factor<1 and g.zoom*factor<64 and g.selected and not g.panel and not g.hidden:
+		var a=g.sim.armies.get(g.selected[0])
+		if a and not g.sim.stationed(a) and g.focus.distance_to(a.pos)<2.:
+			g.focus=g.location(a)
 	g.zoom=clampf(g.zoom*factor,g.MIN_ZOOM,g.MAX_ZOOM)
 
 func slide(g, v):

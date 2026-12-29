@@ -56,10 +56,10 @@ func draw(h,city):
 		h.explain(Rect2(778,671,300,126),"战马、铁和木材逐轮累积，编队出征时消耗")
 		return
 	if not g.selected or g.selected[0] not in s.armies:
-		art.icon(h,21,300,677,112)
-		h.title(440,678,s.side_name(s.player)+"军   ·   三分归一",25)
-		h.text(440,723,"占领全部 %d 个据点    ·    现有 %d 支队伍"%[s.cities.size(),s.my_units().size()],18)
-		h.text(440,761,"空格定位待命队伍    Z 打开全部队伍    Y 查看外交",16,h.muted)
+		art.icon(h,21,296,740,55)
+		h.title(369,748,s.side_name(s.player)+"军",22)
+		h.text(476,751,"据点 %d / %d   ·   待命 %d 队"%[s.total(s.player),s.cities.size(),g.turns.pending(s).size()],17,h.white)
+		h.text(765,752,"空格  换队     M  全图     Y  外交",16,h.amber)
 		return
 	var a=s.armies[g.selected[0]]
 	var pair=h.strength(a)
@@ -79,7 +79,14 @@ func draw(h,city):
 		h.text(424,y,r[0],14)
 		h.gauge(463,y+7,98,8,r[1],r[2],r[3])
 		h.text(569,y,"%d / %d"%[r[1],r[2]],14,h.white)
-	h.text(424,774,"体力 %d%%    "%pair[1]+("城粮 %d"%s.cities[a.p].grain if s.stationed(a) else "携粮 %d"%a.grain),14,h.coral if s.supply_alarm(a) else h.muted)
+	var food="城粮 %d"%s.cities[a.p].grain if s.stationed(a) else "携粮 %d"%a.grain
+	if not a.men:food="免军粮"
+	elif s.stationed(a) and s.war.current(s,s.cities[a.p]):
+		food="守粮 %d"%s.cities[a.p].get("siege_food",0)
+	elif not s.stationed(a):
+		var burn=s.economy.ration(a,s)
+		if burn:food+=" · 约%d轮"%int(a.grain/burn)
+	h.text(424,774,"体力 %d%%   "%pair[1]+food,14,h.coral if s.supply_alarm(a) else h.muted)
 	h.explain(Rect2(420,768,250,32),s.supply_hint(a))
 	for j in range(1,a.names.size()):
 		var y=678+56*(j-1)
@@ -105,6 +112,13 @@ func draw(h,city):
 	for i in 7:
 		if mix[i]:kinds.append(i)
 	var step=mini(80,339/maxi(1,kinds.size()))
+	if kinds.size()<=2:
+		var pos=748+step*kinds.size()
+		var route=a.voyage if a.voyage else a.path
+		var goal=s.place_name(route.back()) if route and s.sight.seen(route.back()) else "未知区域"
+		h.text(pos,682,"所在  "+s.place_name(a.p),16,h.white,1074-pos)
+		h.text(pos,720,"前往  "+goal if route else "城内驻守" if s.stationed(a) else "水上行军" if a.port>=0 else s.terrain_name(a.p),16,h.amber,1074-pos)
+		h.text(pos,758,"每轮需粮  %d"%s.economy.ration(a,s) if a.men else "仅武将",15,h.muted,1074-pos)
 	for j in kinds.size():
 		var i=kinds[j]
 		var x=735+j*step

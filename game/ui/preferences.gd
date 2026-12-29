@@ -25,7 +25,7 @@ func handle(g,key):
 				g.hud.buttons.clear()
 			"默认":
 				g.Insignia.picks=g.Insignia.DEFAULT.duplicate()
-				g.Insignia.independent=false
+				g.Insignia.independent=true
 				g.Insignia.fixed_red=false
 				g.Insignia.economy=false
 			"关系","独立":
