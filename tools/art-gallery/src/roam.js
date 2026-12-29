@@ -1,3 +1,4 @@
+import {network} from './itineraries.js'
 import {actions,actionKey} from './scholar-motion.js'
 import {junction} from './byways.js'
 import {followCamera} from './roadview.js'
@@ -22,7 +23,7 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
  const onFoot=()=>day.s.follow<0&&!day.s.ride&&!geo.afloat(...day.s.player)
  const ui=document.createElement('div')
  ui.className='cs-life'
- window.__ice?.link({sim:day,f:geo,act:motion,camera,group:district.group,render:renderer,world:district,ui,draw:redraw,clear:()=>{keys.clear();stick=[0,0]},map:()=>openMap(),paint:()=>paint()})
+ window.__ice?.link({hero:model.hero,roads:network(geo),sites,enter:enterTemple,sim:day,f:geo,act:motion,camera,group:district.group,render:renderer,world:district,ui,draw:redraw,clear:()=>{keys.clear();stick=[0,0]},map:()=>openMap(),paint:()=>paint()})
  const btn=(k,v)=>'<button data-cmd="'+k+'">'+v+'</button>'
  const options=rows=>rows.map((n,i)=>'<option value="'+i+'">'+n+'</option>').join('')
  const yards=districts(district.group,day.courts,uniforms,renderer)
@@ -193,7 +194,7 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
   const range=cameraRange(target,v,length,{indoor:!!(room||q),closed,dt})
   model.hero.visible=s.follow<0&&range>.039
   camera.position.copy(target).addScaledVector(v,range);ctl.target.copy(target);camera.lookAt(target)
-  model.uncover(target,camera.position)
+  model.uncover(target,camera.position);window.__ice?.pose?.(dt)
   chart(p,s.bearing,day.poses,map.hud(p,s.bearing))
   if(!last||last.distanceTo(target)>.55){
    shadow(target,1.56);last=target.clone()
