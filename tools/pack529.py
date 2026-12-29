@@ -11,7 +11,7 @@ PREVIOUS = "42d7be54bd0b0dcdabf5cd00ee8708db09ec7125108ffbdd32aa4cf27e16cba5"
 LAYERS = [
     ["ui","themes/jade","readout"],
     ["country","themes/qingxi","themes/landscape","relief"],
-    ["scene","tactic_fx","motion"],
+    ["scene","tactic_fx","motion","stage"],
 ]
 
 def pack(source, update, dest):

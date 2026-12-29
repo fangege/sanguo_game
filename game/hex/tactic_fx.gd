@@ -80,11 +80,25 @@ func cast(h,s,t):
 			h.draw_arc(c,59.+35.*k,-PI*.94,-PI*.06,42,Color(SKY,f),5.,true)
 	if t<s.impact:return
 	var intensity=f*(.7 if r.blocked else 1.)
+	# The cast follows the affected hexes, including secondary targets on slopes.
+	for tile in r.tiles:
+		var a=s.point(tile)
+		var wave=clampf((k-.067*b.dist(r.at,tile))/.47,0.,1.)
+		if wave>0. and wave<1.:
+			var ring=PackedVector2Array()
+			for j in 25:
+				var theta=j*PI/12.
+				ring.append(a+Vector2(1.,.65)*Vector2.from_angle(theta)*(7.+31.*sqrt(wave)))
+			h.draw_polyline(ring,Color(tint,intensity*sin(PI*wave)),2.5,true)
 	h.draw_arc(c,18.+(98. if r.tiles.size()>1 else 49.)*sqrt(k),0,TAU,48,Color(tint,f),3.,true)
 	match r.name:
 		"火攻":
 			for p in r.burn:
 				var a=s.point(p)
+				for j in 7:
+					var life=fposmod(k*1.55+j*.37,.999)
+					var ash=a+Vector2(sin(j*2.4)*20.+life*12.,-life*49.)
+					h.draw_line(ash,ash+Vector2(-1.7,4.),Color(1.,.81,.35,(1.-life)*intensity),2.,true)
 				h.draw_circle(a,39.*intensity,Color(.8,.13,.01,.36*f))
 				flames(h,a+Vector2(0,12),t*1.7+float(p.x),intensity*(1.38 if p==r.at else .84))
 		"水淹":
@@ -100,15 +114,16 @@ func cast(h,s,t):
 						h.draw_circle(a+Vector2(0,6.),3.+2.*cos(i*4.),Color(WHITE,intensity))
 					prev=a
 		"雷击":
+			var flash=1.-smoothstep(.02,.56,k)
 			for branch in [-1,0,1]:
 				var a=c
 				for j in range(1,16):
-					var v=c+Vector2(branch*j*4.+sin(j*74.+floorf(t*16.))*16.,-j*20.)
-					h.draw_line(a,v,Color(.34,.1,1.,.47*f),17. if branch==0 else 7.,true)
-					h.draw_line(a,v,Color(.52,.83,1.,f),8. if branch==0 else 3.,true)
-					h.draw_line(a,v,Color(WHITE,intensity),4. if branch==0 else 1.,true)
+					var v=c+Vector2(branch*j*4.+sin(j*74.+floorf(t*10.))*16.,-j*20.)
+					h.draw_line(a,v,Color(.34,.1,1.,.47*flash),17. if branch==0 else 7.,true)
+					h.draw_line(a,v,Color(.52,.83,1.,flash),8. if branch==0 else 3.,true)
+					h.draw_line(a,v,Color(WHITE,flash*intensity),4. if branch==0 else 1.,true)
 					a=v
-			h.draw_circle(c,38.*intensity,Color(WHITE,.7*f))
+			h.draw_circle(c,31.*intensity,Color(WHITE,.65*flash))
 		"东风":
 			for u in b.units.values():
 				if u.s!=r.side or u.k==8:continue

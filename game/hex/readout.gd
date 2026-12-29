@@ -5,13 +5,14 @@ var expanded=false
 const LIST=Rect2(1118,150,306,432)
 const COUNT=Rect2(1307,82,123,63)
 const DANGER=Rect2(8,544,103,39)
+const SHAKE=Rect2(1307,153,123,38)
 const ORDER=Rect2(8,590,103,39)
 const ACTIVE=Color("8bedd0")
 const WARM=Color("ffd390")
 const DIM=Color("a7b1b9")
 
 func blocks(pos):
-	return COUNT.has_point(pos) or DANGER.has_point(pos) or ORDER.has_point(pos) or (expanded and LIST.has_point(pos))
+	return SHAKE.has_point(pos) or COUNT.has_point(pos) or DANGER.has_point(pos) or ORDER.has_point(pos) or (expanded and LIST.has_point(pos))
 
 func pending(b):
 	var n=Vector2i.ZERO
@@ -95,6 +96,10 @@ func orders(h,ui,state):
 	h.center(1368,88,("待令" if b.phase==0 else "军列")+("  −" if expanded else "  +"),16,s.GOLD)
 	h.center(1368,114,status,16,s.LIGHT)
 	h.buttons.append([COUNT,"军列"])
+	if not expanded:
+		s.plaque(h,SHAKE,s.backing,s.GOLD,5.)
+		h.center(1368,160,"震动 "+("开" if ui.scene.motion.shake else "关")+" J",16,s.LIGHT)
+		h.buttons.append([SHAKE,"震动"])
 	for r in [DANGER,ORDER]:
 		var threat=r==DANGER
 		var active=threats if threat else expanded

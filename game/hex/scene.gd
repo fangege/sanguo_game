@@ -1,6 +1,7 @@
 extends RefCounted
 # Presentation only. Snapshot a single order so impacts use actual resolved losses.
 var stage
+var motion=preload("res://game/hex/motion.gd").new()
 var fx=preload("res://game/hex/tactic_fx.gd").new()
 var cells=[]
 var valley
@@ -336,6 +337,8 @@ func physical_fx(h,t):
 	if action=="斩将":
 		var i=mini(floori(charge_step()),cells.size()-2)
 		dir=point(cells[i]).direction_to(point(cells[i+1]))
+	motion.trail(h,self,t)
+	motion.clash(h,self,t,contact,dir)
 	if charge and t<impact+.12:
 		var head=stage.terrain.project(stage.bodies[actor][0].position)
 		var strength=smoothstep(.12,.32,t)*(1.-smoothstep(impact,impact+.12,t))
@@ -481,6 +484,8 @@ func effects(h):
 		number(h,c,("反击 " if id==actor else "")+("-" if lost>0 else "+")+str(absi(lost)),k,Color("ff9574") if lost>0 else Color("7cffbc"))
 
 func number(h,c,label,k,color):
-	var y=c.y-24-31*k
-	h.center(c.x+1,y+2,label,21,INK)
-	h.center(c.x,y,label,21,color)
+	var y=c.y-23.-34.*(1.-pow(1.-k,2.))
+	var size=21+roundi(4.*(1.-smoothstep(.0,.2,k)))
+	var fade=1.-smoothstep(.79,1.,k)
+	h.center(c.x+1,y+2,label,size,Color(INK,fade))
+	h.center(c.x,y,label,size,Color(color,fade))

@@ -202,6 +202,9 @@ func command(key):
 		if key=="确认撤退":b.lose(0,"主动撤退")
 		confirm=false
 		return
+	if key=="震动":
+		scene.motion.shake=not scene.motion.shake
+		return
 	if key=="军列":
 		readout.expanded=not readout.expanded
 		return
@@ -379,6 +382,7 @@ func input(e,buttons):
 			KEY_HOME:scene.stage.overview()
 			KEY_V:command("镜头")
 			KEY_G:command("网格")
+			KEY_J:command("震动")
 			KEY_T:command("射界")
 			KEY_L:command("军列")
 			KEY_M:command("音效")
@@ -605,7 +609,7 @@ func draw(h):
 	var u=b.units.get(selected)
 	var ok=ready() and u!=null and b.active(u)
 	var stage=scene.stage
-	h.draw_texture_rect(view.get_texture(),style.region,false)
+	h.draw_texture_rect(view.get_texture(),Rect2(style.region.position+stage.kick,style.region.size),false)
 	style.light_edges(h)
 	h.draw_set_transform(stage.screen_center-stage.shift*stage.zoom,0.,Vector2.ONE*stage.zoom)
 	if grid:

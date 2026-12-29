@@ -70,7 +70,10 @@ func run():
 	ui.advance(full*.25,Vector2.ZERO)
 	check(sc.stage.bodies[15][0].position.distance_to(going)<.01,"换肤后原路折返")
 	ui.advance(full*.26,Vector2.ZERO)
-	check(sc.stage.bodies[15][0].position.distance_to(sc.stage.terrain.place(start)+Vector3(1.38,0,-1.52))<.01 and ui.ready(),"返回原队的武将站位并恢复操作")
+	# A bound rider stands beside the formation, not at the tile centre's height.
+	var resting=sc.stage.terrain.place(start)+Vector3(1.38,0,-1.52)
+	resting.y=sc.stage.terrain.contact_height(resting.x,resting.z)
+	check(sc.stage.bodies[15][0].position.distance_to(resting)<.01 and ui.ready(),"返回原队的武将站位并恢复操作")
 	check(enemy.hp==initial_hp-b.duel_damage(u,enemy) and shield.p==end,"往返伤害只结算一次")
 	b.begin()
 	u.skill="斩将"

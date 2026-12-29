@@ -4,6 +4,7 @@ const Rampart=preload("res://game/hex/rampart.gd")
 const Country=preload("res://game/hex/country.gd")
 var terrain=Country.new()
 var style
+var kick=Vector2.ZERO
 var screen_center=Vector2(570,413)
 var region=Rect2(0,66,1140,694)
 var forts={}
@@ -79,7 +80,7 @@ func close_up(p):
 	pan(Vector2.ZERO)
 
 func ground_under(pixel):
-	var pos=(pixel-region.position)*1.5
+	var pos=(pixel-region.position-kick)*1.5
 	var ray=cam.project_ray_normal(pos)
 	var eye=cam.project_ray_origin(pos)
 	var world=eye-ray*(eye.y/ray.y)
@@ -308,6 +309,8 @@ func setup(board,pack=null,roster=null):
 	for i in 22:debris.append(terrain.add_mesh(brick,Vector3.ZERO))
 
 func update_units(scene):
+	kick=scene.motion.contact(scene)
+	screen_center=region.get_center()+kick
 	var active=scene.active()
 	var step=scene.time()
 	var attack=active and scene.action!="行军"
@@ -368,6 +371,9 @@ func update_units(scene):
 		var hit=0.
 		var recoil=0.
 		var rush=playing and scene.action in ["冲击","斩将"]
+		var injured=attack and not delayed and scene.motion.suffered(scene,u)
+		var counter=attack and scene.motion.riposte(scene) and u.p==scene.cell and u.k<7
+		var answer=scene.motion.reply(step,scene.impact) if counter else 0.
 		if walking:
 			var f=scene.travel()*(scene.cells.size()-1)
 			var j=mini(floori(f),scene.cells.size()-2)
@@ -398,11 +404,16 @@ func update_units(scene):
 			angle=atan2(end.x-pos.x,end.z-pos.z)
 			var wind=smoothstep(0.,.16,step)*(1.-smoothstep(.16,.33,step))
 			var recover=1.-smoothstep(scene.impact+.055,.94,step)
+			if rush:recover=1.-smoothstep(scene.impact+.032,.96,step)
 			var strike=smoothstep(scene.impact-.15,scene.impact,step)*recover
 			hit=strike-.28*wind
 			if scene.action in ["冲击","长枪","盾击","短兵"]:
 				var depth={"冲击":.61,"长枪":.37,"盾击":.46,"短兵":.49}[scene.action]
-				var drive=pow(clampf((step-.1)/(scene.impact-.1),0.,1.),1.65) if rush else smoothstep(.16,scene.impact,step)
+				var drive=pow(clampf((step-.1)/(scene.impact-.1),0.,1.),2.12) if rush else smoothstep(.16,scene.impact,step)
+				if injured:
+					recoil=.47*scene.motion.recoil(step,scene.impact+.18)
+					hit-=recoil
+					drive-=.36*recoil
 				pos=pos.lerp(end,depth*drive*recover-.048*wind)
 				pos.y=maxf(pos.y,terrain.level(pos.x,pos.z))
 			elif scene.action=="投石":
@@ -410,13 +421,15 @@ func update_units(scene):
 			elif scene.action in ["射箭","射将"]:
 				hit=.62*smoothstep(0.,.12,step)*(1.-smoothstep(.18,.32,step))
 			angle=lerp_angle(angle,1.11*facing,smoothstep(.75,1.,step))
-		elif attack and scene.action not in b.arts.RANGE and scene.cell==u.p and step>=scene.impact and (scene.action not in ["斩将","射将"] or u.k==7):
-			var elapsed=step-scene.impact
+		elif injured:
 			var force={"射将":.47,"斩将":.83,"冲击":.86,"投石":.7,"盾击":.58,"长枪":.43,"短兵":.39,"射箭":.21}.get(scene.action,.19)
-			recoil=force*smoothstep(0.,.06,elapsed)*(1.-smoothstep(.065,.31,elapsed))
+			recoil=force*scene.motion.recoil(step,scene.impact)
+			if counter:
+				angle=lerp_angle(angle,atan2(scene.stage.terrain.place(scene.before[scene.actor].p).x-pos.x,scene.stage.terrain.place(scene.before[scene.actor].p).z-pos.z),answer)
+				hit=answer
 			var away=pos-terrain.place(scene.before[scene.actor].p)
 			away.y=0.
-			pos+=away.normalized()*recoil*(.26 if garrison else 1.)
+			pos+=away.normalized()*(recoil-.84*answer)*(.26 if garrison else 1.)
 		if garrison:pos+=deck(u.p)
 		var stacked=u.k==7 and (garrison or b.occupant(u.p)!=-1) and (not playing or scene.action=="射将" or scene.action in b.arts.RANGE) and not accompanying
 		if stacked:pos+=Vector3(1.38,0,-1.52)
@@ -493,13 +506,19 @@ func update_units(scene):
 			if playing and attack:
 				action=5 if u.k==4 and b.wall_hp(scene.cell,scene.walls)>0 else 2
 				phase=step
-			elif attack and not delayed and scene.before.has(id) and u.k<7 and scene.counts[id]>b.army.count[id]:
+				if injured and step>scene.impact+.18:
+					action=3
+					phase=smoothstep(scene.impact+.18,1.,step)
+			elif counter and step>scene.impact+.08:
+				action=2
+				phase=smoothstep(scene.impact+.08,.96,step)
+			elif injured:
 				action=3
 				phase=minf(1.,(step-scene.impact)*scene.duration/.42)
 			elif not active and readied==id and u.k in [1,2,3,5,6]:
 				action=6 if u.k==3 and u.mp<=0 else 5
 				phase=fposmod(scene.clock/batch.motion_data.clips[action][1],1.) if u.k==6 or action==6 else .5
-			batch.pose(close,scene.clock,envelope if walking else 0.,hit,recoil,false,action,phase)
+			batch.pose(close,scene.clock,envelope if walking or rush else 0.,hit,recoil,false,action,phase)
 		for j in nodes[1].size():
 			var man=nodes[1][j]
 			var stride=sin(scene.age*(21. if horse else 15.)+j*.61)*envelope
