@@ -35,10 +35,10 @@ export function gesture(T,z,W,env){
   }
   const p=s.pos,inside=Math.abs(p[0]-923)<2.04&&Math.abs(p[1]-584.95)<.94
   if(z.feast||inside){
-   const target=z.feast?grid(923,586.55,.39):grid(...p,.24)
-   z.camera.position.copy(z.feast?grid(923.35,588.29,1.25):grid(p[0],p[1]+.68,2.56))
+   const target=z.feast?grid(922.24,586.55,.39):grid(...p,.24)
+   z.camera.position.copy(z.feast?grid(922.67,588.29,1.25):grid(p[0],p[1]+.68,2.56))
    z.camera.lookAt(target);root.visible=true
-   if(z.feast){root.position.copy(grid(922.54,586.57,-.12));root.rotation.y=1.86}
+   if(z.feast){root.position.copy(grid(921.79,586.72,-.12));root.rotation.y=1.86}
   }
   smoke.count=chips.count=0
   if(W.dist(s.pos,[923,587])<18&&(s.ready>s.t||s.t>1010||z.feast)){
