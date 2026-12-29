@@ -23,7 +23,7 @@ export function roam(el,district,ctl,camera,redraw,shadow,light,hemi,uniforms,re
  const onFoot=()=>day.s.follow<0&&!day.s.ride&&!geo.afloat(...day.s.player)
  const ui=document.createElement('div')
  ui.className='cs-life'
- window.__ice?.link({hero:model.hero,roads:network(geo),sites,enter:enterTemple,sim:day,f:geo,act:motion,camera,group:district.group,render:renderer,world:district,ui,draw:redraw,clear:()=>{keys.clear();stick=[0,0]},map:()=>openMap(),paint:()=>paint()})
+ window.__ice?.link({light,hemi,uniforms,three:{texture:T.CanvasTexture,point:T.PointLight,plane:T.PlaneGeometry,circle:T.CircleGeometry},hero:model.hero,roads:network(geo),sites,enter:enterTemple,sim:day,f:geo,act:motion,camera,group:district.group,render:renderer,world:district,ui,draw:redraw,clear:()=>{keys.clear();stick=[0,0]},map:()=>openMap(),paint:()=>paint()})
  const btn=(k,v)=>'<button data-cmd="'+k+'">'+v+'</button>'
  const options=rows=>rows.map((n,i)=>'<option value="'+i+'">'+n+'</option>').join('')
  const yards=districts(district.group,day.courts,uniforms,renderer)
