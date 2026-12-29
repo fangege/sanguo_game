@@ -3,6 +3,7 @@ render_mode cull_disabled, specular_disabled;
 uniform sampler2D detail : repeat_enable, filter_linear_mipmap;
 uniform sampler2D layout_map : repeat_disable, filter_linear_mipmap;
 uniform sampler2D pasture : source_color,repeat_enable,filter_linear_mipmap_anisotropic;
+uniform sampler2D march_lanes : repeat_disable,filter_linear;
 uniform bool waterway=true;
 uniform bool siege=false;
 varying vec3 p;
@@ -32,11 +33,8 @@ void fragment(){
  grass=mix(grass,vec3(.58,.476,.272),tile.r*.48);
  // Each lane meets its crossing, then breaks into two worn wheel tracks.
  float row=floor((uv.y+15.)/30.);
- float span=smoothstep(4.3,22.,abs(uv.x));
- float north=5.6*sin(uv.x*.078+1.7)+1.2*sin(uv.x*.29);
- float center=-3.35*sin(uv.x*.125)+1.43*sin(uv.x*.25-.9);
- float south=6.3*sin(uv.x*.117+.4)+1.15*sin(uv.x*.332);
- float bend=(row<-.5?north:(row>.5?south:center))*span;
+ vec3 offsets=(texture(march_lanes,vec2((uv.x*.5+32.5)/65.,.5)).rgb-.5)*16.;
+ float bend=-(row<-.5?offsets.r:(row>.5?offsets.b:offsets.g));
  float lane=abs(uv.y-row*30.+bend+.36*(brush.g-.5));
  float secondary=step(.5,abs(row));
  if(siege){lane+=secondary*4.*smoothstep(-21.,-4.,uv.x);}
@@ -50,8 +48,9 @@ void fragment(){
  float shore=valley*(1.-smoothstep(-.49,.35,p.y+.28*(blades.g-.5)));
  grass=mix(grass,mix(vec3(.343,.31,.232),vec3(.688,.587,.401),brush.g),shore);
  vec3 stone=mix(vec3(.212,.259,.223),vec3(.563,.501,.37),brush.g*.58+blades.b*.42);
- grass=mix(grass,stone,max(tile.g*.78,smoothstep(.12,.46,1.-n.y)));
+ grass=mix(grass,stone,max(tile.g*.70,smoothstep(.031,.25,1.-n.y))*(1.-.68*track));
  vec3 swamp=mix(vec3(.305,.352,.184),vec3(.12,.296,.268),smoothstep(.37,.6,wind.g*.48+brush.b*.52));
+ grass*=1.-.26*smoothstep(.025,.20,1.-n.y)+.08*smoothstep(.35,2.3,p.y);
  float fringe=smoothstep(.7,1.,max(abs(uv.x)/72.,abs(uv.y)/57.));
  float sky=texture(detail,uv*.0038+vec2(.16,.24)).b;
  float shade=smoothstep(.44,.7,sky*.79+wind.g*.21);

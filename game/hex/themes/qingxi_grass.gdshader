@@ -3,6 +3,7 @@ render_mode cull_disabled, specular_disabled;
 uniform sampler2D detail : repeat_enable,filter_linear_mipmap;
 uniform sampler2D layout_map : repeat_disable,filter_linear_mipmap;
 uniform sampler2D pasture : source_color,repeat_enable,filter_linear_mipmap;
+uniform sampler2D march_lanes : repeat_disable,filter_linear;
 uniform bool waterway=true;
 uniform bool siege=false;
 varying vec3 p;
@@ -28,13 +29,16 @@ void fragment(){
  grass=mix(grass,upland,tile.g*(.32+.37*slope));
  grass*=.92+.19*height;
  grass*=1.-.27*slope;
- grass=mix(grass,rock,slope*.33);
+ grass=mix(grass,rock,slope*.55);
+ grass*=1.-.19*tile.g+.12*height;
  float row=floor((uv.y+15.)/30.);
- float bend=sin(uv.x*.127+row*2.7)*3.1+sin(uv.x*.274)*.91;
- float lane=abs(uv.y-row*30.+bend*smoothstep(4.,24.,abs(uv.x))+.22*(tuft.g-.5));
+ vec3 offsets=(texture(march_lanes,vec2((uv.x*.5+32.5)/65.,.5)).rgb-.5)*16.;
+ float bend=-(row<-.5?offsets.r:(row>.5?offsets.b:offsets.g));
+ float lane=abs(uv.y-row*30.+bend+.22*(tuft.g-.5));
  float width=1.19-.38*abs(row);
  float path=1.-smoothstep(.41,1.4,(lane+.62*(fine.b-.5)+.72*(tuft.g-.5))/width);
- path*=1.-.61*slope-.12*height;
+ path*=1.-.38*slope-.1*height;
+ grass*=1.-.12*exp(-28.*pow(abs(lane-.47*width),2.));
  vec3 dust=mix(vec3(.42,.302,.172),vec3(.69,.57,.367),.65*tuft.g+.35*fine.r);
  grass=mix(grass,dust,path*(.78+.21*tuft.r));
  if(waterway){

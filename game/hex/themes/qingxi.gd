@@ -23,6 +23,7 @@ func _init():
 func available():return Kit.available()
 
 func put(id,p,size,y_scale=1.,base_height=null):
+	if id>=3 and absf(p.x)<56. and t.relief.by_road(p):return
 	var y=t.level(p.x,p.y) if base_height==null else base_height
 	var rot=Basis(Vector3.UP,rng.randf_range(0.,TAU))
 	var xf=Transform3D(rot.scaled(Vector3(size,size*y_scale,size)),Vector3(p.x,y,p.y))
@@ -56,7 +57,7 @@ func grove(p,radius,count,size):
 
 func decorate(terrain,_ground):
 	t=terrain
-	rng.seed=5240
+	rng.seed=5240+int(t.relief.phase*1000.)
 	# Peaks only on blocked tiles. The open centre of every passable
 	# tile stays clear for formations, mounted officers and their badges.
 	for p in t.layout:
@@ -122,49 +123,6 @@ func decorate(terrain,_ground):
 		if i%13==0:put(BLOOM,p,.73)
 	flush()
 	t=null
-
-# One shared elevation field. Triangles connect adjacent axial cell centres.
-# Soft plateaus keep each formation stable, while the saddles join continuously.
-var heights={}
-func prepare_heights(layout,ground_seed):
-	var phase=float(ground_seed%997)*.031
-	for p in layout:
-		var x=p.x+p.y*.5
-		var wave=.47*sin(.84*x+.54*p.y+phase)+.36*cos(p.y*1.12-.43*x)+.17*sin(x*2.39-p.y)
-		var h=.36+.31*wave
-		match layout[p]:
-			"丘陵":h=1.57+.61*wave
-			"树林":h=.8+.42*wave
-			"山地":h=2.62+.72*wave
-			"山峰":h=3.01+.4*wave
-			"桥梁","浅河":h=0.
-		# Leave the top row below the fixed morale strip.
-		heights[p]=h*(.45 if p.y==0 else 1.)
-
-func elevation(x,z,bank_distance):
-	var r=z*.1+4.
-	var q=(x+51.1)/8.3-r*.5
-	var base=Vector2i(floori(q),floori(r))
-	var a=q-base.x
-	var b=r-base.y
-	var h1=heights.get(base+Vector2i.RIGHT,0.)
-	var h2=heights.get(base+Vector2i.DOWN,0.)
-	var h0=heights.get(base,0.)
-	if a+b>1.:
-		h0=heights.get(base+Vector2i.ONE,0.)
-		var old=a
-		a=1.-b
-		b=1.-old
-	var c=1.-a-b
-	a*=.54+.46*a
-	b*=.54+.46*b
-	c*=.54+.46*c
-	var y=(c*h0+a*h1+b*h2)/(a+b+c)
-	# The rapid bends of the stream must not lift or sink the entire
-	# adjacent hillside. Limit the rise from the water, easing into the hill.
-	var cap=.395*(bank_distance-4.2)
-	var blend=maxf(.42-absf(y-cap),0.)
-	return maxf(0.,minf(y,cap)-blend*blend/1.68)
 
 func bank_center(z):
 	return 62.8+1.65*sin(z*.16)+.74*cos(z*.31)

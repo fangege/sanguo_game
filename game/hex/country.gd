@@ -9,6 +9,8 @@ var shift
 var zoom
 var peaks=[]
 var rolling=false
+var relief=preload("res://game/hex/relief.gd").new()
+var road_map
 var edge_cache={}
 const SIDE_STEPS=4
 var wetland=[]
@@ -37,7 +39,7 @@ func level(x,z):
 	var h=.08*sin(x*.62)*sin(z*.42)+.055*cos(x*.93+z*.74)
 	if d<4.2:h-=1.4*(1.-smoothstep(2.32,4.2,d))
 	if rolling:
-		return h+style.elevation(x,z,d) if d>4.2 else h
+		return h+relief.elevation(x,z,d)*(1.-smoothstep(40.,43.,absf(z))*smoothstep(28.,34.,absf(x))) if d>4.2 else h
 	for v in peaks:
 		var dx=(v.x-x)*.23
 		var dz=(v.z-z)*.19
@@ -105,6 +107,7 @@ func surface(a,shader,soil=false):
 	mat.set_shader_parameter("detail",noise)
 	if soil:
 		mat.set_shader_parameter("layout_map",land_map)
+		mat.set_shader_parameter("march_lanes",road_map)
 		mat.set_shader_parameter("waterway",waterway)
 		mat.set_shader_parameter("siege",urban)
 		style.ground_detail(mat)
@@ -196,8 +199,9 @@ func build(parent,b):
 			"沼泽":wetland.append(v)
 			"树林":groves.append(v)
 			"桥梁":add_mesh(style.crossing(span,p.y),Vector3(v.x,0,v.y))
-	rolling=style.has_method("prepare_heights")
-	if rolling:style.prepare_heights(layout,b.spec.get("ground_seed",0))
+	rolling=not b.spec.siege
+	relief.prepare(layout,b.spec.get("ground_seed",0))
+	road_map=relief.roads(self)
 	ground()
 	style.decorate(self,b.spec.get("ground",0))
 	if urban:preload("res://game/hex/precinct.gd").new().build(self,b)

@@ -2,8 +2,8 @@ extends RefCounted
 # All numbers come from the same target check and snapshot used for the order.
 var threats=false
 var expanded=false
-const LIST=Rect2(1118,128,306,432)
-const COUNT=Rect2(1197,83,227,40)
+const LIST=Rect2(1118,150,306,432)
+const COUNT=Rect2(1307,82,123,63)
 const DANGER=Rect2(8,544,103,39)
 const ORDER=Rect2(8,590,103,39)
 const ACTIVE=Color("8bedd0")
@@ -91,8 +91,9 @@ func orders(h,ui,state):
 	if b.winner>=0 or ui.confirm:return
 	var n=pending(b)
 	s.plaque(h,COUNT,s.backing,ACTIVE if expanded else s.GOLD,6.)
-	var status="待令  %d 队 · %d 将"%[n.x,n.y] if b.phase==0 else "敌方行动中"
-	h.center(1310,91,status+("  −" if expanded else "  +"),17,s.LIGHT)
+	var status="%d 队 · %d 将"%[n.x,n.y] if b.phase==0 else "敌方行动中"
+	h.center(1368,88,("待令" if b.phase==0 else "军列")+("  −" if expanded else "  +"),16,s.GOLD)
+	h.center(1368,114,status,16,s.LIGHT)
 	h.buttons.append([COUNT,"军列"])
 	for r in [DANGER,ORDER]:
 		var threat=r==DANGER
@@ -114,10 +115,10 @@ func orders(h,ui,state):
 	for u in b.units.values():
 		if u.s==0 and u.k<=7:rows.append(u)
 	s.plaque(h,Rect2(LIST.position,Vector2(306,31+rows.size()*36)),s.backing,s.GOLD,7.)
-	h.text(1135,134,"我方军列       兵力 / 生命        状态",15,s.GOLD,276)
+	h.text(1135,156,"我方军列       兵力 / 生命        状态",15,s.GOLD,276)
 	for i in rows.size():
 		var u=rows[i]
-		var r=Rect2(1126,159+i*36,290,34)
+		var r=Rect2(1126,181+i*36,290,34)
 		var title="驻防" if u.guard else "已行动" if u.done else "已移动" if u.moved else "待令"
 		if b.phase!=0:title="驻防" if u.guard else "待机"
 		var color=DIM if not b.active(u) else WARM if u.moved else ACTIVE

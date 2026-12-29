@@ -54,6 +54,7 @@ func ridge():
 
 func put(t,mesh,x,z,size):
 	# Bucket repeated trees by mesh and sector to retain close-up culling.
+	if absf(x)<56. and absf(z)<43. and t.relief.by_road(Vector2(x,z)):return
 	var key=Vector3i(trees.find(mesh),floori(x/32.),floori(z/32.))
 	if not groups.has(key):
 		groups[key]=[mesh,[]]
@@ -77,8 +78,10 @@ func grove(t,center,r,count,hue):
 		var d=sqrt(float(j)/count)*r*rng.randf_range(.83,1.08)
 		var v=center+Vector2.from_angle(j*2.4+rng.randf_range(-.29,.29))*d
 		if t.waterway and absf(v.x-t.water_center(v.y))<3.68:continue
+		if hue==0 and t.rolling and d<2.35:continue
 		var k=3 if rng.randf()<.46 else 2 if hue and j%3==1 else j%2
 		var size=rng.randf_range(.74,1.32)*(1.1-.29*d/r)
+		if hue==0 and v.y>center.y:size*=.58
 		put(t,trees[k],v.x,v.y,size*(1.21 if k==3 else 1.))
 
 # Neutral crossings have level decks so walking and attack contacts stay on the grid.
@@ -157,7 +160,7 @@ func encampment(t,side):
 func rock_shader():return preload("res://game/hex/themes/cliffs.gdshader")
 
 func paint(t,ground):
-	rng.seed=7813
+	rng.seed=7813+int(t.relief.phase*1000.)
 	for kind in 4:trees.append(canopy(kind))
 	hill=ridge()
 	var slate=ShaderMaterial.new()

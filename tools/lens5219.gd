@@ -48,7 +48,7 @@ func hits(ui,full):
 		ui.pointer=ui.point(p)
 		if not full and not ui.on_map(ui.pointer):continue
 		check(ui.pick()==p,"pick "+str([p,ui.pointer,ui.pick(),stage.zoom,stage.cinematic]))
-	for p in ui.b.platforms+[ui.b.gate]:
+	for p in ui.b.forts.keys():
 		var v=stage.terrain.place(p)+stage.deck(p)+Vector3.UP
 		ui.pointer=stage.canvas(stage.terrain.project(v))
 		if not full and not ui.on_map(ui.pointer):continue

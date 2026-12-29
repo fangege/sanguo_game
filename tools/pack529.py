@@ -10,7 +10,7 @@ from repack5911 import entries
 PREVIOUS = "42d7be54bd0b0dcdabf5cd00ee8708db09ec7125108ffbdd32aa4cf27e16cba5"
 LAYERS = [
     ["ui","themes/jade","readout"],
-    ["country","themes/qingxi","themes/landscape","themes/scroll_land","stage","relief"],
+    ["country","themes/qingxi","themes/landscape","relief"],
     ["scene","tactic_fx","motion"],
 ]
 
@@ -25,6 +25,8 @@ def pack(source, update, dest):
     version = next(i for i in range(len(LAYERS)) if ("M5.29.%d"%i).encode() in patch["project.binary"])
     SCRIPTS = ["hex/"+s for layer in LAYERS[:version+1] for s in layer]
     changes = {"game/"+s+ext for s in SCRIPTS for ext in [".gdc",".gd.remap"]}
+    if version >= 1:
+        changes.update("game/hex/themes/"+f+".gdshader" for f in ["meadow","qingxi_grass"])
     assert b"M5.28.8" in files["project.binary"]
     # Use the encoded Godot settings, including string length and alignment.
     assert b"M5.29." in patch["project.binary"]
