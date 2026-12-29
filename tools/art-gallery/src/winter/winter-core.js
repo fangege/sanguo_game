@@ -13,7 +13,10 @@ export function Winter(){
  const time=t=>[Math.floor(t/60)%24,Math.floor(t%60)].map(n=>String(n).padStart(2,'0')).join(':'),count=(b,k)=>b.reduce((a,x)=>a+(x.k===k?x.n:0),0),slots=b=>b.reduce((a,x)=>a+Math.ceil(x.n/items[x.k][1]),0)
  function check(ok,msg){if(!ok)throw Error(msg)}
  function give(b,k,n,exp=0){if(!n)return;let r=b.find(v=>v.k===k&&v.exp===exp);if(r)r.n+=n;else b.push({k,n,exp});b.sort((a,b)=>(a.exp||999)-(b.exp||999))}
- function take(b,k,n,to){check(n>0&&n<=count(b,k),'数量不够，先去备货');for(const r of [...b])if(r.k===k&&n){let m=Math.min(n,r.n);r.n-=m;n-=m;if(to)give(to,k,m,r.exp);if(!r.n)b.splice(b.indexOf(r),1)}}
+ function take(b,k,n,to,index=null){
+  const rows=index===null?[...b]:[b[index]]
+  check(n>0&&(index===null?n<=count(b,k):rows[0]?.k===k&&rows[0].n>=n),'数量不够，先去备货')
+  for(const r of rows)if(r.k===k&&n){let m=Math.min(n,r.n);r.n-=m;n-=m;if(to)give(to,k,m,r.exp);if(!r.n)b.splice(b.indexOf(r),1)}}
  const rice=s=>count(s.store,'rice')+count(s.store,'letter'),wood=s=>count(s.store,'wood')+count(s.store,'free')
  function use(s,k,n){let alt=k==='rice'?'letter':'free',a=Math.min(count(s.store,alt),n);if(a)take(s.store,alt,a);if(n>a)take(s.store,k,n-a)}
  function cook(s,force=false){
@@ -69,7 +72,7 @@ export function Winter(){
  function price(s,k){return Math.floor((items[k][3]||0)*(s.hard&&['wood','rock','fruit'].includes(k)?.8:1))}
  const qlist=[['推门','回老宅与母亲相见',s=>s.met],['两只碗','在家吃团圆饭',s=>s.both],['一夜安睡','在家睡下，次晨查看米缸',s=>s.rested&&s.looked],['山里有物','采集两类山货',s=>Object.keys(s.took).length>=2],['东埠开市','卖出山货，买回米或菜',s=>s.bought&&s.sold],['手上有活','完成一份沈家差事',s=>Object.keys(s.done).length],['半页旧契','看家中旧账，去沈家查契',s=>s.deed],['有种可下','备齐锄、桶和至少三份菜种',s=>s.tool.hoe&&s.tool.pail&&count(s.store,'seed')+count(s.bag,'seed')>=3]]
  function mark(s){qlist.forEach(([,_,f],i)=>{if(f(s))(s.goals??={})[i]=true})}
- function act(state,op,k,n=1,force=false){
+ function act(state,op,k,n=1,force=false,batch=null){
   const s=structuredClone(state);check(!s.end,'已到立春');check(Number.isInteger(n)&&n>0&&n<1000,'无效数量')
   s.story??={};s.visits??={home:true};let h=s.story;let msg='',start=s.cash,home=near(s,'home'),city=near(s,'city'),shop=near(s,'town')||city,inn=city||near(s,'inn'),here=id=>check(near(s,id),'请先到'+spots[id][0]),pay=a=>{check(s.cash>=a,'钱不够，试试领活或卖山货');s.cash-=a}
   function receive(b,k,n){give(b,k,n,items[k][4]?s.day+items[k][4]-1:0)}
@@ -88,11 +91,11 @@ export function Winter(){
    let r=s.me;check(r&&r.place!=='吃过','没有可用的饭');check(home||r.place==='饭盒','饭还在家里');if(s.t<r.at)spend(s,r.at-s.t)
    if(op==='box'){r.place='饭盒';msg='已装好，路上打开布包就能吃。';break}
    eat();r.place='吃过';s.thin=r.add<0;s.power=Math.min(100,s.power+Math.max(0,r.add));events(s);msg=!state.both&&s.both?'你把娘拨来的饭分回去一半。她笑着给你披上旧棉袄。':'吃过了 · '+r.dish;break}
-  case 'stash':here('city');take(s.bag,k,n,s.locker);check(slots(s.locker)<=24,'寄仓已满');break
-  case 'retrieve':here('city');take(s.locker,k,n,s.bag);break
-  case 'take':take(s.store,k,n,s.bag);break
-  case 'put':take(s.bag,k,n,s.store);cook(s);break
-  case 'unload':for(let x of [...new Set(s.bag.map(r=>r.k))])if(k==='all'||['rice','wood','free','letter','veg','egg','seed','grain'].includes(x))take(s.bag,x,count(s.bag,x),s.store);cook(s);msg='收进家仓了';break
+  case 'stash':here('city');take(s.bag,k,n,s.locker,batch);check(slots(s.locker)<=24,'寄仓已满');break
+  case 'retrieve':here('city');take(s.locker,k,n,s.bag,batch);break
+  case 'take':take(s.store,k,n,s.bag,batch);break
+  case 'put':take(s.bag,k,n,s.store,batch);cook(s);break
+  case 'unload':for(let x of [...new Set(s.bag.map(r=>r.k))])if(k==='rice'?['rice','letter'].includes(x):k==='all'||['rice','wood','free','letter','veg','egg','seed','grain'].includes(x))take(s.bag,x,count(s.bag,x),s.store);cook(s);msg='收进家仓了';break
   case 'tag':here('home');check(count(s.store,k)>0,'仓里已没有这批货');s.tag=s.tag===k?null:k;break
   case 'loadtag':here('home');check(s.tag&&count(s.store,s.tag),'这批货已用尽');take(s.store,s.tag,count(s.store,s.tag),s.bag);s.tag=null;msg='已把备好的货装包';break
   case 'plan':here('field');check(s.goals?.[7]&&[0,1,2].includes(+k)&&n<=12,'先备好春耕用具和菜种');s.plan=[+k,n];msg='开春先种'+['东畦','南畦','北畦'][k]+n+'格。预排不消耗种子。';break

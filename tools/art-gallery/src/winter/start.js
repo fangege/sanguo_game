@@ -1,3 +1,4 @@
+import {makeChest} from './inventory.js'
 import {grove} from './grove.js'
 import {seasons} from './seasons.js'
 import {journey} from './journey.js'
@@ -61,15 +62,7 @@ function show(title,html,tag,back=true){
  $('paper').innerHTML='<div class="line"><div><span>'+(tag||date()+'　／　'+W.time(s.t)+'　·　'+money())+'</span><h2>'+title+'</h2></div>'+(back?b('×',':close','close'):'')+'</div>'+html
  $('paper').scrollTop=0;z.clear()
 }
-function inv(which){
- let pack=which==='bag',bag=s[which],store=near('home'),html=head((pack?'随身布包':'西厢家仓')+'　'+W.slots(bag)+' / '+(pack?s.cap:s.size)+' 格')
- if(pack&&s.me?.place==='饭盒')html+=line('饭盒 · '+s.me.dish,hot('吃饭','eat'))
- html+=[...new Set(bag.map(x=>x.k))].map(k=>{
-  let r=bag.find(x=>x.k===k),op=(pack?'put':'take')+' '+k,n=W.count(bag,k)
-  return line(W.items[k][0]+' × '+n+tip('每格 '+W.items[k][1]+(r.exp?' · 最早冬'+(14+r.exp)+'日到期':'')),store?soft(pack?'存 1':'取 1',op):'',store&&!pack&&s.goals?.[3]?soft(s.tag===k?'取消':'备货','tag '+k):'',store&&n>1?b(pack?'全存':'全取',op+' '+n):'')
- }).join('')||tip('空着呢')
- return html
-}
+const chest=makeChest({W,$,state:()=>s,near,notice:note,run:(cmd,batch=null)=>doIt(cmd,false,false,batch)})
 function sleepUI(fee){
  return head('歇一晚')+tip((s.ate?'吃饱了':'今天还没有吃饭')+' · '+(fee?'房钱 '+fee+' 文':'在家免费')+' · 睡满七小时恢复最好')+row(b('睡到明早','sleep'),s.t>1380?soft('睡足七小时','sleep long'):'',fee&&s.cash<fee?soft('记账抵房钱','sleep work'):'')
 }
@@ -110,10 +103,8 @@ function panel(id,keep=false){
  [['rice','白米饭','米 2、柴 1'],['veg','青菜饭','另加菜 2 · 精力 +5'],['egg','鸡蛋饭','另加蛋 2、菜 1 · +8'],['fish','鱼汤饭','另加鱼 1、菜 1 · +10']].map(([k,t,d])=>line(t+tip(d),s.recipe===k?'已选':b('下锅','recipe '+k))).join('')+
  tip('只有一份米时，若有两份野菜，娘会改煮两人稀粥。')+row(b('回家',':home')));break
  case 'aid':show('街坊互助',say('「缺柴去门外拾。要是米也没了，劳你帮我写封家信。」')+row(b('拾救急柴','rescue twig'),b('写信换米 · 1时','rescue scribe'),b('借一顿饭','rescue borrow'),s.owe?b('还半日工','debt'):'')+row(b('回家',':home')));break
- case 'bag':show('行囊与家仓',tip('腰带 · 旧柴刀、小石锤'+(s.tool.hoe?'、旧锄':'')+(s.tool.pail?'、田桶':'')+(s.tool.saw?'　工具柜 · 木锯':''))+
- (near('home')?row(hot('米柴菜种入仓','unload'),b('全部入仓','unload all'),soft('饭桌',':home')):tip('回老宅才能转存。'))+inv('bag')+
- (near('home')?inv('store')+(s.tag?row(hot('装好整批'+W.items[s.tag][0],'loadtag')):'')+(s.size<96?row(soft(s.size===24?'扩仓 · 木6、120文':'扩仓 · 木12、石6、360文','extend')):''):'')+row(b('行路',':map'),near('city')?b('货栈寄存',':locker'):''));break
- case 'locker':show('太平街 · 货栈','寄放在城里的物品，需要回城领取。'+['bag','locker'].map((bag,i)=>head((i?'寄存':'随身')+' · '+W.slots(s[bag])+' 格')+[...new Set(s[bag].map(x=>x.k))].map(k=>line(W.items[k][0]+' × '+W.count(s[bag],k),b(i?'领回':'寄存',(i?'retrieve ':'stash ')+k+' '+W.count(s[bag],k)))).join('')).join('')+row(b('回铺子',':city')));break
+ case 'bag':case 'jar':case 'locker':
+  z.clear();chest(id,!keep);break
  case 'map':mapUI();break
  case 'town':case 'city':shop();break
  case 'buy':case 'sell':{
@@ -282,7 +273,7 @@ function animate(code,force,id){
  close();$('cinema').hidden=false;$('cinema').className=id
  $('cinema').innerHTML=b((z.feast?'娘说，往后咱们一起吃饭。':({eat:'用饭',sleep:'灯火渐熄',clear:'清理田畦'})[id]||W.items[id]?.[0]||'劳作')+'　跳过 ›',':skip')
 }
-function doIt(code,force=false,done=false){
+function doIt(code,force=false,done=false,batch=null){
  if(busy){if(code===':skip')finish();return}
  if(me().ride&&![':use',':close',':system',':save',':export',':title',':resume',':ferry'].includes(code)&&active)return note('先靠岸再办事')
  let [op,k,n]=code.split(' ')
@@ -317,7 +308,7 @@ function doIt(code,force=false,done=false){
    return panel(action)
   }
   if(op==='go'&&!s.visits[k])return walk(k)
-  let [next,msg]=W.act(s,op,k,n?Number(n):1,force)
+  let [next,msg]=W.act(s,op,k,n?Number(n):1,force,batch)
   if(!done&&['gather','clear','sleep','eat'].includes(op))return animate(code,force,op==='gather'?k:op)
   if(op==='ride')op='go'
   if(['buy','sell','basket','bulk','gear','tailor','job','sleep','go','extend'].includes(op))save('.before')
@@ -325,14 +316,14 @@ function doIt(code,force=false,done=false){
   if(op==='go'||op==='sleep'){goalKey='';land();if(op==='sleep')save('.morning')}
   else sync()
   refresh()
-  if(msg)note(msg)
+  if(msg&&op!=='jar')note(msg)
   if(s.end)return panel('end')
   if(s.t>=1560)return panel('late')
   if(op==='go'||op==='sleep'){close();if(op==='go'&&!s.met)return note('娘在门前喊道：「饭给你盖在锅里，别空着肚子走远了。」');if(op==='go'){note(msg+' · 按 E 互动');if(!near(k))note('路不平，请沿路靠近'+name(k))}return}
   if(op==='job'){if(k==='0')z.act.start('cut');panel('manor');return}
   if(op==='gather'||op==='clear'){close();return}
   if(op==='eat'&&s.day===1&&near('home'))return panel('home')
-  if(op==='jar')return panel('bag')
+  if(op==='jar')return panel('jar')
   panel(view||at(),!['meet','eat'].includes(op))
  }catch(err){
   if(err.message.startsWith('精力不够')&&!s.over){confirmOp=code;return show('再撑一阵？','今天还能透支做一次重活，明早少 10 点精力。'+row(hot('坚持完成',':over'),soft('算了',':close')))}
