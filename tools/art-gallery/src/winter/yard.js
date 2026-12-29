@@ -62,6 +62,16 @@ export function makeYard(T,z,W){
   c(1.88,.18,1.36,.26,.34,.26,0x935e38);c(1.88,.352,1.36,.29,.04,.29,wood)
   b(1.62,1.2,-.33,.216,.88,.232,gray)
  })
+ batch(X,D,(b,c,r)=>{
+   b(0,.258,-.56,.89,.055,.39,oak)
+   for(let a of [-1,1])for(let e of [-1,1])b(.36*a,.121,-.56+.13*e,.055,.25,.055,wood)
+   for(let j=0;j<4;j++)b(-.23,.301+j*.025,-.55,.201,.021,.261,j%2?paper:0x3b4a57,0,.09*j)
+   b(.05,.29,-.55,.22,.012,.275,paper)
+   for(let i=0;i<5;i++)b(i*.033,.298,-.55,.004,.004,.16,wood)
+   c(.32,.349,-.55,.08,.14,.08,red);r(.32,.447,-.55,.04,.082,.04,light)
+   b(-1.91,.67,.18,.19,.052,1,oak)
+   for(let j=0;j<5;j++)c(-1.91,.77,-.22+j*.19,.12,.18,.12,j%2?paper:0x8e5534)
+  })
  const flame=batch(X,D,(b,c,r)=>{r(1.35,.176,1.58,.176,.108,.023,light);for(let s of [-1,1])c(.92*s,.79,1.1,.186,.094,.186,light)},true)
  const patch=batch(X,587,(b,c,r,k)=>{
   for(let i=0;i<340;i++){
@@ -105,7 +115,8 @@ export function makeYard(T,z,W){
   for(let j=0;j<W.nodes[id][0];j++){
    let g=batch(x-1+j*.41,d-.95,(b,c,r,k)=>{
     if(id==='rock')k(0,.21,0,.52,.61,.6,j%2?gray:0x8c908c,.26,.58)
-    if(id==='wood'||id==='log')for(let i=0;i<3;i++)c(0,.101+i*.117,0,.18,.98,.18,oak,1.38,j*.54)
+    if(id==='wood'){c(0,.17,0,.29,.36,.29,wood);c(0,.354,0,.25,.018,.25,0xc99a5c);c(.06,.48,0,.084,.36,.087,oak,.66,j)}
+    if(id==='log')for(let i=0;i<3;i++)c(0,.101+i*.117,0,.18,.98,.18,oak,1.38,j*.54)
     if(id==='fruit')for(let i=0;i<18;i++)r(rand()*.7,.32+rand()*.45,rand()*.38,.09,.085,.09,red)
     if(id==='wild')for(let i=0;i<8;i++)k(rand()*.27,.12,rand()*.27,.14,.36,.16,0x547042,.29,.55,i*.5)
     if(id==='fish')r(.9,.048,-1.02,.27,.15,.44,0xcd6b27)
@@ -117,7 +128,7 @@ export function makeYard(T,z,W){
   batch(x,590,(b)=>{for(let a=0;a<4;a++)for(let i=0;i<3;i++)b(a*.436,.02,i*.58,.397,.079,.52,0x916a45)})
   return [0,1,2,3].map(a=>batch(x,590,(b,c,r,k)=>{for(let i=0;i<14;i++)k(a*.436+rand()*.21,.144,rand()*1.6-.25,.083,.32,.081,0x9c914b,rand(),0,.51)}))})
  // staggered winter grove, curved hill path
- for(let [x,d] of [[919.5,585.6],[926.6,585.9],[910,580],[936,581],[919,577],[841,553],[834,559],...[...Array(90)].map((_,i)=>[923+Math.sin(i*2.4)*(7+rand()*19),585+Math.cos(i*2.4)*(7+rand()*18)])]){
+ for(let [x,d] of [[919.5,585.6],[926.6,585.9],[908.65,579],[937.6,580.6],[919,577],[841,553],[834,559],...[...Array(90)].map((_,i)=>[923+Math.sin(i*2.4)*(7+rand()*19),585+Math.cos(i*2.4)*(7+rand()*18)])]){
   let size=.8+rand()*.65
   batch(x,d,(b,c,r,k)=>{c(0,size,0,.123,size*2,.124,wood)
    for(let j=0;j<5;j++){let a=j*1.256,xx=Math.cos(a),dd=Math.sin(a)
@@ -130,16 +141,21 @@ export function makeYard(T,z,W){
    k(x,(f.base(920-j*8.6+x,589-j*3.47+d)-f.base(920-j*8.6,589-j*3.47))/.082+.016,d,.42,.035,.43,rand()<.5?0xae9568:0xbca97c,0,rand())}
  })
  const folk=T.people(),mom=folk.person({i:18,job:'母亲',id:'母亲'});group.add(mom.root);mom.root.scale.setScalar(.03)
- const others=['town','manor','inn'].map((id,i)=>{let p=folk.person({i:7+i,job:['掌柜','账房','店家'][i]});group.add(p.root);let [x,d]=W.xy(id);p.root.scale.setScalar(.03);p.root.position.copy(v(x+.45,d-.47));return p})
+ const crowd=['town','manor','inn','road','town','town','town','inn']
+ const others=crowd.map((id,i)=>{let p=folk.person({i:7+i,job:['掌柜','账房','店家','车夫','客商','村民','菜农','脚夫'][i]});group.add(p.root);let [x,d]=W.xy(id);p.root.scale.setScalar(.03);p.root.position.copy(v(x+.45,d-.47));return p})
  let clock=0,mp=[924,586.84]
  return (s,dt)=>{
-  clock+=dt;let cooking=s.ready>s.t,pt=cooking?[924.26,586.8]:s.t>=1260?[921.54,584.69]:s.t<540?[923.7,586.86]:s.t<660?[921.68,587.22]:s.t<840?[922.46,586.6]:s.t<1020?[924.54,588]:[923.82,586.8]
+  clock+=dt;let cooking=s.ready>s.t,pt=z.feast?[923.48,586.6]:cooking?[924.26,586.8]:s.t>=1260?[921.54,584.69]:s.t<540?[923.7,586.86]:s.t<660?[921.68,587.22]:s.t<840?[922.46,586.6]:s.t<1020?[924.54,588]:[923.82,586.8]
   let r=W.dist(mp,pt)
   mp=mp.map((a,i)=>a+(pt[i]-a)*Math.min(1,dt*1.06/Math.max(.001,r)))
-  mom.root.position.copy(v(...mp));mom.root.rotation.y=r>.08?Math.atan2(pt[0]-mp[0],pt[1]-mp[1]):cooking?3.1:-.61
-  mom.pose(0,clock*1.9,clock,r>.08,cooking?'烹饪':'')
-  others.forEach((p,i)=>{p.root.visible=i===2||s.t>=480&&s.t<1080;p.pose(0,clock,clock,false,i===0?'清点':'')})
-  flame.visible=cooking||s.t>1010;top.visible=W.dist(s.pos,[X,D])>1.38
+  z.mom=mp;mom.root.position.copy(v(...mp));mom.root.rotation.y=r>.08?Math.atan2(pt[0]-mp[0],pt[1]-mp[1]):cooking?3.1:-.61
+  if(z.feast)mom.root.rotation.y=-1.89;mom.pose(0,clock*1.9,clock,r>.08,cooking?'烹饪':'')
+  others.forEach((p,i)=>{let [x,d]=W.xy(crowd[i]),a=clock*.58+i
+   p.root.visible=W.dist(s.pos,[x,d])<32&&(i===2||i===3&&s.t<1050||i!==3&&s.t>=465+i*5&&s.t<1080-i*2)
+   if(!p.root.visible)return
+   if(i>2){p.root.position.copy(v(x+(i===3?-.82:Math.sin(a)*1.68),d+(i===3?-.52:.29+(i-4)*.41)));p.root.rotation.y=i===3?1.71:Math.cos(a)>0?1.57:-1.57}
+   p.pose(0,clock*4,clock,i>3,i===0?'清点':'')})
+  flame.visible=cooking||s.t>1010;top.visible=!(Math.abs(s.pos[0]-X)<2.12&&Math.abs(s.pos[1]-D)<1.02)
   woodpile.forEach((g,i)=>g.visible=i<W.wood(s))
   props.forEach(({g,id,j})=>g.visible=j<W.left(s,id));fields.forEach((f,j)=>f.forEach((g,i)=>g.visible=i<s.plants[j]))
  }
