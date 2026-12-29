@@ -64,7 +64,7 @@ export function seasons(T,z,W){
    }
    if(rand()<.38&&rocks.count<640)lay(rocks,p,scale*2,small?.009:scale*.52,scale,rand()<.5?0x938573:0x786b56,0,rand()*pi)
    if(rand()<.54)lay(ground,p,.04+rand()*.09,.009,.033,small?0x88765b:palette[i%3],.04,rand()*pi)
-   if(!small&&leaves.count<1194&&rand()<.065){
+   if(W.dist([X,Z],[923,587])>21&&!small&&leaves.count<1194&&rand()<.065){
     for(let j=0;j<6;j++)lay(leaves,grid(X+rand()*.28,Z+rand()*.32,.11),.23,.26,.24,[0x4f623b,0x635929,palette[1]][j%3],.2,j,.5)
    }
   }
