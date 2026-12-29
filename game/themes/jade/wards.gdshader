@@ -6,23 +6,37 @@ void vertex(){
  p=VERTEX;
  axis=abs(NORMAL);
 }
+float grain(vec2 k){
+ vec3 v=fract(k.xyx*vec3(.1031,.1030,.0973));
+ v+=dot(v,v.yzx+33.33);
+ return fract((v.x+v.y)*v.z);
+}
 void fragment(){
  vec3 c=COLOR.rgb;
- float factor=1.-smoothstep(.04,.21,length(fwidth(p)));
+ float fade=1.-smoothstep(.035,.2,length(fwidth(p)));
  vec2 wall=vec2(mix(p.x,p.z,step(axis.z,axis.x)),p.y);
- float patina=fract(sin(dot(floor(p*17.),vec3(15.7,2.3,13.6)))*4771.33);
- if(COLOR.a<.8){
-  c*=.79+.33*patina;
- }else if(c.b>c.r && c.g>c.r || distance(c,vec3(.443,.255,.20))<.019){
-  float flute=.5+.5*cos(mix(p.x,p.z,step(axis.z,axis.x))*39.);
-  float lap=smoothstep(.05,.22,fract(p.y*6.));
-  c*=mix(1.,.52+.65*flute+.24*lap,factor);
-  c+=vec3(.032,.058,.068)*flute;
- }else if(abs(c.r-c.g)<.26 && c.r>c.b && c.g>.40 && c.r<.82){
-  vec2 brick=abs(fract(vec2(wall.x*1.8+floor(wall.y*4.)*.5,wall.y*4.))-.5);
-  c*=1.-.48*factor*smoothstep(.41,.49,max(brick.x,brick.y));
+ bool tile=COLOR.a>.65 && COLOR.a<.85;
+ bool rock=COLOR.a<.6;
+ float grit=(grain(floor((wall+p.zx*.15)*26.))-.5)*fade;
+ if(tile){
+  float rib=pow(.5+.5*cos(wall.x*43.),4.);
+  float row=smoothstep(.025,.24,fract(p.y*7.));
+  c*=mix(.94,.64+.29*row+.49*rib,fade);
+  c+=vec3(.049,.052,.059)*rib*fade;
+ }else if(rock && axis.y>=.55){
+  vec2 slab=abs(fract(p.xz*vec2(1.08,1.32))-.5);
+  c*=.79-.16*fade*smoothstep(.44,.50,max(slab.x,slab.y));
+ }else if(rock){
+  vec2 brick=vec2(wall.x*1.52+floor(wall.y*3.75)*.5,wall.y*3.75);
+  vec2 f=abs(fract(brick)-.5);
+  float seam=smoothstep(.41,.5,max(f.x,f.y));
+  float stain=grain(floor(wall*vec2(2.,.74)));
+  c*=.94+fade*(.16*(grain(floor(brick))-.5)-.31*seam)+.07*(stain-.5);
+  c*=mix(vec3(.69,.71,.64),vec3(1.),smoothstep(.15,1.66,p.y+.36*stain));
+ }else if(axis.y<.38){
+  c*=.89;
  }
- c*=mix(.66,1.,smoothstep(-.04,1.24,p.y));
- ALBEDO=c*(1.+.17*(patina-.5)*factor);
- ROUGHNESS=.91;
+ c*=mix(.7,1.,smoothstep(-.1,.74,p.y));
+ ALBEDO=c*(1.+.16*grit);
+ ROUGHNESS=.93;
 }

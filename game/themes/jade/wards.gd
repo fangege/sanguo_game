@@ -1,200 +1,199 @@
-extends "res://game/citadel.gd"
-# One local mesh per silhouette. +Z is the city gate, aligned with a real road.
+extends "res://game/themes/han.gd"
+# Reuse the M5.30 Han streets, palace compounds, timber halls and garrison.
+# Only the jade renderer calls assemble. Geometry faces the road along +Z.
 const MAT=preload("res://game/themes/jade/wards.gdshader")
-const RADII=[3.46,4.82,5.74,6.88,8.33]
-var roof_color="314c54"
-var stone="8e8269"
-var lime="f6e6bf"
-var beam="983c24"
-var edge="87978b"
-var blossom="e9ad91"
-var accents="deb35f"
-var wet=false
-var dry=false
-var snow=false
+const DEPTH=[0.,1.06,1.48,1.74,1.98]
+const HEIGHT=[0.,1.58,2.29,2.56,2.83]
+const RADII=[3.85,4.18,4.82,6.04,8.42]
 var tier=1
-var variant=0
-var palace=false
+var masonry="817663"
+var coping="aa9a80"
+var root_stone="544e45"
+var wet=false
+var mast=Vector3.ZERO
 
-func canopy(at,w,d,h,royal=false):
-	# Sweep four curved slopes. Keep the ridge and eave profiles at both LODs.
-	var count=8 if detail and royal else 4 if detail or royal else 2
-	var rings=3 if detail else 2
+# Use vertex alpha as a material tag. Bricks must never appear on plaster,
+# nor roof ribs on green leaves. Neither shader branch uses transparency.
+func paint(c):
+	if c is Color:return c
+	var color=super.paint(c)
+	if c==slate or c=="4e565a":color.a=.75
+	elif c==masonry or c==coping:color.a=.5
+	elif c in ["465325","86902c","647d32"]:color=color.darkened(.22)
+	return color
+
+# Subtle sweep on broad hip roofs. The ridge and lip are fired tile, not gilt.
+func slope(p,w,d,h,side,u,t):
+	var x=lerpf(w,maxf(.16,w-d*.81),t)
+	var z=lerpf(d,.015,t)
+	var lift=h*(t*(.64+.36*t)+pow(absf(u),3.)*(.075+(.24 if wet else .17)*(1.-t)))
+	return p+Vector3([x*u,x,-x*u,-x][side],lift,[z,-z*u,-z,z*u][side])
+
+func hall_roof(p,w,d,h):
+	var n=8 if fine and w>2. else 4
+	var rings=3 if fine else 2
+	block(p-Vector3.UP*.095,Vector3(w*1.8,.20,d*1.78),DARK)
 	for side in 4:
-		for j in count:
-			var u=j*2./count-1.
-			var v=(j+1)*2./count-1.
-			var a=eave(at,w,d,h,side,u,0.)
-			var b=eave(at,w,d,h,side,v,0.)
-			var lip=Vector3.DOWN*minf(.112,h*.19)
-			quad(a+lip,b+lip,b,a,accents if royal else edge)
+		for j in n:
+			var u=2.*j/n-1.
+			var v=2.*(j+1)/n-1.
+			var a=slope(p,w,d,h,side,u,0.)
+			var b=slope(p,w,d,h,side,v,0.)
+			var lip=Vector3.DOWN*.135
+			quad(a+lip,b+lip,b,a,"393536")
 			for k in range(1,rings+1):
-				var c=eave(at,w,d,h,side,u,float(k)/rings)
-				var f=eave(at,w,d,h,side,v,float(k)/rings)
-				quad(a,b,f,c,roof_color)
-				if j==0 and (royal or detail):bar(a,c,.048,accents if royal else edge,.041,4)
+				var c=slope(p,w,d,h,side,u,float(k)/rings)
+				var f=slope(p,w,d,h,side,v,float(k)/rings)
+				quad(a,b,f,c,slate)
+				if j==0:bar(a,c,.054,"555659",.067,5)
 				a=c
 				b=f
-	var ridge=maxf(.16,w-d*.76)
-	var tip=at+Vector3.UP*(h*1.12)
-	block(tip,Vector3(2.*ridge+.14,.11,.115),accents if royal else edge)
-	if royal or detail:
-		for side in [-1,1]:
-			var fin=tip+Vector3.RIGHT*side*ridge
-			bar(fin,fin+Vector3(.14*side,.15,0),.072,accents,.042,4)
+	var ridge=maxf(.16,w-d*.81)
+	var top=p+Vector3.UP*(h*1.04)
+	block(top,Vector3(ridge*2+.13,.16,.17),"545254")
+	if fine or w>2.:
+		for s in [-1,1]:
+			var tip=top+Vector3.RIGHT*ridge*s
+			bar(tip,tip+Vector3(s*.13,.21,0),.106,"665548",.046,5)
+	if is_zero_approx(p.x) and p.z<0. and top.y>mast.y:mast=top
 
-func lodge(p,w,d,h,royal=false):
-	var col=beam if royal else lime
-	block(p+Vector3.UP*h*.47,Vector3(w*1.53,h,d*1.45),col)
+func plinth(p,w,d,h):
+	# Sloped battered base, dark foundation and a projecting stone cap.
+	block(p+Vector3.UP*(h*.5-.45),Vector3(w,h+.90,d),masonry,.935)
+	var toe=minf(h*.32,.61)
+	block(p+Vector3.UP*(toe*.5-.44),Vector3(w+.09,toe+.88,d+.09),root_stone,.97)
+	block(p+Vector3.UP*(h-.13),Vector3(w*.965,.16,d*.965),"4e493f")
+	block(p+Vector3.UP*h,Vector3(w*.985,.17,d*.985),coping)
+
+func crenels(length,y,z):
+	var count=maxi(1,roundi(length/.86))
+	var step=length/count
+	block(Vector3(0,y+.17,z),Vector3(length,.23,.38),masonry)
+	for j in count:
+		var p=Vector3((j+.5)*step-length*.5,y+.43,z)
+		block(p,Vector3(step*.63,.42,.39),masonry)
+		if fine:block(p+Vector3.UP*.205,Vector3(step*.69,.073,.435),coping)
+
+func rampart(p,length,side=false):
+	var saved=frame
+	var angle=signf(p.x)*PI*.5 if side else PI if p.z<0. else 0.
+	frame=Transform3D(Basis(Vector3.UP,angle),p)
+	var d=DEPTH[tier-1]
+	var h=HEIGHT[tier-1]
+	plinth(Vector3.ZERO,length+.12,d,h)
+	crenels(length,h,d*.46-.19)
+	block(Vector3(0,h+.16,-d*.42),Vector3(length,.22,.19),masonry)
+	if tier>=4 and (p.z<0. or side and tier==4):
+		plinth(Vector3(0,0,d*.48),1.98,1.15,h+.03)
+		block(Vector3(0,h+.28,d*.48+.35),Vector3(1.86,.49,.38),masonry)
+	frame=saved
+
+func tower(p,high=3.):
+	var width=2.54+.10*(tier-3)
+	if tier==5:
+		# Keep the eaves inside the 20-unit picking and placement envelope.
+		p.x-=signf(p.x)*.35
+		p.z-=signf(p.z)*.31
+	high+=.22*(tier-2)
+	plinth(p,width,width,high)
+	block(p+Vector3.UP*(high+.13),Vector3(width*.93,.24,width*.93),beam)
+	hall(p+Vector3.UP*(high+.2),width*.602,width*.56,1.34,.71,2)
+
+func small_wall(side,r):
+	var h=HEIGHT[1]
+	var d=DEPTH[1]
+	for z in [-r,r]:
+		var front=z>0.
+		var gap=1.1 if front else 0.
+		plinth(Vector3(side*(r+gap)*.5,0,z),r-gap+.06,d,h)
+		plinth(Vector3(side*r,0,z),1.46,1.46,h+.24)
+		hall_roof(Vector3(side*r,h+.36,z),.93,.9,.47)
+	plinth(Vector3(side*r,0,0),d,2*r,h)
+	var saved=frame
+	frame=Transform3D(Basis(Vector3.UP,side*PI*.5),Vector3(side*r,0,0))
+	crenels(2*r-1.45,h,.26)
+	frame=Transform3D(Basis(Vector3.UP,PI),Vector3(side*r*.5,0,-r))
+	crenels(r-1.38,h,.26)
+	frame=saved
+	if fine:
+		for y in [.41,1.04,1.64]:
+			block(Vector3(.52*side,y,r+.4),Vector3(.97,.076,.07),"472b20")
+			for x in [.19,.51,.83]:
+				block(Vector3(x*side,y,r+.44),Vector3.ONE*.065,"bd8d4c")
+		block(Vector3(.053*side,1.,r+.39),Vector3(.05,2.,.056),"3b251c")
+	plinth(Vector3(side*1.37,0,r),.58,1.51,2.11)
+	block(Vector3(side*1.07,1.12,r+.53),Vector3(.16,2.24,.19),red)
+
+func portal(p,width,open):
+	super.portal(p,width,open)
+	# Extend the cheeks forward, leaving a deep central recess and an open sight line.
 	for s in [-1,1]:
-		var wall=p+Vector3(0,h*.48,s*d*.74)
-		block(wall,Vector3(w*1.37,h*.5,.065),"392927")
-		var bays=6 if royal and detail else 4 if royal else 2
-		for i in bays+1:
-			var x=(i*2./bays-1.)*w*.71
-			block(wall+Vector3(x,0,s*.04),Vector3(.09,h,.094),beam)
-			if detail and i<bays:
-				block(wall+Vector3(x+w*.71/bays,h*.1,s*.04),Vector3(w*.89/bays,h*.21,.054),"fbc375" if royal else "c29a66")
-	block(p+Vector3.UP*(h-.115),Vector3(w*1.84,.17,d*1.7),"553729")
-	canopy(p+Vector3.UP*h,w,d,minf(w*.49,d*.84),royal)
+		plinth(p+Vector3(s*1.75,0,.42),1.32,2.26,2.48)
+		block(p+Vector3(s*1.08,1.13,1.39),Vector3(.165,2.35,.24),red)
+		if fine:
+			for y in [.47,1.14,1.74]:
+				block(p+Vector3(s*.51,y,.645),Vector3(.98,.068,.04),"483124")
+	block(p+Vector3(0,2.38,1.17),Vector3(4.76,.29,.85),beam)
+	block(p+Vector3(0,2.59,1.19),Vector3(4.9,.15,.89),coping)
 
-func tree(x,z,size,petals=false):
-	var root=frame
-	frame=root.translated_local(Vector3(x,.09,z)).scaled_local(Vector3.ONE*size)
-	bar(Vector3.ZERO,Vector3(.1,1.88,0),.13,"563521",.065,5)
-	for j in (6 if detail else 3):
-		var ray=Vector3.RIGHT.rotated(Vector3.UP,j*2.4+z)
-		var offset=ray*(.48-.072*j)+Vector3.UP*(1.6+j*.13)
-		if detail:bar(Vector3.UP*.79,offset,.052,OAK,.042,4)
-		frame.origin=root*Vector3(x,.09,z)+root.basis*offset*size
-		var leaf=Color([["285e45","619240","8bab47"],["bc6652","ec9683",blossom]][int(petals)][j%3])
-		leaf.a=.5
-		loft([[-.42,.35,.35],[0,.79,.66],[.42,.52,.44],[.58,.15,.12]],leaf,6)
-		frame.origin=root*Vector3(x,.09,z)
-	frame=root
-
-func curtain(r,h,gate):
-	var gap=.91+.07*tier if gate else 0.
-	for side in [-1,1]:
-		var mid=(r+gap)*.5*side
-		var l=r-gap
-		block(Vector3(mid,h*.5-.32,0),Vector3(l+.06,h+.64,.82),stone)
-		block(Vector3(mid,h-.02,0),Vector3(l+.06,.18,.91),"514d42")
-		var n=ceili(l/.79)
-		for j in n:
-			block(Vector3(side*(gap+l*(j+.5)/n),h+.18,.22),Vector3(l*.61/n,.32,.36),stone)
-	if not gate:return
-	block(Vector3(0,h*.42,0),Vector3(gap*2,h*.84,.44),"4e261c")
-	block(Vector3(0,h*.88,0),Vector3(2*gap+.5,.44,1.28),stone)
-	for side in [-1,1]:
-		block(Vector3(gap*side,h*.46,.39),Vector3(.2,h,.26),beam)
-		if detail:
-			for j in 3:block(Vector3(.51*gap*side,.3+.42*j,.23),Vector3(gap*.88,.06,.08),accents)
-		block(Vector3((gap+.31)*side,h*.68,.54),Vector3(.28,.59,.28),"f56e32")
-	lodge(Vector3.UP*(h+.09),gap+.76,.95,.99,true)
+func barbican(r,level):
+	var reach=3.06 if level==4 else 3.47
+	var half=2.93 if level==4 else 3.24
+	var h=2.02 if level==4 else 2.32
+	var saved=frame
+	for s in [-1,1]:
+		plinth(Vector3(s*half,0,r+reach*.5),1.22,reach+.08,h)
+		plinth(Vector3(s*(half+1.6)*.5,0,r+reach),half-.39,1.34,h)
+		frame.origin=Vector3(s*half,0,r+reach)
+		plinth(Vector3.ZERO,1.53,1.55,h+.22)
+		crenels(1.45,h+.22,.49)
+		frame=Transform3D(Basis(Vector3.UP,s*PI*.5),Vector3(s*half,0,r+(reach+.16)*.5))
+		crenels(reach-1.35,h,.36)
+		frame=saved
+		block(Vector3(s*1.06,1.04,r+reach+.55),Vector3(.16,2.12,.26),red)
+		if fine:
+			var p=Vector3(s*half,h+.1,r+reach)
+			bar(p,p+Vector3.UP*1.85,.042,beam,.032,5)
+			block(p+Vector3(.28*s,1.35,0),Vector3(.54,.85,.045),"873325")
+			block(p+Vector3(.28*s,1.06,0),Vector3(.54,.063,.052),"b58c54")
+	block(Vector3(0,h-.08,r+reach),Vector3(3.84,.28,1.45),beam)
+	hall_roof(Vector3(0,h+.15,r+reach),2.02,1.02,.65)
+	block(Vector3(0,-.43,r+reach*.5),Vector3(2.*half,.98,reach+.6),"948369")
 
 func assemble(c,nearby,capital,climate):
-	detail=nearby
+	fine=nearby
 	tier=clampi(c.level,1,5)
-	variant=int(c.p)%3
-	palace=capital or tier==5
-	wet=climate in ["river","palm","basin"]
-	dry=climate in ["gobi","steppe"]
-	snow=climate=="snow"
-	aesthetic=1 if wet else 0
-	if wet:
-		roof_color="26535a" if climate!="basin" else "23434c"
-		stone="908c77"
-		lime="fff2d4"
-		blossom="fac7bb"
-	elif dry:
-		roof_color="714133"
-		stone="c49960"
-		lime="e6bd88"
-		edge="bb8451"
-	elif snow:
-		roof_color="8399a3"
-		stone="7b786e"
-		edge="f5f3dd"
-		blossom="e9eef7"
-	else:
-		roof_color="2c4356" if variant else "383f4d"
-		stone="98856f"
-	var r=RADII[tier-1]
-	var h=1.2+.25*tier+(.21 if dry else 0.)
-	var court=-r*.34
-	var under=.34+.23*tier
-	var w=r*.44
-	var d=r*.25
-	var ht=1.47+.18*tier
-	block(Vector3(0,-.54,0),Vector3(2*r+.03,1.21,2*r+.03),"b4a178")
-	block(Vector3(0,.086,.31*r),Vector3(w*.78,.055,1.35*r),"e3c38d")
-	if tier>1:
-		for j in 4:
-			frame=Transform3D(Basis(Vector3.UP,PI*.5*j),Vector3(0,0,r).rotated(Vector3.UP,PI*.5*j))
-			curtain(r,h,j==0)
-		frame=Transform3D.IDENTITY
-		for x in [-1,1]:
-			for z in [-1,1]:
-				var foot=Vector3(x*r,0,z*r)
-				var breadth=.67+.074*tier
-				block(foot+Vector3.UP*(h*.5-.08),Vector3(breadth*1.76,h+.86,breadth*1.76),stone,.88)
-				lodge(foot+Vector3.UP*(h+.34),breadth,breadth*.89,.69+.05*tier)
-	else:
-		for i in [-1,1]:
-			block(Vector3(i*r,.42,0),Vector3(.23,.94,2*r),stone)
-			block(Vector3(i*r*.62,.42,r),Vector3(r*.76,.94,.24),stone)
-			block(Vector3(i*.92,.9,r),Vector3(.2,1.88,.2),beam)
-		canopy(Vector3(0,1.82,r),1.25,.53,.54)
-		block(Vector3(0,.42,-r),Vector3(2*r,.94,.23),stone)
-	# Terraced audience hall and processional stair.
-	block(Vector3(0,under*.48,court),Vector3(w*2.,under,d*2.),stone,.95)
-	block(Vector3(0,under,court),Vector3(w*2.01,.13,d*2.),lime)
-	var steps=8 if nearby else 4
-	for j in steps:
-		var t=(j+1.)/steps
-		block(Vector3(0,under*t*.5,court+d+w*.47*(1.-t)),Vector3(w*.69,t*under,w*.48/steps+.05),"d3b793")
-	var top=under+.09
-	lodge(Vector3(0,top,court),w,d,ht,true)
-	top+=ht
-	var floors=3 if palace and tier>=4 else 2 if tier>=2 else 1
-	for j in range(1,floors):
-		top+=d*.24
-		w*=.76
-		d*=.78
-		lodge(Vector3(0,top,court),w,d,ht*.69,true)
-		top+=ht*.69
-	for side in [-1,1]:
-		var n=tier+1 if tier>1 else 2
-		var step=1.49*r/n
-		for j in n:
-			var z=-r*.74+(j+.5)*step
-			var x=r*side*(.626+.039*sin(variant+j))
-			if (j==1 and (side==1 or tier>2)) or (j==n-1 and tier>2):
-				tree(x,z,.63+.12*tier,not dry and (side==1 or wet))
-				continue
-			var size=r*(.195 if tier>1 else .247)
-			lodge(Vector3(x,.11,z),size,step*.469,.87+.12*((variant+j+int(side)+1)%3))
-			if j>=n/2 and tier>=3:
-				var pos=Vector3(side*r*.315,.14,z)
-				block(pos+Vector3.UP*.27,Vector3(.85,.51,.9),"926344")
-				for k in [-1,1]:
-					block(pos+Vector3(side*.37,.58,k*.42),Vector3(.085,1.13,.084),OAK)
-				for k in 3:
-					var z0=k*.36-.54
-					var shade="ce5022" if j%2 else "eea536"
-					quad(pos+Vector3(-.56,.92,z0),pos+Vector3(-.56,.92,z0+.36),pos+Vector3(.56,1.16,z0+.36),pos+Vector3(.56,1.16,z0),shade if k!=1 else lime)
-		if tier>=3:
-			lodge(Vector3(side*r*.244,.11,-r*.767),r*.215,r*.121,1.)
-		if tier>=4:
-			# Ceremonial towers beside the entrance avenue.
-			var pos=Vector3(side*r*.25,.12,r*.665)
-			block(pos+Vector3.UP*.82,Vector3(.91,1.64,.98),stone,.85)
-			lodge(pos+Vector3.UP*1.64,.74,.62,.66)
-		elif tier==2 and side==-1:
-			tree(-r*.36,.23*r,.69,wet)
-	var result=mesh("valley_ward",MAT)
-	result.set_meta("mast",Vector3(0,top+d*.84,court))
+	wet=climate in ["river","basin","palm"]
+	var palette={
+		"river":["706e62","314c50","9c9982"],
+		"basin":["77705e","304349","a1967e"],
+		"palm":["776b56","354d49","a99978"],
+		"gobi":["a47b50","59413a","c19b6c"],
+		"steppe":["91724f","484241","b49870"],
+		"snow":["73767a","475668","b6b9b6"],
+		"green":["786e60","384348","9d9488"]
+	}.get(climate,["817665","39424b","a39983"])
+	masonry=palette[0]
+	slate=palette[1]
+	coping=palette[2]
+	root_stone=Color(masonry).darkened(.25)
+	root_stone.a=.5
+	cloth=["913729","79512d","66392a"][int(c.p)%3]
+	city(tier,capital,"")
+	if tier==1:mast=Vector3(.46,2.58,-1.96)
+	# The outer gate has its own real footprint. The separate roof volume
+	# keeps the palace selectable without using its height over the whole city.
+	var r=RADII[tier-1]+(.17 if capital else 0.)
+	var h=HEIGHT[tier-1]+.67
+	var hw=[1.1,2.34,2.47,3.02,3.62][tier-1]
+	var hd=[.86,1.24,1.45,1.63,1.84][tier-1]
+	var reach=[0.,.86,1.65,4.08,4.49][tier-1]
+	var bounds=[AABB(Vector3(-r-.46,0,-r-.46),Vector3(2*r+.92,h,2*r+.92)),
+		AABB(Vector3(-hw,0,mast.z-hd),Vector3(2*hw,mast.y+.26,2*hd))]
+	if tier>=4:bounds.append(AABB(Vector3(-3.6,0,r),Vector3(7.2,3.24,reach)))
+	var result=mesh("jade_han_5311",MAT)
+	result.set_meta("mast",mast)
 	result.set_meta("climate",climate)
-	result.set_meta("pick_bounds",[AABB(Vector3(-r,0,-r),Vector3(2*r,h+.3,r*2)),AABB(Vector3(-w*1.3,h,court-d*1.2),Vector3(w*2.6,top+d*.85-h,d*2.4))])
+	result.set_meta("pick_bounds",bounds)
+	result.set_meta("curtain_depth",DEPTH[tier-1])
 	return result

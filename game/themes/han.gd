@@ -42,6 +42,9 @@ static func hip(q,p,w,d,h,detail=true,color="404854"):
 			q.block(peak+Vector3.UP*.1,Vector3(.18,.24,.31),"756956")
 	q.block(top+Vector3.UP*.07,Vector3(2.*ridge+.18,.17,.22),"575654")
 
+func hall_roof(p,w,d,h):
+	hip(self,p,w,d,h,fine,slate)
+
 func hall(p,w,d,h,rise,bays=4):
 	var e=p+Vector3.UP*h
 	block(p+Vector3.UP*h*.48,Vector3(w*1.48,h,d*1.44),beam)
@@ -65,7 +68,7 @@ func hall(p,w,d,h,rise,bays=4):
 			for z1 in [-.45,0.,.45]:
 				block(p+Vector3(w*.75*sign_,h*.49,z1*d),Vector3(.13,h,.15),red)
 				block(e+Vector3(w*.8*sign_,-.24,z1*d),Vector3(w*.36,.18,.23),beam)
-	hip(self,e,w,d,rise,fine,slate)
+	hall_roof(e,w,d,rise)
 
 func plinth(p,w,d,h):
 	block(p+Vector3.UP*(h*.5-.4),Vector3(w,.8+h,d),STONE,.95)
@@ -181,6 +184,21 @@ func village():
 static func hall_z(level):
 	return [0.,-1.42,-1.22,-1.42,-3.46][level-1]
 
+func small_wall(side,r):
+	for at in [-r,r]:
+		block(Vector3(side*r*.5,.72,at),Vector3(r,1.67,.75),earth,.9)
+	block(Vector3(side*r,.72,0),Vector3(.75,1.67,r*2.),earth,.9)
+	block(Vector3(side*1.22,1.13,r),Vector3(.24,2.48,.81),red)
+
+func barbican(r,level):
+	if level!=4:return
+	for side in [-1,1]:
+		# Short projecting barbican enclosing the southern approach.
+		plinth(Vector3(side*2.69,0,r+1.39),1.08,3.12,2.14)
+		plinth(Vector3(side*2.08,0,r+2.76),2.29,1.05,2.14)
+		block(Vector3(side*1.04,1.05,r+2.91),Vector3(.19,2.23,.74),red)
+	hip(self,Vector3(0,2.27,r+2.76),1.76,.81,.61,fine,slate)
+
 func city(level,capital,region):
 	if level>=4:earth="918671"
 	if level==1:
@@ -196,10 +214,7 @@ func city(level,capital,region):
 	block(Vector3(0,.084,r*.47),Vector3(2.26,.058,r*1.12),"d8bc8e")
 	for side in [-1,1]:
 		if level==2:
-			for at in [-r,r]:
-				block(Vector3(side*r*.5,.72,at),Vector3(r,1.67,.75),earth,.9)
-			block(Vector3(side*r,.72,0),Vector3(.75,1.67,r*2.),earth,.9)
-			block(Vector3(side*1.22,1.13,r),Vector3(.24,2.48,.81),red)
+			small_wall(side,r)
 			dwelling(side*2.46,.91,1.06,.77,1.21,false,"a64224" if side==1 else "357374")
 			dwelling(side*3.08,-1.23,.66,1.02,1.17)
 			grove(side*2.56,2.69)
@@ -213,10 +228,6 @@ func city(level,capital,region):
 		elif level==4:
 			for j in 3:dwelling(side*4.08,-2.61+j*2.08,.94,.96,1.96)
 			dwelling(side*2.31,2.23,1.04,.83,1.37,false,"357374")
-			# Short projecting barbican enclosing the southern approach.
-			plinth(Vector3(side*2.69,0,r+1.39),1.08,3.12,2.14)
-			plinth(Vector3(side*2.08,0,r+2.76),2.29,1.05,2.14)
-			block(Vector3(side*1.04,1.05,r+2.91),Vector3(.19,2.23,.74),red)
 		else:
 			tower(Vector3(side*r,0,0),3.42)
 			plinth(Vector3(side*4.24,0,-3.06),.54,7.13,1.89)
@@ -230,11 +241,11 @@ func city(level,capital,region):
 			hall(Vector3(side*1.91,3.56,4.81),.92,.88,1.1,.59,2)
 	if level==2:
 		block(Vector3(0,1.,r),Vector3(2.28,2.,.76),beam)
-		hip(self,Vector3(0,2.26,r),1.82,.81,.65,fine,slate)
+		hall_roof(Vector3(0,2.26,r),1.82,.81,.65)
 	else:
 		rampart(Vector3(0,0,-r),2*r)
 		portal(Vector3(0,0,r),4.6,false)
-	if level==4:hip(self,Vector3(0,2.27,r+2.76),1.76,.81,.61,fine,slate)
+	if level>=4:barbican(r,level)
 	if palace:
 		hall(Vector3(0,4.39,r),1.74,1.04,1.04,.65,2)
 		for j in 5:dwelling((j-2)*2.41,-6.59,1.13,.81,1.49)

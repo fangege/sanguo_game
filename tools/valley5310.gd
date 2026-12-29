@@ -50,7 +50,14 @@ func run():
 		for node in [pair[1],pair[2]]:
 			var mesh=node.mesh
 			expect(mesh.get_aabb().size.is_finite() and mesh.get_aabb().size.x<20.,c.title+" bounds")
-			expect(mesh.surface_get_array_index_len(0)>0 and mesh.get_meta("pick_bounds").size()==2,c.title+" roof")
+			expect(mesh.surface_get_array_index_len(0)>0 and mesh.get_meta("pick_bounds").size()==(3 if c.level>=4 else 2),c.title+" roof")
+			var boxes=mesh.get_meta("pick_bounds")
+			expect(boxes[1].has_point(mesh.get_meta("mast")),c.title+" hall")
+			expect(is_equal_approx(mesh.get_meta("curtain_depth"),[0.,1.06,1.48,1.74,1.98][c.level-1]),c.title+" rampart")
+			if c.level>=4:
+				expect(boxes[2].end.z>boxes[0].end.z+3. and boxes[2].size.x<boxes[0].size.x,c.title+" projecting barbican")
+				expect(absf(boxes[2].end.z-mesh.get_aabb().end.z)<.18,c.title+" outer eaves")
+		expect(pair[1].mesh.get_meta("mast")==pair[2].mesh.get_meta("mast"),c.title+" flag LOD")
 		for distance in [96.,46.]:
 			g.zoom=distance
 			g.camera(2.)
