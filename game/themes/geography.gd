@@ -104,6 +104,48 @@ func shore_roads(s):
 					color.g=maxf(color.g,1.-smoothstep(.48,1.38,Vector2(x,y).length()*PIXEL))
 					mask.set_pixelv(v,color)
 
+# One authored landmark for southern Hengshan. World units, +Z is south.
+static var hengshan_mesh
+static func read_buffer(r):
+	return r.get_data(r.get_u32())[1]
+
+static func hengshan():
+	if hengshan_mesh!=null:return hengshan_mesh
+	var raw=FileAccess.get_file_as_bytes("res://game/themes/jade/heng5313.bin")
+	if raw.size()<8 or raw.slice(0,4).get_string_from_ascii()!="HNG3":return null
+	var size=raw.decode_u32(4)
+	if size>20000000:return null
+	var r=StreamPeerBuffer.new()
+	r.data_array=raw.slice(8).decompress(size,FileAccess.COMPRESSION_DEFLATE)
+	if r.get_size()!=size:return null
+	var a=[]
+	a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX]=read_buffer(r).to_vector3_array()
+	a[Mesh.ARRAY_NORMAL]=read_buffer(r).to_vector3_array()
+	a[Mesh.ARRAY_COLOR]=read_buffer(r).to_color_array()
+	a[Mesh.ARRAY_INDEX]=read_buffer(r).to_int32_array()
+	if r.get_available_bytes()!=0:return null
+	hengshan_mesh=ArrayMesh.new()
+	hengshan_mesh.resource_name="hengshan_5313"
+	hengshan_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,a)
+	return hengshan_mesh
+
+# Air and spray never enter the solid pick mesh.
+func mist(node):
+	for spec in [[-3.06,7.09,-.26,5.9,1.42,.68],[2.63,8.41,-.36,5.32,1.61,.61],[-5.42,3.58,1.16,4.51,1.14,.48],[4.61,1.63,1.92,3.09,1.24,.73]]:
+		var cloud=MeshInstance3D.new()
+		cloud.mesh=QuadMesh.new()
+		cloud.mesh.size=Vector2(spec[3],spec[4])
+		cloud.position=Vector3(spec[0],spec[1],spec[2])
+		cloud.extra_cull_margin=2.
+		cloud.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		cloud.material_override=ShaderMaterial.new()
+		cloud.material_override.shader=preload("res://game/themes/jade/heng_mist.gdshader")
+		cloud.material_override.set_shader_parameter("offset",spec[0]*2.4)
+		cloud.material_override.set_shader_parameter("density",spec[5])
+		cloud.visibility_range_end=110.
+		node.add_child(cloud)
+
 func build(w):
 	if not mask:
 		mask=Image.create(SIZE.x,SIZE.y,false,Image.FORMAT_RG8)
@@ -137,11 +179,14 @@ func build(w):
 		anchors[title]=w.at(p)
 		if a.size()<3:continue
 		var summit=MeshInstance3D.new()
-		var model=preload("res://game/themes/scroll/peaks.gd").new().build(a[4],false,true)
+		var model=hengshan() if title=="南岳·衡山" else null
+		if model==null:
+			model=preload("res://game/themes/scroll/peaks.gd").new().build(a[4],false,true)
+			summit.scale=Vector3(a[2],a[3],a[2]*.91)
+		if model==hengshan_mesh:mist(summit)
 		summit.mesh=model
 		summit.material_override=material
 		summit.position=w.at(p)
-		summit.scale=Vector3(a[2],a[3],a[2]*.91)
 		summit.name=title
 		summit.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		summit.visibility_range_end=410.
@@ -149,7 +194,7 @@ func build(w):
 		summits.append(summit)
 		summit_hits[w.sim.nearest(p)]=[summit,model.generate_triangle_mesh()]
 		ranges.append(Vector3(p.x,p.y,(a[2]+2.4)*(a[2]+2.4)))
-		anchors[title]+=Vector3.UP*model.get_aabb().end.y*a[3]
+		anchors[title]+=Vector3.UP*model.get_aabb().end.y*summit.scale.y
 	material.shader=preload("res://game/themes/scroll/peaks.gdshader")
 
 # A click on a tall summit otherwise lands on the ground behind it.
