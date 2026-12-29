@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict'),fs=require('fs')
 const W=Function(fs.readFileSync(require('node:path').join(__dirname,'winter-core.js'),'utf8').replace('export function Winter','function Winter')+';return Winter()')()
 let s
-function act(...a){s=W.act(s,...a)[0]}
+function act(...a){if(a[0]==='go')s.visits[a[1]]=true; s=W.act(s,...a)[0]}
 function go(k){act('go',k)}
 function init(hard=false,veg=false){s=W.fresh(hard);act('meet',veg?'veg':null);act('eat');act('chest')}
 for(const mode of ['standard','hard','basic','rice','ricehard']){
