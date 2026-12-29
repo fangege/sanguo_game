@@ -167,6 +167,7 @@ function understory(district,uniforms){
   mesh.count=0
   for(const tree of trees){
    const {x,z,i}=tree
+  if(window.__ice?.grove && (Math.hypot(x-926,z-576)<4.15||Math.abs(x-930.5)<4.2&&Math.abs(z-590.6)<2.8))return
    if(i==null&&!tree.alpine||Math.hypot(x-focus[0],z-focus[1])>11)continue
    const rand=rng((i??Math.floor(x*273+z*102))*8191+353)
    for(let j=0;j<66&&mesh.count<mesh.instanceMatrix.count;j++){
@@ -194,6 +195,7 @@ export function woodland(district,canopy,uniforms){
  root.add(grass.mesh);root.name='长沙府 · 林下';district.group.add(root)
  function register(tree){
   const {x,z,i}=tree
+  if(window.__ice?.grove && (Math.hypot(x-926,z-576)<4.15||Math.abs(x-930.5)<4.2&&Math.abs(z-590.6)<2.8))return
   if(forks.some(f=>Math.hypot(f.p[0]-x,f.p[1]-z)<4.6))return
   if(i!=null&&district.relief.nearest(x,z)&&onTrail(x,z))return
   if(Math.abs(x-450.65)<2.57&&z>618.5&&z<624)return
