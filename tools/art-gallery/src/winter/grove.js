@@ -1,5 +1,5 @@
-// V1.60 · 竹溪局部景观。地图单位和行走层共用，远离后整组隐藏。
-export function grove(T,z,W){
+// 竹溪 V1.67.1 · 局部植被使用行走坐标。院落陈设沿用 V1.67.0。
+export function grove(T,z,W,hidden=()=>false){
  const {group,f}=z,TH=z.three,root=new T.Group(),C=new T.color(),sl=new T.obj(),pi=Math.PI
  group.add(root);root.userData.noDye=true
  const origin=T.vec([923,587,0]),unit=.082,sx=T.scaleX,sz=T.scaleZ
@@ -71,6 +71,39 @@ export function grove(T,z,W){
  const box=new T.box,ball=new T.sphere(.5,8,6),stone=new T.rock(.5),tube=new T.cylinder(.405,.50,1,8)
  const bark=paint(new T.mat,'bark',grainCode),rock=paint(new T.mat,'rock',rockCode),leaf=paint(new T.mat,'leaf',foliage)
  const solid=new T.mat,shine=new T.basic
+ // Match woodland.js's sight range. Work in plot units, so zooming or
+ // turning the camera cannot switch a tree. Keep depth writes and alpha cutouts.
+ const focus={value:new Float32Array(2)},layers=[]
+ function rangeMaterial(mat,key,start,end,shape=''){
+  const compile=mat.onBeforeCompile,prior=mat.customProgramCacheKey()
+  mat.customProgramCacheKey=()=>prior+'-zx671-'+key
+  mat.onBeforeCompile=function(sh,r){
+   compile.call(this,sh,r)
+   sh.uniforms.zxFocus=focus
+   sh.vertexShader='uniform vec2 zxFocus; varying float zxVeil;\n'+sh.vertexShader.replace('#include <begin_vertex>',`
+    #include <begin_vertex>
+    vec2 zxAnchor=vec2(3.,-11.); // pond mesh, all other batches are instanced
+    #ifdef USE_INSTANCING
+     zxAnchor=instanceMatrix[3].xz;
+    #endif
+    float zxRange=length(zxAnchor-zxFocus);
+    zxVeil=smoothstep(${start}.,${end}.,zxRange);
+    ${shape}`)
+   sh.fragmentShader='varying float zxVeil;\n'+sh.fragmentShader.replace('#include <color_fragment>',`
+    #include <color_fragment>
+    if(zxVeil>0. && fract(52.982*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))<zxVeil)discard;`)
+  }
+  mat.userData.rangeEnd=end
+  mat.needsUpdate=true
+  return mat
+ }
+ // Preserve each original branch and crown centre. The six solid leaf clusters
+ // fill out while the fine, wind-blown leaf cards retract into the crown.
+ const trunks=pool(tube,rangeMaterial(paint(new T.mat,'trunk',grainCode),'trunk',173,200),true)
+ const canopy=pool(stone,rangeMaterial(paint(new T.mat,'canopy',foliage),'canopy',173,200,
+  'transformed*=mix(vec3(1.),vec3(1.86,2.38,1.86),smoothstep(26.,58.,zxRange));'))
+ for(const m of [solid,shine,bark,leaf])rangeMaterial(m,'yard',34,55)
+ rangeMaterial(rock,'rocks',60,96)
  function pool(geo,material,cast=false,parent=root){
   let data=[]
   let put=(x,y,d,w,h,l,color,rx=0,ry=0,rz=0)=>{
@@ -81,7 +114,12 @@ export function grove(T,z,W){
    if(!data.length)return
    const m=new T.inst(geo,material,data.length)
    data.forEach(([mx,col],i)=>{m.setMatrixAt(i,mx);m.setColorAt(i,C.setHex(col))})
-   m.userData.noDye=true;m.castShadow=cast;m.receiveShadow=true;parent.add(m);data=null
+   m.userData.noDye=true;m.castShadow=cast;m.receiveShadow=true;parent.add(m)
+   // Cache until the last instance has completely faded, even on the near side.
+   let radius=0
+   for(const [mx] of data)radius=Math.max(radius,Math.hypot(mx.elements[12],mx.elements[14]))
+   layers.push([m,material.userData.rangeEnd+radius+1])
+   data=null
    return m
   }
   return put
@@ -122,12 +160,17 @@ export function grove(T,z,W){
   let tex=new TH.texture(cv);tex.anisotropy=2;return tex
  }
  const card=new TH.plane(1,1),cardMat=(kind,sw,code)=>paint(new T.mat({map:texture(kind),side:2,alphaTest:.39,depthWrite:true}),'card'+kind,code,sw)
- const crown=pool(card,cardMat('leaf',.031,foliage),true),grasses=pool(card,cardMat('grass',.13,foliage)),straw=pool(card,cardMat('reed',.082,'outgoingLight*=vec3(1.13,.99,.74);')),plume=pool(card,cardMat('plume',.12,'outgoingLight+=vec3(.11,.074,.036);'))
+ const crownMaterial=cardMat('leaf',.031,foliage),grassMaterial=cardMat('grass',.13,foliage)
+ const reedMaterial=cardMat('reed',.082,'outgoingLight*=vec3(1.13,.99,.74);'),plumeMaterial=cardMat('plume',.12,'outgoingLight+=vec3(.11,.074,.036);')
+ const crown=pool(card,crownMaterial,true),grasses=pool(card,grassMaterial),straw=pool(card,reedMaterial),plume=pool(card,plumeMaterial)
+ rangeMaterial(crownMaterial,'sprays',32,60,'transformed*=1.-zxVeil; zxVeil=0.;')
+ for(const m of [grassMaterial,reedMaterial,plumeMaterial])rangeMaterial(m,'grass',16,36,
+  'transformed=(transformed+vec3(0.,.5,0.))*(1.-zxVeil)-vec3(0.,.5,0.); zxVeil=0.;')
  const ao=document.createElement('canvas');ao.width=ao.height=96
  const ctx=ao.getContext('2d'),g=ctx.createRadialGradient(48,48,0,48,48,48)
  g.addColorStop(0,'#ffffffff');g.addColorStop(.63,'#ffffff79');g.addColorStop(1,'#ffffff00');ctx.fillStyle=g;ctx.fillRect(0,0,96,96)
  const dark=new T.basic({map:new TH.texture(ao),transparent:true,opacity:.45,depthWrite:false,side:2})
- const shadow=pool(card,dark)
+ const shadow=pool(card,rangeMaterial(dark,'contact',20,42))
  function foot(x,d,w,h,c=0x38261a){shadow(x,level(x,d)+.018,d,w,h,1,c,-pi/2)}
  function fan(pool,x,y,d,w,h,c,n=3){
   for(let i=0;i<n;i++)pool(x,y+h*.46,d,w,h,1,c,F(-.17,.17),i*pi/n+F(-.39,.39),F(-.09,.09))
@@ -137,16 +180,16 @@ export function grove(T,z,W){
   const pos=(a,h,b)=>[x+a*s,y+h*s,d+b*s]
   foot(x,d,2.25*s,1.89*s)
   const base=pos(0,-.09,0),fork=pos(lean*.38,.92,0),head=pos(lean,1.8,-.14)
-  rod(logs,base,fork,.225*s,0x50372a);rod(logs,fork,head,.16*s,0x5a3d2b)
+  rod(trunks,base,fork,.225*s,0x50372a);rod(trunks,fork,head,.16*s,0x5a3d2b)
   for(let i=0;i<6;i++){
    let a=i*2.4+lean,c=Math.cos(a),b=Math.sin(a)
-   rod(logs,pos(.27*c,-.079,.27*b),pos(0,.19,0),.087*s,0x503824)
+   rod(trunks,pos(.27*c,-.079,.27*b),pos(0,.19,0),.087*s,0x503824)
    let j=pos(lean*.5+c*.31,1.34+i*.09,b*.34),l=pos(lean+c*.69,1.71+i*.113,b*.69)
-   rod(logs,i<4?fork:head,j,.093*s,0x59402c);rod(logs,j,l,.058*s,0x533d29)
+   rod(trunks,i<4?fork:head,j,.093*s,0x59402c);rod(trunks,j,l,.058*s,0x533d29)
    for(let k=0;k<5;k++){
     let p=pos(lean+c*.69+F(-.45,.45),1.86+i*.124+F(-.18,.26),b*.69+F(-.39,.4))
     let w=F(.64,1.13)*s,t=I([0x5f8859,0x91a948,0x517c51,0x719950,0x97aa5f])
-    if(k===0)tuft(...p,w*.73,w*.39,w*.72,t,.2,i)
+    if(k===0)canopy(...p,w*.73,w*.39,w*.72,t,.2,i)
     for(let m=0;m<2;m++)crown(...p,w*1.44,w*1.16,1,t,F(-.74,.42),m*1.56+i*.43,F(-.43,.42))
     if(blossom&&k<2)fruit(p[0],p[1]-.28*s,p[2],.123,.129,.125,0xe57927)
    }
@@ -203,7 +246,7 @@ export function grove(T,z,W){
    p.setXYZ(i,r*Math.sin(a),level(0,0)-3+(h+4)*k,r*Math.cos(a))
   }
   geo.computeVertexNormals()
-  let mat=new T.basic({color:[0x487d73,0x73a69d,0x96bbb4][n],side:2,fog:false})
+  let mat=new T.basic({color:[0x487d73,0x73a69d,0x96bbb4][n],side:2,fog:false,transparent:true,depthWrite:false})
   mat.onBeforeCompile=sh=>{
    Object.assign(sh.uniforms,u)
    sh.vertexShader='varying float ridgeH;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nridgeH=uv.y;')
@@ -213,7 +256,7 @@ export function grove(T,z,W){
      outgoingLight=mix(outgoingLight,vec3(.032,.068,.115)+outgoingLight*.072,zxNight);
      #include <opaque_fragment>`)
   }
-  let mesh=new T.Mesh(geo,mat);mesh.userData.noDye=true;root.add(mesh);hills.push(mesh)
+  let mesh=new T.Mesh(geo,mat);mesh.renderOrder=-10-n;mesh.userData.noDye=true;root.add(mesh);hills.push(mesh)
  }
  // Three fallow plots, with baked-in ridges and independently clearable vegetation.
  for(let j=0;j<3;j++){
@@ -271,6 +314,7 @@ export function grove(T,z,W){
  }
  outgoingLight=mix(sea*.87,sea*vec3(.10,.22,.33),zxNight);
  `)
+ rangeMaterial(wet,'pond',45,70)
  const pond=new T.Mesh(waterGeo,wet);pond.userData.noDye=true;pond.position.set(3,cy,-11);pond.rotation.x=-pi/2;root.add(pond)
  for(let i=0;i<103;i++){
   let a=i*2*pi/103,r=1+.038*Math.sin(7*a)+.027*Math.cos(11*a)
@@ -316,18 +360,7 @@ export function grove(T,z,W){
  const wood=0x613a21,bronze=0xc4904b
  foot(0,-1.45,7.4,3.25);foot(-2,.68,1.38,1.01);foot(-.76,-.54,1.47,.71);foot(1.39,-.59,1.47,.71)
  for(let side of [-1,1]){
-  for(let i=0;i<9;i++)beams(side*(.22+i*.227),homeY+.997,-.902,.068,.087,.33,wood,.26)
-  for(let i=0;i<8;i++)pebbles(side*(.51+i*.211),homeY+.043,-1.095,.238,.133,.202,i%2?0x706650:0x877e63,.06,.2)
-  
-  lamps(side*1.48,homeY+.612,-1.139,.89,.58,.012,0xffb350)
-  // Segmented lantern ribs, brass caps and a knotted tassel.
-  for(let j=0;j<10;j++){
-   let a=j*2*pi/10
-   logs(side*.92+Math.sin(a)*.087,homeY+.78,-.95+Math.cos(a)*.087,.009,.139,.009,0xef8226)
-  }
-  for(let i=0;i<8;i++)logs(side*.92+(i-3.5)*.005,homeY+.56,-.95,.006,.125,.006,0xc6381e,.08,0,.03*i)
-  gold(side*.92,homeY+.622,-.95,.043,.035,.043,0xffbe62)
-  for(let j=0;j<4;j++)beams(side*(.45+j*.159),homeY+.881,-1.117,.101,.118,.024,0x743b25)
+  lamps(side*1.46,homeY+.554,-1.056,.66,.477,.01,0xe2a65d)
  }
  const windows=lamps.end()
  const petals=pool(ball,solid), blossom=0xffb6ac
@@ -361,9 +394,8 @@ export function grove(T,z,W){
  const fence=0x75432b
  for(let side of [-1,1]){
   let x=side*.76,d=2.22,y=level(0,0)
-  beams(x,y+1.01,d,.275,.062,.276,0x423b31);beams(x,y+1.06,d,.205,.058,.205,0x4a5453)
-  logs(x,y+.81,d,.178,.19,.175,0xc33b19);gold(x,y+.821,d,.171,.112,.17,0xffb340)
-  for(let i=0;i<5;i++)logs(x,y+.69,d,.007,.121,.008,0x962719,0,0,(i-2)*.095)
+  logs(x,y+.44,d,.135,.058,.135,0x97713c)
+  logs(x,y+.51,d,.135,.033,.135,0x806342)
   for(let j=0;j<6;j++){
    let a=side*(.87+.39*j)
    for(let k=0;k<2;k++)logs(a,y+.407+k*.028,d,.081,.022,.079,0xb29157)
@@ -374,13 +406,9 @@ export function grove(T,z,W){
    if(i%6===0)fruit(a,level(a,b)+h,b,.079,.08,.087,0xf8dd87)
   }
  }
- const sign=document.createElement('canvas');sign.width=512;sign.height=140
- let ink=sign.getContext('2d');ink.fillStyle='#40251b';ink.fillRect(0,0,512,140);ink.strokeStyle='#c89355';ink.lineWidth=5;ink.strokeRect(7,7,498,126)
- ink.fillStyle='#ffe2a1';ink.textAlign='center';ink.font='bold 91px "Noto Serif CJK SC",serif';ink.fillText('竹 溪 人 家',256,103)
- let tablet=new T.Mesh(new TH.plane(.79,.19),new T.basic({map:new TH.texture(sign)}))
- tablet.position.set(0,homeY+1.014,-1.009);tablet.userData.noDye=true;root.add(tablet)
  const lilies=pads.end(),flowers=lotus.end()
- for(let obj of [beams,logs,pebbles,fruit,gold,tuft,crown,grasses,straw,plume,shadow])obj.end()
+ for(let obj of [trunks,canopy,beams,logs,pebbles,fruit,gold,tuft,crown,grasses,straw,plume,shadow])obj.end()
+ const limit=Math.max(...layers.map(([,cut])=>cut))
  // Local falloff avoids changing the rest of Changsha.
  const seen=new WeakSet()
  let scene=group;while(scene.parent)scene=scene.parent
@@ -415,11 +443,18 @@ export function grove(T,z,W){
   }
  }
  scene.traverse(dye)
+ const warmSky=new T.color(0xffd392)
  let elapsed=0
  function tick(s,dt,mode){
   const dist=W.dist(s.pos,[923,587]),amount=1-val(20,30,dist)
-  root.visible=amount>0;u.zxBlend.value=amount
-  if(!root.visible){if(elapsed>=0)z.weather(mode.weather===3?1:mode.weather);elapsed=-1;return}
+  root.visible=!hidden()&&dist<limit
+  u.zxBlend.value=root.visible?amount:0
+  if(scene.fog)z.uniforms.haze.value.copy(scene.fog.color)
+  if(!root.visible)return
+  focus.value[0]=s.pos[0]-923;focus.value[1]=s.pos[1]-587
+  for(const [obj,cut] of layers)obj.visible=dist<cut
+  pond.visible=dist<83
+  glow.visible=hearth.visible=amount>0
   const sky=mode.weather,yr=mode.season,night=z.uniforms.night.value
   u.zxNow.value+=dt;u.zxYr.value=yr;u.zxRain.value=sky===2?1:sky===1?.48:0;u.zxSnow.value=sky===3?1:0
   u.zxNight.value=night;u.zxWarm.value=Math.max(0,1-Math.min(Math.abs(s.t-423),Math.abs(s.t-1030))/118)
@@ -427,12 +462,14 @@ export function grove(T,z,W){
   z.light.intensity+=amount*(1-night)*.31;z.light.color.lerp(C.setHex(night>.32?0x9bbcee:warm>.46?0xffbc75:0xffedcd),.56*amount)
   z.hemi.color.lerp(C.setHex(night>.32?0x7fabdc:0xc6eefb),.68*amount)
   z.hemi.intensity+=amount*(.38+.15*night)
-  z.uniforms.haze.value.setHex(sky===2?0x9db9b5:sky===3?0xd0dedb:0xb5e2df).lerp(C.setHex(0xffd392),warm*.65)
-  swim(s);lilies.visible=yr<2;flowers.visible=yr<2;blossoms.visible=yr===0;windows.visible=night>.12||sky===2
-  glow.intensity=.014*night+.004*warm;hearth.intensity=(.013+.004*Math.sin(9*u.zxNow.value))*(s.ready>s.t?1:night)
-  const loc=Math.hypot(s.pos[0]-923,s.pos[1]-584.95)
-  tablet.visible=loc>1.18;hills.forEach(m=>m.visible=dist<19)
-  if((elapsed+=dt)>6){elapsed=0;scene.traverse(dye)}
+  if(amount>0)z.uniforms.haze.value.lerp(C.setHex(sky===2?0x9db9b5:sky===3?0xd0dedb:0xb5e2df).lerp(warmSky,warm*.65),amount)
+  swim(s)
+  lilies.visible&&=yr<2;flowers.visible&&=yr<2;blossoms.visible&&=yr===0
+  windows.visible&&=night>.12||sky===2
+  glow.intensity=amount*(.014*night+.004*warm);hearth.intensity=amount*(.013+.004*Math.sin(9*u.zxNow.value))*(s.ready>s.t?1:night)
+  const ridge=1-val(14,22,dist)
+  for(const m of hills){m.visible=ridge>0;m.material.opacity=ridge*ridge*(3-2*ridge)}
+  if(amount>0&&(elapsed+=dt)>6){elapsed=0;scene.traverse(dye)}
  }
  return {tick,level,root}
 }
