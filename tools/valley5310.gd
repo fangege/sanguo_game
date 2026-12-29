@@ -26,6 +26,7 @@ func run():
 	var brush={}
 	var all_tiers={}
 	var silhouettes={}
+	var towns=[]
 	g.hud.s=s
 	g.hud.menu.reset()
 	g.selected=[]
@@ -41,6 +42,7 @@ func run():
 		if c.type!="city":
 			expect(not pair[1].mesh.has_meta("climate"),"gate/port preserved")
 			continue
+		if c.level==2:towns.append(c.title)
 		var key=pair[1].mesh.get_meta("climate")
 		brush[key]=brush.get(key,0)+1
 		all_tiers[c.level]=true
@@ -50,10 +52,14 @@ func run():
 		for node in [pair[1],pair[2]]:
 			var mesh=node.mesh
 			expect(mesh.get_aabb().size.is_finite() and mesh.get_aabb().size.x<20.,c.title+" bounds")
-			expect(mesh.surface_get_array_index_len(0)>0 and mesh.get_meta("pick_bounds").size()==(3 if c.level>=4 else 2),c.title+" roof")
+			expect(mesh.surface_get_array_index_len(0)>0 and mesh.get_meta("pick_bounds").size()==(3 if c.level==2 or c.level>=4 else 2),c.title+" roof")
 			var boxes=mesh.get_meta("pick_bounds")
 			expect(boxes[1].has_point(mesh.get_meta("mast")),c.title+" hall")
-			expect(is_equal_approx(mesh.get_meta("curtain_depth"),[0.,1.06,1.48,1.74,1.98][c.level-1]),c.title+" rampart")
+			expect(is_equal_approx(mesh.get_meta("curtain_depth"),[0.,1.7712,1.48,1.74,1.98][c.level-1]),c.title+" rampart")
+			expect((mesh.resource_name=="jade_earth_5312")==(c.level==2),c.title+" earth town assignment")
+			if c.level==2:
+				expect(mesh.get_surface_count()==6 and boxes[2].has_point(Vector3(0,4.2,4.03)),c.title+" thatched gate")
+				expect(mesh.get_aabb().size.x<10.5 and mesh.get_aabb().position.y<-.7,c.title+" town foundation")
 			if c.level>=4:
 				expect(boxes[2].end.z>boxes[0].end.z+3. and boxes[2].size.x<boxes[0].size.x,c.title+" projecting barbican")
 				expect(absf(boxes[2].end.z-mesh.get_aabb().end.z)<.18,c.title+" outer eaves")
@@ -63,8 +69,14 @@ func run():
 			g.camera(2.)
 			w.update(.05,g.cam.position)
 			expect(pair[1].visible==(distance<72.),c.title+" LOD")
+			if c.level==2:
+				for spot in [Vector3(0,4.1,4.03),Vector3(0,1.,4.45),Vector3(0,2.48,-1.96)]:
+					var hit=g.pick(g.screen(pair[1].global_transform*spot),true)
+					expect(hit==10000+c.p or (hit in s.armies and s.armies[hit].p==c.p),[c.title,distance,spot,hit])
 			var target=g.pick(g.city_xy(c))
 			expect(target==10000+c.p or (target in s.armies and s.armies[target].p==c.p),[c.title,distance,target])
+	print("EARTH ",towns.size()," ",towns)
+	expect(towns.size()==18 and "长沙" in towns and "天水" in towns,"tier 2 coverage")
 	print("REGIONS ",brush," TIERS ",all_tiers.keys()," CITIES ",silhouettes.size())
 	expect(silhouettes.size()==61 and all_tiers.size()==5 and brush.size()>=7,"coverage")
 	var peaks=[]

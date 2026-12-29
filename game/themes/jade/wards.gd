@@ -160,9 +160,81 @@ func barbican(r,level):
 	hall_roof(Vector3(0,h+.15,r+reach),2.02,1.02,.65)
 	block(Vector3(0,-.43,r+reach*.5),Vector3(2.*half,.98,reach+.6),"948369")
 
+# Vertex buffers are shared between settlements. Climate and selection metadata
+# live on each regional mesh. Keep the same local +Z road axis as the Han wards.
+static var earth_surfaces=[]
+static var earth_meshes={}
+
+static func earth_buffer(reader):
+	return reader.get_data(reader.get_u32())[1]
+
+static func read_earth():
+	var file=FileAccess.get_file_as_bytes("res://game/themes/jade/earth5312.bin")
+	if file.size()<8 or file.slice(0,4).get_string_from_ascii()!="REED":return false
+	var length=file.decode_u32(4)
+	if length>12000000:return false
+	var reader=StreamPeerBuffer.new()
+	reader.data_array=file.slice(8).decompress(length,FileAccess.COMPRESSION_DEFLATE)
+	if reader.get_size()!=length:return false
+	var materials=[]
+	for i in 6:
+		var mat=StandardMaterial3D.new()
+		mat.roughness=.88
+		mat.cull_mode=BaseMaterial3D.CULL_DISABLED
+		if i<5:
+			var image=Image.new()
+			if image.load_webp_from_buffer(earth_buffer(reader))!=OK:return false
+			image.generate_mipmaps()
+			mat.albedo_texture=ImageTexture.create_from_image(image)
+		else:
+			mat.vertex_color_use_as_albedo=true
+			mat.vertex_color_is_srgb=true
+		materials.append(mat)
+	var levels=[]
+	for detail in 2:
+		var parts=[]
+		for i in 6:
+			var arrays=[]
+			arrays.resize(Mesh.ARRAY_MAX)
+			arrays[Mesh.ARRAY_VERTEX]=earth_buffer(reader).to_vector3_array()
+			arrays[Mesh.ARRAY_NORMAL]=earth_buffer(reader).to_vector3_array()
+			arrays[Mesh.ARRAY_TEX_UV]=earth_buffer(reader).to_vector2_array()
+			arrays[Mesh.ARRAY_COLOR]=earth_buffer(reader).to_color_array()
+			arrays[Mesh.ARRAY_INDEX]=earth_buffer(reader).to_int32_array()
+			parts.append([arrays,materials[i]])
+		levels.append(parts)
+	if reader.get_available_bytes()!=0:return false
+	earth_surfaces=levels
+	return true
+
+static func earth_town(nearby,climate):
+	var lod=0 if nearby else 1
+	var key=str(climate)+str(lod)
+	if earth_meshes.has(key):return earth_meshes[key]
+	if earth_surfaces.is_empty() and not read_earth():
+		push_error("Earth town unavailable")
+		return null
+	var result=ArrayMesh.new()
+	result.resource_name="jade_earth_5312"
+	for part in earth_surfaces[lod]:
+		result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,part[0])
+		result.surface_set_material(result.get_surface_count()-1,part[1])
+	result.set_meta("climate",climate)
+	result.set_meta("curtain_depth",1.7712)
+	result.set_meta("mast",Vector3(0,2.51,-1.96))
+	result.set_meta("pick_bounds",[
+		AABB(Vector3(-5.02,0,-5.02),Vector3(10.04,2.47,10.41)),
+		AABB(Vector3(-1.42,0,-2.86),Vector3(2.84,2.61,2.04)),
+		AABB(Vector3(-1.84,0,2.88),Vector3(3.68,4.33,2.34))])
+	earth_meshes[key]=result
+	return result
+
 func assemble(c,nearby,capital,climate):
 	fine=nearby
 	tier=clampi(c.level,1,5)
+	if tier==2:
+		var town=earth_town(nearby,climate)
+		if town!=null:return town
 	wet=climate in ["river","basin","palm"]
 	var palette={
 		"river":["706e62","314c50","9c9982"],
