@@ -140,7 +140,7 @@ export function makeYard(T,z,W){
     if(id==='log')for(let i=0;i<3;i++)c(0,.101+i*.117,0,.18,.98,.18,oak,1.38,j*.54)
     if(id==='fruit')for(let i=0;i<18;i++)r(rand()*.7,.32+rand()*.45,rand()*.38,.09,.085,.09,red)
     if(id==='wild')for(let i=0;i<8;i++)k(rand()*.27,.12,rand()*.27,.14,.36,.16,0x547042,.29,.55,i*.5)
-    if(id==='fish')r(.9,.048,-1.02,.27,.15,.44,0xcd6b27)
+    
    });props.push({g,id,j})
   }
  }
