@@ -1,8 +1,9 @@
 export function makeYard(T,z,W){
  const {group,f}=z,geo=[new T.box,new T.cylinder(.5,.5,1,10),new T.sphere(.5,9,7),new T.rock(.5)],mat=new T.mat,fire=new T.basic,ob=new T.obj
+ z.yardMat=mat
  const v=(x,d,y=0)=>T.vec([x,d,(f.floor(x,d)??f.base(x,d))+y*.082])
  let seed=316,rand=()=>((seed=seed*16807%2147483647)/2147483647)
- const wood=0x613b28,oak=0x995839,paper=0xe0c8a2,wall=0xc9ae85,gray=0x585a59,tile=0x3e4547,red=0xb5371e,light=0xffbc53
+ const wood=0x633921,oak=0x95572e,paper=0xe0c8a2,wall=0xc9ae85,gray=0x506263,tile=0x314947,red=0xb5371e,light=0xffbc53
  function batch(x,d,draw,glow=false){
   let g=new T.Group,b=[[],[],[],[]]
   g.position.copy(v(x,d));g.scale.set(T.scaleX,.082,T.scaleZ);group.add(g)
@@ -26,6 +27,14 @@ export function makeYard(T,z,W){
    b(side*wide*.5,h+.26,0,.1,.23,.15,gray)
   }
   b(0,h+.25,0,wide+.13,.123,.14,gray)
+  if(x===X)for(let side of [-1,1]){
+   for(let j=0;j<7;j++){
+    let rise=.17*Math.pow((j+1)/7,2),xx=side*(1.966+j*.083)
+    b(xx,h+.29+rise,0,.092,.118,.178,0x2f4141,0,0,side*.036*j)
+    for(let a of [-1,1])b(xx,h-.226+rise*.53,a*1.264,.106,.092,.165,0x41534d,0,0,side*.03*j)
+   }
+   for(let j=0;j<48;j++)c(-2.304+j*.098,h-.204,side*1.271,.069,.073,.076,j%4?0x43544c:0x556665,1.57)
+  }
  })
  const top=roof(X,D,4.76,1.28,1.24)
  const shell=batch(X,D,(b,c,r)=>{
@@ -33,7 +42,7 @@ export function makeYard(T,z,W){
   for(let j=0;j<22;j++)b(-2.01+j*.191,.018,0,.186,.028,2.04,j%3?0xab835c:0x9e7756)
   b(0,.595,-.89,4.2,1.15,.095,wall);b(0,.89,-.82,4.2,.09,.08,wood)
   for(let j=-2;j<=2;j++)for(let s of [-1,1]){
-   c(j,.57,s*.88,.09,1.13,.09,wood);c(j,.08,s*.88,.143,.15,.143,gray)
+   if(j===0&&s===1)continue;c(j,.57,s*.88,.09,1.13,.09,wood);c(j,.08,s*.88,.143,.15,.143,gray)
   }
   for(let s of [-1,1]){
    b(2.03*s,.54,0,.084,1.09,1.84,wall)
@@ -99,7 +108,7 @@ export function makeYard(T,z,W){
   c(-2,.25,.67,.637,.04,.637,0x496b68)
   for(let x of [-2.41,-1.59])b(x,.58,.67,.048,1.12,.048,wood)
   b(-2,1.098,.67,1,.077,.077,oak);c(-2,.75,.67,.015,.69,.015,wood)
-  for(let j=0;j<30;j++)r(2.1+rand()*.5,.13,rand()*1.7,.1,.23,.12,0x84834a)
+  
  })
  const woodpile=Array.from({length:10},(_,i)=>batch(925.39,586.35,(b,c)=>{c(0,.048+.077*Math.floor(i/3),i%3*.085,.084,.56,.084,i%2?oak:wood,0,.08,1.57)}))
  const props=[]
@@ -121,9 +130,13 @@ export function makeYard(T,z,W){
  for(let id of ['wood','fruit','rock','log','wild','fish']){
   let [x,d]=W.xy(id)
   for(let j=0;j<W.nodes[id][0];j++){
-   let g=batch(x-1+j*.41,d-.95,(b,c,r,k)=>{
+   let g=batch(x-1+j*.41+(id==="wood"?.23*Math.sin(j*5):0),d-.95+(id==="wood"?.59*Math.cos(j*4.8):0),(b,c,r,k)=>{
     if(id==='rock')k(0,.21,0,.52,.61,.6,j%2?gray:0x8c908c,.26,.58)
-    if(id==='wood'){c(0,.17,0,.29,.36,.29,wood);c(0,.354,0,.25,.018,.25,0xc99a5c);c(.06,.48,0,.084,.36,.087,oak,.66,j)}
+    if(id==='wood'){let t=.21+.115*Math.sin(j*2.8),w=.26+.055*Math.cos(j)
+     c(0,t/2,0,w,t,w,wood);c(0,t,0,w*.83,.016,w*.83,0xc99a5c)
+     c(0,t+.009,0,w*.53,.008,w*.53,0xac7042);c(0,t+.015,0,w*.43,.007,w*.43,0xd3985a)
+     for(let u=0;u<6;u++)c(Math.sin(u)*w*.51,.06,Math.cos(u)*w*.51,.072,.158,.07,0x6c4129,-.77,u)
+     if(j%2)c(.09,t*.69,.045,.084,.24,.087,oak,.96,j)}
     if(id==='log')for(let i=0;i<3;i++)c(0,.101+i*.117,0,.18,.98,.18,oak,1.38,j*.54)
     if(id==='fruit')for(let i=0;i<18;i++)r(rand()*.7,.32+rand()*.45,rand()*.38,.09,.085,.09,red)
     if(id==='wild')for(let i=0;i<8;i++)k(rand()*.27,.12,rand()*.27,.14,.36,.16,0x547042,.29,.55,i*.5)
@@ -131,20 +144,11 @@ export function makeYard(T,z,W){
    });props.push({g,id,j})
   }
  }
- batch(926,576,(b,c,r,k)=>{r(0,0,0,5,.218,3.25,0x508487);for(let j=0;j<72;j++){let a=j*.0873;k(Math.cos(a)*2.46,.03,1.58*Math.sin(a),.41,.34,.38,j%3?gray:0x857867);if(j%2)c(Math.cos(a)*2.35,.18,1.52*Math.sin(a),.03,rand()*.62,.034,0xb38b48)}})
  const fields=[0,1,2].map(j=>{let x=928+j*2
-  batch(x,590,(b)=>{for(let a=0;a<4;a++)for(let i=0;i<3;i++)b(a*.436,.02,i*.58,.397,.079,.52,0x916a45)})
-  return [0,1,2,3].map(a=>batch(x,590,(b,c,r,k)=>{for(let i=0;i<14;i++)k(a*.436+rand()*.21,.144,rand()*1.6-.25,.083,.32,.081,0x9c914b,rand(),0,.51)}))})
+  return [0,1,2,3].map(a=>batch(x,590,(b,c,r,k)=>{for(let i=0;i<14;i++){let xx=a*.436+rand()*.21,dd=rand()*1.6-.25,h=rand()*.14+.096
+     for(let j=0;j<4;j++)k(xx+.045*Math.sin(j*1.57),h*.32+.101,dd+.045*Math.cos(j*1.57),.046,h,.048,j%2?0x919438:0xc7a04f,1.07,j*1.57,.15)}}))})
  // staggered winter grove, curved hill path
- for(let [x,d] of [[919.5,585.6],[926.6,585.9],[908.65,579],[937.6,580.6],[919,577],[841,553],[834,559],...[...Array(90)].map((_,i)=>[923+Math.sin(i*2.4)*(7+rand()*19),585+Math.cos(i*2.4)*(7+rand()*18)])]){
-  let size=.8+rand()*.65
-  batch(x,d,(b,c,r,k)=>{c(0,size,0,.123,size*2,.124,wood)
-   for(let j=0;j<5;j++){let a=j*1.256,xx=Math.cos(a),dd=Math.sin(a)
-    c(.28*xx,1.39*size,.28*dd,.063,1.2,.065,wood,.81,1.57-a)
-    k(.54*xx,1.98*size+rand()*.36,.54*dd,1.48,1.36,1.38,[0x485d40,0x617344,0x394f37,0x948243,0x647541][j],.17,a,.2)}
-  }).traverse(o=>{if(o.isMesh)o.castShadow=true})
- }
- for(let j=0;j<10;j++)batch(920-j*8.6,589-j*3.47,(b,c,r,k)=>{
+ for(let j=2;j<10;j++)batch(920-j*8.6,589-j*3.47,(b,c,r,k)=>{
   for(let i=0;i<75;i++){let x=-i*.1146,d=x*.404+Math.sin(i/75*6.28)*.29+(rand()-.5)*1.25
    k(x,(f.base(920-j*8.6+x,589-j*3.47+d)-f.base(920-j*8.6,589-j*3.47))/.082+.016,d,.42,.035,.43,rand()<.5?0xae9568:0xbca97c,0,rand())}
  })
