@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled,unshaded;
 uniform sampler2D grain : filter_linear_mipmap,repeat_enable;
+uniform bool jade_valley=false;
 uniform float focus_depth=54.;
 varying vec3 p;
 varying vec3 n;
@@ -29,5 +30,12 @@ void fragment(){
  float dry=smoothstep(.77,.98,stripe)*smoothstep(.21,.67,wash);
  vec3 tone=pigment*lit*(.70+.30*rim+.31*(paper-.5)-.28*dry)+.075*wash;
  float haze=smoothstep(73.,215.,-VERTEX.z)*.29;
- ALBEDO=mix(tone,vec3(.91,.86,.66),haze);
+ if(jade_valley){
+  vec3 rock=mix(vec3(.135,.197,.213),vec3(.60,.596,.48),wash*.8+.2*paper);
+  float ledges=smoothstep(.19,.62,n.y+.31*(paper-.5));
+  vec3 moss=mix(vec3(.038,.163,.115),vec3(.284,.423,.13),wash);
+  vec3 shade=mix(rock,moss,clamp(ledges*.79+.19*(1.-h),0.,1.));
+  tone=shade*(.64+.33*lit+.17*rim-.21*dry+.15*paper)*lit;
+  ALBEDO=mix(tone,vec3(.56,.75,.76),haze);
+ }else ALBEDO=mix(tone,vec3(.91,.86,.66),haze);
 }

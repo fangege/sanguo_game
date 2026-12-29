@@ -31,7 +31,7 @@ func run():
 			var n=0
 			for zone in w.active.values():
 				for item in zone.get_children():
-					if str(item.name).begins_with("Jade_"):
+					if str(item.name).begins_with("Jade_") or str(item.name).begins_with("Qingxi_"):
 						var mm=item.multimesh
 						assert(mm.mesh.get_aabb().size.y>0.01 and mm.mesh.get_aabb().size.is_finite())
 						n+=mm.instance_count
@@ -42,12 +42,12 @@ func run():
 								checked[t.origin]=true
 								var pos=w.logical_map(Vector2(t.origin.x,t.origin.z))
 								assert(not w.staging_area(pos))
-								if str(item.name)=="Jade_6":continue
+								if str(item.name) in ["Jade_6","Jade_13","Jade_14","Jade_15","Qingxi_0","Qingxi_1","Qingxi_2"]:continue
 								assert(w.ground(pos)>.039)
 								placed+=1
 			print(id," ",distance," instances ",n)
 			assert(n>0)
-	assert(seen.size()==13)
+	assert(seen.size()>=13 and "Qingxi_3" in seen and "Jade_13" in seen)
 	print("staging checks ",checked.size()," ground checks ",placed)
 	var before=Insignia.economy
 	Insignia.economy=true
@@ -56,7 +56,7 @@ func run():
 	assert(w.light_mode and w.river_paint.get_shader_parameter("simple"))
 	for zone in w.active.values():
 		for item in zone.get_children():
-			assert(str(item.name) not in ["Jade_7","Jade_8","Jade_9"])
+			assert(str(item.name) not in ["Jade_7","Jade_8","Jade_9","Qingxi_6","Qingxi_8","Qingxi_9"])
 	Insignia.economy=before
 	w.refresh_display()
 	g.styles.apply("hero",false)

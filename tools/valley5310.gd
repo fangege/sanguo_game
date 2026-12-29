@@ -1,0 +1,98 @@
+extends SceneTree
+# Headless release test. No editor-only assertions.
+var checks=0
+var failures=0
+func expect(value,label):
+	checks+=1
+	if not value:
+		failures+=1
+		if failures<=12:print("FAIL ",label)
+
+func _initialize():run.call_deferred()
+func run():
+	var g=load("res://game/main.tscn").instantiate()
+	root.add_child(g)
+	g.tests=true
+	g.styles.tests=true
+	g.set_process(false)
+	seed(5310)
+	g.begin("shu","228")
+	var s=g.sim
+	var w=g.world
+	var heights=w.height.duplicate()
+	var graph=s.graph.weights.duplicate(true)
+	var roads=s.roads.duplicate()
+	var shipping=s.river.water.get_point_ids()
+	var brush={}
+	var all_tiers={}
+	var silhouettes={}
+	g.hud.s=s
+	g.hud.menu.reset()
+	g.selected=[]
+	for c in s.cities.values():
+		g.focus=s.point(c.p)
+		g.zoom=96
+		g.camera(2.)
+		w.update(.05,g.cam.position)
+		var pair=w.local_lod[c.id]
+		expect(pair[2].visible and not pair[1].visible,c.title+" far LOD")
+		expect(pair[0].has_node("Standard"),c.title+" banner")
+		expect(is_equal_approx(sin(pair[0].rotation.y),sin(w.facing(c))),c.title+" approach")
+		if c.type!="city":
+			expect(not pair[1].mesh.has_meta("climate"),"gate/port preserved")
+			continue
+		var key=pair[1].mesh.get_meta("climate")
+		brush[key]=brush.get(key,0)+1
+		all_tiers[c.level]=true
+		silhouettes[c.p]=pair[1].mesh.get_aabb().size
+		expect(pair[2].mesh.get_meta("climate")==key,c.title+" region")
+		expect(pair[0].get_node("Standard").position.is_equal_approx(pair[1].mesh.get_meta("mast")),c.title+" flag height")
+		for node in [pair[1],pair[2]]:
+			var mesh=node.mesh
+			expect(mesh.get_aabb().size.is_finite() and mesh.get_aabb().size.x<20.,c.title+" bounds")
+			expect(mesh.surface_get_array_index_len(0)>0 and mesh.get_meta("pick_bounds").size()==2,c.title+" roof")
+		for distance in [96.,46.]:
+			g.zoom=distance
+			g.camera(2.)
+			w.update(.05,g.cam.position)
+			expect(pair[1].visible==(distance<72.),c.title+" LOD")
+			var target=g.pick(g.city_xy(c))
+			expect(target==10000+c.p or (target in s.armies and s.armies[target].p==c.p),[c.title,distance,target])
+	print("REGIONS ",brush," TIERS ",all_tiers.keys()," CITIES ",silhouettes.size())
+	expect(silhouettes.size()==61 and all_tiers.size()==5 and brush.size()>=7,"coverage")
+	var peaks=[]
+	for lite in [false,true]:
+		var summit={}
+		var foliage=0
+		for key in w.zones:
+			var group=Node3D.new()
+			w.forests(key,group,lite)
+			for node in group.get_children():
+				if not node.has_meta("placements"):continue
+				var name_key=str(node.name)
+				if lite:expect(name_key not in ["Jade_7","Jade_8","Jade_9","Qingxi_6","Qingxi_8","Qingxi_9"],"reduced foliage")
+				if not name_key in ["Jade_13","Jade_14","Jade_15","Qingxi_0","Qingxi_1","Qingxi_2"]:
+					foliage+=node.multimesh.instance_count
+					continue
+				for tx in node.get_meta("placements"):
+					var q=w.logical_map(Vector2(tx.origin.x,tx.origin.z))
+					var i=s.nearest(q)
+					expect(s.cells[i]=="m" and not s.legal(i) and i not in s.barriers,"summit on blocked mountain")
+					expect(not w.staging_area(q) and not summit.has(i),["unique clear summit",q])
+					expect(q.distance_to(s.point(i))<.01 and tx.origin.y<w.ground(q),"grounded spur")
+					summit[i]=name_key
+			group.free()
+		print("LOW ",lite," SUMMITS ",summit.size()," OTHER INSTANCES ",foliage)
+		peaks.append(summit)
+	expect(peaks[0]==peaks[1] and peaks[0].size()>200,"stable summits")
+	var keep=g.focus
+	var day=s.state.day
+	for style in ["hero","scroll","classic"]:
+		g.styles.apply(style,false)
+		g.camera(2.)
+		w.update(.05,g.cam.position)
+		expect(w.geography.material.get_shader_parameter("jade_valley")==(style=="classic"),"summit theme")
+		expect(s.state.day==day and g.focus==keep,"campaign preserved")
+		expect(w.height==heights and s.graph.weights==graph and s.roads==roads and shipping==s.river.water.get_point_ids(),"roads, water, height")
+	print("VALLEY checks=",checks," failed=",failures)
+	quit(int(failures>0))

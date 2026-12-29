@@ -35,7 +35,10 @@ void fragment(){
  float slope=1.-abs(axis.y);
  float fleck=.7*fine.r+.3*brush.b;
  float moisture=smoothstep(.22,.74,.57*patchwork.r+.29*brush.r+.14*fleck);
- vec3 ground=mix(vec3(.538,.527,.196),vec3(.157,.321,.104),moisture);
+ float cover=smoothstep(.45,.71,patchwork.r*.60+brush.g*.32+fine.r*.08);
+ float loess=1.-smoothstep(240.,375.,q.y);
+ vec3 grass=mix(vec3(.386,.482,.144),vec3(.119,.305,.108),moisture);
+ vec3 ground=mix(grass,vec3(.55,.459,.172),loess*.26*(1.-cover));
  ground=mix(ground,vec3(.39,.397,.121),steppe*.66);
  ground=mix(ground,ground*vec3(.56,1.05,.93),humid);
  float ripple=sin(q.x*.54+q.y*1.6+patchwork.g*13.+brush.r);
@@ -45,10 +48,17 @@ void fragment(){
  ground*=.78+.24*brush.g+.18*fine.g;
  // Qingxi meadow under the crop, village, shore and road layers.
  float sun=smoothstep(.22,.77,.45*patchwork.b+.33*brush.g+.22*fine.g);
- vec3 meadow=mix(vec3(.072,.312,.12),vec3(.236,.537,.122),sun);
+ vec3 meadow=mix(vec3(.058,.205,.088),vec3(.296,.463,.105),sun);
  meadow*=.79+.18*brush.g+.18*fine.r+.17*(patchwork.b-.38);
  meadow=mix(meadow,vec3(.036,.257,.117),.72*smoothstep(3.,11.,h));
- ground=mix(ground,meadow,south);
+ float basin=(1.-smoothstep(510.,680.,q.x))*smoothstep(290.,380.,q.y);
+ meadow=mix(meadow,vec3(.051,.237,.156),basin*.32+cover*.12);
+ ground=mix(ground,meadow,max(south*.91,humid*.67));
+ ground=mix(ground,vec3(.29,.412,.132),.17*steppe);
+ ground=mix(ground,vec3(.094,.237,.148),high*.55*(1.-west));
+ // Sloping meadow patches, used below the existing crop and road masks.
+ float contour=sin(h*2.78+p.y*.091+2.7*brush.b+.44*patchwork.r);
+ ground*=.94+.09*fine.b+.06*contour*moisture;
  // The crop map follows the warped UVs, keeping the plots on the soil even at the riverbanks.
  float crop=zone.g*6.07143;
  vec3 grain=mix(vec3(.68,.425,.078),vec3(.29,.384,.044),smoothstep(1.,2.,crop));
@@ -57,7 +67,10 @@ void fragment(){
  grain=mix(grain,vec3(.119,.355,.195),smoothstep(4.,5.,crop));
  float berm=1.-smoothstep(.19,.62,crop);
  vec3 tilled=mix(grain*(.58+.75*zone.b+.26*fine.b),vec3(.396,.286,.123),berm);
- ground=mix(ground,tilled,smoothstep(.16,.85,crop+.06*zone.b));
+ float plots=smoothstep(.16,.85,crop+.06*zone.b);
+ vec3 rice=mix(vec3(.149,.311,.064),vec3(.70,.592,.211),smoothstep(.15,.91,grain.r+patchwork.r*.25));
+ tilled=mix(tilled,rice*(.58+.65*zone.b+.23*brush.g),.35);
+ ground=mix(ground,tilled,plots);
  // Directional rock facets, narrow snow ledges and moss-filled gullies.
  vec2 flow=p*.078+.043*(brush.gr-.5);
  vec3 weights=pow(abs(axis),vec3(4.));
@@ -73,7 +86,8 @@ void fragment(){
  karst*=.81+.16*smoothstep(.01,.21,vein)+.22*fine.g;
  float moss=smoothstep(.43,.75,patchwork.r*.54+brush.b*.36+fine.r*.10);
  karst=mix(karst,vec3(.061,.244,.092)*(.65+.58*brush.g),moss*.71);
- cliff=mix(cliff,karst,south);
+ cliff=mix(cliff,karst,mix(.52,.91,south)*(1.-west));
+ cliff=mix(cliff,vec3(.13,.237,.16),moss*.27*(1.-west));
  ground=mix(ground,cliff,max(ridge,summit*mix(.79,.22,south)));
  float snow=max(frost*.91,smoothstep(13.,18.,h+2.7*patchwork.b)*(1.-west));
  ground=mix(ground,mix(vec3(.44,.55,.633),vec3(.89,.914,.92),brush.r),snow*(1.-.66*ridge)*(1.-south));
@@ -82,7 +96,7 @@ void fragment(){
  // Keep the wheel tracks legible up close and reduce ochre at map scale.
  float lane=smoothstep(.46,.84,r+.16*(fleck-.5)+.09*(brush.g-.5));
  float rut=1.-smoothstep(.02,.115,abs(r-.85));
- vec3 dust=mix(vec3(.427,.254,.101),vec3(.784,.575,.306),brush.g*.5+fine.g*.5);
+ vec3 dust=mix(vec3(.349,.224,.119),vec3(.661,.501,.272),brush.g*.5+fine.g*.5);
  dust=mix(dust,vec3(.51,.341,.17)*(.78+.36*brush.g+.21*fine.b),south*.71);
  vec3 verge=mix(ground,dust,.26+.18*brush.r);
  ground=mix(ground,verge,smoothstep(.24,.69,r)*(1.-lane));
@@ -100,10 +114,11 @@ void fragment(){
  float puddle=marsh*smoothstep(.46,.72,brush.g*.8+brush.r*.2);
  ALBEDO=mix(ALBEDO,ALBEDO*vec3(.84,.90,.78),hill*.46);
  ALBEDO=mix(ALBEDO,ALBEDO*vec3(.89,.87,.83)+vec3(.10,.10,.09),mountain*.42);
- ALBEDO=mix(ALBEDO,mix(vec3(.19,.245,.135),vec3(.095,.23,.22),puddle),marsh*.8);
+ ALBEDO=mix(ALBEDO,mix(vec3(.244,.317,.111),vec3(.057,.208,.188),puddle),marsh*.66);
  NORMAL=normalize(NORMAL+vec3(fine.x-.5,brush.g-.5,fine.z-.5)*(.087+.39*ridge));
  ROUGHNESS=.89-.26*beach;
  ROUGHNESS=mix(ROUGHNESS,.29,puddle);
+ ALBEDO*=1.-.12*zone.r;
  ALBEDO=seat_paths(ALBEDO,UV,fine.r);
  ALBEDO=wash_water(ALBEDO,UV,p,fine.r,lane,true);
  // Recolour decorative tributaries only inside their mapped footprint.

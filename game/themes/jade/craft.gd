@@ -12,24 +12,24 @@ func grove(kind,far):
 	var bark="563825"
 	bar(Vector3.DOWN*.43,Vector3.UP*1.94,.165,bark,.064,5)
 	if pine:
-		for i in (3 if far else 5):
-			var y=.73+i*(.89 if far else .53)
-			var r=1.16-.205*(y-.66)
-			var colour=["14382e","23563b","397647","52874a","719449"][i]
-			var n=7 if far else 12
+		# Broken whorls of needles give the snow firs a softer outline.
+		for i in (4 if far else 6):
+			var y=.64+i*(.75 if far else .54)
+			var r=1.39-.294*(y-.64)
+			var n=8 if far else 12
+			var hue=Color(["154139","1f5750","336b55","427957","629264","80a565"][i])
 			for j in n:
 				var a=i*1.12+TAU*j/n
 				var b=a+TAU/n
 				var ray=Vector3(cos(a),0,sin(a))
 				var next=Vector3(cos(b),0,sin(b))
-				var l=ray*r*(1. if j%2 else .81)+Vector3.UP*(y+.17*(j%2))
-				var v=next*r*(1. if (j+1)%2 else .81)+Vector3.UP*(y+.17*((j+1)%2))
-				var tip=Vector3(.06,y+1.53,.08)
-				var tint=Color(colour).lightened(.021 if j%3==0 else .0)
-				var mid=l.lerp(tip,.46)
-				var end=v.lerp(tip,.46)
-				quad(v,l,mid,end,tint)
-				quad(end,mid,tip,tip,"dee7df" if kind==3 else tint.lightened(.057))
+				var l=ray*r*(.93+.15*cos(5.*a))+Vector3.UP*(y+.17*sin(a*3.))
+				var v=next*r*(.93+.15*cos(5.*b))+Vector3.UP*(y+.17*sin(b*3.))
+				var tip=Vector3(.09,y+1.38,.04)
+				var mid=l.lerp(tip,.33)+Vector3.UP*.19
+				var end=v.lerp(tip,.33)+Vector3.UP*.19
+				quad(l,v,end,mid,hue)
+				quad(mid,end,tip,tip,Color("c9dddf") if kind==3 else hue.lightened(.08))
 	else:
 		var hues=[["26462a","467535","75a542","8fac39"],["143e2c","286034","50943e","6d993a"],["78432a","ac5f26","da922e","dca23b"]][kind]
 		crown(Vector3(0,1.97,0),1.08,hues[1],6)

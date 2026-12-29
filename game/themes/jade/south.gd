@@ -11,7 +11,7 @@ func ready(w):
 		attempted=true
 		if Kit.available():
 			paint=ShaderMaterial.new()
-			paint.shader=Kit.LEAVES
+			paint.shader=preload("res://game/themes/jade/canopy.gdshader")
 			paint.set_shader_parameter("campaign",true)
 			paint.set_shader_parameter("detail",w.classic_ground.get_shader_parameter("detail_map"))
 	return paint!=null
@@ -26,62 +26,97 @@ func waterside(w,p):
 		if w.geography.water(p+dir*.44):return true
 	return false
 
+# Keep the summit tied to the impassable cell. Irregular tree groups use the
+# existing road/ford exclusions and never change terrain costs or height data.
+func close_to_town(w,p):
+	var k=w.chunk(p)
+	for x in range(k.x-1,k.x+2):
+		for z in range(k.y-1,k.y+2):
+			for city in w.muster.get(Vector2i(x,z),[]):
+				if p.distance_squared_to(city)<22.*22.:return true
+	return false
+
 func peaks(w,key,buckets,reduced):
-	# A summit can only replace the crown of an impassable mountain.
-	# Its stone skirt is sunk into the existing, warped height field.
 	for i in w.zones[key]:
 		if w.sim.cells[i]!="m" or w.sim.legal(i) or i in w.sim.barriers:continue
 		var p=w.sim.point(i)
-		if p.y<=360. or w.staging_area(p):continue
+		if w.staging_area(p):continue
 		var pos=w.at(p)
-		if pos.y<5.:continue
-		var mixin=smoothstep(360.,404.,p.y)
-		var f=.85+.12*sin(i*1.72)
-		var h=(.86+.24*cos(i*2.15))*mixin
-		if h<.23:continue
-		pos.y-=minf(4.5,h*6.)
-		put(buckets,i%3,pos,Vector3(f,h,f),i*2.4)
-		# Broken arcs of secondary growth, confined to the same blocked cell.
-		for j in (3 if reduced else 7):
+		if pos.y<4.1:continue
+		var province=w.climate_at(p)
+		var moist=smoothstep(238.,440.,p.y)
+		var f=.83+.105*sin(i*1.72)
+		var h=(.78+.25*cos(i*2.15))*(.87+.26*moist)
+		var fringe=close_to_town(w,p)
+		# Broad mineral spurs break up regular rows of forest-topped karst.
+		var bare=province in ["gobi","snow","steppe"] or fringe or sin(i*2.73)>.28+.37*moist
+		if bare:
+			var slot=13+i%3
+			var slope=6.4 if fringe else 11.1 if province=="snow" else 8.9
+			pos.y-=2.8
+			if not buckets.has(slot):buckets[slot]=[]
+			var shape=Vector3(10.12*f,slope*h,7.85*f)
+			if province=="gobi":shape*=Vector3(1.10,.86,.86)
+			buckets[slot].append(Transform3D(Basis(Vector3.UP,i*2.4).scaled_local(shape),pos))
+		else:
+			pos.y-=minf(4.3,h*5.3)
+			put(buckets,i%3,pos,Vector3(f,h,f*(1.+.15*sin(i))),i*2.4)
+		if province in ["gobi","snow"]:continue
+		for j in (4 if reduced else 9):
 			var angle=i*.71+j*2.4
-			if sin(angle*1.8+i)<-.48:continue
-			var q=p+Vector2.from_angle(angle)*(5.84+.77*cos(i+j))
+			if sin(angle*1.8+i)<-.43:continue
+			var q=p+Vector2.from_angle(angle)*(6.06+.93*cos(i+j))
 			if w.sim.nearest(q)!=i or w.sim.terrain_at(i)==3:continue
 			if w.staging_area(q) or waterside(w,q):continue
 			var base=w.at(q)
 			if base.y<.56:continue
-			var size=.71+.24*cos(j*2.1+i)
-			put(buckets,3+(j+i)%3,base-Vector3.UP*.29,Vector3(1.62,1.,1.62)*size,angle)
+			var size=(.73+.24*cos(j*2.1+i))*(.68 if fringe else 1.)
+			put(buckets,3+(j+i)%3,base-Vector3.UP*.29,Vector3(1.57,1.,1.57)*size,angle)
 
 func replace_site(w,buckets,entry,pos,reduced):
 	var p=entry[0]
 	var kind=entry[1]
-	if p.y<=360. or kind>=10:return false
-	# Stable thinning through the transition belt, independent of the camera.
+	if kind>=10 or kind==8 or kind==5:return false
+	if waterside(w,p):return true
 	var angle=entry[3]
 	var n=fposmod(angle*.159155+p.x*.173+p.y*.037,1.)
-	if n>smoothstep(360.,405.,p.y):return false
-	# Keep a small margin around the edge texels of streams and lakes.
-	if waterside(w,p):return true
 	var f=entry[2]
-	var id=3+int(n*3.)
-	if kind==5 and n<.47:return false # Lingnan palms
+	var climate=w.climate_at(p)
+	var cold=climate=="snow"
+	var dry=climate=="gobi"
+	var grove=w.sim.cells[w.sim.nearest(p)] in ["f","F"]
 	if kind==6:
-		# Replace snow scree with small groves and exposed outcrops.
-		f*=.49
-		if n<.25:id=7
-		elif n>.92:return true
-		pos.y-=.22*f
-	elif kind==7:
-		id=8 if n<.3 else 9
-		f*=1.33
-	elif kind==8:return false # existing shoreline reeds
-	elif kind==9:id=9
-	elif n<.095 and not reduced:
-		id=6
-		f*=.88
-	var shape=Vector3(1.46,1.03,1.46) if id in [3,4,5] else Vector3.ONE
-	put(buckets,id,pos,shape*f,angle)
+		if dry:
+			if pos.y>4. and n<.53:return true
+			return false
+		if pos.y>8. and n>.66:return true
+		if n<.25 or cold:
+			put(buckets,7,pos-Vector3.UP*.26,Vector3(1.06,.82,1.2)*f,angle)
+			return true
+		f*=.46
+	elif kind in [7,9]:
+		if dry:return n>.13
+		put(buckets,8 if n<.21 else 9,pos,Vector3.ONE*f*(1.31 if grove else .91),angle)
+		return true
+	if cold or (kind==4 and p.y<320. and n<.44):return false
+	if dry and n>.22:return true
+	var id=3+int(n*3.)
+	var slope=w.ground(p+Vector2.RIGHT*.7)-pos.y
+	var wet=climate=="palm" or p.y>365.
+	var crown=1.63 if wet else 1.48
+	var tree_scale=Vector3(crown,1.11+.19*sin(angle),crown)
+	if pos.y>3. and close_to_town(w,p):tree_scale*=.62
+	if not reduced and n<.057 and not dry:id=6
+	if not grove and pos.y<2.1:f*=.91
+	put(buckets,id,pos-Vector3.UP*(.14*f+minf(.33,absf(slope)*.4)),tree_scale*f,angle)
+	if not reduced and n>.68 and f>.8:
+		var q=p+Vector2.from_angle(angle)*1.56
+		var i=w.sim.nearest(q)
+		if w.ground(q)>.19 and w.sim.terrain_at(i)!=3 and not w.staging_area(q) and not waterside(w,q):
+			var clear=true
+			for other in w.sim.links[i]:
+				if w.sim.roads.has(w.sim.edge(i,other)) and Geometry2D.get_closest_point_to_segment(q,w.sim.point(i),w.sim.point(other)).distance_squared_to(q)<9.:clear=false
+			if clear:put(buckets,9,w.at(q),Vector3(1.52,1.15,1.52)*f,angle+1.3)
 	return true
 
 func mesh(key,reduced):

@@ -45,7 +45,9 @@ func restyle(pack):
 	light_mode=renderer.detailed and (Profile.lite or Insignia.economy)
 	materials.clear()
 	renderer.setup(self,pack)
+	sun.shadow_opacity=.78 if pack.renderer=="jade" else 1.
 	geography.apply(self)
+	geography.material.set_shader_parameter("jade_valley",pack.renderer=="jade")
 	river_paint.set_shader_parameter("jade",pack.get("renderer","")=="jade")
 	ground_node.material_override=ground_paint
 	for mat in [classic_ground,river_paint]:mat.set_shader_parameter("style_id",int(pack.mode))
@@ -532,10 +534,13 @@ func build_city(c,parent):
 	pivot.set_meta("owner",c.side)
 	pivot.set_meta("tier",c.level)
 	var model_id=Gallery.site_id(style_pack.renderer,c,capital,region)
-	var close=Gallery.site(style_pack.renderer,model_id,true,renderer)
+	var valley_city=style_pack.renderer=="jade" and c.type=="city"
+	if valley_city:region=renderer.province(self,sim.point(c.p))
+	var close=null if valley_city else Gallery.site(style_pack.renderer,model_id,true,renderer)
 	var distant=Gallery.site(style_pack.renderer,model_id,false,renderer) if close else null
 	for near in [true,false]:
 		var key=[model_id,c.type,c.level,c.side,near,capital,region,style,hero]
+		if valley_city:key=["ward",c.level,near,capital,region,int(c.p)%3]
 		if not architecture.has(key):
 			architecture[key]=(close if near else distant) if close and distant else renderer.landmark(c,style,near,capital,region,Insignia.tint(c.side).to_html(false),int(style_pack.mode))
 		var node=MeshInstance3D.new()

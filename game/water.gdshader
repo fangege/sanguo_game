@@ -36,7 +36,20 @@ void fragment(){
   float current=sin(p.y*.45+a.y*4.+p.x*.11-TIME*.46);
   deep=mix(deep,vec3(.031,.143,.181),.37+.15*current);
   pale=mix(pale,vec3(.108,.286,.218),.59);
-  foam*=.63+.23*current;
+  // Soft sunlit shallows, broken current lines and a narrow moving edge.
+  vec2 bend=vec2(a.y-b.x,a.x-b.y);
+  float flow=sin(dot(p,vec2(.93,4.1))+5.*a.y+2.*b.y-TIME*.97);
+  float sky=smoothstep(.30,.79,.61*a.y+.39*b.x);
+  deep=mix(deep,mix(vec3(.024,.189,.202),vec3(.076,.285,.321),sky),.40);
+  pale=mix(pale,vec3(.17,.445,.354),.43);
+  float wash=smoothstep(.14,.49,bed+.034*flow);
+  foam=foam*(.63+.23*current)+.29*wash*smoothstep(.59,.98,flow);
+  if(!simple){
+   vec2 ripples=texture(detail_map,p*.34+bend*.13+TIME*vec2(-.046,.023)).rg;
+   float sparkle=smoothstep(.64,.82,.62*wave+.38*ripples.x);
+   glint+=sparkle*smoothstep(.34,.92,flow)*.84;
+   NORMAL=normalize(NORMAL+vec3(ripples-.5,0.)*.18);
+  }
   EMISSION=vec3(.19,.30,.28)*foam+vec3(.38,.44,.42)*glint;
  }
  if(style_id==5){

@@ -33,6 +33,7 @@ func run():
 	for reduced in [false,true]:
 		var totals={}
 		var activity=[]
+		var belts=[0,0]
 		for key in w.zones:
 			var group=Node3D.new()
 			group.set_meta("far",reduced)
@@ -52,7 +53,8 @@ func run():
 				for tx in item.get_meta("placements"):
 					var p=w.logical_map(Vector2(tx.origin.x,tx.origin.z))
 					var i=s.nearest(p)
-					check(p.y>359.999 and not w.staging_area(p),["region or clearance",p])
+					belts[int(p.y>359.999)]+=1
+					check(not w.staging_area(p),["clearance",p])
 					if kind<3:
 						check(s.cells[i]=="m" and not s.legal(i) and i not in s.barriers,["peak",i])
 						check(p.distance_to(s.point(i))<.01 and tx.origin.y<w.ground(p),["foundation",i])
@@ -68,6 +70,8 @@ func run():
 		if not reduced:peaks=activity
 		check(peaks==activity and peaks.size()>25,"stable summits")
 		check(totals.size()>=7,"variety")
+		check(belts[0]>500 and belts[1]>500,"northern and southern placement")
+		print("NORTH SOUTH ",belts)
 		print("REDUCED ",reduced," ",totals)
 	print("SKIRT maximum separation ",max_gap)
 	check(max_gap<=0.,"cliff foot above terrain")
