@@ -3,6 +3,7 @@ const Board=preload("res://game/hex/board.gd")
 const TRIALS=["野战","援军","攻城","守城","计策一","计策二","南方山地"]
 var scene=preload("res://game/hex/scene.gd").new()
 var grid=true
+var readout=preload("res://game/hex/readout.gd").new()
 signal completed(answer)
 var field=Node3D.new()
 var view
@@ -38,6 +39,8 @@ func add_sample(s):
 	samples.append(s)
 
 func start(request,mouse):
+	readout.expanded=false
+	readout.threats=false
 	trial=request.practice
 	pointer=mouse
 	b=Board.new(request)
@@ -101,6 +104,7 @@ func morale_state():
 	return {roster=roster,sides=sides}
 
 func on_map(p):
+	if readout.blocks(p):return false
 	if AI_TAG.has_point(p) or MORALE[0].has_point(p) or MORALE[1].has_point(p):return false
 	return style.region.has_point(p) and not style.blocks(p) and not (trial and p.x<112 and p.y<(529 if b.spec.siege else 490)) and not confirm and b.winner<0
 
@@ -197,6 +201,18 @@ func command(key):
 	if confirm:
 		if key=="确认撤退":b.lose(0,"主动撤退")
 		confirm=false
+		return
+	if key=="军列":
+		readout.expanded=not readout.expanded
+		return
+	if key=="射界":
+		readout.threats=not readout.threats
+		return
+	if key.begins_with("列队/"):
+		var id=int(key.get_slice("/",1))
+		if ready() and id in b.units and b.units[id].s==0:
+			select(id)
+			readout.expanded=false
 		return
 	if trial and key=="切换难度" and b.winner<0:
 		var next=(b.brain.level(b)+1)%3
@@ -363,6 +379,8 @@ func input(e,buttons):
 			KEY_HOME:scene.stage.overview()
 			KEY_V:command("镜头")
 			KEY_G:command("网格")
+			KEY_T:command("射界")
+			KEY_L:command("军列")
 			KEY_M:command("音效")
 			KEY_E:command("斩将")
 			KEY_R:command("射将")
@@ -374,6 +392,7 @@ func input(e,buttons):
 			KEY_ESCAPE:
 				if b.winner>=0:command("完成")
 				elif confirm:confirm=false
+				elif readout.expanded:readout.expanded=false
 				elif selected in b.units and b.units[selected].skill in b.arts.RANGE:
 					b.units[selected].skill=""
 					select(selected)
@@ -484,6 +503,7 @@ func display_state(u,hover,ok):
 	var label=""
 	var hint=""
 	var combat=false
+	var comparison={}
 	var risk=""
 	var lethal=false
 	var shown=u
@@ -535,6 +555,7 @@ func display_state(u,hover,ok):
 					risk="护卫反击 −%d  "%row[2]+("我将败退" if lethal else "我将 %d → %d"%[u.hp,u.hp-row[2]])
 			combat=true
 		elif row:
+			comparison=readout.comparison(b,u,hover,row)
 			if row[0]=="攻击" and (u.k==7 or b.close_combat(u,hover)):row[0]=b.weapon(u,hover)
 			hint="本段破墙 %d · 剩余 %d"%[row[1],b.wall_hp(hover)-row[1]] if row[0]=="破墙" and b.urban() else "%s %d   反击 %d"%row
 			if row[0]=="攻击" and b.bow_cover(u,hover)>0:
@@ -574,7 +595,7 @@ func display_state(u,hover,ok):
 		if officer>=0 and not combat and (not ok or not u.skill):
 			var hero=b.units[officer]
 			label="%s  生命 %d  士气 攻+%d%% 防+%d%%"%[hero.title,hero.hp,hero.spirit.x,hero.spirit.y]
-	return {unit=u,shown=shown,command=command_info(shown),ok=ok,ready=ready(),retreat=not trial and b.army.attacker==0,
+	return {duel=comparison,unit=u,shown=shown,command=command_info(shown),ok=ok,ready=ready(),retreat=not trial and b.army.attacker==0,
 		archer=u!=null and b.can_snipe(u),tactic=u!=null and not u.plans.is_empty(),guard=ok and not u.moved and u.k<7,
 		label=label,hint=hint,combat=combat,hover=hover,risk=risk,lethal=lethal}
 
@@ -592,10 +613,18 @@ func draw(h):
 			outline(h,p,47.92 if stage.terrain.rolling else 47.8,style.grid_tint,.85)
 	scene.refresh_projection()
 	scene.buildings(h,hover)
+	readout.terrain(h,self,hover)
 	for p in b.land:
 		if ok and p in area and p!=u.p:
 			style.movement(h,self,p)
-		if ok and b.target(u,p,area)!="":outline(h,p,44,style.target_line,4.)
+			if not u.skill and b.stopped(u,p):
+				var mark=path_point(p)+Vector2(0,-16)
+				h.draw_circle(mark,9,Color("7a332b"))
+				h.draw_line(mark-Vector2(5,0),mark+Vector2(5,0),style.LIGHT,3.)
+		if ok and b.target(u,p,area)!="":
+			var spell=u.skill in b.arts.RANGE
+			h.draw_colored_polygon(shape(p,43),Color("ffad4627") if spell else Color("ed273745"))
+			outline(h,p,44,Color("ffba61") if spell else style.target_line,3.)
 	if ok and u.skill in b.arts.RANGE and b.arts.target(b,u,hover):
 		for tile in b.arts.cells(b,u,hover):
 			var color=Color(b.arts.COLORS[u.skill])
@@ -613,6 +642,7 @@ func draw(h):
 			else:style.path_segment(h,path_point(paths[a]),path_point(a))
 			a=paths[a]
 	if u!=null:
+		outline(h,u.p,46,Color(1.,.8,.25,.23+.15*sin(Time.get_ticks_msec()*.004)),12.)
 		style.focus(h,self,u.p)
 	if hover!=b.VOID:outline(h,hover,43,h.white,1.8)
 	scene.fx.ground(h,scene)

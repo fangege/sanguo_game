@@ -48,7 +48,7 @@ var crop_colors=["848540","a87a35","607541"]
 var grid_tint=Color("fff2ce33")
 var move_fill=Color("107c9539")
 var move_line=Color("a9f4ded7")
-var target_line=Color("ff812e")
+var target_line=Color("ff5343")
 var wash_shader:Shader
 var turn_color=Color("144c53")
 var turn_hover=Color("297a75")
@@ -74,7 +74,7 @@ func blocks(p):
 const ACROSS=[Vector2i(1,-1),Vector2i(1,0),Vector2i(0,1),Vector2i(-1,1),Vector2i(-1,0),Vector2i(0,-1)]
 func movement(h,ui,p):
 	var ring=ui.shape(p,47.95)
-	h.draw_colored_polygon(ring,move_fill)
+	h.draw_colored_polygon(ring,Color("3679dfa0") if ui.b.units[ui.selected].skill=="" else move_fill)
 	var steps=ring.size()/6
 	ring.append(ring[0])
 	for i in 6:
@@ -467,7 +467,7 @@ func panel(h,ui,state):
 		button(h,Rect2(713,749,124,46),"驻防","驻防",state.guard)
 	var label=state.label
 	var hint=state.hint
-	if state.combat:
+	if state.combat and not state.duel:
 		var pos=ui.point(state.hover)
 		var height=84 if state.risk else 56
 		var y=pos.y-height-64 if pos.y>147+height else pos.y+55
@@ -477,7 +477,8 @@ func panel(h,ui,state):
 		h.center(x,y+26,hint,18,GOLD)
 		if state.risk:
 			h.center(x,y+54,state.risk,17,Color("ff7968") if state.lethal else Color("ffcfb2"))
-			hint+="  ·  "+state.risk
+			label="右键执行  ·  Esc 取消"
+		hint="红框选定目标，金框为当前部队" if not state.tactic else "查看影响范围后再下令"
 	if not label:label=("破墙后近战占城" if b.spec.siege else "击溃对方主力")+"  ·  到期攻方败"
 	if ui.paused:label="战斗暂停"
 	if not hint and u and (u.k>=7 or u.skill or b.urban() and u.k in [3,4,5,6]):hint=ui.unit_detail(u)
@@ -496,8 +497,11 @@ func panel(h,ui,state):
 		hint=b.brain.orders.description(b)
 	elif not state.combat and (b.phase==1 or ui.auto_play) and b.note:
 		hint=b.note
-	h.text(864,744,label,17,LIGHT,414)
-	h.text(864,772,hint,15,Color("ff7968") if state.lethal else GOLD,414)
+	ui.readout.orders(h,ui,state)
+	if state.duel:ui.readout.forecast(h,ui,state)
+	else:
+		h.text(864,744,label,17,LIGHT,414)
+		h.text(864,772,hint,15,Color("ff7968") if state.lethal else GOLD,414)
 	var center=Vector2(1365,744)
 	var r=Rect2(1307,686,116,116)
 	var enabled=state.ready
