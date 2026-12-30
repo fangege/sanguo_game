@@ -1528,8 +1528,61 @@ func read_campaign(path):
 	for p in cities:
 		var c=s.cities.get(p)
 		if not c is Dictionary or c.get("side") not in starts or c.get("id")!=cities[p].id or not Works.valid(c) or not corps.Drill.valid(c,corps):return {}
+	migrate_jianwei(s)
 	if not freight.valid(self,s) or not strategy.valid(s,starts):return {}
 	return s
+
+# Old orders crossed directly between the north dock and Jianwei city.
+# Replace that one edge with ferry + land, including routes already at sea.
+func migrate_jianwei(saved):
+	var north=idx([27,26])
+	var city=by_id.ja
+	var south=idx([28,28])
+	var old_water=idx([26,27])
+	var water=idx([27,27])
+	for a in saved.armies.values():
+		if not a.path is Array:continue
+		var prev=a.p
+		if a.get("port",-1)>=0 and a.get("voyage",[]):
+			var dest=a.voyage.back()
+			if (a.port==north and dest==city) or (a.port==city and dest==north):
+				# Resume an unfinished crossing at the last secure bank. No free
+				# landing, loss of cargo, or duplicate destination in AI orders.
+				prev=a.port
+				a.p=prev
+				a.pos=point(prev)
+				a.port=-1
+				a.voyage=[]
+				for key in ["bank","trail","outbound","local_ferry"]:a.erase(key)
+				if saved.player==a.side:a.path.push_front(dest)
+			elif a.side==saved.player:prev=dest
+		var route=[]
+		for p in a.path:
+			if (prev==north and p==city) or (prev==city and p==north):
+				route.append(south)
+			route.append(p)
+			prev=p
+		a.path=route
+	# Ordinary river traffic stays on the channel. The shuttle node belongs
+	# solely to this ferry and needs both a new coordinate and a land leg.
+	if not saved.get("convoys",[]) is Array:return
+	var old_node=2*freight.SEA+old_water
+	var new_node=2*freight.SEA+water
+	for t in saved.get("convoys",[]):
+		if not t is Dictionary or not t.get("path") is Array:continue
+		if t.get("node")!=old_node and old_node not in t.path and t.get("dest")!=old_node:continue
+		var prev=t.get("node")
+		if prev==old_node and t.get("p")==old_water:
+			t.node=new_node
+			t.p=water
+		if t.get("dest")==old_node:t.dest=new_node
+		var route=[]
+		for p in t.path:
+			if (prev==city and p==old_node) or (prev==old_node and p==city):route.append(south)
+			route.append(new_node if p==old_node else p)
+			prev=p
+		t.path=route
+		t.progress=0
 
 # Resolve all newly blocked positions before routing. A blocked enemy still on a
 # removed node would otherwise be passed to AStar during another army's replan.

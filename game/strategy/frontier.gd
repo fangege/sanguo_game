@@ -27,6 +27,10 @@ func flood(s,starts,limit):
 			queue.append(n)
 	return depth
 
+# Preserve only the south-bank strip between Jianwei and the Yufu ferry.
+# No radius expansion, new road bonuses or exceptions for impassable terrain.
+const YANGTZE_BANK=[[31,29],[32,29],[33,28]]
+
 func limits(s):
 	var reach=flood(s,s.cities.keys(),SITE_RADIUS)
 	var anchors=s.river.docks.duplicate()
@@ -34,6 +38,7 @@ func limits(s):
 		for xy in route:anchors[s.idx(xy)]=true
 	for xy in SOUTH_PASS:anchors[s.idx(xy)]=true
 	reach.merge(flood(s,anchors.keys(),ROAD_RADIUS))
+	for xy in YANGTZE_BANK:reach[s.idx(xy)]=0
 	var blocked={}
 	for p in s.cells.size():
 		var limit=SOUTH_COLUMNS if int(p/s.w)>=SOUTH_ROW else WEST_COLUMNS
