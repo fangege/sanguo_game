@@ -23,6 +23,7 @@ var pitch=.84
 const Turns=preload("res://game/turns.gd")
 var turns=Turns.new()
 var t=0.0
+var wash=preload("res://game/ui/district_wash.gd").new()
 var selected=[0]
 var builder=preload("res://game/ui/construction.gd").new()
 var diplomacy=preload("res://game/diplomacy.gd").new()
@@ -143,6 +144,7 @@ func begin(side,year="legacy"):
 	sim.state.hex_romance=romance_choice
 	squad_page=0
 	selected=[0]
+	wash.muted=selected.duplicate()
 	panel=""
 	turns=Turns.new()
 	focus=sim.armies[0].pos
@@ -266,6 +268,7 @@ func action(key):
 func _process(dt):
 	if tests:return
 	if rts:
+		wash.sync(self)
 		battles.advance(self,dt)
 		hud.queue_redraw()
 		return
@@ -289,6 +292,7 @@ func _process(dt):
 			return
 	camera(.1 if demo>=0 else dt)
 	world.update(t,cam.position)
+	wash.sync(self)
 	hud.queue_redraw()
 func replay():
 	var f=demo
@@ -347,6 +351,7 @@ func restore_campaign(path):
 	hidden=false
 	yaw=0.
 	zoom=54 if Profile.lite else 116
+	wash.muted=selected.duplicate()
 	sim.msg("已恢复战役")
 	hud.sorts.clear()
 	labels={}

@@ -61,6 +61,7 @@ var departure_until=0
 var rng=RandomNumberGenerator.new()
 var revision=0
 var recruits=preload("res://game/strategy/recruitment.gd").new()
+var land=preload("res://game/strategy/districts.gd").new()
 var freight=preload("res://game/strategy/freight.gd").new()
 var strategy=preload("res://game/strategy/grand_strategy.gd").new()
 var regent=preload("res://game/strategy/regent.gd").new()
@@ -146,6 +147,7 @@ func _init():
 		graph.weights[y][x]=weight
 		graph.crossings[x*10000+y]=weight
 		graph.crossings[y*10000+x]=weight
+	land.build(self)
 
 func route_steps(origin,route):
 	var steps=0

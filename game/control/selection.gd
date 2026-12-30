@@ -120,6 +120,7 @@ func choose(g, pos,shift=false,twice=false):
 			g.page=0
 			g.panel="军情"
 			return
+		g.wash.muted=[]
 		if not shift:g.selected=[]
 		if id in g.selected and shift:g.selected.erase(id)
 		elif id not in g.selected:g.selected.append(id)

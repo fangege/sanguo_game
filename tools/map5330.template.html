@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-Hans"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>三国乱世 · 城池辖区图</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0d2229;color:#f3e6c9;font:16px/1.6 system-ui,"Microsoft YaHei",sans-serif}header,footer{background:#102d34;display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 2.4vw}
+header{position:sticky;top:0;border-bottom:1px solid #42615e;z-index:3}
+select,button{background:#183c41;border:1px solid #4a6963;color:#d7e9da;border-radius:6px;padding:6px 12px;cursor:pointer;font:inherit}
+button.on,button:hover,select:hover{background:#e7c58d;color:#153334}
+label{font-size:14px;color:#9dc4b9}main{overflow:auto}svg{display:block;width:100%;height:auto;min-width:850px;margin:auto}
+#cells path{cursor:pointer}#cells path:hover{stroke:white;stroke-width:3}footer{position:sticky;bottom:0;border-top:1px solid #42615e;justify-content:space-between}
+#help{font-size:14px;color:#b2cfc4}#detail{color:#ffe0a5}#key{display:flex;gap:14px;font-size:14px;flex-wrap:wrap;align-items:center}#key b{border-radius:2px;width:12px;height:12px;display:inline-block;margin-right:6px}
+@media(max-width:760px){body{font-size:14px}header,footer{gap:5px;padding:6px 10px}button,select{padding:4px 8px}#help{font-size:12px}}
+</style>
+<header>
+<button class="on" id="admin">城池辖区</button><button id="demo">行军四色示例</button>
+<label>开局 <select id="year"><option>190</option><option>196</option><option>228</option></select> 年</label>
+<select id="city" aria-label="突出显示城池辖区"><option value="">全部城池</option></select>
+<button id="plus" aria-label="放大">＋</button><button id="minus" aria-label="缩小">−</button><button id="reset">还原</button>
+<div id="key"></div>
+</header>
+<main>__SVG__</main>
+<footer><strong id="detail" aria-live="polite"></strong><span id="help"></span></footer>
+<script>
+const data=__DATA__,rel=__REL__,counts=__COUNT__,dye={'己方':'#42e787','盟友':'#519eff','中立':'#ffdc53','敌方':'#ff5950'}
+const $=id=>document.getElementById(id),paths=[...document.querySelectorAll('#cells path')],svg=document.querySelector('svg')
+const labels=[...svg.querySelectorAll('text')],title=labels.find(x=>x.textContent==='城池辖区全图'),sub=labels.find(x=>x.textContent.includes('190 年'))
+let mode=false,scale=1,last='',original=paths.map(x=>x.getAttribute('fill')),initial=sub.textContent
+const city=$('city'),year=$('year')
+Object.entries(data.sites).filter(x=>x[1][1]==='city').sort((a,b)=>a[1][0].localeCompare(b[1][0],'zh-CN')).forEach(([i,k])=>city.add(new Option(k[0]+' · '+counts[i]+' 格',i)))
+function detail(i){
+ let y=data.years[year.value],q=+i,c=data.land[i],side=y.sides[i],site=data.sites[i],who=y.names[side]
+ let label=site?site[0]:(data.shore.includes(q)?'海港':data.isolated.includes(q)?'孤立陆地':data.via.includes(q)?'渡口连接地':'陆地')
+ $('detail').textContent=data.sites[c][0]+'辖区 · 共 '+counts[c]+' 格　｜　'+(q%80+1)+' 列 '+(Math.floor(q/80)+1)+' 行　'+label+'　｜　'+year.value+' 年控制方  '+who+(mode?' · '+rel[side]:'')
+}
+function paint(){
+ for(let j=0;j<paths.length;j++){
+ let p=paths[j],i=p.dataset.p,k=p.dataset.c,side=data.years[year.value].sides[i]
+ p.setAttribute('fill',mode?dye[rel[side]]:original[j])
+ p.setAttribute('opacity',city.value&&city.value!==k?.18:1)
+ }
+ $('admin').classList.toggle('on',!mode);$('demo').classList.toggle('on',mode)
+ $('legend').style.display=$('index').style.display=mode?'none':''
+ title.textContent=mode?'行军四色示例':'城池辖区全图'
+ sub.textContent=mode?'190 年 · 曹操视角 · 外交测试场景':initial
+ $('key').innerHTML=mode?Object.keys(dye).map(k=>'<span><b style="background:'+dye[k]+'"></b>'+k+'</span>').join(''):''
+ $('help').textContent=mode?'测试设定为与刘备结盟，与董卓、袁绍、袁术交战。示意图加深了颜色。':'点格子高亮整个辖区，再点取消。切换年份可查看不同剧本的控制方。'
+ if(last||city.value)detail(last||city.value)
+ else $('detail').textContent='61 城 · 1,207 格　移动鼠标或点选地格查看详情'
+}
+function focusSeat(c){city.value=c;last=c;paint()}
+$('cells').onpointerover=e=>{if(e.target.dataset.p)detail(e.target.dataset.p)}
+$('cells').onclick=e=>{let {p,c}=e.target.dataset;if(!p)return;city.value=c===city.value?'':c;last=p;paint()}
+$('cells').onpointerleave=()=>{if(last)detail(last)}
+$('admin').onclick=()=>{mode=false;paint()}
+$('demo').onclick=()=>{mode=true;year.value='190';focusSeat('')}
+city.onchange=()=>focusSeat(city.value)
+year.onchange=()=>{mode=false;paint()}
+function zoom(n){scale=Math.min(3,Math.max(1,n));svg.style.width=(100*scale)+'%';svg.style.minWidth=850*scale+'px'}
+$('plus').onclick=()=>zoom(scale+.5)
+$('minus').onclick=()=>zoom(scale-.5)
+$('reset').onclick=()=>{zoom(1);mode=false;focusSeat('');document.querySelector('main').scrollLeft=0}
+document.onkeydown=e=>{if(e.key==='Escape')focusSeat('')}
+paint()
+</script></html>

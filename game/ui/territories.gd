@@ -1,8 +1,6 @@
 extends RefCounted
 
-# A cartographic catchment only. Never change AStar, the save or campaign RNG.
-const REACH=4
-const ROAD_REACH=7
+# Shared administrative layer, with separate military control at each site.
 var owner={}
 var distance={}
 var districts={}
@@ -11,18 +9,18 @@ var cached=[]
 var meshes={}
 var outlines={}
 var margin
+var seams=PackedVector2Array()
 var borders=PackedVector2Array()
 
 func build(s):
 	if districts:return
-	var queue=s.cities.keys()
-	queue.sort()
-	for p in queue:
-		owner[p]=p
-		distance[p]=0
-		districts[p]=[p]
-	# A faint slate wash distinguishes the forbidden western rim from
-	# unclaimed but walkable land, including under the political overlay.
+	owner=s.land.owner
+	distance=s.land.distance
+	# For the opening projection only. All live geography uses s.land.
+	for site in s.cities:districts[site]=[]
+	for p in owner:
+		var k=p if p in s.cities else s.river.seaports.get(p,owner[p])
+		districts[k].append(p)
 	var vertices=PackedVector2Array()
 	var indices=PackedInt32Array()
 	for p in s.frontier:
@@ -31,32 +29,16 @@ func build(s):
 		# Odd rows at the western edge start half a hex farther right.
 		if p%s.w==0 and int(p/s.w)%2:append_tile(vertices,indices,origin-Vector2(18,0))
 	if not vertices.is_empty():margin=make_mesh(vertices,indices)
-	var roads={}
-	for path in s.map.roads:
-		for xy in path:roads[s.idx(xy)]=true
-	# A multi-source flood over land neighbours only. Ferry and sea edges
-	# cannot project claims to the opposite shore. Long roads stay connected.
-	var head=0
-	while head<queue.size():
-		var p=queue[head]
-		head+=1
-		var steps=distance[p]+1
-		for n in s.links[p]:
-			if owner.has(n) or not s.graph.has_point(n) or not s.legal(n):continue
-			if steps>REACH and (steps>ROAD_REACH or not roads.has(n)):continue
-			owner[n]=owner[p]
-			distance[n]=steps
-			districts[owner[n]].append(n)
-			queue.append(n)
 
 # Hexes in the 1440 x 740 chart projection. Three vertices meet at a
-# corner. Only draw outlines at the edges of a faction, never within it.
+# corner. Fine inner borders follow city districts.
 const VERTS=[Vector2(0,-2),Vector2(9,-1),Vector2(9,1),Vector2(0,2),Vector2(-9,1),Vector2(-9,-1)]
 func refresh(h):
 	var s=h.s
 	build(s)
 	var key=[s.sight.enabled,s.sight.revision]
-	for p in districts:key.append(s.cities[p].side if s.sight.seen(p) else "")
+	for p in s.cities:key.append(s.land.observed(s,p))
+	for p in s.state.get("fords",{}):key.append(s.land.observed(s,p))
 	if key==cached:return
 	cached=key
 	painted.clear()
@@ -64,16 +46,15 @@ func refresh(h):
 	outlines.clear()
 	borders.clear()
 	var groups={}
-	for site in districts:
-		if not s.sight.seen(site):continue
-		var side=s.cities[site].side
+	seams.clear()
+	for p in owner:
+		var side=s.land.observed(s,p)
+		if not side:continue
 		if not groups.has(side):
 			groups[side]=[]
 			outlines[side]=PackedVector2Array()
-		for p in districts[site]:
-			if not s.sight.seen(p):continue
-			painted[p]=side
-			groups[side].append(p)
+		painted[p]=side
+		groups[side].append(p)
 	for side in groups:
 		var vertices=PackedVector2Array()
 		var indices=PackedInt32Array()
@@ -97,7 +78,12 @@ func refresh(h):
 			for j in range(1,5):
 				indices.append_array(PackedInt32Array([base,base+j,base+j+1]))
 			for j in 6:
-				if near[j]==side:continue
+				if near[j]==side:
+					var q=p+neighbors[j].x+s.w*neighbors[j].y
+					if p<q and owner[p]!=owner[q]:
+						seams.append(vertices[base+j])
+						seams.append(vertices[base+(j+1)%6])
+					continue
 				var a=vertices[base+j]
 				var b=vertices[base+(j+1)%6]
 				edges.append(a)
@@ -133,6 +119,7 @@ func draw(h,area,colors,hover="",national=false):
 		h.draw_mesh(meshes[side],null,Transform2D.IDENTITY,Color(ink,strength))
 		var line=Color(ink.darkened(.49),.46 if not hover or hover==side else .16)
 		h.draw_multiline(outlines[side],line,1.3 if national else 1.8,true)
+	if national and not seams.is_empty():h.draw_multiline(seams,Color("fff1c580"),1.,true)
 	if not borders.is_empty():
 		h.draw_multiline(borders,Color("624a32ab"),1.4 if national else 2.8,true)
 		h.draw_multiline(borders,Color("fff1c5de"),.65 if national else 1.3,true)

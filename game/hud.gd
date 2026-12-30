@@ -370,12 +370,14 @@ func terrain_hint(full):
 	var p=map_pick(g.mouse) if full else g.hit(g.mouse)
 	if p<0 or p>=s.cells.size():return
 	var label=s.terrain_name(p)
+	var district=s.land.label(s,p)
 	if p in s.barriers:label=s.barrier_notice(p)
 	elif p in s.frontier:label=s.Frontier.NOTICE
 	elif s.terrain_at(p)<4:
 		label+="  ·  "+("轻骑 %d  步兵 %d"%[roundi(s.Terrain.score([0,0,0,0,1,0,0],s.terrain_at(p))),roundi(s.Terrain.score([1],s.terrain_at(p)))])
 	elif s.terrain_at(p)==4:label+=" · 水运速度180"
 	else:label+=" · 禁行"
+	if district:label=district+"\n"+label
 	hint=label
 	hint_target=Rect2(g.mouse+Vector2.DOWN*6,Vector2.ZERO)
 
@@ -1220,7 +1222,7 @@ var domains={}
 func layout():
 	if positions:return
 	territories.build(s)
-	domains=territories.districts
+	domains=s.land.districts
 	var obstacles=[Rect2(23,20,80,240),Rect2(1306,15,134,121)]
 	for bank in s.river.docks:obstacles.append(Rect2(chart(s.point(bank))-Vector2(10,10),Vector2(20,20)))
 	for c in s.cities.values():
@@ -1579,13 +1581,14 @@ func movement(full=false):
 			var q=chart(p) if full else g.screen(g.world.place(n))
 			if q.x<0 or q.x>1440 or q.y<60 or q.y>735:continue
 			var tint=Color("ffab6e") if s.known_hostile(n) else Color("78ecce")
+			if not full and g.wash.shown:tint=Color("fff3cf")
 			if full:
 				draw_circle(q,6,Color(tint,.52))
 			else:
 				var ring=PackedVector2Array()
 				for i in 7:ring.append(g.screen(g.world.at(p+Vector2.UP.rotated(PI*i/3.)*9.8)+Vector3.UP*.22))
 				if not ring.has(Vector2(-1000,-1000)):
-					if g.styles.current=="scroll":
+					if g.styles.current=="scroll" and not g.wash.shown:
 						draw_polyline(ring,Color("ffebb681") if not s.known_hostile(n) else Color("b4402fa6"),1.25,true)
 					else:
 						draw_polyline(ring,Color(tint,.46),1.35,true)
@@ -1666,6 +1669,7 @@ func march_info(full=false):
 	march_rect=Rect2(406,y,628,40)
 	skin("tip",406,y,628,40)
 	center(720,y+9,caption,16,gold)
+	if not full and not s.departure_notice():g.wash.legend(self)
 
 var last_march=""
 var march_rect=Rect2()

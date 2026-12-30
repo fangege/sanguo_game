@@ -256,11 +256,14 @@ func world(h):
 		btn(h,1248,710,174,"取消选中","取消选择")
 		return
 	if aiming:
+		g.wash.legend(h,true)
 		var label="点选目的地或目标部队"
 		if plan:
 			var dest=s.cities[plan.p].title if plan.p in s.cities and s.sight.seen(plan.p) else "第 %d 列  第 %d 行"%[plan.p%s.w+1,int(plan.p/s.w)+1]
 			if plan.target in s.armies and s.sight.army(s,s.armies[plan.target]):dest=s.armies[plan.target].names[0]+"队"
 			label=plan.mode+"    "+dest
+			var district=s.land.label(s,plan.p)
+			if district:label+="  ·  "+district
 			h.draw_arc(g.screen(g.world.place(plan.p)),38,0,TAU,48,h.gold,5,true)
 		h.text(38,731,label,31,h.gold)
 		btn(h,920,709,201,"取消","@取消")

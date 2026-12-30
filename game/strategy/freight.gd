@@ -7,7 +7,7 @@ const RATE=[3,3,2,5,2]
 const EMPTY=[0,0,0,0,0]
 const SEA=10000
 const AP=60
-var districts=preload("res://game/ui/territories.gd").new()
+var districts
 
 class Network extends AStar2D:
 	var weights={}
@@ -23,7 +23,7 @@ var graph=Network.new()
 var supply=preload("res://game/strategy/gate_supply.gd").new()
 func build(s):
 	if graph.get_point_count():return
-	districts.build(s)
+	districts=s.land
 	for p in s.graph.weights:graph.add_point(p,s.point(p))
 	for p in s.river.water.get_point_ids():graph.add_point(p+SEA,s.point(p))
 	for p in s.graph.weights:
@@ -59,7 +59,7 @@ func route(s,side,start,goal,actual=false,manual=false):
 			disabled[p]=true
 			if not manual and c.side!=side:
 				for x in districts.districts.get(p,[]):
-					if x not in s.river.docks:disabled[x]=true
+					if x not in s.river.docks and x not in s.cities:disabled[x]=true
 	for p in s.state.fords:
 		if s.river.owner(s,p)!=side:disabled[p]=true
 	for a in s.armies.values():

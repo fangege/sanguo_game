@@ -94,4 +94,5 @@ func travel(g,p,shift=false,mode="行军",target=-1,origin=-1):
 	elif not s.travel(g.selected,p,shift,mode,target,[]):return
 	if g.before_map:g.leave_map()
 	g.selected=g.selected.filter(func(uid):return uid in s.armies)
+	g.wash.muted=g.selected.duplicate()
 	g.follow=not g.selected.is_empty()

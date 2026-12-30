@@ -123,7 +123,9 @@ func _input(g, e):
 			KEY_L:g.turns.open_agenda(g)
 			KEY_K:g.turns.open_scout(g)
 			KEY_I:g.turns.open_agenda(g,3)
-			KEY_V:g.hud.show_range=not g.hud.show_range
+			KEY_V:
+				g.hud.show_range=not g.hud.show_range
+				g.wash.muted=[]
 			KEY_X:g.action("前线")
 			KEY_F1:g.panel="帮助"
 			KEY_F5:g.action("保存")
@@ -162,6 +164,7 @@ func _input(g, e):
 				if g.drag.distance_to(g.mouse)>8:
 					g.hud.menu.city=-1
 					g.carts.selected=null
+					g.wash.muted=[]
 					var r=Rect2(g.drag,g.mouse-g.drag).abs()
 					if not e.shift_pressed:g.selected=[]
 					for a in g.sim.armies.values():
