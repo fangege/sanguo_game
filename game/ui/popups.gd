@@ -286,6 +286,7 @@ func popup(h):
 			h.window("军报    ·    最近军情")
 			for i in mini(9,h.s.state.log.size()):h.text(306,204+i*47,h.s.state.log[i],17)
 		"宝库":h.vault.draw(h)
+		"人物":h.person.draw(h)
 		"成长":h.career()
 		"武将","军情":
 			h.officer_book()

@@ -101,8 +101,15 @@ func _input(g, e):
 				KEY_1,KEY_2,KEY_3,KEY_4,KEY_5,KEY_6,KEY_7,KEY_8,KEY_9:g.choose_opening(e.keycode-KEY_1)
 				KEY_F9:g.action("读取")
 			return
+		if g.panel=="人物":
+			match e.keycode:
+				KEY_ESCAPE,KEY_O:g.action("人物返回")
+				KEY_LEFT:g.action("上个人物")
+				KEY_RIGHT:g.action("下个人物")
+			return
 		if e.keycode==KEY_ESCAPE:
-			if g.panel in ["队间互调","物资运输","城市建设","征召武将","遣散确认"]:g.action("关闭")
+			if g.panel=="成长" and g.hud.person.in_growth:g.action("返回人物")
+			elif g.panel in ["队间互调","物资运输","城市建设","征召武将","遣散确认"]:g.action("关闭")
 			elif g.panel=="处置俘将" and g.execution:g.execution=""
 			elif g.panel=="解散确认":g.action("取消解散")
 			elif g.panel=="驻城调配":g.transfer.leave(g)
@@ -132,6 +139,7 @@ func _input(g, e):
 			KEY_F9:g.action("读取")
 			KEY_H:g.leave_map();g.hidden=not g.hidden
 			KEY_S:g.action("停止")
+			KEY_O:g.action("人物")
 			KEY_TAB:g.action("武将")
 			KEY_F:g.leave_map();g.yaw=0.0;g.focus=g.sim.point(g.sim.by_id[g.sim.cfg.starts[g.sim.player].port]);g.zoom=52;g.follow=false
 			KEY_N:g.leave_map();g.yaw=0.0
@@ -176,6 +184,7 @@ func _input(g, e):
 		for btn in g.hud.buttons:
 			if btn[0].has_point(g.mouse):
 				g.action(btn[1])
+				if e.double_click and btn[1].begins_with("选像/") and g.panel=="武将":g.action("人物")
 				if e.double_click and btn[1].begins_with("诸侯/"):g.action("起兵出征")
 				if e.double_click and btn[1].begins_with("画卷/"):g.action("出卷")
 				return

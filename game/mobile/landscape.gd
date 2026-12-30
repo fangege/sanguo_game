@@ -50,7 +50,7 @@ func draw(h):
 		if s.event.get("kind")=="宣战":
 			scale=1.96
 			offset=Vector2(720,405)*(1.-scale)
-		elif g.panel in ["城池","战役档案","部队列表","驻城调配","外交"] or s.event:
+		elif g.panel in ["人物","城池","战役档案","部队列表","驻城调配","外交"] or s.event:
 			scale=1.19
 			offset=Vector2(720,405)*(1.-scale)
 		last=now
@@ -293,6 +293,7 @@ func world(h):
 		h.plate(81,47,1278,715)
 		h.text(146,99,drawer,39,h.gold)
 		btn(h,1080,75,222,"返回","@取消")
+		if drawer=="菜单":btn(h,390,75,280,"人物","人物","select")
 		if drawer=="菜单":btn(h,708,75,328,"运输总览","运输总览","select")
 		var entries=h.menu.grid.commands(h,-1) if drawer=="军令" else [
 			["本营","本营详情"],["城池","郡府"],["武将","全国武将"],["征召","招募"],

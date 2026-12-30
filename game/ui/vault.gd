@@ -77,6 +77,7 @@ func draw(h):
 	page=clampi(page,0,pages-1)
 	h.window("势力宝库",112)
 	h.text(328,142,"城市献宝、战场缴获自动入库    ·    换装后原物归库",17,h.muted)
+	if hero in names:h.button(851,133,130,"人物详情","人物",h.jade)
 	if origin:h.button(995,133,146,"返回成长","返回成长")
 	h.title(181,205,"我方武将  %d"%names.size(),19)
 	for j in mini(8,names.size()-people*8):

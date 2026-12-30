@@ -1020,7 +1020,10 @@ func officer_book():
 		var limit=100 if j==0 else h.max_energy
 		text(276,y,"%d / %d"%[value,limit],15,muted)
 		gauge(195,y+26,168,9,value,limit,HP if j==0 else STAMINA)
-	if not enemy:button(182,560,100,"成长装备","成长",jade)
+	if not enemy:
+		button(182,560,100,"成长详情","成长",jade)
+		button(182,640,194,"人物详情 · 换装","人物",jade)
+		control(Rect2(188,220,182,182),"人物")
 	button(286,560,90,"兵种","将才",jade)
 	officer_table(rows,places,"book")
 	officer_footer(pages)
@@ -1906,6 +1909,7 @@ func sort_head(mode,col,x,w):
 		draw_line(Vector2(a+4,210-sign*2),Vector2(a,210+sign*3),gold,2)
 		draw_rect(Rect2(r.position.x,225,w,2),gold)
 
+var person=preload("res://game/ui/person.gd").new()
 var vault=preload("res://game/ui/vault.gd").new()
 var talent_book=preload("res://game/shared/talents.gd").new()
 func career():
@@ -1914,7 +1918,7 @@ func career():
 	var sys=s.growth
 	var p=sys.profile(n)
 	window("武将成长    ·    "+n,112)
-	button(962,133,177,"返回武将录","返回武将")
+	button(962,133,177,"返回人物" if person.in_growth else "返回武将录","返回武将")
 	skin("quiet",178,209,248,446)
 	portrait(n,192,222,220)
 	center(302,457,"%s   ·   %d 级"%[n,u.level],23,gold)
