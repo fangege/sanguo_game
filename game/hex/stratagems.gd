@@ -194,7 +194,7 @@ func resolve(b,u,r):
 		wind[u.s]=r.duration
 		wind_bonus[u.s]=.5*r.power
 		for v in b.units.values():
-			if v.s==u.s and v.k<8 and not v.done:v.mp+=2
+			if v.s==u.s and v.k<8 and not v.done and v.get("climb_turn",-1)!=b.turn:v.mp+=2
 	if r.name=="水淹":
 		for tile in r.tiles:fires.erase(tile)
 	for tile in r.burn:fires[tile]={left=r.duration,side=1-u.s,rate=.05*r.burn[tile]}

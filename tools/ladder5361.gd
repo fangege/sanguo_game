@@ -42,7 +42,7 @@ func boundary(men,side,kind):
 	for wave in range(1,expected):
 		check(b.turn==wave and b.phase==side and l.climber==u.id and l.progress==wave*1000,"progress")
 		check(l.remaining(b)==expected-wave and u.p==l.foot and h.p==l.foot,"foot")
-		check(u.done and h.done and b.occupant(top)==-1 and not b.trace,"locked")
+		check(b.active(u) and not u.mp and h.done and b.occupant(top)==-1 and not b.trace,"locked")
 		check(not b.move(u,top) and not b.move(h,b.at(7,6)) and not l.transfer(b,l.foot),"movement")
 		var sim=Board.new(b.spec)
 		sim.ladder.copy_from(l)
@@ -50,13 +50,13 @@ func boundary(men,side,kind):
 		sim.ladder.cancel()
 		check(l.climber==u.id,"copy isolated")
 		b.begin()
-		check(l.progress==wave*1000 and u.done and h.done,"duplicate begin")
+		check(l.progress==wave*1000 and b.active(u) and not u.mp and h.done,"duplicate begin")
 		b.finish()
 		check(b.phase!=side and l.progress==wave*1000 and u.p==l.foot,"defender phase")
 		saved=view.snapshot()
 		b.finish()
 	check(u.p==top and h.p==top and b.companion(u)==h.id and b.turn==expected,"arrival")
-	check(u.done and h.done and l.climber<0 and l.progress==0,"arrival consumes action")
+	check(b.active(u) and not u.mp and h.done and l.climber<0 and l.progress==0,"arrival permits attack")
 	check(count==b.army.count and b.forts==fort and b.routed==[0,0],"intact")
 	var elapsed=view.animate(saved)
 	check(view.ascending and view.escort==h.id and elapsed>.64,"animation")
@@ -74,8 +74,9 @@ func interruptions():
 		if cause=="timeout":b.limit=1
 		check(b.move(u,top),"start "+cause)
 		if cause=="cancel":
+			b.hold(u,false)
 			l.cancel()
-			check(not b.move(u,top) and u.done and h.done and not l.progress,"no free action")
+			check(not b.move(u,top) and u.done and not u.mp and h.done and not l.progress,"no free action")
 		b.finish()
 		match cause:
 			"loss":
@@ -106,7 +107,7 @@ func interruptions():
 				check(l.climber<0 and Protocol.valid(b.spec,b.result()),"withdraw")
 		b.finish()
 		match cause:
-			"loss":check(u.p==top and h.p==top and b.army.count[u.id]==1900 and u.done,"survivors")
+			"loss":check(u.p==top and h.p==top and b.army.count[u.id]==1900 and b.active(u),"survivors")
 			"heal":check(u.p==l.foot and l.progress==2000,"updated survivors")
 			"wipe","rout":
 				check(l.climber<0 and not l.progress and h.bound<0 and l.raised,"interrupted")
@@ -115,7 +116,8 @@ func interruptions():
 				b.finish()
 				b.finish()
 				check(u.p==top and b.companion(u)<0,"lost commander")
-			"wall","guard","cancel":
+			"guard":check(l.climber==u.id and l.progress==2000 and b.active(u),"contested")
+			"wall","cancel":
 				check(l.climber<0 and h.p==l.foot and u.p==l.foot and b.active(u),"no teleport")
 			"timeout":check(b.winner==1 and l.climber<0 and Protocol.valid(b.spec,b.result()),"limit")
 			"second":

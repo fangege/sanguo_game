@@ -210,6 +210,7 @@ func command(key):
 		return
 	if key=="停止登墙":
 		if ready() and b.army.attacker==0 and b.ladder.climber>=0:
+			b.hold(b.units[b.ladder.climber],false)
 			b.ladder.cancel()
 			b.note="停止登墙 · 进度清零，下轮可重新行动"
 			select(-1)
@@ -503,6 +504,8 @@ func unit_detail(u):
 	if u.k==6:detail="移动后仅可短兵"
 	if b.urban() and u.s!=b.army.attacker and u.k in [3,6]:
 		detail="墙上射程 +1 · 受箭伤 −30%" if b.high_bow(u) else "城内可登墙 · 射程 +1"
+	if b.urban() and u.k==6 and not b.on_wall(u.p):detail="仅从城内上墙 · 移动后仅可短兵"
+	if b.urban() and u.k in [0,1,2] and u.s!=b.army.attacker:detail="可从城内上墙 · 不能使用敌军云梯"
 	if u.k==7:detail="邻格用刀 · 两格射箭 · 骑行"
 	if u.skill in b.arts.RANGE:return b.arts.detail(b,u,u.skill)
 	if u.skill:detail="原地射击可达敌将，无反击 · R 取消" if u.skill=="射将" else "右键冲击可达敌将，原路返回 · E 取消"
@@ -554,7 +557,7 @@ func display_state(u,hover,ok):
 					hint="射程 %d 格 · 每轮一射 · 破除此段可停火"%b.tower_range()
 				elif hover==b.gate:
 					hint="守方可穿门 · 消耗 2 点" if b.army.attacker!=0 else "薄弱处 · 耐久为同级城墙的 %d%%"%b.GATE_PERCENT
-				else:hint="守军可从城内登墙，沿墙换防"
+				else:hint="步兵、弓兵和投石车可从城内上墙"
 			else:hint="可通行 · 近战进占主城"
 		elif b.urban() and hover==b.city:hint="破墙后由近战部队占领"
 		elif label=="护城河":hint="不可通行 · 请从"+b.bridge_name()+"过河"
@@ -567,6 +570,7 @@ func display_state(u,hover,ok):
 			var need=b.ladder.rounds(n)
 			label="云梯登城 · %d 人 · 需 %d 轮（含本轮）"%[n,need]
 			hint="右键登墙 · 每轮 %d 人 · 第 %d 轮登顶"%[b.ladder.PER_ROUND,b.turn+need-1]
+			if b.hostile(hover,u.s):hint="右键登墙 · 再右键攻击守军 · 清空梯口后登顶"
 			if b.turn+need-1>b.limit:hint="剩余回合不足 · 本战无法完成登墙"
 		var ally=b.joint_officer(u,row[0]) if row else null
 		if ok and u.skill in b.arts.RANGE:
@@ -613,7 +617,7 @@ func display_state(u,hover,ok):
 			var why="超出两格范围" if b.dist(u.p,hover)>2 else "视线受阻"
 			if b.protected_site(hover,u.s):why="城防未破，无法攻击驻军"
 			hint=why
-		elif ok and u.k<7 and id>=0:hint=b.swap_plan(u,hover).get("hint","")
+		elif ok and u.k<7 and id>=0 and not b.ladder.can_climb(b,u,hover):hint=b.swap_plan(u,hover).get("hint","")
 		elif ok and hover in area and u.k==7 and id>=0:
 			var rank=b.grade(u,b.units[id])
 			var projected=b.Lead.bonus(u.lead,true,rank)
@@ -643,7 +647,7 @@ func display_state(u,hover,ok):
 		if hover in b.land and not area.has(hover):hint="不可到达 · 骑兵、投石车不能携梯"
 	elif u!=null and b.ladder.occupied_by(u) and not combat:
 		label=b.ladder.status(b)
-		hint="攀登期间无法行动，可被攻击 · 梯口被占则中止"
+		hint="右键攻击 · 梯口守军不影响进度" if b.active(u) else "随队登墙" if u.k==7 else "本轮已行动 · 下轮继续登墙"
 	elif ok and b.ladder.carries(u) and not combat and not hint:
 		hint="携带云梯 · 贴墙后右键金框登城，Y 可移交"
 	return {duel=comparison,unit=u,shown=shown,command=command_info(shown),ok=ok,ready=ready(),retreat=not trial and b.army.attacker==0,

@@ -10,6 +10,8 @@ func step(b):
 	if b.winner>=0:return
 	var tier=level(b)
 	if b.urban():
+		var climber=b.units.get(b.ladder.climber)
+		if climber and b.active(climber) and b.hostile(b.ladder.top,climber.s) and b.attack(climber,b.ladder.top):return
 		if (tier>0 or b.ladder.raised) and orders.capture(b):return
 		if b.ladder.think(b):return
 		if tier==2 and b.breached() and orders.rotate(b):return

@@ -22,11 +22,12 @@ static func rounds(men):
 func remaining(b):
 	if climber<0:return 0
 	# Losses never teleport the stack during the defender's phase.
-	return maxi(1,rounds(b.army.count[climber]-progress))
+	return maxi(0,rounds(b.army.count[climber]-progress))
 
 func status(b):
 	if climber<0:return ""
 	var men=b.army.count[climber]
+	if remaining(b)==0:return "%s · 梯口交战"%b.units[climber].title
 	return "%s登墙 %d/%d · 余%d轮"%[b.units[climber].title,mini(men,progress),men,remaining(b)]
 
 func cancel():
@@ -86,9 +87,9 @@ func start_turn(b):
 	if not present or b.phase!=b.army.attacker or b.winner>=0:return
 	if climber>=0:
 		var troop=b.units.get(climber)
-		if not eligible(b,troop) or troop.p!=foot or not clear_section(b,top):
+		if not eligible(b,troop) or troop.p!=foot or not usable_section(b,top):
 			cancel()
-			b.note="登墙中止 · 梯口受阻"
+			b.note="登墙中止 · 部队或墙段失效"
 		elif used_turn==b.turn:
 			lock_order(b,troop)
 		else:
@@ -149,8 +150,16 @@ func transfer(b,p):
 	b.note="云梯 · "+("随"+b.units[id].title if id>=0 else "已就位")
 	return true
 
+func usable_section(b,p):
+	return p!=b.gate and p!=b.tower and b.on_wall(p)
+
+# Only an ally already standing on the landing prevents a new order.
+# A defending formation or officer is a legal target, never a passenger.
 func clear_section(b,p):
-	return p!=b.gate and p!=b.tower and b.on_wall(p) and b.occupant(p)<0 and b.occupant(p,true)<0
+	return usable_section(b,p) and not b.hostile(p,1-b.army.attacker)
+
+func at_lip(u,p):
+	return raised and u.id==climber and p==top
 
 func can_climb(b,u,p):
 	if climber>=0 or used_turn==b.turn:return false
@@ -173,28 +182,40 @@ func climb(b,u,p):
 	return true
 
 func lock_order(b,u):
+	u.mp=0
+	u.moved=true
+	u.guard=false
+	u.climb_turn=b.turn
 	var officer=b.companion(u)
-	b.hold(u,false)
 	if officer>=0:b.hold(b.units[officer],false)
 
 func advance(b,u):
 	used_turn=b.turn
-	progress+=PER_ROUND
-	if progress<b.army.count[u.id]:
-		# This wave has no move/attack trace. Show progress at the foot.
-		b.trace=[]
-		b.trace_actor=-1
-		lock_order(b,u)
-		b.note=status(b)
-		return
-	var officer=b.companion(u)
-	b.prev={top:foot}
-	b.trace=[foot,top]
-	b.trace_actor=u.id
-	cancel()
-	b.relocate(u,top,1,officer)
+	progress=mini(progress+PER_ROUND,b.army.count[u.id])
 	lock_order(b,u)
-	b.note=u.title+" 全队登墙 · 本轮行动结束"
+	b.trace=[]
+	b.trace_actor=-1
+	if not land_if_free(b,true):b.note=status(b)
+
+# Called after a complete order, never between the two halves of a swap.
+# A killing blow must not refresh the attack or consume a second wave.
+func land_if_free(b,animate=false):
+	if climber<0 or b.winner>=0 or remaining(b)>0 or not usable_section(b,top):return false
+	if b.occupant(top)>=0 or b.occupant(top,true)>=0:return false
+	var u=b.units.get(climber)
+	if not eligible(b,u) or u.p!=foot:return false
+	var officer=b.companion(u)
+	if animate:
+		b.prev={top:foot}
+		b.trace=[foot,top]
+		b.trace_actor=u.id
+	elif b.trace_actor==u.id:
+		b.prev={top:foot}
+	cancel()
+	b.relocate(u,top,0,officer)
+	lock_order(b,u)
+	b.note=("" if animate else b.note+" · ")+u.title+"登墙"+(" · 可攻击" if b.active(u) else "")
+	return true
 
 func approach(b,u):
 	# A single bridge may be the only route. Find a reachable outside

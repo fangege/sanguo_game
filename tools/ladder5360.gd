@@ -105,11 +105,11 @@ func wall_check():
 		var guard=b.units[10]
 		var prev=guard.p
 		guard.p=top
-		check(not b.move(u,top),"occupied")
+		check(l.can_climb(b,u,top),"contested")
 		guard.p=prev
 		check(b.preview(u,top).is_empty(),"not a breach attack")
 		check(b.move(u,top) and u.p==top and h.p==top,"climb")
-		check(u.done and h.done and b.companion(u)==h.id,"climb ends actions")
+		check(b.active(u) and u.mp==0 and h.done and b.companion(u)==h.id,"climb leaves attack")
 		check(b.forts==walls and b.army.count==count and not b.breached() and l.raised,"no damage")
 		check(not l.transfer(b,foot),"stationary")
 		b.phase=b.army.attacker
@@ -137,11 +137,11 @@ func wall_check():
 	spec.tower_level=2
 	var b=Board.new(spec)
 	var u=b.units[1]
-	for y in [2,3,4]:
+	for y in [3,4]:
 		var p=b.at(8,y)
 		u.p=b.at(7,y)
 		b.ladder.foot=u.p
-		check(not b.move(u,p),"guard, tower, gate")
+		check(not b.move(u,p),"tower, gate")
 	u.p=b.at(7,5)
 	b.ladder.foot=u.p
 	b.ladder.mp=0

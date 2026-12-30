@@ -359,7 +359,7 @@ func protected_site(p,s):
 func mounted(u):
 	return u.k in [4,5,7]
 
-const WALL_TROOPS=[3,6]
+const WALL_TROOPS=[0,1,2,3,6]
 
 func on_wall(p,snapshot=null):
 	return urban() and wall_hp(p,snapshot)>0
@@ -374,10 +374,11 @@ func stopped(u,p):
 
 # Check each edge of a path. A gap is ground, never a staircase.
 func can_enter(u,p,origin=null):
-	if not land.has(p) or land[p] in ["山峰","护城河"] or protected_site(p,u.s) or hostile(p,u.s):return false
+	if not land.has(p) or land[p] in ["山峰","护城河"] or hostile(p,u.s):return false
 	var a=u.p if origin==null else origin
 	if on_wall(p):
 		return u.k in WALL_TROOPS and dist(a,p)==1 and (column(a)>WALL_X or on_wall(a))
+	if protected_site(p,u.s):return false
 	if on_wall(a) and column(p)<=WALL_X:return false
 	if urban() and p==city and u.s==army.attacker and not access_open():return false
 	return not (p==city and u.s==army.attacker and u.k in [3,6,7])
@@ -409,7 +410,7 @@ func stronghold(p):
 # An enemy officer is a terminal destination only, never a stepping stone.
 func movement(u,via,charge=false):
 	var costs={u.p:0}
-	if not active(u) or u.mp<=0:return costs
+	if not active(u) or u.mp<=0 or u.get("climb_turn",-1)==turn:return costs
 	var budget=mini(u.mp,ladder.mp) if ladder.carries(u) else u.mp
 	var q=[u.p]
 	var carrying=companion(u)>=0
@@ -451,6 +452,7 @@ func swap_plan(u,p):
 	var id=occupant(p)
 	if id<0 or units[id].s!=u.s:return {}
 	var v=units[id]
+	if u.get("climb_turn",-1)==turn or v.get("climb_turn",-1)==turn:return {hint="登墙当轮不能换位"}
 	if not active(u) or not active(v):return {hint="无法换位 · 有部队已结束行动"}
 	if not can_enter(u,p) or not can_enter(v,u.p):return {hint="无法换位 · 地形或城防限制"}
 	var first=companion(u)
@@ -471,7 +473,6 @@ func relocate(u,p,spent,carried):
 	u.mp=0 if halt else u.mp-spent
 	u.p=p
 	ladder.follow(self,u,spent,halt)
-	if ladder.climber>=0 and p==ladder.top and u.s!=army.attacker:ladder.cancel()
 	u.moved=true
 	if carried>=0:
 		var hero=units[carried]
@@ -511,6 +512,7 @@ func move(u,p):
 	elif u.k<7:
 		var id=occupant(p,true)
 		if id>=0:bind_at(units[id])
+	ladder.land_if_free(self)
 	if p==city and u.s==army.attacker:end(u.s,"占领主城")
 	return true
 
@@ -593,7 +595,8 @@ func radius(u,position=null):
 # Resolve contact against a unit separately from a shot at a structure.
 # Animation uses pre-impact HP so a destroyed gate never changes the weapon.
 func close_combat(u,p,snapshot=null):
-	return u.k in [3,6] and dist(u.p,p)==1 and not (u.s==army.attacker and wall_hp(p,snapshot)>0)
+	if u.k not in [3,6] or dist(u.p,p)!=1:return false
+	return u.s!=army.attacker or wall_hp(p,snapshot)<=0 or ladder.at_lip(u,p) or on_wall(u.p,snapshot) or (urban() and column(u.p)>WALL_X)
 
 func attack_type(u,p):
 	return 0 if close_combat(u,p) else u.k
@@ -731,6 +734,11 @@ func target(u,p,area=null):
 	if d<1 or d>radius(u):return ""
 	var id=occupant(p)
 	if d>=2 and u.k in [3,7,8] and not clear_shot(u.p,p):return ""
+	# Orders along the parapet, up the inner stairs or at the ladder lip
+	# address the occupants. Never hit an empty platform instead of moving.
+	if on_wall(p) and u.s==army.attacker and (ladder.at_lip(u,p) or on_wall(u.p) or column(u.p)>WALL_X):
+		if id>=0 and units[id].s!=u.s:return "攻击"
+		return "伤将" if hostile(p,u.s) else ""
 	if urban() and u.k==3:
 		if p==gate and wall_hp(p)>0 and fire_support(u):return "破墙"
 		# Suppress a garrison without damaging its platform or targeting a sheltered officer.
@@ -969,6 +977,7 @@ func unled(side):
 
 func check_rout(side):
 	if winner>=0:return
+	ladder.land_if_free(self)
 	# Check both sides after a single impact, including a lethal escort reply.
 	# Simultaneous loss of both commands leaves the ordinary objectives in play.
 	var fallen=[unled(0),unled(1)]

@@ -71,7 +71,7 @@ func go():
 	ui.command("托管")
 	check(l.progress==1000,"autoplay toggle")
 	await advance_round()
-	check(l.progress==2000 and u.p==l.foot and hero.p==u.p and u.done,"second wave")
+	check(l.progress==2000 and u.p==l.foot and hero.p==u.p and b.active(u) and not u.mp,"second wave")
 	await advance_round()
 	check(b.turn==4 and u.p==top and hero.p==u.p and l.climber<0,"third wave")
 	check(ui.scene.ascending and ui.scene.duration>1.5 and not ui.ready(),"animation")
