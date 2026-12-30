@@ -436,6 +436,10 @@ func effects(h):
 				h.draw_line(spark,spark+Vector2(0,6),gold,1.8,true)
 			if pulse>0.:h.center(center.x,center.y-44.-12.*pulse,before[actor].title+" 入阵",14,gold)
 		return
+	if t>=impact:
+		for unit in before.values():
+			if unit.k<7 and not board.units.has(unit.id) and board.army.count[unit.id]>0:
+				number(h,point(unit.p)-Vector2(0,62),"溃退 %d"%board.army.count[unit.id],(t-impact)/(1.-impact),GOLD)
 	if action in board.arts.RANGE:
 		fx.cast(h,self,t)
 		return

@@ -467,7 +467,7 @@ func command_info(shown):
 	for k in 7:names.append(COMMAND_NAMES[k].left(1)+b.Corps.GRADES[hero.mastery[k] if hero.get("mastery",[]).size()==7 else 0])
 	var active_bonus=b.command_bonus(troop) if troop!=null else 0
 	var disabled=troop!=null and "离间" in troop.effects
-	var status="离间中" if disabled else "兵种适性" if troop==null else "已生效" if active_bonus else "无加成"
+	var status="离间中" if disabled else "兵种适性" if troop==null else "合计" if active_bonus else "无加成"
 	return {names=names,rate=active_bonus,status=status,applied=active_bonus,
 		current=names[troop.k] if troop!=null else "",disabled=disabled}
 
@@ -487,10 +487,10 @@ func unit_detail(u):
 	if b.companion(u)>=0:
 		var leader=b.units[b.companion(u)]
 		if "离间" in u.effects:detail=leader.title+" · 离间中，同格加成暂停"
-		elif b.command_bonus(u)>0:detail=leader.title+" · 兵种匹配，额外加攻已生效"
+		elif b.command_bonus(u)>0:detail=leader.title+" · 同格领兵"
 		else:detail=leader.title+" · D 级，无兵种加成"
 	if u.k==7 and not u.skill:
-		detail="同格领兵 · 按兵种适性增加攻防"
+		detail="同格领兵 · 邻格统率减半，不叠加"
 		if u.bound>=0:
 			detail="随 "+b.units[u.bound].title+" · "+b.bonus_label(b.bound_grade(b.units[u.bound]))+" · 移出解绑"
 			if "离间" in b.units[u.bound].effects:detail="离间中，同格加成暂停"
@@ -499,6 +499,14 @@ func unit_detail(u):
 		detail="被动火箭 · 同格弓兵射城门 / 投石攻城+%d%%"%b.FIRE_ENGINE_PERCENT
 		if b.fire_support(b.units.get(u.bound)):detail="火箭生效 · "+b.fire_description(b.units[u.bound].k)+" · 移出解绑"
 	if b.fire_support(u):detail="被动火箭 · "+b.fire_description(u.k)
+	if u.k<7 and not u.skill:
+		var h=b.commander(u)
+		if h:
+			var direct=h.p==u.p
+			var bonus=b.Lead.bonus(h.lead,direct)
+			var label=h.title+("同格" if direct else "邻格")
+			detail="%s 统%d 攻+%.1f%% 防+%.1f%% · 士气%+d%%"%[label,h.lead,bonus.x,bonus.y,b.Lead.percent(u.resolve)]
+		elif "离间" in u.effects:detail="离间中 · 暂停指挥和适性加成"
 	if u.k==8:detail="城防独立射击，破墙后停用"
 	return detail
 
@@ -579,7 +587,9 @@ func display_state(u,hover,ok):
 			hint=why
 		elif ok and u.k<7 and id>=0:hint=b.swap_plan(u,hover).get("hint","")
 		elif ok and hover in area and u.k==7 and id>=0:
-			var effect=b.bonus_label(b.grade(u,b.units[id]))
+			var rank=b.grade(u,b.units[id])
+			var projected=b.Lead.bonus(u.lead,true,rank)
+			var effect="同格 %s 攻+%.1f%% 防+%.1f%%"%[b.Corps.GRADES[rank],projected.x,projected.y] if b.ready(u) else "暂不可指挥"
 			if "离间" in b.units[id].effects:effect="离间中，同格加成暂停"
 			if b.fire_adviser(u) and b.units[id].k in [3,6] and b.units[id].s==u.s and "离间" not in b.units[id].effects:
 				effect+=" · 被动火箭"
@@ -598,7 +608,7 @@ func display_state(u,hover,ok):
 		var officer=b.occupant(hover,true)
 		if officer>=0 and not combat and (not ok or not u.skill):
 			var hero=b.units[officer]
-			label="%s  生命 %d  士气 攻+%d%% 防+%d%%"%[hero.title,hero.hp,hero.spirit.x,hero.spirit.y]
+			label="%s  生命 %d  统率 %d  全军士气 +%.1f"%[hero.title,hero.hp,hero.lead,hero.spirit if b.ready(hero) else 0.]
 	return {duel=comparison,unit=u,shown=shown,command=command_info(shown),ok=ok,ready=ready(),retreat=not trial and b.army.attacker==0,
 		archer=u!=null and b.can_snipe(u),tactic=u!=null and not u.plans.is_empty(),guard=ok and not u.moved and u.k<7,
 		label=label,hint=hint,combat=combat,hover=hover,risk=risk,lethal=lethal}

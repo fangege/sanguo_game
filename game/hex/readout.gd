@@ -28,6 +28,7 @@ func comparison(b,u,p,row):
 	var a=u.hp if u.k==7 else b.army.count[u.id]
 	var z=b.army.count[v.id]
 	var tags=[]
+	if b.breaks(v,row[1]):tags.append("将溃退")
 	var ally=b.joint_officer(u,row[0])
 	if ally:tags.append(ally.title+"合击")
 	var k=b.attack_type(u,p)
@@ -39,8 +40,10 @@ func comparison(b,u,p,row):
 	if v.guard:tags.append("驻防−28%")
 	if k==3 and b.bow_cover(u,p):tags.append("城防−%d%%"%b.bow_cover(u,p))
 	if u.k in [4,5] and u.moved:tags.append("冲锋+20%")
-	if b.command_bonus(u):tags.append("统兵+%d%%"%b.command_bonus(u))
-	if b.aura(v):tags.append("敌将防+%d%%"%b.aura(v))
+	if b.command_bonus(u):tags.append("指挥攻+%.1f%%"%b.command_bonus(u))
+	if u.k<7 and b.Lead.percent(u.resolve):tags.append("士气%+d%%"%b.Lead.percent(u.resolve))
+	if b.Lead.percent(v.resolve):tags.append("敌气%+d%%"%b.Lead.percent(v.resolve))
+	if b.aura(v):tags.append("敌将防+%.1f%%"%b.aura(v))
 	return {a=a,z=z,loss=row[2],hit=row[1],names=[u.title,v.title],tags=tags,hero=u.k==7}
 
 # Current positions only. Do not speculate on AI movement, skills or next-turn buffs.
@@ -156,7 +159,7 @@ func forecast(h,ui,state):
 	elif f.loss:tags.push_front("敌军反击")
 	if tags:
 		var lines=["  ·  ".join(tags.slice(0,3))]
-		if tags.size()>3:lines.append("  ·  ".join(tags.slice(3)))
+		for start in range(3,tags.size(),3):lines.append("  ·  ".join(tags.slice(start,start+3)))
 		var y=731-lines.size()*27-6
 		s.plaque(h,Rect2(854,y,437,734-y),s.backing,s.GOLD,5.)
 		for i in lines.size():h.center(1073,y+4+i*27,lines[i],16,WARM)

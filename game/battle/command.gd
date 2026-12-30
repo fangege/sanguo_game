@@ -324,9 +324,12 @@ func draw(h):
 			var health=Color("64adff") if u.allied else TEAL if not u.side else FIRE
 			h.draw_rect(Rect2(x,pos.y-1,width*u.hp/u.cap,4),h.white if u.flash>0 else health)
 			h.draw_rect(Rect2(x-7,pos.y-2,5,7),c)
+			if not u.hero:h.draw_rect(Rect2(x,pos.y+4,width*u.resolve*.01,2.5),model.Lead.tint(u.resolve))
 		if u.branch==6 and (sel or u==hover):
 			h.center(pos.x,pos.y-24,"石弹 %d"%u.ammo if u.ammo else "已耗尽",13,h.gold if u.ammo else FIRE)
 		if u==hover:
+			var info="统率 %d"%u.lead if u.hero else "士气%d 攻%+d%% 防%+d%%"%[floori(u.resolve),roundi(100.*(model.factor(u,true)-1.)),roundi(100.*(model.factor(u,false)-1.))]
+			h.center(pos.x,pos.y-67,info,14,h.white)
 			h.center(pos.x,pos.y-48,("援军 · " if u.allied else "")+(u.hero if u.hero else model.spec.branches[u.branch]+"  %d人"%ceili(u.count*u.hp/u.cap)),16,h.gold)
 		if u.hero:
 			h.draw_rect(Rect2(x,pos.y+4,width*u.mana/100.,3),Color("7caaf9"))

@@ -19,7 +19,7 @@ func officer(s,n,practice=false):
 	var raw_war=h.get("war",76)-gear.get("war",0)
 	var raw_wit=h.get("wit",85)-gear.get("wit",0)
 	if practice:gear={}
-	return {command_types=s.corps.command_types(s,n),mastery=s.corps.mastery(s,n),gear=gear,raw_war=raw_war,raw_wit=raw_wit,
+	return {lead=h.get("lead",70),injured=bool(h.get("injury",0)) and not practice,command_types=s.corps.command_types(s,n),mastery=s.corps.mastery(s,n),gear=gear,raw_war=raw_war,raw_wit=raw_wit,
 		war=raw_war+gear.get("war",0),wit=raw_wit+gear.get("wit",0),energy=h.get("energy",100),
 		level=8 if practice else h.get("level",1),xp=0 if practice else h.get("xp",0),
 		talent_seed=randi() if practice else h.get("talent_seed",n.hash()),
@@ -69,6 +69,7 @@ func build(s,trial=false):
 			# Hex leadership is resolved per bound troop. Keep strategic power
 			# intact for other modes, including the pre-battle estimate.
 			group.hex_power=group.power/s.officer_factor(group.names)
+			group.rts_power=group.hex_power*s.officer_factor(group.names,false)
 			if siege and group.index<0 and group.side==int(not defending):
 				group.hex_power/=Works.tower_factor(s.cities[e.p])
 			group.ai=s.ai.tactics(s,o.side,group.names)
@@ -141,6 +142,7 @@ func checked_result(request,answer,expected):
 	var clean={}
 	for key in Protocol.result(request,"",false,0,0):clean[key]=answer[key]
 	if answer.has("wall_held"):clean.wall_held=true
+	if answer.has("routed"):clean.routed=answer.routed
 	if answer.has("captured"):
 		clean.captured=answer.captured
 		clean.captured_total=0

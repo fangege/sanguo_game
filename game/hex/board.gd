@@ -44,13 +44,9 @@ var prev={}
 var spec
 var romance=0
 var arts=preload("res://game/hex/stratagems.gd").new()
-# Signed by the deployed officer, independent of the local formation aura.
-const SPIRIT={
-	"赵云":Vector2i(9,9),"张飞":Vector2i(5,2),"关羽":Vector2i(11,9),
-	"诸葛亮":Vector2i(6,17),"刘备":Vector2i(3,5),"吕布":Vector2i(18,11),"黄忠":Vector2i(6,3),
-	"曹操":Vector2i(4,4),"张辽":Vector2i(5,2),"郭嘉":Vector2i(3,4),
-	"司马懿":Vector2i(2,5),"孙权":Vector2i(2,4),"周瑜":Vector2i(6,6),"庞统":Vector2i(5,5)
-}
+const Lead=preload("res://game/shared/leadership.gd")
+var routed=[0,0]
+var relief_points=[0.,0.]
 var brain=preload("res://game/hex/brain.gd").new()
 
 static func at(x,y):
@@ -110,7 +106,11 @@ func _init(req):
 			spawn(id,s,p,k,str(req.branches[k]))
 		var n=0
 		for g in req.groups:
-			if g.side!=s or g.slot>=0:continue
+			if g.side!=s:continue
+			if g.slot>=0:
+				# Relief soldiers merge by branch. Their officers remain off the board.
+				for title in g.names:relief_points[s]+=Lead.points(Lead.effective(req.heroes.get(title,{})),false,true)
+				continue
 			var defending_city=req.siege and not left and req.get("city_kind","city")=="city"
 			for title in g.names.slice(0,4 if defending_city else 3):
 				var data=req.heroes[title]
@@ -131,8 +131,9 @@ func _init(req):
 				units[id].lead_war=clampi(natural,0,100)
 				units[id].war=clampi(units[id].lead_war+gear.get("war",0),0,110)
 				units[id].hp=100
-				units[id].spirit=SPIRIT.get(title,Vector2i(
-					clampi(ceili((natural-70)/6.),1,4),clampi(ceili((mind-70)/6.),1,4)))
+				units[id].lead=Lead.effective(data)
+				units[id].primary=n==0
+				units[id].spirit=Lead.points(units[id].lead,n==0,false)
 				units[id].aura=clampi(roundi(maxf(mind,natural)/10.),4,12)
 				n+=1
 	if req.practice and req.get("drill",false):
@@ -220,7 +221,7 @@ func generate_ground(req):
 		for y in 9:land[at(6,y)]="桥梁" if y in [1,4,7] else "浅河"
 
 func spawn(id,s,p,k,title):
-	units[id]={id=id,s=s,p=p,k=k,title=title,mp=0,done=true,moved=false,guard=false,skill="",plans=[],used={},effects={},aura=0,weak=false,bound=-1}
+	units[id]={id=id,s=s,p=p,k=k,title=title,mp=0,done=true,moved=false,guard=false,skill="",plans=[],used={},effects={},resolve=Lead.START,aura=0,weak=false,bound=-1}
 
 func begin():
 	for u in units.values():
@@ -250,6 +251,14 @@ func active(u):
 	return winner<0 and u.s==phase and not u.done and units.has(u.id)
 
 func finish():
+	if winner>=0:return
+	for u in units.values():
+		if u.s!=phase or u.k>=7 or not units.has(u.id):continue
+		var enemies=0
+		for v in units.values():
+			if v.s!=u.s and v.k<7 and dist(v.p,u.p)==1:enemies+=1
+		if enemies>=3:shift(u,-5)
+	check_rout(phase)
 	if winner>=0:return
 	arts.tick(self,phase)
 	if winner>=0:return
@@ -290,6 +299,7 @@ func result():
 	if winner!=army.attacker and not breached() and Army.Protocol.total(r.survivors[-1-winner])==0:
 		r.wall_held=true
 	r.withdraw=withdrew
+	if not withdrew:r.routed=routed.duplicate()
 	if not withdrew and army.total(1-winner)>0:
 		# Include only the deployed part of each relief force. Returning these same
 		# soldiers via survivors would duplicate them at the source.
@@ -303,10 +313,10 @@ func result():
 				else:r.lost=Army.Protocol.total(g.mix)
 	elif winner==army.attacker:
 		var slot=-1-(1-winner)
-		var routed=Army.Protocol.total(r.survivors[slot])
+		var remaining=Army.Protocol.total(r.survivors[slot])
 		r.survivors[slot].fill(0)
-		if winner==0:r.kill+=routed
-		else:r.lost+=routed
+		if winner==0:r.kill+=remaining
+		else:r.lost+=remaining
 	return r
 
 func occupant(p,hero=false):
@@ -545,7 +555,7 @@ func fire_tower():
 	var amount=Works.BOLTS[tower_level]*Army.ARMOR[victim.k]
 	if land[victim.p] in ["树林","丘陵"]:amount*=.8
 	if victim.guard:amount*=.72
-	amount/=(1.+morale(victim.s).y*.01)*(1.+aura(victim)*.01)
+	amount/=defense_factor(victim)
 	var hit=clampi(roundi(amount),1,army.count[victim.id])
 	volley={turn=turn,p=victim.p,id=victim.id,hit=hit}
 	note="弩塔 · %s −%d"%[victim.title,hit]
@@ -590,10 +600,13 @@ func marshal(side):
 
 func morale(side,roster=null):
 	if roster==null:roster=units
-	var total=Vector2i.ZERO
+	var total=relief_points[side]
 	for v in roster.values():
-		if v.k==7 and v.s==side and v.hp>0:total+=v.spirit
-	return Vector2(total)+Vector2.ONE*marshal(side) if marshal(side)>0 else total
+		if v.k==7 and v.s==side and ready(v):total+=v.spirit
+	return Vector2.ONE*(minf(30.,total)*.5+marshal(side))
+
+func ready(hero):
+	return hero.hp>0 and hero.lead>0 and "离间" not in hero.effects
 
 func escort_of(hero):
 	var troop=units.get(hero.bound)
@@ -622,7 +635,7 @@ func personal_attack(hero):
 	return (1.-.03*(85-ability)+.85*martial(hero))*(1.+2.*prowess(hero))
 
 func duel_defense(hero):
-	return roundi(.4*hero.war+12.*martial(hero)+80.*prowess(hero))+morale(hero.s).y+hero.get("gear",{}).get("def",0)
+	return roundi(.4*hero.war+12.*martial(hero)+80.*prowess(hero))+marshal(hero.s)+hero.get("gear",{}).get("def",0)
 
 func protected_hit(amount,hero,pierce=0):
 	var armor=hero.get("gear",{}).get("armor",0)
@@ -635,7 +648,7 @@ func raw_hit(u,hero):
 	if u.k==7:
 		return roundi(20.*(1.+prowess(u))*(1.-.5*prowess(hero))*(1.+.25*martial(u))/(1.+.2*martial(hero)))
 	if u.k==8:return 20
-	return roundi(20.*(1.-.75*prowess(hero))/(1.+.2*martial(hero)))
+	return roundi(20.*attack_factor(u)*(1.-.75*prowess(hero))/(1.+.2*martial(hero)))
 
 func duel_damage(u,hero):
 	var troop=escort_of(hero)
@@ -655,7 +668,7 @@ func escort_hit(u,hero):
 	var force=36.*n/(n+600.)
 	# Blend the unit's anti-cavalry matchup with a neutral attack.
 	force*=(100.+Army.MATCH[troop.k][4])/200.
-	force*=(100.+morale(hero.s).x)/(100.+duel_defense(u))
+	force*=attack_factor(troop)*100./(100.+duel_defense(u))
 	if troop.guard:force*=1.25
 	force*=1.-disruption(troop)
 	force*=1.-u.get("gear",{}).get("guard",0)*.01
@@ -713,16 +726,35 @@ func grade(hero,troop):
 
 func leads(hero,troop):return grade(hero,troop)>0
 
-func bound_grade(u,roster=null):
-	if "离间" in u.effects:return 0
+func commander(u,roster=null):
+	if u.k>=7 or "离间" in u.effects:return null
 	if roster==null:roster=units
-	var id=companion(u,roster)
-	return grade(roster[id],u) if id>=0 else 0
+	var best=null
+	for v in roster.values():
+		if v.k!=7 or v.s!=u.s or not ready(v):continue
+		if v.p==u.p and v.bound==u.id:return v
+		if dist(v.p,u.p)==1 and (best==null or best.lead<v.lead):best=v
+	return best
 
-func aura(u,roster=null):return Corps.DEFENSE[bound_grade(u,roster)]
-func command_bonus(u,roster=null):return Corps.ATTACK[bound_grade(u,roster)]
+func bound_grade(u,roster=null):
+	var hero=commander(u,roster)
+	return grade(hero,u) if hero and hero.p==u.p else 0
+
+func orders_bonus(u,roster=null):
+	var hero=commander(u,roster)
+	return Lead.bonus(hero.lead,hero.p==u.p,grade(hero,u)) if hero else Vector2.ZERO
+
+func aura(u,roster=null):return orders_bonus(u,roster).y
+func command_bonus(u,roster=null):return orders_bonus(u,roster).x
+func attack_factor(u):
+	if u.k>=7:return 1.
+	return (1.+command_bonus(u)*.01)*(1.+morale(u.s).x*.01)*Lead.factor(u.resolve)
+
+func defense_factor(u):
+	return (1.+aura(u)*.01)*(1.+morale(u.s).y*.01)*Lead.factor(u.resolve)
+
 func bonus_label(rank):
-	return Corps.GRADES[rank]+" 攻+%d%% 防+%d%%"%[Corps.ATTACK[rank],Corps.DEFENSE[rank]] if rank else "D 无加成"
+	return Corps.GRADES[rank]+" 攻+%d%% 防+%d%%"%[Corps.ATTACK[rank],Corps.DEFENSE[rank]] if rank else "D 无适性加成"
 
 # Overlapping orders use the stronger penalty, never multiply two vulnerabilities.
 func disruption(u):
@@ -734,8 +766,7 @@ func damage(u,v,cover_percent=0):
 	var kind=attack_type(u,v.p)
 	var base=army.count[u.id]*[.28,.32,.38,.32,.38,.44,.49][kind] if u.k<7 else (145. if u.k==8 else 45.+u.aura*4.)
 	var factor=Army.ARMOR[v.k]*army.power[u.s]/army.power[v.s]
-	factor/=1.+morale(v.s).y*.01
-	if u.k<7:factor*=1.+morale(u.s).x*.01
+	factor*=attack_factor(u)/defense_factor(v)
 	if u.k<7:factor*=Army.MATCH[kind][v.k]*.01
 	elif u.k==7 and not u.skill:
 		factor*=personal_attack(u)
@@ -747,7 +778,7 @@ func damage(u,v,cover_percent=0):
 	factor*=1.-disruption(u)
 	if v.effects:factor*=1.+disruption(v)
 	if u.k in [4,5] and u.moved:factor*=1.2
-	return clampi(roundi(base*factor*(1.+command_bonus(u)*.01)*100./(100.+aura(v))),1,army.count[v.id])
+	return clampi(roundi(base*factor),1,army.count[v.id])
 
 # Only a direct order against a living target spends the escort's action.
 # Use the formation's legal reach and cover, never the officer's selected skill.
@@ -788,21 +819,59 @@ func preview(u,p,area=null):
 			var men=army.count[u.id] if u.k==6 else mini(3000,army.count[u.id])
 			var rate=FIRE_ARROW_RATE if u.k==3 else BREAK[0 if not urban() and u.k in [4,5] else u.k]
 			if u.k==6 and fire_support(u):rate*=1.+FIRE_ENGINE_PERCENT*.01
-			hit=mini(wall_hp(p),ceili(men*rate*(1.+command_bonus(u)*.01)*(1.+morale(u.s).x*.01)))
+			hit=mini(wall_hp(p),ceili(men*rate*attack_factor(u)))
 		"攻击":
 			var v=units[id]
 			hit=damage(u,v)
 			if ally:hit=mini(army.count[id],hit+joint_damage(ally,v,bow_cover(u,p)))
-			if u.k<7 and attack_type(u,p) not in [3,6] and v.k not in [3,6] and hit<army.count[id]:
+			if u.k<7 and attack_type(u,p) not in [3,6] and v.k not in [3,6] and hit<army.count[id] and not breaks(v,hit):
 				back=mini(army.count[u.id]-1,roundi(damage(v,u)*.45))
 	return [kind,hit,back]
 
-func hurt(id,n):
-	army.count[id]-=n
-	if not army.count[id]:
-		var carried=companion(units[id])
-		if carried>=0:units[carried].bound=-1
-		units.erase(id)
+func detach(u):
+	var carried=companion(u)
+	if carried>=0:units[carried].bound=-1
+	units.erase(u.id)
+
+func projected(u,delta):
+	var h=commander(u)
+	return Lead.adjust(u.resolve,delta,h.lead if h and h.p==u.p else 0)
+
+func breaks(u,hit):
+	var n=army.count[u.id]
+	return hit<n and hit*5>n and projected(u,-10)<=0
+
+func shift(u,delta):
+	if u==null or u.k>=7 or not units.has(u.id):return
+	u.resolve=projected(u,delta)
+	if u.resolve>0:return
+	# The stack leaves the tactical roster, but its men stay in the survivor ledger.
+	routed[u.s]+=army.count[u.id]
+	detach(u)
+	note+=" · "+u.title+"溃退"
+	for v in units.values():
+		if v.s==u.s and v.k<7 and dist(u.p,v.p)==1:shift(v,-8)
+
+func encourage(side):
+	for v in units.values():
+		if v.s==side:shift(v,10)
+
+func fallen(hero,source=null):
+	var bound=hero.bound
+	units.erase(hero.id)
+	if source:shift(units.get(source.bound) if source.k==7 else source,15)
+	for v in units.values():
+		if v.s==hero.s and v.k<7 and (hero.primary or v.id==bound):
+			shift(v,-25 if v.id==bound else -20)
+
+func hurt(id,n,source=null):
+	if not units.has(id):return
+	var v=units[id]
+	var before=army.count[id]
+	army.count[id]=maxi(0,before-n)
+	if not army.count[id]:detach(v)
+	elif n*5>before:shift(v,-10)
+	if source and not units.has(id):shift(units.get(source.bound) if source.k==7 else source,10)
 
 func attack(u,p):
 	if u.skill in arts.RANGE:return arts.cast(self,u,p)
@@ -837,6 +906,7 @@ func attack(u,p):
 			elif key==city:army.wall=forts[key]
 			if not forts[key]:
 				note=land[p]+"已破"
+				if key==gate or (not urban() and key==city):encourage(u.s)
 				if urban():
 					land[p]="缺口"
 					note+=" · 由缺口进占主城"
@@ -848,18 +918,19 @@ func attack(u,p):
 			if row[2]:u.hp-=row[2]
 			note="%s −%d"%[hero.title,row[1]]
 			if hero.hp<=0:
-				units.erase(hero.id)
+				fallen(hero,u)
 				note+=" 败退"
 			if row[2]:
 				note+=" · 护卫反击 %s −%d"%[u.title,row[2]]
 				if u.hp<=0:
-					units.erase(u.id)
+					fallen(u,hero)
 					note+=" 败退"
 			elif row[0]=="射将":note+=" · 射将无反击"
 			elif row[0]=="斩将":note+=" · 无护卫反击"
 		"攻击":
-			hurt(id,row[1])
-			if row[2]:hurt(u.id,row[2])
+			var target=units[id]
+			hurt(id,row[1],u)
+			if row[2]:hurt(u.id,row[2],target)
 	if ally:note=ally.title+"合击 · "+note
 	check_rout(1-u.s)
 	return true
@@ -877,9 +948,9 @@ func check_rout(side):
 	var fallen=[unled(0),unled(1)]
 	var open=breached()
 	for loser in [side,1-side]:
-		var routed=Army.Protocol.total(army.split(loser)[-1-loser])==0
+		var defeated=army.total(loser)<=routed[loser] or Army.Protocol.total(army.split(loser)[-1-loser])==0
 		var yield_army=fallen[loser] and not fallen[1-loser]
-		if not routed and not yield_army:continue
+		if not defeated and not yield_army:continue
 		if loser!=army.attacker and not open:
 			note="守将已全部败退，仍须破墙" if yield_army else "守军已溃败，仍须破墙"
 			continue

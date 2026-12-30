@@ -225,6 +225,8 @@ func tag(h,scene,u,c,nums,selected,alive):
 	h.center(x+width*.5+3,mid.y-12,nums[u.id],16,Color.WHITE if alive else Color("a5acb5"))
 	h.draw_rect(Rect2(x+6,mid.y+9,width-8,4),SHADOW)
 	h.draw_rect(Rect2(x+7,mid.y+10,(width-10)*nums[u.id]/float(scene.board.army.initial[u.id]),2.4),Color("94dd98"))
+	h.draw_rect(Rect2(x+6,mid.y+13,width-8,4),SHADOW)
+	h.draw_rect(Rect2(x+7,mid.y+14,(width-10)*u.resolve*.01,2.5),scene.board.Lead.tint(u.resolve))
 	var fire=scene.board.fire_support(u,scene.before if scene.active() and scene.action!="行军" and scene.time()<scene.impact else null)
 	var marks="火箭" if fire else ""
 	for key in u.effects:marks+={"离间":"乱","迷阵":"迷","水淹":"淹","瘟疫":"疫"}[key]+str(u.effects[key].left)
@@ -328,15 +330,15 @@ func morale_panel(h,item):
 		plaque(h,Rect2(x+72,y+16,134,23),tint.darkened(.5),GOLD,5.)
 		h.center(x+139,y+17,"含太尉 +%.1f%%"%item.marshal,14,LIGHT)
 	else:
-		h.center(x+152,y-12,"攻+%d%%"%item.bonus.x,18,LIGHT)
-		h.center(x+240,y-12,"防+%d%%"%item.bonus.y,18,LIGHT)
+		h.center(x+152,y-12,"攻+%.1f%%"%item.bonus.x,14,LIGHT)
+		h.center(x+240,y-12,"防+%.1f%%"%item.bonus.y,14,LIGHT)
 
 func command_row(h,info):
 	var applied=info.applied>0
 	var tint=Color("8aefca") if applied else GOLD
 	if info.disabled or info.status=="未匹配":tint=Color("ffb494")
 	var title=info.status
-	if applied:title+=" +%d%%"%info.rate
+	if applied:title="指挥生效"
 	h.text(78,783,title,16,tint,103)
 	for i in info.names.size():
 		var x=202+i*39
@@ -408,10 +410,10 @@ func panel(h,ui,state):
 			ui.scene.sprite(h,u.k,u.s,0,Vector2(53,771),.86)
 		else:h.center(53,756,"城",21,GOLD)
 		var title=(leader+" · " if leader else "")+u.title
-		if u.k<7:title+="   %d / %d"%[b.army.count[u.id],b.army.initial[u.id]]
+		if u.k<7:title+="  %d/%d  士气%d"%[b.army.count[u.id],b.army.initial[u.id],floori(u.resolve)]
 		if u.k==8:title+="  耐久 %d"%b.forts[b.city]
 		if u.k==7:
-			title+="  生命%d 武%d 智%d"%[u.hp,u.war,u.wit]
+			title+="  命%d 武%d 智%d 统%d"%[u.hp,u.war,u.wit,u.lead]
 			if b.romance:title+=" 防%d"%b.duel_defense(u)
 			if u.bound>=0:title+=" · 随"+b.units[u.bound].title
 		if state.command:h.text(78,739,title,17,LIGHT,382)
@@ -422,12 +424,13 @@ func panel(h,ui,state):
 		if u.skill in b.arts.RANGE and not u.done:desc="全军" if u.skill=="东风" else "施法 %d 格"%b.radius(u)
 		if state.command and u.done:desc="已行动  射程%d"%b.radius(u)
 		elif u.done:desc+=" 已行动"
-		if cid>=0:
-			desc+="   离间中 · 同格加成暂停" if state.command.disabled else "   "+b.bonus_label(b.bound_grade(u))
-		elif u.k==6:desc+="  移动后仅短兵"
-		elif u.k==3:desc+="  邻格短兵"
+		if u.k<7:
+			var escort=b.commander(u)
+			var origin="直" if escort and escort.p==u.p else "邻" if escort else "无"
+			var buffs=b.orders_bonus(u)
+			desc+="  %s 攻+%.1f%% 防+%.1f%% 气%+d%%"%[origin,buffs.x,buffs.y,b.Lead.percent(u.resolve)]
 		elif u.k==7:
-			desc+="  士气 攻+%d%% 防+%d%%"%[u.spirit.x,u.spirit.y]
+			desc+="  军心+%.1f"%(u.spirit if b.ready(u) else 0.)
 			desc+="  同格暂停" if state.command.disabled else ("  "+b.bonus_label(b.bound_grade(b.units[u.bound])) if u.bound>=0 else "")
 			if u.wit>=80:desc+=" 识破"
 		if b.high_bow(u):desc+="  墙上+1"
@@ -481,7 +484,7 @@ func panel(h,ui,state):
 		hint="红框选定目标，金框为当前部队" if not state.tactic else "查看影响范围后再下令"
 	if not label:label=("破墙后近战占城" if b.spec.siege else "击溃对方主力")+"  ·  到期攻方败"
 	if ui.paused:label="战斗暂停"
-	if not hint and u and (u.k>=7 or u.skill or b.urban() and u.k in [3,4,5,6]):hint=ui.unit_detail(u)
+	if not hint and u and (u.k>=7 or u.skill or b.commander(u) or "离间" in u.effects or b.urban() and u.k in [3,4,5,6]):hint=ui.unit_detail(u)
 	if not state.combat and state.unit and state.tactic and not state.unit.skill:
 		for i in state.unit.plans.size():
 			if Rect2(472+i*184,771,180,36).has_point(ui.pointer):
@@ -490,7 +493,7 @@ func panel(h,ui,state):
 				hint=b.arts.detail(b,state.unit,name)
 	if b.urban() and not hint and not b.note:
 		hint="由"+b.bridge_name()+"过河 · 城门较弱" if b.moat else "从城内登墙 · 沿墙换防"
-	if not hint:hint=b.note if b.note else "蓝罩加攻防 · 金环额外加攻"
+	if not hint:hint=b.note if b.note else "上条兵力 · 下条士气 · 归零溃退"
 
 	if inspect_ai:
 		label="点击切换难度 · 下一步生效" if switchable else "战斗 AI · "+["简单","普通","困难"][b.brain.level(b)]

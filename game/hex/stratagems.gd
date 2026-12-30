@@ -199,13 +199,14 @@ func resolve(b,u,r):
 		for tile in r.tiles:fires.erase(tile)
 	for tile in r.burn:fires[tile]={left=r.duration,side=1-u.s,rate=.05*r.burn[tile]}
 	for row in r.rows:
+		if not b.units.has(row.id):continue
 		var v=b.units[row.id]
 		if r.name=="救治":v.effects.erase("瘟疫")
 		if row.effect:v.effects[r.name]=row.effect
 		if v.k==7:
 			v.hp-=row.amount
-			if v.hp<=0:b.units.erase(v.id)
-		elif row.amount:b.hurt(v.id,row.amount)
+			if v.hp<=0:b.fallen(v,u)
+		elif row.amount:b.hurt(v.id,row.amount,u)
 	last=r
 	b.note=u.title+" · "+r.name+"  "+summary(r)
 	if r.blocked:b.note+=" · "+r.reader.title+"识破"
@@ -221,7 +222,7 @@ func tick(b,side):
 	var spread={}
 	var losses=0
 	for v in b.units.values():
-		if v.s!=side or v.k>=7:continue
+		if not b.units.has(v.id) or v.s!=side or v.k>=7:continue
 		var rate=0.
 		if v.p in fires and fires[v.p].side==side:rate+=fires[v.p].rate
 		for key in v.effects.keys():

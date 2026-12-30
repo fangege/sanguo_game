@@ -13,6 +13,8 @@ func target_cost(m,u,v,d):
 	var score=d
 	if u.role==2 and v.role==1:score*=.38
 	if v.hp<v.cap*.3:score*=.65
+	if not v.hero and v.resolve<50:score*=.7
+	if difficulty>=2 and v.hero and v.primary:score*=.8
 	if u.role==2 and v.branch==2:score*=1.7
 	if d<=u.reach*u.reach:score*=.2
 	if u.style=="balanced" and v.hp<v.cap*.5:score*=.8
@@ -34,7 +36,7 @@ func tactics(m,u):
 	if u.fallback_until>0:
 		u.fallback_until=0.
 		m.assign(u,["attack",m.post if m.siege and m.breached else Vector2(dir*42,u.p.y*.4),-1])
-	if not u.recovered and u.hp<u.cap*retreat_at(u.style) and not (m.siege and m.breached):
+	if not u.recovered and u.hp<u.cap*maxf(retreat_at(u.style),.38 if u.hero and (u.primary or u.lead>=90) else 0.) and not (m.siege and m.breached):
 		u.recovered=true
 		u.fallback_until=m.elapsed+3.5
 		u.orders.clear()

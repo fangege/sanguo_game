@@ -123,9 +123,12 @@ func attacks(b,tier):
 					if row[0] in ["斩将","射将","伤将"]:
 						var hero=b.units[b.occupant(p,true)]
 						score=2.*(row[1]-row[2])
-						if row[1]>=hero.hp:score+=150+10*(hero.spirit.x+hero.spirit.y)
+						if row[1]>=hero.hp:score+=150+10*hero.spirit+(70 if hero.primary else 0)
 					if row[0]=="攻击":
 						var id=b.occupant(p)
+						var morale=b.units[id].resolve
+						if morale<50:score+=30 if morale>=30 else 65
+						if row[1]*5>b.army.count[id] and morale<=6:score+=170
 						if row[1]>=b.army.count[id]:score+=200
 						elif row[1]+follow(b,u,p)>=b.army.count[id]:score+=70
 					if p==goal or (row[0]=="破墙" and b.wall_key(p)==goal):score+=900
@@ -506,7 +509,7 @@ func last_officer(b,hero):
 	return true
 
 func reserve_hp(b,hero):
-	return 35 if last_officer(b,hero) else 18
+	return 35 if last_officer(b,hero) else 29 if hero.primary or hero.lead>=90 else 18
 
 # Conservative next-turn pressure in HP units. Count multiple attackers,
 # even if they have already spent this turn. This is a positional estimate,
@@ -616,6 +619,11 @@ func shelter(b,hero):
 		if troop:
 			score-=12.+minf(12.,b.army.count[troop.id]*.008)
 			score-=4.*b.grade(hero,troop)
+			if hero.lead>40 and "离间" not in troop.effects:
+				if troop.resolve<50:score-=6.
+				for friend in b.units.values():
+					if friend.s==hero.s and friend.k<7 and b.dist(friend.p,p)==1 and b.companion(friend)<0:
+						score-=minf(3.,(hero.lead-40)*.05)
 			if troop.k in [1,2,3,6]:score-=4.
 		if score<value:
 			value=score

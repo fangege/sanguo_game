@@ -53,6 +53,12 @@ static func valid(spec,r):
 				if not taken[j] is int or taken[j]<0 or taken[j]>group.mix[j]:return false
 			count+=total(taken)
 		if count==0 or groups!=r.captured.size():return false
+	if r.has("routed"):
+		if r.mode not in ["hex","rts"] or r.withdraw or not r.routed is Array or r.routed.size()!=2:return false
+		var living=[0,0]
+		for g in spec.groups:living[g.side]+=total(r.get("captured",{}).get(g.slot,r.survivors[g.slot]))
+		for side in 2:
+			if not r.routed[side] is int or r.routed[side]<0 or r.routed[side]>living[side]:return false
 	if not r.get("officers") is Dictionary:return false
 	for n in r.officers:
 		var h=r.officers[n]

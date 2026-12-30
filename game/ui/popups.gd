@@ -183,6 +183,8 @@ func meet(h):
 					detail+="\n含援军。双方分别按本方战损占比 × 40% 救治，最低 10%。"
 				else:detail+="\n败方余兵全部被俘。伤俘率为败方战损占比 × 40%，最低 10%。"
 				detail+="\n俘兵 %d    补队 %d    预备 %d    解散 %d"%[row.total,row.joined,row.reserve,row.dismissed]
+				if row.get("winner_routed",0)+row.get("loser_routed",0):
+					detail+="\n溃兵归队 %d    被俘 %d（已计入余兵）"%[row.winner_routed,row.loser_routed]
 				if row.get("sent",0):detail+="\n运输队 %03d    押送 %d → %s"%[row.convoy_id,row.sent,row.destination]
 				if e.has("waves"):detail+="\n攻城 %d 轮    城防 −%d"%[e.waves,e.wall_loss]
 				h.explain(Rect2(178,523,202,64),detail)

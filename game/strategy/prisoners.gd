@@ -75,5 +75,8 @@ static func settle(spec,r):
 				row.main_recovered=n
 				if r.win:r.lost-=n
 				else:r.kill-=n
+		if r.has("routed"):
+			row.loser_routed=r.routed[side]
+			row.winner_routed=r.routed[1-side]
 		r.prisoners=row
 		r.captured_total=row.total

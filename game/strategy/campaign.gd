@@ -1088,11 +1088,11 @@ func dispatch(c,group,count,kind,chosen=[]):
 	check_departure(armies[uid])
 	msg(group[0]+("率部出征" if count else "出发调动，右键己方城市入驻"))
 	return uid
-func officer_factor(names):
+func officer_factor(names,with_lead=true):
 	var bonus=0.0
 	for n in names:
 		var u=heroes[n]
-		bonus+=(u.war+u.lead+u.wit)*.00085*(.55+u.energy*.0045)*(.5 if u.injury else 1.0)
+		bonus+=(u.war+(u.lead if with_lead else 0)+u.wit)*.00085*(.55+u.energy*.0045)*(.5 if u.injury else 1.0)
 	return 1.+bonus
 func power(names,men,morale):
 	return men*officer_factor(names)*(.55+morale*.005)
@@ -1279,6 +1279,8 @@ func chronicle(e,side,other_side):
 		e.note="%s · %s胜   胜方战损%d  败方战损%d"%[loc,e.sides[0 if e.win else 1],row.winner_loss,row.loss]
 		if row.has("recovered"):
 			e.note+="  胜方救回%d（%.1f%%），阵亡%d  败方阵亡%d"%[row.recovered,row.winner_rate*100.,row.winner_dead,row.dead]
+			if row.get("winner_routed",0)+row.get("loser_routed",0):
+				e.note+="  溃兵归队%d、被俘%d"%[row.winner_routed,row.loser_routed]
 		e.note+="  俘兵%d"%row.total
 		e.note+="（余兵%d，伤俘%d"%[row.alive,row.wounded]
 		if row.loss:e.note+="，伤俘率%.1f%%"%(100.*row.rate)
