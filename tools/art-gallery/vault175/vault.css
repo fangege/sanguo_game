@@ -1,0 +1,29 @@
+#zx .zxChest .vault{width:min(37em,calc(100vw - 36px))}
+#zx .zxChest .vault .cross{margin-left:auto}
+#zx .zxChest .vault .mast{justify-content:space-between}
+#zx .zxChest .vault .mast strong{margin-right:auto}
+#zx .zxChest .vaultBody{display:grid;grid-template-columns:1fr 1fr;gap:1em;padding:1.25em}
+#zx .zxChest .reserve{display:flex;align-items:center;justify-content:center;gap:.65em;padding:.6em .25em;
+ border:1px solid #b58043;border-radius:10px;box-shadow:inset 0 2px 6px #7e3d2033,0 1px #fff7ce;background:#d290421e}
+#zx .zxChest .reserve .ci{width:4.25em;height:4.25em}
+#zx .zxChest .reserve strong{display:block;font:700 1.65em/1.25 var(--brush);color:#743712;overflow-wrap:anywhere}
+#zx .zxChest .coinAmount,#zx .zxChest .transfer{display:flex;align-items:center;justify-content:center;gap:.5em}
+#zx .zxChest .coinAmount{grid-column:1/-1;padding:.6em 0;border-block:1px solid #ae72384a;white-space:nowrap}
+#zx .zxChest .coinAmount input{font:600 max(16px,1.06em)/1.3 sans-serif;color:#552c19;user-select:text;border:1px solid #a26c34;border-radius:5px;background:#fffae4;width:6em;padding:.39em .15em;text-align:center;box-shadow:inset 0 2px 4px #8b4a2426}
+#zx .zxChest .coinAmount input:focus{outline:2px solid #3d7764}
+#zx .zxChest .transfer button{flex:1;min-height:2.6em}
+#zx .zxChest .transfer .main{flex:1.5}
+#zx .zxChest .vaultHint{padding:.7em .25em;text-align:center;color:#ffeab3;background:#19493e}
+@media(max-width:540px){
+ #zx .zxChest .mast .switcher .ci{display:none}
+ #zx .zxChest .mast .switcher button{padding:.46em .65em}
+ #zx .zxChest .vaultBody{gap:.6em;padding:.7em}
+ #zx .zxChest .reserve .ci{width:3em;height:3em}
+ #zx .zxChest .coinAmount .ci{display:none}
+ #zx .zxChest .vaultBody button{padding:.65em .52em}
+ #zx .zxChest .coinAmount input{width:4.8em}
+}
+@media(max-height:364px){
+ #zx .zxChest .vaultBody{gap:.55em;padding:.65em}
+ #zx .zxChest .reserve .ci{width:3em;height:3em}
+}
