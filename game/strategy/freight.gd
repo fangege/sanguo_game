@@ -206,6 +206,54 @@ func dispatch(s,side,origin,dest,v,auto_store=true,uid=-1,k=-1):
 	s.revision+=1
 	return id
 
+# The recorded origin is the administrative return city for normal freight
+# orders. The actual departure node and the cargo come only from the battle.
+func repatriate(s,side,p,stock):
+	build(s)
+	var home=s.refuge(side,p)
+	var node=p if graph.has_point(p) else SEA+p
+	var t={id=s.state.next_cart,side=side,origin=home.p if home else s.cities.keys()[0],
+		escort_from=node,dest=-1,p=p,node=node,troops=stock.duplicate(),
+		cargo=[0,0,0,s.corps.total(stock),0],partial=true,auto_store=true,
+		path=[],paid=0,age=0,status="等待接收",heading=0.,last_fee=0}
+	s.state.next_cart+=1
+	s.state.convoys.append(t)
+	escort_plan(s,t)
+	if t.dest>=0:t.origin=t.dest
+	s.revision+=1
+	return t
+
+func escort_plan(s,t):
+	t.dest=-1
+	t.path=[]
+	t.status="等待接收"
+	var targets=[]
+	for c in s.cities.values():
+		if c.type!="city" or not open(s,c,t.side):continue
+		var beds=room(s,c,t.id)[3]
+		if beds<=0:continue
+		if c.p==t.node:
+			if exchange_stock(s,t,[0,0,0,mini(beds,t.cargo[3]),0],false):return
+		else:targets.append(c.p)
+	if not targets:return
+	# A zero-cost terminal allows one shortest-path query across all open
+	# cities. Remove all temporary edges before movement or serialization.
+	var sink=3*SEA
+	graph.add_point(sink,Vector2.ZERO)
+	targets.sort()
+	for p in targets:graph.link(p,sink,0)
+	var path=route(s,t.side,t.node,sink,true,true)
+	graph.remove_point(sink)
+	for p in targets:
+		if graph.weights.has(p):graph.weights[p].erase(sink)
+	if not path:
+		t.status="等待通路"
+		return
+	path.pop_back()
+	t.dest=path.back()
+	t.path=path
+	t.status="押送中"
+
 func find(s,id):
 	for t in s.state.convoys:
 		if t.id==id and t.side==s.player:return t
@@ -316,6 +364,7 @@ func redirect(s,id,dest):
 	if not t or s.event or s.state.ends or not open(s,s.cities.get(dest),s.player):return false
 	var path=route(s,t.side,t.node,dest,false,true)
 	if t.node!=dest and not path:return false
+	t.erase("escort_from")
 	t.erase("recipient")
 	t.retry=false
 	t.dest=dest
@@ -376,6 +425,7 @@ func transfer(s,id,v,loading=false):
 	var cap=handling_limit(s,t,loading)
 	for i in 5:
 		if v[i]>cap[i]:return false
+	t.erase("escort_from")
 	t.retry=false
 	t.status="驻城"
 	exchange_stock(s,t,v.duplicate(),loading)
@@ -415,9 +465,11 @@ func hold(s,id):
 		if stationed(s,t.p,id).size()>=s.economy.team_limit(s.cities[t.p]):
 			s.msg("运输驻位已满，请改道或等待")
 			return false
+		t.erase("escort_from")
 		park(s,t)
 		s.revision+=1
 		return true
+	t.erase("escort_from")
 	t.erase("recipient")
 	t.path=[]
 	t.dest=-1
@@ -437,6 +489,7 @@ func order(s,id,p):
 	if t.node==goal:return hold(s,id)
 	var path=route(s,t.side,t.node,goal,false,true)
 	if not path:return false
+	t.erase("escort_from")
 	t.erase("recipient")
 	t.retry=false
 	t.dest=goal
@@ -503,7 +556,7 @@ func step(s,t,settled=false):
 	t.node=q
 	t.p=q%SEA
 	t.progress=0
-	t.status="返程" if t.dest==t.origin else "水运" if q>=SEA else "陆运"
+	t.status="押送中" if t.has("escort_from") else "返程" if t.dest==t.origin else "水运" if q>=SEA else "陆运"
 	s.revision+=1
 	if t.node!=t.dest:return
 	if t.has("recipient"):
@@ -602,6 +655,14 @@ func advance(s):
 	for t in s.state.convoys.duplicate():
 		var prev=t.status
 		t.age+=1
+		if t.has("escort_from"):
+			escort_plan(s,t)
+			if t.path and charge(s,t):
+				while can_step(t):step(s,t,true)
+			t.left=AP
+			t.charged=false
+			t.progress=0
+			continue
 		prepare_leg(s,t)
 		if t.side!=s.player and t.dest<0 and t.get("auto_store",true):supply.recover(s,t)
 		if not t.has("recipient") and t.side!=s.player and t.dest>=0 and not t.path and (t.node!=t.dest or not open(s,s.cities.get(t.dest),t.side)):
@@ -657,6 +718,10 @@ func valid(s,data):
 		if t.side not in data.funds or t.origin not in data.cities or typeof(t.dest)!=TYPE_INT or not valid_cargo(t.cargo,not t.get("partial",false)):return false
 		if t.has("troops") and (not s.corps.valid_mix(t.troops) or s.corps.total(t.troops)!=t.cargo[3]):return false
 		build(s)
+		if t.has("escort_from"):
+			if typeof(t.escort_from)!=TYPE_INT or not graph.has_point(t.escort_from):return false
+			if not t.has("troops") or t.cargo!=[0,0,0,t.cargo[3],0] or not t.get("auto_store",true) or t.get("direct",false):return false
+			if t.dest!=-1 and t.dest not in data.cities:return false
 		if typeof(t.node)!=TYPE_INT or not graph.has_point(t.node) or t.p!=t.node%SEA or not t.path is Array:return false
 		if t.dest!=-1 and not graph.has_point(t.dest):return false
 		if t.dest==-1 and t.path:return false

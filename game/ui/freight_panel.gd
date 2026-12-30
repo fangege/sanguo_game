@@ -370,6 +370,7 @@ func army_rows(h):
 		h.button(1110,y+2,130,"选择" if ok else "暂不可达","运给/"+str(a.id),h.jade,ok)
 
 func route_label(s,t):
+	if t.has("escort_from"):return "俘兵押送 → "+(s.cities[t.dest].title if t.dest in s.cities else t.status)
 	if t.has("recipient"):return s.cities[t.origin].title+" → "+s.freight.army_label(s,t.side,t.recipient)
 	if s.freight.parked(s,t):return s.cities[t.p].title+" · 驻城"
 	if t.dest<0:return s.cities[t.origin].title+" · 原地待命"

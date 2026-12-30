@@ -12,6 +12,9 @@ func absorb(s,e,army=null,town=null,ledger={}):
 	var corps=s.corps
 	var stock=row.mix.duplicate()
 	var total=row.total
+	# Reconciliation can remove the lead formation while its allies survive.
+	var p=e.get("p",army.p if army!=null else -1)
+	var owner=army.side if army!=null else s.state.fords.get(p,{}).get("side","")
 	if army!=null and (army.men<=0 or army.id not in s.armies):army=null
 	var names=army.names if army!=null else []
 	
@@ -33,8 +36,20 @@ func absorb(s,e,army=null,town=null,ledger={}):
 		corps.receive(town,reserve)
 		corps.refresh(town)
 	var added=corps.total(joined)
+	var sent=0
+	var destination=""
+	var convoy_id=-1
+	if town==null and total>added:
+		if owner in s.economy.funds:
+			var t=s.freight.repatriate(s,owner,p,stock)
+			sent=t.cargo[3]
+			reserve=corps.add(stock,t.troops,-1)
+			if sent:
+				convoy_id=t.id
+				destination=s.cities[t.dest].title if t.dest in s.cities else t.status
 	var stored=corps.total(reserve)
-	e.surrender={total=total,joined=added,reserve=stored,dismissed=total-added-stored,
+	e.surrender={total=total,joined=added,reserve=stored,dismissed=total-added-stored-sent,
+		sent=sent,destination=destination,convoy_id=convoy_id,
 		army_mix=joined,reserve_mix=reserve}
 	e.surrender.merge(row,true)
 	e.erase("prisoners")
@@ -288,6 +303,14 @@ func secure(s,a,p,manual={}):
 	elif report.own and report.other:
 		var pre_post=[report.own,0,0,0,0,0,0]
 		report.prisoners=Prisoners.duel(pre_post,report.lost,report.kill) if won else Prisoners.duel(pre_attack,report.kill,report.lost)
+		var healed=report.prisoners.get("recovered",0)
+		if won:
+			a.men+=healed
+			a.mix=s.corps.portion(pre_attack,a.men)
+			report.kill-=healed
+		else:
+			post.men+=healed
+			report.lost-=healed
 	absorb(s,report,a if won else null)
 	s.chronicle(report,side,a.side)
 	if side==s.player:s.event=report
@@ -311,6 +334,7 @@ func field(s,a,b,p):
 	else:
 		winner.men=maxi(1,before-ceili(defeated*.25*s.growth.loss(s.growth.best(s,winner.names))))
 		row=Prisoners.duel(s.muster.troop(s,loser),defeated-int(defeated*.35),before-winner.men)
+		winner.men+=row.get("recovered",0)
 	var report={p=p,win=true,title="野战",left=winner.names.duplicate(),right=loser.names.duplicate(),own=before,other=defeated,lost=before-winner.men,kill=defeated}
 	if auto:
 		report.aids=auto.aids

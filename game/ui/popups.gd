@@ -173,10 +173,17 @@ func meet(h):
 				var title=e.sides[0 if e.win else 1]
 				h.center(279,523,"%s俘兵 %d"%[title,row.total],15,h.gold)
 				h.center(279,545,"余兵 %d   伤俘 %d"%[row.alive,row.wounded],14,h.white)
-				h.center(279,566,"伤俘率 "+rate+"  ·  详情",14,h.amber)
+				var summary="胜方救回 %d"%row.recovered if row.has("recovered") else "伤俘率 "+rate
+				if row.get("sent",0):summary+="  押送 %d"%row.sent
+				h.center(279,566,summary+" · 详情",14,h.amber)
 				var detail="含援军 · 胜方战损 %d    败方战损 %d    其中阵亡 %d"%[row.winner_loss,row.loss,row.dead]
-				detail+="\n败方余兵全部被俘。伤俘率为败方战损占比 × 40%，最低 10%。"
+				if row.has("recovered"):
+					detail="胜方战损 %d    救回 %d（%.1f%%）    阵亡 %d"%[row.winner_loss,row.recovered,100.*row.winner_rate,row.winner_dead]
+					detail+="\n败方战损 %d    伤俘 %d（%s）    阵亡 %d"%[row.loss,row.wounded,rate,row.dead]
+					detail+="\n含援军。双方分别按本方战损占比 × 40% 救治，最低 10%。"
+				else:detail+="\n败方余兵全部被俘。伤俘率为败方战损占比 × 40%，最低 10%。"
 				detail+="\n俘兵 %d    补队 %d    预备 %d    解散 %d"%[row.total,row.joined,row.reserve,row.dismissed]
+				if row.get("sent",0):detail+="\n运输队 %03d    押送 %d → %s"%[row.convoy_id,row.sent,row.destination]
 				if e.has("waves"):detail+="\n攻城 %d 轮    城防 −%d"%[e.waves,e.wall_loss]
 				h.explain(Rect2(178,523,202,64),detail)
 			else:

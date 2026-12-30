@@ -451,8 +451,12 @@ func sortie(s,c,forced=false):
 	var kill=mini(a.men-1,ceili(a.men*.65)) if win else mini(a.men-1,ceili(c.guard*.22))
 	var report={win=win,own=c.guard,other=a.men,left=line.names,right=a.names.duplicate(),lost=lost,kill=kill,title=c.title+"出击",p=c.p,fates={},plan=line.plan,enemy_plan=atk}
 	var row=Prisoners.duel(s.muster.troop(s,a),kill,lost) if win else Prisoners.duel(s.muster.troop(s,c),lost,kill)
-	if win:report.kill=a.men
-	else:report.lost=c.guard
+	if win:
+		report.kill=a.men
+		report.lost-=row.get("recovered",0)
+	else:
+		report.lost=c.guard
+		report.kill-=row.get("recovered",0)
 	c.guard-=report.lost
 	a.men-=report.kill
 	s.corps.sync(a)

@@ -571,6 +571,11 @@ func assault(s,c,a,plan,manual={}):
 		else:
 			captives=Prisoners.duel(pre_attacker,total-a.men,before-c.guard)
 			a.men=0
+	# Waves and roll-only battles applied gross losses. Other modes already
+	# carry net losses from the validated battle ticket.
+	if captives and (not manual or manual.get("rounds",[])):
+		if won:a.men+=captives.main_recovered
+		else:c.guard+=captives.main_recovered
 	# Automatic waves record actual combat losses. Remove routed troops
 	# only after the final wave, so the per-wave casualty ledger stays true.
 	if manual.get("rounds",[]) and not won and captives:a.men=0
