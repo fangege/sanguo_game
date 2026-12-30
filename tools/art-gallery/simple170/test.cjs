@@ -1,0 +1,60 @@
+const fs=require('node:fs'),assert=require('node:assert/strict')
+const code=fs.readFileSync(process.argv[2],'utf8')
+const W=new Function('room167','trade167','hamlet167',code.slice(code.indexOf('function Winter(){'),code.indexOf('function makeYard(T,z,W)'))+';return Winter()')(()=>null,[],{})
+const act=(s,...a)=>W.act(s,...a)[0],seed=(x={})=>Object.assign(W.fresh(),x),eq=assert.equal
+function row(k,n){return {k,n,exp:0}}
+const hit=(place,hand,extra={})=>act(seed({pos:W.xy(place),hand,tool:{hoe:true,pail:true},...extra}),'strike',0)
+eq(W.fresh().belt.join(),'knife,axe,pick,hoe,pail,rod')
+let slow=hit('wood','knife'),quick=hit('wood','axe')
+for(let s of [slow,quick]){
+ eq(W.count(s.bag,'log'),1);eq(W.count(s.bag,'wood'),1)
+ eq(W.left(s,'wood'),5);eq(Object.keys(s.used).length,1)
+}
+assert(quick.t<slow.t)
+eq(hit('wood','knife',{pos:W.point('brush',1)}).bag[0].k,'wood')
+for(const [id,k,n] of [['fruit','fruit',3],['wild','wild',2],['log','log',2],['rock','rock',1],['fish','fish',1]]){
+ let hand=id==='fish'?'rod':'pick',s=hit(id,hand)
+ eq(s.hand,hand);eq(W.count(s.bag,k),n)
+}
+let s=seed({pos:W.xy('wood'),hand:'pick'})
+assert.throws(()=>act(s,'strike',0));s.hand='axe';s.cap=1
+assert.throws(()=>act(s,'strike',0),/布包/);eq(s.power,100);eq(s.t,780);eq(s.bag.length,0)
+s.cap=10;s.power=1;assert.throws(()=>act(s,'strike',0,1,true),/精力/)
+s=hit('field','hoe')
+for(let i=0;i<3;i++)s=act(s,'strike',0)
+eq(s.plants[1],0);s.hand='pail';s=act(s,'strike',0)
+eq(s.watered[1],1);assert.throws(()=>act(s,'strike',0))
+eq(hit('rock','pick',{t:1200}).power,93)
+console.log('PASS six slots, axe and knife, shrubs, mining, field, watering, fishing, pickup, atomic capacity')
+for(const [key,val] of [['rice',20],['veg',30],['egg',40],['fish',50]]){
+ let a=seed({power:0,recipe:key})
+ a.store.push(row('egg',2),row('fish',2))
+ a=act(a,'meet');eq(a.me.n,2);eq(W.rice(a),2);eq(W.wood(a),1)
+ a=act(a,'eat');eq(a.power,val);eq(a.both,true)
+ a=act(a,'pack');eq(a.me,null)
+ let meal=a.bag[0].k
+ a=act(a,'put',meal);a=act(a,'take',meal)
+ a.pos=W.xy('rock');a=act(a,'eat',meal)
+ eq(a.power,val*2);eq(a.t,780);eq(a.bag.length,0)
+}
+s=seed({power:50,bag:[row('fruit',8),row('bowl',4)]})
+for(let i=0;i<8;i++)s=act(s,'snack')
+eq(s.power,90)
+for(let i=0;i<4;i++)s=act(s,'eat','bowl')
+eq(s.power,100);eq(s.bag.length,0)
+s=act(act(W.fresh(),'meet'),'pack')
+s=act(s,'sleep');eq(s.me.n,2);eq(s.pot,2);eq(W.count(s.bag,'bowl'),2)
+for(let [n,e] of [[420,100],[419,85],[300,85],[299,65],[180,65],[179,50],[0,40]])eq(W.recover(seed(),n),e)
+s=seed({met:true,store:[],power:3,t:1500})
+s=act(s,'sleep');eq(s.power,85)
+for(let day=2;day<=14;day++){s=act(s,'sleep');eq(s.power,100);assert(!s.owe)}
+eq(s.end,true)
+console.log('PASS meal values, pack, eat without limits, sleep, no hunger, 14 days')
+let old=seed({power:120,hand:'saw',belt:Array(8).fill('palm'),lunch:[{dish:'鱼汤饭'},{dish:'鸡蛋饭'}],bag:[row('wood',10)],momMiss:5,me:{dish:'白米饭',at:780}})
+delete old.simple170;W.restore(old);W.restore(old)
+eq(old.power,100);eq(old.hand,'knife');eq(old.belt.length,6);eq(old.me.n,1)
+eq(W.count(old.bag,'soup'),1);eq(W.count(old.bag,'eggs'),1)
+old=act(old,'wait');old=act(old,'eat','soup');old=act(old,'eat','eggs');eq(W.slots(old.bag),10)
+let prior=seed({me:{place:'饭盒',dish:'青菜饭'}});delete prior.simple170;W.restore(prior)
+eq(W.count(prior.bag,'greens'),1);eq(prior.me,null)
+console.log('PASS migration including full bag, old meals and obsolete equipment')
