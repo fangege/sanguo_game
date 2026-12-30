@@ -181,7 +181,6 @@ export function atlas(ui,geo,district,day,on,resume){
    for(const ps of routes)path(c,ps,color,Math.max(size/k,size*.44))
    for(const [x,z,a,b,r] of district.streets)path(c,[[x,z],[a,b]],color,Math.max(size*.42/k,r*(size===2.45?1.95:1.55)))
   }
-  window.__ice?.riskLayer?.(c)
   c.setLineDash([4/k,4/k])
   for(const ps of [[east,west],banks])path(c,ps,'#fbfff4',2/k)
   for(const {a,b,boat} of itinerary){
