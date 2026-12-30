@@ -124,7 +124,7 @@ func select(id):
 		else:area=b.movement(u,paths,b.officer_skill(u))
 
 func ready():
-	return shot_time<=0 and not (scene.active() and (scene.action in ["斩将","射将"] or scene.action in b.arts.RANGE)) and not paused and not auto_play and not confirm and b.phase==0 and b.winner<0
+	return shot_time<=0 and not (scene.active() and (scene.ascending or scene.action in ["斩将","射将"] or scene.action in b.arts.RANGE)) and not paused and not auto_play and not confirm and b.phase==0 and b.winner<0
 
 func advance(dt,_edge):
 	step_view(dt)
@@ -208,6 +208,12 @@ func command(key):
 	if key=="震动":
 		scene.motion.shake=not scene.motion.shake
 		return
+	if key=="停止登墙":
+		if ready() and b.army.attacker==0 and b.ladder.climber>=0:
+			b.ladder.cancel()
+			b.note="停止登墙 · 进度清零，下轮可重新行动"
+			select(-1)
+		return
 	if key=="云梯":
 		if ready() and b.ladder.ready(b):
 			select(-1 if selected==LADDER else LADDER)
@@ -253,7 +259,9 @@ func command(key):
 		"结束":
 			if ready():
 				sound.play(1,720.,-6.)
+				var saved=scene.snapshot()
 				b.finish()
+				if b.trace and b.trace_actor>=0:timer=animate_order(saved)
 				show_shot()
 				timer=maxf(timer,.25)
 				select(-1)
@@ -555,8 +563,11 @@ func display_state(u,hover,ok):
 		if id>=0:label+="  "+b.units[id].title
 		var row=b.preview(u,hover,area) if ok else []
 		if ok and b.ladder.can_climb(b,u,hover):
-			label="云梯登城 · 保留城墙耐久"
-			hint="右键登墙 · 随军武将同行，本轮行动结束"
+			var n=b.army.count[u.id]
+			var need=b.ladder.rounds(n)
+			label="云梯登城 · %d 人 · 需 %d 轮（含本轮）"%[n,need]
+			hint="右键登墙 · 每轮 %d 人 · 第 %d 轮登顶"%[b.ladder.PER_ROUND,b.turn+need-1]
+			if b.turn+need-1>b.limit:hint="剩余回合不足 · 本战无法完成登墙"
 		var ally=b.joint_officer(u,row[0]) if row else null
 		if ok and u.skill in b.arts.RANGE:
 			var r=b.arts.forecast(b,u,hover)
@@ -630,6 +641,9 @@ func display_state(u,hover,ok):
 		label="云梯 · 剩余行动 %d / %d"%[b.ladder.mp,b.MOVE[6]]
 		hint="右键移至空地或步弓部队 · 右键原格卸梯"
 		if hover in b.land and not area.has(hover):hint="不可到达 · 骑兵、投石车不能携梯"
+	elif u!=null and b.ladder.occupied_by(u) and not combat:
+		label=b.ladder.status(b)
+		hint="攀登期间无法行动，可被攻击 · 梯口被占则中止"
 	elif ok and b.ladder.carries(u) and not combat and not hint:
 		hint="携带云梯 · 贴墙后右键金框登城，Y 可移交"
 	return {duel=comparison,unit=u,shown=shown,command=command_info(shown),ok=ok,ready=ready(),retreat=not trial and b.army.attacker==0,
@@ -661,6 +675,9 @@ func draw(h):
 			var tip=path_point(p)
 			h.draw_circle(tip,16,Color("553720"))
 			h.center(tip.x,tip.y-12,"登",18,Color("ffe4a6"))
+			var rounds=b.ladder.rounds(b.army.count[u.id])
+			style.plaque(h,Rect2(tip.x-24,tip.y+16,48,20),style.backing,style.GOLD,4.)
+			h.center(tip.x,tip.y+16,"%d轮"%rounds,14,style.GOLD)
 		elif ok and p in area and p!=u.p:
 			style.movement(h,self,p)
 			if not u.skill and b.stopped(u,p):
@@ -723,6 +740,18 @@ func draw(h):
 		h.center(60,680,"敌方云梯" if b.army.attacker else "云梯" if b.ladder.raised else "云梯  Y",15,style.GOLD)
 		h.center(60,700,info if b.ladder.raised else "%s · %d点"%[info,b.ladder.mp],14,style.LIGHT)
 		if ready() and b.ladder.ready(b):h.buttons.append([LADDER_BUTTON,"云梯"])
+		if b.ladder.climber>=0:
+			var panel=Rect2(119,679,246,44)
+			var stop=Rect2(371,679,96,44)
+			style.plaque(h,panel,style.backing,style.GOLD,6.)
+			h.center(242,683,b.ladder.status(b),15,style.LIGHT)
+			h.draw_rect(Rect2(132,710,220,5),Color("465856"))
+			var fraction=minf(1.,float(b.ladder.progress)/maxi(1,b.army.count[b.ladder.climber]))
+			h.draw_rect(Rect2(132,710,220*fraction,5),Color("69dfba"))
+			if ready() and b.army.attacker==0:
+				style.plaque(h,stop,Color("63362b"),style.GOLD,6.)
+				h.center(419,690,"停止登墙",16,style.LIGHT)
+				h.buttons.append([stop,"停止登墙"])
 	scene.fx.banner(h,scene)
 	if stats_visible and not confirm and b.winner<0:
 		var fps=Engine.get_frames_per_second()

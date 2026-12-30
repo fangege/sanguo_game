@@ -19,6 +19,7 @@ var partner=-1
 var partner_escort=-1
 var route=[]
 var action=""
+var ascending=false
 var impact=.51
 var target
 var cell
@@ -51,6 +52,7 @@ func reset(b):
 	cells=[]
 	board=b
 	joining=false
+	ascending=false
 	age=0.
 	duration=0.
 	actor=-1
@@ -93,6 +95,7 @@ func animate(saved):
 	joining=false
 	# A lethal escort strike can remove the rider before the animation starts.
 	var resolved=board.units.get(actor)
+	ascending=board.ladder.raised and start==board.ladder.foot and end==board.ladder.top and u.k<4 and resolved!=null and resolved.p==end
 	if resolved!=null and resolved.p!=start:
 		action="行军"
 		escort=board.companion(u,before)
@@ -115,6 +118,7 @@ func animate(saved):
 		var per_cell=.205 if board.mounted(u) else .34 if u.k==6 else .29
 		if partner>=0:per_cell=.48
 		duration=.22+per_cell*(route.size()-1)+(.42 if joining else 0.)
+		if ascending:duration=.64+minf(1.86,counts[actor]*.00032)
 	else:
 		# The AI selects its skill after snapshot(), before resolving the attack.
 		action="斩将" if resolved==null else board.weapon(resolved,end,walls)

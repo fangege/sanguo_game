@@ -113,6 +113,7 @@ func wall_check():
 		check(b.forts==walls and b.army.count==count and not b.breached() and l.raised,"no damage")
 		check(not l.transfer(b,foot),"stationary")
 		b.phase=b.army.attacker
+		b.turn+=1
 		b.begin()
 		var inside=b.at(9,5)
 		check(b.move(u,inside),"descend")

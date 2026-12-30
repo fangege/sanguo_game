@@ -10,6 +10,37 @@ var foot=Vector2i(-99,-99)
 var top=Vector2i(-99,-99)
 var mp=0
 var raised=false
+# A climb is one formation order, never a split in the casualty ledger.
+const PER_ROUND=1000
+var climber=-1
+var progress=0
+var used_turn=-1
+
+static func rounds(men):
+	return ceili(maxi(0,men)/float(PER_ROUND))
+
+func remaining(b):
+	if climber<0:return 0
+	# Losses never teleport the stack during the defender's phase.
+	return maxi(1,rounds(b.army.count[climber]-progress))
+
+func status(b):
+	if climber<0:return ""
+	var men=b.army.count[climber]
+	return "%s登墙 %d/%d · 余%d轮"%[b.units[climber].title,mini(men,progress),men,remaining(b)]
+
+func cancel():
+	climber=-1
+	progress=0
+
+func destroy():
+	cancel()
+	present=false
+	raised=false
+
+func occupied_by(u):
+	return climber>=0 and (u.id==climber or (u.k==7 and u.bound==climber))
+
 
 func setup(b):
 	var team=b.army.attacker
@@ -38,6 +69,9 @@ func copy_from(other):
 	top=other.top
 	raised=other.raised
 	mp=other.mp
+	climber=other.climber
+	progress=other.progress
+	used_turn=other.used_turn
 
 func carries(u):
 	return present and not raised and bound==u.id and u.k in FOOT
@@ -49,6 +83,17 @@ func ready(b):
 	return present and not raised and b.phase==b.army.attacker and b.winner<0
 
 func start_turn(b):
+	if not present or b.phase!=b.army.attacker or b.winner>=0:return
+	if climber>=0:
+		var troop=b.units.get(climber)
+		if not eligible(b,troop) or troop.p!=foot or not clear_section(b,top):
+			cancel()
+			b.note="登墙中止 · 梯口受阻"
+		elif used_turn==b.turn:
+			lock_order(b,troop)
+		else:
+			advance(b,troop)
+		return
 	if not ready(b):return
 	mp=b.MOVE[6]
 	if bound>=0:
@@ -64,6 +109,7 @@ func follow(b,u,spent,halt):
 		bound=u.id
 
 func drop(u):
+	if u.id==climber:cancel()
 	if carries(u):
 		bound=-1
 		foot=u.p
@@ -107,6 +153,7 @@ func clear_section(b,p):
 	return p!=b.gate and p!=b.tower and b.on_wall(p) and b.occupant(p)<0 and b.occupant(p,true)<0
 
 func can_climb(b,u,p):
+	if climber>=0 or used_turn==b.turn:return false
 	if not present or not eligible(b,u) or not b.active(u) or u.mp<1:return false
 	if u.p!=foot or b.column(foot)!=b.WALL_X-1 or b.dist(foot,p)!=1:return false
 	if raised:
@@ -116,19 +163,38 @@ func can_climb(b,u,p):
 
 func climb(b,u,p):
 	if not can_climb(b,u,p):return false
-	var officer=b.companion(u)
-	b.prev={p:foot}
-	b.trace=[foot,p]
-	b.trace_actor=u.id
 	raised=true
 	top=p
 	bound=-1
 	mp=0
-	b.relocate(u,p,1,officer)
+	climber=u.id
+	progress=0
+	advance(b,u)
+	return true
+
+func lock_order(b,u):
+	var officer=b.companion(u)
 	b.hold(u,false)
 	if officer>=0:b.hold(b.units[officer],false)
-	b.note=u.title+" 沿云梯登墙 · 本轮行动结束"
-	return true
+
+func advance(b,u):
+	used_turn=b.turn
+	progress+=PER_ROUND
+	if progress<b.army.count[u.id]:
+		# This wave has no move/attack trace. Show progress at the foot.
+		b.trace=[]
+		b.trace_actor=-1
+		lock_order(b,u)
+		b.note=status(b)
+		return
+	var officer=b.companion(u)
+	b.prev={top:foot}
+	b.trace=[foot,top]
+	b.trace_actor=u.id
+	cancel()
+	b.relocate(u,top,1,officer)
+	lock_order(b,u)
+	b.note=u.title+" 全队登墙 · 本轮行动结束"
 
 func approach(b,u):
 	# A single bridge may be the only route. Find a reachable outside
@@ -158,7 +224,7 @@ func approach(b,u):
 	return false
 
 func think(b):
-	if not present or b.phase!=b.army.attacker:return false
+	if not present or climber>=0 or b.phase!=b.army.attacker:return false
 	if raised:
 		var next=b.units.get(b.occupant(foot))
 		if next and climb(b,next,top):return true

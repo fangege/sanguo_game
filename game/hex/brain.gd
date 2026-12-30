@@ -238,6 +238,7 @@ func reply(b,order,blocked):
 	else:sim.attack(unit,order.p)
 	if sim.winner>=0:return -100000. if sim.winner==b.phase else 100000.
 	sim.phase=1-b.phase
+	if sim.phase==sim.army.attacker:sim.turn+=1
 	sim.begin()
 	var worst=0.
 	for action in attacks(sim,0):worst=maxf(worst,action.score)

@@ -411,7 +411,8 @@ func panel(h,ui,state):
 		else:h.center(53,756,"城",21,GOLD)
 		var title=(leader+" · " if leader else "")+u.title
 		if u.k<7:title+="  %d/%d  士气%d"%[b.army.count[u.id],b.army.initial[u.id],floori(u.resolve)]
-		if b.ladder.carries(u):title+=" · 云梯"
+		if b.ladder.occupied_by(u):title+=" · 登墙中"
+		elif b.ladder.carries(u):title+=" · 云梯"
 		if u.k==8:title+="  耐久 %d"%b.forts[b.city]
 		if u.k==7:
 			title+="  命%d 武%d 智%d 统%d"%[u.hp,u.war,u.wit,u.lead]

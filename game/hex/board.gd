@@ -229,7 +229,6 @@ func spawn(id,s,p,k,title):
 	units[id]={id=id,s=s,p=p,k=k,title=title,mp=0,done=true,moved=false,guard=false,skill="",plans=[],used={},effects={},resolve=Lead.START,aura=0,weak=false,bound=-1}
 
 func begin():
-	ladder.start_turn(self)
 	for u in units.values():
 		if u.s!=phase:continue
 		u.skill=""
@@ -238,6 +237,7 @@ func begin():
 		u.done=u.k==8 and forts.get(city,0)<=0
 		u.guard=false
 		u.moved=false
+	ladder.start_turn(self)
 
 # A single officer can accompany a friendly formation, even if its type
 # is not a command speciality. The formation can spend its escort’s unused basic attack.
@@ -251,7 +251,9 @@ func companion(u, roster=null):
 func bind_at(hero):
 	hero.bound=-1
 	var id=occupant(hero.p)
-	if id>=0 and units[id].s==hero.s:hero.bound=id
+	if id>=0 and units[id].s==hero.s:
+		hero.bound=id
+		if ladder.occupied_by(hero):hold(hero,false)
 
 func active(u):
 	return winner<0 and u.s==phase and not u.done and units.has(u.id)
@@ -294,6 +296,7 @@ func lose(s,why):
 	end(1-s,why+"，撤离损失 %d 人"%penalty)
 
 func end(s,why):
+	ladder.cancel()
 	winner=s
 	reason=why
 
@@ -468,6 +471,7 @@ func relocate(u,p,spent,carried):
 	u.mp=0 if halt else u.mp-spent
 	u.p=p
 	ladder.follow(self,u,spent,halt)
+	if ladder.climber>=0 and p==ladder.top and u.s!=army.attacker:ladder.cancel()
 	u.moved=true
 	if carried>=0:
 		var hero=units[carried]
@@ -926,7 +930,7 @@ func attack(u,p):
 				army.wall=mini(army.wall,ceili(spec.gate_hp*forts[key]/wall_max[key]))
 			elif key==city:army.wall=forts[key]
 			if not forts[key]:
-				if ladder.raised and ladder.top==key:ladder.present=false
+				if ladder.raised and ladder.top==key:ladder.destroy()
 				note=land[p]+"已破"
 				if key==gate or (not urban() and key==city):encourage(u.s)
 				if urban():
