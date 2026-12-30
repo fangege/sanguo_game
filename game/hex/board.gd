@@ -192,6 +192,7 @@ func breached():
 # A shot crossing the curtain needs a hole along its trajectory. Archers
 # anywhere on the intact walkway fire directly from the wall.
 func screened(a,p):
+	if ladder.posted(a) or ladder.posted(p):return false
 	if not urban() or (column(a)-WALL_X)*(column(p)-WALL_X)>=0:return false
 	var n=dist(a,p)
 	for i in range(1,n):
@@ -376,6 +377,13 @@ func stopped(u,p):
 func can_enter(u,p,origin=null):
 	if not land.has(p) or land[p] in ["山峰","护城河"] or hostile(p,u.s):return false
 	var a=u.p if origin==null else origin
+	if ladder.raised:
+		if p==ladder.foot:
+			return ladder.eligible(self,u) and column(a)<WALL_X and not ladder.posted(p)
+		if ladder.posted(a):
+			if u.get("id",-1)!=ladder.rider or dist(a,p)!=1:return false
+			# One bridge to the linked section. A withdrawal goes back outside.
+			return (p==ladder.top and on_wall(p)) or column(p)<WALL_X
 	if on_wall(p):
 		return u.k in WALL_TROOPS and dist(a,p)==1 and (column(a)>WALL_X or on_wall(a))
 	if protected_site(p,u.s):return false
@@ -411,12 +419,13 @@ func stronghold(p):
 func movement(u,via,charge=false):
 	var costs={u.p:0}
 	if not active(u) or u.mp<=0 or u.get("climb_turn",-1)==turn:return costs
+	if ladder.aboard(u) and u.k==7:return costs
 	var budget=mini(u.mp,ladder.mp) if ladder.carries(u) else u.mp
 	var q=[u.p]
 	var carrying=companion(u)>=0
 	while q:
 		var a=q.pop_front()
-		if a!=u.p and stopped(u,a):continue
+		if a!=u.p and (stopped(u,a) or ladder.posted(u.p) or (ladder.raised and a==ladder.foot)):continue
 		var edges=DIR
 		if not charge and u.s!=army.attacker and on_wall(gate):
 			for exit_cell in door_exits(a):
@@ -425,7 +434,7 @@ func movement(u,via,charge=false):
 		for d in edges:
 			var b=a+d
 			if b==u.p or b not in land or land[b] in ["山峰","护城河"]:continue
-			if charge and stronghold(b):continue
+			if charge and (stronghold(b) or (ladder.raised and b==ladder.foot)):continue
 			var value=costs[a]+step_cost(u,b)+int(dist(a,b)>1)
 			if value>budget or value>=costs.get(b,99):continue
 			var officer=occupant(b,true) if charge else -1
@@ -436,7 +445,7 @@ func movement(u,via,charge=false):
 			costs[b]=value
 			via[b]=a
 			if not terminal:q.append(b)
-	# Ladders terminate movement on the rampart. Never expand through the
+	# A wall marker selects a vertical climb order. Never expand through the
 	# wall as part of a ground path or a mounted charge.
 	if not charge and ladder.present and u.p==ladder.foot:
 		for d in DIR:
@@ -452,6 +461,7 @@ func swap_plan(u,p):
 	var id=occupant(p)
 	if id<0 or units[id].s!=u.s:return {}
 	var v=units[id]
+	if ladder.posted(u.p) or ladder.posted(p):return {hint="梯顶不能换位 · 请先移至空格"}
 	if u.get("climb_turn",-1)==turn or v.get("climb_turn",-1)==turn:return {hint="登墙当轮不能换位"}
 	if not active(u) or not active(v):return {hint="无法换位 · 有部队已结束行动"}
 	if not can_enter(u,p) or not can_enter(v,u.p):return {hint="无法换位 · 地形或城防限制"}
@@ -502,8 +512,9 @@ func move(u,p):
 	trace=[u.p,p]
 	trace_actor=u.id
 	var carried=companion(u)
+	var from_ladder=ladder.aboard(u)
 	relocate(u,p,area[p],carried)
-	note=u.title+" 进至"+land[p]
+	note=u.title+(" 从梯顶登墙" if from_ladder and on_wall(p) else " 进至"+land[p])
 	if u.k==7:
 		bind_at(u)
 		if u.bound>=0:note+=" · 随"+units[u.bound].title
@@ -512,7 +523,6 @@ func move(u,p):
 	elif u.k<7:
 		var id=occupant(p,true)
 		if id>=0:bind_at(units[id])
-	ladder.land_if_free(self)
 	if p==city and u.s==army.attacker:end(u.s,"占领主城")
 	return true
 
@@ -608,7 +618,7 @@ func weapon(u,p,snapshot=null):
 	return ["短兵","盾击","长枪","射箭","冲击","冲击","投石","","射箭"][u.k]
 
 func clear_shot(a,p):
-	if on_wall(a) or land[a] in ["丘陵","山地","碉堡","主城"]:return true
+	if ladder.posted(a) or on_wall(a) or land[a] in ["丘陵","山地","碉堡","主城"]:return true
 	# At least one shortest line must have clear intermediate tiles.
 	return open_line(a,p,dist(a,p))
 
@@ -711,7 +721,7 @@ func officer_skill(u):
 # A charge must start outside the same fort footprint that blocks its path.
 # Shooting is stationary and keeps its own eligibility check.
 func charge_origin(u):
-	return not stronghold(u.p)
+	return not ladder.posted(u.p) and not stronghold(u.p)
 
 func duel_block(u,p,area=null):
 	if u.skill=="射将" and not can_snipe(u):return "该武将无法射将"
@@ -977,7 +987,6 @@ func unled(side):
 
 func check_rout(side):
 	if winner>=0:return
-	ladder.land_if_free(self)
 	# Check both sides after a single impact, including a lethal escort reply.
 	# Simultaneous loss of both commands leaves the ordinary objectives in play.
 	var fallen=[unled(0),unled(1)]

@@ -327,8 +327,10 @@ func siege_pick(stage):
 
 	var face=b.VOID
 	var distance=INF
-	for p in b.forts:
-		if not b.wall_hp(p):continue
+	var decks=b.forts.keys()
+	if b.ladder.rider>=0:decks.append(b.ladder.foot)
+	for p in decks:
+		if not b.wall_hp(p) and not b.ladder.posted(p):continue
 		var pos=stage.terrain.place(p)+stage.deck(p)
 		var y=1.1
 		var pixel=stage.canvas(stage.terrain.project(pos+Vector3.UP*y))
@@ -455,7 +457,7 @@ func hex_flat(center,r):
 	return poly
 
 func path_point(p):
-	if b.on_wall(p):return scene.stage.terrain.project(scene.stage.walk_point(p,b.forts))
+	if b.on_wall(p) or b.ladder.posted(p):return scene.stage.terrain.project(scene.stage.walk_point(p,b.forts))
 	return scene.point(p)
 
 func shape(p,r):
@@ -465,8 +467,8 @@ func shape(p,r):
 		for v in map.contour(p,r):poly.append(map.project(v))
 		return poly
 	var pos=map.flat(p)
-	var offset=scene.stage.deck(p) if b.on_wall(p) else Vector3.ZERO
-	if b.on_wall(p):r*=.72
+	var offset=scene.stage.deck(p) if b.on_wall(p) or b.ladder.posted(p) else Vector3.ZERO
+	if b.on_wall(p) or b.ladder.posted(p):r*=.72
 	for i in 6:
 		var v=Vector2.UP.rotated(i*PI/3.)*r*.1
 		poly.append(map.project(offset+Vector3(pos.x+v.x,0,pos.y+v.y/map.PITCH)))
@@ -568,10 +570,10 @@ func display_state(u,hover,ok):
 		if ok and b.ladder.can_climb(b,u,hover):
 			var n=b.army.count[u.id]
 			var need=b.ladder.rounds(n)
-			label="云梯登城 · %d 人 · 需 %d 轮（含本轮）"%[n,need]
-			hint="右键登墙 · 每轮 %d 人 · 第 %d 轮登顶"%[b.ladder.PER_ROUND,b.turn+need-1]
-			if b.hostile(hover,u.s):hint="右键登墙 · 再右键攻击守军 · 清空梯口后登顶"
-			if b.turn+need-1>b.limit:hint="剩余回合不足 · 本战无法完成登墙"
+			label="攀上云梯 · %d 人 · 需 %d 轮（含本轮）"%[n,need]
+			hint="右键攀梯 · 每轮 %d 人 · 第 %d 轮登顶"%[b.ladder.PER_ROUND,b.turn+need-1]
+			if b.hostile(hover,u.s):hint="右键攀梯 · 再右键攻击守军 · 登顶后留在梯上"
+			if b.turn+need-1>b.limit:hint="剩余回合不足 · 本战无法完成攀梯"
 		var ally=b.joint_officer(u,row[0]) if row else null
 		if ok and u.skill in b.arts.RANGE:
 			var r=b.arts.forecast(b,u,hover)
@@ -647,9 +649,17 @@ func display_state(u,hover,ok):
 		if hover in b.land and not area.has(hover):hint="不可到达 · 骑兵、投石车不能携梯"
 	elif u!=null and b.ladder.occupied_by(u) and not combat:
 		label=b.ladder.status(b)
-		hint="右键攻击 · 梯口守军不影响进度" if b.active(u) else "随队登墙" if u.k==7 else "本轮已行动 · 下轮继续登墙"
+		hint="右键攻击 · 梯口守军不影响进度" if b.active(u) else "随队攀梯" if u.k==7 else "本轮已行动 · 下轮继续攀梯"
+	elif u!=null and b.ladder.aboard(u) and not combat:
+		label="驻守梯顶 · "+u.title
+		if u.k==7:hint="随本队移动"
+		elif not b.active(u):hint="本轮已行动 · 留在梯顶"
+		elif hover==b.ladder.top and hover in area:hint="右键移上城墙 · 消耗 %d 点"%area[hover]
+		elif hover in area and hover!=u.p:hint="右键下梯 · 消耗 %d 点"%area[hover]
+		elif u.mp<=0:hint="可攻击 · 下轮可移上相连的空墙段"
+		else:hint="右键攻击或移上相连的空墙段 · 待命可驻守"
 	elif ok and b.ladder.carries(u) and not combat and not hint:
-		hint="携带云梯 · 贴墙后右键金框登城，Y 可移交"
+		hint="携带云梯 · 贴墙后右键金框攀梯，Y 可移交"
 	return {duel=comparison,unit=u,shown=shown,command=command_info(shown),ok=ok,ready=ready(),retreat=not trial and b.army.attacker==0,
 		archer=u!=null and b.can_snipe(u),tactic=u!=null and not u.plans.is_empty(),guard=ok and not u.moved and u.k<7,
 		label=label,hint=hint,combat=combat,hover=hover,risk=risk,lethal=lethal}
@@ -715,7 +725,7 @@ func draw(h):
 	scene.fx.ground(h,scene)
 	scene.tokens(h,selected)
 	if b.ladder.present:
-		var badge=stage.terrain.project(stage.ladder_model.position)+Vector2(-20,-24)
+		var badge=stage.terrain.project(stage.ladder_model.position)+Vector2(-27,5) if b.ladder.raised else stage.terrain.project(stage.ladder_model.position)+Vector2(-20,-24)
 		var tint=Color("ffd383") if b.army.attacker==0 else Color("ffa38b")
 		h.draw_circle(badge,12,Color("362718"))
 		h.draw_arc(badge,12,0,TAU,24,tint,1.8,true)
@@ -739,7 +749,7 @@ func draw(h):
 	h.draw_set_transform(Vector2.ZERO,0.,Vector2.ONE)
 	style.panel(h,self,display_state(u,hover,ok))
 	if b.ladder.present and b.winner<0:
-		var info="已架设" if b.ladder.raised else "未绑定" if b.ladder.bound<0 else b.units[b.ladder.bound].title
+		var info="梯顶驻兵" if b.ladder.rider>=0 else "攀登中" if b.ladder.climber>=0 else "已架设" if b.ladder.raised else "未绑定" if b.ladder.bound<0 else b.units[b.ladder.bound].title
 		style.plaque(h,LADDER_BUTTON,Color("70502c") if selected==LADDER else style.backing,style.GOLD,6.)
 		h.center(60,680,"敌方云梯" if b.army.attacker else "云梯" if b.ladder.raised else "云梯  Y",15,style.GOLD)
 		h.center(60,700,info if b.ladder.raised else "%s · %d点"%[info,b.ladder.mp],14,style.LIGHT)

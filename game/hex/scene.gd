@@ -20,6 +20,7 @@ var partner_escort=-1
 var route=[]
 var action=""
 var ascending=false
+var departed=false
 var impact=.51
 var target
 var cell
@@ -69,7 +70,7 @@ func point(p):
 func snapshot():
 	board.trace=[]
 	board.trace_actor=-1
-	return [board.units.duplicate(true),board.army.count.duplicate(),board.forts.duplicate()]
+	return [board.units.duplicate(true),board.army.count.duplicate(),board.forts.duplicate(),board.ladder.rider]
 
 func animate(saved):
 	if not board.trace:return .07
@@ -95,7 +96,16 @@ func animate(saved):
 	joining=false
 	# A lethal escort strike can remove the rider before the animation starts.
 	var resolved=board.units.get(actor)
-	ascending=board.ladder.raised and start==board.ladder.foot and end==board.ladder.top and u.k<4 and resolved!=null and resolved.p==end
+	ascending=board.ladder.rider==actor and start==end and board.ladder.posted(end)
+	departed=saved.size()>3 and saved[3]==actor and resolved!=null and resolved.p!=start
+	if ascending:
+		# Two heights of the same outside tile, never a swap with the garrison.
+		action="行军"
+		escort=board.companion(u,before)
+		cells=[start,start]
+		route=[origin,origin]
+		duration=.64+minf(1.86,counts[actor]*.00032)
+		return duration
 	if resolved!=null and resolved.p!=start:
 		action="行军"
 		escort=board.companion(u,before)
@@ -118,7 +128,6 @@ func animate(saved):
 		var per_cell=.205 if board.mounted(u) else .34 if u.k==6 else .29
 		if partner>=0:per_cell=.48
 		duration=.22+per_cell*(route.size()-1)+(.42 if joining else 0.)
-		if ascending:duration=.64+minf(1.86,counts[actor]*.00032)
 	else:
 		# The AI selects its skill after snapshot(), before resolving the attack.
 		action="斩将" if resolved==null else board.weapon(resolved,end,walls)
@@ -305,7 +314,7 @@ func tokens(h,selected):
 		var playing=active() and actor==u.id
 		var alive=not u.done or u.s!=board.phase
 
-		var town=board.wall_hp(u.p,walls if delayed else null)>0 and not (active() and action=="行军" and u.id in [actor,partner,escort,partner_escort])
+		var town=(board.ladder.posted(u.p) or board.wall_hp(u.p,walls if delayed else null)>0) and not (active() and action=="行军" and u.id in [actor,partner,escort,partner_escort])
 		if town and board.urban() and u.k<8 and not (playing and action in ["短兵","冲击","长枪","盾击"]):
 			var deck=stage.terrain.place(u.p)+stage.deck(u.p)
 			var lift=stage.canvas(stage.terrain.project(deck))-stage.canvas(point(u.p))

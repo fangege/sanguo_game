@@ -12,6 +12,9 @@ var mp=0
 var raised=false
 # A climb is one formation order, never a split in the casualty ledger.
 const PER_ROUND=1000
+# A single outside hex has two consecutive states: climbing and posted.
+# top is the connected wall section, never the ladder's own coordinate.
+var rider=-1
 var climber=-1
 var progress=0
 var used_turn=-1
@@ -27,8 +30,8 @@ func remaining(b):
 func status(b):
 	if climber<0:return ""
 	var men=b.army.count[climber]
-	if remaining(b)==0:return "%s · 梯口交战"%b.units[climber].title
-	return "%s登墙 %d/%d · 余%d轮"%[b.units[climber].title,mini(men,progress),men,remaining(b)]
+	if remaining(b)==0:return "%s · 待登顶"%b.units[climber].title
+	return "%s攀梯 %d/%d · 余%d轮"%[b.units[climber].title,mini(men,progress),men,remaining(b)]
 
 func cancel():
 	climber=-1
@@ -36,6 +39,7 @@ func cancel():
 
 func destroy():
 	cancel()
+	rider=-1
 	present=false
 	raised=false
 
@@ -70,6 +74,7 @@ func copy_from(other):
 	top=other.top
 	raised=other.raised
 	mp=other.mp
+	rider=other.rider
 	climber=other.climber
 	progress=other.progress
 	used_turn=other.used_turn
@@ -103,6 +108,7 @@ func start_turn(b):
 		else:foot=u.p
 
 func follow(b,u,spent,halt):
+	if rider==u.id and u.p!=foot:rider=-1
 	if carries(u):
 		foot=u.p
 		mp=0 if halt else maxi(0,mp-spent)
@@ -110,6 +116,7 @@ func follow(b,u,spent,halt):
 		bound=u.id
 
 func drop(u):
+	if u.id==rider:rider=-1
 	if u.id==climber:cancel()
 	if carries(u):
 		bound=-1
@@ -158,15 +165,21 @@ func usable_section(b,p):
 func clear_section(b,p):
 	return usable_section(b,p) and not b.hostile(p,1-b.army.attacker)
 
+func posted(p):
+	return raised and rider>=0 and p==foot
+
+func aboard(u):
+	return posted(u.p) and (u.id==rider or (u.k==7 and u.bound==rider))
+
 func at_lip(u,p):
-	return raised and u.id==climber and p==top
+	return aboard(u) or (raised and u.id==climber and p==top)
 
 func can_climb(b,u,p):
-	if climber>=0 or used_turn==b.turn:return false
+	if rider>=0 or climber>=0 or used_turn==b.turn:return false
 	if not present or not eligible(b,u) or not b.active(u) or u.mp<1:return false
 	if u.p!=foot or b.column(foot)!=b.WALL_X-1 or b.dist(foot,p)!=1:return false
 	if raised:
-		if p!=top:return false
+		return p==top and usable_section(b,p)
 	elif not carries(u) or mp<1:return false
 	return clear_section(b,p)
 
@@ -195,27 +208,16 @@ func advance(b,u):
 	lock_order(b,u)
 	b.trace=[]
 	b.trace_actor=-1
-	if not land_if_free(b,true):b.note=status(b)
-
-# Called after a complete order, never between the two halves of a swap.
-# A killing blow must not refresh the attack or consume a second wave.
-func land_if_free(b,animate=false):
-	if climber<0 or b.winner>=0 or remaining(b)>0 or not usable_section(b,top):return false
-	if b.occupant(top)>=0 or b.occupant(top,true)>=0:return false
-	var u=b.units.get(climber)
-	if not eligible(b,u) or u.p!=foot:return false
-	var officer=b.companion(u)
-	if animate:
-		b.prev={top:foot}
-		b.trace=[foot,top]
-		b.trace_actor=u.id
-	elif b.trace_actor==u.id:
-		b.prev={top:foot}
+	if remaining(b)>0:
+		b.note=status(b)
+		return
+	rider=u.id
 	cancel()
-	b.relocate(u,top,0,officer)
-	lock_order(b,u)
-	b.note=("" if animate else b.note+" · ")+u.title+"登墙"+(" · 可攻击" if b.active(u) else "")
-	return true
+	# Vertical animation in place. Do not write to the wall's occupant.
+	b.prev={}
+	b.trace=[foot,foot]
+	b.trace_actor=u.id
+	b.note=u.title+"驻守梯顶 · 可攻击，下轮可移上城墙"
 
 func approach(b,u):
 	# A single bridge may be the only route. Find a reachable outside
@@ -246,6 +248,14 @@ func approach(b,u):
 
 func think(b):
 	if not present or climber>=0 or b.phase!=b.army.attacker:return false
+	if rider>=0:
+		var posted_unit=b.units.get(rider)
+		if not posted_unit or not b.active(posted_unit):return false
+		if b.hostile(top,posted_unit.s):return b.attack(posted_unit,top)
+		# AI issues a separate normal movement order only on its own turn.
+		if posted_unit.mp>0 and b.occupant(top)<0 and b.occupant(top,true)<0:
+			return b.move(posted_unit,top)
+		return false
 	if raised:
 		var next=b.units.get(b.occupant(foot))
 		if next and climb(b,next,top):return true

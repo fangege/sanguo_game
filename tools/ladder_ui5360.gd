@@ -52,10 +52,10 @@ func go():
 	await controls.draw(g)
 	check(top in ui.area,"climb highlight")
 	var state=ui.display_state(u,top,true)
-	check(state.label.contains("云梯") and state.hint.contains("登墙"),"preview")
+	check(state.label.contains("云梯") and state.hint.contains("攀梯"),"preview")
 	var target=ui.scene.stage.canvas(ui.path_point(top))
 	click(target,MOUSE_BUTTON_RIGHT)
-	check(u.p==top and l.raised and hero.p==u.p,"deploy")
+	check(l.aboard(u) and l.raised and hero.p==u.p,"deploy")
 	for i in 8:
 		ui.advance(.12,0)
 		await controls.draw(g)

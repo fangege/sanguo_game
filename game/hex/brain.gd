@@ -12,8 +12,9 @@ func step(b):
 	if b.urban():
 		var climber=b.units.get(b.ladder.climber)
 		if climber and b.active(climber) and b.hostile(b.ladder.top,climber.s) and b.attack(climber,b.ladder.top):return
+		if b.ladder.rider>=0 and b.ladder.think(b):return
 		if (tier>0 or b.ladder.raised) and orders.capture(b):return
-		if b.ladder.think(b):return
+		if b.ladder.rider<0 and b.ladder.think(b):return
 		if tier==2 and b.breached() and orders.rotate(b):return
 	if b.urban() and b.phase!=b.army.attacker:
 		if orders.protect_keep(b):return
@@ -58,6 +59,9 @@ func step(b):
 		b.finish()
 		return
 	u.skill=""
+	if b.ladder.aboard(u):
+		b.hold(u,false)
+		return
 	advance(b,u,tier)
 
 # Compare all currently legal strikes. Forecast never draws a random number.

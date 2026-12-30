@@ -369,7 +369,7 @@ func update_units(scene):
 		var walking=(playing or accompanying or reverse) and scene.action=="行军"
 		var pos=terrain.place(u.p)
 		var charging=playing and scene.action=="斩将"
-		var garrison=b.wall_hp(u.p,hp)>0 and not walking and not charging
+		var garrison=(b.ladder.posted(u.p) or b.wall_hp(u.p,hp)>0) and not walking and not charging
 		var facing=1. if u.s==b.army.attacker else -1.
 		var angle=1.11*facing
 		var hit=0.
@@ -440,7 +440,7 @@ func update_units(scene):
 		var size_factor=(1.04 if b.urban() else .74) if garrison else .61 if stacked else (1.22 if u.k==7 else 1.57 if pose_kind<4 else 1.46 if u.k==6 else 1.37)
 		if walking:
 			var depart=scene.cells[1 if reverse else 0]
-			var from_fort=b.wall_hp(depart,hp)>0
+			var from_fort=scene.departed or b.wall_hp(depart,hp)>0
 			var from_stack=u.k==7 and (from_fort or scene.before.get(u.id,{}).get("bound",-1)>=0)
 			var leave=1.-smoothstep(0.,.55,(scene.travel()*(scene.cells.size()-1)))
 			var settle=smoothstep(float(scene.cells.size())-1.65,float(scene.cells.size()-1),(scene.travel()*(scene.cells.size()-1)))
@@ -448,7 +448,7 @@ func update_units(scene):
 				pos+=(deck(depart))*leave
 			if from_stack and not accompanying:pos+=Vector3(1.38,0,-1.52)*leave
 			if from_fort or from_stack:size_factor=lerpf(size_factor,(1.04 if b.urban() else .74) if from_fort else .61,leave)
-			var to_fort=b.wall_hp(u.p,hp)>0
+			var to_fort=scene.ascending or b.wall_hp(u.p,hp)>0
 			if to_fort and not b.urban():pos+=(deck(u.p))*settle
 			if u.k==7 and (to_fort or scene.joining or accompanying):
 				pos+=Vector3(1.38,0,-1.52)*settle
@@ -605,6 +605,7 @@ func charge_point(scene,i):
 func impact_point(scene):
 	if scene.action=="斩将":return charge_point(scene,scene.cells.size()-1)+Vector3.UP*1.38
 	var dst=terrain.place(scene.cell)
+	if b.ladder.posted(scene.cell):dst+=deck(scene.cell)
 	if scene.action=="射将":
 		return dst+(Vector3(1.38,1.4,-1.52) if b.occupant(scene.cell)>=0 else Vector3.UP*2.6)
 	var dir=terrain.place(scene.before[scene.actor].p)-dst
@@ -626,6 +627,7 @@ func arc_point(scene,i,q):
 	var unit=scene.before[scene.actor]
 	var stone=scene.action=="投石"
 	var src=terrain.place(unit.p)+Vector3.UP*(4.4 if stone else 5. if unit.k==8 else 2.7)
+	if b.ladder.posted(unit.p):src+=deck(unit.p)
 	if stone and not medium.has(scene.actor) and b.on_wall(unit.p,scene.walls):src+=deck(unit.p)
 	if stone and medium.has(scene.actor):
 		var engine=bodies[scene.actor][0]
@@ -649,13 +651,15 @@ func arc_point(scene,i,q):
 
 func travel_point(scene,i,hp):
 	var p=scene.cells[i]
+	if scene.ascending and i==0:return terrain.place(p)
+	if scene.departed and i==0:return terrain.place(p)+deck(p)
 	if p==b.gate and i>0 and i+1<scene.cells.size() and b.door_step(scene.cells[i-1],scene.cells[i+1]):
 		return terrain.place(p)
 	return walk_point(p,hp)
 
 func walk_point(p,hp):
 	var pos=terrain.place(p)
-	return pos+deck(p) if b.on_wall(p,hp) else pos
+	return pos+deck(p) if b.on_wall(p,hp) or b.ladder.posted(p) else pos
 
 func wall_base(p):
 	var pos=terrain.place(p)
@@ -663,6 +667,9 @@ func wall_base(p):
 	return pos
 
 func deck(p):
+	if b.ladder.raised and p==b.ladder.foot:
+		var wall=b.ladder.top
+		return Vector3.UP*(terrain.place(wall).y+Rampart.height(b)-terrain.place(p).y)
 	if b.urban():
 		var x=0.
 		if p==b.gate:x=4.1

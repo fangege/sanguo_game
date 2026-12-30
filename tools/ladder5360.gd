@@ -108,7 +108,7 @@ func wall_check():
 		check(l.can_climb(b,u,top),"contested")
 		guard.p=prev
 		check(b.preview(u,top).is_empty(),"not a breach attack")
-		check(b.move(u,top) and u.p==top and h.p==top,"climb")
+		check(b.move(u,top) and u.p==foot and h.p==foot and l.rider==u.id,"climb")
 		check(b.active(u) and u.mp==0 and h.done and b.companion(u)==h.id,"climb leaves attack")
 		check(b.forts==walls and b.army.count==count and not b.breached() and l.raised,"no damage")
 		check(not l.transfer(b,foot),"stationary")
@@ -116,7 +116,7 @@ func wall_check():
 		b.turn+=1
 		b.begin()
 		var inside=b.at(9,5)
-		check(b.move(u,inside),"descend")
+		check(b.move(u,top) and l.rider<0 and b.move(u,inside),"manual crossing then descend")
 		var second=b.units[0 if k!=0 else 1]
 		second.p=foot
 		check(b.move(second,top),"second wave")

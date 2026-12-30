@@ -55,7 +55,7 @@ func boundary(men,side,kind):
 		check(b.phase!=side and l.progress==wave*1000 and u.p==l.foot,"defender phase")
 		saved=view.snapshot()
 		b.finish()
-	check(u.p==top and h.p==top and b.companion(u)==h.id and b.turn==expected,"arrival")
+	check(l.rider==u.id and u.p==l.foot and h.p==l.foot and b.companion(u)==h.id and b.turn==expected,"arrival")
 	check(b.active(u) and not u.mp and h.done and l.climber<0 and l.progress==0,"arrival permits attack")
 	check(count==b.army.count and b.forts==fort and b.routed==[0,0],"intact")
 	var elapsed=view.animate(saved)
@@ -107,7 +107,7 @@ func interruptions():
 				check(l.climber<0 and Protocol.valid(b.spec,b.result()),"withdraw")
 		b.finish()
 		match cause:
-			"loss":check(u.p==top and h.p==top and b.army.count[u.id]==1900 and b.active(u),"survivors")
+			"loss":check(l.rider==u.id and u.p==l.foot and h.p==l.foot and b.army.count[u.id]==1900 and b.active(u),"survivors")
 			"heal":check(u.p==l.foot and l.progress==2000,"updated survivors")
 			"wipe","rout":
 				check(l.climber<0 and not l.progress and h.bound<0 and l.raised,"interrupted")
@@ -115,7 +115,7 @@ func interruptions():
 			"hero":
 				b.finish()
 				b.finish()
-				check(u.p==top and b.companion(u)<0,"lost commander")
+				check(l.aboard(u) and b.companion(u)<0,"lost commander")
 			"guard":check(l.climber==u.id and l.progress==2000 and b.active(u),"contested")
 			"wall","cancel":
 				check(l.climber<0 and h.p==l.foot and u.p==l.foot and b.active(u),"no teleport")
@@ -125,14 +125,14 @@ func interruptions():
 				b.finish()
 				b.finish()
 				b.finish()
-				check(b.move(u,b.at(9,5)),"clear top")
+				check(b.move(u,top) and b.move(u,b.at(9,5)),"clear top")
 				var second=b.units[2]
 				second.p=l.foot
 				b.army.count[2]=1001
 				check(b.move(second,top) and second.p==l.foot and l.progress==1000,"fresh progress")
 				b.finish()
 				b.finish()
-				check(second.p==top,"next wave")
+				check(l.aboard(second) and b.occupant(top)<0,"next wave")
 
 func autoplay():
 	for side in 2:
@@ -144,7 +144,7 @@ func autoplay():
 		for i in 2:
 			b.finish()
 			b.finish()
-		check(u.p==a[4] and l.climber<0,"AI arrived")
+		check(l.aboard(u) and l.climber<0,"AI posted")
 
 func _initialize():
 	seed(5361)

@@ -38,11 +38,11 @@ func contest(side,kind):
 	check(l.can_climb(b,u,top) and top in b.reach(u),"contested highlight")
 	check(not b.attack(u,top) and b.move(u,top),"first click starts")
 	for wave in [1,2,3]:
-		check(l.progress==wave*1000 and l.remaining(b)==3-wave and b.active(u) and h.done,"retains attack")
+		check((l.progress==wave*1000 if wave<3 else l.rider==u.id) and l.remaining(b)==3-wave and b.active(u) and h.done,"retains attack")
 		check(u.p==l.foot and b.occupant(top)==g.id and b.reach(u).size()==1,"separate positions")
 		check(not b.move(u,top) and not b.move(u,b.at(7,6)),"stationary")
 		if wave==3:
-			check(l.status(b).contains("交战"),"at lip")
+			check(l.aboard(u) and l.climber<0,"at platform")
 			b.army.count[g.id]=1
 		var n=b.army.count[g.id]
 		check(b.target(u,top)=="攻击","unit over wall")
@@ -52,12 +52,12 @@ func contest(side,kind):
 			b.finish()
 			check(b.active(g) and not l.can_climb(b,g,top) and not b.move(g,l.foot),"defender cannot descend")
 			b.finish()
-	check(u.p==top and h.p==top and b.companion(u)==h.id and l.climber<0 and u.done,"capture on kill")
+	check(l.aboard(u) and l.aboard(h) and b.companion(u)==h.id and l.climber<0 and u.done,"hold on kill")
 	check(not b.attack(u,b.at(8,6)),"landing does not reset")
 	b.finish()
 	b.finish()
 	check(b.active(u) and b.target(u,b.at(8,6))=="攻击","fight along wall")
-	check(b.move(u,b.at(9,5)),"exit into city")
+	check(b.move(u,top) and b.move(u,b.at(9,5)),"cross then exit into city")
 	check(b.target(u,top)=="" and b.can_enter(u,top),"stairs not breach")
 
 func walls(side):
@@ -103,12 +103,12 @@ func special(side):
 		check(b.move(u,top),"start "+mode)
 		match mode:
 			"hero":
-				check(b.target(u,top)=="伤将" and b.attack(u,top) and u.p==top,"officer at exit")
+				check(b.target(u,top)=="伤将" and b.attack(u,top) and l.aboard(u),"officer at exit")
 			"vacate":
 				b.finish()
-				check(b.move(guard,b.at(9,5)) and u.p==top and u.done,"land after withdrawal")
+				check(b.move(guard,b.at(9,5)) and l.aboard(u) and u.done,"stay after withdrawal")
 			"empty":
-				check(b.active(u) and u.p==top and b.attack(u,b.at(8,6)) and u.done,"attack after arrival")
+				check(b.active(u) and l.aboard(u) and b.attack(u,b.at(8,6)) and u.done,"attack after arrival")
 			"ai":
 				var n=b.army.count[guard.id]
 				b.brain.step(b)
@@ -133,8 +133,8 @@ func siege_line(side):
 	check(b.occupant(top,true)==hero.id and u.p==l.foot and u.done,"officer still there")
 	b.finish()
 	b.finish()
-	check(l.remaining(b)==0 and l.progress==3000 and b.active(u),"progress retained next turn")
-	check(b.target(u,top)=="伤将" and b.attack(u,top) and u.p==top and u.done,"officer cleared last")
+	check(l.remaining(b)==0 and l.rider==u.id and b.active(u),"progress retained next turn")
+	check(b.target(u,top)=="伤将" and b.attack(u,top) and l.aboard(u) and u.done,"officer cleared last")
 
 func _initialize():
 	seed(5362)
