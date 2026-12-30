@@ -19,7 +19,7 @@ func setup():
 	s.corps.refresh(c)
 	s.economy.funds[s.player]=200000
 func group():
-	return [c.pool.filter(func(n):return s.heroes[n].injury==0 and s.heroes[n].command>=1000).front()]
+	return [c.pool.filter(func(n):return s.heroes[n].injury==0 and s.capacity([n])>=1000).front()]
 func field():
 	for p in s.links[c.p]:
 		if s.legal(p) and p not in s.cities and not s.hostile(p) and not s.occupied(s.armies[0],p,true):return p
@@ -50,10 +50,16 @@ func dispatch_checks():
 	setup()
 	c.grain=600
 	var names=group()
-	s.economy.funds[s.player]=0
-	check(s.dispatch(c,names,1000,"普通步兵",[1000,0,0,0,0,0,0])<0 and c.grain==600 and names[0] in c.pool,"no payment on rejected dispatch")
+	# Equipment is paid for in training. A mismatched formation must
+	# still be rejected without spending the already computed food.
+	check(s.dispatch(c,names,1000,"普通步兵",[999,0,0,0,0,0,0])<0 and c.grain==600 and names[0] in c.pool,"no payment on rejected dispatch")
 	check(s.dispatch(c,names,0,"普通步兵")>=0 and c.grain==600,"officer only")
 	check(not s.departure_notice(),"officer only no warning")
+	setup()
+	c.grain=1500
+	s.economy.funds[s.player]=0
+	var trained=s.dispatch(c,group(),1000,"普通步兵",[1000,0,0,0,0,0,0])
+	check(trained>=0 and c.grain==0 and s.armies[trained].grain==1500,"no second equipment fee")
 func march_checks():
 	for row in [[0,0,0],[300,600,900],[300,1800,1500],[1900,500,1900]]:
 		setup()

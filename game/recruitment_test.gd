@@ -10,11 +10,11 @@ func check(g):
 		var mix=s.corps.ZERO.duplicate()
 		mix[i]=1000
 		var wage=[40,60,60,70,100,150,120][i]
-		var food=[80,100,100,100,150,200,120][i]
+		var food=[100,120,120,120,180,240,150][i]
 		for rate in [60,90,120,180]:
 			assert(e.wage(1000,mix,rate)==wage*rate/60)
-			assert(e.upkeep(1000,mix,e.FOOD,rate)==food*rate/60)
-		assert(e.provisions(1000,mix)==food*28)
+			assert(e.upkeep(1000,mix,e.FOOD,rate)==food*mini(rate,120)/60)
+		assert(e.provisions(1000,mix)==food*15)
 	assert(e.wage(7,[1,1,1,1,1,1,1])==1)
 	assert(e.wage(1000,[500,0,0,0,0,500,0])==95)
 	var check_budget={gross=1000,net=1000,crop=2000,food=2000,men=0,mix=[]}

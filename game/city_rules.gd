@@ -65,9 +65,12 @@ func take(c,k,n):
 	c.guard-=n
 	if k in c.gear:c.gear[k]=maxi(0,c.gear[k]-n)
 	# The city retains spare equipment when trained soldiers transfer to another branch.
+const SIEGE_LOCATION=180
+const SIEGE_FOOD_RATE=120
+
 func rate(s,a):
 	if not modern or s.stationed(a):return 60
-	if a.has("block"):return 180
+	if a.has("block"):return SIEGE_LOCATION
 	var near=home_for(s,a)
 	var dist=s.point(near.p).distance_squared_to(a.pos) if near else INF
 	for c in s.cities.values():
@@ -78,6 +81,10 @@ const PAY=[40,60,60,70,100,150,120]
 const FOOD=[100,120,120,120,180,240,150]
 const RESERVE_FOOD=50
 func upkeep(men,mix,prices,location=60):
+	# The siege location still pays triple wages. Apply double rations
+	# before rounding, both for actual consumption and AI supply estimates.
+	if modern and location==SIEGE_LOCATION and prices==FOOD:
+		location=SIEGE_FOOD_RATE
 	var base=men*int(scale.fieldPay if prices==PAY else scale.fieldFood)
 	if modern and mix.size()==7:
 		var weighted=0
