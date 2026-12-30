@@ -603,6 +603,7 @@ func advance(s):
 		var prev=t.status
 		t.age+=1
 		prepare_leg(s,t)
+		if t.side!=s.player and t.dest<0 and t.get("auto_store",true):supply.recover(s,t)
 		if not t.has("recipient") and t.side!=s.player and t.dest>=0 and not t.path and (t.node!=t.dest or not open(s,s.cities.get(t.dest),t.side)):
 			supply.recover(s,t)
 		if charge(s,t):

@@ -7,6 +7,10 @@ const ORDERS=2
 const ACTIVE=3
 var distances={}
 
+func limits32(s,x):
+	var n=s.strategy.sizes.get(x,0)
+	return [2,3] if n<=3 else [3,6] if n<=7 else [5,10] if n<=15 else [8,16] if n<=25 else [12,24]
+
 func area(s,start):
 	if distances.has(start):return distances[start]
 	var depth={start:0}
@@ -32,7 +36,7 @@ func classify(s):
 		var reach=area(s,c.p)
 		for a in s.armies.values():
 			if a.side==c.side or a.men<=0 or a.retreat or a.port>=0:continue
-			if reach.get(a.p,99)<=DANGER and s.peace.fighting(s,c.side,a.side):
+			if s.strategy.visible(s,c.side,a.p) and reach.get(a.p,99)<=DANGER and s.peace.fighting(s,c.side,a.side):
 				ranks[c.p]=2
 				break
 		if c.p in ranks:continue
@@ -61,8 +65,12 @@ func request(s,c,rank):
 	var room=f.room(s,c)
 	var cap=f.limits(s,c)
 	var target=mini(5000 if front else 3500,floori(cap[3]*.9))
+	var q=s.strategy.plan(s,c.side)
+	var rally=c.p in q.get("bases",[])
+	if q:
+		target=mini(cap[3],maxi(ceili(cap[3]*(.95 if rally else .9 if front else .73)),s.strategy.pressure.get(c.p,0)))
 	var want=f.EMPTY.duplicate()
-	if now[3]<target*(.85 if front else .7):
+	if now[3]<target*(1. if rally else .85 if front else .7):
 		want[3]=lot(target-now[3],room[3],f.LOT[3])
 	var men=now[3]+want[3]
 	var cost=kit(s,men)
@@ -74,11 +82,16 @@ func request(s,c,rank):
 	var daily=other+ceili(men*s.economy.RESERVE_FOOD*.001)
 	# Food covers residents, stationed troops and arriving reserves.
 	var floor_food=maxi(4000,daily*8)
+	var desired=maxi(8000,daily*16)
+	if q:
+		var horizon=35 if front else 30 if rally else 22
+		desired=mini(cap[4],maxi(8000,daily*horizon+ (q.quota if rally else 0)))
+		floor_food=int(desired*.8)
 	if now[4]<floor_food:
-		want[4]=lot(maxi(8000,daily*16)-now[4],room[4],f.LOT[4])
+		want[4]=lot(desired-now[4],room[4],f.LOT[4])
 	if not want.max():return {}
 	var hungry=now[4]<daily*4
-	var score=(100 if front else 0)+(80 if hungry else 0)+(25 if want[3]>0 else 0)
+	var score=(70 if rally else 0)+(100 if front else 0)+(80 if hungry else 0)+(25 if want[3]>0 else 0)
 	return {p=c.p,want=want,now=now,other=other,priority=score+float(want[3])/maxi(target,1)}
 
 func available(s,c):
@@ -128,22 +141,28 @@ func plan(s,ranks,cash):
 	var busy={}
 	for t in s.state.convoys:
 		if t.side==s.player:continue
+		if t.has("recipient"):
+			active[t.side]=active.get(t.side,0)+1
+			continue
 		if t.dest in s.cities and s.cities[t.dest].type=="city":
 			busy[t.dest]=true
 			active[t.side]=active.get(t.side,0)+1
 		if t.dest<0 and t.get("retry",false):busy[t.p]=true
 	var needs=[]
 	for p in ranks:
-		if p in busy:continue
+		if p in busy or (s.state.has("plans32") and not s.strategy.plan(s,s.cities[p].side)):continue
 		var r=request(s,s.cities[p],ranks[p])
 		if r:needs.append(r)
 	needs.sort_custom(func(a,b):return a.priority>b.priority if a.priority!=b.priority else a.p<b.p)
 	var sent={}
+	for t in s.state.convoys:
+		if t.has("recipient") and t.age==0:sent[t.side]=sent.get(t.side,0)+1
 	var depots={}
 	for r in needs:
 		var c=s.cities[r.p]
 		var side=c.side
-		if active.get(side,0)>=ACTIVE or sent.get(side,0)>=ORDERS:continue
+		var limits=limits32(s,side)
+		if active.get(side,0)>=limits[1] or sent.get(side,0)>=limits[0]:continue
 		if cash[side]<=f.supply.CASH_FLOOR or s.economy.payroll(s,side).days:continue
 		if not depots.has(side):
 			depots[side]={}
@@ -152,9 +171,24 @@ func plan(s,ranks,cash):
 				if f.supply.threatened(s,town):continue
 				var stock=available(s,town)
 				if stock.max():depots[side][town.p]=stock
-		var choice=choose(s,c,r,cash[side]-f.supply.CASH_FLOOR,depots[side])
+		# A staging depot may forward delivered stock, but never borrow expected
+		# shipments or strip another front of its assigned defensive core.
+		var sources=depots[side].duplicate()
+		if s.strategy.role(s,c) in ["急防","前线"]:
+			for p in s.strategy.plan(s,side).get("bases",[]):
+				var depot=s.cities[p]
+				if p==c.p or p in busy or not f.open(s,depot,side) or f.supply.threatened(s,depot):continue
+				var supply=available(s,depot)
+				supply[3]=mini(supply[3],maxi(0,depot.guard-ceili(f.limits(s,depot)[3]*.75)))
+				if supply.max():sources[p]=supply
+		var choice=choose(s,c,r,cash[side]-f.supply.CASH_FLOOR,sources)
 		if not choice:continue
 		if f.dispatch(s,side,choice.origin,c.p,choice.cargo)>0:
+			s.strategy.count(s,"convoys")
+			s.strategy.count(s,"grain",choice.cargo[4])
+			s.strategy.count(s,"men",choice.cargo[3])
+			if choice.origin in ranks:s.strategy.count(s,"relay")
+			busy[choice.origin]=true
 			depots[side].erase(choice.origin)
 			cash[side]-=choice.cost
 			sent[side]=sent.get(side,0)+1

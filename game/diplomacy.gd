@@ -73,6 +73,15 @@ func strength(h,side,amount):
 func draw(h):
 	var s=h.s
 	var q=s.alliance.pending(s)
+	if q.get("peace32",false):
+		h.window("议和请求",112)
+		h.center(720,236,s.side_name(q.side)+"遣使求和",28,h.gold)
+		h.center(720,310,"停战十回合    ·    对方奉上 %d 金"%q.gift,22)
+		h.center(720,383,"签约后双方撤销冲突的行军与围城命令，和约优先于盟约。",18)
+		h.center(720,430,"双方均可保留现有领地。关闭视为拒绝。",17,h.muted)
+		h.button(474,535,220,"同意议和","接受盟约",h.jade)
+		h.button(746,535,220,"拒绝议和","拒绝盟约")
+		return
 	if q:
 		h.window("续盟请求" if q.renew else "结盟请求",112)
 		h.center(720,236,s.side_name(q.side)+("的盟约已到期" if q.renew else "提议与我方结盟"),28,h.gold)

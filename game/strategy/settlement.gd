@@ -272,6 +272,7 @@ func secure(s,a,p,manual={}):
 		report.lost=post.men
 		report.kill=manual.kill if manual else ceili(post.men*.35)
 		a.men-=report.kill
+		s.corps.sync(a)
 		s.river.capture(s,p,a.side)
 	if manual:
 		report.manual=manual.duplicate()

@@ -18,6 +18,19 @@ func plan(s):
 		if s.economy.modern:
 			var totals=s.recruits.balance(s,side)
 			budget=s.ai.economists[s.ai.profile(s,side)].budget(s.economy.funds[side],totals,budget)
+		var grand=s.strategy.plan(s,side)
+		if grand and s.ai.profile(s,side) not in s.ai.planners:
+			var emergency=s.cities.values().any(func(t):return t.side==side and (s.war.current(s,t) or s.strategy.pressure.get(t.p,0)>t.guard))
+			if emergency or s.alliance.partners(s,side).any(func(y):return s.cities.values().any(func(t):return t.side==y and s.war.current(s,t))):
+				var proposal=s.ai.propose(s,side,r,budget,policy)
+				var opts=difficulty.rank(s,side,proposal.choices,r,budget).filter(func(v):return v.get("reinforce",false) or v.goal!=v.target)
+				if execute(s,side,r,budget,opts,"待命")=="已出征":
+					s.state.ai_status[side]="驰援"
+					continue
+			if grand.target<0 or s.armies.values().any(func(a):return a.side==side and a.has("ford_watch")):ford_watch(s,side,r,budget)
+			if grand.target>=0:s.strategy.operations.order(s,side,grand)
+			s.state.ai_status[side]=grand.phase
+			continue
 		if s.economy.modern and ford_watch(s,side,r,budget):
 			s.state.ai_status[side]="增援渡口"
 			continue
@@ -51,7 +64,7 @@ func ford_watch(s,side,r,budget):
 		if a.side==side:
 			if a.has("objective"):active+=1
 			if a.has("ford_watch"):watch=a
-		elif a.men>=500 and not a.retreat and not a.get("returning",false) and not a.has("block") and s.peace.fighting(s,side,a.side):
+		elif a.men>=500 and s.strategy.visible(s,side,a.p) and not a.retreat and not a.get("returning",false) and not a.has("block") and s.peace.fighting(s,side,a.side):
 			enemies.append(a)
 	if watch:
 		var p=watch.ford_watch
@@ -114,7 +127,7 @@ func execute(s,side,r,budget,choices,status,paired=false,watch=false):
 		if watch:
 			if c.p!=d.p or not s.river.public_bank(s,option.goal) or c.gov in option.names:continue
 		elif reinforcing:
-			if level<2 or d.side!=side or option.goal!=d.p or s.war.current(s,d):continue
+			if (level<2 and not s.strategy.plan(s,side)) or d.side!=side or option.goal!=d.p or s.war.current(s,d):continue
 		elif option.goal==d.p:
 			if d.side==side or s.at_peace(side,d.side):continue
 		else:
@@ -308,7 +321,7 @@ func secure(s,a,p,manual={}):
 # Do not use the player's retreat flag: a returning AI is still a legal target.
 func stand(s,a,c):
 	s.stop(a)
-	for k in ["ford_watch","last_threat","objective","relief","reinforce","returning","retry_day","origin","rest","departure","bank","rush"]:
+	for k in ["op32","move32","role32","post32","ford_watch","last_threat","objective","relief","reinforce","returning","retry_day","origin","rest","departure","bank","rush"]:
 		a.erase(k)
 	a.p=c.p
 	a.pos=s.point(c.p)
@@ -347,7 +360,7 @@ func safe_step(s,a,p):
 func withdraw(s,a):
 	if a.id not in s.armies:return
 	s.stop(a)
-	for k in ["ford_watch","last_threat","relief","reinforce","objective","station","rest","rush","departure"]:
+	for k in ["op32","move32","role32","post32","ford_watch","last_threat","relief","reinforce","objective","station","rest","rush","departure"]:
 		a.erase(k)
 	a.returning=true
 	a.camp=false
@@ -393,13 +406,14 @@ func move(s,a,dt,after_tick=false):
 		if not town or town.side!=a.side or s.war.current(s,town) or not safe_step(s,a,a.path[0]):
 			withdraw(s,a)
 			return
+	if not returning and s.strategy.operations.hold(s,a):return
 	if a.get("reinforce",false) and s.cities[a.objective].side!=a.side:
 		s.peace.cancel(s,a)
 		return
 	if a.get("relief",false) and not s.armies.values().any(func(b):return b.has("block") and b.p==a.objective):
 		s.peace.cancel(s,a)
 		return
-	if s.economy.modern and not a.grain and not returning:
+	if s.economy.modern and a.men>0 and not a.grain and not returning:
 		s.peace.cancel(s,a)
 		return
 	if not a.has("objective") or not a.path or a.get("rest",0.)>0:
@@ -444,7 +458,7 @@ func move(s,a,dt,after_tick=false):
 		a.p=p
 		landed=true
 	for b in s.armies.values():
-		if returning:break
+		if returning or a.has("move32"):break
 		if b.side==a.side or s.at_peace(a.side,b.side) or b.port>=0:continue
 		if b.p!=p and b.p!=a.p and b.p not in s.links[a.p]:continue
 		if s.muster.posted(s,b):continue
@@ -486,6 +500,13 @@ func move(s,a,dt,after_tick=false):
 	a.path.pop_front()
 	if a.path.is_empty():
 		s.scouting[a.id]={action="收兵",p=p,men=a.men,place=s.cities[p].title if p in s.cities else "抵达目的地"}
+		if a.get("reinforce",false) and p in s.cities and s.cities[p].side==a.side and s.cities[p].type=="city" and s.room_for(s.cities[p],a):
+			stand(s,a,s.cities[p])
+			return
+		if a.has("op32"):
+			a.mode=a.role32+"待命"
+			a.camp=true
+			return
 		if a.get("ford_watch",-1)==p:
 			a.mode="驻守渡口"
 			s.scouting[a.id]={action=a.mode,p=p,men=a.men,place=s.river.docks[p]}

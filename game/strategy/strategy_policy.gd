@@ -42,6 +42,7 @@ func propose(s,side,r,budget):
 			for n in officers:
 				if n in group or n==c.gov or group.size()==3:continue
 				if men-s.capacity(group)>=800:group.append(n)
+		if modern and s.strategy.plan(s,side):group=s.strategy.operations.roster(s,c,"rough")
 		men=mini(men,s.capacity(group))
 		if men<500:continue
 		ready+=1

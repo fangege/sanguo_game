@@ -190,11 +190,13 @@ static func automate(s,ledgers):
 		if not budgets.has(x):
 			var b=books[x]
 			var reserve=maxi(3000,4*b.expense)+maxi(0,-b.net)*6
+			if x!=s.player and s.strategy.plan(s,x).get("target",-1)>=0:reserve+=mini(12000,s.strategy.plan(s,x).quota/2)
 			budgets[x]=mini(s.economy.funds[x]-reserve,int(s.economy.funds[x]*.4))
 		if budgets[x]<price(s,c,1):continue
 		var data=s.corps.db.cities[c.id]
 		var danger=false
 		for a in s.armies.values():
+			if x!=s.player and not s.strategy.visible(s,x,a.p):continue
 			if a.side==x or a.port>=0 or a.retreat or a.men<=0:continue
 			if x==s.player and not s.sight.army(s,a):continue
 			if s.point(a.p).distance_to(s.point(c.p))>4*s.STEP:continue
@@ -210,6 +212,7 @@ static func automate(s,ledgers):
 			30+5*data.commerce+(55 if b.net<300 else 0),45 if c.pop<s.economy.limits(c).pop*.8 else 8,
 			90 if level(c,"校场")==0 else 52,32+data.horses*10,15+mini(56,c.pool.size()*14),
 			113 if danger else 21,12+data.iron*9+(38 if scarce else 0),36+data.wood*7+(45 if x not in workshops and rank(c)>=2 else 0)]
+		if x!=s.player and s.strategy.plan(s,x):s.strategy.priorities(s,c,priority,data)
 		for i in KINDS.size():
 			var k=KINDS[i]
 			var n=c.get("structures",{}).get(k,0)+1

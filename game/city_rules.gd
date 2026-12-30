@@ -298,6 +298,7 @@ func city_focus(s,c):
 	if not modern or c.type!="city":return ""
 	if c.side==s.player:return c.get("focus","均衡")
 	var z=limits(c)
+	if s.strategy.plan(s,c.side):return s.strategy.focus(s,c,z)
 	var fighting=s.cfg.starts.keys().any(func(other):return other!=c.side and other not in s.state.defeated and s.peace.fighting(s,c.side,other))
 	if c.guard<z.guard*(.9 if fighting else .35):return "征兵"
 	return "发展" if not fighting and c.pop<z.pop else "均衡"

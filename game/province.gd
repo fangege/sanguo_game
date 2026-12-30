@@ -162,6 +162,8 @@ func plan_governors(s,side):
 			var gain=after.gold-base.gold
 			var food=maxi(0,after.crop-base.crop)
 			var value=gain+food*(.6 if base.food<0 else .15)+after.pol*.15
+			if s.strategy.role(s,c)=="发展" and s.strategy.plan(s,side):
+				value+=s.heroes[n].politics*minf(1.,c.pop/60000.)*.35
 			if value>score:
 				score=value
 				best=c

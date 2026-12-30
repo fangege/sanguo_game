@@ -62,6 +62,7 @@ var rng=RandomNumberGenerator.new()
 var revision=0
 var recruits=preload("res://game/strategy/recruitment.gd").new()
 var freight=preload("res://game/strategy/freight.gd").new()
+var strategy=preload("res://game/strategy/grand_strategy.gd").new()
 var regent=preload("res://game/strategy/regent.gd").new()
 var economy=preload("res://game/province.gd").new()
 var encounter=preload("res://game/strategy/encounter.gd").new()
@@ -159,6 +160,7 @@ func passage(x,y):
 
 func reset(side="wei",year="legacy",observe=false,fog=false):
 	departure_alerts.clear()
+	strategy=preload("res://game/strategy/grand_strategy.gd").new()
 	cfg=eras.campaigns[year]
 	economy.modern=year!="legacy"
 	encounter.cancel()
@@ -799,6 +801,7 @@ func daily():
 	state.day+=1
 	var shipping=freight.advance(self)
 	peace.expire(self)
+	strategy.daily(self)
 	var season=int(state.day/90)%4
 	state.weather=["晴","晴","雪" if season==3 else "雨","晴","雾","阴"][state.day%6]
 	for c in cities.values():
@@ -1512,7 +1515,7 @@ func read_campaign(path):
 	for p in cities:
 		var c=s.cities.get(p)
 		if not c is Dictionary or c.get("side") not in starts or c.get("id")!=cities[p].id or not Works.valid(c) or not corps.Drill.valid(c,corps):return {}
-	if not freight.valid(self,s):return {}
+	if not freight.valid(self,s) or not strategy.valid(s,starts):return {}
 	return s
 
 # Resolve all newly blocked positions before routing. A blocked enemy still on a
@@ -1549,6 +1552,7 @@ func load_game(path=save_path):
 	if not s:return false
 	encounter.cancel()
 	departure_alerts.clear()
+	strategy=preload("res://game/strategy/grand_strategy.gd").new()
 	state=s
 	cfg=eras.campaigns[eras.year_of(s)]
 	economy.funds=state.funds

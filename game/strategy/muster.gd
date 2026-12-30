@@ -206,6 +206,12 @@ func odds(s,e):
 	return clampi(roundi(100.*power[0]/maxf(1,power[0]+power[1])),1,99)
 func prepare(s,e,manual):
 	scan(s,e)
+	var attacking=1 if e.get("protect",false) else 0
+	var lead=primary(s,e)[attacking]
+	if lead.has("op32") and lead.op32==e.p and e.p in s.cities and (e.f==-1 or e.get("protect",false)) and not e.get("sortie",false):
+		s.strategy.count(s,"assaults")
+		var attached=e.aids.filter(func(r):return r.on and not r.town and r.side==attacking and s.armies[r.key].get("op32",-1)==e.p and s.armies[r.key].side==lead.side)
+		if attached:s.strategy.count(s,"joint_assaults")
 	for o in primary(s,e):
 		if o.has("squads"):s.cities[o.p].aided=s.state.day
 		else:o.aided=s.state.day

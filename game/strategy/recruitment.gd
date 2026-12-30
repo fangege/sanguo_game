@@ -273,7 +273,7 @@ func plan(s,side):
 	if room<=0 or e.payroll(s,side).days:return 0
 	# Refill a friendly formation before considering another expedition.
 	for a in s.armies.values():
-		if a.side!=side or a.p not in s.cities or a.port>=0 or a.retreat:continue
+		if a.side!=side or a.p not in s.cities or a.port>=0 or a.retreat or a.has("move32") or a.has("op32"):continue
 		var c=s.cities[a.p]
 		if c.side!=side or c.guard<=e.rules.ai.reserve:continue
 		var add=mini(policy.reinforce(s,a,c,room),mini(s.capacity(a.names)-a.men,c.guard-int(e.rules.ai.reserve)))
@@ -309,6 +309,12 @@ func plan(s,side):
 			if cash-fee<maxi(400,b.salary+b.custody+b.field) or reason(s,c,n):continue
 			var u=s.heroes[n]
 			var value=policy.value(u,c,fee)
+			var q=s.strategy.plan(s,side)
+			if q:
+				if c.type!="city":value-=60
+				elif c.p in q.bases and c.pool.size()<3:value+=85+u.lead*.2
+				elif c.pool.size()==1 and c.guard>=2000:value+=36
+				elif not c.gov:value+=u.politics*.4
 			if value>score:score=value;pick=n;host=c
 	if host and hire(s,host,pick):
 		room-=maxi(0,b.net-balance(s,side).net)

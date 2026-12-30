@@ -12,7 +12,7 @@ var frontlines=preload("res://game/strategy/front_supply.gd").new()
 
 func threatened(s,c):
 	for a in s.armies.values():
-		if a.side==c.side or a.men<=0 or a.retreat or a.port>=0:continue
+		if not s.strategy.visible(s,c.side,a.p) or a.side==c.side or a.men<=0 or a.retreat or a.port>=0:continue
 		if not s.peace.fighting(s,c.side,a.side):continue
 		if s.point(c.p).distance_to(s.point(a.p))<=3.01*s.STEP:return true
 	return false
@@ -44,6 +44,11 @@ func request(s,c):
 func surplus(s,c):
 	var b=s.economy.raw_ledger(s,c)
 	var keep_food=maxi(4000,(b.mouths+b.army)*8)
+	if s.strategy.plan(s,c.side):
+		var strategic=s.strategy.role(s,c) in ["前线","急防","集结"]
+		var days=10 if s.strategy.role(s,c)=="集结" else 20 if strategic else 10
+		keep_food=maxi(3000,(b.mouths+b.army)*days)
+		return [maxi(0,c.guard-s.strategy.keep(s,c)),maxi(0,c.grain-keep_food)]
 	var keep_men=maxi(LOW_MEN,ceili(c.guard*.4))
 	return [maxi(0,c.guard-keep_men),maxi(0,c.grain-keep_food)]
 
@@ -93,6 +98,9 @@ func plan(s):
 		if not choice:continue
 		if s.freight.dispatch(s,c.side,choice.origin,c.p,choice.cargo)>0:
 			cash[c.side]-=choice.cost
+	for x in s.state.get("plans32",{}):
+		for p in s.strategy.plan(s,x).bases:
+			if s.cities[p].side==x:ranks[p]=maxi(1,ranks.get(p,0))
 	frontlines.plan(s,ranks,cash)
 
 # Divert stranded AI cargo to an open home town. Never teleport cargo.

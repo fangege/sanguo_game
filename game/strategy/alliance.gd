@@ -52,7 +52,9 @@ func valid(state,starts):
 		var y=ask.get("side","")
 		if y not in starts or y==state.player or y in state.defeated or typeof(ask.get("renew"))!=TYPE_BOOL:return false
 		var mine=pairs.get(state.player,{})
-		if ask.renew:
+		if ask.get("peace32",false):
+			if ask.renew or typeof(ask.get("gift"))!=TYPE_INT or ask.gift<0 or ask.gift>1200:return false
+		elif ask.renew:
 			if mine.get(y)!=state.day:return false
 		elif y in mine or mine.size()>=LIMIT or pairs.get(y,{}).size()>=LIMIT:return false
 	if typeof(state.get("renewal_seed",0))!=TYPE_INT:return false
@@ -115,7 +117,7 @@ func situation(s):
 	return stats
 
 func score(s,x,y,stats,gift=0):
-	return s.ai.diplomats[s.ai.profile(s,x)].score(s,x,y,stats,gift)+s.regent.difficulty.coalition(s,x,y,stats)
+	return s.strategy.affinity(s,x,y)+s.ai.diplomats[s.ai.profile(s,x)].score(s,x,y,stats,gift)+s.regent.difficulty.coalition(s,x,y,stats)
 
 # Shared wars alone should not perpetuate a treaty. Only treat a front
 # recorded for both signatories as a direct common enemy.
@@ -134,6 +136,8 @@ func renewal_context(s,x,y,stats):
 func renewal_risk(s,x,y,stats,context):
 	var style=s.ai.profile(s,x)
 	var rate={"none":30,"indirect":22,"direct":15,"strong":2}[context]
+	if s.strategy.plan(s,x).get("enemy","") and s.peace.fighting(s,y,s.strategy.plan(s,x).enemy):
+		return {rate=2,reason="共同对敌，保持主战方向"}
 	if context=="strong":
 		return {rate=rate,reason="共同强敌仍在，双方需要彼此支援"}
 	var reason={"none":"暂无共同敌人","indirect":"只有同盟牵连，缺少共同战线","direct":"双方正与同一敌军交战"}[context]
@@ -224,6 +228,11 @@ func answer(s,accept):
 	var x=s.player
 	var y=q.side
 	s.state.erase("invitation")
+	if q.get("peace32",false):
+		var ok=accept and s.strategy.ratify_peace(s,y,x,q.gift)
+		announce(s,("与%s议和十回合，获赠 %d 金"%[s.side_name(y),q.gift]) if ok else "未与"+s.side_name(y)+"达成和议")
+		next_renewal(s)
+		return
 	var willing=false
 	if accept:
 		var stats=situation(s)
@@ -254,6 +263,7 @@ func daily(s):
 		if x==s.player or x in unavailable:continue
 		for y in stats:
 			if y in unavailable or (y!=s.player and x>=y) or blocked(s,x,y):continue
+			if pending(s).get("peace32",false) and x==pending(s).side:continue
 			if y==s.player and (pending(s) or s.state.day<s.state.get("next_invite",0)):continue
 			var a=score(s,x,y,stats)
 			var b=score(s,y,x,stats) if y!=s.player else a

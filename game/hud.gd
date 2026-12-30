@@ -853,7 +853,9 @@ func city():
 				button(x0,532,61,label,"切换"+label,jade if focus==label else pale)
 				if focus==label:draw_line(Vector2(x0+10,571),Vector2(x0+51,571),gold,2)
 				explain(Rect2(x0,532,61,38),tips[i])
-		elif focus:center(279,540,focus+"中",16,gold)
+		elif focus:
+			var job=s.strategy.plan(s,c.side).get("jobs",{}).get(c.p,"")
+			center(279,540,(job+" · " if job else "")+focus+"中",16,gold)
 		if own and c.type=="city":
 			var building=c.get("project",{})
 			var label="建设  ·  %d / %d"%[s.Works.occupied(c),s.Works.slots(c)]

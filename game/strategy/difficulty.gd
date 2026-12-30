@@ -4,7 +4,7 @@ extends RefCounted
 func danger(s,side,level):
 	var threats={}
 	for a in s.armies.values():
-		if a.side==side or a.port>=0 or a.retreat or s.at_peace(side,a.side):continue
+		if not s.strategy.visible(s,side,a.p) or a.side==side or a.port>=0 or a.retreat or s.at_peace(side,a.side):continue
 		var goal=a.get("objective",a.path.back() if a.path else -1)
 		if goal in s.cities and s.cities[goal].side==side and a.path.size()<=(12 if level==2 else 22):
 			threats[goal]=threats.get(goal,0)+a.men
@@ -15,7 +15,7 @@ func danger(s,side,level):
 
 func rank(s,side,choices,r,budget):
 	var level=s.ai.level(s)
-	if level==1 or not s.economy.modern:return choices
+	if (level==1 and not s.strategy.plan(s,side)) or not s.economy.modern:return choices
 	if level==0:
 		for v in choices:v.score=-s.point(v.origin).distance_to(s.point(v.goal))
 		choices.sort_custom(func(a,b):return a.score>b.score)
@@ -45,7 +45,7 @@ func rank(s,side,choices,r,budget):
 		ranked.append(v)
 	for p in danger_map:
 		var town=s.cities[p]
-		if town.guard>=danger_map[p]*1.3 or s.war.current(s,town):continue
+		if s.muster.strength_at(s,town)>=danger_map[p]*1.3 or s.war.current(s,town):continue
 		if s.armies.values().any(func(a):return a.side==side and a.get("objective",-1)==p):continue
 		for c in s.cities.values():
 			if c.side!=side or c.p in danger_map or c.pool.size()<2 or s.war.current(s,c):continue
@@ -53,9 +53,11 @@ func rank(s,side,choices,r,budget):
 			if distance>14:continue
 			var available=c.pool.filter(func(n):return n!=c.gov and not s.heroes[n].injury)
 			if not available:continue
-			var group=[available[0]]
+			var group=s.strategy.operations.roster(s,c,"rough",2) if s.strategy.plan(s,side) else [available[0]]
 			var men=mini(s.capacity(group),mini(c.guard-int(r.reserve),int(c.guard*.4)))
-			men=mini(men,mini(s.economy.free_beds(town),int(budget*1000/s.economy.PAY.min())))
+			var free=s.economy.free_beds(town)
+			if town.type=="city" and s.room_for(town,{id=-1,men=1}) and s.strategy.plan(s,side):free=maxi(free,men)
+			men=mini(men,mini(free,int(budget*1000/s.economy.PAY.min())))
 			if men<500:continue
 			ranked.append({origin=c.p,target=p,goal=p,names=group,men=men,reinforce=true,score=30.-distance})
 	ranked.sort_custom(func(a,b):return a.score>b.score)

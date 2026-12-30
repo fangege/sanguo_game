@@ -76,6 +76,7 @@ static func tick(s):
 		s.corps.sync(c)
 		if not c.mix[0]:continue
 		var mode=preference(s,c)
+		if c.side!=s.player and s.strategy.role(s,c)=="集结":mode=3
 		var order=ORDERS[mini(mode,3)]
 		var left=[0,0,0]
 		for i in order:left[i]=mini(space(c,i),scale(c,i)*SPEED[i])

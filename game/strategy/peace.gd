@@ -187,6 +187,7 @@ func seek_relief(s,x):
 	for y in s.cfg.starts:
 		var pair=key(x,y)
 		if y==x or y==s.player or y in s.state.defeated or pair not in s.state.get("fronts",{}) or s.at_peace(x,y):continue
+		if s.strategy.plan(s,x).get("enemy","")==y or s.strategy.plan(s,y).get("enemy","")==x:continue
 		if not reach(s,x,y,false):continue
 		var b=s.recruits.balance(s,y)
 		if not s.ai.diplomats[s.ai.profile(s,y)].relief(b,s.economy.funds[y]):continue
