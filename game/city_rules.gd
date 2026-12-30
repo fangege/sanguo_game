@@ -1,4 +1,5 @@
 extends RefCounted
+const Prisoners=preload("res://game/strategy/prisoners.gd")
 const Works=preload("res://game/strategy/construction.gd")
 var sites=JSON.parse_string(FileAccess.get_file_as_string("res://data/cities.json"))
 var scale=JSON.parse_string(FileAccess.get_file_as_string("res://data/city_rules.json"))
@@ -504,6 +505,8 @@ func odds(force,defense,attackers,defending):
 	if attackers*10<defending:return 0
 	return clampi(roundi(100.*force/maxf(1.,force+defense)),1,99)
 func assault(s,c,a,plan,manual={}):
+	var pre_attacker=s.muster.troop(s,a) if not manual else []
+	var pre_guard=s.muster.troop(s,c) if not manual else []
 	var before=c.guard
 	var total=a.men
 	var wall=c.wall
@@ -562,11 +565,20 @@ func assault(s,c,a,plan,manual={}):
 		c.leaders=[]
 		c.spirit=70
 	var impact=""
+	var captives=manual.get("prisoners",{})
+	if not manual and before>0 and total>0:
+		if won:captives=Prisoners.duel(pre_guard,before-c.guard,total-a.men)
+		else:
+			captives=Prisoners.duel(pre_attacker,total-a.men,before-c.guard)
+			a.men=0
+	# Automatic waves record actual combat losses. Remove routed troops
+	# only after the final wave, so the per-wave casualty ledger stays true.
+	if manual.get("rounds",[]) and not won and captives:a.men=0
 	if modern and before:
 		var deaths=total-a.men+before-c.guard
 		for row in manual.get("aids",[]):deaths+=row.get("loss",0)
 		# Captured soldiers leave the loser but do not count as deaths.
-		deaths-=manual.get("captured_total",0)
+		deaths-=captives.get("total",manual.get("captured_total",0))
 		impact=war.damage(s,c,a,won,maxi(0,deaths))
 	a.erase("rush")
-	return {impact=impact,win=won,own=total,other=before,lost=total-a.men,kill=before-c.guard,foes=names,waves=rounds,wall_loss=wall-c.wall,detail="  /  ".join(notes),reserve=before-first.men}
+	return {prisoners=captives,impact=impact,win=won,own=total,other=before,lost=total-a.men,kill=before-c.guard,foes=names,waves=rounds,wall_loss=wall-c.wall,detail="  /  ".join(notes),reserve=before-first.men}

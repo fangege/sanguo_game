@@ -1,15 +1,19 @@
 extends RefCounted
 
-# Only a hex command collapse carries a per-detachment prisoner manifest.
-# The winning field army has first claim. Never convert a rejected type.
-func absorb(s,e,army=null,town=null):
+const Prisoners=preload("res://game/strategy/prisoners.gd")
+
+# Only settle a legitimate result once. Captured and successfully recruited
+# are different figures when there is no room in the winning formation.
+func absorb(s,e,army=null,town=null,ledger={}):
+	if e.has("surrender"):return
 	var result=e.get("manual",{})
-	if not result.has("captured") or e.has("surrender"):return
+	var row=ledger if ledger else result.get("prisoners",e.get("prisoners",{}))
+	if not row:return
 	var corps=s.corps
-	var stock=corps.ZERO.duplicate()
-	for part in result.captured.values():stock=corps.add(stock,part)
-	var total=corps.total(stock)
-	var names=army.names if army!=null else (e.left if e.win else e.right)
+	var stock=row.mix.duplicate()
+	var total=row.total
+	if army!=null and (army.men<=0 or army.id not in s.armies):army=null
+	var names=army.names if army!=null else []
 	
 	var joined=corps.ZERO.duplicate()
 	var reserve=corps.ZERO.duplicate()
@@ -32,6 +36,9 @@ func absorb(s,e,army=null,town=null):
 	var stored=corps.total(reserve)
 	e.surrender={total=total,joined=added,reserve=stored,dismissed=total-added-stored,
 		army_mix=joined,reserve_mix=reserve}
+	e.surrender.merge(row,true)
+	e.erase("prisoners")
+
 
 func apply(s,manual):
 	if s.event.get("kind")!="提示":return
@@ -114,7 +121,7 @@ func resolve_sortie(s,e,a,c,manual):
 	for n in e.left+e.right:s.heroes[n].energy=maxi(0,s.heroes[n].energy-16)
 	# Finish the prisoner transfer before checking the besieger's strength.
 	if relieved:absorb(s,e,null,c)
-	elif a.men>0:absorb(s,e,a)
+	else:absorb(s,e,a)
 	if a.men<=0:
 		s.war.clear(s,a)
 		s.regent.resettle(s,a.side,a.names,0,a.grain,a.p)
@@ -192,7 +199,7 @@ func finish_battle(s,e,a,win):
 	s.msg(("攻克" if win else "失利于")+e.title)
 	s.outcomes()
 
-# Background field, siege and ford outcomes keep their original casualty rules.
+# The defensive report reverses left/right. The capture ledger stays winner-relative.
 func siege(s,a,c,manual={}):
 	if s.at_peace(a.side,c.side):return
 	var atk=s.growth.best(s,a.names)
@@ -207,7 +214,7 @@ func siege(s,a,c,manual={}):
 	var attack={}
 	if manual:
 		attack={win=not manual.win,lost=manual.kill,kill=manual.lost,rounds=manual.rounds,
-			aids=manual.get("aids",[]),captured_total=manual.get("captured_total",0),wall_held=manual.get("wall_held",false)}
+			aids=manual.get("aids",[]),prisoners=manual.get("prisoners",{}),captured_total=manual.get("captured_total",0),wall_held=manual.get("wall_held",false)}
 	if not notice and not manual:
 		attack=s.muster.bots(s,a,post,c.p)
 	var battle=s.economy.assault(s,post,a,atk,attack)
@@ -236,9 +243,6 @@ func siege(s,a,c,manual={}):
 			s.armies.erase(a.id)
 		if notice or s.sight.seen(c.p):s.msg(c.title+"守军击退"+source)
 	s.scouting[a.id]={action="攻克" if won else "攻城败退",p=c.p,men=a.men,place=c.title,own=notice}
-	if won and s.stationed(a):
-		var entered="%s部 %d 人进驻%s"%[a.names[0],a.men,c.title]
-		battle.impact=entered if not battle.impact else battle.impact+" · "+entered
 	var bench=garrison.filter(func(n):return n not in defenders)
 	var report={rescued=rescued,impact=battle.impact,win=not won,own=own,other=other,left=defenders,left_bench=bench,right=attackers,lost=lost,kill=kill,title=source,defense=true,waves=battle.waves,detail=battle.detail,wall_loss=battle.wall_loss,p=c.p,plan=def,enemy_plan=atk,fates=fates}
 	if attack.has("aids"):
@@ -247,8 +251,11 @@ func siege(s,a,c,manual={}):
 	if manual:
 		report.manual=manual.duplicate()
 	s.corps.sync(c)
-	# Captured soldiers go to the town reserve separately from the occupying team.
-	absorb(s,report,null,c)
+	# Reinforce the occupying team first, then use free beds in the town.
+	absorb(s,report,a if won else null,c,battle.get("prisoners",{}))
+	if won and s.stationed(a):
+		var entered="%s部 %d 人进驻%s"%[a.names[0],a.men,c.title]
+		report.impact=entered if not report.impact else report.impact+" · "+entered
 	s.chronicle(report,old,a.side)
 	if notice:s.event=report
 	s.outcomes()
@@ -262,6 +269,7 @@ func secure(s,a,p,manual={}):
 	var side=post.side
 	var won=not manual.win if manual else a.men>post.men
 	var report={win=not won,p=p,title=post.title,left=[],right=a.names.duplicate(),own=post.men,other=a.men,fates={}}
+	var pre_attack=s.muster.troop(s,a)
 	if not won:
 		post.men=maxi(1,post.men-(manual.lost if manual else ceili(a.men*.25)))
 		report.lost=report.own-post.men
@@ -277,6 +285,9 @@ func secure(s,a,p,manual={}):
 	if manual:
 		report.manual=manual.duplicate()
 		a.mix=manual.survivors[-2].duplicate()
+	elif report.own and report.other:
+		var pre_post=[report.own,0,0,0,0,0,0]
+		report.prisoners=Prisoners.duel(pre_post,report.lost,report.kill) if won else Prisoners.duel(pre_attack,report.kill,report.lost)
 	absorb(s,report,a if won else null)
 	s.chronicle(report,side,a.side)
 	if side==s.player:s.event=report
@@ -291,27 +302,32 @@ func field(s,a,b,p):
 	s.growth.battle(s,winner.names,true)
 	s.growth.battle(s,loser.names,false)
 	var before=winner.men
-	winner.men=maxi(1,winner.men-ceili(loser.men*.25*s.growth.loss(s.growth.best(s,winner.names))))
-	var report={p=p,win=true,title="野战",left=winner.names.duplicate(),right=loser.names.duplicate(),own=before,other=loser.men,lost=before-winner.men,kill=loser.men-int(loser.men*.35)}
+	var defeated=loser.men
+	var row={}
+	if auto:
+		row=auto.get("prisoners",{})
+		winner.mix=auto.survivors[-1 if wins else -2].duplicate()
+		winner.men=s.corps.total(winner.mix)
+	else:
+		winner.men=maxi(1,before-ceili(defeated*.25*s.growth.loss(s.growth.best(s,winner.names))))
+		row=Prisoners.duel(s.muster.troop(s,loser),defeated-int(defeated*.35),before-winner.men)
+	var report={p=p,win=true,title="野战",left=winner.names.duplicate(),right=loser.names.duplicate(),own=before,other=defeated,lost=before-winner.men,kill=defeated}
 	if auto:
 		report.aids=auto.aids
 		if not wins:
 			for r in report.aids:r.side=1-r.side
 	s.corps.sync(winner)
-	s.chronicle(report,winner.side,loser.side)
-	loser.men=int(loser.men*.35)
+	loser.men=0
 	s.corps.sync(loser)
+	absorb(s,report,winner,null,row)
+	s.chronicle(report,winner.side,loser.side)
 	s.scouting[loser.id]={action="交战败退",p=p,men=loser.men,place="败于"+winner.names[0]+"部"}
 	s.scouting[winner.id]={action="击退"+loser.names[0],p=p,men=winner.men}
 	if loser.has("block"):
 		s.war.clear(s,loser)
 		s.state.relief=s.state.get("relief",0)+1
-	if loser.men>0:
-		s.river.separate(s,winner,loser)
-		s.regent.withdraw(s,loser)
-	else:
-		s.regent.resettle(s,loser.side,loser.names,0,loser.grain,loser.p)
-		s.armies.erase(loser.id)
+	s.regent.resettle(s,loser.side,loser.names,0,loser.grain,loser.p)
+	s.armies.erase(loser.id)
 	if s.sight.seen(p):s.msg(winner.names[0]+"击退"+loser.names[0]+"部")
 
 func occupy(s,a,c,garrison,fates,source):

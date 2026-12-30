@@ -134,7 +134,7 @@ func meet(h):
 			var counts=e.totals[i]
 			h.center(279,y+7,e.sides[i]+("  ·  胜" if e.win==(i==0) else "  ·  败"),18,h.gold)
 			h.center(279,y+37,"%d  →  %d 兵"%[total,total-lost],17)
-			h.center(279,y+65,"兵力损失  %d"%lost,17,h.coral)
+			h.center(279,y+65,("主力减员  %d" if e.has("surrender") else "兵力损失  %d")%lost,17,h.coral)
 			h.center(279,y+97,"阵亡 %d    负伤 %d"%[counts["阵亡"],counts["负伤"]],15,h.white)
 			h.center(279,y+125,"被俘 %d    投降 %d"%[counts["被俘"],counts["投降"]],15,h.amber)
 		else:
@@ -168,9 +168,20 @@ func meet(h):
 			h.center(720,710,e.impact,16,h.gold)
 		if e.has("surrender"):
 			var row=e.surrender
-			h.center(279,529,("我军" if e.win else "敌军")+"俘兵 %d  补队 %d"%[row.total,row.joined],15,h.gold)
-			h.center(279,557,"预备 %d  解散 %d"%[row.reserve,row.dismissed],15,h.white)
-			h.explain(Rect2(178,524,202,60),"俘兵含参战援军余兵。兵损含被俘人数，无法统领的兵种解散。")
+			if row.has("alive"):
+				var rate="无战损" if not row.loss else "%.1f%%"%(row.rate*100.)
+				var title=e.sides[0 if e.win else 1]
+				h.center(279,523,"%s俘兵 %d"%[title,row.total],15,h.gold)
+				h.center(279,545,"余兵 %d   伤俘 %d"%[row.alive,row.wounded],14,h.white)
+				h.center(279,566,"伤俘率 "+rate+"  ·  详情",14,h.amber)
+				var detail="含援军 · 胜方战损 %d    败方战损 %d    其中阵亡 %d"%[row.winner_loss,row.loss,row.dead]
+				detail+="\n败方余兵全部被俘。伤俘率为败方战损占比 × 40%，最低 10%。"
+				detail+="\n俘兵 %d    补队 %d    预备 %d    解散 %d"%[row.total,row.joined,row.reserve,row.dismissed]
+				if e.has("waves"):detail+="\n攻城 %d 轮    城防 −%d"%[e.waves,e.wall_loss]
+				h.explain(Rect2(178,523,202,64),detail)
+			else:
+				h.center(279,529,("我军" if e.win else "敌军")+"俘兵 %d  补队 %d"%[row.total,row.joined],15,h.gold)
+				h.center(279,557,"预备 %d  解散 %d"%[row.reserve,row.dismissed],15,h.white)
 		else:
 			h.center(279,530,e.get("escape_result",e.get("manual",{}).get("reason","兵损含伤亡与溃散")),14,h.gold if e.has("escape_result") else h.muted)
 		if e.has("waves") and not e.has("surrender"):

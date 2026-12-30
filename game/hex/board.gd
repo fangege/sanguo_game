@@ -34,6 +34,7 @@ var raid_turn=-1
 var winner=-1
 var deployed=[false,false]
 var surrendered=false
+var withdrew=false
 var reason=""
 var penalty=0
 var trace=[]
@@ -267,6 +268,10 @@ func finish():
 	if phase!=army.attacker:fire_tower()
 
 func lose(s,why):
+	withdrew=why=="主动撤退"
+	if not withdrew:
+		end(1-s,why+"，余兵被俘")
+		return
 	var rest=army.total(s)
 	penalty=ceili(rest*(.10 if spec.siege else .05))
 	var mix=Army.Protocol.portion(army.count.slice(s*7,s*7+7),rest-penalty)
@@ -284,7 +289,8 @@ func result():
 	# An intact keep can still win on time even after the last defender falls.
 	if winner!=army.attacker and not breached() and Army.Protocol.total(r.survivors[-1-winner])==0:
 		r.wall_held=true
-	if surrendered:
+	r.withdraw=withdrew
+	if not withdrew and army.total(1-winner)>0:
 		# Include only the deployed part of each relief force. Returning these same
 		# soldiers via survivors would duplicate them at the source.
 		r.captured={}

@@ -642,12 +642,22 @@ func finish(win,retreat=false):
 		survivors[u.source][u.branch]+=n
 	var left=survivors[-1].reduce(func(a,b):return a+b)
 	var right=survivors[-2].reduce(func(a,b):return a+b)
-	if defending and not win:left=0
+	var prisoners={}
+	if not retreat:
+		var living=0
+		for group in spec.groups:
+			if group.side!=int(win):continue
+			prisoners[group.slot]=survivors[group.slot].duplicate()
+			living+=Protocol.total(prisoners[group.slot])
+			survivors[group.slot].fill(0)
+		if living==0:prisoners={}
+	if not win and (defending or not retreat):left=0
 	left=mini(men[0],maxi(left,int(win)))
 	right=0 if win else mini(men[1],maxi(1,right))
 	result=Protocol.result(spec,"rts",win,men[0]-left,men[1]-right)
 	result.seconds=ceili(elapsed)
 	result.withdraw=retreat
+	if prisoners:result.captured=prisoners
 	for group in spec.groups:
 		var n=left if group.slot==-1 else right if group.slot==-2 else Protocol.total(survivors[group.slot])
 		if n!=Protocol.total(survivors[group.slot]):survivors[group.slot]=Protocol.portion(group.mix,n)

@@ -1,4 +1,5 @@
 extends RefCounted
+const Prisoners=preload("res://game/strategy/prisoners.gd")
 const Works=preload("res://game/strategy/construction.gd")
 # Owns the only pending settlement ticket. No references to campaign objects cross the boundary.
 const Protocol=preload("res://game/shared/contract.gd")
@@ -145,7 +146,9 @@ func checked_result(request,answer,expected):
 		clean.captured_total=0
 		for part in clean.captured.values():clean.captured_total+=Protocol.total(part)
 	clean.automatic=clean.mode=="auto"
-	return clean.duplicate(true)
+	clean=clean.duplicate(true)
+	Prisoners.settle(request,clean)
+	return clean
 
 func accept(s,answer,expected=""):
 	if pending.is_empty() or not is_same(source_event,s.event) or s.event.get("kind")!="提示":return false

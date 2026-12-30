@@ -1276,7 +1276,12 @@ func chronicle(e,side,other_side):
 	e.note="%s · %s胜   %s损%d  %s损%d"%[loc,e.sides[0 if e.win else 1],e.sides[0],e.lost,e.sides[1],e.kill]
 	if e.has("surrender"):
 		var row=e.surrender
-		e.note+="  俘兵%d  补队%d  预备%d  解散%d"%[row.total,row.joined,row.reserve,row.dismissed]
+		e.note="%s · %s胜   胜方战损%d  败方战损%d"%[loc,e.sides[0 if e.win else 1],row.winner_loss,row.loss]
+		e.note+="  俘兵%d"%row.total
+		e.note+="（余兵%d，伤俘%d"%[row.alive,row.wounded]
+		if row.loss:e.note+="，伤俘率%.1f%%"%(100.*row.rate)
+		e.note+="）"
+		e.note+="  补队%d  预备%d  解散%d"%[row.joined,row.reserve,row.dismissed]
 	if e.get("rescued",[]):e.note+="  解救俘将 "+"、".join(e.rescued)
 	if e.has("escape_result"):e.note+="  "+e.escape_result
 	if e.get("impact",""):e.note+="  "+e.impact

@@ -39,14 +39,13 @@ static func valid(spec,r):
 	if r.win and not spec.defending and total(r.survivors[-2])>0:return false
 	if spec.defending and not r.win and total(r.survivors[-1])>0:return false
 	if r.has("captured"):
-		if r.mode!="hex" or r.withdraw or not r.captured is Dictionary:return false
+		if r.mode not in ["hex","rts"] or r.withdraw or not r.captured is Dictionary:return false
 		var loser=int(r.win)
 		var count=0
 		var groups=0
 		for group in spec.groups:
 			if group.side!=loser:continue
 			groups+=1
-			if group.slot<0 and not group.names:return false
 			if total(r.survivors[group.slot])!=0:return false
 			var taken=r.captured.get(group.slot)
 			if not taken is Array or taken.size()!=7:return false

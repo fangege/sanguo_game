@@ -1,4 +1,5 @@
 extends RefCounted
+const Prisoners=preload("res://game/strategy/prisoners.gd")
 const Works=preload("res://game/strategy/construction.gd")
 
 const POP=Works.POP
@@ -449,13 +450,23 @@ func sortie(s,c,forced=false):
 	var lost=mini(c.guard-1,ceili(a.men*.24)) if win else ceili(c.guard*s.rng.randf_range(.5,1.))
 	var kill=mini(a.men-1,ceili(a.men*.65)) if win else mini(a.men-1,ceili(c.guard*.22))
 	var report={win=win,own=c.guard,other=a.men,left=line.names,right=a.names.duplicate(),lost=lost,kill=kill,title=c.title+"出击",p=c.p,fates={},plan=line.plan,enemy_plan=atk}
-	c.guard-=lost
-	a.men-=kill
+	var row=Prisoners.duel(s.muster.troop(s,a),kill,lost) if win else Prisoners.duel(s.muster.troop(s,c),lost,kill)
+	if win:report.kill=a.men
+	else:report.lost=c.guard
+	c.guard-=report.lost
+	a.men-=report.kill
 	s.corps.sync(a)
 	s.corps.sync(c)
+	s.encounter.settlement.absorb(s,report,null if win else a,c if win else null,row)
 	s.chronicle(report,c.side,a.side)
 	s.state.ai_battles+=1
-	after_sortie(s,a,c,win)
+	if a.men:
+		after_sortie(s,a,c,win)
+	else:
+		clear(s,a)
+		s.regent.resettle(s,a.side,a.names,0,a.grain,a.p)
+		s.armies.erase(a.id)
+		s.state.breakouts=s.state.get("breakouts",0)+1
 
 func after_sortie(s,a,c,win):
 	if win or a.men<minimum(c) or a.men<=0:
