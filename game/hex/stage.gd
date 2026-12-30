@@ -10,6 +10,7 @@ var region=Rect2(0,66,1140,694)
 var forts={}
 var flags={}
 var engines={}
+var ladder_model
 var medium={}
 # A short-lived militia pose for a ranged crew. The formation ID, badge,
 # combat record and model used outside the strike do not change.
@@ -199,6 +200,9 @@ func setup(board,pack=null,roster=null):
 	terrain.style=style
 	b=board
 	battle=b.spec
+	if b.ladder.present:
+		ladder_model=preload("res://game/hex/ladder_model.gd").new()
+		add_child(ladder_model)
 	add_child(sparks)
 	add_child(cam)
 	cam.projection=Camera3D.PROJECTION_ORTHOGONAL
@@ -551,6 +555,9 @@ func update_units(scene):
 			for i in man[1].size():
 				man[1][i].rotation.x=(1. if i%2 else -1.)*(1. if i<2 else -1.)*.62*stride
 		if flags.has(id):flags[id].rotation.y=PI*.5+.15*sin(scene.clock*3.+id)
+	if ladder_model:
+		ladder_model.visible=b.ladder.present
+		if ladder_model.visible:ladder_model.place(self,b.ladder)
 	if b.urban():reveal_garrison()
 	for node in shots:node.visible=false
 	for node in debris:node.visible=false

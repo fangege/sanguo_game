@@ -47,6 +47,7 @@ var arts=preload("res://game/hex/stratagems.gd").new()
 const Lead=preload("res://game/shared/leadership.gd")
 var routed=[0,0]
 var relief_points=[0.,0.]
+var ladder=preload("res://game/hex/ladder.gd").new()
 var brain=preload("res://game/hex/brain.gd").new()
 
 static func at(x,y):
@@ -147,6 +148,7 @@ func _init(req):
 	if city!=VOID and not urban():spawn(14,1-phase,city,8,"城防")
 	for u in units.values():
 		if u.k==7:bind_at(u)
+	ladder.setup(self)
 	begin()
 
 func urban():
@@ -179,6 +181,9 @@ func build_city(level,hp):
 		if hp<=0:land[p]="缺口"
 	for x in [3,4]:land[at(x,4)]="平原"
 	land[city]="主城"
+
+func access_open():
+	return breached() or (ladder.present and ladder.raised)
 
 func breached():
 	if not urban():return forts.get(city,0)<=0
@@ -224,6 +229,7 @@ func spawn(id,s,p,k,title):
 	units[id]={id=id,s=s,p=p,k=k,title=title,mp=0,done=true,moved=false,guard=false,skill="",plans=[],used={},effects={},resolve=Lead.START,aura=0,weak=false,bound=-1}
 
 func begin():
+	ladder.start_turn(self)
 	for u in units.values():
 		if u.s!=phase:continue
 		u.skill=""
@@ -370,7 +376,7 @@ func can_enter(u,p,origin=null):
 	if on_wall(p):
 		return u.k in WALL_TROOPS and dist(a,p)==1 and (column(a)>WALL_X or on_wall(a))
 	if on_wall(a) and column(p)<=WALL_X:return false
-	if urban() and p==city and u.s==army.attacker and not breached():return false
+	if urban() and p==city and u.s==army.attacker and not access_open():return false
 	return not (p==city and u.s==army.attacker and u.k in [3,6,7])
 
 # The door is a ground-level edge between two open cells. The gate
@@ -401,6 +407,7 @@ func stronghold(p):
 func movement(u,via,charge=false):
 	var costs={u.p:0}
 	if not active(u) or u.mp<=0:return costs
+	var budget=mini(u.mp,ladder.mp) if ladder.carries(u) else u.mp
 	var q=[u.p]
 	var carrying=companion(u)>=0
 	while q:
@@ -416,7 +423,7 @@ func movement(u,via,charge=false):
 			if b==u.p or b not in land or land[b] in ["山峰","护城河"]:continue
 			if charge and stronghold(b):continue
 			var value=costs[a]+step_cost(u,b)+int(dist(a,b)>1)
-			if value>u.mp or value>=costs.get(b,99):continue
+			if value>budget or value>=costs.get(b,99):continue
 			var officer=occupant(b,true) if charge else -1
 			var terminal=officer>=0 and units[officer].s!=u.s
 			if not terminal:
@@ -425,6 +432,14 @@ func movement(u,via,charge=false):
 			costs[b]=value
 			via[b]=a
 			if not terminal:q.append(b)
+	# Ladders terminate movement on the rampart. Never expand through the
+	# wall as part of a ground path or a mounted charge.
+	if not charge and ladder.present and u.p==ladder.foot:
+		for d in DIR:
+			var top=u.p+d
+			if ladder.can_climb(self,u,top):
+				costs[top]=1
+				via[top]=u.p
 	return costs
 
 # Occupied cells never enter reach() or become shortcuts through the line.
@@ -440,6 +455,8 @@ func swap_plan(u,p):
 	if first!=occupant(u.p,true) or second!=occupant(p,true):return {hint="无法换位 · 武将占位"}
 	var cost=step_cost(u,p)
 	var back=step_cost(v,u.p)
+	if (ladder.carries(u) and cost>ladder.mp) or (ladder.carries(v) and back>ladder.mp):
+		return {hint="云梯行动力不足 · 卸下后可换位"}
 	if u.mp<cost:return {hint="无法换位 · %s 需 %d 点行动力"%[u.title,cost]}
 	if v.mp<back:return {hint="无法换位 · %s 需 %d 点行动力"%[v.title,back]}
 	var hint="右键换位 · 本队 %d 点，友军 %d 点"%[cost,back]
@@ -450,6 +467,7 @@ func relocate(u,p,spent,carried):
 	var halt=stopped(u,p)
 	u.mp=0 if halt else u.mp-spent
 	u.p=p
+	ladder.follow(self,u,spent,halt)
 	u.moved=true
 	if carried>=0:
 		var hero=units[carried]
@@ -458,6 +476,7 @@ func relocate(u,p,spent,carried):
 		hero.mp=0 if halt else maxi(0,hero.mp-spent)
 
 func move(u,p):
+	if ladder.climb(self,u,p):return true
 	if not active(u) or p==u.p:return false
 	var plan=swap_plan(u,p)
 	if plan:
@@ -699,6 +718,7 @@ func duel_block(u,p,area=null):
 	return "" if p in area else "本次行动无法到达"
 
 func target(u,p,area=null):
+	if ladder.can_climb(self,u,p):return ""
 	if not active(u) or p not in land or land[p]=="山峰" or (u.k==6 and u.moved and not close_combat(u,p)):return ""
 	if u.skill in arts.RANGE:return u.skill if arts.target(self,u,p) else ""
 	if u.skill and not officer_skill(u):return ""
@@ -829,6 +849,7 @@ func preview(u,p,area=null):
 	return [kind,hit,back]
 
 func detach(u):
+	ladder.drop(u)
 	var carried=companion(u)
 	if carried>=0:units[carried].bound=-1
 	units.erase(u.id)
@@ -905,6 +926,7 @@ func attack(u,p):
 				army.wall=mini(army.wall,ceili(spec.gate_hp*forts[key]/wall_max[key]))
 			elif key==city:army.wall=forts[key]
 			if not forts[key]:
+				if ladder.raised and ladder.top==key:ladder.present=false
 				note=land[p]+"已破"
 				if key==gate or (not urban() and key==city):encourage(u.s)
 				if urban():
@@ -952,7 +974,7 @@ func check_rout(side):
 		var yield_army=fallen[loser] and not fallen[1-loser]
 		if not defeated and not yield_army:continue
 		if loser!=army.attacker and not open:
-			note="守将已全部败退，仍须破墙" if yield_army else "守军已溃败，仍须破墙"
+			note=("守将已退" if yield_army else "守军已溃败")+("，进占主城或破墙" if ladder.present else "，仍须破墙")
 			continue
 		if yield_army and army.total(loser)>0:
 			surrendered=true

@@ -30,6 +30,8 @@ var timer=0.
 var shot_turn=0
 var shot_time=0.
 const FLIGHT=.78
+const LADDER=-2
+const LADDER_BUTTON=Rect2(8,679,104,44)
 var selected=-1
 var b
 var area={}
@@ -104,7 +106,7 @@ func morale_state():
 	return {roster=roster,sides=sides}
 
 func on_map(p):
-	if readout.blocks(p):return false
+	if readout.blocks(p) or (b.ladder.present and LADDER_BUTTON.has_point(p)):return false
 	if AI_TAG.has_point(p) or MORALE[0].has_point(p) or MORALE[1].has_point(p):return false
 	return style.region.has_point(p) and not style.blocks(p) and not (trial and p.x<112 and p.y<(529 if b.spec.siege else 490)) and not confirm and b.winner<0
 
@@ -113,6 +115,7 @@ func select(id):
 	if scene.stage:scene.stage.readied=id
 	area={}
 	paths={}
+	if id==LADDER and ready():area=b.ladder.routes(b)
 	if id in b.units and ready() and b.active(b.units[id]):
 		var u=b.units[id]
 		if u.skill in b.arts.RANGE:
@@ -204,6 +207,10 @@ func command(key):
 		return
 	if key=="震动":
 		scene.motion.shake=not scene.motion.shake
+		return
+	if key=="云梯":
+		if ready() and b.ladder.ready(b):
+			select(-1 if selected==LADDER else LADDER)
 		return
 	if key=="军列":
 		readout.expanded=not readout.expanded
@@ -385,6 +392,7 @@ func input(e,buttons):
 			KEY_J:command("震动")
 			KEY_T:command("射界")
 			KEY_L:command("军列")
+			KEY_Y:command("云梯")
 			KEY_M:command("音效")
 			KEY_E:command("斩将")
 			KEY_R:command("射将")
@@ -415,7 +423,13 @@ func input(e,buttons):
 		var ids=[]
 		for u in b.units.values():
 			if u.p==p:ids.append(u.id)
+		if b.ladder.ready(b) and b.ladder.foot==p:ids.append(LADDER)
 		select(-1 if not ids else ids[(ids.find(selected)+1)%ids.size()])
+	elif e.button_index==MOUSE_BUTTON_RIGHT and selected==LADDER:
+		if b.ladder.transfer(b,p):
+			sound.play(1,point(p).x,-9.,1.18)
+			select(b.ladder.bound if b.ladder.bound>=0 else -1)
+		else:b.note="无法移动云梯 · 仅限民兵、盾兵、枪兵、弓兵"
 	elif e.button_index==MOUSE_BUTTON_RIGHT and selected in b.units:
 		var u=b.units[selected]
 		var saved=scene.snapshot()
@@ -540,6 +554,9 @@ func display_state(u,hover,ok):
 		var id=b.occupant(hover)
 		if id>=0:label+="  "+b.units[id].title
 		var row=b.preview(u,hover,area) if ok else []
+		if ok and b.ladder.can_climb(b,u,hover):
+			label="云梯登城 · 保留城墙耐久"
+			hint="右键登墙 · 随军武将同行，本轮行动结束"
 		var ally=b.joint_officer(u,row[0]) if row else null
 		if ok and u.skill in b.arts.RANGE:
 			var r=b.arts.forecast(b,u,hover)
@@ -594,7 +611,7 @@ func display_state(u,hover,ok):
 			if b.fire_adviser(u) and b.units[id].k in [3,6] and b.units[id].s==u.s and "离间" not in b.units[id].effects:
 				effect+=" · 被动火箭"
 			hint=effect
-		elif ok and hover in area:
+		elif ok and hover in area and not b.ladder.can_climb(b,u,hover):
 			hint="移动消耗 %d"%area[hover]+("  到达即停" if b.stopped(u,hover) else "")
 			if b.urban() and b.column(hover)<b.WALL_X and b.column(u.p)>b.WALL_X and not b.breached():hint="出城 · "+hint
 			if b.urban() and b.column(hover)>b.WALL_X and b.column(u.p)<b.WALL_X and not b.breached():hint="回城 · "+hint
@@ -609,6 +626,12 @@ func display_state(u,hover,ok):
 		if officer>=0 and not combat and (not ok or not u.skill):
 			var hero=b.units[officer]
 			label="%s  生命 %d  统率 %d  全军士气 +%.1f"%[hero.title,hero.hp,hero.lead,hero.spirit if b.ready(hero) else 0.]
+	if selected==LADDER:
+		label="云梯 · 剩余行动 %d / %d"%[b.ladder.mp,b.MOVE[6]]
+		hint="右键移至空地或步弓部队 · 右键原格卸梯"
+		if hover in b.land and not area.has(hover):hint="不可到达 · 骑兵、投石车不能携梯"
+	elif ok and b.ladder.carries(u) and not combat and not hint:
+		hint="携带云梯 · 贴墙后右键金框登城，Y 可移交"
 	return {duel=comparison,unit=u,shown=shown,command=command_info(shown),ok=ok,ready=ready(),retreat=not trial and b.army.attacker==0,
 		archer=u!=null and b.can_snipe(u),tactic=u!=null and not u.plans.is_empty(),guard=ok and not u.moved and u.k<7,
 		label=label,hint=hint,combat=combat,hover=hover,risk=risk,lethal=lethal}
@@ -629,7 +652,16 @@ func draw(h):
 	scene.buildings(h,hover)
 	readout.terrain(h,self,hover)
 	for p in b.land:
-		if ok and p in area and p!=u.p:
+		if selected==LADDER and ready() and p in area:
+			h.draw_colored_polygon(shape(p,46),Color("27b99871"))
+			outline(h,p,46,Color("72ebd1"),1.8)
+			if b.occupant(p)>=0:outline(h,p,44,Color("f9ce75"),3.)
+		if ok and b.ladder.can_climb(b,u,p):
+			outline(h,p,43,Color("ffd47a"),4.)
+			var tip=path_point(p)
+			h.draw_circle(tip,16,Color("553720"))
+			h.center(tip.x,tip.y-12,"登",18,Color("ffe4a6"))
+		elif ok and p in area and p!=u.p:
 			style.movement(h,self,p)
 			if not u.skill and b.stopped(u,p):
 				var mark=path_point(p)+Vector2(0,-16)
@@ -661,6 +693,12 @@ func draw(h):
 	if hover!=b.VOID:outline(h,hover,43,h.white,1.8)
 	scene.fx.ground(h,scene)
 	scene.tokens(h,selected)
+	if b.ladder.present:
+		var badge=stage.terrain.project(stage.ladder_model.position)+Vector2(-20,-24)
+		var tint=Color("ffd383") if b.army.attacker==0 else Color("ffa38b")
+		h.draw_circle(badge,12,Color("362718"))
+		h.draw_arc(badge,12,0,TAU,24,tint,1.8,true)
+		h.center(badge.x,badge.y-11,"梯",16,tint)
 	if ok and u.k==7 and not u.skill and not scene.active():
 		for troop in b.units.values():
 			if troop.k>=7 or troop.s!=u.s or b.army.count[troop.id]<=0:continue
@@ -679,6 +717,12 @@ func draw(h):
 				style.swap_mark(h,path_point(p),hover==p)
 	h.draw_set_transform(Vector2.ZERO,0.,Vector2.ONE)
 	style.panel(h,self,display_state(u,hover,ok))
+	if b.ladder.present and b.winner<0:
+		var info="已架设" if b.ladder.raised else "未绑定" if b.ladder.bound<0 else b.units[b.ladder.bound].title
+		style.plaque(h,LADDER_BUTTON,Color("70502c") if selected==LADDER else style.backing,style.GOLD,6.)
+		h.center(60,680,"敌方云梯" if b.army.attacker else "云梯" if b.ladder.raised else "云梯  Y",15,style.GOLD)
+		h.center(60,700,info if b.ladder.raised else "%s · %d点"%[info,b.ladder.mp],14,style.LIGHT)
+		if ready() and b.ladder.ready(b):h.buttons.append([LADDER_BUTTON,"云梯"])
 	scene.fx.banner(h,scene)
 	if stats_visible and not confirm and b.winner<0:
 		var fps=Engine.get_frames_per_second()

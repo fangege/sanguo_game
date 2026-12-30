@@ -411,6 +411,7 @@ func panel(h,ui,state):
 		else:h.center(53,756,"城",21,GOLD)
 		var title=(leader+" · " if leader else "")+u.title
 		if u.k<7:title+="  %d/%d  士气%d"%[b.army.count[u.id],b.army.initial[u.id],floori(u.resolve)]
+		if b.ladder.carries(u):title+=" · 云梯"
 		if u.k==8:title+="  耐久 %d"%b.forts[b.city]
 		if u.k==7:
 			title+="  命%d 武%d 智%d 统%d"%[u.hp,u.war,u.wit,u.lead]
@@ -418,7 +419,8 @@ func panel(h,ui,state):
 			if u.bound>=0:title+=" · 随"+b.units[u.bound].title
 		if state.command:h.text(78,739,title,17,LIGHT,382)
 		else:h.text(97,742,title,20,LIGHT,361)
-		var desc=("行动%d  射程%d" if state.command else "行动 %d   射程 %d")%[u.mp,b.radius(u)]
+		var pace=mini(u.mp,b.ladder.mp) if b.ladder.carries(u) else u.mp
+		var desc=("行动%d  射程%d" if state.command else "行动 %d   射程 %d")%[pace,b.radius(u)]
 		if u.skill=="射将" and not u.done:desc="射将  %d 点"%u.mp
 		if u.skill=="斩将" and not u.done:desc="冲锋  %d 点"%u.mp
 		if u.skill in b.arts.RANGE and not u.done:desc="全军" if u.skill=="东风" else "施法 %d 格"%b.radius(u)
@@ -440,7 +442,7 @@ func panel(h,ui,state):
 			command_row(h,state.command)
 		else:h.text(97,773,desc,16,BRIGHT[u.s],358)
 	else:
-		h.text(36,744,b.spec.arena+"   ·   "+("破墙后近战占领主城" if b.spec.siege else "击溃对方主力"),17,LIGHT,410)
+		h.text(36,744,b.spec.arena+"   ·   "+("登墙或破门后进占主城" if b.ladder.present else "破墙后近战占领主城" if b.spec.siege else "击溃对方主力"),17,LIGHT,410)
 		h.text(36,773,"左键选择   右键行动   同格再点切换武将",15,BRIGHT[0])
 	if state.unit and state.unit.k==7:
 		var skill=state.unit.skill
@@ -482,7 +484,7 @@ func panel(h,ui,state):
 			h.center(x,y+54,state.risk,17,Color("ff7968") if state.lethal else Color("ffcfb2"))
 			label="右键执行  ·  Esc 取消"
 		hint="红框选定目标，金框为当前部队" if not state.tactic else "查看影响范围后再下令"
-	if not label:label=("破墙后近战占城" if b.spec.siege else "击溃对方主力")+"  ·  到期攻方败"
+	if not label:label=("登墙或破门后占城" if b.ladder.present else "破墙后近战占城" if b.spec.siege else "击溃对方主力")+"  ·  到期攻方败"
 	if ui.paused:label="战斗暂停"
 	if not hint and u and (u.k>=7 or u.skill or b.commander(u) or "离间" in u.effects or b.urban() and u.k in [3,4,5,6]):hint=ui.unit_detail(u)
 	if not state.combat and state.unit and state.tactic and not state.unit.skill:

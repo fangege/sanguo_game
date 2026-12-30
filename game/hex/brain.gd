@@ -9,8 +9,9 @@ func level(b):
 func step(b):
 	if b.winner>=0:return
 	var tier=level(b)
-	if b.urban() and tier>0:
-		if orders.capture(b):return
+	if b.urban():
+		if (tier>0 or b.ladder.raised) and orders.capture(b):return
+		if b.ladder.think(b):return
 		if tier==2 and b.breached() and orders.rotate(b):return
 	if b.urban() and b.phase!=b.army.attacker:
 		if orders.protect_keep(b):return
@@ -215,6 +216,8 @@ func choose(b,options,tier):
 func reply(b,order,blocked):
 	var sim=b.get_script().new(b.spec)
 	sim.units=b.units.duplicate(true)
+	sim.ladder.copy_from(b.ladder)
+	sim.routed=b.routed.duplicate()
 	sim.land=b.land.duplicate()
 	sim.forts=b.forts.duplicate()
 	sim.phase=b.phase
@@ -339,7 +342,7 @@ func siege_move(b,u,home,passenger,tier):
 		return
 	if home and u.k in [3,6] and redeploy(b,u,passenger):return
 	if home and u.k in orders.LINE and orders.take_cover(b,u,passenger):return
-	var broken=b.breached()
+	var broken=b.breached() or (b.ladder.raised and (home or b.column(u.p)>=b.WALL_X))
 	var gap=entry(b)
 	var aim=gap if home or not broken else b.city
 	if home:

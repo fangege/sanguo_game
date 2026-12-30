@@ -6,7 +6,7 @@ const FIRE=[3,6]
 # Occupation ends the battle instantly. If enemy line troops can reach the
 # keep next turn, secure it before considering any pursuit beyond the breach.
 func protect_keep(b):
-	if not b.breached():return false
+	if not b.access_open():return false
 	var id=b.occupant(b.city)
 	if id>=0:return false
 	var routes=null
@@ -218,7 +218,7 @@ func priority(b,v,tier):
 	return rank
 
 func capture(b):
-	if b.phase!=b.army.attacker or not b.breached() or b.hostile(b.city,b.phase):return false
+	if b.phase!=b.army.attacker or not b.access_open() or b.hostile(b.city,b.phase):return false
 	for v in b.units.values():
 		if not b.active(v) or v.k not in LINE or b.dist(v.p,b.city)>v.mp:continue
 		if b.city in b.reach(v) and b.move(v,b.city):return true

@@ -80,7 +80,7 @@ func terrain(h,ui,hover):
 			var u=b.units[ui.selected]
 			if u.k in b.WALL_TROOPS and p in ui.area and p!=u.p:
 				ui.outline(h,p,44,ACTIVE,3.)
-	if b.breached():ui.outline(h,b.city,45,ACTIVE,3.)
+	if b.access_open():ui.outline(h,b.city,45,ACTIVE,3.)
 
 func siege_text(b):
 	if not b.urban():return ""
@@ -114,8 +114,8 @@ func orders(h,ui,state):
 		h.center(126,643,"敌军原地普攻范围 · 不含移动",14,WARM)
 	if b.urban():
 		s.plaque(h,Rect2(128,84,334,62),s.backing,s.GOLD,6.)
-		var goal="守住主城" if b.army.attacker else ("近战进占主城" if b.breached() else "先破门或破墙")
-		if not b.breached() and b.unled(1-b.army.attacker):goal="守将已退 · 仍须破墙"
+		var goal="守住主城" if b.army.attacker else ("近战进占主城" if b.access_open() else "登墙或破门" if b.ladder.present else "先破门或破墙")
+		if not b.army.attacker and not b.access_open() and b.unled(1):goal="守将已退 · 登城或破墙" if b.ladder.present else "守将已退 · 仍须破墙"
 		h.text(142,90,goal+"  ·  含本轮余 %d 轮"%[b.limit-b.turn+1],17,s.LIGHT,310)
 		h.text(142,117,siege_text(b),15,WARM,310)
 	if not expanded:return
