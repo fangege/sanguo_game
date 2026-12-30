@@ -1,0 +1,20 @@
+#zx #veil.scene172{align-items:flex-end;justify-content:center;background:linear-gradient(0deg,#080f16ae,transparent 58%);padding:0 10px max(3dvh,env(safe-area-inset-bottom))}
+#zx .scene172 #paper{width:min(524px,96vw);max-height:63dvh;padding:14px 20px 15px;color:#fff2d4;border:1px solid #dcb9777a;border-radius:6px;background:linear-gradient(118deg,#19282afc,#162328f7);box-shadow:0 8px 44px #080d1580}
+#zx .rescue #paper{background:linear-gradient(115deg,#193c33fa,#24312cf7)}
+#zx .scene172 .caption172{display:flex;align-items:center;justify-content:space-between;letter-spacing:1px;font-size:12px;color:#d1bb91}
+#zx .caption172 b{font-size:18px;color:#ffcf85;letter-spacing:3px}
+#zx #veil.scene172 #paper p{color:#fff3d9;font-size:16px;line-height:1.6;margin:6px 0}
+#zx .scene172 small{color:#d9cbaf;line-height:1.5}
+#zx .scene172 .row{display:flex;margin:10px 0 0;gap:10px}
+#zx .scene172 .row button{flex:1;background:#344748;color:#fff5d9;min-height:39px;border:1px solid #dbc48d70;padding:6px}
+#zx .scene172 .row button.gold{background:#b05028;border-color:#ffbc76b0;flex:1.6}
+#zx .scene172 button:hover,#zx .scene172 button:focus-visible{filter:brightness(1.26)}
+#zx:has(.scene172:not([hidden]),.duel172:not([hidden])) :is(#status,#quest,#note,#action,#tools,#swing,#belt,#pins,.glint171){display:none}
+#zx #cinema.duel172:not([hidden]){display:grid;position:absolute;inset:0;place-items:center;background:#080e15;color:#ecd8ae;letter-spacing:3px;animation:fall172 .86s both}
+@keyframes fall172{0%,30%{opacity:0}57%{opacity:.93}100%{opacity:1}}
+@media(max-height:500px){
+ #zx .scene172 #paper{padding:8px 14px;max-height:54dvh}
+ #zx #veil.scene172 #paper p{font-size:14px;margin:3px 0}
+ #zx .scene172 .row{margin-top:6px}
+ #zx .scene172 small{font-size:12px}
+}
