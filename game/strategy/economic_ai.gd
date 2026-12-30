@@ -21,7 +21,7 @@ func value(u,c,fee):
 	var bonus=0.
 	if style=="rush":bonus=u.lead*.3
 	if style=="guard":bonus=u.politics*.4
-	return (200+u.wit if not c.pool else u.command/50.+u.lead*.3)-fee*.012-c.pool.size()*15+bonus
+	return (200+u.wit if not c.pool else u.lead*1.3)-fee*.012-c.pool.size()*15+bonus
 
 func recruit(s,towns,cash,b):
 	return not (not towns.any(func(t):return t.type=="city" and not t.pool) and (b.count>=towns.size()*(3 if cash>20*(b.salary+b.custody+b.field) else 2)+2 or (b.count>=towns.size()+2 and s.state.day%3!=0)))

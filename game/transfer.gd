@@ -48,7 +48,7 @@ func issue(s,names):
 		seen[n]=true
 	if soldiers<0:return "兵力不能为负"
 	if soldiers>a.men+c.guard:return "城内兵力不足"
-	if soldiers>s.capacity(names):return "统军不足，请退回 %d 兵或增派武将"%(soldiers-s.capacity(names))
+	if soldiers>s.capacity(names):return "统率不足，请退回 %d 兵或增派武将"%(soldiers-s.capacity(names))
 	if food<0 or food>a.grain+c.grain:return "粮草数量不足"
 	if a.grain-food>s.economy.food_room(c):return "本城粮仓不足，请保留部分随军粮"
 	if fee(s,a,c,names)>s.economy.funds[c.side]:return "换装还差 %d 金"%(fee(s,a,c,names)-s.economy.funds[c.side])
@@ -181,13 +181,13 @@ func draw(h):
 		h.center(279,250+i*34,"%s  %d / %d"%item,15,h.coral if item[1]>item[2] else h.white)
 	h.draw_line(Vector2(193,359),Vector2(365,359),h.brass)
 	h.center(279,371,(g.draft.front()+"队" if g.draft else "未选领军")+" · 混编",16,h.gold)
-	h.center(279,404,"统军 %d  ·  行动力 %d"%[s.capacity(g.draft),mini(s.points(a),s.points({names=g.draft}))],14,h.mist)
+	h.center(279,404,"上限 %d  ·  行动力 %d"%[s.capacity(g.draft),mini(s.points(a),s.points({names=g.draft}))],14,h.mist)
 	for i in g.draft.size():
 		var n=g.draft[i]
 		var y=441+i*52
 		h.portrait(n,194,y,42)
 		h.text(250,y+1,n,15,h.white)
-		h.text(250,y+21,"统军 %d"%s.heroes[n].command,13,h.amber)
+		h.text(250,y+21,"上限 %d"%s.growth.troop_limit(s.heroes[n]),13,h.amber)
 	for j in 2:
 		var y=480+j*49
 		var amount=soldiers if j==0 else food

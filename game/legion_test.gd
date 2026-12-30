@@ -21,7 +21,7 @@ func check(g):
 	var h=s.heroes["赵云"]
 	var old=lib.rating(s,"赵云")
 	s.growth.award(s,"赵云",99999)
-	assert(h.command<=10000 and lib.rating(s,"赵云")[4]>old[4] and lib.rating(s,"赵云")[6]==h.command)
+	assert(s.growth.troop_limit(h)<=10000 and lib.rating(s,"赵云")[4]>old[4] and lib.rating(s,"赵云")[6]==s.growth.troop_limit(h))
 	assert(lib.rating(s,"诸葛亮")[6]>0)
 	var stock=[0,0,0,0,8000,6000,0]
 	var n=lib.allocate(s,["赵云","刘备"],stock,14000)

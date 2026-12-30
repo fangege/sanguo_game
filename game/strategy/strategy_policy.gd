@@ -31,7 +31,7 @@ func propose(s,side,r,budget):
 		var officers=c.pool.filter(func(n):return s.heroes[n].injury<=0)
 		if not officers:continue
 		if modern:
-			officers.sort_custom(func(x,y):return s.heroes[x].command-(1600 if x==c.gov else 0)>s.heroes[y].command-(1600 if y==c.gov else 0))
+			officers.sort_custom(func(x,y):return s.growth.troop_limit(s.heroes[x])-(1600 if x==c.gov else 0)>s.growth.troop_limit(s.heroes[y])-(1600 if y==c.gov else 0))
 			if officers.size()==1 and (c.guard<3000 or small):continue
 		var group=[officers.front() if modern else officers.back()]
 		var allowed=budget

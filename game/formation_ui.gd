@@ -98,11 +98,11 @@ func draw(h):
 	var lib=s.corps
 	if mode=="集结":aids(h);return
 	if mode=="将才":
-		h.window(g.hero+" · 兵种统军",112)
+		h.window(g.hero+" · 兵种适性",112)
 		h.portrait(g.hero,216,254,230)
-		h.center(331,507,"总统军  %d"%s.heroes[g.hero].command,23)
+		h.center(331,507,"统率 %d  ·  上限 %d 兵"%[s.heroes[g.hero].lead,s.capacity([g.hero])],23)
 		var strength=lib.mastery(s,g.hero)
-		h.center(331,552,"统军额度由全队共用",17,h.gold)
+		h.center(331,552,"每点统率可带 50 兵",17,h.gold)
 		for j in 7:
 			var rank=strength[j]
 			var y=225+j*53
@@ -130,7 +130,7 @@ func draw(h):
 		for j in [-1,1]:h.button(986 if j<0 else 1152,y+2,70,"−100" if j<0 else "+100","分/%d/%d"%[i,j*100],h.jade,mix[i]>0 if j<0 else mix[i]<n,36)
 	if edit:
 		var reason=issue(g)
-		var tip="各兵种共用统军人数"
+		var tip="各兵种共用带兵上限"
 		if g.panel=="驻城调配":
 			var plan=g.transfer.returns(s,lib.total(mix))
 			if plan.retired:tip=g.transfer.summary(plan)+" · 确认调配后生效"

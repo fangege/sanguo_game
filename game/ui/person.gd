@@ -171,12 +171,13 @@ func draw(h):
 		h.center(350,y,"满级" if full else "%d / %d"%[val,limit],15,h.white)
 		h.gauge(194,y+23,209,6,limit if full else val,limit,[h.HP,h.STAMINA,h.amber][i])
 	h.title(442,205,"能力",21)
-	h.text(532,208,"统军  %d 兵"%u.command,17,h.gold)
+	h.text(532,208,"带兵上限  %d 兵"%sys.troop_limit(u),17,h.gold)
 	for j in 5:
 		var x=476+j*73
 		var attr=sys.data.fields[j]
 		h.center(x,246,["武力","统率","智力","政治","魅力"][j],15,h.mist)
 		h.center(x,268,u[attr],23,h.gold if u[attr]>=90 else h.white)
+		if attr=="lead":h.explain(Rect2(x-33,243,66,53),"统率影响战力，每点可带 50 兵。多将带兵上限相加。")
 		var bonus=Gear.bonus(u).get(attr,0)
 		if bonus:h.explain(Rect2(x-33,243,66,53),"含装备加成 +%d"%bonus)
 	h.text(444,307,"天赋  "+p.skill+"  ·  "+(sys.SKILL[p.skill]+" +%d"%sys.passive(u) if sys.passive(u) else "3 级生效"),16,h.amber)

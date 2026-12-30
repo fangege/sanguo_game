@@ -83,7 +83,7 @@ func ford_watch(s,side,r,budget):
 		if enemies.any(func(b):return b.p in s.links[c.p]):continue
 		var officers=c.pool.filter(func(n):return n!=c.gov and s.heroes[n].injury<=0)
 		if not officers:continue
-		officers.sort_custom(func(x,y):return s.heroes[x].command>s.heroes[y].command)
+		officers.sort_custom(func(x,y):return s.heroes[x].lead>s.heroes[y].lead)
 		var group=[officers[0]]
 		var men=mini(1800,mini(s.capacity(group),int(c.guard/300)*100))
 		if men>=800:towns.append([c,group,men])

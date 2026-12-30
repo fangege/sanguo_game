@@ -82,7 +82,7 @@ func valid(data,starts):
 		for n in data.pending_debuts:
 			if n not in schedule or n in data.heroes or n in data.fallen or data.get("era","legacy")=="legacy":return false
 			if due(data,n)<=data.day or not data.pending_debuts[n] is Dictionary:return false
-			if not data.pending_debuts[n].has_all(["war","energy","loyal","injury","status","command"]):return false
+			if not data.pending_debuts[n].has_all(["war","energy","loyal","injury","status","lead"]):return false
 		for n in data.travelling:
 			if n not in data.ready or typeof(data.travelling[n])!=TYPE_INT or data.travelling[n]<=data.day:return false
 	var seen={}
@@ -184,7 +184,7 @@ func refresh(s,opening=false):
 func price(s,n):
 	var u=s.heroes[n]
 	var best=maxi(maxi(u.war,u.lead),maxi(u.wit,u.politics))
-	var score=.65*best+.25*(u.war+u.lead+u.wit+u.politics+u.charm)/5.+.10*minf(100.,u.command/45.)+s.growth.passive(u)
+	var score=.65*best+.25*(u.war+u.lead+u.wit+u.politics+u.charm)/5.+.10*minf(100.,u.lead)+s.growth.passive(u)
 	return 3000 if score>=91 else 2000 if score>=85 else 1200 if score>=78 else 800 if score>=71 else 400
 
 func reason(s,c,n):

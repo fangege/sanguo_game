@@ -1,6 +1,6 @@
 extends RefCounted
 
-const PEOPLE=[["武将","name",304],["势力","side",395],["等级","level",458],["武力","war",518],["统率","lead",578],["智力","wit",638],["政治","politics",698],["魅力","charm",758],["忠诚","loyal",818],["统军","command",889],["健康","hp",968],["体力","energy",1046],["驻地 / 队伍","place",1172]]
+const PEOPLE=[["武将","name",304],["势力","side",395],["等级","level",458],["武力","war",518],["统率 / 上限","lead",624],["智力","wit",727],["政治","politics",785],["魅力","charm",843],["忠诚","loyal",903],["健康","hp",968],["体力","energy",1046],["驻地 / 队伍","place",1172]]
 const CITIES=[["城池","name",277],["势力","side",357],["太守","governor",436],["人口","pop",536],["净金","net",639],["净粮","harvest",728],["战马","horses",813],["铁矿","iron",891],["木材","wood",969],["预备兵","guard",1072],["城防","wall",1193]]
 
 var faction=""
@@ -122,6 +122,7 @@ func draw(h):
 		for col in cols:
 			var key=col[1]
 			var v="—" if key=="pop" and row.get("type","")=="gate" else str(row[key])
+			if key=="lead":v="%d / %d"%[row.lead,h.s.growth.troop_limit(row)]
 			if key=="side":v=h.s.side_name(row.side) if row.side!="other" else "—"
 			if key in ["biz","agri"]:v+="%"
 			var x=col[2]+(10 if people and key=="name" else 0)

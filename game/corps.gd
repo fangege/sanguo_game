@@ -72,7 +72,7 @@ func allocate(s,names,stock,goal,reinforce=[]):
 func issue(s,names,v,available):
 	if not names:return "请选择武将"
 	if not valid_mix(v):return "兵力数量无效"
-	if total(v)>s.capacity(names):return "超过总统军额度"
+	if total(v)>s.capacity(names):return "超过队伍带兵上限"
 	for i in 7:
 		if v[i]>available[i]:return K[i]+"兵源不足"
 	return ""

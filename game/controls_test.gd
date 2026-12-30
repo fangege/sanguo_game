@@ -681,16 +681,16 @@ func growth_checks(g):
 	var sys=s.growth
 	assert(s.heroes.size()==110 and sys.data.profiles.size()==110)
 	for n in s.heroes:
-		assert(n in sys.data.profiles and s.heroes[n].level==1 and s.heroes[n].command>0)
+		assert(n in sys.data.profiles and s.heroes[n].level==1 and sys.troop_limit(s.heroes[n])>0)
 	var guan=s.heroes["关羽"]
 	var zhou=s.heroes["周仓"]
 	var a=s.armies[0]
-	assert(s.capacity(["关羽","周仓","诸葛亮"])==11600)
-	assert(s.capacity(a.names)==12500)
+	assert(s.capacity(["关羽","周仓","诸葛亮"])==12900)
+	assert(s.capacity(a.names)==13450)
 	sys.award(s,"关羽",900)
 	sys.award(s,"周仓",900)
-	assert(guan.level==10 and guan.war==107 and guan.lead==111 and guan.max_energy==127 and guan.command==6150)
-	assert(zhou.level==10 and zhou.command==3120 and guan.war>zhou.war)
+	assert(guan.level==10 and guan.war==107 and guan.lead==111 and guan.max_energy==127 and sys.troop_limit(guan)==5550)
+	assert(zhou.level==10 and sys.troop_limit(zhou)==3550 and guan.war>zhou.war)
 	g.action("画像/关羽")
 	await draw(g)
 	click(g,Vector2(270,580))
@@ -724,7 +724,7 @@ func growth_checks(g):
 	a.names.erase("法正")
 	c.pool.append("法正")
 	sys.reconcile(s,a)
-	assert(a.men==7600 and c.guard+a.men==limit+1000)
+	assert(a.men==8550 and c.guard+a.men==limit+1000)
 	s.contact(a,s.by_id[s.cfg.starts.wei.capital])
 	assert(s.event.rank==3 and s.event.plan==3)
 	var high=s.event.chance
@@ -743,7 +743,7 @@ func growth_checks(g):
 	var front=s.armies[0].p
 	var before=s.cities[front].guard
 	assert(s.save_game() and s.load_game())
-	assert(s.armies[0].men==12300 and s.cities[front].guard==before+2700)
+	assert(s.armies[0].men==13650 and s.cities[front].guard==before+1350)
 	assert(s.heroes["孙策"].level==1 and s.heroes["孙策"].max_energy==100)
 	print("PASS growth 110 profiles, additive capacity, level cap, loadout, defense, tactics, veteran save and legacy transfer")
 

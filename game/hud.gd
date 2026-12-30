@@ -225,7 +225,7 @@ func strength(a):
 	var cap=0
 	var energy=0
 	for n in a.names:
-		cap+=s.heroes[n].command
+		cap+=s.growth.troop_limit(s.heroes[n])
 		energy+=100.*stamina(s.heroes[n])/s.heroes[n].max_energy
 	return [cap,roundi(float(energy)/maxi(1,a.names.size()))]
 func army_gauges(a,x,y,w,h):
@@ -662,7 +662,7 @@ func window(heading,extra=0):
 	if not s.event and not s.state.ends:button(1048+extra,133,96,"关闭")
 	if not extra and s.timer>0 and not s.event:center(720,654,s.note,16,gold)
 func city_squads(units,own):
-	for col in [[475,"队中武将"],[613,"队伍"],[725,"兵种"],[858,"兵力 / 统军"],[985,"携粮"],[1070,"行动力"],[1185,"管理" if own else ""]]:
+	for col in [[475,"队中武将"],[613,"队伍"],[725,"兵种"],[858,"兵力 / 上限"],[985,"携粮"],[1070,"行动力"],[1185,"管理" if own else ""]]:
 		center(col[0],198,col[1],15,amber)
 	if not units:
 		Art.landscape(self,Rect2(400,294,855,203))
@@ -691,8 +691,8 @@ func city_squads(units,own):
 			portrait(n,x,y+2,35)
 			gauge(x,y+38,35,3,health(u),100,HP)
 			gauge(x,y+42,35,3,stamina(u),u.max_energy,STAMINA)
-			hint.append(n+" "+str(u.command))
-		explain(row,"统军  "+" + ".join(hint)+("    点击选中并定位" if own else ""))
+			hint.append(n+" "+str(s.growth.troop_limit(u)))
+		explain(row,"带兵上限  "+" + ".join(hint)+("    点击选中并定位" if own else ""))
 		center(613,y+11,a.names[0]+"队",16,gold)
 		explain(Rect2(678,y,94,40),s.corps.summary(a))
 		center(725,y+11,s.corps.field_label(a),15,white)
@@ -718,8 +718,8 @@ func troop_bar(x,y,w,value,cap,low,high):
 		draw_line(Vector2(right,y-6),Vector2(right,y+6),mist,1)
 		draw_circle(Vector2(knob,y),9 if hot else 7,gold)
 		draw_circle(Vector2(knob,y),4,ink)
-		explain(area,"拖动调整兵力 · 可调 %d 至 %d 兵 · 统军合计 %d"%[low,high,cap])
-	else:explain(area,"请检查武将统军和城市驻军余量")
+		explain(area,"拖动调整兵力 · 可调 %d 至 %d 兵 · 带兵上限 %d"%[low,high,cap])
+	else:explain(area,"请检查带兵上限和城市驻军余量")
 
 func city():
 	var c=s.cities[g.city_id]
@@ -948,7 +948,7 @@ func dispatch():
 	elif s.corps.conflict(c,mix):issue=s.corps.conflict(c,mix)
 	elif s.economy.funds[c.side]<fee:issue="国库金钱不足"
 	button(178,403,202,"分兵调配","分兵",jade,not g.draft.is_empty())
-	text(180,442,"统军合计   %d"%cap,16,muted)
+	text(180,442,"带兵上限   %d"%cap,16,muted)
 	troop_bar(189,476,180,g.troops,cap,0,limit)
 	button(178,488,51,"−","减兵",pale,g.troops>0)
 	center(279,495,"%d 兵"%g.troops,17,gold)
@@ -1037,10 +1037,10 @@ func officer_table(rows,places,mode):
 	var scope="prison" if city_list and g.prison else "enemy" if mode=="book" and g.panel=="军情" else mode
 	sort_head(scope,"武将",439,80)
 	sort_head(scope,"等级",504,48)
-	sort_head(scope,"统军",996,60)
 	sort_head(scope,"健康",567,72)
 	sort_head(scope,"体力",644,76)
-	for j in 6:sort_head(scope,stats[j],706+47*j,46)
+	var columns=[706,783,860,907,954,1001]
+	for j in 6:sort_head(scope,stats[j],columns[j],104 if j==1 else 46)
 	sort_head(scope,"状态",1056,56)
 	sort_head(scope,"编队" if drafting else "原属 / 去向" if battle and s.event.has("roster") else "阵营" if battle else "驻地 / 身份" if city_list else "原属 / 关押地" if mode=="captives" else "所在城池 / 队伍",1172,168)
 	for i in rows.size():
@@ -1066,14 +1066,13 @@ func officer_table(rows,places,mode):
 		portrait(n,403,y+6,34)
 		text(441,y+12,n,15,gold if picked else white)
 		center(510,y+12,u.level,15,amber)
-		center(996,y+11,u.command,16,amber)
 		gauge(533,y+10,109,8,health(u),100,HP)
 		gauge(533,y+29,109,8,stamina(u),u.max_energy,STAMINA)
 		center(664,y+2,health(u),14)
 		center(664,y+21,stamina(u),14)
 		for j in 6:
 			var v=int(u[keys[j]])
-			center(706+47*j,y+11,v,17,gold if v>=90 else white)
+			center(columns[j],y+11,"%d / %d"%[v,s.growth.troop_limit(u)] if j==1 else v,16 if j==1 else 17,gold if v>=90 else white)
 		center(1056,y+12,u.status,16,muted if u.status=="在役" else gold)
 		if drafting:
 			var label=["领军","同行一","同行二"][slot] if picked else "养伤中" if u.injury else "可选" if enabled else "已满"
@@ -1108,11 +1107,11 @@ func compact_list(names,x,top,w,step,mode):
 		gauge(left+55,mid-10,bw,5,health(h),100,HP)
 		gauge(left+55,mid-2,bw,5,stamina(h),h.max_energy,STAMINA)
 		if draft:
-			text(left+55,mid+6,"带兵 %d"%h.command,13,muted)
+			text(left+55,mid+6,"带兵 %d"%s.growth.troop_limit(h),13,muted)
 			text(x+w-26,y+13,"×",18,gold)
 		else:
 			text(left+132,mid-18,"%d级  武%d"%[h.level,h.war],13,white)
-			text(left+132,mid,"统军 %d"%h.command,13,amber)
+			text(left+132,mid,"上限 %d"%s.growth.troop_limit(h),13,amber)
 			if w>=295:text(x+w-48,mid-12,h.status,15,muted)
 func _draw():
 	if g:
@@ -1847,7 +1846,7 @@ func paint_hint():
 	skin("tip",x,y,w,height)
 	draw_rect(Rect2(x+1,y+1,3,height-2),gold)
 	for j in lines.size():text(x+15,y+11+j*24,lines[j],16,white)
-const ATTRS={"统军":"command","等级":"level","武力":"war","统率":"lead","智力":"wit","政治":"politics","魅力":"charm","忠诚":"loyal","健康":"hp","体力":"energy","武将":"name","状态":"status","编队":"slot","原属 / 去向":"place","阵营":"place","驻地 / 身份":"place","所在城池 / 队伍":"place"}
+const ATTRS={"等级":"level","武力":"war","统率":"lead","智力":"wit","政治":"politics","魅力":"charm","忠诚":"loyal","健康":"hp","体力":"energy","武将":"name","状态":"status","编队":"slot","原属 / 去向":"place","阵营":"place","驻地 / 身份":"place","所在城池 / 队伍":"place"}
 var sorts={}
 func change_sort(mode,col):
 	if not col in ATTRS:return
@@ -1892,16 +1891,15 @@ func sort_head(mode,col,x,w):
 	var hot=r.has_point(g.mouse)
 	var order=sorts.get(mode,[])
 	var active=not order.is_empty() and order[0]==col
-	var desc="点击按"+col+"从高到低排序" if col in ["武力","统率","智力","政治","魅力","忠诚","健康","体力","等级","统军"] else "点击按"+col+"排序"
+	var desc="点击按"+col+"从高到低排序" if col in ["武力","统率","智力","政治","魅力","忠诚","健康","体力","等级"] else "点击按"+col+"排序"
 	if active:desc="点击反向排序" if order[1] else "点击恢复原始顺序"
 	if col=="体力":desc+="  ·  蓝条"
-	if col=="统军":desc+="  ·  三位武将的统军能力直接相加"
-	if col=="统率":desc+="  ·  影响战力，带兵人数由统军决定"
+	if col=="统率":desc+="  ·  影响战力，每点带 50 兵，多将上限相加"
 	if col=="健康":desc+="  ·  红条"
 	explain(r,desc)
 	buttons.append([r,"排序/"+mode+"/"+col])
 	draw_rect(r,pale if hot else Color("254646") if active else Color("ffffff07"))
-	center(x-5 if active else x,199,col,15,gold if active or hot else white)
+	center(x-5 if active else x,199,"统率 / 上限" if col=="统率" else col,15,gold if active or hot else white)
 	if active:
 		var a=x+w/2.0-8
 		var sign=1 if order[1] else -1
@@ -1924,17 +1922,18 @@ func career():
 	center(302,457,"%s   ·   %d 级"%[n,u.level],23,gold)
 	center(302,503,"经验   %d / %d"%[u.xp,sys.need(u)] if u.level<sys.MAX_LEVEL else "已满级",16)
 	gauge(201,537,202,8,u.xp if u.level<sys.MAX_LEVEL else 1,sys.need(u) if u.level<sys.MAX_LEVEL else 1,amber)
-	center(302,564,"统军能力",16,muted)
-	center(302,589,"%d 兵"%u.command,26,amber)
+	center(302,564,"带兵上限",16,muted)
+	center(302,589,"%d 兵"%sys.troop_limit(u),26,amber)
 	var cols=[499,610,717,818,919]
 	for j in 5:center(cols[j],212,["属性","一级","每级","加成","当前"][j],16,muted)
-	for j in 7:
+	for j in sys.data.fields.size():
 		var y=251+44*j
 		var current=u[sys.data.fields[j]]
 		var bonus=current-roundi(p.base[j]+(u.level-1)*p.growth[j])
 		draw_rect(Rect2(453,y,514,42),Color("ffffff09") if j%2==0 else Color("ffffff03"))
-		var row=[["武力","统率","智力","政治","魅力","体力上限","统军能力"][j],int(p.base[j]),"+%.2f"%p.growth[j] if j<5 else "+%d"%p.growth[j],"+%d"%bonus if bonus else "—",current]
+		var row=[["武力","统率","智力","政治","魅力","体力上限"][j],int(p.base[j]),"+%.2f"%p.growth[j] if j<5 else "+%d"%p.growth[j],"+%d"%bonus if bonus else "—",current]
 		for k in 5:center(cols[k],y+8,row[k],17,amber if k==4 else mist if k==2 else white)
+	text(460,517,"统率 %d × %d ＝ %d 兵    ·    多将带兵上限相加"%[u.lead,sys.MEN_PER_LEAD,sys.troop_limit(u)],16,mist)
 	text(460,553,"天赋 · %s   %s +%d    3 级激活，8 级强化"%[p.skill,sys.SKILL[p.skill],sys.passive(u)],16,amber)
 	var fighter={hero=n,labels=[],effects=[],skills=[]}
 	talent_book.init(s.encounter.officer(s,n),fighter)

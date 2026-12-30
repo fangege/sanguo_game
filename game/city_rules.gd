@@ -476,7 +476,7 @@ func collect(s,c,l):
 func defenders(s,c,exclude=""):
 	if c.has("roster"):return c.roster.duplicate()
 	var ready=c.pool.filter(func(n):return not s.heroes[n].injury and s.heroes[n].status not in ["阵亡","被俘"])
-	ready.sort_custom(func(a,b):return s.heroes[a].command>s.heroes[b].command)
+	ready.sort_custom(func(a,b):return s.heroes[a].lead>s.heroes[b].lead)
 	var names=[]
 	for n in c.leaders+ready:
 		if n!=exclude and n in ready and n not in names and names.size()<3:names.append(n)

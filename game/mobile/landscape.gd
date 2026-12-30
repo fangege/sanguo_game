@@ -192,7 +192,7 @@ func roster(h):
 		h.box(78,y,1272,82,h.jade if picked else h.ink,h.gold if picked else h.brass)
 		h.portrait(n,88,y+6,69)
 		h.text(177,y+19,n,29,h.gold)
-		h.text(345,y+22,"武 %d    统 %d    智 %d    政 %d    统军 %d"%[u.war,u.lead,u.wit,u.politics,u.command],26)
+		h.text(345,y+22,"武 %d    统率 %d（%d 兵）    智 %d    政 %d"%[u.war,u.lead,s.growth.troop_limit(u),u.wit,u.politics],26)
 		h.text(1038,y+22,"%d 金 · %d 回合"%[r.price(s,n),rows[n]-s.state.day] if hire else "养伤" if u.injury else "已选" if picked else "选择",26,h.amber)
 		h.buttons.append([Rect2(78,y,1272,82),("求贤/" if hire else "将/")+n])
 	if not names:h.center(720,325,"暂无可选武将",35,h.gold)

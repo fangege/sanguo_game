@@ -11,7 +11,7 @@ func recall(s,units):
 
 func score(s,c,n,slot,style):
 	var u=s.heroes[n]
-	var v=[u.lead*2+u.command*.022,u.war*1.6+u.lead*.5,u.wit*2.5][slot]
+	var v=[u.lead*3.1,u.war*1.6+u.lead*.5,u.wit*2.5][slot]
 	var grades=s.corps.mastery(s,n)
 	v+=grades[6 if style=="siege" else 4 if style=="ride" else 2]*6
 	return v-(46 if n==c.gov else 0)
@@ -41,7 +41,7 @@ func transfer(s,x,q):
 			for n in c.pool:
 				var u=s.heroes[n]
 				if c.gov==n or u.injury or n in c.leaders:continue
-				var merit=(u.wit if to.pool.size()>=2 else u.lead+u.command*.01)-path.size()*1.8
+				var merit=(u.wit if to.pool.size()>=2 else u.lead*1.5)-path.size()*1.8
 				if not best or merit>best.score:best={score=merit,c=c,n=n,path=path}
 		if not best:continue
 		best.c.pool.erase(best.n)

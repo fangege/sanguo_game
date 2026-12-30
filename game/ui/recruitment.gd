@@ -60,8 +60,8 @@ func draw(h):
 	var rows=r.available(s,s.player)
 	var cash=s.economy.funds[s.player]
 	h.text(409,141,"国库 %d 金    每人基础俸禄 %d 金    候选 %d / %d"%[cash,pay,rows.size(),r.LIMIT],17,h.gold)
-	var cols=[278,393,477,560,644,730,820,925,1041,1174]
-	var labels=["武将","武力","统率","智力","政治","魅力","统军","特长","征召费","剩余"]
+	var cols=[278,393,520,647,733,820,925,1041,1174]
+	var labels=["武将","武力","统率 / 带兵上限","智力","政治","魅力","特长","征召费","剩余"]
 	for j in cols.size():h.center(cols[j],199,labels[j],16,h.amber)
 	var i=0
 	for n in rows:
@@ -71,8 +71,8 @@ func draw(h):
 		var hot=h.control(box,"求贤/"+n)
 		h.draw_rect(box,h.jade if selected==n else h.pale if hot else Color("162933") if i%2 else Color("1f3540"))
 		h.portrait(n,185,y+5,40)
-		var data=[n,u.war,u.lead,u.wit,u.politics,u.charm,u.command,s.growth.profile(n).skill,str(r.price(s,n))+" 金",str(rows[n]-s.state.day)+" 回合"]
-		for j in cols.size():h.center(cols[j],y+13,data[j],16,h.gold if j in [0,8] else h.coral if j==9 and rows[n]-s.state.day==1 else h.white)
+		var data=[n,u.war,"%d / %d"%[u.lead,s.growth.troop_limit(u)],u.wit,u.politics,u.charm,s.growth.profile(n).skill,str(r.price(s,n))+" 金",str(rows[n]-s.state.day)+" 回合"]
+		for j in cols.size():h.center(cols[j],y+13,data[j],16,h.gold if j in [0,7] else h.coral if j==8 and rows[n]-s.state.day==1 else h.white)
 		h.explain(box,"点击查看征召后的开支。候选人只在本势力停留四回合。")
 		i+=1
 	if selected in rows and selected in r.schedule and s.eras.year_of(s.state)!="legacy":

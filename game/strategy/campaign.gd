@@ -1060,9 +1060,9 @@ func dispatch(c,group,count,kind,chosen=[]):
 			msg("该武将不在城内或正在养伤")
 			return -1
 		unique.append(n)
-		cap+=heroes[n].command
+		cap+=growth.troop_limit(heroes[n])
 	if count>cap:
-		msg("统军能力不足，最多可带 %d 兵"%cap)
+		msg("统率不足，最多可带 %d 兵"%cap)
 		return -1
 	var mix=chosen if chosen else corps.plan(self,c,null,group,count)
 	var grain=economy.departure_food(c,count,mix,0,economy.court.rate(self,c.side).rations)
@@ -1623,7 +1623,8 @@ func load_game(path=save_path):
 	economy.restore(self)
 	economy.court.clean(self)
 	for n in heroes:growth.refresh(n,heroes[n])
-	for a in armies.values():growth.reconcile(self,a)
+	for n in state.get("pending_debuts",{}):growth.refresh(n,state.pending_debuts[n])
+	for a in armies.values():growth.reconcile(self,a,true)
 	rng.state=s.seed_state
 	recruits.init(self)
 	armory.init(self)

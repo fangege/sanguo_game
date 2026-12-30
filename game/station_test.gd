@@ -48,7 +48,7 @@ func check(g):
 	g.action("出征")
 	g.draft=c.pool.slice(0,3)
 	await draw(g)
-	var cap=s.heroes[g.draft[0]].command+s.heroes[g.draft[1]].command+s.heroes[g.draft[2]].command
+	var cap=50*(s.heroes[g.draft[0]].lead+s.heroes[g.draft[1]].lead+s.heroes[g.draft[2]].lead)
 	drag_bar(g,Vector2(215,476),Vector2(510,476))
 	assert(g.troops==mini(cap,c.guard) and s.capacity(g.draft)==cap)
 	drag_bar(g,Vector2(215,476),Vector2(70,476))

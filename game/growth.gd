@@ -1,5 +1,12 @@
 extends RefCounted
 const MAX_LEVEL=30
+const MEN_PER_LEAD=50
+const PERSONAL_LIMIT=10000
+
+# One source for the UI, field armies, AI and garrison waves.
+static func troop_limit(u):
+	return clampi(int(u.lead)*MEN_PER_LEAD,0,PERSONAL_LIMIT)
+
 const Gear=preload("res://game/strategy/armory.gd")
 const SKILL={"骁勇":"武力","统御":"统率","筹谋":"智力","治政":"政治"}
 const INDEX={"骁勇":0,"统御":1,"筹谋":2,"治政":3}
@@ -9,7 +16,7 @@ var data=JSON.parse_string(FileAccess.get_file_as_string("res://data/growth.json
 var extra_profiles={}
 func profile(n):
 	if n in extra_profiles:return extra_profiles[n]
-	return data.profiles.get(n,{"skill":"统御","base":[65,65,65,65,65,100,2500],"growth":[.5,.5,.5,.5,.5,2,80]})
+	return data.profiles.get(n,{"skill":"统御","base":[65,65,65,65,65,100],"growth":[.5,.5,.5,.5,.5,2]})
 func need(u):return 60+10*(u.level-1)
 func passive(u):return 6 if u.level>=8 else 3 if u.level>=3 else 0
 func refresh(n,u):
@@ -25,7 +32,7 @@ func refresh(n,u):
 		if INDEX[p.skill]==j:v+=passive(u)
 		v+=bonus.get(data.fields[j],0)
 		u[data.fields[j]]=v
-	u.command=mini(10000,u.command)
+	u.erase("command") # obsolete independent stat in old saves
 	u.energy=clampi(u.energy+(u.max_energy-100 if initial else 0),0,u.max_energy)
 func award(s,n,amount):
 	var u=s.heroes[n]
@@ -37,19 +44,19 @@ func award(s,n,amount):
 		u.level+=1
 	if u.level==MAX_LEVEL:u.xp=0
 	if before!=u.level:
-		var prev=u.command
+		var prev=u.lead
 		refresh(n,u)
 		var own=s.armies.values().any(func(a):return a.side==s.player and n in a.names) or s.cities.values().any(func(c):return c.side==s.player and n in c.pool)
 		if own:
-			s.state.log.push_front("第%d回合  %s 升至 %d 级，统军 +%d"%[s.state.day+1,n,u.level,u.command-prev])
+			s.state.log.push_front("第%d回合  %s 升至 %d 级，统率 %d → %d，带兵上限 %d"%[s.state.day+1,n,u.level,prev,u.lead,troop_limit(u)])
 			if s.state.log.size()>30:s.state.log.pop_back()
 func battle(s,names,won):
 	for n in names:award(s,n,46 if won else 22)
 func capacity(s,names):
 	var sum=0
-	for n in names:sum+=s.heroes[n].command
+	for n in names:sum+=troop_limit(s.heroes[n])
 	return sum
-func reconcile(s,a):
+func reconcile(s,a,loading=false):
 	var stock=s.corps.sync(a)
 	var keep=s.corps.allocate(s,a.names,stock,a.men)
 	var extra=a.men-s.corps.total(keep)
@@ -68,6 +75,13 @@ func reconcile(s,a):
 		rest=s.corps.add(rest,sent,-1)
 		if not s.corps.total(rest):break
 	var dismissed=s.corps.total(rest)
+	if loading and dismissed:
+		# No room during save conversion. Keep all seven troop types in
+		# transit and let the existing transport system retry delivery.
+		var t=s.freight.repatriate(s,a.side,a.p,rest)
+		t.returning_reserves=true
+		s.msg("%s队超编 %d 兵，转驻 %d，待归建 %d"%[a.names[0],extra,extra-dismissed,dismissed])
+		return
 	if homes and dismissed:homes[0].pop=mini(s.economy.limits(homes[0]).pop,homes[0].pop+dismissed)
 	s.msg("%s队超编 %d 兵，转驻 %d，解甲 %d"%[a.names[0],extra,extra-dismissed,dismissed])
 func civic(s,c):
