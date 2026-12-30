@@ -168,9 +168,12 @@ func raw_ledger(s,c,staff=null):
 	var custody=c.get("captives",[]).size()*captive_cost()
 	var field=0
 	var posted_food=0
+	var posted_costs={}
 	for a in s.armies.values():
 		if a.side!=c.side:continue
-		if a.p==c.p and s.stationed(a):posted_food+=field_food(a.men,a.get("mix",[]),60,staff.rations)
+		if a.p==c.p and s.stationed(a) and a.men>0:
+			posted_costs[a.id]=field_food(a.men,a.get("mix",[]),60,staff.rations)
+			posted_food+=posted_costs[a.id]
 		var base=home_for(s,a)
 		if base and base.p==c.p:
 			field+=wage(a.men,a.get("mix",[]),rate(s,a))
@@ -178,7 +181,7 @@ func raw_ledger(s,c,staff=null):
 			for n in a.names:salary+=court.pay(s,n,"",staff.posts)
 	field=roundi(field*(1.-staff.military))
 	pay=roundi(pay*(1.-staff.military))
-	return {headcount=headcount,training=1.+staff.training,resources=staff.resources,repair=staff.repair,z=z,book=book,birth_factor=(1.+staff.birth)*Works.factor(c,"民居")*s.armory.multiplier(book,"民书"),stage=stage,coin=coin,crop=crop,mouths=mouths,army=army+posted_food,posted_food=posted_food,pay=pay,salary=salary,custody=custody,field=field,gold=coin-pay-salary-field-custody,food=0 if modern and stage else crop-mouths-army-posted_food,pol=pol,bonus=bonus}
+	return {headcount=headcount,training=1.+staff.training,resources=staff.resources,repair=staff.repair,z=z,book=book,birth_factor=(1.+staff.birth)*Works.factor(c,"民居")*s.armory.multiplier(book,"民书"),stage=stage,coin=coin,crop=crop,mouths=mouths,army=army+posted_food,posted_food=posted_food,posted_costs=posted_costs,pay=pay,salary=salary,custody=custody,field=field,gold=coin-pay-salary-field-custody,food=0 if modern and stage else crop-mouths-army-posted_food,pol=pol,bonus=bonus}
 # Per-turn gross city output. Each row sets the rate on the excess only.
 # Rates are in tenths of a percent, including fractional food rates.
 const GOLD_BANDS=[[0,0],[2000,100],[5000,200],[10000,350],[20000,500],[30000,650]]
@@ -438,6 +441,56 @@ func settle_payroll(s,balance):
 	var own=results[s.player]
 	if own.days:s.bulletin(s.home(),"欠饷",payroll_summary(own))
 
+# The local ledger already charges the full demand. Allocate only its uncovered
+# part, first to squads able to cover it themselves. No cross-squad transfers.
+func posted_stores(s,l):
+	var stores={}
+	for id in l.posted_costs:stores[id]=s.armies[id].grain
+	return stores
+
+func posted_draw(costs,stores,gap):
+	var due={}
+	if gap<=0:return due
+	var ids=costs.keys()
+	ids.sort()
+	for covered in [true,false]:
+		var weights={}
+		var total=0
+		for id in ids:
+			var own=mini(costs[id],stores[id])
+			weights[id]=own if covered else costs[id]-own
+			total+=weights[id]
+		var left=mini(gap,total)
+		gap-=left
+		for id in ids:
+			if not left:break
+			var part=int(left*weights[id]/total)
+			due[id]=due.get(id,0)+part
+			left-=part
+			total-=weights[id]
+		if not gap:break
+	return due
+
+# Return only squads with at most two rounds left at today's rates. Simulate
+# the whole garrison so the same grain cannot be promised to multiple squads.
+func posted_warnings(s,c,l):
+	var warnings={}
+	if l.food>=0 or c.grain> -3*l.food:return warnings
+	var stock=c.grain
+	var stores=posted_stores(s,l)
+	for turn in 3:
+		stock+=l.food
+		if stock>=0:continue
+		var draw=posted_draw(l.posted_costs,stores,-stock)
+		stock=0
+		for id in draw:
+			var cost=l.posted_costs[id]
+			var missing=draw[id]-stores[id]
+			stores[id]=maxi(0,-missing)
+			if missing>0 and not warnings.has(id) and (turn<2 or missing==cost):
+				warnings[id]=cost*(turn+1)-missing
+	return warnings
+
 # Resolve national balances before applying growth or shortages.
 func close_books(s):
 	var books=accounts(s)
@@ -447,6 +500,8 @@ func close_books(s):
 		var l=books[c.p]
 		balance[c.side]+=l.gold
 		supplies[c.p]=c.grain+l.food
+		if supplies[c.p]<0 and l.posted_food and not (modern and l.stage):
+			l.posted_draw=posted_draw(l.posted_costs,posted_stores(s,l),-supplies[c.p])
 		c.grain=maxi(0,supplies[c.p])
 	for side in balance:funds[side]=maxi(0,balance[side])
 	settle_payroll(s,balance)

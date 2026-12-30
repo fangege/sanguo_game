@@ -39,7 +39,7 @@ func go():
 	var other=s.my_units()[1]
 	var uid=a.id
 	var n=a.names.front()
-	var gov=c.gov
+	var gov=c.pool[0]
 	check(e.scale.salary==40 and court.pay(s,n,"",{})==40 and court.pay(s,gov,gov,{})==200,"base")
 	check(not court.appointments(s,side),"vacancies")
 	await press("中枢任免")
@@ -52,20 +52,20 @@ func go():
 	check(court.appointments(s,side).has("丞相"),"click appoint")
 	await press("卸任")
 	check(not court.appointments(s,side),"dismiss")
-	await press("大将军")
-	check(g.hud.council.job=="大将军","toggle")
+	await press("太尉")
+	check(g.hud.council.job=="太尉","toggle")
 	await press("关闭")
 	check(not g.panel,"exit")
-	check(court.appoint(s,side,"丞相",gov),"governor promotion")
-	check(not court.appoint(s,side,"大将军",gov),"dual ministry")
-	check(not court.appoint(s,side,"大将军","不存在"),"invalid")
-	check(court.appoint(s,side,"大将军",n),"commander")
+	check(court.appoint(s,side,"丞相",gov),"minister promotion")
+	check(not court.appoint(s,side,"太尉",gov),"dual ministry")
+	check(not court.appoint(s,side,"太尉","不存在"),"invalid")
+	check(court.appoint(s,side,"太尉",n),"commander")
 	var after=s.recruits.balance(s,side)
-	check(after.count==b.count and after.salary==b.salary+400+560,"salary")
+	check(after.count==b.count and after.salary==b.salary+960+560,"salary")
 	var rate=court.rate(s,side)
 	var base=e.raw_ledger(s,c,court.rate(s,side,{}))
 	var book=e.raw_ledger(s,c)
-	check(book.coin>base.coin and book.crop>base.crop and book.training>1. and book.pay<=base.pay,"output")
+	check(book.coin>base.coin and book.crop>base.crop and book.training==base.training and rate.rations>0. and book.pay<=base.pay,"output")
 	check(after.field<b.field,"wages")
 	print("WEI before ",b.salary,"/",b.net," after ",after.salary,"/",after.net," ",rate)
 	s.heroes[n].injury=1
@@ -76,8 +76,8 @@ func go():
 	c=s.cities[h]
 	a=s.armies[uid]
 	other=s.armies[other.id]
-	check(court.appoint(s,side,"丞相",other.names[0]) and s.recruits.balance(s,side).salary==b.salary+1120,"replace")
-	check(court.appoint(s,side,"丞相","") and court.appoint(s,side,"大将军","") and s.recruits.balance(s,side).salary==b.salary,"vacate")
+	check(court.appoint(s,side,"丞相",other.names[0]) and s.recruits.balance(s,side).salary==b.salary+1520,"replace")
+	check(court.appoint(s,side,"丞相","") and court.appoint(s,side,"太尉","") and s.recruits.balance(s,side).salary==b.salary,"vacate")
 	e.funds[side]=50000
 	c.grain=35000
 	var id=s.freight.dispatch(s,side,h,-1,[0,0,0,0,1000])
@@ -121,16 +121,22 @@ func go():
 	other.station=h
 	check(s.stationed(other) and t.food_checks(s).size()==1,"city supply")
 	c.grain=0
-	check(t.food_checks(s).size()==2,"empty store")
+	check(not t.food_checks(s).any(func(r):return r.id==other.id) if e.ledger(s,c).food>=0 else t.food_checks(s).size()==2,"city income counts")
+	c.guard=50000
+	other.grain=0
+	check(t.food_checks(s).size()==2,"exhausted garrison")
+	other.grain=e.ration(other,s)*3
+	check(t.food_checks(s).size()==1,"carried reserve")
 	other.men=0
 	check(t.food_checks(s).size()==1,"officers exempt")
 	s.reset("shu","228")
 	e.funds.wei=100000
 	court.ai(s,"wei")
-	check(court.appointments(s,"wei").size()==2,"rich AI")
+	check(court.appointments(s,"wei").size()==1,"one appointment per turn")
+	s.state.day+=1
 	e.funds.wei=0
 	court.ai(s,"wei")
-	check(not court.appointments(s,"wei"),"poor AI")
+	check(not court.appointments(s,"wei") or court.estimate(s,"wei",{})<=e.governor_net(s,"wei",e.accounts(s,"wei")),"do not dismiss when tax loss exceeds salary")
 	print("COURT checks=",checks," failures=",failures)
 	g.queue_free()
 	await process_frame

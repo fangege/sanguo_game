@@ -353,7 +353,7 @@ func army_rows(h):
 	pager(h,list.size())
 	h.button(183,630,135,"返回","运返")
 	h.button(1070,190,168,"切换到据点","运城",h.jade)
-	h.text(190,201,"军队送粮    ·    按携粮可用轮数排序，驻城军平时消耗城粮",17,h.gold)
+	h.text(190,201,"军队送粮    ·    按携粮可用轮数排序，驻城先用城粮，携粮补缺",17,h.gold)
 	if not list:h.center(720,372,"暂无带兵的己方军队",20,h.mist)
 	for j in mini(8,list.size()-page*8):
 		var row=list[page*8+j]

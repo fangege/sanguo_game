@@ -147,7 +147,7 @@ func warnings(h):
 	var rows=h.g.turns.low_food
 	h.window("军粮告急   ·   %d 队"%rows.size(),112)
 	h.text(535,142,"余粮不超过两回合，按紧急程度排序",18,h.gold)
-	for col in [[286,"队伍"],[490,"粮食来源"],[684,"余粮"],[831,"净消耗/轮"],[993,"可维持"],[1175,"查看"]]:
+	for col in [[286,"队伍"],[490,"粮食来源"],[684,"可用粮"],[831,"耗粮/轮"],[993,"可维持"],[1175,"查看"]]:
 		h.center(col[0],204,col[1],17,h.amber)
 	var pages=maxi(1,ceili(rows.size()/7.))
 	warning_page=clampi(warning_page,0,pages-1)
@@ -160,10 +160,10 @@ func warnings(h):
 		h.center(490,y+12,r.source,17)
 		h.center(684,y+12,str(r.stock),17)
 		h.center(831,y+12,str(r.cost),17)
-		h.center(993,y+12,"再断粮将溃散" if not r.stock and r.dry>=2 else "已断粮" if not r.stock else "不足一轮" if r.stock<r.cost else "%.1f 轮"%r.days,17,h.coral if r.days<1 else h.gold)
+		h.center(993,y+12,"再断粮将溃散" if r.days<1 and r.dry>=2 else "已断粮" if not r.stock else "不足一轮" if r.stock<r.cost else "%.1f 轮"%r.days,17,h.coral if r.days<1 else h.gold)
 		h.button(1110,y+5,131,"定位","查粮/"+str(r.id),h.jade)
 	h.button(188,625,165,"查看运输队","粮车",h.jade)
-	h.text(374,635,"驻城看城粮，围城看守粮，野外看携粮。",16,h.mist)
+	h.text(374,635,"驻城先用城粮，携粮补缺。被围看守粮。",16,h.mist)
 	pager(h,warning_page,pages,"粮")
 
 func defense_warnings(h):

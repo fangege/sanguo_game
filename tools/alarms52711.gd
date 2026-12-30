@@ -55,7 +55,7 @@ func go():
 	c.siege_food=0
 	check(t.food_checks(s).any(func(r):return r.id==defender.id and not r.stock),"empty siege")
 	s.reset("wei","228")
-	var minister=s.cities[h].gov
+	var minister=s.cities[h].pool[0]
 	check(e.court.appoint(s,"wei","丞相",minister),"promote")
 	var b=s.recruits.balance(s,"wei")
 	var funds=e.funds.wei

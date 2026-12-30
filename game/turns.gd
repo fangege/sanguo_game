@@ -74,6 +74,7 @@ var low_food=[]
 
 func food_checks(s):
 	var books={}
+	var warnings={}
 	var rows=[]
 	for a in s.my_units():
 		if a.men<=0 or not a.names:continue
@@ -89,9 +90,11 @@ func food_checks(s):
 			else:
 				if not books:books=s.economy.accounts(s,s.player)
 				var row=books[c.p]
-				stock=c.grain
-				source=c.title+" · 城粮"
-				cost=maxi(0,-row.food)
+				if c.p not in warnings:warnings[c.p]=s.economy.posted_warnings(s,c,row)
+				if a.id not in warnings[c.p]:continue
+				stock=warnings[c.p][a.id]
+				source=c.title+" · 城+携"
+				cost=row.posted_costs[a.id]
 		if stock>2*cost:continue
 		rows.append({id=a.id,dry=a.get("empty_days",0),name=a.names[0],source=source,stock=stock,cost=cost,days=float(stock)/maxi(1,cost)})
 	rows.sort_custom(func(a,b):return a.days<b.days)

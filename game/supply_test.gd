@@ -21,7 +21,7 @@ func check(g):
 	c.grain=0
 	a.grain=250
 	s.feed_armies()
-	assert(a.empty_days==1 and a.grain==250)
+	assert(a.empty_days==0 and a.grain==250-use)
 	a.men=1000
 	s.corps.sync(a)
 	a.erase("station")

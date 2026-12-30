@@ -834,13 +834,13 @@ func daily():
 	var trained=corps.Drill.tick(self)
 	if trained:bulletin(home(),"内政","本轮训练 %d 人 · 支出 %d 金"%[trained,cash_before-economy.funds[player]])
 	if economy.modern:
-		feed_armies()
+		feed_armies(books)
 		war.tick(self)
 		freight.supply.plan(self)
 		regent.plan(self)
 	else:
 		regent.plan(self)
-		feed_armies()
+		feed_armies(books)
 
 	if not state.ends:Works.automate(self,books)
 
@@ -863,10 +863,11 @@ func grain_base(a):
 func supply_alarm(a):
 	if stationed(a) and war.current(self,cities[a.p]):return false
 	if a.men==0:return false
-	if a.get("empty_days",0)>0:return true
 	if stationed(a):
+		if a.grain>2*economy.ration(a,self):return false
 		var c=cities[a.p]
-		return c.grain<=0
+		return a.id in economy.posted_warnings(self,c,economy.ledger(self,c))
+	if a.get("empty_days",0)>0:return true
 	return a.grain<=economy.ration(a,self)*2 or (a.grain-economy.ration(a,self))*5<grain_base(a)
 func supply_hint(a):
 	if stationed(a) and war.current(self,cities[a.p]):return "驻城吃守粮 · 余 %d 粮"%cities[a.p].get("siege_food",0)
@@ -876,14 +877,14 @@ func supply_hint(a):
 	var cost=economy.ration(a,self)
 	var days=a.get("empty_days",0)
 	var alert=" · 断粮 %d/3"%days if days else ""
-	if days==2:alert+="，本轮仍为零将解散"
 	if stationed(a):
 		var c=cities[a.p]
-		return "%s · 本城粮 %d，每轮领 %d，携粮 %d 不动"%[c.title,c.grain,cost,a.grain]+alert
+		return "%s · 每轮耗 %d，先用城粮 %d，不足用携粮 %d"%[c.title,cost,c.grain,a.grain]+alert
+	if days==2:alert+="，本轮仍为零将解散"
 	var remark="，本轮将有逃兵" if (a.grain-cost)*5<base and days<2 else ""
 	return "携粮 %d / 标准 %d，每轮耗 %d"%[a.grain,base,cost]+alert+remark
-func feed_armies():
-	# Stationed rations have already been deducted by the local city ledger.
+func feed_armies(books={}):
+	# A closed ledger distinguishes an exact payment from an empty store.
 	for a in armies.values():
 		if a.men==0:
 			a.empty_days=0
@@ -892,11 +893,16 @@ func feed_armies():
 		if inside and war.current(self,cities[a.p]):
 			a.empty_days=0
 			continue
-		if not inside:
+		var empty=false
+		if inside:
+			var due=books[a.p].get("posted_draw",{}).get(a.id,0) if a.p in books else (0 if cities[a.p].grain else economy.ration(a,self))
+			empty=a.grain<due
+			a.grain=maxi(0,a.grain-due)
+		else:
 			var carried=a.grain
 			a.grain=maxi(0,a.grain-economy.ration(a,self))
 			if carried and not a.grain:state.dry=state.get("dry",0)+1
-		var empty=(cities[a.p].grain if inside else a.grain)==0
+			empty=a.grain==0
 		a.empty_days=a.get("empty_days",0)+1 if empty else 0
 		var hungry=empty if inside else a.grain*5<grain_base(a)
 		if a.empty_days>=3:
@@ -913,8 +919,8 @@ func feed_armies():
 			a.men-=loss
 			corps.sync(a)
 			if a.side==player:
-				var why=("本城粮尽" if inside else "随军粮耗尽")+" %d/3"%a.empty_days if empty else "携粮低于两成"
-				if a.empty_days==2:why+="，下回合仍为零将解散"
+				var why=("城粮与携粮不足" if inside else "随军粮耗尽")+" %d/3"%a.empty_days if empty else "携粮低于两成"
+				if a.empty_days==2:why+="，下回合再断粮将解散"
 				bulletin(a.p,"缺粮","%s队%s，逃兵 %d 人"%[a.names.front(),why,loss],a.id)
 		a.morale=clampi(a.morale+(-9 if hungry else 4 if a.camp and not economy.payroll(self,a.side).days else 0),10,100)
 		for n in a.names:

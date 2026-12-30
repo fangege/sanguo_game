@@ -1,5 +1,7 @@
 extends RefCounted
 
+var unloading=false
+var amount=0
 var mix=[]
 var uid=-1
 var city=-1
@@ -15,6 +17,7 @@ func allowed(s,id):
 func begin(g,id):
 	if not allowed(g.sim,id):return
 	var a=g.sim.armies[id]
+	unloading=false
 	uid=id
 	mix=[]
 	city=a.p
@@ -31,6 +34,7 @@ func leave(g):
 	g.page=previous_page
 	g.draft=[]
 	uid=-1
+	unloading=false
 
 func fee(s,a,c,names=[]):
 	if not s.economy.modern or not names:return 0
@@ -50,7 +54,7 @@ func issue(s,names):
 	if soldiers>a.men+c.guard:return "城内兵力不足"
 	if soldiers>s.capacity(names):return "统率不足，请退回 %d 兵或增派武将"%(soldiers-s.capacity(names))
 	if food<0 or food>a.grain+c.grain:return "粮草数量不足"
-	if a.grain-food>s.economy.food_room(c):return "本城粮仓不足，请保留部分随军粮"
+	if a.grain-food>unload_limit(s,a):return "本城粮仓不足，请保留部分随军粮"
 	if fee(s,a,c,names)>s.economy.funds[c.side]:return "换装还差 %d 金"%(fee(s,a,c,names)-s.economy.funds[c.side])
 	var picked=desired(s,a,c,names)
 	if s.corps.total(picked)!=soldiers:return "请打开分兵调配，检查各将额度"
@@ -119,17 +123,71 @@ func commit(s,names):
 func bounds(s,names,troop):
 	var a=s.armies[uid]
 	var c=s.cities[city]
-	if not troop:return [maxi(0,a.grain-s.economy.food_room(c)),a.grain+c.grain]
+	if not troop:return [a.grain-unload_limit(s,a),a.grain+c.grain]
 	return [0,mini(a.men+c.guard,s.capacity(names))]
+
+func unload_limit(s,a):
+	var c=s.cities[a.p]
+	return mini(a.grain,maxi(0,s.economy.food_room(c)-s.freight.incoming(s,a.p)[4]))
+
+func unload_reason(s,a):
+	if s.war.current(s,s.cities[a.p]):return "被围时使用守粮"
+	if a.grain<=0:return "本队没有随军粮"
+	if not unload_limit(s,a):return "粮仓没有空位，已为在途粮食留仓"
+	return ""
+
+func unload(s):
+	if not unloading or not allowed(s,uid):return false
+	var a=s.armies[uid]
+	if a.p!=city or unload_reason(s,a) or amount<=0 or amount>unload_limit(s,a):return false
+	var c=s.cities[city]
+	a.grain-=amount
+	c.grain+=amount
+	s.revision+=1
+	s.msg("%s队卸粮 %d 至%s，随军余粮 %d"%[a.names[0],amount,c.title,a.grain])
+	return true
+
+func draw_unload(h,a,c):
+	var limit=unload_limit(h.s,a)
+	h.window("卸粮入仓  ·  "+c.title)
+	for col in [[489,a.names[0]+"队 · 随军粮",a.grain,-amount],[951,c.title+" · 城粮",c.grain,amount]]:
+		var x=col[0]
+		h.skin("quiet",x-192,216,384,146)
+		h.center(x,235,col[1],22,h.gold)
+		h.center(x,282,"%d  →  %d"%[col[2],col[2]+col[3]],27,h.white)
+	h.center(720,389,"卸粮  %d  /  %d"%[amount,limit],26,h.gold)
+	for i in 8:
+		var step=[-999999,-1000,-100,-1,1,100,1000,999999][i]
+		var label="清零" if i==0 else "最多" if i==7 else "%+d"%step
+		h.button(296+107*i,451,100,label,"卸量/"+str(step),h.pale if step<0 else h.jade,amount>0 if step<0 else amount<limit,55)
+	h.center(720,531,"按粮仓余量卸粮，已为在途粮食留仓。出城前可再调粮。",18,h.mist)
+	h.button(300,585,218,"取消","取消调配",h.pale,true,53)
+	h.button(920,585,218,"确认卸粮","确认卸粮",h.jade,amount>0 and amount<=limit,53)
 
 func action(g,k):
 	var s=g.sim
+	if k.begins_with("卸粮/"):
+		var id=int(k.get_slice("/",1))
+		if allowed(s,id) and not unload_reason(s,s.armies[id]):
+			begin(g,id)
+			unloading=true
+			amount=unload_limit(s,s.armies[id])
+		return true
 	if k.begins_with("调配/"):
 		begin(g,int(k.get_slice("/",1)))
 		return true
 	if g.panel!="驻城调配":return false
 	if k in ["关闭","取消调配"]:
 		leave(g)
+	elif unloading:
+		if k=="确认卸粮":
+			if unload(s):leave(g)
+			else:s.msg("驻地或余粮已变化，请重新选择卸粮数量")
+		elif k.begins_with("卸量/"):
+			var step=int(k.get_slice("/",1))
+			var limit=unload_limit(s,s.armies[uid])
+			amount=clampi(amount+step,0,limit) if abs(step)<=1000 else (limit if step>0 else 0)
+		else:return false
 	elif k=="确认调配":
 		if commit(s,g.draft):leave(g)
 	elif k.begins_with("将/"):
@@ -155,6 +213,9 @@ func draw(h):
 	var s=g.sim
 	var a=s.armies[uid]
 	var c=s.cities[city]
+	if unloading:
+		draw_unload(h,a,c)
+		return
 	var pool=h.sorted_names(a.names+c.pool,"transfer")
 	var pages=maxi(1,ceili(pool.size()/5.))
 	g.page=clampi(g.page,0,pages-1)
@@ -202,7 +263,7 @@ func draw(h):
 				var enabled=limits[1]>=limits[0] and (amount>limits[0] if step<0 else amount<limits[1])
 				h.button([398,470,1112,1184][i],487,68,"%+d"%step,"拨/兵/"+str(step),h.pale if step<0 else h.jade,enabled,35)
 			continue
-		h.text(399,y+9,"退回城",15,h.mist)
+		h.text(399,y+9,"卸入城",15,h.mist)
 		h.text(1200,y+9,"调入队",15,h.mist)
 		for i in 8:
 			var step=[-999999,-1000,-100,-1,1,100,1000,999999][i]
@@ -214,7 +275,7 @@ func draw(h):
 		h.center(826,y,"队内 %d %s"%[amount,label],16,h.gold)
 		h.center(826,y+20,"变动 %+d"%(amount-original),12,h.mist)
 	var reason=issue(s,g.draft)
-	var tip="确认后生效 · 城内余 %d 兵、全国余 %d 粮"%[stats[0][1],stats[2][1]]
+	var tip="确认后生效 · 城内余 %d 兵、本城余 %d 粮"%[stats[0][1],stats[2][1]]
 	if plan.retired:tip=summary(plan)
 	if c.gov and c.gov in g.draft:tip+=" · 太守离任后空缺"
 	if c.leaders.any(func(n):return n in g.draft):tip+=" · 将撤下守将"

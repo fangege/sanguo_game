@@ -79,7 +79,7 @@ func draw(h,city):
 		h.text(424,y,r[0],14)
 		h.gauge(463,y+7,98,8,r[1],r[2],r[3])
 		h.text(569,y,"%d / %d"%[r[1],r[2]],14,h.white)
-	var food="城粮 %d"%s.cities[a.p].grain if s.stationed(a) else "携粮 %d"%a.grain
+	var food="城%d 携%d"%[s.cities[a.p].grain,a.grain] if s.stationed(a) else "携粮 %d"%a.grain
 	if not a.men:food="免军粮"
 	elif s.stationed(a) and s.war.current(s,s.cities[a.p]):
 		food="守粮 %d"%s.cities[a.p].get("siege_food",0)
