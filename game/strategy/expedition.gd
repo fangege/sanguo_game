@@ -89,7 +89,7 @@ func supply(s,x,q):
 func march(s,c,d,style,allow,lead):
 	var names=roster(s,c,style)
 	if names.size()<2:return {}
-	var troops=mini(10000,mini(s.capacity(names),allow))
+	var troops=mini(s.capacity(names),allow)
 	if troops<750:return {}
 	var mix=s.corps.plan(s,c,null,names,troops,style)
 	if s.corps.issue(s,names,mix,s.corps.stock(s,c)):return {}
@@ -124,7 +124,7 @@ func choices(s,x,q,d,fraction=1.):
 	var options=[]
 	var floor_men=s.war.minimum(d) if s.strategy.visible(s,x,d.p) else maxi(1000,int(q.strength*.5))
 	for c in s.strategy.cities(s,x):
-		if s.war.current(s,c) or s.strategy.pressure.get(c.p,0)>0:continue
+		if s.war.current(s,c) or s.strategy.pressure.get(c.p,0)>=c.guard:continue
 		var ready={}
 		for a in s.muster.teams(s,c):
 			var unit=posted(s,c,d,a)
@@ -132,13 +132,13 @@ func choices(s,x,q,d,fraction=1.):
 		if ready:
 			ready.lead=ready.n>=floor_men
 			options.append(ready)
-			continue
+			if ready.lead:continue
 		if c.pool.size()<2:continue
 		if c.p not in q.bases and s.strategy.role(s,c)=="前线":continue
 		var available=c.guard-s.strategy.keep(s,c)
 		if available<750:continue
-		var rate=.85 if d.id==s.cfg.starts[d.side].capital else .75 if q.quota>=6000 else .60
-		if q.loss:rate-=.15
+		var rate=.88 if c.p in q.bases else .75 if q.quota>=6000 else .60
+		if q.loss:rate-=.10
 		var n=mini(available,maxi(floor_men,roundi(c.guard*rate)))
 		n=mini(n,maxi(800,int(n*fraction)))
 		var style="siege" if d.wall>0 and n>=floor_men else "ride"
@@ -147,6 +147,9 @@ func choices(s,x,q,d,fraction=1.):
 			if not row:break
 			if row.food<=c.grain-500 and row.food<=24*s.economy.field_food(row.n,row.mix,90):
 				row.lead=row.n>=floor_men
+				if ready:
+					if row.n<=ready.n:break
+					options.erase(ready)
 				row.score=row.n+3*row.mix[6]-row.days*220+row.names.size()*150
 				options.append(row)
 				break
@@ -193,14 +196,23 @@ func positions(s,x,d,lead,others,limit):
 		result.append(r)
 	return result
 
-func commit(s,x,q,d,batch):
-	var rendezvous=0
-	for r in batch:rendezvous=maxi(rendezvous,r.days)
-	var team=[]
+# Share a single budget snapshot across all probes for the same operation.
+func resources(s,x):
 	var books=s.recruits.balance(s,x)
 	var cash=s.economy.funds[x]-maxi(700,books.salary+books.custody+maxi(0,-books.net)*4)
 	for t in s.state.convoys:
 		if t.side==x:cash-=s.freight.estimate(t.node,t.path,t.cargo).cost if t.path else s.freight.price(t)
+	return {cash=cash,income=maxi(0,books.net)}
+
+func commit(s,x,q,d,batch,budget=null):
+	var rendezvous=0
+	for r in batch:rendezvous=maxi(rendezvous,r.days)
+	var team=[]
+	if budget==null:budget=resources(s,x)
+	var cash=budget.cash
+	# Credit half the recurring surplus for at most four turns, capped at
+	# 60% of the available treasury. This changes no actual gold balances.
+	if cash>0:cash+=mini(int(cash*.6),int(budget.income*mini(4,rendezvous+1)/2))
 	var total=0
 	var power=0.
 	var close=0
@@ -208,6 +220,11 @@ func commit(s,x,q,d,batch):
 		var wait=rendezvous-r.days
 		var extra=wait*r.daily
 		var cost=r.money+wait*s.economy.wage(r.n,r.mix,120)
+		# The home payroll already includes any posted unit.
+		var paid=0
+		if r.has("uid"):paid=s.economy.wage(r.n,r.mix,60,s.economy.court.rate(s,x).military)
+		else:paid=floori(r.n*s.economy.scale.guardPay*.001)
+		cost-=mini(int(cost*.35),paid*(r.days+wait+1))
 		if cost>cash or r.food+extra>r.c.grain-400:
 			if r.task=="主攻":return false
 			continue
@@ -221,19 +238,17 @@ func commit(s,x,q,d,batch):
 	if not team:return false
 	var age=s.state.day-q.since
 	var defended=q.strength>500
-	var target=q.quota
-	var late=age>=7
-	if not late and total<mini(target, maxi(q.strength*2,3200))*.85:return false
-	if defended and team.size()<2 and (not late or total<q.strength*1.4):return false
-	if batch.size()>=3 and team.size()<3 and not late:return false
-	if team.size()==1 and (q.strength>=2500 or batch.size()>=2):return false
-	if defended and close<mini(2,team.size()):return false
+	# Reserves outside the battle ring never make a weak lead viable.
+	if close==0:return false
 	var opposition=q.strength*1.3
 	if s.strategy.visible(s,x,d.p):
 		var post=s.muster.defense(s,d)
 		var line=s.economy.line(s,post)
 		opposition=line.power*s.growth.factor(line.plan)*maxi(post.guard,q.strength)/maxi(1,line.men)
-	if power<opposition*[1.22,1.12,1.05,1.0][s.ai.level(s)]:return false
+	var threshold=[1.22,1.10,1.04,1.0][s.ai.level(s)]
+	if age>=4:threshold-=.07
+	if defended and close==1:threshold+=.08
+	if power<opposition*threshold:return false
 	q.ready=s.state.day+rendezvous
 	q.until=q.ready+12
 	q.phase="进攻"
@@ -286,25 +301,43 @@ func order(s,x,q):
 	if q.phase!="战争准备" or s.event or s.economy.payroll(s,x).days:return
 	var age=s.state.day-q.since
 	if age<5:transfer(s,x,q)
-	if age<3:return
+	if age<(3 if s.ai.profile(s,x)=="guard" else 2):return
 	var d=s.cities[q.target]
-	if d.side!=q.enemy or s.at_peace(x,d.side) or s.war.current(s,d):return
+	if d.side!=q.enemy or s.at_peace(x,d.side):return
 	var room=maxi(2,ceili(s.total(x)*.65))-s.armies.values().filter(func(a):return a.side==x and a.has("objective") and not a.has("move32")).size()
 	var limit=mini(room,[2,4,6,12][s.ai.level(s)])
 	if limit<1:return
-	for fraction in [1.,.72] if age>=5 else [1.]:
+	var budget=resources(s,x)
+	if budget.cash<=0:return
+	if not s.war.current(s,d) and attempt(s,x,q,d,limit,age,budget):return
+	# A failed probe spends no troops or stores. Try a different legal
+	# objective with the assembled army before the planning window expires.
+	if age not in [4,7]:return
+	var alt=s.strategy.select(s,x,s.strategy.cities(s,x),q,d.p)
+	if alt.target<0:return
+	alt.since=q.since
+	alt.jobs=q.jobs
+	if attempt(s,x,alt,s.cities[alt.target],limit,age,budget):
+		q.merge(alt,true)
+		s.strategy.count(s,"redirects")
+
+func attempt(s,x,q,d,limit,age,budget):
+	for fraction in [1.,.72] if age>=4 else [1.]:
 		var rows=choices(s,x,q,d,fraction)
 		var groups=[]
-		for r in rows.slice(0,3):
-			if not r.lead:continue
+		for r in rows.filter(func(unit):return unit.lead).slice(0,3):
 			var batch=positions(s,x,d,r,rows.map(func(row):return row.duplicate()),limit)
 			groups.append(batch)
 		groups.sort_custom(func(a,b):return a.size()>b.size() if a.size()!=b.size() else a[0].score>b[0].score)
 		for batch in groups:
-			if commit(s,x,q,d,batch):return
-		if age>=6:
+			if commit(s,x,q,d,batch,budget):return true
+		# Do not veto an affordable main force just because distant allies
+		# add too much waiting time or cannot reach supporting positions.
+		if age>=3:
 			for batch in groups:
-				if batch.size()>2 and commit(s,x,q,d,batch.slice(0,2)):return
+				if batch.size()>2 and commit(s,x,q,d,batch.slice(0,2),budget):return true
+				if batch.size()>1 and commit(s,x,q,d,[batch[0]],budget):return true
+	return false
 
 func nearby(s,a,b):
 	return a.port<0 and b.port<0 and not a.retreat and (a.p==b.p or s.war.land_edge(s,a.p,b.p))

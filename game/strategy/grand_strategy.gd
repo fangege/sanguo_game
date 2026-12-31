@@ -64,7 +64,7 @@ func defence(s,x,d):
 		if b.side==d.side and not s.stationed(b) and not b.retreat and b.port<0 and visible(s,x,b.p) and s.point(b.p).distance_to(s.point(d.p))<4*s.STEP:n+=int(b.men*.65)
 	return n
 
-func select(s,x,towns,old):
+func select(s,x,towns,old,skip=-1):
 	var opts=[]
 	var style=s.ai.profile(s,x)
 	var own=0
@@ -83,7 +83,7 @@ func select(s,x,towns,old):
 			if z not in [x,side] and s.peace.key(z,side) in s.state.get("fronts",{}):other+=1
 		wars[side]=[s.peace.fighting(s,x,side),other,s.alliance.partners(s,side).size()]
 	for d in s.cities.values():
-		if d.side not in wars or s.war.current(s,d):continue
+		if d.p==skip or d.side not in wars or s.war.current(s,d):continue
 		var info=wars[d.side]
 		var need=defence(s,x,d)
 		var dist=INF
@@ -92,7 +92,9 @@ func select(s,x,towns,old):
 		if d.id==s.cfg.starts[d.side].capital:value+=4
 		var score=value+minf(25.,20.*own/maxi(1800,need+1000))+mini(15,info[1]*8)-dist*2.7
 		score+=clampf(cash/3000.-dist*.4,-8.,10.)-info[2]*4+(14 if info[0] else 0)
-		score-=minf(18.,need*.003)+s.war.DAYS[s.war.tier(d)]*1.1
+		# Favour a reachable breach over the same heavily defended capital.
+		score-=minf(42.,need*.003)+s.war.DAYS[s.war.tier(d)]*1.1
+		score-=maxf(0.,need-top)*.0015
 		if d.p==old.get("avoid",-1):score-=26
 		if style=="guard" and not info[0]:score-=5
 		if style=="ride" and d.type=="city":score+=s.corps.db.cities[d.id].horses
@@ -100,8 +102,9 @@ func select(s,x,towns,old):
 		opts.append({d=d,score=score,need=need})
 	opts.sort_custom(func(a,b):return a.score>b.score)
 	var best={}
-	var level=s.ai.level(s)
-	for row in opts.slice(0,8):
+	var evaluated=0
+	for row in opts.slice(0,10):
+		if evaluated>=3:break
 		var d=row.d
 		var bases=[]
 		var ordered=towns.duplicate()
@@ -115,7 +118,20 @@ func select(s,x,towns,old):
 			bases.append({p=c.p,days=days,score=c.guard*.00055+mini(4,c.pool.size())*.55+mini(3,c.grain/5000)-days})
 		if not bases:continue
 		bases.sort_custom(func(a,b):return a.score>b.score)
+		# Compare the nearby troops that can actually march, not national totals.
+		var local=0
+		var largest=0
+		for base in bases:
+			var c=s.cities[base.p]
+			var force=mini(maxi(0,c.guard-keep(s,c)),mini(3,c.pool.size())*4000)
+			for unit in s.muster.teams(s,c):force=maxi(force,unit.men)
+			force=mini(force,int(c.grain*4/maxi(1,base.days+3)))
+			local+=force
+			largest=maxi(largest,force)
 		var score=row.score+bases[0].score*2+minf(4,bases.size()*1.5)
+		score+=clampf(10.*local/maxi(row.need,1200)-12.,-12.,10.)
+		if largest<(s.war.minimum(d) if visible(s,x,d.p) else int(row.need*.5)):score-=18
+		evaluated+=1
 		if best and best.score>=score:continue
 		var q=rest(s,"扩张发展",8)
 		q.target=d.p
@@ -125,9 +141,9 @@ func select(s,x,towns,old):
 		if towns.size()>=4:q.quota=maxi(q.quota,mini(int(own*.65),maxi(6000,row.need*3)))
 		for item in bases.slice(0,mini(3,maxi(1,ceili(towns.size()*.55)))):q.bases.append(item.p)
 		best={score=score,q=q}
-		if bases.size()>=2 and score>row.score+4:break
+		if evaluated>=2 and score>row.score+10:break
 	if not best:return rest(s,"休养生息",3)
-	count(s,"plans")
+	if skip<0:count(s,"plans")
 	return best.q
 
 func keep(s,c):
@@ -202,7 +218,11 @@ func daily(s):
 		var towns=cities(s,x)
 		sizes[x]=towns.size()
 		var q=plan(s,x)
-		var crisis=towns.any(func(c):return s.war.current(s,c) or pressure.get(c.p,0)>c.guard*1.25 and c.id==s.cfg.starts[x].capital)
+		# Local relief is handled by the regent. A large realm need not abandon
+		# an ongoing siege at the first attack on an outlying town.
+		var threatened=towns.filter(func(c):return s.war.current(s,c))
+		var crisis=towns.any(func(c):return c.id==s.cfg.starts[x].capital and (s.war.current(s,c) or pressure.get(c.p,0)>c.guard*1.25))
+		if threatened and (threatened.size()*4>=towns.size() or q.get("phase","")!="进攻"):crisis=true
 		if q and q.target>=0:
 			var d=s.cities[q.target]
 			q.bases=q.bases.filter(func(p):return s.cities[p].side==x)
@@ -214,7 +234,7 @@ func daily(s):
 			elif not active:
 				q.phase="战争准备"
 				q.strength=defence(s,x,d)
-				if s.state.day>q.until:q=rest(s,"休养生息",2,q.target)
+				if s.state.day>q.until:q=rest(s,"休养生息",1,q.target)
 		if crisis and (not q or q.target<0):q=rest(s,"战略防御",2)
 		if not q or (q.target<0 and s.state.day>=q.until):q=select(s,x,towns,q)
 		s.state.plans32[x]=q
