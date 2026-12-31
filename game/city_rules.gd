@@ -181,7 +181,7 @@ func raw_ledger(s,c,staff=null):
 			for n in a.names:salary+=court.pay(s,n,"",staff.posts)
 	field=roundi(field*(1.-staff.military))
 	pay=roundi(pay*(1.-staff.military))
-	return {headcount=headcount,training=1.+staff.training,resources=staff.resources,repair=staff.repair,z=z,book=book,birth_factor=(1.+staff.birth)*Works.factor(c,"民居")*s.armory.multiplier(book,"民书"),stage=stage,coin=coin,crop=crop,mouths=mouths,army=army+posted_food,posted_food=posted_food,posted_costs=posted_costs,pay=pay,salary=salary,custody=custody,field=field,gold=coin-pay-salary-field-custody,food=0 if modern and stage else crop-mouths-army-posted_food,pol=pol,bonus=bonus}
+	return {headcount=headcount,training=1.+staff.training,resources=staff.resources,repair=staff.repair,z=z,book=book,birth_factor=(1.+staff.birth)*Works.factor(c,"民居")*s.armory.multiplier(book,"民书"),stage=stage,harvest=harvest,coin=coin,crop=crop,mouths=mouths,army=army+posted_food,posted_food=posted_food,posted_costs=posted_costs,pay=pay,salary=salary,custody=custody,field=field,gold=coin-pay-salary-field-custody,food=0 if modern and stage else crop-mouths-army-posted_food,pol=pol,bonus=bonus}
 # Per-turn gross city output. Each row sets the rate on the excess only.
 # Rates are in tenths of a percent, including fractional food rates.
 const GOLD_BANDS=[[0,0],[2000,100],[5000,200],[10000,350],[20000,500],[30000,650]]
@@ -243,6 +243,7 @@ func accounts(s,side=null,replacement=null,opening=false,proposed=null):
 		deduct(books,plots,"coin","gold","coin_loss",GOLD_BANDS)
 		deduct(books,plots,"crop","food","crop_loss",FOOD_BANDS)
 	if modern:
+		s.raid.account(s,books,groups)
 		for owner in territories:
 			var plots=territories[owner]
 			plots.sort()
@@ -494,6 +495,7 @@ func posted_warnings(s,c,l):
 # Resolve national balances before applying growth or shortages.
 func close_books(s):
 	var books=accounts(s)
+	if modern:s.raid.settle(s,books)
 	var balance=funds.duplicate()
 	var supplies={}
 	for c in s.cities.values():
@@ -511,7 +513,6 @@ func close_books(s):
 	return books
 
 func collect(s,c,l):
-	if modern:war.replenish(c,l)
 	var forecast=outlook(s,c,l)
 	if forecast.has("trained"):c.trained=forecast.trained
 	c.pop+=forecast.net
@@ -561,6 +562,7 @@ func army_force(s,a,c=null,breached=false):
 	var factor=corps.weight(a,self,"power") if a.has("mix") else scale.units[a.kind].power
 	if c and c.get("wall",0)>0 and not breached and a.has("mix"):factor=assault_weight(a.mix,true)
 	if c and c.type=="port" and a.kind=="水军":factor=1.2
+	if not c and s.raid.active(s,a):factor*=.8
 	return s.power(a.names,a.men,a.morale)*factor*(1.-.1*a.get("rush",0) if c else 1.)
 func odds(force,defense,attackers,defending):
 	if defending==0:return 100

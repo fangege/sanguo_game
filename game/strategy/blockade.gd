@@ -3,9 +3,6 @@ const Prisoners=preload("res://game/strategy/prisoners.gd")
 const Works=preload("res://game/strategy/construction.gd")
 
 const POP=Works.POP
-func store_turns(c):
-	if c.type!="city" or not c.has("agri"):return 7+DAYS[tier(c)]
-	return roundi((5+c.level+c.agri)*Works.factor(c,"粮仓"))
 const LABEL=["村寨","小城","郡城","大城","都市","港口","关隘"]
 const WALL=[40,60,75,90,100,50,100]
 const DEF=[15,25,35,45,50,15,60]
@@ -134,12 +131,13 @@ func current(s,c):
 
 func clear(s,a):
 	if not a.has("block"):return
+	s.raid.cancel(a)
 	s.revision+=1
 	var c=s.cities[a.block]
 	if c.get("besieger")==a.id:
 		c.erase("besieger")
 		if c.has("siege_food"):
-			c.store_limit=c.siege_food
+			c.erase("store_limit")
 			c.grain+=c.siege_food # Return the original stock, including legacy over-cap grain.
 			c.erase("siege_food")
 	for key in ["block","need","elapsed","siege_notice","ready","counter","landing_siege","arrival","wall_phase"]:a.erase(key)
@@ -209,31 +207,48 @@ func notices(s):
 		var c=s.cities[a.block]
 		if not is_same(current(s,c),a) or remaining(a) or a.men<minimum(c):continue
 		if not s.muster.strength_at(s,c) or a.grain<=0 or a.get("ready",false):continue
-		if c.guard and (not c.get("siege_food",1) or a.get("counter",false)) and c.get("sortie_day",-1)!=s.state.day:continue
+		if c.guard and (not stock(s,c) or a.get("counter",false)) and c.get("sortie_day",-1)!=s.state.day:continue
 		ids.append(a.id)
 	return ids
 
-# The city stores a local supply while besieged. On relief only its balance
-# returns to the treasury. A new siege cannot refill the stores instantly.
+# City stores and the carried grain of posted teams remain separate on relief.
 func consumption(s,c):
 	var l=s.economy.raw_ledger(s,c)
 	return maxi(1,l.mouths+l.army)
 
-func reserve(s,c):
-	if c.has("siege_food"):return
-	var cap=consumption(s,c)*store_turns(c)
-	c.siege_food=mini(c.grain,mini(cap,c.get("store_limit",cap)))
-	c.grain-=c.siege_food
+func reserve(_s,c):
+	# Older saves left part of the granary outside the siege reserve.
+	c.erase("store_limit")
+	c.siege_food=c.get("siege_food",0)+c.grain
+	c.grain=0
 
-func replenish(c,ledger):
-	if not c.has("store_limit") or ledger.stage or ledger.shortage:return
-	var cost=maxi(1,ledger.mouths+ledger.army)
-	c.store_limit+=cost
-	if c.store_limit>=cost*store_turns(c):c.erase("store_limit")
+func stock(s,c):
+	var n=c.get("siege_food",0)+c.grain
+	for a in s.armies.values():
+		if a.p==c.p and s.stationed(a):n+=a.grain
+	return n
+
+func consume(s,c):
+	var cost=consumption(s,c)
+	var paid=mini(c.siege_food,cost)
+	c.siege_food-=paid
+	var gap=cost-paid
+	if not gap:return
+	var units=s.armies.values().filter(func(a):return a.p==c.p and s.stationed(a) and a.grain>0)
+	units.sort_custom(func(a,b):return a.id<b.id)
+	var supply=0
+	for a in units:supply+=a.grain
+	gap=mini(gap,supply)
+	for a in units:
+		if not gap:break
+		var share=int(gap*a.grain/supply)
+		supply-=a.grain
+		a.grain-=share
+		gap-=share
 
 func supply(s,a,c):
 	var own=ceili(float(a.grain)/maxi(1,s.economy.ration(a,s)))
-	var other=ceili(float(c.get("siege_food",0))/consumption(s,c))
+	var other=ceili(float(stock(s,c))/consumption(s,c))
 	return "攻粮 %d 轮 · 守粮 %d 轮"%[own,other]
 
 # Include only reinforcements that can actually join the battle. Do not
@@ -287,7 +302,7 @@ func siege_decision(s,a,c):
 	var level=s.ai.level(s)
 	var odds=estimate(s,a,c)
 	var own=ceili(float(a.grain)/maxi(1,s.economy.ration(a,s)))
-	var other=ceili(float(c.siege_food)/consumption(s,c)) if level>0 else 0
+	var other=ceili(float(stock(s,c))/consumption(s,c)) if level>0 else 0
 	return decide(level,odds,a.elapsed-a.need,own,other,
 		level>0 and incoming(s,a,c,false),level>=2 and incoming(s,a,c,true),
 		a.mix[6]*10>=a.men,c.wall*2<=WALL[tier(c)])
@@ -359,11 +374,11 @@ func process_ready(s):
 			if not remaining(a) and not a.get("wall_phase",false):launch(s,a)
 			if s.event or s.state.ends:return
 			continue
-		if c.guard and (c.get("siege_food",1)<=0 or a.get("counter",false)) and c.get("sortie_day",-1)!=s.state.day:
+		if c.guard and (stock(s,c)<=0 or a.get("counter",false)) and c.get("sortie_day",-1)!=s.state.day:
 			sortie(s,c,true)
 		elif a.get("ready",false) or not a.grain:
 			launch(s,a)
-		elif not c.guard and not c.get("siege_food",1) and not remaining(a):
+		elif not c.guard and not stock(s,c) and not remaining(a):
 			# Only posted teams remain. They defend inside instead of sending an empty sortie.
 			launch(s,a)
 		if s.event or s.state.ends:return
@@ -377,7 +392,7 @@ func tick(s):
 			continue
 		reserve(s,c)
 		# Rations are still paid on arrival. No wall damage or progress yet.
-		c.siege_food=maxi(0,c.siege_food-consumption(s,c))
+		consume(s,c)
 		if a.erase("arrival") and a.elapsed==0:
 			lift_if_starved(s,a,c)
 			continue
@@ -393,16 +408,16 @@ func tick(s):
 		if a.side!=s.player and c.type=="city" and a.grain>0:
 			var cost=s.economy.ration(a,s)
 			# Guard against an extra travel turn or a delayed crossing.
-			if remaining(a)>0 and a.grain<=cost*remaining(a) and c.siege_food>0:
+			if remaining(a)>0 and a.grain<=cost*remaining(a) and stock(s,c)>0:
 				disengage(s,a,c)
 				continue
-			if not remaining(a) and c.siege_food>0 and s.muster.strength_at(s,c):
+			if not remaining(a) and stock(s,c)>0 and s.muster.strength_at(s,c):
 				var decision=siege_decision(s,a,c)
 				if decision<0:
 					disengage(s,a,c)
 					continue
 				if decision>0:a.ready=true
-		if not c.siege_food or not a.grain or not s.muster.strength_at(s,c):continue
+		if not stock(s,c) or not a.grain or not s.muster.strength_at(s,c):continue
 		if a.side!=s.player and c.type!="city" and not remaining(a):
 			var odds=estimate(s,a,c,true)
 			if odds>=70 or (a.grain<=s.economy.ration(a,s) and odds>=50):a.ready=true
@@ -428,7 +443,7 @@ func sortie(s,c,forced=false):
 	var a=current(s,c)
 	if s.event or not a or not c.guard or c.get("sortie_day",-1)==s.state.day:return
 	if lift_if_starved(s,a,c):return
-	var voluntary=c.side==s.player and not forced and c.get("siege_food",1)>0
+	var voluntary=c.side==s.player and not forced and stock(s,c)>0
 	if not voluntary:commit_sortie(s,a,c)
 	var line=s.economy.line(s,c)
 	var force=s.power(line.names,c.guard,c.spirit)*s.corps.weight(c,s.economy,"power")
@@ -436,7 +451,7 @@ func sortie(s,c,forced=false):
 	var atk=s.growth.best(s,a.names)
 	var home=c.side==s.player
 	if home or a.side==s.player:
-		var e={kind="提示",sortie=true,voluntary=voluntary,starved=c.get("siege_food",1)<=0,protect=home,id=a.id,f=a.id if home else -1,p=c.p,
+		var e={kind="提示",sortie=true,voluntary=voluntary,starved=stock(s,c)<=0,protect=home,id=a.id,f=a.id if home else -1,p=c.p,
 			left=(line.names if home else a.names).duplicate(),right=(a.names if home else line.names).duplicate(),
 			title=c.title+"城外",own=c.guard if home else a.men,other=a.men if home else c.guard,
 			force_left=force if home else enemy,enemy_plan=atk if home else line.plan}
@@ -487,6 +502,7 @@ func damage(s,c,a,won,deaths):
 	var rush=a.get("rush",0)>0
 	var factor=(8 if rush else 5) if won else 1
 	var floor_pop=c.get("population_floor",ceili(s.economy.limits(c).pop*.2))
+	if c.type=="city" and lv>1:floor_pop=maxi(floor_pop,POP[lv-2])
 	c.pop-=mini(maxi(0,pop-floor_pop),deaths*factor)
 	c.wall=maxi(0,c.wall-((40 if rush else 30) if won else 10))
 	update(c)

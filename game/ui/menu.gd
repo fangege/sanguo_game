@@ -42,12 +42,16 @@ func flow(s):
 	var losses=[0,0]
 	var storage=[0,0]
 	var taxable=[0,0]
+	var raided=0
 	var books=s.economy.accounts(s,s.player)
 	for p in books:
 		var row=books[p]
 		if s.cities[p].type=="city":
 			taxable[0]+=row.coin+row.coin_loss
 			taxable[1]+=row.crop+row.crop_loss
+			if not row.stage:
+				raided+=row.get("raided",0)
+				taxable[1]+=row.get("raided",0)
 		net[0]+=row.gold
 		net[1]+=row.food
 		receipts[0]+=row.coin
@@ -62,7 +66,7 @@ func flow(s):
 	net[0]-=freight_cost
 	fiscal=[]
 	for j in 2:
-		var raw=receipts[j]+losses[j]
+		var raw=receipts[j]+losses[j]+(raided if j else 0)
 		var rate=100.*losses[j]/maxi(1,raw)
 		var bands=s.economy.FOOD_BANDS if j else s.economy.GOLD_BANDS
 		var marginal=0
@@ -71,6 +75,7 @@ func flow(s):
 		fiscal.append("%s%d  贪污−%d（%.1f%%）  实收%d  · 城市合计%d，新增部分按%.1f%%起扣"%["产粮" if j else "税收",raw,losses[j],rate,receipts[j],taxable[j],marginal*.1])
 		if j==0 and freight_cost:fiscal[j]+="  ·  预计运费 %d 金"%freight_cost
 		if j==1:
+			if raided:fiscal[j]+="  ·  劫掠 −%d"%raided
 			fiscal[j]+="\n各城合计（独立储存） %d / %d"%[s.economy.total_food(s,s.player),s.Works.capacity(s,s.player)]
 			if storage[j]:fiscal[j]+="  ·  仓满未入库 %d"%storage[j]
 		elif storage[j]:fiscal[j]+="\n库存较高，本轮盈余扣除保管损耗 %d"%storage[j]

@@ -14,7 +14,7 @@ var cursor=-1
 var summary=""
 var start_count=0
 func pending(s):
-	return s.armies.values().filter(func(a):return a.side==s.player and s.points(a)>0 and not a.path and not a.voyage and not a.camp and not a.has("block") and not a.retreat and a.target<0)
+	return s.armies.values().filter(func(a):return a.side==s.player and s.points(a)>0 and not a.path and not a.voyage and not a.camp and not a.has("raid") and not a.has("block") and not a.retreat and a.target<0)
 var threat_key=[]
 var threat_cities=[]
 func threats(s):
@@ -84,7 +84,7 @@ func food_checks(s):
 		if s.stationed(a):
 			var c=s.cities[a.p]
 			if s.war.current(s,c):
-				stock=c.get("siege_food",0)
+				stock=s.war.stock(s,c)
 				source=c.title+" · 守粮"
 				cost=s.war.consumption(s,c)
 			else:
@@ -121,7 +121,7 @@ func defense_checks(s):
 		var a=s.war.current(s,c)
 		if not a or s.war.remaining(a)>2:continue
 		rows.append({p=c.p,title=c.title,days=s.war.remaining(a),status=s.war.countdown(a),
-			food=c.get("siege_food",0),wall=c.wall})
+			food=s.war.stock(s,c),wall=c.wall})
 	rows.sort_custom(func(a,b):return a.days<b.days if a.days!=b.days else a.p<b.p)
 	return rows
 

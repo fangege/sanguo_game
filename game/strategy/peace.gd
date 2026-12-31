@@ -160,6 +160,8 @@ func propose(s,side,gold):
 	return line
 
 func conflicts(s,a):
+	if a.has("raid") and s.at_peace(a.side,a.raid_enemy):return true
+	if a.has("raid_goal") and s.at_peace(a.side,a.raid_owner):return true
 	if a.has("block") and s.at_peace(a.side,s.cities[a.block].side):return true
 	if a.target in s.armies and s.at_peace(a.side,s.armies[a.target].side):return true
 	if s.protected_at(a.side,a.get("objective",-1)):return true

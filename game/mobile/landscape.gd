@@ -272,7 +272,7 @@ func world(h):
 		if a:
 			h.portrait(a.names[0],22,710,88)
 			h.text(132,716,a.names[0]+"队    "+str(a.men)+" 兵",29,h.gold)
-			h.text(132,758,"行动力 "+str(s.points(a))+"     "+a.mode,24)
+			h.text(132,758,s.raid.summary(s,a) if s.raid.active(s,a) else "行动力 "+str(s.points(a))+"     "+a.mode,18 if a.has("raid") else 24,h.white,392)
 			btn(h,532,709,208,"定位","居中")
 			btn(h,752,709,207,"军令","@军令","select")
 			btn(h,971,709,205,"停止","停止")

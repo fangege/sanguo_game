@@ -761,7 +761,7 @@ func city():
 	var l=books[c.p]
 	var forecast=ec.forecast(s,c)
 	var d=s.corps.db.cities[c.id]
-	var lines=["太守 %s  +%.1f%%"%[c.gov,l.bonus*100.] if c.gov else "太守空缺 · 自然发展","人口 %d（%+d）"%[c.pop,forecast.net],"自然 +%d   征兵 −%d"%[forecast.growth,forecast.men],"净金 %+d   净粮 %+d"%[l.gold,l.food],"城防 %d/%d  驻军 %d"%[c.wall,l.z.wall,c.guard],"农牧 %d   商业 %d   满仓 %d轮"%[d.agri,d.commerce,s.war.store_turns(c)] if d.has("agri") and ec.modern else "特产等级（最高五星）","战马 %d   铁矿 %d   木材 %d"%[d.horses,d.iron,d.wood],forecast.reason if forecast.reason else "下轮补兵 +%d"%forecast.men]
+	var lines=["太守 %s  +%.1f%%"%[c.gov,l.bonus*100.] if c.gov else "太守空缺 · 自然发展","人口 %d（%+d）"%[c.pop,forecast.net],"自然 +%d   征兵 −%d"%[forecast.growth,forecast.men],"净金 %+d   净粮 %+d"%[l.gold,l.food],"城防 %d/%d  驻军 %d"%[c.wall,l.z.wall,c.guard],"农牧 %d   商业 %d   仓容 %d"%[d.agri,d.commerce,l.capacity] if d.has("agri") and ec.modern else "特产等级（最高五星）","战马 %d   铁矿 %d   木材 %d"%[d.horses,d.iron,d.wood],forecast.reason if forecast.reason else "下轮补兵 +%d"%forecast.men]
 	if c.type=="port":
 		lines[5]="港口 · 水陆中转"
 		lines[6]="粮、马、铁、木独立存放"
@@ -792,12 +792,13 @@ func city():
 		var color=amber if i in [3,7,8] else mist if i in [2,5,6] else white
 		if i==1 and forecast.net<0:color=coral
 		center(279,264+(i-1)*gap,lines[i],14 if lines[i].length()>14 else 15,color)
-	var detail="关隘不产金粮，须从其他据点调运。" if c.type=="gate" else "产金%d 贪污−%d 支出%d，产粮%d 贪污−%d"%[l.coin+l.coin_loss,l.coin_loss,l.coin-l.gold,l.crop+l.crop_loss,l.crop_loss]
+	var detail="关隘不产金粮，须从其他据点调运。" if c.type=="gate" else "产金%d 贪污−%d 支出%d，产粮%d 贪污−%d"%[l.coin+l.coin_loss,l.coin_loss,l.coin-l.gold,l.crop+l.crop_loss+(0 if l.stage else l.get("raided",0)),l.crop_loss]
+	if not l.stage and l.get("raided",0):detail+="  劫掠 −%d"%l.raided
 	if not l.stage:
 		if c.type=="gate":detail+="\n耗粮 · 驻军 %d　驻关部队 %d"%[l.army-l.posted_food,l.posted_food]
 		else:detail+="\n耗粮 · 人口 %d　预备兵 %d　驻城部队 %d"%[l.mouths,l.army-l.posted_food,l.posted_food]
 		if l.spoilage:detail+="　仓满未入库 %d"%l.spoilage
-	else:detail+="\n围城期间改用守粮。"
+	else:detail+="\n围城停产，先用城仓 %d，再用驻队携粮 %d。"%[c.get("siege_food",0),s.war.stock(s,c)-c.get("siege_food",0)]
 	explain(Rect2(178,199,202,60),detail)
 	var storage_tip="农牧影响粮仓，战马、铁矿、木材各自扩仓。\n一星为基础，每多一星增加 10%，商业影响税收。"
 	if c.type=="gate":storage_tip="关隘仓储固定，须从其他据点调运补给。"

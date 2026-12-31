@@ -31,6 +31,12 @@ func decide_prisoner(g, key):
 				if not g.sim.prisoners():g.panel=""
 
 func action(g, key):
+	if key=="劫掠":
+		if g.selected.size()==1 and not g.turns.active and not g.panel:
+			g.sim.raid.toggle(g.sim,g.sim.armies.get(g.selected[0]))
+		g.hud.buttons.clear()
+		g.hud.queue_redraw()
+		return
 	if g.hud.council.handle(g,key):
 		g.hud.buttons.clear()
 		g.hud.queue_redraw()

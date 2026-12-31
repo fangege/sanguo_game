@@ -61,6 +61,7 @@ var departure_until=0
 var rng=RandomNumberGenerator.new()
 var revision=0
 var recruits=preload("res://game/strategy/recruitment.gd").new()
+var raid=preload("res://game/strategy/raiding.gd").new()
 var land=preload("res://game/strategy/districts.gd").new()
 var freight=preload("res://game/strategy/freight.gd").new()
 var strategy=preload("res://game/strategy/grand_strategy.gd").new()
@@ -231,6 +232,7 @@ func total(side):
 		if c.side==side:count+=1
 	return count
 func outcomes():
+	raid.clean(self)
 	for faction in cfg.starts:
 		if faction in state.defeated or total(faction)>0:continue
 		state.defeated.append(faction)
@@ -391,6 +393,7 @@ func unit_place(a):
 	if stationed(a):return cities[a.p].title+" · 驻城"
 	if a.port>=0:return "水上待命" if not a.voyage else "航行中"
 	if a.retreat:return "撤退中"
+	if raid.active(self,a):return "劫掠"+cities[a.raid].title
 	if a.camp:return "扎营"
 	if a.path:return "前往"+cities[a.path.back()].title if a.path.back() in cities else a.mode
 	return cities[a.p].title+"附近" if a.p in cities else a.mode
@@ -446,6 +449,7 @@ func disband(uid):
 	return true
 
 func stop(a):
+	raid.cancel(a)
 	war.clear(self,a)
 	a.path=[]
 	a.queue=[]
@@ -804,6 +808,7 @@ func daily():
 	var shipping=freight.advance(self)
 	peace.expire(self)
 	strategy.daily(self)
+	if economy.modern:raid.plan(self)
 	var season=int(state.day/90)%4
 	state.weather=["晴","晴","雪" if season==3 else "雨","晴","雾","阴"][state.day%6]
 	for c in cities.values():
@@ -861,7 +866,7 @@ func grain_base(a):
 	if a.men==0:return 0
 	return maxi(1,economy.provisions(a.men,a.get("mix",[]),economy.court.rate(self,a.side).rations))
 func supply_alarm(a):
-	if stationed(a) and war.current(self,cities[a.p]):return false
+	if stationed(a) and war.current(self,cities[a.p]):return war.stock(self,cities[a.p])<=2*war.consumption(self,cities[a.p])
 	if a.men==0:return false
 	if stationed(a):
 		if a.grain>2*economy.ration(a,self):return false
@@ -870,7 +875,7 @@ func supply_alarm(a):
 	if a.get("empty_days",0)>0:return true
 	return a.grain<=economy.ration(a,self)*2 or (a.grain-economy.ration(a,self))*5<grain_base(a)
 func supply_hint(a):
-	if stationed(a) and war.current(self,cities[a.p]):return "驻城吃守粮 · 余 %d 粮"%cities[a.p].get("siege_food",0)
+	if stationed(a) and war.current(self,cities[a.p]):return "驻城吃守粮 · 余 %d 粮"%war.stock(self,cities[a.p])
 	if lone(a):return "单将调动免军粮，入城自动转为驻将"
 	if a.men==0:return "多将调动免军粮，入城保留编制，可解散或补兵"
 	var base=grain_base(a)
@@ -1527,6 +1532,8 @@ func read_campaign(path):
 			if typeof(a.get("siege_notice",false))!=TYPE_BOOL or (a.get("siege_notice",false) and a.elapsed<a.need):return {}
 		if not a is Dictionary or not a.has_all(["p","id","names","pos","path","queue","mode","men"]):return {}
 		if a.get("side") not in starts:return {}
+		if a.has("raid") and (typeof(a.raid)!=TYPE_INT or a.raid not in cities or a.get("raid_enemy") not in starts or a.get("raid_hex")!=a.p):return {}
+		if a.has("raid_goal") and (a.raid_goal not in cities or a.get("raid_owner") not in starts or typeof(a.get("raid_until"))!=TYPE_INT):return {}
 		if a.has("mix") and not corps.valid_mix(a.mix):return {}
 		if a.names.size()<1 or a.names.size()>3 or a.p<0 or a.p>=cells.size():return {}
 		for n in a.names:
@@ -1682,6 +1689,10 @@ func load_game(path=save_path):
 	# Earlier versions could leave friendly prisoners behind after recapture.
 	for town in cities.values():free_compatriots(town)
 	economy.restore(self)
+	for c in cities.values():
+		c.erase("store_limit")
+		if war.current(self,c):war.reserve(self,c)
+	raid.clean(self)
 	economy.court.clean(self)
 	for n in heroes:growth.refresh(n,heroes[n])
 	for n in state.get("pending_debuts",{}):growth.refresh(n,state.pending_debuts[n])

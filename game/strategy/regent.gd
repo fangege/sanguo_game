@@ -359,6 +359,7 @@ func safe_step(s,a,p):
 
 func withdraw(s,a):
 	if a.id not in s.armies:return
+	for key in ["raid_goal","raid_owner","raid_until"]:a.erase(key)
 	s.stop(a)
 	for k in ["op32","move32","role32","post32","ford_watch","last_threat","relief","reinforce","objective","station","rest","rush","departure"]:
 		a.erase(k)
@@ -502,6 +503,9 @@ func move(s,a,dt,after_tick=false):
 		s.scouting[a.id]={action="收兵",p=p,men=a.men,place=s.cities[p].title if p in s.cities else "抵达目的地"}
 		if a.get("reinforce",false) and p in s.cities and s.cities[p].side==a.side and s.cities[p].type=="city" and s.room_for(s.cities[p],a):
 			stand(s,a,s.cities[p])
+			return
+		if a.has("raid_goal"):
+			a.mode="劫掠待命"
 			return
 		if a.has("op32"):
 			a.mode=a.role32+"待命"

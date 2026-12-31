@@ -314,12 +314,14 @@ func order(s,x,q):
 	# objective with the assembled army before the planning window expires.
 	if age not in [4,7]:return
 	var alt=s.strategy.select(s,x,s.strategy.cities(s,x),q,d.p)
-	if alt.target<0:return
-	alt.since=q.since
-	alt.jobs=q.jobs
-	if attempt(s,x,alt,s.cities[alt.target],limit,age,budget):
-		q.merge(alt,true)
-		s.strategy.count(s,"redirects")
+	if alt.target>=0:
+		alt.since=q.since
+		alt.jobs=q.jobs
+		if attempt(s,x,alt,s.cities[alt.target],limit,age,budget):
+			q.merge(alt,true)
+			s.strategy.count(s,"redirects")
+			return
+	if age==7:s.raid.dispatch(s,x,q,d,budget)
 
 func attempt(s,x,q,d,limit,age,budget):
 	for fraction in [1.,.72] if age>=4 else [1.]:

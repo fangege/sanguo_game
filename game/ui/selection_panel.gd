@@ -21,7 +21,7 @@ func draw(h,city):
 		if attacker:
 			h.text(427,740,"%s · %s · %d 兵"%[attacker.names[0],s.war.countdown(attacker),attacker.men],16,h.coral)
 			h.text(427,769,s.war.supply(s,attacker,c),16,h.gold)
-			h.text(780,694,"城粮 %d · 每轮耗 %d"%[c.get("siege_food",0),s.war.consumption(s,c)],16,h.gold)
+			h.text(780,694,"守粮 %d · 每轮耗 %d"%[s.war.stock(s,c),s.war.consumption(s,c)],16,h.gold)
 			if attacker.get("wall_phase",false):
 				h.text(780,732,"城内无兵 · 敌军围满后自动破墙",15,h.amber)
 				h.text(780,764,"每轮城防 −%d · 可派兵解围"%s.war.wall_damage(s,attacker),15)
@@ -29,7 +29,7 @@ func draw(h,city):
 			h.text(780,732,s.war.supply_rule(attacker)+" · 守粮尽出击",15,h.muted)
 			h.text(780,764,"守城加成 +%d%% · 出击无加成"%roundi(s.war.bonus(c)*100),15)
 			return
-		h.text(427,740,"净金 %+d    净粮 %+d"%[l.gold,l.food],16,h.gold)
+		h.text(427,740,"净金 %+d  净粮 %+d"%[l.gold,l.food]+("  劫掠 −%d"%l.raided if l.get("raided",0) else ""),15,h.gold,336)
 		h.text(427,772,"驻将 %d    俘虏 %d    驻队 %d/%d"%[c.pool.size(),c.captives.size(),s.armies.values().filter(func(a):return a.p==city and s.stationed(a)).size(),s.economy.team_limit(c)],15,h.muted)
 		if c.type=="gate":
 			h.text(781,677,"驻军 %d / %d"%[c.guard,l.z.guard],17,h.gold)
@@ -82,7 +82,7 @@ func draw(h,city):
 	var food="城%d 携%d"%[s.cities[a.p].grain,a.grain] if s.stationed(a) else "携粮 %d"%a.grain
 	if not a.men:food="免军粮"
 	elif s.stationed(a) and s.war.current(s,s.cities[a.p]):
-		food="守粮 %d"%s.cities[a.p].get("siege_food",0)
+		food="守粮 %d"%s.war.stock(s,s.cities[a.p])
 	elif not s.stationed(a):
 		var burn=s.economy.ration(a,s)
 		if burn:food+=" · 约%d轮"%int(a.grain/burn)
@@ -105,7 +105,12 @@ func draw(h,city):
 			return
 		h.text(732,710,("抵达本轮不计 · 还需%d轮"%left if a.get("arrival",false) else "再围 %d 轮可攻城"%left if left else "可攻城或继续围困")+" · 胜率约 %d%%"%s.war.estimate(s,a,c),15)
 		h.text(732,739,s.war.supply(s,a,c)+" · 耗粮 %d"%grain,15,h.coral if a.grain<=grain else h.white)
-		h.text(732,769,s.war.supply_rule(a)+" · 守粮尽出击",15,h.coral if a.grain<=grain else h.amber)
+		h.text(732,769,s.raid.summary(s,a) if s.raid.active(s,a) else s.war.supply_rule(a)+" · 守粮尽出击",15,h.coral if a.grain<=grain else h.amber)
+		return
+	if s.raid.active(s,a):
+		h.text(732,682,s.raid.summary(s,a),16,h.amber,343)
+		h.text(732,720,"同城按兵力分粮，移动或停掠后结束",15,h.white)
+		h.text(732,758,"每轮需粮 %d"%s.economy.ration(a,s),15,h.muted)
 		return
 	var mix=s.corps.sync(a.duplicate(true))
 	var kinds=[]
