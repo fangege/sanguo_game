@@ -151,11 +151,17 @@ func city(h):
 	h.text(139,116,c.title+"   ·   "+s.side_name(c.side)+"军",44,h.gold)
 	if own and c.type=="city":btn(h,815,92,250,"城市建设","城市建设","select")
 	btn(h,1090,92,217,"返回","关闭")
-	h.box(136,216,1167,184,Color("0c1c2499"))
-	var info=[["军粮",c.grain] if c.type=="gate" else ["人口",c.pop],["城防",c.wall],["驻军",c.guard],["武将",c.pool.size()],["太守",c.gov if c.gov else "—"]]
-	for i in 5:
-		h.center(256+i*231,244,info[i][0],28,h.amber)
-		h.center(256+i*231,304,str(info[i][1]),36)
+	h.box(136,202,1167,98,Color("0c1c2499"))
+	var info=[["人口",c.pop],["城防",c.wall],["驻军",c.guard],["武将",c.pool.size()],["太守",c.gov if c.gov else "—"]]
+	if c.type=="gate":info.pop_front()
+	info.append(["守粮合计",s.war.stock(s,c)] if siege else ["库存粮食",c.grain])
+	var step=1167./info.size()
+	for i in info.size():
+		var x=136+(i+.5)*step
+		h.center(x,208,info[i][0],28,h.amber)
+		h.center(x,247,str(info[i][1]),34)
+	var sheet=s.economy.grain_statement(s.economy.ledger(s,c))
+	h.draw_grain_statement(sheet,Rect2(136,310,1167,84),true)
 	var forecast=s.economy.forecast(s,c)
 	var hunger=s.economy.famine_lines(c,forecast)
 	if hunger:

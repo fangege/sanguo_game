@@ -70,7 +70,7 @@ func _initialize():
 		var l=e.ledger(s,c)
 		var flow=l.crop-l.army-l.mouths-l.spoilage
 		var before=start+u.grain
-		var loss=int(maxi(0,before+flow-15076)/4)
+		var loss=0 # Outside a siege neither city nor baggage spoils.
 		check(l.decay==loss and c.grain+u.grain==before,"read only")
 		var books=e.close_books(s)
 		s.feed_armies(books)

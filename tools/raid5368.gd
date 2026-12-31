@@ -102,7 +102,7 @@ func run():
 	check(r.start(s,a) and s.points(a)==0,"start")
 	check(is_equal_approx(e.army_force(s,a),power*.8),"defense")
 	var l=e.ledger(s,c)
-	check(l.raided==int(before.crop*15000/c.guard) and before.food+before.city_decay-l.food-l.city_decay==l.raided,"ledger")
+	check(l.raided==int(before.crop*15000/c.guard) and before.food-l.food==l.raided,"ledger")
 	var b=s.armies[s.spawn(s.land.districts[c.p].filter(func(p):return p!=a.p and p not in s.cities and p not in s.state.fords)[0],["临时"],1000,a.side,"普通步兵",300)]
 	b.mix=[1000,0,0,0,0,0,0]
 	s.heroes["临时"]=s.heroes[a.names[0]].duplicate(true)
@@ -113,7 +113,7 @@ func run():
 	var pool=int(before.crop/2)
 	e.close_books(s)
 	r.settle(s,books)
-	check(a.grain+b.grain==6300+pool and c.grain==12000-before.army-before.mouths-books[c.p].city_decay,"one settlement")
+	check(a.grain+b.grain==6300+pool and c.grain==12000-before.army-before.mouths,"one settlement")
 	s.stop(b)
 	check(not r.active(s,b),"cancel")
 	s.armies.erase(b.id)

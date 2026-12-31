@@ -665,22 +665,22 @@ func city_squads(units,own):
 	for col in [[475,"队中武将"],[613,"队伍"],[725,"兵种"],[858,"兵力 / 上限"],[985,"携粮"],[1070,"行动力"],[1185,"管理" if own else ""]]:
 		center(col[0],198,col[1],15,amber)
 	if not units:
-		Art.landscape(self,Rect2(400,294,855,203))
+		Art.landscape(self,Rect2(400,294,855,161))
 		Art.coin(self,826,304,39)
 		menu.art.icon(self,4,801,279,50)
 		center(826,358,"本城暂无驻队",22,gold)
 		center(826,398,"地图上右键本城即可入驻，单将无兵自动归入武将名册" if own else "切换到武将查看驻守人员",16,mist)
 	for i in units.size():
 		var a=units[i]
-		var y=229+i*48
+		var y=229+i*39
 		if a.has("cargo"):
-			Art.row(self,Rect2(398,y,696,46),false,false,i)
-			text(412,y+10,"运输 %03d"%a.id,16,gold)
-			text(525,y+11,s.freight.label(a.cargo),15,white,422)
-			text(953,y+11,a.status+" · %d金/轮"%s.freight.fee(a.cargo,false),14,amber)
-			button(1098,y+5,161,"装卸与出发","运队/"+str(a.id),jade,true,36)
+			Art.row(self,Rect2(398,y,696,37),false,false,i)
+			text(412,y+7,"运输 %03d"%a.id,16,gold)
+			text(525,y+7,s.freight.label(a.cargo),15,white,422)
+			text(953,y+7,a.status+" · %d金/轮"%s.freight.fee(a.cargo,false),14,amber)
+			button(1098,y+2,161,"装卸与出发","运队/"+str(a.id),jade,true,33)
 			continue
-		var row=Rect2(398,y,696,46)
+		var row=Rect2(398,y,696,37)
 		if own:buttons.append([row,"队/"+str(a.id)])
 		Art.row(self,row,a.id in g.selected,row.has_point(g.mouse),i)
 		var hint=PackedStringArray()
@@ -688,20 +688,20 @@ func city_squads(units,own):
 			var n=a.names[j]
 			var u=s.heroes[n]
 			var x=407+j*47
-			portrait(n,x,y+2,35)
-			gauge(x,y+38,35,3,health(u),100,HP)
-			gauge(x,y+42,35,3,stamina(u),u.max_energy,STAMINA)
+			portrait(n,x,y+1,28)
+			gauge(x,y+30,28,2,health(u),100,HP)
+			gauge(x,y+33,28,2,stamina(u),u.max_energy,STAMINA)
 			hint.append(n+" "+str(s.growth.troop_limit(u)))
 		explain(row,"带兵上限  "+" + ".join(hint)+("    点击选中并定位" if own else ""))
-		center(613,y+11,a.names[0]+"队",16,gold)
-		explain(Rect2(678,y,94,40),s.corps.summary(a))
-		center(725,y+11,s.corps.field_label(a),15,white)
+		center(613,y+7,a.names[0]+"队",16,gold)
+		explain(Rect2(678,y,94,37),s.corps.summary(a))
+		center(725,y+7,s.corps.field_label(a),15,white)
 		var cap=s.capacity(a.names)
 		center(858,y+3,"%d / %d"%[a.men,cap],15,white)
-		gauge(799,y+29,118,6,a.men,cap,HP)
-		center(985,y+11,a.grain,15,mist)
-		center(1070,y+11,s.points(a),16,amber)
-		if own:squad_actions(a,y+5,36)
+		gauge(799,y+26,118,5,a.men,cap,HP)
+		center(985,y+7,a.grain,15,mist)
+		center(1070,y+7,s.points(a),16,amber)
+		if own:squad_actions(a,y+2,33)
 
 func troop_bar(x,y,w,value,cap,low,high):
 	var scale=float(maxi(cap,1))
@@ -720,6 +720,22 @@ func troop_bar(x,y,w,value,cap,low,high):
 		draw_circle(Vector2(knob,y),4,ink)
 		explain(area,"拖动调整兵力 · 可调 %d 至 %d 兵 · 带兵上限 %d"%[low,high,cap])
 	else:explain(area,"请检查带兵上限和城市驻军余量")
+
+func draw_grain_statement(sheet,area,large=false):
+	Art.facet(self,area,Color("193a42"),Color("102633"),Color(brass,.48),5)
+	var step=area.size.x/sheet.labels.size()
+	var top=area.position.y
+	var accent=Color("89d2bf")
+	for i in sheet.labels.size():
+		var left=area.position.x+i*step
+		var x=left+step*.5
+		var value=sheet.values[i]
+		var total=i==sheet.labels.size()-1
+		if i in [1,3,6,8]:
+			draw_line(Vector2(left,top+6),Vector2(left,area.end.y-6),Color(brass,.55 if total else .22))
+		var tint=accent if value>0 else coral if value<0 and (total or i in [2,6]) else white if value else muted
+		center(x,top+(6 if large else 2),sheet.labels[i],22 if large else 14,gold if total or i==0 else mist)
+		center(x,top+(39 if large else 21),"%+d"%value if value else "0",25 if large else 16,tint)
 
 func city():
 	var c=s.cities[g.city_id]
@@ -759,9 +775,12 @@ func city():
 	Art.facet(self,Rect2(176,196,207,423),Color("1c384b"),Color("0c2132"),Color(brass,.63),9)
 	var books=ec.accounts(s,c.side)
 	var l=books[c.p]
+	var sheet=ec.grain_statement(l)
+	draw_grain_statement(sheet,Rect2(398,465,861,46))
 	var forecast=ec.forecast(s,c)
 	var d=s.corps.db.cities[c.id]
 	var lines=["太守 %s  +%.1f%%"%[c.gov,l.bonus*100.] if c.gov else "太守空缺 · 自然发展","人口 %d（%+d）"%[c.pop,forecast.net],"自然 +%d   征兵 −%d"%[forecast.growth,forecast.men],"净金 %+d   净粮 %+d"%[l.gold,l.food],"城防 %d/%d  驻军 %d"%[c.wall,l.z.wall,c.guard],"农牧 %d   商业 %d   仓容 %d"%[d.agri,d.commerce,l.capacity] if d.has("agri") and ec.modern else "特产等级（最高五星）","战马 %d   铁矿 %d   木材 %d"%[d.horses,d.iron,d.wood],forecast.reason if forecast.reason else "下轮补兵 +%d"%forecast.men]
+	if sheet.siege:lines[3]="净金 %+d   守粮 %+d"%[l.gold,sheet.values.back()]
 	if c.type=="port":
 		lines[5]="港口 · 水陆中转"
 		lines[6]="粮、马、铁、木独立存放"
@@ -806,9 +825,9 @@ func city():
 		else:detail+="\n耗粮 · 人口 %d　预备兵 %d　驻城部队 %d"%[l.mouths,l.army-l.posted_food,l.posted_food]
 		if l.spoilage:detail+="　仓满未入库 %d"%l.spoilage
 	else:detail+="\n围城停产，先用城仓 %d，再用驻队携粮 %d。"%[c.get("siege_food",0),s.war.stock(s,c)-c.get("siege_food",0)]
-	if c.type=="city" and ec.modern:detail+="\n安全储粮 %d · 本轮预计霉损 %d（含驻队）"%[s.Works.safe_food(c),l.decay]
+	if c.type=="city" and ec.modern:detail+="\n围城安全量 %d · 本轮预计霉损 %d（含驻队）"%[s.Works.safe_food(c),l.decay]
 	explain(Rect2(178,199,202,60),detail)
-	var storage_tip="城级决定仓容，粮仓每级多存一轮。\n城粮和驻队携粮合算，超出安全量部分每轮损耗 25%。"
+	var storage_tip="城级决定仓容，粮仓每级多存一轮。\n平时无霉损。围城时城粮和驻队携粮合算，超出安全量部分每轮损耗 25%。"
 	if c.type=="gate":storage_tip="关隘仓储固定，须从其他据点调运补给。"
 	elif c.type=="port":storage_tip="港口使用固定中转仓，满仓时多余物资保留在运输队。"
 	if hunger:
@@ -878,27 +897,30 @@ func city():
 			button(184,576,190,label,"城市建设",jade,true,36)
 		else:center(279,579,"驻城休整 · 体力 +12" if g.team_tab else g.chosen if g.chosen else "点选武将任命或设防",15,gold)
 	var stock=s.freight.assets(c)
+	if sheet.siege:stock[4]=s.war.stock(s,c)
 	var caps=s.freight.limits(s,c)
 	var bases=s.corps.base_depot(c)+[z.guard,s.Works.base_storage(c)]
 	var stars=[d.horses,d.iron,d.wood,0,c.get("agri",1)]
 	var gains=s.corps.output(c,l.bonus,l.resources) if not l.stage and not forecast.shortage else [0,0,0]
-	gains+=[forecast.men,l.food]
+	gains+=[forecast.men,sheet.values.back()]
 	for i in 5:
 		var x=467+143*i
 		Art.facet(self,Rect2(x-68,518,137,60),Color("213d4d"),Color("122837"),Color.TRANSPARENT,4)
 		gauge(x-54,517,108,2,stock[i],maxi(1,caps[i]),amber)
-		center(x,520,s.freight.NAMES[i],14,gold)
-		center(x,540,"%d / %d"%[stock[i],caps[i]],14)
+		var pool=i==4 and sheet.siege
+		center(x,520,"守粮合计" if pool else s.freight.NAMES[i],14,gold)
+		center(x,540,str(stock[i]) if pool else "%d / %d"%[stock[i],caps[i]],14)
 		var hint=s.freight.NAMES[i]+"上限 %d"%caps[i]
 		if i==3:hint+=(" · 关隘固定驻军容量" if c.type=="gate" else " · 当前人口的 8.5%")
 		elif c.type!="city":hint+=" · "+("港口中转仓" if c.type=="port" else "关隘军需仓")
 		else:
 			var kind=["马厩","铁匠铺","","","粮仓"][i]
 			if i==4 and s.economy.modern:
-				hint+=" · 安全 %d · 每轮标准 %d\n吃粮后城仓与驻队合计，超额损耗 25%%。\n预计霉损 %d（含驻队） · 仓满未入 %d"%[s.Works.safe_food(c),s.Works.grain_unit(c),l.decay,l.spoilage]
+				hint+=" · 围城安全量 %d · 每轮标准 %d\n平时无霉损。围城时吃粮后城仓与驻队合计，超额损耗 25%%。\n预计霉损 %d（含驻队） · 仓满未入 %d"%[s.Works.safe_food(c),s.Works.grain_unit(c),l.decay,l.spoilage]
 			else:
 				hint+=" · 基础 %d · %s %d 星 +%d%%"%[bases[i],"农牧" if i==4 else s.freight.NAMES[i],stars[i],s.Works.storage_bonus(stars[i])]
 				if kind and s.Works.level(c,kind)>0:hint+="\n按扩仓后容量再计%s +%d%%"%[kind,roundi(100*(s.Works.factor(c,kind)-1.))]
+		if pool:hint="城仓 %d · 驻队携粮 %d"%[c.get("siege_food",0),stock[i]-c.get("siege_food",0)]+"\n"+hint
 		explain(Rect2(x-68,518,137,60),hint)
 		var gain=mini(gains[i],maxi(0,caps[i]-stock[i]-l.incoming[i]))
 		center(x,559,"%+d"%gain if gain else "已满" if stock[i]>=caps[i] else "—",13,coral if gain<0 else Color("89d2bf"))
@@ -1063,7 +1085,8 @@ func officer_table(rows,places,mode):
 		var n=rows[i]
 		var u=s.event.roster[n] if battle and s.event.has("roster") else s.heroes[n]
 		var y=231+i*48
-		var r=Rect2(398,y,862,46)
+		var r=Rect2(398,229+i*39,862,37) if city_list else Rect2(398,y,862,46)
+		if city_list:y=int(r.position.y)-4
 		var slot=g.draft.find(n) if drafting else -1
 		var picked=slot>=0 if drafting else n==g.chosen if city_list or mode=="captives" else not battle and n==g.hero
 		var returning=mode=="transfer" and n in s.armies[g.transfer.uid].names
@@ -1079,13 +1102,14 @@ func officer_table(rows,places,mode):
 			elif not battle:explain(r,"点击查看"+n+"的画像与状态")
 		if enabled:buttons.append([r,("选俘/" if mode=="captives" else "将/" if drafting or city_list else "选像/")+n])
 		Art.row(self,r,picked,enabled and r.has_point(g.mouse),i)
-		portrait(n,403,y+6,34)
+		if city_list:portrait(n,403,y+7,30)
+		else:portrait(n,403,y+6,34)
 		text(441,y+12,n,15,gold if picked else white)
 		center(510,y+12,u.level,15,amber)
 		gauge(533,y+10,109,8,health(u),100,HP)
-		gauge(533,y+29,109,8,stamina(u),u.max_energy,STAMINA)
-		center(664,y+2,health(u),14)
-		center(664,y+21,stamina(u),14)
+		gauge(533,y+27 if city_list else y+29,109,8,stamina(u),u.max_energy,STAMINA)
+		center(664,y+4 if city_list else y+2,health(u),14)
+		center(664,y+20 if city_list else y+21,stamina(u),14)
 		for j in 6:
 			var v=int(u[keys[j]])
 			center(columns[j],y+11,"%d / %d"%[v,s.growth.troop_limit(u)] if j==1 else v,16 if j==1 else 17,gold if v>=90 else white)

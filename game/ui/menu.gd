@@ -79,7 +79,7 @@ func flow(s):
 		if j==1:
 			if raided:fiscal[j]+="  ·  劫掠 −%d"%raided
 			fiscal[j]+="\n各城合计（独立储存） %d / %d"%[s.economy.total_food(s,s.player),s.Works.capacity(s,s.player)]
-			if rot:fiscal[j]+="  ·  预计霉损 %d（含驻队）"%rot
+			if rot:fiscal[j]+="  ·  围城霉损 %d（含驻队）"%rot
 			if storage[j]:fiscal[j]+="  ·  仓满未入库 %d"%storage[j]
 		elif storage[j]:fiscal[j]+="\n库存较高，本轮盈余扣除保管损耗 %d"%storage[j]
 

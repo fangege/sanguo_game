@@ -255,22 +255,9 @@ func accounts(s,side=null,replacement=null,opening=false,proposed=null):
 		row.spoilage=maxi(0,row.food-maxi(0,row.capacity-c.grain-row.incoming[4]))
 		row.food-=row.spoilage
 		row.decay=0
-		row.city_decay=0
-		if not modern or c.type!="city":continue
-		if row.stage:
-			# The blockade owns both consumption and decay until it is lifted.
-			row.decay=Works.decay(c,war.stock(s,c)-row.mouths-row.army)
-			continue
-		var balance=c.grain+row.food
-		var stores=posted_stores(s,row)
-		if balance<0 and stores:
-			var draw=posted_draw(row.posted_costs,stores,-balance)
-			for id in draw:stores[id]=maxi(0,stores[id]-draw[id])
-		var loss=Works.losses(c,maxi(0,balance),stores)
-		row.decay=loss.total
-		row.city_decay=loss.city
-		row.unit_decay=loss.units
-		row.food-=loss.city
+		# The siege tick is the sole owner of grain decay. Preview it once here.
+		if modern and c.type=="city" and row.stage:
+			row.decay=Works.decay(c,war.stock(s,c)-maxi(1,row.mouths+row.army))
 	return books
 
 # Administrative losses only absorb new surplus. Never confiscate existing savings.
@@ -291,6 +278,18 @@ func trim_surplus(books,plots,balance,source,net,loss,minimum,turns):
 		row[loss]=int(carry/income)
 		row[net]-=row[loss]
 		carry%=income
+
+# Signed components for the city window. Under siege the normal ledger is
+# suspended and the common reserve (city plus posted units) supplies the turn.
+func grain_statement(l):
+	var siege_pool=modern and l.stage>0
+	var raid=0 if siege_pool else l.get("raided",0)
+	var production=l.crop+l.crop_loss+raid
+	var reserve=l.army-l.posted_food
+	if siege_pool and l.mouths+l.army==0:reserve=1
+	var net=-(l.mouths+reserve+l.posted_food+l.decay) if siege_pool else l.food
+	return {siege=siege_pool,labels=["停产" if siege_pool else "产粮","贪污","劫掠","居民","预备兵","驻队","霉损","仓满未入","守粮收支" if siege_pool else "预计净粮"],
+		values=[production,-l.crop_loss,-raid,-l.mouths,-reserve,-l.posted_food,-l.decay,-l.spoilage,net]}
 
 func ledger(s,c):
 	return accounts(s,c.side,c)[c.p]
@@ -523,7 +522,7 @@ func posted_draw(costs,stores,gap):
 # the whole garrison so the same grain cannot be promised to multiple squads.
 func posted_warnings(s,c,l):
 	var warnings={}
-	var flow=l.food+l.get("city_decay",0)
+	var flow=l.food
 	if flow>=0:return warnings
 	var stock=c.grain
 	var stores=posted_stores(s,l)
@@ -537,9 +536,6 @@ func posted_warnings(s,c,l):
 			stores[id]=maxi(0,-missing)
 			if missing>0 and not warnings.has(id) and (turn<2 or missing==cost):
 				warnings[id]=cost*(turn+1)-missing
-		var loss=Works.losses(c,stock,stores)
-		stock-=loss.city
-		for id in loss.units:stores[id]-=loss.units[id]
 	return warnings
 
 # Resolve national balances before applying growth or shortages.

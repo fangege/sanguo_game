@@ -916,7 +916,7 @@ func feed_armies(books={}):
 		if inside:
 			var due=books[a.p].get("posted_draw",{}).get(a.id,0) if a.p in books else (0 if cities[a.p].grain else economy.ration(a,self))
 			empty=a.grain<due
-			a.grain=maxi(0,a.grain-due-books.get(a.p,{}).get("unit_decay",{}).get(a.id,0))
+			a.grain=maxi(0,a.grain-due)
 		else:
 			var carried=a.grain
 			a.grain=maxi(0,a.grain-economy.ration(a,self))

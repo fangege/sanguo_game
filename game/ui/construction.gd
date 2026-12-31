@@ -2,7 +2,7 @@ extends RefCounted
 const Works=preload("res://game/strategy/construction.gd")
 const INFO=[
 	"增强城墙与城门耐久，不占普通用地。",
-	"每级增加一轮仓容和一轮安全储粮。超出安全量的部分每轮损耗四分之一。",
+	"每级增加一轮仓容和一轮围城安全量。",
 	"提高本城粮产，实际入库受本城余量限制。",
 	"增加本城税收，实际收入需扣除损耗和军费。",
 	"提高自然增长速度，人口上限不变。",
@@ -95,7 +95,7 @@ func badge(h,x,y,i):
 	h.center(x,y-17,SEALS[i],27,h.white)
 
 func effect(i,tier):
-	if i==1:return "仓容%d轮 · 安全%d轮"%[10+tier,4+tier]
+	if i==1:return "仓容%d轮 · 围城安全%d轮"%[10+tier,4+tier]
 	if i==10:return "容纳 %d 人"%[0,200,400,800][tier] if tier else "训练投石兵"
 	if Works.KINDS[i]=="弩塔":return "基础杀伤 %d"%Works.BOLTS[tier] if tier else "城墙自动射击"
 	return Works.EFFECT[i]+(" +%d%%"%(Works.RATE[i]*tier) if tier else "")
@@ -141,7 +141,7 @@ func draw(h):
 		if p and p.kind==k:status=stopped if stopped else "施工 · %d 回合"%p.left
 		elif k==replace:status="待改建"
 		h.center(x+263,y+12,status,16,h.gold if lv or (p and p.kind==k) else h.mist)
-		h.text(x+94,y+36,effect(i,real),17,h.mist)
+		h.text(x+94,y+36,"仓容 %d 轮"%(10+real) if i==1 else effect(i,real),17,h.mist)
 		for j in 3:h.draw_rect(Rect2(x+230+j*28,y+47,23,6),h.gold if j<real else h.brass if j<lv else Color("476168"))
 		if not enabled:h.draw_rect(r,Color("07161b99"))
 	h.Art.facet(h,Rect2(851,218,454,421),Color("193749"),Color("0a1a2c"),h.brass,12)
@@ -175,6 +175,7 @@ func detail(h,c,v,p,stopped):
 	var q=Works.quote(s,c,"" if remove else chosen,old)
 	h.title(882,235,(replace+"  →  " if replace else "")+chosen,29,h.gold)
 	h.text(882,278,INFO[i],16,h.mist)
+	if chosen=="粮仓":h.text(882,300,"平时无霉损。围城时超出安全量的部分每轮损失 25%。",15,h.amber)
 	if chosen=="弩塔":h.text(882,300,"射程同城墙投石车 · 自动结算守城战力每级 +5%",15,h.amber)
 	for j in range(1,4):
 		var y=325+(j-1)*38
@@ -197,7 +198,7 @@ func detail(h,c,v,p,stopped):
 	if old:
 		var loss=Works.RATE[Works.KINDS.find(old)]*Works.level(c,old)
 		var fee=Works.refund(v[old])
-		h.text(882,454,"拆除粮仓 · 安全量减少%d轮 · 返还 %d 金"%[Works.level(c,old),fee] if old=="粮仓" else "撤去弩塔 · 返还 %d 金"%fee if old=="弩塔" else "拆除%s · 失去 %d%% 加成 · 返还 %d 金"%[old,loss,fee],18,h.coral)
+		h.text(882,454,"拆除粮仓 · 围城安全量减%d轮 · 返还 %d 金"%[Works.level(c,old),fee] if old=="粮仓" else "撤去弩塔 · 返还 %d 金"%fee if old=="弩塔" else "拆除%s · 失去 %d%% 加成 · 返还 %d 金"%[old,loss,fee],18,h.coral)
 		var tip="仓容降至 %d，立即损失 %d 粮。"%[Works.base_storage(c),maxi(0,c.grain-Works.base_storage(c))] if old=="粮仓" else "原有战马保留，超额时暂停入库。" if old=="马厩" else "保留现有铁，超额时暂停入库。" if old=="铁匠铺" else "确认后原建筑立即拆除。"
 		h.text(882,485,tip,16,h.mist)
 	elif q.has("days"):
