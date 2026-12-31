@@ -75,7 +75,7 @@ func order(g,p):
 	elif not active(g):s.msg("物资已卸入本城")
 	elif s.freight.parked(s,t):s.msg("已驻"+s.cities[t.p].title+"，可在驻城装卸中处理余货")
 	elif t.dest<0:s.msg("运输队原地待命")
-	else:s.msg("已下令前往 "+goal(s,t)+"  ·  S 键停下")
+	else:s.msg("已下令前往 "+goal(s,t)+"  ·  退格键停下")
 	return true
 
 func action(g,k):
@@ -123,7 +123,7 @@ func footer(h,t):
 		h.center(x+73,714,f.NAMES[i]+"  "+str(t.cargo[i]),16,h.gold if t.cargo[i] else h.mist)
 	h.text(300,757,"右键己方军队送粮，右键己城送货，右键地块待命   ·   同格友军可护卫",15,h.mist)
 	h.text(300,782,"已付 %d 金   ·   本轮%s %d 金"%[t.paid,"已扣" if t.get("charged",false) else "预计",t.last_fee if t.get("charged",false) else f.price(t)],14,h.gold)
-	h.button(1105,665,150,"待命  S","运输停",h.jade,t.dest>=0)
+	h.button(1105,665,150,"待命  退格","运输停",h.jade,t.dest>=0)
 	h.button(1269,665,152,"返回原城" if not home else "原城停靠","运输返")
 	h.button(1105,712,150,"驻城装卸" if f.parked(s,t) else "运输详情","运输详情")
 	h.button(1269,712,152,"销毁","运输销毁",h.red,not home and not f.parked(s,t))

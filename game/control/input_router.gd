@@ -138,7 +138,7 @@ func _input(g, e):
 			KEY_F5:g.action("保存")
 			KEY_F9:g.action("读取")
 			KEY_H:g.leave_map();g.hidden=not g.hidden
-			KEY_S:g.action("停止")
+			KEY_BACKSPACE:g.action("停止")
 			KEY_O:g.action("人物")
 			KEY_TAB:g.action("武将")
 			KEY_F:g.leave_map();g.yaw=0.0;g.focus=g.sim.point(g.sim.by_id[g.sim.cfg.starts[g.sim.player].port]);g.zoom=52;g.follow=false
@@ -225,13 +225,21 @@ func _input(g, e):
 			else:g.drag=g.mouse
 		MOUSE_BUTTON_RIGHT:g.order(g.mouse,e.shift_pressed,e.ctrl_pressed)
 
+# Main map only. Keep the menu and combat action maps untouched.
+func pan_input():
+	var letters=Vector2(int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),
+		int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W)))
+	if letters==Vector2.ZERO:return Input.get_vector("ui_left","ui_right","ui_up","ui_down")
+	var arrows=Vector2(Input.get_axis("ui_left","ui_right"),Input.get_axis("ui_up","ui_down"))
+	return (arrows+letters).clamp(Vector2(-1,-1),Vector2.ONE).limit_length()
+
 func continuous(g,dt):
 	if not g.hud.menu.opened and not g.turns.active and not g.before_map and not g.middle and g.demo<0 and g.drag==null:
-		var v=Input.get_vector("ui_left","ui_right","ui_up","ui_down")
+		var v=pan_input()
 		var edge=Vector2.ZERO
 		if not Profile.lite and g.pointer_ready and g.get_window().has_focus():
 			edge=g.edge_direction(Vector2(DisplayServer.mouse_get_position()-g.get_window().position),Vector2(g.get_window().size))
 		g.pan_camera(dt,v,edge)
 		if Profile.lite:return
 		g.yaw+=(int(Input.is_key_pressed(KEY_E))-int(Input.is_key_pressed(KEY_Q)))*dt*1.72
-		g.pitch=clampf(g.pitch+(int(Input.is_key_pressed(KEY_W))-int(Input.is_key_pressed(KEY_D)))*dt,.34,1.5)
+		g.pitch=clampf(g.pitch+(int(Input.is_key_pressed(KEY_PAGEUP))-int(Input.is_key_pressed(KEY_PAGEDOWN)))*dt,.34,1.5)

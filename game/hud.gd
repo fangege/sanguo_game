@@ -1661,7 +1661,7 @@ func march_info(full=false):
 			origin=target
 	elif probe:caption="陆路受阻，请检查沿途敌军或港口航线"
 	if s.points(a)==0:caption="移动力 0  ·  下回合自动续行" if a.path or a.voyage else "移动力 0  ·  回车结束回合"
-	elif s.moving(a):caption="行军中    ·    剩余移动力 %d    ·    S 停止"%s.points(a)
+	elif s.moving(a):caption="行军中    ·    剩余移动力 %d    ·    退格键停止"%s.points(a)
 	if a.get("landed",-1)==s.state.day:caption="已登陆 · 行动点归零 · 下回合可行动"
 	elif a.port>=0 and not a.voyage and not route:caption="水上耗点减半 · 右键水道行船，右键港口上岸"
 	elif a.port>=0 and a.voyage:caption="航行中 · 水上耗点减半 · 上岸后行动点归零"

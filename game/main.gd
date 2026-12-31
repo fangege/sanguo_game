@@ -325,7 +325,8 @@ func selftest():
 
 func save_campaign(path):
 	sim.state.report_day=turns.report_day
-	sim.state.auto_focus=turns.auto_focus
+	sim.state.erase("auto_focus")
+	sim.state.turn_auto_focus=turns.auto_focus
 	sim.state.last_reports=turns.reports.duplicate(true)
 	return sim.save_game(path)
 
@@ -336,7 +337,8 @@ func restore_campaign(path):
 	hud.ranks.faction=""
 	turns=Turns.new()
 	turns.report_day=sim.state.get("report_day",-1)
-	turns.auto_focus=sim.state.get("auto_focus",true)
+	# Existing saves carried a default-on flag even without player input.
+	turns.auto_focus=sim.state.get("turn_auto_focus",false)==true
 	turns.reports=sim.state.get("last_reports",[]).duplicate(true)
 	leave_map()
 	follow=false

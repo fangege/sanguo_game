@@ -68,12 +68,13 @@ func run():
 	assert(g.save_campaign(SAVE) and g.restore_campaign(SAVE))
 	s.economy.rules.ai.active=false
 	g.turns.auto_focus=false
+	var view=[g.focus,g.zoom,g.pitch,g.yaw]
 	g.turns.start(g,true)
 	for i in 200:
 		if not g.turns.active or s.event:break
 		g.turns.advance(g,.2)
 	assert(s.state.day==1 and not g.turns.active and not s.event and not g.archives.auto_error)
-	assert(g.panel=="围城就绪" and g.selected==[0] and g.focus==s.point(p))
+	assert(g.panel=="围城就绪" and g.selected==[0] and [g.focus,g.zoom,g.pitch,g.yaw]==view)
 	assert(g.restore_campaign(SAVE+".auto"))
 	g.turns.advance(g,0.)
 	assert(g.panel=="围城就绪" and not g.turns.auto_focus)

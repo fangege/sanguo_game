@@ -389,7 +389,7 @@ func run(g):
 		await draw(g)
 		click(g,g.labels[10000+dest].get_center(),MOUSE_BUTTON_RIGHT)
 		assert(not g.before_map and s.armies[0].path.back()==dest)
-		key(g,KEY_S)
+		key(g,KEY_BACKSPACE)
 		var base=s.cities[s.home()]
 		var total=base.guard+s.armies[0].men
 		g.action("补给")
@@ -452,7 +452,7 @@ func rounds(g):
 	assert(not g.before_map and a.path.back()==dest)
 	turn.advance(g,.1)
 	assert(s.points(a)<left)
-	key(g,KEY_S)
+	key(g,KEY_BACKSPACE)
 	var stopped=a.pos
 	for j in 5:turn.advance(g,.2)
 	assert(a.pos==stopped)
@@ -467,14 +467,14 @@ func rounds(g):
 	for j in 10:turn.advance(g,.2)
 	assert(s.points(a)==0 and a.pos==still and a.path.back()==dest)
 	await draw(g)
+	var view=[g.focus,g.zoom,g.pitch,g.yaw]
 	click(g,Vector2(1210,27))
 	assert(turn.active)
-	key(g,KEY_S)
+	key(g,KEY_BACKSPACE)
 	assert(a.path)
 	for i in 8:turn.advance(g,.2)
 	assert(not turn.active and s.state.day==1 and a.pos==still and s.points(a)==64)
-	if turn.threats(s):assert(s.nearest(g.focus) in turn.threats(s))
-	else:assert(g.selected==[1])
+	assert([g.focus,g.zoom,g.pitch,g.yaw]==view and g.selected==[0])
 	turn.advance(g,.1)
 	assert(a.pos!=still and s.points(a)<64 and s.state.day==1)
 	print("PASS immediate real mouse right click, second order, stop, per-army points, save, no double move, resume")

@@ -167,7 +167,7 @@ func offer_siege(g):
 	check_sieges=not ids.is_empty()
 	if not ids:return false
 	siege_id=ids[0]
-	focus_at(g,s.armies[siege_id].block,siege_id)
+	if auto_focus:focus_at(g,s.armies[siege_id].block,siege_id)
 	g.panel="围城就绪"
 	g.hud.buttons=[]
 	return true
@@ -199,7 +199,7 @@ func start(g,repeat_days=false):
 func interrupt(g):
 	var e=g.sim.event
 	if active:until_day=g.sim.state.day+int(remaining>0.)
-	focus_at(g,e.p,e.get("id",-1))
+	if not active or auto_focus:focus_at(g,e.p,e.get("id",-1))
 func remember(s):
 	var e=s.event
 	if not active and report_day!=s.state.day:
@@ -287,12 +287,14 @@ func advance(g,dt):
 				g.page=0
 				return
 			if offer_defense(g) or offer_siege(g) or offer_food(g):return
-			if not s.state.ends and auto_focus and not besieged:
-				if dangers:focus_at(g,dangers[0]);s.msg(s.cities[dangers[0]].title+" 周边敌情  ·  K 查看")
+			if not s.state.ends and not besieged:
+				if dangers:
+					if auto_focus:focus_at(g,dangers[0])
+					s.msg(s.cities[dangers[0]].title+" 周边敌情  ·  K 查看")
 				elif wages.days:s.msg(s.economy.payroll_summary(wages))
 				elif low_gate:s.msg(s.state.gate_warning_note)
-				elif todo:next(g,true)
-				elif reports:review(g,false)
+				elif auto_focus and todo:next(g,true)
+				elif auto_focus and reports:review(g,false)
 			return
 		var delta=minf(remaining,STEP)
 		if budget<delta:return
@@ -304,7 +306,7 @@ func advance(g,dt):
 			interrupt(g)
 			return
 
-var auto_focus=true
+var auto_focus=false
 var agenda=[]
 var tab=0
 func tasks(s):

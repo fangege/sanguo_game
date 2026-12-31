@@ -310,7 +310,7 @@ func draw(h):
 			h.button(637,519,172,"部分入库","运部分",h.pale,ok)
 			h.button(823,519,172,"追加装载","运追加",h.pale,ok)
 			h.text(1010,529,("下轮自动补卸" if t.get("retry",false) else "驻城仍计费") if ok else "围城暂停装卸",16,h.gold)
-		elif not t.has("recipient"):h.text(464,528,"定位后右键下令，S 键待命。待命照付运费，关闭自动入库可带货驻城。",16,h.mist)
+		elif not t.has("recipient"):h.text(464,528,"定位后右键下令，退格键待命。待命照付运费，关闭自动入库可带货驻城。",16,h.mist)
 		var home=f.at_origin(s,t)
 		h.button(205,580,186,"定位到地图","运定位",h.jade)
 		h.button(412,580,186,"继续出发" if dock else "更改目的地","运改")

@@ -89,6 +89,8 @@ func go():
 	await tests.draw(g)
 	check(not f.order(s,id,-2) and t.dest==dp,"invalid target atomic")
 	tests.key(g,KEY_S)
+	check(t.dest==dp and t.path.size()>0,"S pans without cancelling")
+	tests.key(g,KEY_BACKSPACE)
 	check(not t.path and t.dest==-1 and not f.incoming(s,dp)[4],"stop releases space")
 	check(f.ap(t)==left and s.economy.funds[s.player]==gold,"no action refresh")
 	check(f.order(s,id,dp),"second route")
