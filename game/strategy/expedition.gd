@@ -56,36 +56,6 @@ func transfer(s,x,q):
 		s.revision+=1
 		return
 
-func supply(s,x,q):
-	if s.economy.payroll(s,x).days:return
-	var f=s.freight
-	var used=0
-	var budget=s.economy.funds[x]-500
-	for t in s.state.convoys:
-		if t.side==x:
-			used+=1
-			budget-=f.estimate(t.node,t.path,t.cargo).cost if t.path else f.price(t)
-	if used>=f.supply.frontlines.limits32(s,x)[1]:return
-	for a in columns(s,x,q):
-		var daily=s.economy.ration(a,s)
-		if a.grain>daily*5 or s.state.convoys.any(func(t):return t.get("recipient",-1)==a.id):continue
-		var node=f.supply_node(s,a)
-		if node<0:continue
-		var best={}
-		for c in s.strategy.cities(s,x):
-			if not f.open(s,c,x):continue
-			var n=mini(ceili((daily*10-a.grain)/1000.),int(f.supply.surplus(s,c)[1]/1000))
-			if n<=0:continue
-			var path=f.route(s,x,c.p,node,false,true)
-			if not path and c.p!=node:continue
-			var v=[0,0,0,0,n*1000]
-			var trip=f.estimate(c.p,path,v)
-			if trip.cost>budget:continue
-			if not best or trip.days<best.days:best={p=c.p,v=v,days=trip.days}
-		if best and f.dispatch(s,x,best.p,node,best.v,true,a.id)>0:
-			s.strategy.count(s,"field_food")
-			return
-
 func march(s,c,d,style,allow,lead):
 	var names=roster(s,c,style)
 	if names.size()<2:return {}
@@ -101,7 +71,7 @@ func march(s,c,d,style,allow,lead):
 	var e=s.economy
 	var wait=s.war.supply_rounds(s,d,mix,troops) if lead else s.war.DAYS[s.war.tier(d)]+1
 	var daily=e.field_food(troops,mix,120,cabinet.rations)
-	var food=daily*(days+2)+wait*e.field_food(troops,mix,180 if lead else 120,cabinet.rations)
+	var food=e.provisions(troops,mix,cabinet.rations)
 	var money=e.wage(troops,mix,120,cabinet.military)*(days+2)+e.wage(troops,mix,180 if lead else 120,cabinet.military)*wait
 	return {c=c,names=names,mix=mix,n=troops,path=path,days=days,daily=daily,food=food,money=money,style=style}
 
@@ -115,7 +85,7 @@ func posted(s,c,d,a):
 	var cabinet=s.economy.court.rate(s,c.side)
 	var daily=s.economy.field_food(a.men,a.mix,120,cabinet.rations)
 	var rounds=s.war.supply_rounds(s,d,a.mix,a.men)
-	var food=daily*(days+2)+rounds*s.economy.field_food(a.men,a.mix,180,cabinet.rations)
+	var food=s.grain_base(a)
 	if food>c.grain+a.grain-500:return {}
 	var money=s.economy.wage(a.men,a.mix,120,cabinet.military)*(days+2+rounds*1.5)
 	return {uid=a.id,c=c,names=a.names,mix=a.mix,n=a.men,path=path,days=days,daily=daily,food=maxi(0,food-a.grain),money=ceili(money),style="siege",score=a.men-days*160}
@@ -145,7 +115,7 @@ func choices(s,x,q,d,fraction=1.):
 		for k in 4:
 			var row=march(s,c,d,style,n,n>=floor_men)
 			if not row:break
-			if row.food<=c.grain-500 and row.food<=24*s.economy.field_food(row.n,row.mix,90):
+			if row.food<=c.grain-500:
 				row.lead=row.n>=floor_men
 				if ready:
 					if row.n<=ready.n:break
@@ -190,7 +160,6 @@ func positions(s,x,d,lead,others,limit):
 		r.post=best.p
 		r.path=best.path
 		r.task=("协攻" if result.size()<3 else "侧翼") if r.post in close else ("截援" if result.size()%2 else "预备")
-		r.food+=maxi(0,best.days-r.days)*r.daily
 		r.days=best.days
 		free.erase(best.p)
 		result.append(r)
@@ -218,19 +187,18 @@ func commit(s,x,q,d,batch,budget=null):
 	var close=0
 	for r in batch:
 		var wait=rendezvous-r.days
-		var extra=wait*r.daily
 		var cost=r.money+wait*s.economy.wage(r.n,r.mix,120)
 		# The home payroll already includes any posted unit.
 		var paid=0
 		if r.has("uid"):paid=s.economy.wage(r.n,r.mix,60,s.economy.court.rate(s,x).military)
 		else:paid=floori(r.n*s.economy.scale.guardPay*.001)
 		cost-=mini(int(cost*.35),paid*(r.days+wait+1))
-		if cost>cash or r.food+extra>r.c.grain-400:
+		if cost>cash or r.food>r.c.grain-400:
 			if r.task=="主攻":return false
 			continue
 		cash-=cost
 		total+=r.n
-		r.load_food=r.food+extra
+		r.load_food=r.food
 		team.append(r)
 		if r.task in ["主攻","协攻","侧翼"]:
 			close+=1
@@ -400,7 +368,7 @@ func review(s,x,q):
 		recall(s,columns(s,x,q))
 		return
 	if leader and (leader.id not in s.armies or not leader.has("op32")):leader=null
-	if not leader or leader.men<leader.started32*.5 or (leader.has("block") and leader.grain<=s.economy.ration(leader,s) and s.war.remaining(leader)>0):
+	if not leader or leader.men<leader.started32*.5 or (leader.has("block") and leader.grain<=s.economy.ration(leader,s) and s.war.remaining(leader)>0 and not s.freight.timely_supply(s,leader)):
 		for b in units:
 			if b.id not in s.armies or not b.has("op32") or b==leader or b.men<s.war.minimum(d) or b.port>=0:continue
 			if not s.war.positioned(s,b,d.p) or b.grain<3*s.economy.ration(b,s):continue
@@ -416,7 +384,7 @@ func review(s,x,q):
 		return
 	for a in columns(s,x,q):
 		if a==leader or a.port>=0 or a.path:continue
-		if a.grain<=s.economy.ration(a,s) or a.men<a.started32*.4:
+		if (a.grain<=s.economy.ration(a,s) and not s.freight.timely_supply(s,a)) or a.men<a.started32*.4:
 			s.regent.withdraw(s,a)
 			continue
 		if nearby(s,a,leader):
@@ -447,7 +415,6 @@ func review(s,x,q):
 				a.post32=p
 				a.mode="增援"
 				break
-	supply(s,x,q)
 
 func raid_path(s,x,a,enemy):
 	if not s.peace.fighting(s,x,enemy):return []

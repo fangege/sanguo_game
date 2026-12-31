@@ -317,16 +317,39 @@ func rest(s,t):
 		t.dest=-1
 		t.status="待命"
 
+# Forecast only cargo that can reach the current tile before the unit runs dry.
+# Never add this forecast to actual grain or skip the normal starvation check.
+func timely_supply(s,a):
+	var burn=maxi(1,s.economy.ration(a,s))
+	for t in s.state.convoys:
+		if t.side!=a.side or t.get("recipient",-1)!=a.id:continue
+		if t.dest!=supply_node(s,a) or (not t.path and t.node!=t.dest):continue
+		var trip=estimate(t.node,t.path,t.cargo)
+		if trip.cost<=s.economy.funds[a.side] and (trip.days-1)*burn<a.grain:
+			return true
+	return false
+
+func rest_after_supply(s,t):
+	rest(s,t)
+	if t.side!=s.player:
+		t.auto_store=true
+		t.field_return=true
+		supply.recover(s,t)
+
 func deliver(s,t,settled=false):
 	var a=recipient(s,t.side,t.get("recipient",-1))
 	if not a or t.node!=supply_node(s,a) or not t.charged or not t.cargo[4]:return false
-	var amount=t.cargo[4]
+	var amount=mini(t.cargo[4],s.grain_room(a))
 	a.grain+=amount
-	t.cargo[4]=0
+	t.cargo[4]-=amount
+	if t.cargo[4]%LOT[4]:t.partial=true
+	if amount and t.side!=s.player:
+		s.strategy.count(s,"field_delivered")
+		s.strategy.count(s,"field_grain",amount)
 	t.erase("recipient")
 	var detail="卸空撤队"
 	if t.cargo.max()>0:
-		rest(s,t)
+		rest_after_supply(s,t)
 		detail="余货留车"
 	else:
 		s.state.convoys.erase(t)
@@ -339,8 +362,8 @@ func deliver(s,t,settled=false):
 
 func track(s,t):
 	var a=recipient(s,t.side,t.recipient)
-	if not a:
-		rest(s,t)
+	if not a or (t.side!=s.player and (a.retreat or a.get("returning",false) or s.stationed(a))):
+		rest_after_supply(s,t)
 		s.revision+=1
 		if t.side==s.player:
 			var body="运输队 %03d 的受粮部队已失效，货物留车待命"%t.id
@@ -541,7 +564,7 @@ func prepare_leg(s,t):
 		t.progress=0
 		return
 	if t.node==t.dest:return
-	var path=route(s,t.side,t.node,t.dest,true,t.has("recipient") or t.get("direct",false))
+	var path=route(s,t.side,t.node,t.dest,true,t.has("recipient") or t.get("field_return",false) or t.get("direct",false))
 	if not path:
 		t.status="道路受阻"
 		t.progress=0
@@ -713,7 +736,7 @@ func valid(s,data):
 		if not t.status is String or typeof(t.heading) not in [TYPE_INT,TYPE_FLOAT]:return false
 		for value in [t.p,t.paid,t.age,t.last_fee]:
 			if typeof(value)!=TYPE_INT or value<0:return false
-		for flag in ["partial","auto_store","retry"]:
+		for flag in ["partial","auto_store","retry","field_return"]:
 			if typeof(t.get(flag,false))!=TYPE_BOOL:return false
 		if t.side not in data.funds or t.origin not in data.cities or typeof(t.dest)!=TYPE_INT or not valid_cargo(t.cargo,not t.get("partial",false)):return false
 		if t.has("troops") and (not s.corps.valid_mix(t.troops) or s.corps.total(t.troops)!=t.cargo[3]):return false

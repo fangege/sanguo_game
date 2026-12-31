@@ -434,7 +434,7 @@ func tick(s):
 		if a.side!=s.player and c.type=="city" and a.grain>0:
 			var cost=s.economy.ration(a,s)
 			# Guard against an extra travel turn or a delayed crossing.
-			if remaining(a)>0 and a.grain<=cost*remaining(a) and stock(s,c)>0:
+			if remaining(a)>0 and a.grain<=cost and stock(s,c)>0 and not s.freight.timely_supply(s,a):
 				disengage(s,a,c)
 				continue
 			if not remaining(a) and stock(s,c)>0 and s.muster.strength_at(s,c):
@@ -503,6 +503,7 @@ func sortie(s,c,forced=false):
 	s.corps.sync(a)
 	s.corps.sync(c)
 	s.encounter.settlement.absorb(s,report,null if win else a,c if win else null,row)
+	s.trim_grain(a)
 	s.chronicle(report,c.side,a.side)
 	s.state.ai_battles+=1
 	if a.men:

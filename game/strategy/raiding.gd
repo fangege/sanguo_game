@@ -93,6 +93,7 @@ func account(s,books,groups):
 		units.sort_custom(func(a,b):return a.id<b.id)
 		var cut=split(crop,maxi(1,l.z.guard),units)
 		l.loot=cut.shares
+		for a in units:l.loot[a.id]=mini(l.loot[a.id],s.grain_room(a))
 		l.raided=cut.loss
 		if not l.stage:
 			l.crop-=cut.loss
@@ -106,7 +107,9 @@ func settle(s,books):
 		if c.get("raid_day",-1)==s.state.day:continue
 		c.raid_day=s.state.day
 		if c.side==s.player and l.raided:
-			var line="围城停产，敌军就地取粮 %d"%int(l.raided/2) if l.stage else "本轮减产 %d，敌军取粮 %d"%[l.raided,int(l.raided/2)]
+			var taken=0
+			for n in l.loot.values():taken+=n
+			var line="围城停产，敌军就地取粮 %d"%taken if l.stage else "本轮减产 %d，敌军取粮 %d"%[l.raided,taken]
 			s.bulletin(p,"劫掠",c.title+"遭劫掠 · "+line)
 		for id in l.loot:
 			var a=s.armies[id]
@@ -161,7 +164,7 @@ func dispatch(s,x,q,d,budget):
 		if not path or prev in s.cities or prev in s.state.fords or s.land.owner.get(prev,-1)!=d.p:continue
 		var days=s.travel_days(p,path,r.mix)
 		if days>4:continue
-		var food=r.daily*(days*2+4)
+		var food=mini(r.daily*(days*2+4),s.economy.provisions(r.n,r.mix,s.economy.court.rate(s,x).rations))
 		if food>c.grain-2000 or r.money>budget.cash:continue
 		s.corps.equip(c,r.mix)
 		c.guard-=r.n
@@ -214,7 +217,7 @@ func response(s,c,b,unit=null):
 	if days>5:return {}
 	var cabinet=s.economy.court.rate(s,side)
 	var food=s.economy.field_food(n,mix,120,cabinet.rations)*(days*2+2)
-	var load_amount=maxi(0,food-(unit.grain if unit else 0))
+	var load_amount=maxi(0,mini(food,s.economy.provisions(n,mix,cabinet.rations))-(unit.grain if unit else 0))
 	if c.p!=b.raid and load_amount>s.freight.supply.surplus(s,c)[1]:return {}
 	if load_amount>c.grain or s.economy.wage(n,mix,120,cabinet.military)*(days*2+2)>s.economy.funds[side]:return {}
 	return {p=c.p,unit=unit,n=n,mix=mix,names=names,food=load_amount,path=path,days=days,score=days*10+(0 if unit else 3)+(0 if c.p==b.raid else 2)}

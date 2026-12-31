@@ -31,7 +31,7 @@ func setup(s,carried):
 				group.append(n)
 		var p=c.p
 		if side=="cao":p=s.links[c.p].filter(func(q):return s.war.land_edge(s,q,c.p) and q not in s.cities and s.land.owner.get(q)==c.p and q not in s.state.fords)[0]
-		var u=s.armies[s.spawn(p,group,15000,side,"普通步兵",150000 if side=="cao" else carried)]
+		var u=s.armies[s.spawn(p,group,15000,side,"普通步兵",6000 if side=="cao" else carried)]
 		u.mix=[0,15000,0,0,0,0,0]
 		if side=="dong":s.regent.stand(s,u,c)
 		units.append(u)
@@ -42,7 +42,7 @@ func run():
 	var path="user://old5367.dat"
 	var w=s.war
 	if OS.get_cmdline_user_args().has("write"):
-		var f=setup(s,27000)
+		var f=setup(s,16200)
 		w.start(s,f[1],f[0])
 		check(f[0].siege_food==97994 and f[0].grain==19606,"old reserve")
 		check(s.save_game(path),"save old")
@@ -70,7 +70,7 @@ func run():
 		var cut=r.split(4706,15895,list)
 		var loot=int(cut.loss/2)
 		check(cut.loss==int(4706*mini(15895,total)/15895) and cut.shares.values().reduce(func(a,b):return a+b,0)==loot and list.all(func(a):return absf(float(a.men*loot)/total-cut.shares[a.id])<1.),"shares "+str(trial))
-	for carried in [0,27000]:
+	for carried in [0,16200]:
 		var f=setup(s,carried)
 		var c=f[0]
 		var a=f[1]
@@ -80,6 +80,7 @@ func run():
 		var expected_stock=48997+carried
 		var turns=0
 		while turns<43 and not s.event:
+			a.grain=s.grain_base(a) # Keep the attacker supplied to isolate defender decay.
 			s.state.day+=1
 			s.feed_armies()
 			w.tick(s)
@@ -89,7 +90,7 @@ func run():
 			check(w.stock(s,c)==expected_stock,"food "+str(turns))
 			if turns==1:check(u.grain==carried-(paid-expected_stock-int((paid-expected_stock)*45228/paid)),"city first, shared decay")
 		check(turns==(13 if carried else 11) and s.event.get("starved",false) and s.event.get("sortie",false),"sortie "+str(turns))
-	var f=setup(s,27000)
+	var f=setup(s,16200)
 	var c=f[0]
 	var a=f[1]
 	var e=s.economy
@@ -102,17 +103,17 @@ func run():
 	check(is_equal_approx(e.army_force(s,a),power*.8),"defense")
 	var l=e.ledger(s,c)
 	check(l.raided==int(before.crop*15000/c.guard) and before.food+before.city_decay-l.food-l.city_decay==l.raided,"ledger")
-	var b=s.armies[s.spawn(s.land.districts[c.p].filter(func(p):return p!=a.p and p not in s.cities and p not in s.state.fords)[0],["临时"],1000,a.side,"普通步兵",3000)]
+	var b=s.armies[s.spawn(s.land.districts[c.p].filter(func(p):return p!=a.p and p not in s.cities and p not in s.state.fords)[0],["临时"],1000,a.side,"普通步兵",300)]
 	b.mix=[1000,0,0,0,0,0,0]
 	s.heroes["临时"]=s.heroes[a.names[0]].duplicate(true)
 	s.heroes["临时"].erase("march_day")
 	check(r.start(s,b),"second unit")
 	var books=e.accounts(s)
-	check(books[c.p].crop==0 and a.grain==150000,"capped preview")
+	check(books[c.p].crop==0 and a.grain==6000,"capped preview")
 	var pool=int(before.crop/2)
 	e.close_books(s)
 	r.settle(s,books)
-	check(a.grain+b.grain==153000+pool and c.grain==12000-before.army-before.mouths-books[c.p].city_decay,"one settlement")
+	check(a.grain+b.grain==6300+pool and c.grain==12000-before.army-before.mouths-books[c.p].city_decay,"one settlement")
 	s.stop(b)
 	check(not r.active(s,b),"cancel")
 	s.armies.erase(b.id)
@@ -121,14 +122,15 @@ func run():
 	s.state.day+=1
 	w.start(s,a,c)
 	check(r.start(s,a),"besieger")
+	a.grain=s.grain_base(a)-17
 	l=e.ledger(s,c)
 	check(l.crop==0 and l.food==0 and l.raided>0,"blockaded harvest")
 	var old=a.grain
 	e.close_books(s)
-	check(a.grain==old+int(l.raided/2) and c.siege_food==12000,"no stock theft")
+	check(l.loot[a.id]==17 and a.grain==old+17 and c.siege_food==12000,"no stock theft")
 	w.tick(s)
 	w.cancel(s,a)
-	check(c.grain+f[2].grain==39000-3769-int((39000-3769-26383)/4) and not a.has("raid"),"relief conservation")
+	check(c.grain+f[2].grain==28200-3769 and not a.has("raid"),"relief conservation")
 	for n in [19000,30000,49999,50000,69999,70000,99999,100000,181000]:
 		var cd=s.cities[s.by_id.cd]
 		for win in [true,false]:

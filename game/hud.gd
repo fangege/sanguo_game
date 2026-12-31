@@ -978,7 +978,7 @@ func dispatch():
 		if warning:
 			box(584,640,423,40,Color("601e1b"),amber)
 			center(795,649,warning,15,white)
-	explain(Rect2(178,575,205,24),"自动备足 10 回合普通行军粮。粮少时带走余粮，敌境和围城耗粮更快。")
+	explain(Rect2(178,575,205,24),"最多携带 6 回合普通行军粮。粮少时带走余粮，敌境和围城耗粮更快。")
 	text(180,603,"仅武将 · 速度 %d · 不可进攻"%s.Terrain.OFFICER_PACE if not g.troops else "兵库调入 · "+("自选配兵" if manual else "自动配兵"),14,amber)
 	explain(Rect2(178,600,205,29),"已训练兵种直接出征，无需再付费。投石占5%、10%、20%分别少等1、2、3轮")
 	if mix:

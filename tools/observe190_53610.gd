@@ -62,6 +62,7 @@ func sample(s,verbose):
 		for n in a.names:
 			check(n not in names,"重复调将 "+n)
 			names[n]=1
+		check(a.grain<=s.grain_base(a),"overload "+str([s.state.day,a.id,a.men,a.grain,s.grain_base(a),a.mode]))
 		check(a.men>=0 and a.grain>=0 and a.names.size() in [1,2,3] and s.corps.total(a.mix)==a.men and a.mix.min()>=0,"army "+str([s.state.day,a.id,a.men,a.grain,a.names,a.mix,a.mode]))
 		if a.side==s.player:continue
 		if a.has("block"):

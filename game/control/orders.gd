@@ -66,7 +66,10 @@ func facility(g):
 	var type=g.sim.state.buildings[a.p]
 	if g.sim.state.get("used"+str(a.p),-1)==g.sim.state.day:g.sim.msg("今日已使用");return
 	match type:
-		"农田":a.grain+=300
+		"农田":
+			var amount=mini(300,g.sim.grain_room(a))
+			if not amount:g.sim.msg("携粮已满");return
+			a.grain+=amount
 		"市集","矿场":g.sim.economy.deposit(g.sim.economy.nearest(g.sim,a.p),240,0)
 		"兵营":g.sim.msg("请入城调配兵力");return
 		"营寨":a.morale=100

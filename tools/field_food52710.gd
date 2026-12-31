@@ -35,8 +35,11 @@ func go():
 	c.material[0]=1000
 	s.economy.funds[s.player]=20000
 	var dest=s.links[h].filter(func(p):return p not in s.cities and s.legal(p) and f.route(s,s.player,h,p,false,true).size()==1)
-	var name=c.pool.front()
-	var uid=s.dispatch(c,[name],500,"普通步兵",[500,0,0,0,0,0,0])
+	# Allow all seven deliveries without consuming rations between legs.
+	c.guard=9000
+	c.mix=[9000,0,0,0,0,0,0]
+	var group=c.pool.slice(0,3)
+	var uid=s.dispatch(c,group,8000,"普通步兵",[8000,0,0,0,0,0,0])
 	check(uid>=0 and dest.size()>=2,"test setup")
 	if failures:
 		quit(1)
@@ -147,7 +150,7 @@ func go():
 	a.side=s.player
 	a.men=0
 	check(not f.food_order(s,id,uid),"officers without troops")
-	a.men=500
+	a.men=8000
 	check(f.food_order(s,id,uid),"set moving target")
 	for i in 2:f.tick(s)
 	place(s,a,dest[1])

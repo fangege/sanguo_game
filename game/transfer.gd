@@ -57,6 +57,9 @@ func issue(s,names):
 	if a.grain-food>unload_limit(s,a):return "本城粮仓不足，请保留部分随军粮"
 	if fee(s,a,c,names)>s.economy.funds[c.side]:return "换装还差 %d 金"%(fee(s,a,c,names)-s.economy.funds[c.side])
 	var picked=desired(s,a,c,names)
+	if s.economy.modern:
+		var cap=s.economy.provisions(soldiers,picked,s.economy.court.rate(s,a.side).rations)
+		if food>cap:return "本队最多携粮 %d，请先调减粮食"%cap
 	if s.corps.total(picked)!=soldiers:return "请打开分兵调配，检查各将额度"
 	var need=s.corps.conflict(c,picked,a.mix)
 	if need:return need
@@ -123,7 +126,12 @@ func commit(s,names):
 func bounds(s,names,troop):
 	var a=s.armies[uid]
 	var c=s.cities[city]
-	if not troop:return [a.grain-unload_limit(s,a),a.grain+c.grain]
+	if not troop:
+		var low=a.grain-unload_limit(s,a)
+		var high=a.grain+c.grain
+		if s.economy.modern:
+			high=mini(high,s.economy.provisions(soldiers,desired(s,a,c,names),s.economy.court.rate(s,a.side).rations))
+		return [low,maxi(low,high)]
 	return [0,mini(a.men+c.guard,s.capacity(names))]
 
 func unload_limit(s,a):

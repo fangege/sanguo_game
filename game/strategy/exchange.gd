@@ -63,7 +63,14 @@ func merge_issue(s,base,d):
 		if n in seen or n not in s.heroes:return "武将归属有误"
 		seen[n]=true
 	var mix=base.total.slice(0,7)
-	return s.corps.issue(s,names,mix,mix)
+	var warning=limit_issue(s,mix,base.total[7])
+	return warning if warning else s.corps.issue(s,names,mix,mix)
+
+func limit_issue(s,mix,food):
+	if s.economy.modern:
+		var cap=s.economy.provisions(s.corps.total(mix),mix,s.economy.court.rate(s,s.player).rations)
+		if food>cap:return "携粮上限 %d，请先调粮或卸粮"%cap
+	return ""
 
 func issue(s,d):
 	if not d or s.event or s.state.ends:return "当前不能调配"
@@ -86,7 +93,8 @@ func issue(s,d):
 	if d.team==a.names and d.peer==b.names and d.left==d.old:return "点箭头调兵调粮，点武将换队，或选择整队合并"
 	for row in [[d.team,d.left,"左队"],[d.peer,right(d),"右队"]]:
 		var mix=row[1].slice(0,7)
-		var check=s.corps.issue(s,row[0],mix,mix)
+		var check=limit_issue(s,mix,row[1][7])
+		if not check:check=s.corps.issue(s,row[0],mix,mix)
 		if check:return row[2]+" · "+check
 	return ""
 

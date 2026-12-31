@@ -127,6 +127,7 @@ func restore_defense(s,c,post,survivors,fallen):
 		else:
 			a.mix=mix
 			a.men=count
+			s.trim_grain(a)
 			a.aided=s.state.day
 	c.mix=left
 	c.guard=s.corps.total(left)
@@ -232,6 +233,7 @@ func prepare(s,e,manual):
 		if r.town:o.guard-=r.loss
 		else:
 			o.men-=r.loss
+			s.trim_grain(o)
 			if o.side==s.player and not o.has("block"):s.stop(o)
 			else:o.rest=2.
 			o.pos=s.point(o.p)

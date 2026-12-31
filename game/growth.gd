@@ -64,6 +64,7 @@ func reconcile(s,a,loading=false):
 	var rest=s.corps.add(stock,keep,-1)
 	a.mix=keep
 	a.men-=extra
+	s.trim_grain(a)
 	var homes=s.cities.values().filter(func(c):return c.side==a.side)
 	homes.sort_custom(func(x,y):return s.point(x.p).distance_squared_to(a.pos)<s.point(y.p).distance_squared_to(a.pos))
 	for c in homes:

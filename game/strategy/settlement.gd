@@ -182,8 +182,12 @@ func finish_battle(s,e,a,win):
 			s.regent.resettle(s,a.side,a.names,0,a.grain,a.p)
 			s.armies.erase(a.id)
 	e.win=win
-	if s.armies.has(a.id):s.corps.sync(a)
-	if e.f>=0 and s.armies.has(e.f):s.corps.sync(s.armies[e.f])
+	if s.armies.has(a.id):
+		s.corps.sync(a)
+		s.trim_grain(a)
+	if e.f>=0 and s.armies.has(e.f):
+		s.corps.sync(s.armies[e.f])
+		s.trim_grain(s.armies[e.f])
 
 	if e.f==-1:s.corps.sync(s.cities[e.p])
 	if win:
@@ -252,6 +256,7 @@ func siege(s,a,c,manual={}):
 	else:
 		if a.men>0:
 			s.corps.sync(a)
+			s.trim_grain(a)
 			s.regent.withdraw(s,a)
 		else:
 			s.casualties(a.names,true,true,a.side,old,c.p,fates)
@@ -312,6 +317,7 @@ func secure(s,a,p,manual={}):
 			post.men+=healed
 			report.lost-=healed
 	absorb(s,report,a if won else null)
+	s.trim_grain(a)
 	s.chronicle(report,side,a.side)
 	if side==s.player:s.event=report
 	return won
@@ -344,6 +350,7 @@ func field(s,a,b,p):
 	loser.men=0
 	s.corps.sync(loser)
 	absorb(s,report,winner,null,row)
+	s.trim_grain(winner)
 	s.chronicle(report,winner.side,loser.side)
 	s.scouting[loser.id]={action="交战败退",p=p,men=loser.men,place="败于"+winner.names[0]+"部"}
 	s.scouting[winner.id]={action="击退"+loser.names[0],p=p,men=winner.men}
@@ -370,6 +377,7 @@ func occupy(s,a,c,garrison,fates,source):
 	c.guard=0
 	c.mix=s.corps.ZERO.duplicate()
 	s.corps.sync(a)
+	s.trim_grain(a)
 	if c.type=="city" and s.economy.modern:
 		s.regent.stand(s,a,c)
 		s.economy.appoint(s,c)
@@ -445,6 +453,7 @@ func escape(s):
 		if success:
 			team.men-=plan.losses[id]
 			team.mix=s.corps.portion(team.mix,team.men)
+			s.trim_grain(team)
 			team.p=refuge.p
 			team.pos=s.point(team.p)
 			team.erase("station")

@@ -83,6 +83,60 @@ func choose(s,d,r,cash,ranks={}):
 		if not best or score>best.score:best={score=score,origin=c.p,cargo=cargo,cost=trip.cost}
 	return best
 
+# One pass for every kind of expedition, including autonomous raids and sieges.
+# A convoy moves before the next meal. Reserve at most the space available on arrival.
+func field_supply(s,cash):
+	var f=s.freight
+	var busy={}
+	var sent={}
+	var active={}
+	for t in s.state.convoys:
+		active[t.side]=active.get(t.side,0)+1
+		if not t.age:sent[t.side]=sent.get(t.side,0)+1
+		if t.has("recipient"):busy[t.recipient]=true
+	var queue=[]
+	for a in s.armies.values():
+		var x=a.side
+		if x==s.player or x not in cash or x in s.state.defeated or a.id in busy:continue
+		if not a.men or a.retreat or a.get("returning",false) or s.stationed(a):continue
+		var gap=s.grain_room(a)
+		if gap<=0:continue
+		var burn=maxi(1,s.economy.ration(a,s))
+		queue.append({unit=a,gap=gap,burn=burn,priority=float(a.grain)/burn-(.5 if a.has("block") else 0.)})
+	queue.sort_custom(func(a,b):return a.priority<b.priority if a.priority!=b.priority else a.unit.id<b.unit.id)
+	for row in queue:
+		var a=row.unit
+		var x=a.side
+		var limits=frontlines.limits32(s,x)
+		if sent.get(x,0)>=limits[0] or active.get(x,0)>=limits[1]:continue
+		if cash[x]<=CASH_FLOOR or s.economy.payroll(s,x).days:continue
+		var node=f.supply_node(s,a)
+		if node<0:continue
+		var best={}
+		var lot=f.LOT[4]
+		for c in s.strategy.cities(s,x):
+			if not f.open(s,c,x) or threatened(s,c):continue
+			var spare=surplus(s,c)[1]
+			if spare<lot:continue
+			var path=f.route(s,x,c.p,node,false,true)
+			if not path and node!=c.p:continue
+			var days=f.estimate(c.p,path,[0,0,0,0,lot]).days
+			# The first delivery can precede the next meal, even for an empty unit.
+			if days>maxi(1,ceili(float(a.grain)/row.burn)):continue
+			if best and days>=best.days:continue
+			var gap=row.gap+mini(a.grain,maxi(0,days-1)*row.burn)
+			var n=mini(int(spare/lot),maxi(1,int(gap/lot)))*lot
+			var cargo=[0,0,0,0,n]
+			var cost=f.estimate(c.p,path,cargo).cost if days else f.fee(cargo,false)
+			if cost>cash[x]-CASH_FLOOR:continue
+			best={origin=c.p,cargo=cargo,cost=cost,days=days}
+		if not best or a.grain>maxi(3,best.days+1)*row.burn:continue
+		if f.dispatch(s,x,best.origin,node,best.cargo,true,a.id)>0:
+			cash[x]-=best.cost
+			sent[x]=sent.get(x,0)+1
+			active[x]=active.get(x,0)+1
+			s.strategy.count(s,"field_food")
+
 func plan(s):
 	if not s.economy.modern or not s.economy.rules.ai.active or s.state.ends or s.event:return
 	if s.state.get("supply_day",-1)==s.state.day:return
@@ -97,6 +151,7 @@ func plan(s):
 		if c.type=="city" and c.side!=s.player and c.p in s.strategy.plan(s,c.side).get("bases",[]):
 			ranks[c.p]=maxi(1,ranks.get(c.p,0))
 	frontlines.relieve(s,cash)
+	field_supply(s,cash)
 	var needs=[]
 	for c in s.cities.values():
 		var r=request(s,c)
@@ -120,7 +175,7 @@ func recover(s,t):
 	var best={}
 	for c in s.cities.values():
 		if c.type!="city" or not f.open(s,c,t.side):continue
-		var path=f.route(s,t.side,t.node,c.p,true)
+		var path=f.route(s,t.side,t.node,c.p,true,t.get("field_return",false))
 		if not path and t.node!=c.p:continue
 		var room=f.room(s,c,t.id)
 		var fits=true

@@ -13,7 +13,7 @@ func _initialize():
 	var f=s.freight
 	var h=s.home()
 	var c=s.cities[h]
-	c.grain=35000
+	c.grain=mini(35000,s.Works.storage(c))
 	s.economy.funds.wei=50000
 	var dest=s.cities.values().filter(func(city):return city.side=="wei" and city.p!=h and f.route(s,"wei",h,city.p)).front()
 	var path="user://legacy52710.save"
@@ -31,7 +31,7 @@ func _initialize():
 	var rival=s.cities[s.by_id[s.cfg.starts.shu.capital]]
 	var outside=s.links[rival.p].filter(func(p):return p not in s.cities and s.war.land_edge(s,p,rival.p) and f.route(s,"wei",h,p,false,true))
 	check(outside.size()>0,"reachable siege")
-	var a=s.armies[s.spawn(outside.front(),[c.pool.pop_back()],5000,"wei","普通步兵",10)]
+	var a=s.armies[s.spawn(outside.front(),[c.pool.pop_back()],8000,"wei","普通步兵",10)]
 	rival.guard=3000
 	s.corps.sync(rival)
 	s.war.start(s,a,rival)
@@ -47,7 +47,7 @@ func _initialize():
 	check(s.war.current(s,rival)==a,"still besieging")
 	s.war.clear(s,a)
 	var b=s.cities[dest.p]
-	var defender=s.armies[s.spawn(b.p,[c.pool.pop_back()],700,"wei","普通步兵",800)]
+	var defender=s.armies[s.spawn(b.p,[c.pool.pop_back()],4500,"wei","普通步兵",800)]
 	defender.station=b.p
 	id=f.dispatch(s,"wei",h,-1,GRAIN,true,defender.id)
 	var p=s.links[b.p].filter(func(q):return q not in s.cities and s.war.land_edge(s,q,b.p)).front()

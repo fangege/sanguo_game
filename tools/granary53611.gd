@@ -19,21 +19,21 @@ func _initialize():
 	c.mix=[15895,0,0,0,0,0,0]
 	w.update(c)
 	s.state.court={}
-	var u=s.armies[s.spawn(c.p,["董卓"],15000,"dong","普通步兵",27000)]
+	var u=s.armies[s.spawn(c.p,["董卓"],15000,"dong","普通步兵",16200)]
 	u.mix=[0,15000,0,0,0,0,0]
 	s.regent.stand(s,u,c)
 	var p=s.links[c.p].filter(func(q):return w.land_edge(s,q,c.p) and q not in s.cities)[0]
-	var a=s.armies[s.spawn(p,["曹操"],15000,"cao","普通步兵",150000)]
+	var a=s.armies[s.spawn(p,["曹操"],15000,"cao","普通步兵",16200)]
 	a.mix=[0,15000,0,0,0,0,0]
 	for level in 4:
 		c.structures={"粮仓":level} if level else {}
 		for stars in [1,5]:
 			c.agri=stars
 			check(works.storage(c)==3769*(10+level) and works.safe_food(c)==3769*(4+level),"limits")
-		for load_grain in [0,27000]:
+		for load_grain in [0,16200]:
 			c.grain=works.storage(c)
 			u.grain=load_grain
-			a.grain=150000
+			a.grain=16200
 			w.start(s,a,c)
 			var turns=w.supply_rounds_left(s,c)
 			var full=0
@@ -66,7 +66,7 @@ func _initialize():
 		check(total==expected and loss.city<=city,"no duplication")
 	for start in [0,10000,37690,117600]:
 		c.grain=start
-		u.grain=27000
+		u.grain=16200
 		var l=e.ledger(s,c)
 		var flow=l.crop-l.army-l.mouths-l.spoilage
 		var before=start+u.grain

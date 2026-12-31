@@ -202,15 +202,11 @@ func execute(s,side,r,budget,choices,status,paired=false,watch=false):
 				reserve+=4*e.wage(need,mix,180,cabinet.military)+6*(e.raw_ledger(s,c).salary+e.captive_cost()*c.captives.size())
 			if e.funds[side]<reserve+cost+rounds*e.wage(need,mix,180,cabinet.military)+travel*e.wage(need,mix,120,cabinet.military):continue
 			mission_food=rounds*e.field_food(need,mix,180,cabinet.rations)+travel*e.field_food(need,mix,120,cabinet.rations)
-			# Limit by ordinary marching rations, not the cheaper stationed rate.
-			var ceiling=mini(c.grain,24*e.field_food(need,mix,90,cabinet.rations))
-			if defended:
-				# Keep one more ration for a decision or the first return step.
-				mission_food+=mini(maxi(0,ceiling-mission_food),e.field_food(need,mix,180,cabinet.rations))
+			# Long missions rely on freight after the initial load.
+			var ceiling=e.provisions(need,mix,cabinet.rations)
 			if watch:
-				mission_food=maxi(e.provisions(need,mix,cabinet.rations),(travel*2+5)*e.field_food(need,mix,120,cabinet.rations))
-				if c.grain<mission_food*2 or e.funds[side]<cost+10*e.wage(need,mix,120,cabinet.military):continue
-			if ceiling<mission_food:continue
+				if c.grain<ceiling*2 or e.funds[side]<cost+10*e.wage(need,mix,120,cabinet.military):continue
+			if c.grain<mini(mission_food,ceiling):continue
 			s.economy.funds[side]-=cost
 		s.corps.equip(c,mix)
 		for n in group:
@@ -220,7 +216,7 @@ func execute(s,side,r,budget,choices,status,paired=false,watch=false):
 		var men=s.corps.total(mix)
 		c.guard-=men
 		s.corps.refresh(c)
-		var supplies=mini(c.grain,maxi(mission_food,s.economy.provisions(men,mix,cabinet.rations)))
+		var supplies=mini(c.grain,s.economy.provisions(men,mix,cabinet.rations))
 		c.grain-=supplies
 		var uid=s.spawn(c.p,group,men,side,"普通步兵",supplies)
 		var a=s.armies[uid]

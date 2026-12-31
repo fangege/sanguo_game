@@ -210,7 +210,7 @@ func reset(side="wei",year="legacy",observe=false,fog=false):
 		a.mix=corps.plan(self,cities[a.p],null,a.names,mini(a.men,cities[a.p].guard))
 		a.mix=corps.allocate(self,a.names,corps.add(a.mix,[a.men,0,0,0,0,0,0]),a.men)
 		a.men=corps.total(a.mix)
-		a.grain=economy.provisions(a.men,a.mix)
+		a.grain=grain_base(a)
 	if economy.modern and armies and not observe:
 		economy.fit_opening(self)
 	river.init_owners(self)
@@ -839,6 +839,7 @@ func daily():
 	var trained=corps.Drill.tick(self)
 	if trained:bulletin(home(),"内政","本轮训练 %d 人 · 支出 %d 金"%[trained,cash_before-economy.funds[player]])
 	if economy.modern:
+		trim_armies()
 		feed_armies(books)
 		war.tick(self)
 		freight.supply.plan(self)
@@ -866,6 +867,18 @@ func gate_warning(c,book):
 func grain_base(a):
 	if a.men==0:return 0
 	return maxi(1,economy.provisions(a.men,a.get("mix",[]),economy.court.rate(self,a.side).rations))
+
+func grain_room(a):
+	return maxi(0,grain_base(a)-a.grain) if economy.modern else 2147483647
+
+func trim_grain(a):
+	if economy.modern:a.grain=mini(a.grain,grain_base(a))
+
+func trim_armies(side=""):
+	if not economy.modern:return
+	for a in armies.values():
+		if not side or a.side==side:trim_grain(a)
+
 func supply_alarm(a):
 	if stationed(a) and war.current(self,cities[a.p]):return war.stock(self,cities[a.p])<=2*war.consumption(self,cities[a.p])
 	if a.men==0:return false
@@ -885,10 +898,10 @@ func supply_hint(a):
 	var alert=" · 断粮 %d/3"%days if days else ""
 	if stationed(a):
 		var c=cities[a.p]
-		return "%s · 每轮耗 %d，先用城粮 %d，不足用携粮 %d"%[c.title,cost,c.grain,a.grain]+alert
+		return "%s · 每轮耗 %d，先用城粮 %d，不足用携粮 %d / %d"%[c.title,cost,c.grain,a.grain,base]+alert
 	if days==2:alert+="，本轮仍为零将解散"
 	var remark="，本轮将有逃兵" if (a.grain-cost)*5<base and days<2 else ""
-	return "携粮 %d / 标准 %d，每轮耗 %d"%[a.grain,base,cost]+alert+remark
+	return "携粮 %d / 上限 %d，每轮耗 %d"%[a.grain,base,cost]+alert+remark
 func feed_armies(books={}):
 	# A closed ledger distinguishes an exact payment from an empty store.
 	for a in armies.values():
@@ -924,6 +937,7 @@ func feed_armies(books={}):
 			var loss=mini(a.men-1,ceili(a.men*.025))
 			a.men-=loss
 			corps.sync(a)
+			trim_grain(a)
 			if a.side==player:
 				var why=("城粮与携粮不足" if inside else "随军粮耗尽")+" %d/3"%a.empty_days if empty else "携粮低于两成"
 				if a.empty_days==2:why+="，下回合再断粮将解散"
@@ -1394,6 +1408,7 @@ func port_action(c,key,selection,dest=-1):
 	return false
 func save_game(path=save_path):
 	if event:return false
+	trim_armies()
 	state.seed_state=rng.state
 	state.map_sites=cities.size()
 	var temp=path+".tmp"
@@ -1705,6 +1720,8 @@ func load_game(path=save_path):
 	for n in heroes:growth.refresh(n,heroes[n])
 	for n in state.get("pending_debuts",{}):growth.refresh(n,state.pending_debuts[n])
 	for a in armies.values():growth.reconcile(self,a,true)
+	# Recompute from the restored roster and court. Old excess is not city stock.
+	trim_armies()
 	rng.state=s.seed_state
 	recruits.init(self)
 	armory.init(self)

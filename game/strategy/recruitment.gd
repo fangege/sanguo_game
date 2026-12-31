@@ -294,6 +294,7 @@ func plan(s,side):
 		s.corps.refresh(c)
 		a.mix=mix
 		a.men+=delta
+		s.trim_grain(a)
 		room-=extra
 		b.food-=grain
 	if room<e.scale.salary or b.net<e.scale.salary:return maxi(0,room)

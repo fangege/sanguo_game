@@ -101,7 +101,7 @@ func ration(a,s=null):
 	var discount=court.rate(s,a.side).rations if s else 0.
 	return field_food(a.men,a.get("mix",[]),rate(s,a) if s else 60,discount)
 
-const MARCH_TURNS=10
+const MARCH_TURNS=6
 func provisions(men,mix=[],discount=0.):
 	if modern:return field_food(men,mix,90,discount)*MARCH_TURNS
 	return field_food(men,mix,60,discount)*8
@@ -482,6 +482,7 @@ func settle_payroll(s,balance):
 		a.men-=loss
 		a.morale=maxi(10,a.morale-w.morale)
 		corps.sync(a)
+		s.trim_grain(a)
 		if s.stationed(a):w.posted+=loss
 		else:w.field+=loss
 	if not s.player:return

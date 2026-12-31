@@ -55,7 +55,8 @@ func _initialize():
 			for a in s.armies.values():
 				if a.p==c.p and s.stationed(a):bags.append(a.grain)
 			bags.sort()
-			check(bags==[584,586,1021],"baggage intact")
+			var limit=s.economy.provisions(1000,[1000,0,0,0,0,0,0])
+			check(bags==[584,586,mini(1021,limit)],"independent baggage limit")
 			check(s.state.convoys.size()==1 and s.state.convoys[0].cargo[4]==1000,"cargo intact")
 		if mode=="before":continue
 		check(s.save_game("user://again.dat") and s.load_game("user://again.dat"),"save reload")

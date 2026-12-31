@@ -97,6 +97,7 @@ func appoint(s,side,job,n):
 func commit(s,side,posts):
 	if not s.state.has("court"):s.state.court={}
 	s.state.court[side]=posts
+	s.trim_armies(side)
 	if side!=s.player:
 		if not s.state.has("court_day"):s.state.court_day={}
 		s.state.court_day[side]=s.state.day

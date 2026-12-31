@@ -92,7 +92,7 @@ func _initialize():
 	for stock in [0,99,100,199,200,201,300]:
 		c.grain=mini(stock,40)
 		post(a,stock-c.grain)
-		var rows=t.food_checks(s)
+		var rows=t.food_checks(s).filter(func(row):return row.id==a.id)
 		check(s.supply_alarm(a)==(stock<=200) and (not rows.is_empty())==(stock<=200),"alert "+str(stock))
 		if rows:check(rows[0].stock==stock and rows[0].cost==100,"combined "+str(stock))
 	c.grain=100
