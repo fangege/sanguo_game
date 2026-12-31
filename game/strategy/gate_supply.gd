@@ -41,15 +41,22 @@ func request(s,c):
 	return {p=c.p,troops=troops,food=food,grain=grain,men=men,posted=posted,
 		priority=(200 if front else 0)+(100 if days<5 else 0)+maxf(0,LOW_DAYS-days)}
 
+# Days of actual local demand. Troops retain ownership of their baggage.
+func target_food(s,c,daily,rank=0):
+	var q=s.strategy.plan(s,c.side)
+	var job=s.strategy.role(s,c)
+	var days=3 if job=="发展" and q else 4
+	if rank or job=="前线":days=5
+	if job=="都城" or c.id==s.cfg.starts[c.side].capital:days=6
+	if rank==2 or job=="急防":days=8
+	var target=daily*days
+	if c.p in q.get("bases",[]):target=maxi(target,daily*5+q.get("quota",0))
+	return mini(s.Works.storage(c),target)
+
 func surplus(s,c):
 	var b=s.economy.raw_ledger(s,c)
-	var keep_food=maxi(4000,(b.mouths+b.army)*8)
-	if s.strategy.plan(s,c.side):
-		var strategic=s.strategy.role(s,c) in ["前线","急防","集结"]
-		var days=10 if s.strategy.role(s,c)=="集结" else 20 if strategic else 10
-		keep_food=maxi(3000,(b.mouths+b.army)*days)
-		return [maxi(0,c.guard-s.strategy.keep(s,c)),maxi(0,c.grain-keep_food)]
-	var keep_men=maxi(LOW_MEN,ceili(c.guard*.4))
+	var keep_food=target_food(s,c,b.mouths+b.army,s.strategy.ranks.get(c.p,0))
+	var keep_men=s.strategy.keep(s,c) if s.strategy.plan(s,c.side) else maxi(LOW_MEN,ceili(c.guard*.4))
 	return [maxi(0,c.guard-keep_men),maxi(0,c.grain-keep_food)]
 
 func choose(s,d,r,cash,ranks={}):
@@ -86,6 +93,9 @@ func plan(s):
 		var rest=s.freight.estimate(t.node,t.path,t.cargo).cost if t.path else s.freight.price(t)
 		cash[t.side]-=rest
 	var ranks=frontlines.classify(s)
+	for c in s.cities.values():
+		if c.type=="city" and c.side!=s.player and c.p in s.strategy.plan(s,c.side).get("bases",[]):
+			ranks[c.p]=maxi(1,ranks.get(c.p,0))
 	frontlines.relieve(s,cash)
 	var needs=[]
 	for c in s.cities.values():

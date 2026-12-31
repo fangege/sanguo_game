@@ -81,12 +81,8 @@ func request(s,c,rank):
 	var other=b.mouths+b.posted_food
 	var daily=other+ceili(men*s.economy.RESERVE_FOOD*.001)
 	# Food covers residents, stationed troops and arriving reserves.
-	var floor_food=maxi(4000,daily*8)
-	var desired=maxi(8000,daily*16)
-	if q:
-		var horizon=35 if front else 30 if rally else 22
-		desired=mini(cap[4],maxi(8000,daily*horizon+ (q.quota if rally else 0)))
-		floor_food=int(desired*.8)
+	var desired=f.supply.target_food(s,c,daily,rank)
+	var floor_food=int(desired*.8)
 	if now[4]<floor_food:
 		want[4]=lot(desired-now[4],room[4],f.LOT[4])
 	if not want.max():return {}
@@ -122,6 +118,7 @@ func choose(s,d,r,cash,depots):
 	var f=s.freight
 	var best={}
 	for p in depots:
+		if p==d.p:continue
 		var v=cargo_for(s,r,depots[p])
 		if not v.max():continue
 		var path=f.route(s,d.side,p,d.p)
@@ -148,7 +145,7 @@ func relieve(s,cash):
 		var b=s.economy.raw_ledger(s,c)
 		var burn=b.mouths+b.army
 		if not c.has("famine") and c.grain>=burn*4:continue
-		var food=lot(maxi(8000,burn*12)-c.grain,f.room(s,c)[4],f.LOT[4])
+		var food=lot(maxi(burn*5,f.supply.target_food(s,c,burn))-c.grain,f.room(s,c)[4],f.LOT[4])
 		if food:needs.append({p=c.p,priority=c.get("famine",{}).get("days",0),want=[0,0,0,0,food],now=f.assets(c),other=burn})
 	needs.sort_custom(func(a,b):return a.priority>b.priority if a.priority!=b.priority else a.p<b.p)
 	for r in needs:
@@ -173,7 +170,6 @@ func relieve(s,cash):
 			s.strategy.count(s,"grain",pick.cargo[4])
 
 func plan(s,ranks,cash):
-	if not ranks:return
 	var f=s.freight
 	var active={}
 	var busy={}
@@ -191,6 +187,15 @@ func plan(s,ranks,cash):
 		if p in busy or (s.state.has("plans32") and not s.strategy.plan(s,s.cities[p].side)):continue
 		var r=request(s,s.cities[p],ranks[p])
 		if r:needs.append(r)
+	# Behind the front, replenish only low stocks to avoid shuttling grain back.
+	for c in s.cities.values():
+		if c.type!="city" or c.p in ranks or c.p in busy or c.side==s.player or c.side in s.state.defeated or not f.open(s,c,c.side):continue
+		var b=s.economy.raw_ledger(s,c)
+		var burn=b.mouths+b.army
+		var goal=f.supply.target_food(s,c,burn)
+		if c.grain>=goal*.6 or f.incoming(s,c.p)[4]:continue
+		var food=lot(goal-c.grain,f.room(s,c)[4],f.LOT[4])
+		if food:needs.append({p=c.p,priority=0,want=[0,0,0,0,food],now=f.assets(c),other=burn})
 	needs.sort_custom(func(a,b):return a.priority>b.priority if a.priority!=b.priority else a.p<b.p)
 	var sent={}
 	for t in s.state.convoys:
@@ -227,6 +232,8 @@ func plan(s,ranks,cash):
 			s.strategy.count(s,"men",choice.cargo[3])
 			if choice.origin in ranks:s.strategy.count(s,"relay")
 			busy[choice.origin]=true
+			busy[c.p]=true
+			depots[side].erase(c.p)
 			depots[side].erase(choice.origin)
 			cash[side]-=choice.cost
 			sent[side]=sent.get(side,0)+1

@@ -5,7 +5,7 @@ extends RefCounted
 const WALL="城墙"
 const KINDS=["城墙","粮仓","水利","集市","民居","校场","马厩","学宫","弩塔","铁匠铺","器械坊"]
 const EFFECT=["主城耐久","储粮容量","粮食产量","商业收入","人口增长","驻军补充","战马产储","驻将经验","弩塔威力","铁产储","投石兵容量"]
-const RATE=[20,25,10,10,20,20,20,25,0,20,200]
+const RATE=[20,10,10,10,20,20,20,25,0,20,200]
 const BOLTS=[0,35,55,75]
 
 # Abstract battles have no firing phase. Hex fights remove this estimate.
@@ -62,15 +62,52 @@ static func storage_bonus(stars):
 static func specialized(base,stars,building=1.):
 	return roundi(base*(100+storage_bonus(stars))*building/100.)
 
+# Fixed representative populations at the upper tier boundaries. The metropolis
+# reference is full Luoyang. A standard 15,000-man squad consumes 1,800.
+const STANDARD_POP=[0,30000,50000,70000,100000,187000]
+static func grain_unit(c):
+	var n=STANDARD_POP[rank(c)]
+	return ceili(n*.005)+ceili(int(n*85/1000)*.065)+1800
+
+static func safe_food(c):
+	return grain_unit(c)*(4+level(c,"粮仓"))
+
+static func decay(c,total):
+	if c.type!="city" or not c.has("agri"):return 0
+	return int(maxi(0,total-safe_food(c))/4)
+
+# Charge by ownership after rations, carrying rounding remainders forward.
+# Only the caller applies the resulting debits to live stocks.
+static func losses(c,city,stores):
+	var total=city
+	for n in stores.values():total+=n
+	var amount=decay(c,total)
+	var result={total=amount,city=0,units={}}
+	if amount<=0:return result
+	result.city=int(amount*city/total)
+	amount-=result.city
+	total-=city
+	var ids=stores.keys()
+	ids.sort()
+	for id in ids:
+		if not amount:break
+		var share=int(amount*stores[id]/total)
+		result.units[id]=share
+		amount-=share
+		total-=stores[id]
+	return result
+
 static func base_storage(c):
 	if c.type=="gate":return 40000
 	if c.type!="city":return 32000
+	if c.has("agri"):return grain_unit(c)*10
 	return [0,16000,24000,32000,40000,48000][rank(c)]
 
 static func storage(c):
 	var base=base_storage(c)
 	if c.type!="city":return base
-	return specialized(base,c.get("agri",1),factor(c,"粮仓"))
+	if c.has("agri"):return base+grain_unit(c)*level(c,"粮仓")
+	return roundi(base*(1.+.25*level(c,"粮仓")))
 
 static func capacity(s,side):
 	var total=0
@@ -206,7 +243,7 @@ static func automate(s,ledgers):
 				danger=true
 				break
 		var b=books[x]
-		var full=c.grain>=storage(c)*.8
+		var full=c.grain>safe_food(c) if c.has("agri") else c.grain>=storage(c)*.8
 		var hungry=b.food<=0 or c.grain<5000
 		var iron=c.get("material",[0,0,0])[1]
 		var scarce=iron<s.corps.depot(c)[1]*.3

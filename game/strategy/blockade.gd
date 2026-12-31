@@ -6,7 +6,7 @@ const POP=Works.POP
 const LABEL=["村寨","小城","郡城","大城","都市","港口","关隘"]
 const WALL=[40,60,75,90,100,50,100]
 const DEF=[15,25,35,45,50,15,60]
-const DAYS=[1,2,3,4,5,1,4]
+const DAYS=[1,1,2,3,4,1,4]
 const COST=[100,250,200,300,400,600,800]
 
 func tier(c):
@@ -246,9 +246,29 @@ func consume(s,c):
 		a.grain-=share
 		gap-=share
 
+func age_reserve(s,c):
+	if c.type!="city":return
+	var stores={}
+	for a in s.armies.values():
+		if a.p==c.p and s.stationed(a):stores[a.id]=a.grain
+	var loss=Works.losses(c,c.siege_food,stores)
+	c.siege_food-=loss.city
+	for id in loss.units:s.armies[id].grain-=loss.units[id]
+
+func supply_rounds_left(s,c):
+	var food=stock(s,c)
+	var burn=consumption(s,c)
+	var turns=0
+	while food>burn:
+		var rot=Works.decay(c,food-burn)
+		if not rot:break
+		food-=burn+rot
+		turns+=1
+	return turns+ceili(float(food)/burn)
+
 func supply(s,a,c):
 	var own=ceili(float(a.grain)/maxi(1,s.economy.ration(a,s)))
-	var other=ceili(float(stock(s,c))/consumption(s,c))
+	var other=supply_rounds_left(s,c)
 	return "攻粮 %d 轮 · 守粮 %d 轮"%[own,other]
 
 # Include only reinforcements that can actually join the battle. Do not
@@ -302,7 +322,7 @@ func siege_decision(s,a,c):
 	var level=s.ai.level(s)
 	var odds=estimate(s,a,c)
 	var own=ceili(float(a.grain)/maxi(1,s.economy.ration(a,s)))
-	var other=ceili(float(stock(s,c))/consumption(s,c)) if level>0 else 0
+	var other=supply_rounds_left(s,c) if level>0 else 0
 	return decide(level,odds,a.elapsed-a.need,own,other,
 		level>0 and incoming(s,a,c,false),level>=2 and incoming(s,a,c,true),
 		a.mix[6]*10>=a.men,c.wall*2<=WALL[tier(c)])
@@ -393,6 +413,7 @@ func tick(s):
 		reserve(s,c)
 		# Rations are still paid on arrival. No wall damage or progress yet.
 		consume(s,c)
+		age_reserve(s,c)
 		if a.erase("arrival") and a.elapsed==0:
 			lift_if_starved(s,a,c)
 			continue

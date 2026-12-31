@@ -254,6 +254,23 @@ func accounts(s,side=null,replacement=null,opening=false,proposed=null):
 		var row=books[c.p]
 		row.spoilage=maxi(0,row.food-maxi(0,row.capacity-c.grain-row.incoming[4]))
 		row.food-=row.spoilage
+		row.decay=0
+		row.city_decay=0
+		if not modern or c.type!="city":continue
+		if row.stage:
+			# The blockade owns both consumption and decay until it is lifted.
+			row.decay=Works.decay(c,war.stock(s,c)-row.mouths-row.army)
+			continue
+		var balance=c.grain+row.food
+		var stores=posted_stores(s,row)
+		if balance<0 and stores:
+			var draw=posted_draw(row.posted_costs,stores,-balance)
+			for id in draw:stores[id]=maxi(0,stores[id]-draw[id])
+		var loss=Works.losses(c,maxi(0,balance),stores)
+		row.decay=loss.total
+		row.city_decay=loss.city
+		row.unit_decay=loss.units
+		row.food-=loss.city
 	return books
 
 # Administrative losses only absorb new surplus. Never confiscate existing savings.
@@ -505,20 +522,23 @@ func posted_draw(costs,stores,gap):
 # the whole garrison so the same grain cannot be promised to multiple squads.
 func posted_warnings(s,c,l):
 	var warnings={}
-	if l.food>=0 or c.grain> -3*l.food:return warnings
+	var flow=l.food+l.get("city_decay",0)
+	if flow>=0:return warnings
 	var stock=c.grain
 	var stores=posted_stores(s,l)
 	for turn in 3:
-		stock+=l.food
-		if stock>=0:continue
+		stock+=flow
 		var draw=posted_draw(l.posted_costs,stores,-stock)
-		stock=0
+		stock=maxi(0,stock)
 		for id in draw:
 			var cost=l.posted_costs[id]
 			var missing=draw[id]-stores[id]
 			stores[id]=maxi(0,-missing)
 			if missing>0 and not warnings.has(id) and (turn<2 or missing==cost):
 				warnings[id]=cost*(turn+1)-missing
+		var loss=Works.losses(c,stock,stores)
+		stock-=loss.city
+		for id in loss.units:stores[id]-=loss.units[id]
 	return warnings
 
 # Resolve national balances before applying growth or shortages.

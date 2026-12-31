@@ -32,15 +32,16 @@ func flow(s):
 	for c in s.cities.values():
 		if c.side!=s.player:continue
 		var u=s.heroes[c.gov] if s.economy.governed(s,c) else {}
-		key.append([c.p,c.level,c.pool.size(),c.captives.size(),c.gov,c.guard,c.pop,s.economy.politics(s,c),
+		key.append([c.p,c.level,c.grain,c.get("siege_food",0),s.Works.level(c,"粮仓"),c.pool.size(),c.captives.size(),c.gov,c.guard,c.pop,s.economy.politics(s,c),
 			u.get("wit",-1),u.get("loadout",{}).get(3,{}).get("id",0)])
-	for a in s.armies.values():key.append([a.id,a.p,a.men,a.camp,a.port,a.retreat,a.get("block",-1),s.stationed(a)])
+	for a in s.armies.values():key.append([a.id,a.p,a.men,a.grain,a.camp,a.port,a.retreat,a.get("block",-1),s.stationed(a)])
 	if key==stamp:return
 	stamp=key
 	net=[0,0]
 	var receipts=[0,0]
 	var losses=[0,0]
 	var storage=[0,0]
+	var rot=0
 	var taxable=[0,0]
 	var raided=0
 	var books=s.economy.accounts(s,s.player)
@@ -60,6 +61,7 @@ func flow(s):
 		losses[1]+=row.crop_loss
 		storage[0]+=row.storage
 		storage[1]+=row.spoilage
+		rot+=row.decay
 	var freight_cost=0
 	for t in s.state.convoys:
 		if t.side==s.player:freight_cost+=s.freight.price(t)
@@ -77,6 +79,7 @@ func flow(s):
 		if j==1:
 			if raided:fiscal[j]+="  ·  劫掠 −%d"%raided
 			fiscal[j]+="\n各城合计（独立储存） %d / %d"%[s.economy.total_food(s,s.player),s.Works.capacity(s,s.player)]
+			if rot:fiscal[j]+="  ·  预计霉损 %d（含驻队）"%rot
 			if storage[j]:fiscal[j]+="  ·  仓满未入库 %d"%storage[j]
 		elif storage[j]:fiscal[j]+="\n库存较高，本轮盈余扣除保管损耗 %d"%storage[j]
 

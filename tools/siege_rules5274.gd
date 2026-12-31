@@ -44,8 +44,8 @@ func _initialize():
 			w.tick(s)
 			check(a.get("elapsed",-1)==0 and not s.event,"arrival")
 			var n=a.need
-			check(n==tier,"minimum for city level")
-			check(w.days(c,[6400,0,0,0,0,0,1600],8000)==maxi(1,tier-3),"engine minimum")
+			check(n==maxi(1,tier-1),"minimum for city level")
+			check(w.days(c,[6400,0,0,0,0,0,1600],8000)==maxi(1,tier-4),"engine minimum")
 			for i in n-1:w.tick(s)
 			check(a.has("block") and not s.event and a.elapsed==n-1,"no early breach")
 			w.tick(s)

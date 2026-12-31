@@ -2,7 +2,7 @@ extends RefCounted
 const Works=preload("res://game/strategy/construction.gd")
 const INFO=[
 	"增强城墙与城门耐久，不占普通用地。",
-	"增加本城粮仓容量，围城时能多储备军粮。",
+	"每级增加一轮仓容和一轮安全储粮。超出安全量的部分每轮损耗四分之一。",
 	"提高本城粮产，实际入库受本城余量限制。",
 	"增加本城税收，实际收入需扣除损耗和军费。",
 	"提高自然增长速度，人口上限不变。",
@@ -95,6 +95,7 @@ func badge(h,x,y,i):
 	h.center(x,y-17,SEALS[i],27,h.white)
 
 func effect(i,tier):
+	if i==1:return "仓容%d轮 · 安全%d轮"%[10+tier,4+tier]
 	if i==10:return "容纳 %d 人"%[0,200,400,800][tier] if tier else "训练投石兵"
 	if Works.KINDS[i]=="弩塔":return "基础杀伤 %d"%Works.BOLTS[tier] if tier else "城墙自动射击"
 	return Works.EFFECT[i]+(" +%d%%"%(Works.RATE[i]*tier) if tier else "")
@@ -196,7 +197,7 @@ func detail(h,c,v,p,stopped):
 	if old:
 		var loss=Works.RATE[Works.KINDS.find(old)]*Works.level(c,old)
 		var fee=Works.refund(v[old])
-		h.text(882,454,"撤去弩塔 · 返还 %d 金"%fee if old=="弩塔" else "拆除%s · 失去 %d%% 加成 · 返还 %d 金"%[old,loss,fee],18,h.coral)
+		h.text(882,454,"拆除粮仓 · 安全量减少%d轮 · 返还 %d 金"%[Works.level(c,old),fee] if old=="粮仓" else "撤去弩塔 · 返还 %d 金"%fee if old=="弩塔" else "拆除%s · 失去 %d%% 加成 · 返还 %d 金"%[old,loss,fee],18,h.coral)
 		var tip="原有粮食保留，超额时暂停入库。" if old=="粮仓" else "原有战马保留，超额时暂停入库。" if old=="马厩" else "保留现有铁，超额时暂停入库。" if old=="铁匠铺" else "确认后原建筑立即拆除。"
 		h.text(882,485,tip,16,h.mist)
 	elif q.has("days"):

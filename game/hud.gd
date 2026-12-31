@@ -806,8 +806,9 @@ func city():
 		else:detail+="\n耗粮 · 人口 %d　预备兵 %d　驻城部队 %d"%[l.mouths,l.army-l.posted_food,l.posted_food]
 		if l.spoilage:detail+="　仓满未入库 %d"%l.spoilage
 	else:detail+="\n围城停产，先用城仓 %d，再用驻队携粮 %d。"%[c.get("siege_food",0),s.war.stock(s,c)-c.get("siege_food",0)]
+	if c.type=="city" and ec.modern:detail+="\n安全储粮 %d · 本轮预计霉损 %d（含驻队）"%[s.Works.safe_food(c),l.decay]
 	explain(Rect2(178,199,202,60),detail)
-	var storage_tip="农牧影响粮仓，战马、铁矿、木材各自扩仓。\n一星为基础，每多一星增加 10%，商业影响税收。"
+	var storage_tip="城级决定仓容，粮仓每级多存一轮。\n城粮和驻队携粮合算，超出安全量部分每轮损耗 25%。"
 	if c.type=="gate":storage_tip="关隘仓储固定，须从其他据点调运补给。"
 	elif c.type=="port":storage_tip="港口使用固定中转仓，满仓时多余物资保留在运输队。"
 	if hunger:
@@ -893,8 +894,11 @@ func city():
 		elif c.type!="city":hint+=" · "+("港口中转仓" if c.type=="port" else "关隘军需仓")
 		else:
 			var kind=["马厩","铁匠铺","","","粮仓"][i]
-			hint+=" · 基础 %d · %s %d 星 +%d%%"%[bases[i],"农牧" if i==4 else s.freight.NAMES[i],stars[i],s.Works.storage_bonus(stars[i])]
-			if kind and s.Works.level(c,kind)>0:hint+="\n按扩仓后容量再计%s +%d%%"%[kind,roundi(100*(s.Works.factor(c,kind)-1.))]
+			if i==4 and s.economy.modern:
+				hint+=" · 安全 %d · 每轮标准 %d\n吃粮后城仓与驻队合计，超额损耗 25%%。\n预计霉损 %d（含驻队） · 仓满未入 %d"%[s.Works.safe_food(c),s.Works.grain_unit(c),l.decay,l.spoilage]
+			else:
+				hint+=" · 基础 %d · %s %d 星 +%d%%"%[bases[i],"农牧" if i==4 else s.freight.NAMES[i],stars[i],s.Works.storage_bonus(stars[i])]
+				if kind and s.Works.level(c,kind)>0:hint+="\n按扩仓后容量再计%s +%d%%"%[kind,roundi(100*(s.Works.factor(c,kind)-1.))]
 		explain(Rect2(x-68,518,137,60),hint)
 		var gain=mini(gains[i],maxi(0,caps[i]-stock[i]-l.incoming[i]))
 		center(x,559,"%+d"%gain if gain else "已满" if stock[i]>=caps[i] else "—",13,coral if gain<0 else Color("89d2bf"))

@@ -152,7 +152,7 @@ func offer_defense(g):
 	if not defenses:return false
 	for row in defenses:
 		var town=s.cities[row.p]
-		row.supply_days=ceili(float(row.food)/s.war.consumption(s,town))
+		row.supply_days=s.war.supply_rounds_left(s,town)
 		row.relief=relief_options(s,town)
 	g.hud.council.warning_page=0
 	g.hud.buttons=[]

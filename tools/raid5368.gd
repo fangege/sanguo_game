@@ -76,16 +76,19 @@ func run():
 		var a=f[1]
 		var u=f[2]
 		w.start(s,a,c)
-		check(c.siege_food==117600 and c.grain==0 and w.consumption(s,c)==3769,"siege setup")
+		check(c.siege_food==48997 and c.grain==0 and w.consumption(s,c)==3769,"siege setup")
+		var expected_stock=48997+carried
 		var turns=0
 		while turns<43 and not s.event:
 			s.state.day+=1
 			s.feed_armies()
 			w.tick(s)
 			turns+=1
-			check(w.stock(s,c)==maxi(0,117600+carried-turns*3769),"food "+str(turns))
-			if turns<=31:check(u.grain==carried,"city first")
-		check(turns==(39 if carried else 32) and s.event.get("starved",false) and s.event.get("sortie",false),"sortie "+str(turns))
+			var paid=maxi(0,expected_stock-3769)
+			expected_stock=paid-int(maxi(0,paid-26383)/4)
+			check(w.stock(s,c)==expected_stock,"food "+str(turns))
+			if turns==1:check(u.grain==carried-(paid-expected_stock-int((paid-expected_stock)*45228/paid)),"city first, shared decay")
+		check(turns==(13 if carried else 11) and s.event.get("starved",false) and s.event.get("sortie",false),"sortie "+str(turns))
 	var f=setup(s,27000)
 	var c=f[0]
 	var a=f[1]
@@ -98,7 +101,7 @@ func run():
 	check(r.start(s,a) and s.points(a)==0,"start")
 	check(is_equal_approx(e.army_force(s,a),power*.8),"defense")
 	var l=e.ledger(s,c)
-	check(l.raided==int(before.crop*15000/c.guard) and before.food-l.food==l.raided,"ledger")
+	check(l.raided==int(before.crop*15000/c.guard) and before.food+before.city_decay-l.food-l.city_decay==l.raided,"ledger")
 	var b=s.armies[s.spawn(s.land.districts[c.p].filter(func(p):return p!=a.p and p not in s.cities and p not in s.state.fords)[0],["临时"],1000,a.side,"普通步兵",3000)]
 	b.mix=[1000,0,0,0,0,0,0]
 	s.heroes["临时"]=s.heroes[a.names[0]].duplicate(true)
@@ -109,7 +112,7 @@ func run():
 	var pool=int(before.crop/2)
 	e.close_books(s)
 	r.settle(s,books)
-	check(a.grain+b.grain==153000+pool and c.grain==12000-before.army-before.mouths,"one settlement")
+	check(a.grain+b.grain==153000+pool and c.grain==12000-before.army-before.mouths-books[c.p].city_decay,"one settlement")
 	s.stop(b)
 	check(not r.active(s,b),"cancel")
 	s.armies.erase(b.id)
@@ -125,7 +128,7 @@ func run():
 	check(a.grain==old+int(l.raided/2) and c.siege_food==12000,"no stock theft")
 	w.tick(s)
 	w.cancel(s,a)
-	check(c.grain==12000-3769 and f[2].grain==27000 and not a.has("raid"),"relief conservation")
+	check(c.grain+f[2].grain==39000-3769-int((39000-3769-26383)/4) and not a.has("raid"),"relief conservation")
 	for n in [19000,30000,49999,50000,69999,70000,99999,100000,181000]:
 		var cd=s.cities[s.by_id.cd]
 		for win in [true,false]:

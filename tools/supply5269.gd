@@ -32,6 +32,14 @@ func setup():
 	s.corps.refresh(gate)
 	s.economy.funds[gate.side]=50000
 
+# Keep each potential donor at its actual retention threshold.
+func retain_only():
+	for c in s.cities.values():
+		if c.type!="city" or c.side!=gate.side:continue
+		var b=s.economy.raw_ledger(s,c)
+		c.grain=ai.target_food(s,c,b.army+b.mouths)
+		check(ai.surplus(s,c)[1]==0,"no spare below target")
+
 func convoy():
 	for t in s.state.convoys:
 		if t.side==gate.side and t.dest==gate.p:return t
@@ -101,7 +109,7 @@ func go():
 	check(not s.arrivals(),"no player arrival alert")
 	setup()
 	base.guard=2000
-	base.grain=4000
+	retain_only()
 	ai.plan(s)
 	check(not convoy(),"protected rear")
 	setup()
@@ -109,7 +117,7 @@ func go():
 	ai.plan(s)
 	check(not convoy(),"budget protection")
 	setup()
-	base.grain=4000
+	retain_only()
 	ai.plan(s)
 	check(not convoy(),"no soldiers into starvation")
 	setup()
