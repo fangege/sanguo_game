@@ -391,6 +391,30 @@ func outlook(s,c,l):
 	result.rate=refill
 	return result
 
+# Carried grain can pay only its own squad's ration outside a siege.
+func shortage(s,c,l,food):
+	if food>=0 or (modern and l.stage):return false
+	if modern and c.type=="city":
+		for id in l.posted_costs:
+			food+=mini(l.posted_costs[id],s.armies[id].grain)
+	return food<0
+
+func famine_loss(c,days):
+	var tier=2 if days>=6 else 1 if days>=3 else 0
+	var guard=ceili(c.guard*[5,10,15][tier]/100.)
+	var pop=mini(maxi(0,c.pop-c.get("population_floor",0)),ceili(c.pop*[0,5,10][tier]/1000.))
+	var spirit=mini(maxi(0,c.spirit-20),[10,15,20][tier])
+	return {days=days,guard=guard,pop=pop,spirit=spirit,wall=mini(c.wall,[0,3,5][tier])}
+
+func famine_lines(c,preview):
+	var last=c.get("famine",{})
+	var next=preview.get("famine",{})
+	if not last and not next:return []
+	var title="连续断粮 %d 回合"%last.days if last else "下轮预计断粮"
+	var actual="本轮 兵−%d 人口−%d"%[last.guard,last.pop] if last else "本轮无断粮损失"
+	var future="下轮 兵−%d 人口−%d"%[next.guard,next.pop] if next else "下轮预计恢复供粮"
+	return [title,actual,future]
+
 func forecast(s,c):
 	var books=accounts(s,c.side,c)
 	var l=books[c.p]
@@ -401,8 +425,13 @@ func forecast(s,c):
 		var b=books[other.p]
 		money+=b.gold
 	l.unpaid=money<0
-	l.shortage=food<0
-	return outlook(s,c,l)
+	l.shortage=shortage(s,c,l,food)
+	var result=outlook(s,c,l)
+	result.shortage=l.shortage
+	if modern and c.type=="city" and l.shortage:
+		result.famine=famine_loss(c,c.get("famine",{}).get("days",0)+1)
+		result.net-=result.famine.pop
+	return result
 
 func payroll(s,side):
 	return s.state.get("payroll",{}).get(side,{days=0,gap=0,rate=0,morale=0,reserve=0,posted=0,field=0})
@@ -504,11 +533,11 @@ func close_books(s):
 		supplies[c.p]=c.grain+l.food
 		if supplies[c.p]<0 and l.posted_food and not (modern and l.stage):
 			l.posted_draw=posted_draw(l.posted_costs,posted_stores(s,l),-supplies[c.p])
+		l.shortage=shortage(s,c,l,supplies[c.p])
 		c.grain=maxi(0,supplies[c.p])
 	for side in balance:funds[side]=maxi(0,balance[side])
 	settle_payroll(s,balance)
 	for c in s.cities.values():
-		books[c.p].shortage=supplies[c.p]<0 and not (modern and books[c.p].stage)
 		books[c.p].unpaid=balance[c.side]<0
 	return books
 
@@ -521,7 +550,7 @@ func collect(s,c,l):
 	corps.refresh(c)
 	if modern:
 		war.update(c)
-		if not l.stage:
+		if not l.stage and not (l.shortage and c.type=="city"):
 			# Carry sub-point repair across turns so +30% is 13 HP per two turns.
 			var due=5.*(1.+l.repair)+c.get("repair_fraction",0.)
 			var repair=clampi(floori(due+.000001),0,maxi(0,mini(limits(c).wall-c.wall,int(funds[c.side]/10))))
@@ -530,6 +559,20 @@ func collect(s,c,l):
 			c.wall+=repair
 			funds[c.side]-=repair*10
 	elif not l.stage:c.wall=mini(l.z.wall,c.wall+4+int(l.pol/25))
+	if modern and c.type=="city":
+		if l.shortage:
+			var loss=famine_loss(c,c.get("famine",{}).get("days",0)+1)
+			c.famine=loss
+			c.spirit-=loss.spirit
+			c.guard-=loss.guard
+			c.pop-=loss.pop
+			c.wall-=loss.wall
+			corps.sync(c)
+			war.update(c)
+			if c.side==s.player and loss.days in [1,3,6]:
+				s.bulletin(c.p,"断粮","%s连续断粮%d回合，损失预备兵%d、人口%d，请运粮或驱逐劫掠军"%[c.title,loss.days,loss.guard,loss.pop])
+			return
+		c.erase("famine")
 	if l.shortage:
 		c.spirit=maxi(20,c.spirit-10)
 		c.guard-=ceili(c.guard*.025)

@@ -155,7 +155,7 @@ func action(g, key):
 				if g.panel=="城池" and g.sim.economy.city_focus(g.sim,c):
 					c.focus=key.substr(2)
 					g.sim.revision+=1
-					g.sim.msg(c.title+" · "+c.focus+"中")
+					g.sim.msg(c.title+" · "+("断粮中，恢复供粮后执行"+c.focus if c.has("famine") else c.focus+"中"))
 				return
 			"守军出击":
 				g.sim.war.sortie(g.sim,c)

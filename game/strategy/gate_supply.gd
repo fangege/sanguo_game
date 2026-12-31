@@ -86,6 +86,7 @@ func plan(s):
 		var rest=s.freight.estimate(t.node,t.path,t.cargo).cost if t.path else s.freight.price(t)
 		cash[t.side]-=rest
 	var ranks=frontlines.classify(s)
+	frontlines.relieve(s,cash)
 	var needs=[]
 	for c in s.cities.values():
 		var r=request(s,c)

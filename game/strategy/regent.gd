@@ -321,7 +321,7 @@ func secure(s,a,p,manual={}):
 # Do not use the player's retreat flag: a returning AI is still a legal target.
 func stand(s,a,c):
 	s.stop(a)
-	for k in ["op32","move32","role32","post32","ford_watch","last_threat","objective","relief","reinforce","returning","retry_day","origin","rest","departure","bank","rush"]:
+	for k in ["chase_raid","chase_until","op32","move32","role32","post32","ford_watch","last_threat","objective","relief","reinforce","returning","retry_day","origin","rest","departure","bank","rush"]:
 		a.erase(k)
 	a.p=c.p
 	a.pos=s.point(c.p)
@@ -359,7 +359,7 @@ func safe_step(s,a,p):
 
 func withdraw(s,a):
 	if a.id not in s.armies:return
-	for key in ["raid_goal","raid_owner","raid_until"]:a.erase(key)
+	for key in ["raid_goal","raid_owner","raid_until","chase_raid","chase_until"]:a.erase(key)
 	s.stop(a)
 	for k in ["op32","move32","role32","post32","ford_watch","last_threat","relief","reinforce","objective","station","rest","rush","departure"]:
 		a.erase(k)
@@ -392,6 +392,9 @@ func withdraw(s,a):
 
 func move(s,a,dt,after_tick=false):
 	if a.get("landed",-1)==s.state.day or a.has("block") or s.stationed(a):return
+	if a.has("chase_raid") and not s.raid.pursuing(s,a):
+		withdraw(s,a)
+		return
 	var returning=a.get("returning",false)
 	if returning:
 		if a.port>=0 and not a.path:

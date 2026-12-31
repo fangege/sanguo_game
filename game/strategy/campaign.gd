@@ -842,6 +842,7 @@ func daily():
 		feed_armies(books)
 		war.tick(self)
 		freight.supply.plan(self)
+		raid.respond(self)
 		regent.plan(self)
 	else:
 		regent.plan(self)
@@ -1533,6 +1534,7 @@ func read_campaign(path):
 		if not a is Dictionary or not a.has_all(["p","id","names","pos","path","queue","mode","men"]):return {}
 		if a.get("side") not in starts:return {}
 		if a.has("raid") and (typeof(a.raid)!=TYPE_INT or a.raid not in cities or a.get("raid_enemy") not in starts or a.get("raid_hex")!=a.p):return {}
+		if a.has("chase_raid") and (typeof(a.chase_raid)!=TYPE_INT or typeof(a.get("chase_until"))!=TYPE_INT or typeof(a.get("objective"))!=TYPE_INT):return {}
 		if a.has("raid_goal") and (a.raid_goal not in cities or a.get("raid_owner") not in starts or typeof(a.get("raid_until"))!=TYPE_INT):return {}
 		if a.has("mix") and not corps.valid_mix(a.mix):return {}
 		if a.names.size()<1 or a.names.size()>3 or a.p<0 or a.p>=cells.size():return {}
@@ -1541,6 +1543,11 @@ func read_campaign(path):
 	for p in cities:
 		var c=s.cities.get(p)
 		if not c is Dictionary or c.get("side") not in starts or c.get("id")!=cities[p].id or not Works.valid(c) or not corps.Drill.valid(c,corps):return {}
+		if c.has("famine"):
+			if not c.famine is Dictionary or cities[p].type!="city":return {}
+			for k in ["days","guard","pop","spirit","wall"]:
+				if typeof(c.famine.get(k))!=TYPE_INT or c.famine[k]<0:return {}
+			if c.famine.days<1:return {}
 	migrate_jianwei(s)
 	if not freight.valid(self,s) or not strategy.valid(s,starts):return {}
 	return s

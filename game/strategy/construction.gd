@@ -110,6 +110,7 @@ static func valid(c):
 	return true
 
 static func paused(s,c):
+	if c.has("famine"):return "断粮停工"
 	if s.economy.siege(s,c):return "围城中"
 	if c.has("project") and not eligible(c,c.project.kind,c.project.tier):return "城级不足"
 	return ""
@@ -120,6 +121,7 @@ static func price(s,c,n):
 
 static func quote(s,c,target,old=""):
 	if c.type!="city" or not c.side in s.economy.funds:return {error="仅城市可建设"}
+	if c.has("famine"):return {error="断粮暂停建设"}
 	if c.has("project"):return {error="已有工程"}
 	if s.economy.siege(s,c):return {error="围城中暂停建设"}
 	var v=c.get("structures",{})
@@ -181,7 +183,7 @@ static func automate(s,ledgers):
 	var budgets={}
 	var picks={}
 	for c in s.cities.values():
-		if c.type!="city" or c.has("project") or c.side in s.state.defeated:continue
+		if c.type!="city" or c.has("project") or c.has("famine") or c.side in s.state.defeated:continue
 		if c.side==s.player:
 			if not c.get("steward",false) or not s.economy.governed(s,c):continue
 		elif not s.economy.rules.ai.active or s.state.day<2:continue

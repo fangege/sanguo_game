@@ -186,3 +186,89 @@ func dispatch(s,x,q,d,budget):
 		s.revision+=1
 		return true
 	return false
+
+# A pursuit is a regular field column. Never follow a moving or hidden target.
+func pursuing(s,a):
+	var b=s.armies.get(a.chase_raid)
+	if not b or not active(s,b) or b.raid_enemy!=a.side or b.p!=a.get("objective",-1):return false
+	if not s.strategy.visible(s,a.side,b.p) or s.state.day>a.chase_until or not a.grain or not a.path:return false
+	return a.path[0]==b.p or s.regent.safe_step(s,a,a.path[0])
+
+func response(s,c,b,unit=null):
+	var side=c.side
+	var n=unit.men if unit else mini(c.guard-s.strategy.keep(s,c),maxi(1000,ceili(b.men*1.25)))
+	if n<maxi(500,b.men):return {}
+	var names=unit.names if unit else s.strategy.operations.roster(s,c,"ride",mini(ceili(n/3000.),mini(3,c.pool.size()-1)))
+	if not names:return {}
+	if not unit:n=mini(n,s.capacity(names))
+	if n<b.men:return {}
+	var mix=s.corps.sync(unit) if unit else s.corps.plan(s,c,null,names,n,"ride")
+	if not unit and s.corps.issue(s,names,mix,s.corps.stock(s,c)):return {}
+	var path=s.path(c.p,b.p,side,mix)
+	if not path:return {}
+	var prev=c.p
+	for p in path:
+		if not s.war.land_edge(s,prev,p) or (p!=b.p and not s.regent.safe_step(s,{side=side},p)):return {}
+		prev=p
+	var days=s.travel_days(c.p,path,mix)
+	if days>5:return {}
+	var cabinet=s.economy.court.rate(s,side)
+	var food=s.economy.field_food(n,mix,120,cabinet.rations)*(days*2+2)
+	var load_amount=maxi(0,food-(unit.grain if unit else 0))
+	if c.p!=b.raid and load_amount>s.freight.supply.surplus(s,c)[1]:return {}
+	if load_amount>c.grain or s.economy.wage(n,mix,120,cabinet.military)*(days*2+2)>s.economy.funds[side]:return {}
+	return {p=c.p,unit=unit,n=n,mix=mix,names=names,food=load_amount,path=path,days=days,score=days*10+(0 if unit else 3)+(0 if c.p==b.raid else 2)}
+
+func respond(s):
+	if not s.economy.rules.ai.active or s.state.ends or s.event:return
+	var busy={}
+	var targets=[]
+	for a in s.armies.values():
+		if a.has("chase_raid"):
+			if pursuing(s,a):busy[s.armies[a.chase_raid].raid]=true
+			else:s.regent.withdraw(s,a)
+		if active(s,a) and a.raid_enemy!=s.player and s.strategy.visible(s,a.raid_enemy,a.p):targets.append(a)
+	targets.sort_custom(func(a,b):return a.men<b.men if a.men!=b.men else a.id<b.id)
+	for b in targets:
+		var side=b.raid_enemy
+		if b.raid in busy or s.war.current(s,s.cities[b.raid]) or s.economy.payroll(s,side).days:continue
+		var best={}
+		for c in s.cities.values():
+			if c.side!=side or c.type!="city" or s.war.current(s,c):continue
+			if c.p!=b.raid and (c.has("famine") or s.strategy.pressure.get(c.p,0)>0 or s.freight.supply.threatened(s,c)):continue
+			var candidates=s.muster.teams(s,c)
+			if c.pool.size()>=2 and c.grain>0:candidates.append(null)
+			for unit in candidates:
+				if unit and (unit.has("op32") or unit.side!=side or unit.retreat):continue
+				var r=response(s,c,b,unit)
+				if r and (not best or r.score<best.score):best=r
+		if not best:continue
+		var base=s.cities[best.p]
+		var a=best.unit
+		base.grain-=best.food
+		if a:
+			s.stop(a)
+			a.erase("station")
+			a.camp=false
+			a.grain+=best.food
+		else:
+			s.corps.equip(base,best.mix)
+			base.guard-=best.n
+			for name in best.names:
+				base.pool.erase(name)
+				base.leaders.erase(name)
+			s.economy.appoint(s,base)
+			s.corps.refresh(base)
+			a=s.armies[s.spawn(base.p,best.names,best.n,side,"普通步兵",best.food)]
+			a.mix=best.mix
+		a.path=best.path
+		a.objective=b.p
+		a.chase_raid=b.id
+		a.chase_until=s.state.day+best.days+2
+		a.mode="驱逐劫掠"
+		a.departure=s.state.day
+		a.origin=base.p
+		busy[b.raid]=true
+		s.state.ai_orders+=1
+		s.strategy.count(s,"raid_response")
+		s.revision+=1

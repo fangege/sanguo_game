@@ -775,6 +775,12 @@ func city():
 		lines[6]="可驻军、存粮与中转" if left<0 else ("请运粮 · 余 %d 回合"%left if left<=8 else "现粮可供 %d 回合"%left)
 	if own and not forecast.reason and ec.city_focus(s,c)=="发展":
 		lines[7]=ec.development_hint(c,l)
+	var hunger=ec.famine_lines(c,forecast)
+	if hunger:
+		lines[2]=hunger[0]
+		lines[5]=hunger[1]
+		lines[6]=hunger[2]
+		lines[7]="停征 · 停修 · 停工" if c.has("famine") else "请及时补粮"
 	if own and l.book:
 		var paused=l.stage or (l.book.key=="民书" and forecast.growth==0)
 		var effect=s.armory.CIVIC[l.book.key]+(" 暂停" if paused else " +%d%%"%s.armory.CIVIC_RATE[l.book.q])
@@ -791,7 +797,8 @@ func city():
 	for i in range(1,lines.size()):
 		var color=amber if i in [3,7,8] else mist if i in [2,5,6] else white
 		if i==1 and forecast.net<0:color=coral
-		center(279,264+(i-1)*gap,lines[i],14 if lines[i].length()>14 else 15,color)
+		if hunger and i in [2,5,6]:color=coral if i!=6 or forecast.has("famine") else Color("92d7ca")
+		center(279,264+(i-1)*gap,lines[i],13 if lines[i].length()>16 else 14 if lines[i].length()>14 else 15,color)
 	var detail="关隘不产金粮，须从其他据点调运。" if c.type=="gate" else "产金%d 贪污−%d 支出%d，产粮%d 贪污−%d"%[l.coin+l.coin_loss,l.coin_loss,l.coin-l.gold,l.crop+l.crop_loss+(0 if l.stage else l.get("raided",0)),l.crop_loss]
 	if not l.stage and l.get("raided",0):detail+="  劫掠 −%d"%l.raided
 	if not l.stage:
@@ -803,8 +810,12 @@ func city():
 	var storage_tip="农牧影响粮仓，战马、铁矿、木材各自扩仓。\n一星为基础，每多一星增加 10%，商业影响税收。"
 	if c.type=="gate":storage_tip="关隘仓储固定，须从其他据点调运补给。"
 	elif c.type=="port":storage_tip="港口使用固定中转仓，满仓时多余物资保留在运输队。"
+	if hunger:
+		storage_tip="断粮只统计预备兵和人口流失。驻队、欠饷与战损另计。"
+		if c.has("famine"):storage_tip+="\n本轮士气 −%d　城防 −%d"%[c.famine.spirit,c.famine.wall]
+		if forecast.has("famine"):storage_tip+="\n下轮预计士气 −%d　城防 −%d"%[forecast.famine.spirit,forecast.famine.wall]
 	explain(Rect2(178,264+4*gap,202,2*gap),storage_tip)
-	explain(Rect2(178,264,202,2*gap),"关隘仅驻军。兵员需由运输队或军队带入。" if c.type=="gate" else "下轮人口净变化 %+d。自然增长 +%d，每补入 1 兵消耗 1 人，预计征兵消耗 %d 人。训练和调兵不扣人口。"%[forecast.net,forecast.growth,forecast.men])
+	explain(Rect2(178,264,202,2*gap),storage_tip if hunger else "关隘仅驻军。兵员需由运输队或军队带入。" if c.type=="gate" else "下轮人口净变化 %+d。自然增长 +%d，每补入 1 兵消耗 1 人，预计征兵消耗 %d 人。训练和调兵不扣人口。"%[forecast.net,forecast.growth,forecast.men])
 	var front=ec.line(s,post)
 	var status="Lv.%d %s  首阵 %d  预备 %d"%[c.level,s.war.LABEL[s.war.tier(c)],front.men,c.guard-front.men]
 	if post.has("roster"):status="守城 %d 将 · 驻军 %d · 队伍 %d"%[guards.size(),c.guard,post.guard-c.guard]
@@ -858,7 +869,7 @@ func city():
 				explain(Rect2(x0,532,61,38),tips[i])
 		elif focus:
 			var job=s.strategy.plan(s,c.side).get("jobs",{}).get(c.p,"")
-			center(279,540,(job+" · " if job else "")+focus+"中",16,gold)
+			center(279,540,(job+" · " if job else "")+("暂停征兵" if c.has("famine") else focus+"中"),16,gold)
 		if own and c.type=="city":
 			var building=c.get("project",{})
 			var label="建设  ·  %d / %d"%[s.Works.occupied(c),s.Works.slots(c)]
@@ -869,7 +880,7 @@ func city():
 	var caps=s.freight.limits(s,c)
 	var bases=s.corps.base_depot(c)+[z.guard,s.Works.base_storage(c)]
 	var stars=[d.horses,d.iron,d.wood,0,c.get("agri",1)]
-	var gains=s.corps.output(c,l.bonus,l.resources) if not l.stage and not l.get("shortage",c.grain+l.food<0) else [0,0,0]
+	var gains=s.corps.output(c,l.bonus,l.resources) if not l.stage and not forecast.shortage else [0,0,0]
 	gains+=[forecast.men,l.food]
 	for i in 5:
 		var x=467+143*i

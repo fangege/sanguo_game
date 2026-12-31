@@ -360,6 +360,7 @@ func occupy(s,a,c,garrison,fates,source):
 	c.erase("trained")
 	c.erase("steward")
 	c.side=a.side
+	c.erase("famine")
 	s.corps.Drill.reset(c)
 	c.pool=[]
 	c.gov=""

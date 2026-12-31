@@ -156,12 +156,17 @@ func city(h):
 	for i in 5:
 		h.center(256+i*231,244,info[i][0],28,h.amber)
 		h.center(256+i*231,304,str(info[i][1]),36)
-	h.text(143,427,"驻队  %d / %d"%[s.my_units(c.p).size(),s.economy.team_limit(c)] if own else "选中我军后，点行军并选择此地",29)
-	if own:
+	var forecast=s.economy.forecast(s,c)
+	var hunger=s.economy.famine_lines(c,forecast)
+	if hunger:
+		h.text(143,426,hunger[0],29,h.coral)
+		h.text(470,426,hunger[1],26,h.gold)
+		h.text(892,426,hunger[2],26,h.gold)
+	else:h.text(143,427,"驻队  %d / %d"%[s.my_units(c.p).size(),s.economy.team_limit(c)] if own else "选中我军后，点行军并选择此地",29)
+	if own and not hunger:
 		if c.type=="gate":
 			h.text(530,427,"驻军上限 %d　·　兵粮需外运补给"%s.economy.limits(c).guard,27,h.gold)
 		else:
-			var forecast=s.economy.forecast(s,c)
 			h.text(530,427,"下轮人口 %+d    自然 +%d    征兵 −%d"%[forecast.net,forecast.growth,forecast.men],27,h.gold)
 	btn(h,136,511,370,"城池详情","@详情","select")
 	btn(h,530,511,370,"定位本城","定位本城")

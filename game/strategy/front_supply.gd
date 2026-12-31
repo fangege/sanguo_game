@@ -134,6 +134,44 @@ func choose(s,d,r,cash,depots):
 		if not best or score>best.score:best={score=score,origin=p,cargo=v,cost=trip.cost}
 	return best
 
+# First call on transport slots, including inland towns outside the front.
+func relieve(s,cash):
+	var f=s.freight
+	var targets={}
+	for a in s.armies.values():
+		if s.raid.active(s,a) and s.strategy.visible(s,a.raid_enemy,a.p):targets[a.raid]=true
+	var needs=[]
+	for c in s.cities.values():
+		if c.type!="city" or c.side==s.player or c.side in s.state.defeated or not f.open(s,c,c.side):continue
+		if not c.has("famine") and c.p not in targets:continue
+		if f.incoming(s,c.p)[4]>0:continue
+		var b=s.economy.raw_ledger(s,c)
+		var burn=b.mouths+b.army
+		if not c.has("famine") and c.grain>=burn*4:continue
+		var food=lot(maxi(8000,burn*12)-c.grain,f.room(s,c)[4],f.LOT[4])
+		if food:needs.append({p=c.p,priority=c.get("famine",{}).get("days",0),want=[0,0,0,0,food],now=f.assets(c),other=burn})
+	needs.sort_custom(func(a,b):return a.priority>b.priority if a.priority!=b.priority else a.p<b.p)
+	for r in needs:
+		var c=s.cities[r.p]
+		var side=c.side
+		var budget=cash[side]-f.supply.CASH_FLOOR
+		if budget<=0 or s.economy.payroll(s,side).days:continue
+		var limits=limits32(s,side)
+		var active=s.state.convoys.filter(func(t):return t.side==side)
+		if active.size()>=limits[1] or active.filter(func(t):return t.age==0).size()>=limits[0]:continue
+		var sources={}
+		for depot in s.cities.values():
+			if depot.type!="city" or depot.p==c.p or not f.open(s,depot,side):continue
+			if depot.has("famine") or depot.p in targets or f.supply.threatened(s,depot):continue
+			var spare=f.supply.surplus(s,depot)[1]
+			if spare>=f.LOT[4]:sources[depot.p]=[0,0,0,0,spare]
+		var pick=choose(s,c,r,budget,sources)
+		if pick and f.dispatch(s,side,pick.origin,c.p,pick.cargo)>0:
+			cash[side]-=pick.cost
+			s.strategy.count(s,"convoys")
+			s.strategy.count(s,"relief_food",pick.cargo[4])
+			s.strategy.count(s,"grain",pick.cargo[4])
+
 func plan(s,ranks,cash):
 	if not ranks:return
 	var f=s.freight
@@ -156,7 +194,7 @@ func plan(s,ranks,cash):
 	needs.sort_custom(func(a,b):return a.priority>b.priority if a.priority!=b.priority else a.p<b.p)
 	var sent={}
 	for t in s.state.convoys:
-		if t.has("recipient") and t.age==0:sent[t.side]=sent.get(t.side,0)+1
+		if t.age==0 and (t.has("recipient") or (t.dest in s.cities and s.cities[t.dest].type=="city")):sent[t.side]=sent.get(t.side,0)+1
 	var depots={}
 	for r in needs:
 		var c=s.cities[r.p]
