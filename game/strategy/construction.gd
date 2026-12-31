@@ -109,6 +109,16 @@ static func storage(c):
 	if c.has("agri"):return base+grain_unit(c)*level(c,"粮仓")
 	return roundi(base*(1.+.25*level(c,"粮仓")))
 
+# City and siege stores are two representations of the same granary.
+# Never debit baggage or cargo when restoring a save or losing capacity.
+static func limit_grain(c):
+	if c.type!="city" or not c.has("agri") or not c.has("grain"):return
+	var room=storage(c)
+	if c.has("siege_food"):
+		c.siege_food=mini(room,c.siege_food)
+		room-=c.siege_food
+	c.grain=mini(room,c.grain)
+
 static func capacity(s,side):
 	var total=0
 	for c in s.cities.values():
@@ -185,7 +195,9 @@ static func order(s,c,side,target,old=""):
 	var q=quote(s,c,target,old)
 	if q.error:return false
 	s.economy.funds[side]-=q.net
-	if old:c.structures.erase(old)
+	if old:
+		c.structures.erase(old)
+		if old=="粮仓":limit_grain(c)
 	if target:c.project={kind=target,tier=q.tier,days=q.days,left=q.days}
 	s.revision+=1
 	return true

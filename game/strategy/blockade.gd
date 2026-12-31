@@ -15,6 +15,7 @@ func tier(c):
 func update(c,_initial=false):
 	if c.type=="city":
 		c.level=Works.city_level(c.pop)
+		if not _initial:Works.limit_grain(c)
 	c.wall=mini(c.wall,WALL[tier(c)])
 
 func bonus(c):
@@ -136,10 +137,7 @@ func clear(s,a):
 	var c=s.cities[a.block]
 	if c.get("besieger")==a.id:
 		c.erase("besieger")
-		if c.has("siege_food"):
-			c.erase("store_limit")
-			c.grain+=c.siege_food # Return the original stock, including legacy over-cap grain.
-			c.erase("siege_food")
+		release_reserve(c)
 	for key in ["block","need","elapsed","siege_notice","ready","counter","landing_siege","arrival","wall_phase"]:a.erase(key)
 	a.mode="待命"
 
@@ -216,11 +214,18 @@ func consumption(s,c):
 	var l=s.economy.raw_ledger(s,c)
 	return maxi(1,l.mouths+l.army)
 
+func release_reserve(c):
+	c.erase("store_limit")
+	if c.has("siege_food"):
+		c.grain+=c.siege_food
+		c.erase("siege_food")
+	Works.limit_grain(c)
+
 func reserve(_s,c):
-	# Older saves left part of the granary outside the siege reserve.
 	c.erase("store_limit")
 	c.siege_food=c.get("siege_food",0)+c.grain
 	c.grain=0
+	Works.limit_grain(c)
 
 func stock(s,c):
 	var n=c.get("siege_food",0)+c.grain

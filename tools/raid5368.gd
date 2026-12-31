@@ -52,7 +52,7 @@ func run():
 	if FileAccess.file_exists(path):
 		check(s.load_game(path),"old save loaded")
 		var town=s.cities[s.by_id.n7]
-		check(town.get("siege_food",0)==117600 and town.grain==0,"legacy balance")
+		check(town.get("siege_food",0)==48997 and town.grain==0,"legacy balance")
 	var r=s.raid
 	for n in [1,50,500,1000,3000,5000,10000,15895,30000]:
 		var cut=r.split(4706,15895,[{id=1,men=n}])

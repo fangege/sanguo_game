@@ -1697,8 +1697,9 @@ func load_game(path=save_path):
 	for town in cities.values():free_compatriots(town)
 	economy.restore(self)
 	for c in cities.values():
-		c.erase("store_limit")
+		# Legacy national stock has now been divided and building tiers restored.
 		if war.current(self,c):war.reserve(self,c)
+		else:war.release_reserve(c)
 	raid.clean(self)
 	economy.court.clean(self)
 	for n in heroes:growth.refresh(n,heroes[n])

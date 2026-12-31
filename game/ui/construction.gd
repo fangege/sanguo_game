@@ -198,7 +198,7 @@ func detail(h,c,v,p,stopped):
 		var loss=Works.RATE[Works.KINDS.find(old)]*Works.level(c,old)
 		var fee=Works.refund(v[old])
 		h.text(882,454,"拆除粮仓 · 安全量减少%d轮 · 返还 %d 金"%[Works.level(c,old),fee] if old=="粮仓" else "撤去弩塔 · 返还 %d 金"%fee if old=="弩塔" else "拆除%s · 失去 %d%% 加成 · 返还 %d 金"%[old,loss,fee],18,h.coral)
-		var tip="原有粮食保留，超额时暂停入库。" if old=="粮仓" else "原有战马保留，超额时暂停入库。" if old=="马厩" else "保留现有铁，超额时暂停入库。" if old=="铁匠铺" else "确认后原建筑立即拆除。"
+		var tip="仓容降至 %d，立即损失 %d 粮。"%[Works.base_storage(c),maxi(0,c.grain-Works.base_storage(c))] if old=="粮仓" else "原有战马保留，超额时暂停入库。" if old=="马厩" else "保留现有铁，超额时暂停入库。" if old=="铁匠铺" else "确认后原建筑立即拆除。"
 		h.text(882,485,tip,16,h.mist)
 	elif q.has("days"):
 		h.text(882,462,"工期 %d 回合     费用 %d 金"%[q.days,q.price],20,h.amber)
