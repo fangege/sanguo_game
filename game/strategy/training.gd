@@ -15,7 +15,7 @@ static func init(c):
 	reset(c)
 
 static func reset(c):
-	c.training={mode=0,queue=[0,0,0,0,0,0,0]}
+	c.training={mode=4,queue=[0,0,0,0,0,0,0]}
 
 static func start(s,c):
 	init(c)
@@ -38,14 +38,75 @@ static func space(c,i):
 	for k in TYPES[i]:n-=c.mix[k]
 	return maxi(0,n)
 
-static func queue(s,c,k,delta):
-	if not editable(s,c,k):return false
-	var t=c.training
-	var n=clampi(t.queue[k]+delta,0,100000)
-	if n>t.queue[k] and not scale(c,GROUP[k]):return false
-	t.queue[k]=n
+# Player plans exist only in the open barracks. A preview never reserves resources.
+static func blocked(s,c):
+	if not editable(s,c,1) or c.side in s.state.defeated:return "仅可在己方城市转兵"
+	if s.economy.siege(s,c):return "围城中无法转兵"
+	if c.grain<=0:return "本城无粮，补粮后可转兵"
+	return ""
+
+static func price(v):
+	var gold=0
+	for k in range(1,7):gold+=ceili(v[k]*PRICE[k]/100.)
+	return gold
+
+static func quote(s,c,v):
+	var q={gold=0,materials=[0,0,0],count=0,reason=blocked(s,c)}
+	var lib=s.corps
+	if not lib.valid_mix(v) or v[0]!=0:
+		q.reason="转兵数量无效"
+		return q
+	q.count=lib.total(v)
+	q.gold=price(v)
+	q.materials=lib.cost(v)
+	if q.reason:return q
+	if not q.count:q.reason="请选择转兵人数"
+	elif not lib.valid_mix(c.mix) or lib.total(c.mix)!=c.guard:q.reason="兵库已变动，请重新打开"
+	elif q.count>c.mix[0]:q.reason="本城民兵不足"
+	elif q.gold>s.economy.funds[c.side]:q.reason="国库金钱不足"
+	if q.reason:return q
+	for i in TYPES.size():
+		var count=0
+		for k in TYPES[i]:count+=v[k]
+		if count>space(c,i):
+			q.reason=SCHOOLS[i]+"容量不足" if scale(c,i) else "请先建造"+SCHOOLS[i]
+			return q
+	for j in 3:
+		if q.materials[j]>c.material[j]:
+			q.reason="本城"+lib.MATERIAL[j]+"不足"
+			break
+	return q
+
+# Maximum for one row, keeping all other selections intact.
+static func maximum(s,c,v,k):
+	var rest=v.duplicate()
+	rest[k]=0
+	var lib=s.corps
+	var group=GROUP[k]
+	var room=space(c,group)
+	for j in TYPES[group]:room-=rest[j]
+	var count=mini(room,c.mix[0]-lib.total(rest))
+	var cash=s.economy.funds[c.side]-price(rest)
+	count=mini(count,floori(cash*100./PRICE[k]))
+	# Keep tenths until the batch total is known, exactly as Corps.cost does.
+	for j in 3:
+		var need=lib.NEED[k][j]
+		if not need:continue
+		var budget=c.material[j]*10
+		for other in range(1,7):budget-=lib.NEED[other][j]*rest[other]
+		count=mini(count,floori(float(budget)/need))
+	return maxi(0,count)
+
+static func convert(s,c,v):
+	var q=quote(s,c,v)
+	if q.reason:return q
+	# All checks precede the single debit. No queue, day advance or recruitment.
+	s.economy.funds[c.side]-=q.gold
+	for j in 3:c.material[j]-=q.materials[j]
+	c.mix[0]-=q.count
+	for k in range(1,7):c.mix[k]+=v[k]
 	s.revision+=1
-	return true
+	return q
 
 static func editable(s,c,k):
 	return k>0 and k<7 and c.side==s.player and c.type=="city" and not s.state.ends and not s.event and is_same(s.cities.get(c.p),c)
@@ -61,48 +122,30 @@ static func retire(s,c,k,n):
 	return true
 
 static func preference(s,c):
-	if c.side==s.player:return c.training.mode
 	if s.corps.db.cities[c.id].horses>=4:return 2
 	if scale(c,2) and c.material[2]>=300:return 3
 	return 0
 
 static func tick(s):
-	var trained=0
+	# Strategic AI keeps its school throughput and budget. Never spend the player's gold.
+	if not s.economy.rules.ai.active:return
 	var floors={}
 	for side in s.economy.funds:floors[side]=maxi(1000,ceili(s.economy.funds[side]*.9))
 	for c in s.cities.values():
-		if c.type!="city" or c.side in s.state.defeated or c.grain<=0 or s.economy.siege(s,c):continue
-		if c.side!=s.player and not s.economy.rules.ai.active:continue
+		if c.side==s.player or c.type!="city" or c.side in s.state.defeated or c.grain<=0 or s.economy.siege(s,c):continue
 		s.corps.sync(c)
 		if not c.mix[0]:continue
-		var mode=preference(s,c)
-		if c.side!=s.player and s.strategy.role(s,c)=="集结":mode=3
-		var order=ORDERS[mini(mode,3)]
-		var left=[0,0,0]
-		for i in order:left[i]=mini(space(c,i),scale(c,i)*SPEED[i])
-		# Explicit orders reserve their building's throughput. No advance payment.
-		for i in order:
-			for k in TYPES[i]:
-				var want=c.training.queue[k]
-				if not want:continue
-				var done=train(s,c,k,mini(left[i],want),0)
-				if c.side==s.player:trained+=done
-				c.training.queue[k]-=done
-				left[i]-=done
-				if c.training.queue[k]:left[i]=0
-		if mode==4:continue
-		var reserve=floors[c.side]
-		for i in order:
+		var mode=3 if s.strategy.role(s,c)=="集结" else preference(s,c)
+		for i in ORDERS[mode]:
+			var left=mini(space(c,i),scale(c,i)*SPEED[i])
 			var kinds=TYPES[i].duplicate()
 			kinds.sort_custom(func(a,b):return c.mix[a]*WEIGHT[mode][b]<c.mix[b]*WEIGHT[mode][a])
 			for k in kinds:
 				var target=ceili(c.guard*WEIGHT[mode][k]*.01)
-				var done=train(s,c,k,mini(left[i],target-c.mix[k]),reserve)
-				left[i]-=done
-				if c.side==s.player:trained+=done
-	return trained
+				left-=train(s,c,k,mini(left,target-c.mix[k]),floors[c.side])
 
 static func train(s,c,k,count,keep):
+	if c.side==s.player or count<=0:return 0
 	var lib=s.corps
 	var cash=maxi(0,s.economy.funds[c.side]-keep)
 	var n=mini(mini(c.mix[0],count),floori(cash*100./PRICE[k]))

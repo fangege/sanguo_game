@@ -177,7 +177,7 @@ func city(h):
 	btn(h,136,511,370,"城池详情","@详情","select")
 	btn(h,530,511,370,"定位本城","定位本城")
 	if own:
-		btn(h,927,511,375,"兵库与训练","预备兵")
+		btn(h,927,511,375,"兵库转兵","预备兵")
 		btn(h,136,620,370,"物资运输","物资运输","select")
 		btn(h,530,620,370,"征召武将","招募" if not siege else "")
 		btn(h,927,620,375,"出城野战" if siege else "编队出征",("守军出击" if c.get("sortie_day",-1)!=s.state.day else "") if siege else "出征","primary")

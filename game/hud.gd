@@ -745,7 +745,7 @@ func city():
 	var ec=s.economy
 	var z=ec.limits(c)
 	var site=ec.sites[c.id]
-	button(1054,133,100,"兵库训练","预备兵",jade)
+	button(1054,133,100,"兵库转兵","预备兵",jade)
 	button(438,133,124,"定位本城","定位本城",jade)
 	var posted=s.armies.values().filter(func(a):return a.p==c.p and s.stationed(a))
 	button(570,133,106,"驻队 %d/%d"%[posted.size(),z.teams],"驻队",jade if g.team_tab else pale)
@@ -880,7 +880,7 @@ func city():
 		gauge(191,514,176,3,c.guard,z.guard,amber)
 		var focus=ec.city_focus(s,c)
 		if focus and own:
-			var tips=["人口增长 150%，暂停驻兵补充，预备兵训练 50%","正常增长与补兵，每补 1 兵消耗 1 人","补兵 200%，训练 150%，暂停自然增长，每补 1 兵消耗 1 人"]
+			var tips=["人口增长 150%，暂停驻兵补充，民兵补充准备 50%","正常增长与补兵，每补 1 兵消耗 1 人","补兵 200%，民兵补充准备 150%，暂停自然增长，每补 1 兵消耗 1 人"]
 			for i in 3:
 				var label=["发展","均衡","征兵"][i]
 				var x0=184+i*64

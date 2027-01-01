@@ -6,12 +6,19 @@ var stock=[]
 var caps=[]
 var sliding=-1
 var page=0
+var pending=[]
+var notice=""
+var barracks_city=-1
 func begin(g,key):
 	var s=g.sim
 	mode=key
 	page=0
 	sliding=-1
-	if key=="预备兵":return
+	if key=="预备兵":
+		barracks_city=g.city_id
+		pending=s.corps.ZERO.duplicate()
+		notice=""
+		return
 	if key=="集结":
 		if s.event.kind=="提示":s.muster.scan(s,s.event)
 		return
@@ -34,20 +41,15 @@ func issue(g):
 	return reason if reason else s.corps.issue(s,g.draft,mix,stock)
 func action(g,k):
 	var s=g.sim
-	if mode=="预备兵" and k not in ["关闭","返回"]:
-		var c=s.cities[g.city_id]
-		if c.side!=s.player or c.type!="city" or s.event or s.state.ends:return
-		var lib=s.corps
-		if k=="练法":
-			c.training.mode=(c.training.mode+1)%lib.Drill.MODES.size()
-			s.revision+=1
-		if k.begins_with("训/"):
-			var type=int(k.get_slice("/",1))
-			var n=int(k.get_slice("/",2))
-			lib.Drill.queue(s,c,type,n)
-		if k.begins_with("还/"):
-			var type=int(k.get_slice("/",1))
-			lib.Drill.retire(s,c,type,mini(100,c.mix[type]))
+	if mode=="预备兵":
+		if k in ["关闭","返回"]:
+			mode=""
+			pending=[]
+			barracks_city=-1
+		elif not g.turns.active and g.city_id==barracks_city and g.city_id in s.cities:
+			barracks_action(g,s.cities[g.city_id],k)
+		g.hud.buttons.clear()
+		g.hud.queue_redraw()
 		return
 	match k:
 		"关闭","返回":mode="";sliding=-1
@@ -141,48 +143,106 @@ func draw(h):
 		h.button(349,638,178,"一键推荐","推荐",h.jade)
 		h.button(1027,638,205,"应用","应用",h.jade,not reason)
 
+func bill(lib,q):
+	var items=["%d 金"%q.gold]
+	for j in 3:
+		if q.materials[j]:items.append("%s %d"%[lib.MATERIAL[j],q.materials[j]])
+	return "    ".join(items)
+
+func barracks_action(g,c,key):
+	var s=g.sim
+	var lib=s.corps
+	var d=lib.Drill
+	if not d.editable(s,c,1):return
+	notice=""
+	if key=="重选":
+		pending=lib.ZERO.duplicate()
+		return
+	if key=="确认转兵":
+		var q=d.convert(s,c,pending)
+		if q.reason:
+			notice=q.reason
+			return
+		notice="已转兵 %d 人    ·    支出 "%q.count+bill(lib,q)
+		pending=lib.ZERO.duplicate()
+		return
+	var k=int(key.get_slice("/",1))
+	if k<1 or k>6:return
+	if key=="还/%d"%k:
+		var n=mini(100,c.mix[k])
+		if not lib.total(pending) and d.retire(s,c,k,n):
+			notice="%s %d 人已转回民兵，部分材料返还本城"%[lib.K[k],n]
+		return
+	if key=="训/%d/-100"%k:
+		pending[k]=maxi(0,pending[k]-100)
+		return
+	if d.blocked(s,c):return
+	var limit=d.maximum(s,c,pending,k)
+	if key=="训/%d/100"%k:pending[k]=mini(limit,pending[k]+100)
+	if key=="最多/%d"%k:pending[k]=limit
+
 func barracks(h,c):
 	var s=h.g.sim
 	var lib=s.corps
 	var d=lib.Drill
 	var local=c.side==s.player and c.type=="city"
-	var paused=s.economy.siege(s,c)
-	var v=lib.sync(c)
-	var mode=c.training.mode
+	var stock_now=c.mix
+	var q=d.quote(s,c,pending)
+	var lock=d.blocked(s,c)
 	h.window(c.title+" · 兵库",112)
-	h.text(466,141,"预备兵 %d / %d     马 %d   铁 %d   木 %d"%[c.guard,s.economy.limits(c).guard,c.material[0],c.material[1],c.material[2]],17,h.gold)
-	for col in [[235,"兵种"],[344,"在库"],[477,"训练建筑"],[625,"共用容量"],[805,"每百人消耗"],[1046,"待训练"],[1191,"退役"]]:h.center(col[0],196,col[1],16,h.mist)
+	if local:
+		h.text(436,140,"国库 %d 金      战马 %d      铁 %d      木材 %d"%[s.economy.funds[c.side],c.material[0],c.material[1],c.material[2]],17,h.gold)
+	for col in [[230,"兵种"],[329,"在库"],[443,"所需建筑"],[565,"共用容量"],[731,"每百人消耗"]]:
+		h.center(col[0],196,col[1],16,h.mist)
+	if local:
+		h.center(998,196,"本次转入",16,h.mist)
+		h.center(1205,196,"退役",16,h.mist)
 	for k in 7:
-		var y=230+51*k
-		h.skin("quiet",185,y,1070,46)
-		h.center(235,y+11,lib.K[k],17,h.gold)
-		h.center(344,y+11,str(v[k]),17)
+		var y=229+50*k
+		h.Art.row(h,Rect2(181,y,1076,46),false,false,k)
+		h.center(230,y+12,lib.K[k],17,h.gold)
+		h.center(329,y+12,str(stock_now[k]),17)
 		if not k:
-			h.text(426,y+11,"本城补充的预备兵均为民兵。训练后总兵数不变。" if local else "本据点不能训练，可从其他城池调入各兵种。",17,h.white)
+			if local:
+				h.text(394,y+12,"转兵后剩余  %d  人"%maxi(0,stock_now[0]-q.count),17,h.gold)
+				h.text(663,y+12,"确认即生效，总兵力不变。退役立即转回民兵，返还部分材料。",16,h.mist)
+			else:h.text(394,y+12,"本据点仅供查看，转兵须在己方城市进行。",17,h.mist)
 			continue
 		var i=d.GROUP[k]
-		var scale=d.scale(c,i)
-		var cap=scale*d.LIMIT[i]
+		var capacity=d.scale(c,i)*d.LIMIT[i]
 		var used=0
-		for j in d.TYPES[i]:used+=v[j]
-		h.center(477,y+11,d.SCHOOLS[i]+("  %d/轮"%(scale*d.SPEED[i]) if scale else "  —"),15,h.white if scale else h.mist)
-		h.center(625,y+11,"%d / %d"%[used,cap],16,h.gold if used>=cap and scale else h.mist)
-		var recipe=["","铁100","铁30 木70","木100","马100","马100 铁120","木300"][k]
-		h.center(805,y+11,"%d金  "%d.PRICE[k]+recipe,15)
+		var planned=0
+		for j in d.TYPES[i]:
+			used+=stock_now[j]
+			planned+=pending[j]
+		h.center(443,y+12,d.SCHOOLS[i] if capacity else "缺"+d.SCHOOLS[i],16,h.white if capacity else h.coral)
+		h.center(565,y+12,"%d / %d"%[used+planned,capacity],16,h.gold if planned else h.mist)
+		var unit=lib.ZERO.duplicate()
+		unit[k]=100
+		h.center(731,y+12,bill(lib,{gold=d.PRICE[k],materials=lib.cost(unit)}),15,h.white)
 		if not local:continue
-		var want=c.training.queue[k]
-		var waiting=want and (paused or not c.grain or not v[0] or not d.space(c,i) or not s.economy.funds[c.side] or not lib.max_kind(c.material,k,1))
-		h.center(1046,y+11,("停 " if waiting else "")+str(want),15,h.coral if waiting else h.gold)
-		h.button(940,y+5,65,"−100","训/%d/-100"%k,h.pale,want>0,36)
-		h.button(1083,y+5,65,"+100","训/%d/100"%k,h.jade,scale>0,36)
-		h.button(1163,y+5,78,"退%d"%mini(100,v[k]),"还/%d"%k,h.pale,v[k]>0 and not paused,36)
-	if not local:
-		h.button(1044,620,185,"返回")
-		return
-	h.text(191,593,"围城中暂停训练" if paused else "国库 %d 金  ·  每轮优先完成手动订单，缺兵、缺钱、缺材料或满员时等待。退役立即转民兵，返还部分材料。"%s.economy.funds[c.side],16,h.gold)
-	h.button(192,629,236,"训练  ·  "+d.MODES[mode]+"  ›","练法",h.jade)
-	h.text(460,640,"按单训练，不自动补充" if mode==4 else "自动训练全势力每轮最多用一成国库，保留千金。",17,h.mist)
-	h.button(1044,629,185,"返回")
+		var n=pending[k]
+		var limit=d.maximum(s,c,pending,k) if not lock else 0
+		if not limit and not n:
+			var probe=pending.duplicate()
+			probe[k]=1
+			var why=d.quote(s,c,probe).reason
+			h.center(998,y+12,why,15,h.mist)
+		else:
+			var plus=clampi(limit-n,0,100)
+			h.button(846,y+4,65,"−%d"%mini(100,n) if n else "−100","训/%d/-100"%k,h.pale,n>0,38)
+			h.center(951,y+10,n,18,h.gold if n else h.white)
+			h.button(991,y+4,65,"+%d"%plus if plus else "+100","训/%d/100"%k,h.jade,plus>0,38)
+			h.button(1064,y+4,76,"最大","最多/%d"%k,h.pale,limit>n,38)
+		h.button(1162,y+4,86,"退%d"%mini(100,stock_now[k]) if stock_now[k] else "退役","还/%d"%k,h.pale,stock_now[k]>0 and not q.count and not s.economy.siege(s,c),38)
+	if local:
+		var summary=notice if notice else "可同时选择多种兵，确认前不扣费。"
+		if q.count:summary="转兵 %d 人    ·    合计 "%q.count+bill(lib,q)
+		if lock or (q.count and q.reason):summary=q.reason
+		h.text(192,591,summary,18,h.coral if lock or (q.count and q.reason) else h.gold)
+		h.button(192,635,124,"清空","重选",h.pale,q.count>0,42)
+		h.button(1018,635,215,"确认转兵","确认转兵",h.jade,not q.reason,42)
+	h.button(852,635,145,"返回","返回",h.pale,true,42)
 
 func aids(h):
 	var s=h.s

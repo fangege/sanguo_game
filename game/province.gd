@@ -90,6 +90,8 @@ func restore(s):
 		setup(c)
 		corps.prepare(c,legacy)
 		if not c.has("training"):corps.Drill.init(c)
+		# Legacy queues were unpaid. Discard pending requests, never the trained mix.
+		elif c.side==s.player:corps.Drill.reset(c)
 		appoint(s,c)
 
 # Roster changes and save restoration validate incumbents only.

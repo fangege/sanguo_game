@@ -876,9 +876,7 @@ func daily():
 	armory.daily(self)
 	alliance.daily(self)
 	Works.tick(self)
-	var cash_before=economy.funds.get(player,0)
-	var trained=corps.Drill.tick(self)
-	if trained:bulletin(home(),"内政","本轮训练 %d 人 · 支出 %d 金"%[trained,cash_before-economy.funds[player]])
+	corps.Drill.tick(self)
 	if economy.modern:
 		trim_armies()
 		feed_armies(books)

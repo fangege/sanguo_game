@@ -101,7 +101,9 @@ func go():
 	check(t and snap==t,"restore cargo, position, payments")
 	for i in trip.days-1:f.advance(s)
 	check(not convoy() and cash-s.economy.funds["shu"]==trip.cost,"delivery and fee")
-	for i in 5:check(f.assets(h)[i]==before[i]+v[i],"received "+str(i))
+	for i in 5:
+		var net=f.remaining(v[i],trip.days) if i==4 else v[i]
+		check(f.assets(h)[i]==before[i]+net,"received "+str(i))
 	check(h.mix==s.corps.add([500,0,0,0,0,0,0],delivered),"trained reinforcements intact")
 	check(h.mix[6]>0 and h.mix[4]+h.mix[5]>0 and h.mix[1]+h.mix[2]+h.mix[3]>0,"all schools supplied")
 	var garrison=h.mix.duplicate()
@@ -146,7 +148,9 @@ func go():
 	setup()
 	s.state.fronts={}
 	ai.plan(s)
-	check(not convoy(),"no transport in peacetime")
+	# Routine deliveries to starving interior towns are grain only.
+	var delivery=convoy()
+	check(not delivery or (not delivery.cargo.slice(0,4).max() and delivery.cargo[4]>0),"no military resupply in peacetime")
 	setup()
 	s.economy.funds.shu=201
 	ai.plan(s)
@@ -155,9 +159,11 @@ func go():
 	for c in s.cities.values():
 		if c.side!="shu" or c.type!="city" or c.p in ranks:continue
 		c.guard=2000
-		c.grain=4000
 		c.material=[300,500,1000]
 		s.corps.refresh(c)
+		var ledger=s.economy.raw_ledger(s,c)
+		c.grain=ai.target_food(s,c,ledger.mouths+ledger.army)
+		check(not front.available(s,c).max(),"no surplus at current safety floors")
 	ai.plan(s)
 	check(not convoy(),"rear safety floors")
 	setup()
@@ -176,10 +182,14 @@ func go():
 	setup()
 	ai.plan(s)
 	t=convoy()
+	var returned=f.assets(base)
+	for i in 5:returned[i]+=t.cargo[i]
+	check(returned.slice(0,4)==start.slice(0,4),"manifest before diversion")
+	returned[4]-=f.loss(t.cargo[4])
 	h.side="wei"
 	f.advance(s)
 	check(not convoy() and f.assets(h)==before,"lost city diversion")
-	check(f.assets(base)==start,"return all five")
+	check(f.assets(base)==returned,"return all five net of one month of grain loss")
 	setup()
 	s.daily()
 	check(convoy()!=null,"actual daily turn")
