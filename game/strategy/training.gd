@@ -6,6 +6,7 @@ const GROUP=[-1,0,0,0,1,1,2]
 const LIMIT=[1500,800,200]
 const SPEED=[300,200,50]
 const PRICE=[0,40,40,50,80,150,200]
+const DISCOUNT=[0,0,10,20]
 const MODES=["均衡","步弓优先","骑兵优先","攻城优先","仅手动"]
 const ORDERS=[[0,1,2],[0,1,2],[1,0,2],[2,0,1]]
 const WEIGHT=[[0,24,22,24,13,12,5],[0,31,27,30,6,4,2],[0,11,10,14,30,30,5],[0,23,17,30,10,5,15]]
@@ -45,20 +46,36 @@ static func blocked(s,c,returning=false):
 	if not returning and c.grain<=0:return "本城无粮，补粮后可转兵"
 	return ""
 
-static func price(v):
+# Only the effective tier of this troop's local school sets the price.
+static func discount(c,k):
+	return DISCOUNT[Works.level(c,SCHOOLS[GROUP[k]])]
+
+static func per_hundred(c,k):
+	return roundi(PRICE[k]*(100-discount(c,k))/100.)
+
+static func fee(c,k,n):
+	return ceili(n*per_hundred(c,k)/100.)
+
+static func affordable(c,k,cash):
+	return floori(cash*100./per_hundred(c,k))
+
+static func price(c,v):
 	var gold=0
-	for k in range(1,7):gold+=ceili(v[k]*PRICE[k]/100.)
+	for k in range(1,7):
+		if v[k]:gold+=fee(c,k,v[k])
 	return gold
 
 static func quote(s,c,v,returning=false):
-	var q={gold=0,materials=[0,0,0],count=0,reason=blocked(s,c,returning),overflow=false}
+	var q={gold=0,saved=0,materials=[0,0,0],count=0,reason=blocked(s,c,returning),overflow=false}
 	var lib=s.corps
 	if not lib.valid_mix(v) or v[0]!=0:
 		q.reason="转兵数量无效"
 		return q
 	q.count=lib.total(v)
 	if not returning:
-		q.gold=price(v)
+		q.gold=price(c,v)
+		for k in range(1,7):q.saved+=ceili(v[k]*PRICE[k]/100.)
+		q.saved-=q.gold
 		q.materials=lib.cost(v)
 	if q.reason:return q
 	if not q.count:q.reason="请选择转兵人数"
@@ -100,8 +117,8 @@ static func maximum(s,c,v,k):
 	var room=space(c,group)
 	for j in TYPES[group]:room-=rest[j]
 	var count=mini(room,c.mix[0]-lib.total(rest))
-	var cash=s.economy.funds[c.side]-price(rest)
-	count=mini(count,floori(cash*100./PRICE[k]))
+	var cash=s.economy.funds[c.side]-price(c,rest)
+	count=mini(count,affordable(c,k,cash))
 	# Keep tenths until the batch total is known, exactly as Corps.cost does.
 	for j in 3:
 		var need=lib.NEED[k][j]
@@ -153,14 +170,14 @@ static func train(s,c,k,count,keep):
 	if c.side==s.player or count<=0:return 0
 	var lib=s.corps
 	var cash=maxi(0,s.economy.funds[c.side]-keep)
-	var n=mini(mini(c.mix[0],count),floori(cash*100./PRICE[k]))
+	var n=mini(mini(c.mix[0],count),affordable(c,k,cash))
 	n=lib.max_kind(c.material,k,mini(n,space(c,GROUP[k])))
 	if n<=0:return 0
 	var part=lib.ZERO.duplicate()
 	part[k]=n
 	var materials=lib.cost(part)
 	for j in 3:c.material[j]-=materials[j]
-	s.economy.funds[c.side]-=ceili(n*PRICE[k]*.01)
+	s.economy.funds[c.side]-=fee(c,k,n)
 	c.mix[0]-=n
 	c.mix[k]+=n
 	s.revision+=1

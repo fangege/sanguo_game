@@ -217,11 +217,14 @@ func barracks(h,c):
 		for j in d.TYPES[i]:
 			used+=stock_now[j]
 			planned+=pending[j]
-		h.center(443,y+12,d.SCHOOLS[i] if capacity else "缺"+d.SCHOOLS[i],16,h.white if capacity else h.coral)
+		var school=d.SCHOOLS[i] if capacity else "缺"+d.SCHOOLS[i]
+		var cut=d.discount(c,k) if not returning else 0
+		if cut:school+=" -%d%%"%cut
+		h.center(443,y+12,school,16,h.gold if cut else h.white if capacity else h.coral)
 		h.center(565,y+12,"%d / %d"%[used+(-planned if returning else planned),capacity],16,h.gold if planned else h.mist)
 		var unit=lib.ZERO.duplicate()
 		unit[k]=100
-		var row={gold=0,materials=lib.refund(unit)} if returning else {gold=d.PRICE[k],materials=lib.cost(unit)}
+		var row={gold=0,materials=lib.refund(unit)} if returning else {gold=d.per_hundred(c,k),materials=lib.cost(unit)}
 		h.center(731,y+12,bill(lib,row),15,h.white)
 		if not local:continue
 		var n=pending[k]
@@ -242,6 +245,7 @@ func barracks(h,c):
 		var summary=notice if notice else "可同时选择多种兵，确认后生效。"
 		if q.count:
 			summary=("转回民兵 %d 人    ·    实际入库 " if returning else "转兵 %d 人    ·    合计 ")%q.count+bill(lib,q)
+			if q.saved:summary+="    ·    已省 %d 金"%q.saved
 			if q.overflow:summary+="    ·    仓容不足，超出部分舍弃"
 		if lock or (q.count and q.reason):summary=q.reason
 		h.text(192,591,summary,18,h.coral if lock or (q.count and q.reason) or q.overflow else h.gold)

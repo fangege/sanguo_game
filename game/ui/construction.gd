@@ -1,5 +1,6 @@
 extends RefCounted
 const Works=preload("res://game/strategy/construction.gd")
+const Drill=preload("res://game/strategy/training.gd")
 const INFO=[
 	"增强城墙与城门耐久，不占普通用地。",
 	"每级增加一轮仓容和一轮围城安全量。",
@@ -175,12 +176,16 @@ func detail(h,c,v,p,stopped):
 	var q=Works.quote(s,c,"" if remove else chosen,old)
 	h.title(882,235,(replace+"  →  " if replace else "")+chosen,29,h.gold)
 	h.text(882,278,INFO[i],16,h.mist)
+	if chosen in Drill.SCHOOLS:h.text(882,300,"升级仅降低本城对应兵种的转兵费，材料不变。",15,h.amber)
 	if chosen=="粮仓":h.text(882,300,"平时无霉损。围城时超出安全量的部分每轮损失 25%。",15,h.amber)
 	if chosen=="弩塔":h.text(882,300,"射程同城墙投石车 · 自动结算守城战力每级 +5%",15,h.amber)
 	for j in range(1,4):
 		var y=325+(j-1)*38
 		var col=h.gold if j==Works.level(c,chosen) else h.white if j<=Works.ceiling(c) else h.dim
-		h.text(884,y,"%d 级    %s"%[j,effect(i,j)],18,col)
+		var line="%d 级  %s"%[j,effect(i,j)]
+		if chosen in Drill.SCHOOLS:
+			line+="  转兵费 -%d%%"%Drill.DISCOUNT[j] if Drill.DISCOUNT[j] else "  转兵原价"
+		h.text(884,y,line,16 if chosen in Drill.SCHOOLS else 18,col)
 		var status="已建" if j<=lv else "城级不足" if j>Works.ceiling(c) else "%d 金"%Works.price(s,c,j)
 		h.center(1221,y,status,17,col)
 	h.draw_line(Vector2(882,441),Vector2(1276,441),h.hair)
