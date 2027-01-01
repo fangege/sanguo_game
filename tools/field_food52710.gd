@@ -76,10 +76,10 @@ func go():
 	place(s,a,dest[1])
 	var gold=s.economy.funds[s.player]
 	f.advance(s)
-	check(a.grain==1000 and not f.find(s,id) and gold-s.economy.funds[s.player]==12,"replan and retire")
-	check(s.arrivals().any(func(row):return row.id==uid and "1000 粮" in row.body),"notice")
+	check(a.grain==950 and not f.find(s,id) and gold-s.economy.funds[s.player]==12,"replan and retire")
+	check(s.arrivals().any(func(row):return row.id==uid and "950 粮" in row.body),"notice")
 	f.advance(s)
-	check(a.grain==1000 and gold-s.economy.funds[s.player]==12,"no duplicate")
+	check(a.grain==950 and gold-s.economy.funds[s.player]==12,"no duplicate")
 	var mix=[100,0,0,0,2000]
 	stock=c.grain
 	check(f.dispatch(s,s.player,h,-1,mix,true,uid)<0 and c.grain==stock,"dedicated dispatch grain only")
@@ -103,7 +103,7 @@ func go():
 	check(f.hold(s,id) and not t.has("recipient"),"stop")
 	check(f.food_order(s,id,uid),"resume")
 	for i in 25:f.tick(s)
-	check(a.grain==3000 and t.cargo==[100,0,0,0,0] and not t.has("recipient") and t.dest==-1,"mixed cargo")
+	check(a.grain==2950 and t.cargo==[100,0,0,0,0] and not t.has("recipient") and t.dest==-1,"mixed cargo")
 	check(not f.food_order(s,id,uid),"empty cargo rejected")
 	check(f.redirect(s,id,h),"send remainder home")
 	for i in 25:f.tick(s)
@@ -112,13 +112,13 @@ func go():
 	var grain=[0,0,0,0,1000]
 	place(s,a,h)
 	id=f.dispatch(s,s.player,h,-1,grain,true,uid)
-	check(id>0 and not f.find(s,id) and a.grain==4000,"same tile")
+	check(id>0 and not f.find(s,id) and a.grain==3950,"same tile")
 	var other=s.cities.values().filter(func(x):return x.p!=h and x.side==s.player and f.route(s,s.player,h,x.p)).front()
 	place(s,a,other.p)
 	id=f.dispatch(s,s.player,h,-1,grain,true,uid)
 	t=f.find(s,id)
 	check(f.incoming(s,other.p)[4]==0,"no depot reservation")
-	check(f.redirect(s,id,other.p) and not t.has("recipient") and f.incoming(s,other.p)[4]==1000,"city override")
+	check(f.redirect(s,id,other.p) and not t.has("recipient") and f.incoming(s,other.p)[4]==f.remaining(1000,f.estimate(h,t.path,grain).days),"city override")
 	g.action("运队/"+str(id))
 	await press("运改")
 	await press("运军")
@@ -129,21 +129,23 @@ func go():
 	for i in 60:
 		if not f.find(s,id):break
 		f.advance(s)
-	check(a.grain==5000 and stored==other.grain and not f.find(s,id),"army in town")
+	var expected=3950+f.remaining(1000,t.age)
+	check(a.grain==expected and stored==other.grain and not f.find(s,id),"army in town")
 	place(s,a,dest[0])
 	id=f.dispatch(s,s.player,h,-1,grain,true,uid)
 	t=f.find(s,id)
 	s.economy.funds[s.player]=0
 	f.advance(s)
-	check(a.grain==5000 and t.status=="欠费停运","unpaid")
+	check(a.grain==expected and t.cargo[4]==950 and t.status=="欠费停运","unpaid")
 	s.economy.funds[s.player]=20000
 	f.advance(s)
-	check(a.grain==6000 and not f.find(s,id),"paid")
+	check(a.grain==expected+902 and not f.find(s,id),"paid")
 	id=f.dispatch(s,s.player,h,-1,grain,true,uid)
 	t=f.find(s,id)
 	s.armies.erase(uid)
 	f.advance(s)
-	check(t and not t.has("recipient") and t.dest==-1 and t.cargo==grain,"removed target")
+	check(not f.find(s,id) and not t.has("recipient"),"removed target safely unloads at home")
+	id=f.dispatch(s,s.player,h,-1,grain)
 	a.side="shu"
 	s.armies[uid]=a
 	check(not f.food_order(s,id,uid),"enemy refused")
@@ -155,7 +157,7 @@ func go():
 	for i in 2:f.tick(s)
 	place(s,a,dest[1])
 	for i in 25:f.tick(s)
-	check(not f.find(s,id) and a.grain==7000,"moving reroute during animation")
+	check(not f.find(s,id) and a.grain==expected+1902,"moving reroute during animation")
 	print("FIELD FOOD checks=",checks," failures=",failures)
 	g.queue_free()
 	await process_frame

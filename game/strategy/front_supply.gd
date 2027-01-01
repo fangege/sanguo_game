@@ -123,11 +123,17 @@ func choose(s,d,r,cash,depots):
 		if not v.max():continue
 		var path=f.route(s,d.side,p,d.p)
 		if not path:continue
-		var trip=f.estimate(p,path,v)
+		var rebate=s.economy.court.rebate(s,d.side)
+		var trip=f.estimate(p,path,v,f.AP,rebate)
+		var troops=v[3]
+		while v[3] and r.now[4]+trip.grain<4*(r.other+ceili((r.now[3]+v[3])*s.economy.RESERVE_FOOD*.001)):
+			v[3]-=f.LOT[3]
+		if not v.max():continue
+		if v[3]!=troops:trip=f.estimate(p,path,v,f.AP,rebate)
 		if trip.cost>cash:continue
 		var score=-float(trip.days)-trip.cost*.002
 		for i in 5:
-			if v[i]:score+=float(v[i])/r.want[i]*[4,4,4,8,12][i]
+			if v[i]:score+=float(trip.grain if i==4 else v[i])/r.want[i]*[4,4,4,8,12][i]
 		if not best or score>best.score:best={score=score,origin=p,cargo=v,cost=trip.cost}
 	return best
 

@@ -99,11 +99,11 @@ func draw(h):
 		var role=court.JOBS[j]
 		var n=posts.get(role,"")
 		var x=185+j*269
-		h.button(x,191,257,"%s  ·  %s  %d金"%[role,n if n else "空缺",court.SALARY[role]],role,h.jade if role==job else h.pale,true,46)
+		h.button(x,191,257,"%s  ·  %s  %d金"%[role,n if n else "空缺",roundi(court.SALARY[role]*(.8 if court.minister(s,posts)=="陈群" else 1.))],role,h.jade if role==job else h.pale,true,46)
 	var power=court.strength(s,current,job)
-	var prefix="负伤暂停" if current and not power else "当前效果" if current else "满值效果"
+	var prefix="负伤暂停" if current and not power else "当前效果" if current else "100分示例"
 	h.text(190,251,court.FORMULA[job],17,h.amber)
-	h.text(421,251,prefix+"    "+court.effect(job,power if current else 100.),17,h.white)
+	h.text(421,251,prefix+"    "+court.effect(job,power if current else 100.,current),16,h.white,680)
 	h.button(1110,245,138,"卸任","卸任",h.pale,current!="",37)
 	var list=people.keys()
 	var scores={}
@@ -123,18 +123,20 @@ func draw(h):
 		var ok=net>=maxi(0,extra)
 		h.skin("quiet",180,y,1078,46)
 		h.portrait(n,193,y+3,40)
-		h.text(246,y+10,n,18,h.gold,121)
+		var special=job=="丞相" and n in court.TALENTS
+		h.text(246,y+(1 if special else 10),n,18,h.gold,121)
+		if special:h.text(246,y+24,court.TALENTS[n].get_slice(" ",0),13,h.amber)
 		h.center(451,y+11,people[n],16)
 		h.center(608,y+11,role if role else "太守" if n in governors else "在役",16,h.mist)
 		h.center(737,y+11,"%.1f"%scores[n],17)
-		var ratio={"丞相":.15,"太尉":-.15,"司空":-.2,"司徒":.25}[job]
-		h.center(850,y+11,"%+.1f%%"%(scores[n]*ratio),17,h.gold)
-		h.explain(Rect2(692,y,215,46),court.effect(job,scores[n]))
+		var main=court.headline(job,scores[n],n)
+		h.center(850,y+11,"%+.1f%%"%main,17,h.gold)
+		h.explain(Rect2(692,y,215,46),court.effect(job,scores[n],n))
 		h.center(997,y+11,"—" if role else "%+d"%extra,17,h.coral if not ok else h.white)
 		var injured=s.heroes[n].injury>0
 		var action="负伤" if injured else "现任" if n==current else "已任他职" if role else "净金不足" if not ok else "换任" if current else "任命"
 		h.button(1110,y+4,131,action,"授职/"+n,h.jade,not injured and not role and ok)
-	h.text(189,635,"一人一职，可兼太守，按最高俸禄计。随军有效，负伤暂停。",16,h.mist)
+	h.text(189,635,"能力超过100仍有效。悬停查看加成，名臣特性已计入。负伤暂停。",16,h.mist)
 	pager(h,page,pages,"官")
 
 func pager(h,index,total,prefix):

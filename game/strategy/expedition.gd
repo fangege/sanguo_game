@@ -170,7 +170,7 @@ func resources(s,x):
 	var books=s.recruits.balance(s,x)
 	var cash=s.economy.funds[x]-maxi(700,books.salary+books.custody+maxi(0,-books.net)*4)
 	for t in s.state.convoys:
-		if t.side==x:cash-=s.freight.estimate(t.node,t.path,t.cargo).cost if t.path else s.freight.price(t)
+		if t.side==x:cash-=s.freight.estimate(t.node,t.path,t.cargo,s.freight.ap(t),s.economy.court.rebate(s,t.side)).cost if t.path else s.freight.price(t,s.economy.court.rebate(s,t.side))
 	return {cash=cash,income=maxi(0,books.net)}
 
 func commit(s,x,q,d,batch,budget=null):

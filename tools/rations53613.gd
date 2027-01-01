@@ -146,9 +146,8 @@ func exercise(s):
 	move(s,b,road[1])
 	f.advance(s)
 	check(b.grain==900 and s.state.record32.field_delivered==1 and s.state.record32.field_grain==700,"moving target")
-	# A short return leg may finish with movement points left from delivery.
-	if s.state.convoys.size()==2:
-		check(s.state.convoys.back().cargo[4]==300 and s.state.convoys.back().dest==c.p,"return order")
-	else:check(c.grain==stock-700,"same-turn return")
+	var wagon=s.state.convoys.filter(func(w):return w.side==b.side).front()
+	check(wagon.cargo[4]==250 and wagon.recipient==b.id,"AI keeps remaining supplies")
+	b.grain=700
 	f.advance(s)
-	check(c.grain==stock-700 and s.state.convoys.size()==1 and e.funds[c.side]<100000,"actual return")
+	check(b.grain==900 and wagon.cargo[4]==37 and c.grain==stock-1000 and e.funds[c.side]<100000,"AI repeat after loss")

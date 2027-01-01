@@ -64,7 +64,7 @@ func flow(s):
 		rot+=row.decay
 	var freight_cost=0
 	for t in s.state.convoys:
-		if t.side==s.player:freight_cost+=s.freight.price(t)
+		if t.side==s.player:freight_cost+=s.freight.price(t,s.economy.court.rebate(s,t.side))
 	net[0]-=freight_cost
 	fiscal=[]
 	for j in 2:

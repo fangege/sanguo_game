@@ -99,18 +99,19 @@ func appoint(s,c):
 func eligible(s,c,n):
 	return n!="" and n in c.pool and n in s.heroes and not s.heroes[n].injury and s.heroes[n].status not in ["阵亡","被俘","流亡","在野"]
 
-func governor_net(s,side,books=null):
+func governor_net(s,side,books=null,rebate=-1.):
 	if books==null:books=accounts(s,side)
 	var net=0
 	for l in books.values():net+=l.gold
 	for t in s.state.convoys:
-		if t.side==side:net-=s.freight.price(t)
+		if t.side==side:net-=s.freight.price(t,rebate if rebate>=0 else court.rebate(s,side))
 	return net
 
 # The ordinary salary is already in the ledger. A cabinet post supersedes it.
 func governor_cost(s,c,n,posts):
 	var old=c.gov if governed(s,c) else ""
 	var premium=4*int(scale.salary)
+	if court.minister(s,posts)=="陈群":premium=roundi(premium*.8)
 	return premium*(int(n!="" and n not in posts.values())-int(old!="" and old not in posts.values()))
 
 func govern(s,c,n):

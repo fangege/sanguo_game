@@ -69,22 +69,25 @@ func choose(s,d,r,cash,ranks={}):
 		food-=food%f.LOT[4]
 		var troops=mini(r.troops,stock[0])
 		troops-=troops%f.LOT[3]
-		# Do not send more mouths into a shortage without rations.
-		while troops>0 and r.grain+food<LOW_DAYS*burn(s,r.men+troops,r.posted):
-			troops-=f.LOT[3]
 		if not troops and not food:continue
 		var path=f.route(s,c.side,c.p,d.p)
 		if not path:continue
 		var cargo=[0,0,0,troops,food]
-		var trip=f.estimate(c.p,path,cargo)
+		var trip=f.estimate(c.p,path,cargo,f.AP,s.economy.court.rebate(s,c.side))
+		while troops>0 and r.grain+trip.grain<LOW_DAYS*burn(s,r.men+troops,r.posted):
+			troops-=f.LOT[3]
+		if not troops and not trip.grain:continue
+		if troops!=cargo[3]:
+			cargo[3]=troops
+			trip=f.estimate(c.p,path,cargo,f.AP,s.economy.court.rebate(s,c.side))
 		if trip.cost>cash:continue
-		var coverage=float(troops)/maxi(1,r.troops)+float(food)/maxi(1,r.food)
+		var coverage=float(troops)/maxi(1,r.troops)+float(trip.grain)/maxi(1,r.food)
 		var score=coverage*10.-trip.days-trip.cost*.001
 		if not best or score>best.score:best={score=score,origin=c.p,cargo=cargo,cost=trip.cost}
 	return best
 
 # One pass for every kind of expedition, including autonomous raids and sieges.
-# A convoy moves before the next meal. Reserve at most the space available on arrival.
+# Budget for loss en route and keep excess on the convoy after topping up.
 func field_supply(s,cash):
 	var f=s.freight
 	var busy={}
@@ -125,9 +128,12 @@ func field_supply(s,cash):
 			if days>maxi(1,ceili(float(a.grain)/row.burn)):continue
 			if best and days>=best.days:continue
 			var gap=row.gap+mini(a.grain,maxi(0,days-1)*row.burn)
-			var n=mini(int(spare/lot),maxi(1,int(gap/lot)))*lot
+			var needed=gap
+			for i in days:needed=ceili(needed/.95)
+			var n=mini(int(spare/lot),maxi(1,ceili(float(needed)/lot)))*lot
 			var cargo=[0,0,0,0,n]
-			var cost=f.estimate(c.p,path,cargo).cost if days else f.fee(cargo,false)
+			var rebate=s.economy.court.rebate(s,x)
+			var cost=f.estimate(c.p,path,cargo,f.AP,rebate).cost if days else f.fee(cargo,false,rebate)
 			if cost>cash[x]-CASH_FLOOR:continue
 			best={origin=c.p,cargo=cargo,cost=cost,days=days}
 		if not best or a.grain>maxi(3,best.days+1)*row.burn:continue
@@ -144,7 +150,7 @@ func plan(s):
 	var cash=s.economy.funds.duplicate()
 	for t in s.state.convoys:
 		if t.side==s.player:continue
-		var rest=s.freight.estimate(t.node,t.path,t.cargo).cost if t.path else s.freight.price(t)
+		var rest=s.freight.estimate(t.node,t.path,t.cargo,s.freight.ap(t),s.economy.court.rebate(s,t.side)).cost if t.path else s.freight.price(t,s.economy.court.rebate(s,t.side))
 		cash[t.side]-=rest
 	var ranks=frontlines.classify(s)
 	for c in s.cities.values():

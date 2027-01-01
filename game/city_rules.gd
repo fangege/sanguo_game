@@ -148,7 +148,11 @@ func raw_ledger(s,c,staff=null):
 	var ratio=clampf(float(c.pop)/z.pop,0.,1.) if z.pop>0 else 0.
 	var factor=(lerpf(.7,1.,ratio/.68) if ratio<.68 else lerpf(1.,1.1,(ratio-.68)/.32))*(1.+bonus)
 	if modern and c.type=="city":factor=1.+bonus
-	var gross=roundi(z.coin*factor*Works.factor(c,"集市")*s.armory.multiplier(book,"商书"))
+	var income=z.coin
+	if modern and c.type=="city" and staff.commerce:
+		var commerce=corps.db.cities[c.id].commerce
+		income=roundi(c.pop*(20+12*commerce*(1.+staff.commerce))/10000.)
+	var gross=roundi(income*factor*Works.factor(c,"集市")*s.armory.multiplier(book,"商书"))
 	var harvest=roundi(z.crop*factor*Works.factor(c,"水利")*s.armory.multiplier(book,"农书"))
 	if modern and c.type=="city":harvest=250+roundi(harvest*.5)
 	gross=roundi(gross*(1.+staff.civil))

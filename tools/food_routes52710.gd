@@ -25,7 +25,7 @@ func _initialize():
 		return
 	check(s.load_game(path),"load old save")
 	var prev=s.state.convoys.front()
-	check(not prev.has("recipient") and f.incoming(s,dest.p)[4]==3000,"old reservation")
+	check(not prev.has("recipient") and f.incoming(s,dest.p)[4]==f.remaining(3000,f.estimate(h,prev.path,GRAIN).days),"old reservation")
 	check(f.redirect(s,prev.id,h) and not f.find(s,prev.id),"old cart return")
 	c=s.cities[h]
 	var rival=s.cities[s.by_id[s.cfg.starts.shu.capital]]
@@ -39,11 +39,12 @@ func _initialize():
 	var before=rival.siege_food
 	var id=f.dispatch(s,"wei",h,-1,GRAIN,true,a.id)
 	check(id>0,"send siege grain")
+	var siege_cart=f.find(s,id)
 	for i in 100:
 		if not f.find(s,id):break
 		f.advance(s)
 	print("SIEGE ",c.title," to ",rival.title," ",a.grain)
-	check(a.grain==3010 and rival.siege_food==before and not f.find(s,id),"siege stores unchanged")
+	check(a.grain==10+f.remaining(3000,siege_cart.age) and rival.siege_food==before and not f.find(s,id),"siege stores unchanged")
 	check(s.war.current(s,rival)==a,"still besieging")
 	s.war.clear(s,a)
 	var b=s.cities[dest.p]
@@ -58,14 +59,14 @@ func _initialize():
 	check(s.war.current(s,b)==enemy,"city surrounded")
 	var t=f.find(s,id)
 	f.advance(s)
-	check(t.path.is_empty() and t.cargo==GRAIN and defender.grain==800 and t.status=="等待会合","blocked")
+	check(t.path.is_empty() and t.cargo==[0,0,0,0,2850] and defender.grain==800 and t.status=="等待会合","blocked")
 	check(f.dispatch(s,"wei",h,-1,GRAIN,true,defender.id)==-1,"block new dispatch")
 	s.war.clear(s,enemy)
 	s.armies.erase(enemy.id)
 	for i in 100:
 		if not f.find(s,id):break
 		f.advance(s)
-	check(defender.grain==3800,"resume after relief")
+	check(defender.grain==800+f.remaining(3000,t.age),"resume after relief")
 	var node=-1
 	for port in s.river.ports:
 		if s.cities[port].side!="wei":continue
@@ -76,13 +77,15 @@ func _initialize():
 		if node>=0:break
 	check(node>=0,"water route")
 	if node>=0:
+		var previous=a.grain
 		a.port=h
 		a.pos=s.point(node)
 		id=f.dispatch(s,"wei",h,-1,GRAIN,true,a.id)
 		check(id>0 and f.find(s,id).dest==node+f.SEA,"ship waypoint")
+		var boat=f.find(s,id)
 		for i in 100:
 			if not f.find(s,id):break
 			f.advance(s)
-		check(a.grain==6010 and not f.find(s,id),"water delivery")
+		check(a.grain==previous+f.remaining(3000,boat.age) and not f.find(s,id),"water delivery")
 	print("ROUTES checks=",checks," failures=",failures)
 	quit(1 if failures else 0)

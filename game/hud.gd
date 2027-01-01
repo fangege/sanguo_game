@@ -677,7 +677,7 @@ func city_squads(units,own):
 			Art.row(self,Rect2(398,y,696,37),false,false,i)
 			text(412,y+7,"运输 %03d"%a.id,16,gold)
 			text(525,y+7,s.freight.label(a.cargo),15,white,422)
-			text(953,y+7,a.status+" · %d金/轮"%s.freight.fee(a.cargo,false),14,amber)
+			text(953,y+7,a.status+" · %d金/轮"%s.freight.fee(a.cargo,false,s.economy.court.rebate(s,a.side)),14,amber)
 			button(1098,y+2,161,"装卸与出发","运队/"+str(a.id),jade,true,33)
 			continue
 		var row=Rect2(398,y,696,37)
