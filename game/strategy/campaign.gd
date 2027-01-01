@@ -178,8 +178,8 @@ func reset(side="wei",year="legacy",observe=false,fog=false):
 		var lv=int(cfg.levels.get(site.id,1))
 		var owner=eras.owners[year][site.id]
 		var captain=cfg.captains[site.id]
-		cities[i]={id=site.id,p=i,title=site.name,type=site.type,side=owner,level=lv,guard=int(cfg.garrison[site.id]),pop=0 if site.type=="gate" else 8000*lv,wall=30+lv*10,gov="",pool=[captain],captives=[],built=[],ships=int(cfg.get("ships",{}).get(site.id,0))}
-		officer(captain)
+		cities[i]={id=site.id,p=i,title=site.name,type=site.type,side=owner,level=lv,guard=int(cfg.garrison[site.id]),pop=0 if site.type=="gate" else 8000*lv,wall=30+lv*10,gov="",pool=[captain] if captain else [],captives=[],built=[],ships=int(cfg.get("ships",{}).get(site.id,0))}
+		if captain:officer(captain)
 	for faction in cfg.starts:
 		var start=cfg.starts[faction]
 		var base=cities[by_id[start.capital]]
@@ -1426,8 +1426,9 @@ func save_game(path=save_path):
 const HETAO={"sf":"n0","mj":"n5","ls":"n15"}
 func extend_hetao(saved,year):
 	var towns=saved.cities
-	if towns.size()==cities.size():return true
-	if saved.has("map_sites") or towns.size()!=cities.size()-HETAO.size():return false
+	var before_ports=cities.size()-eras.WEST_PORTS.size()
+	if towns.size() in [cities.size(),before_ports]:return true
+	if saved.has("map_sites") or towns.size()!=before_ports-HETAO.size():return false
 	for id in HETAO:
 		if by_id[id] in towns:return false
 		var old=towns.get(by_id[HETAO[id]])
@@ -1444,6 +1445,38 @@ func extend_hetao(saved,year):
 		economy.setup(c)
 		corps.sync(c)
 		towns[p]=c
+	return true
+
+# Upgrade only complete 77-site saves, after the optional Hetao migration.
+# Do not clone a port from the running game, which may have changed hands.
+func extend_ports(saved,year):
+	var towns=saved.cities
+	if towns.size()==cities.size():return true
+	var previous=cities.size()-eras.WEST_PORTS.size()
+	if towns.size()!=previous or saved.get("map_sites",previous)!=previous:return false
+	var scenario=eras.campaigns[year]
+	for id in eras.WEST_PORTS:
+		var p=by_id[id]
+		var home=eras.WEST_PORTS[id]
+		var source=towns.get(by_id[home])
+		if p in towns or not source is Dictionary or source.get("id")!=home or not source.has("side"):return false
+		var lv=int(scenario.levels[id])
+		var c={id=id,p=p,title=economy.sites[id].name,type="port",side=source.side,level=lv,
+			guard=int(scenario.garrison[id]),pop=roundi(corps.db.cities[id].population*.68),
+			wall=30+10*lv,gov="",pool=[],captives=[],built=[],ships=int(scenario.ships[id]),
+			grain=int(economy.rules.treasury.baseFood+economy.rules.treasury.foodPerLevel*lv)}
+		if year!="legacy":
+			c.native_level=lv
+			c.wall=war.WALL[war.tier(c)]
+		economy.setup(c)
+		corps.prepare(c)
+		corps.Drill.init(c)
+		towns[p]=c
+		# A formerly open hex can have a hostile army sitting on it.
+		for a in saved.armies.values():
+			if a is Dictionary and a.get("p")==p and a.get("port",-1)<0 and a.get("side")!=c.side:
+				a.leave_new_port=true
+	saved.map_sites=towns.size()
 	return true
 
 # M4.9.12 stored sites by tile. Only move formations attached to the old gate.
@@ -1539,7 +1572,7 @@ func read_campaign(path):
 	if not alliance.valid(s,starts) or not peace.valid_fronts(s,starts):return {}
 	migrate_pass(s)
 	migrate_seats(s)
-	if not s.has("seed_state") or not extend_hetao(s,year):return {}
+	if not s.has("seed_state") or not extend_hetao(s,year) or not extend_ports(s,year):return {}
 	for a in s.armies.values():
 		if a is Dictionary and a.has("block"):
 			if not a.has_all(["need","elapsed","landing_siege"]) or a.block not in s.cities or not s.cities[a.block] is Dictionary or s.cities[a.block].get("besieger")!=a.get("id"):return {}
@@ -1624,8 +1657,9 @@ func migrate_jianwei(saved):
 func migrate_barriers():
 	for a in armies.values():
 		a.queue=a.queue.filter(func(order):return order[0] not in barriers)
-		if a.p in barriers and a.port<0:
+		if (a.erase("leave_new_port") or a.p in barriers) and a.port<0:
 			a.p=Frontier.new().relocate(self,a)
+			raid.cancel(a)
 			a.pos=point(a.p)
 			a.erase("station")
 			if a.has("block") and a.p not in links[a.block]:war.clear(self,a)

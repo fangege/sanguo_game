@@ -22,7 +22,7 @@ func init_case(year):
 	s.rng.seed=5275
 	rival=s.cfg.starts.keys().filter(func(x):return x!=human)[0]
 	s.armies.clear()
-	hero=s.cities[s.home()].gov
+	hero=s.cfg.captains[s.cities[s.home()].id]
 	for c in s.cities.values():
 		if c.title=="安定":target=c.p
 	for f in s.map.walk.crossings:

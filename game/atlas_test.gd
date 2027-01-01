@@ -14,9 +14,9 @@ func check(g):
 	await draw(g)
 	click(g,Vector2(645,150))
 	await draw(g)
-	assert(g.panel=="势力地图" and h.domains.size()==77)
+	assert(g.panel=="势力地图" and h.domains.size()==81)
 	var atlas=h.territories
-	assert(atlas.owner.size()==1045 and atlas.painted.size()==atlas.owner.size())
+	assert(atlas.owner.size()==s.graph.weights.size() and atlas.painted.size()==atlas.owner.size())
 	for p in s.barriers:assert(p not in atlas.owner and p not in atlas.painted)
 	var roads={}
 	for path in s.map.roads:
@@ -27,15 +27,14 @@ func check(g):
 	for p in atlas.owner:
 		var i=atlas.owner[p]
 		assert(s.legal(p) and s.graph.has_point(p) and s.cells[p] not in ["~","F","m"])
-		assert(atlas.painted[p]==s.cities[i].side)
-		assert(atlas.distance[p]<=atlas.REACH or (p in roads and atlas.distance[p]<=atlas.ROAD_REACH))
-		assert(i==p or s.links[p].any(func(n):return atlas.owner.get(n,-1)==i and atlas.distance[n]+1==atlas.distance[p]))
+		assert(atlas.painted[p]==s.land.control(s,p))
+		assert(s.cities[i].type=="city" and p in s.land.districts[i])
 	for xy in [[0,0],[4,6],[1,24],[5,35],[10,44],[25,49]]:
 		assert(s.idx(xy) not in atlas.owner)
 	for id in s.by_id:
 		var p=s.by_id[id]
-		assert(atlas.owner[p]==p)
-	print("PASS territory 77 seats, ",roads.size()," road tiles, ",atlas.owner.size()," land claims, blocked cells and western margins")
+		assert(p in atlas.districts[p] and atlas.painted[p]==s.cities[p].side)
+	print("PASS territory 81 seats, ",roads.size()," road tiles, ",atlas.owner.size()," land claims, blocked cells and western margins")
 	var stats=h.ranks.totals(s)
 	var count=0
 	var total=0
@@ -57,7 +56,7 @@ func check(g):
 		pop-=row.pop
 		officers-=row.officers.size()
 		assert(row.sites==s.total(side))
-	assert(count==77 and total==expected and pop==0 and officers==0)
+	assert(count==81 and total==expected and pop==0 and officers==0)
 	var capital=s.cities[s.home()]
 	var old=stats.shu
 	capital.side="wu"
@@ -77,7 +76,7 @@ func check(g):
 	click(g,g.mouse)
 	assert(g.panel=="城池" and g.city_id==capital.p)
 	key(g,KEY_ESCAPE)
-	print("PASS atlas 77 domains, totals, conquest, filters and drilldown")
+	print("PASS atlas 81 domains, totals, conquest, filters and drilldown")
 	key(g,KEY_F5)
 	s.daily()
 	assert(s.read_campaign(s.save_path).day==0)

@@ -46,7 +46,7 @@ func check(g):
 		assert(g.focus==s.armies[0].pos and s.armies[0].men+s.armies[1].men==11900)
 		var fronts=[]
 		for c in s.cities.values():
-			assert(not c.gov and s.cfg.captains[c.id] in c.pool and s.economy.team_limit(c)>0)
+			assert(not c.gov and (c.pool.is_empty() if c.id in s.eras.WEST_PORTS else s.cfg.captains[c.id] in c.pool) and s.economy.team_limit(c)>0)
 			for n in c.pool:
 				assert(not posts.has(n))
 				posts[n]=c.p

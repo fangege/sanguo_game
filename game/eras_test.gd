@@ -13,7 +13,7 @@ func check(g):
 			assert(s.armies.size()==2 and s.state.era==year)
 			var assigned=s.state.ready.duplicate()
 			for c in s.cities.values():
-				assert(c.side in scenarios and c.gov=="" and s.cfg.captains[c.id] in c.pool)
+				assert(c.side in scenarios and c.gov=="" and (c.pool.is_empty() if c.id in s.eras.WEST_PORTS else s.cfg.captains[c.id] in c.pool))
 				assigned.append_array(c.pool)
 			for a in s.armies.values():
 				assert(a.side==side and a.men>0 and s.cities[a.p].side==side)
@@ -75,4 +75,4 @@ func check(g):
 	DirAccess.remove_absolute(s.save_path)
 	s.save_path=before
 	g.begin("wei")
-	print("PASS scenarios 29 openings, 77 sites, unique rosters, AI, menu, filters and cross-era saves")
+	print("PASS scenarios 29 openings, 81 sites, unique rosters, AI, menu, filters and cross-era saves")

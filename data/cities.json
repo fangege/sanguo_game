@@ -962,5 +962,53 @@
     "effect": "",
     "bonus": 0,
     "navy": 100
+  },
+  "nzp": {
+    "name": "南中港",
+    "region": "南中",
+    "farm": 100,
+    "trade": 100,
+    "maxLevel": 3,
+    "horse": 100,
+    "trait": "",
+    "effect": "",
+    "bonus": 0,
+    "navy": 100
+  },
+  "hzp": {
+    "name": "汉中港",
+    "region": "益州",
+    "farm": 100,
+    "trade": 100,
+    "maxLevel": 3,
+    "horse": 100,
+    "trait": "",
+    "effect": "",
+    "bonus": 0,
+    "navy": 100
+  },
+  "tsp": {
+    "name": "天水港",
+    "region": "西凉",
+    "farm": 100,
+    "trade": 100,
+    "maxLevel": 3,
+    "horse": 100,
+    "trait": "",
+    "effect": "",
+    "bonus": 0,
+    "navy": 100
+  },
+  "hxp": {
+    "name": "河西港",
+    "region": "关中",
+    "farm": 100,
+    "trade": 100,
+    "maxLevel": 3,
+    "horse": 100,
+    "trait": "",
+    "effect": "",
+    "bonus": 0,
+    "navy": 100
   }
 }

@@ -3,7 +3,7 @@ func check(g):
 	g.begin("shu")
 	var s=g.sim
 	var ec=s.economy
-	assert(ec.sites.size()==77)
+	assert(ec.sites.size()==81)
 	for c in s.cities.values():
 		var p=ec.sites[c.id]
 		var z=ec.limits(c)

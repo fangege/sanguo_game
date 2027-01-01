@@ -730,6 +730,34 @@
    "agri": 2,
    "commerce": 2,
    "pasture": 1
+  },
+  "nzp": {
+   "name": "南中港",
+   "iron": 0,
+   "horses": 0,
+   "wood": 0,
+   "population": 90000
+  },
+  "hzp": {
+   "name": "汉中港",
+   "iron": 0,
+   "horses": 0,
+   "wood": 0,
+   "population": 90000
+  },
+  "tsp": {
+   "name": "天水港",
+   "iron": 0,
+   "horses": 0,
+   "wood": 0,
+   "population": 90000
+  },
+  "hxp": {
+   "name": "河西港",
+   "iron": 0,
+   "horses": 0,
+   "wood": 0,
+   "population": 90000
   }
  },
  "officers": {

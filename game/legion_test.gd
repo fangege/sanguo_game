@@ -26,7 +26,7 @@ func check(g):
 	var stock=[0,0,0,0,8000,6000,0]
 	var n=lib.allocate(s,["赵云","刘备"],stock,14000)
 	assert(lib.total(n)==mini(14000,s.capacity(["赵云","刘备"])) and not lib.issue(s,["赵云","刘备"],n,stock))
-	print("PASS cadres 77 caps, iron, horses, specialty growth and no double counting")
+	print("PASS cadres 81 caps, iron, horses, specialty growth and no double counting")
 	g.begin("shu")
 	var base=s.cities[s.home()]
 	base.mix[0]-=100

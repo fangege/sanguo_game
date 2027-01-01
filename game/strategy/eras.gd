@@ -2,6 +2,8 @@ extends RefCounted
 
 const YEARS=["190","196","228"]
 var data=JSON.parse_string(FileAccess.get_file_as_string("res://data/eras.json"))
+# Auxiliary harbors follow the opening owner only. They consume no officer slot.
+const WEST_PORTS={"nzp":"nz","hzp":"hz","tsp":"n4","hxp":"n5"}
 var campaigns={}
 var owners={}
 
@@ -42,6 +44,9 @@ func setup(base,original,sites):
 			cfg.starts[side]={capital=capital,port=port,reserve=[],troops=[
 				{names=r.team.slice(0,2),men=4800,kind="骑兵",base=capital},
 				{names=[r.team[2]],men=2200,kind="普通步兵",base=second}]}
+		for id in WEST_PORTS:
+			land[id]=land[WEST_PORTS[id]]
+			cfg.captains[id]=""
 		campaigns[year]=cfg
 		owners[year]=land
 
