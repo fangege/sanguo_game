@@ -233,7 +233,7 @@ func popup(h):
 		"部队列表":h.squad_book()
 		"解散确认":h.confirm_dismiss()
 		"军务":h.agenda_panel()
-		"全国武将","全国城池","势力地图":h.ranks.draw(h)
+		"己方武将","全国武将","全国城池","势力地图":h.ranks.draw(h)
 		"战局":h.standings()
 		"城池":h.city()
 		"处置俘将":h.prisoner_panel()

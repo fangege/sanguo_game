@@ -342,7 +342,7 @@ func run(g):
 		await draw(g)
 		key(g,KEY_TAB)
 		await draw(g)
-		assert(g.panel=="武将" and g.page==0)
+		assert(g.panel=="己方武将" and g.page==0)
 		key(g,KEY_ESCAPE)
 		await draw(g)
 		print("PASS portraits ",side," 110 unique slots, roster, team and footer clicks")

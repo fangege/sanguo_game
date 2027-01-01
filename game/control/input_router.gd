@@ -140,7 +140,7 @@ func _input(g, e):
 			KEY_H:g.leave_map();g.hidden=not g.hidden
 			KEY_BACKSPACE:g.action("停止")
 			KEY_O:g.action("人物")
-			KEY_TAB:g.action("武将")
+			KEY_TAB:g.action("己方武将")
 			KEY_F:g.leave_map();g.yaw=0.0;g.focus=g.sim.point(g.sim.by_id[g.sim.cfg.starts[g.sim.player].port]);g.zoom=52;g.follow=false
 			KEY_N:g.leave_map();g.yaw=0.0
 			KEY_G:g.action("切图")

@@ -1,13 +1,30 @@
 extends RefCounted
 
 const PEOPLE=[["武将","name",304],["势力","side",395],["等级","level",458],["武力","war",518],["统率 / 上限","lead",624],["智力","wit",727],["政治","politics",785],["魅力","charm",843],["忠诚","loyal",903],["健康","hp",968],["体力","energy",1046],["驻地 / 队伍","place",1172]]
+const PAGE=8
+const OWN=[["武将","name",306],["身份","role",392],["等级","level",453],["武力","war",517],["统率 / 上限","lead",612],["智力","wit",708],["政治","politics",772],["魅力","charm",836],["忠诚","loyal",900],["健康","hp",968],["体力","energy",1046],["驻地 / 队伍","place",1172]]
 const CITIES=[["城池","name",277],["势力","side",357],["太守","governor",436],["人口","pop",536],["净金","net",639],["净粮","harvest",728],["战马","horses",813],["铁矿","iron",891],["木材","wood",969],["预备兵","guard",1072],["城防","wall",1193]]
 
+var scope="全部"
 var faction=""
 var field="level"
 var desc=true
 func action(g,k):
-	if k=="势力地图":
+	if k=="己方武将":
+		g.panel=k
+		scope="全部"
+		field="war"
+		desc=true
+	elif g.panel=="己方武将" and k.begins_with("将籍/"):
+		scope=k.get_slice("/",1)
+	elif g.panel=="己方武将" and k.begins_with("查将/"):
+		var name=k.get_slice("/",1)
+		if own_rows(g.hud).any(func(row):return row.name==name):
+			g.hero=name
+			g.hud.person.open(g)
+			g.hud.buttons.clear()
+		return true
+	elif k=="势力地图":
 		g.panel=k
 		faction=""
 	elif k.begins_with("辖区/"):
@@ -27,7 +44,9 @@ func action(g,k):
 	elif k.begins_with("细作/"):faction=k.get_slice("/",1)
 	elif k.begins_with("榜序/"):
 		var col=k.get_slice("/",1)
-		desc=not desc if field==col else col not in ["name","side","place"]
+		var columns=OWN if g.panel=="己方武将" else PEOPLE if g.panel=="全国武将" else CITIES
+		if not columns.any(func(c):return c[1]==col):return true
+		desc=not desc if field==col else col not in ["name","side","place","role"]
 		field=col
 	elif k.begins_with("查城/"):
 		g.open_city(int(k.get_slice("/",1)))
@@ -64,6 +83,31 @@ func rows(h,people):
 			row.merge({name=n,side=post[0],place=post[1],hp=h.health(row)})
 			row.energy=h.stamina(row)
 			result.append(row)
+	return ordered(result)
+
+# Follow the equipment roster, independent of fog, captives and national filters.
+func own_rows(h):
+	var s=h.s
+	var posts={}
+	if scope!="随军":
+		for c in s.cities.values():
+			if c.side!=s.player:continue
+			for n in c.pool:
+				posts[n]=[c.title,"太守" if n==c.gov else "守将" if n in c.leaders else "驻将"]
+	if scope!="驻将":
+		for a in s.armies.values():
+			if a.side!=s.player:continue
+			for n in a.names:posts[n]=[a.names[0]+"队","主将" if n==a.names[0] else "随军"]
+	var result=[]
+	for n in s.armory.roster(s,s.player):
+		if n not in posts:continue
+		var u=s.heroes[n]
+		result.append({name=n,place=posts[n][0],role=posts[n][1],level=u.level,war=u.war,lead=u.lead,
+			wit=u.wit,politics=u.politics,charm=u.charm,loyal=u.loyal,status=u.status,
+			hp=h.health(u),energy=h.stamina(u),max_energy=u.max_energy})
+	return ordered(result)
+
+func ordered(result):
 	result.sort_custom(func(a,b):
 		if a[field]==b[field]:return a.name<b.name
 		return a[field]>b[field] if desc else a[field]<b[field])
@@ -71,6 +115,16 @@ func rows(h,people):
 
 func draw(h):
 	var g=h.g
+	if g.panel=="己方武将":
+		h.window("己方武将",112)
+		var tabs=["全部","驻将","随军"]
+		for i in tabs.size():
+			var tab=tabs[i]
+			h.button(336+102*i,133,94,tab,"将籍/"+tab,h.jade if scope==tab else h.pale)
+		h.button(882,133,113,"武将录","武将")
+		h.button(1005,133,138,"全国武将榜","全国武将")
+		table(h,own_rows(h),OWN,true,true)
+		return
 	var people=g.panel=="全国武将"
 	var map_view=g.panel=="势力地图"
 	h.window("可见情报" if h.s.sight.enabled else "细作情报",112)
@@ -80,8 +134,6 @@ func draw(h):
 	if map_view:
 		territory(h)
 		return
-	var data=rows(h,people)
-	var cols=PEOPLE if people else CITIES
 	if h.s.cfg.starts.size()==3:
 		var sides=["","wei","shu","wu","other"]
 		for j in (5 if people else 4):
@@ -91,6 +143,10 @@ func draw(h):
 		h.button(784,133,46,"‹","筛国/-1")
 		h.button(836,133,145,"全部势力" if not faction else "其他" if faction=="other" else h.s.side_name(faction),"筛国/1",h.jade)
 		h.button(987,133,46,"›","筛国/1")
+	table(h,rows(h,people),PEOPLE if people else CITIES,people)
+
+func table(h,data,cols,people,own=false):
+	var g=h.g
 	h.center(202,198,"排名",15,h.muted)
 	for j in cols.size():
 		var col=cols[j]
@@ -102,15 +158,18 @@ func draw(h):
 		var active=field==col[1]
 		if rect.has_point(g.mouse) or active:h.draw_rect(rect,h.jade)
 		h.center(col[2],198,col[0]+((" ↓" if desc else " ↑") if active else ""),15,h.gold if active else h.white)
-	var pages=maxi(1,ceili(data.size()/8.0))
+	var pages=maxi(1,ceili(data.size()/float(PAGE)))
 	g.page=clampi(g.page,0,pages-1)
-	if not data:h.center(720,394,"暂无符合条件的情报",20,h.muted)
-	for i in mini(8,data.size()-g.page*8):
-		var rank=g.page*8+i
+	if not data:h.center(720,394,"暂无随军武将" if own and scope=="随军" else "暂无驻将" if own and scope=="驻将" else "暂无武将" if own else "暂无符合条件的情报",20,h.muted)
+	for i in mini(PAGE,data.size()-g.page*PAGE):
+		var rank=g.page*PAGE+i
 		var row=data[rank]
 		var y=231+i*48
 		var rect=Rect2(178,y,1084,46)
-		h.draw_rect(rect,h.pale if rect.has_point(g.mouse) else Color("182c35") if i%2==0 else Color("13242c"))
+		if own:
+			h.buttons.append([rect,"查将/"+row.name])
+			h.Art.row(h,rect,false,rect.has_point(g.mouse),i)
+		else:h.draw_rect(rect,h.pale if rect.has_point(g.mouse) else Color("182c35") if i%2==0 else Color("13242c"))
 		h.center(202,y+11,str(rank+1),17,h.gold if rank<3 else h.muted)
 		if people:
 			h.portrait(row.name,235,y+5,36)
@@ -127,11 +186,15 @@ func draw(h):
 			if key in ["biz","agri"]:v+="%"
 			var x=col[2]+(10 if people and key=="name" else 0)
 			var bar=key in ["hp","energy"]
-			h.center(x,y+(5 if bar else 11),v,16,h.gold if key==field else h.white)
+			var color=h.gold if key==field else h.white
+			if own and key=="name" and row.hp<100:color=h.coral
+			h.center(x,y+(5 if bar else 11),v,16,color)
 			if bar:h.gauge(x-29,y+31,58,6,row[key],100 if key=="hp" else row.max_energy,h.HP if key=="hp" else h.STAMINA)
 	h.officer_footer(pages)
 	h.text(185,648,"共 %d %s   ·   点击表头排序"%[data.size(),"人" if people else "处"],16,h.muted)
-	h.text(955,648,"其他含在野、被俘及阵亡将领" if people else "特产 0 至 5 星 · 点行查城",15,h.muted)
+	if own:h.text(966,648,"点武将查看详情    ·    红名为负伤",15,h.muted)
+	elif people:h.button(1064,640,184,"己方武将","己方武将",h.jade)
+	else:h.text(955,648,"特产 0 至 5 星 · 点行查城",15,h.muted)
 
 func totals(s):
 	var result={}

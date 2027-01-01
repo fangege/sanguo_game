@@ -9,7 +9,7 @@ func commands(h,city):
 	var list=["队伍","部队列表",16]
 	var atlas=["版图","势力地图",20]
 	var home=["本营","本营",4]
-	var book=["武将","全国武将",8]
+	var book=["武将","己方武将",8]
 	var advice=["军务","军务",9]
 	var front=["前线","前线",10]
 	var peace=["外交","外交",19]

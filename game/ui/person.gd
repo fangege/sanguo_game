@@ -19,11 +19,15 @@ func reset(k):
 
 func open(g):
 	var s=g.sim
-	if g.panel not in ["","武将","宝库"] or g.turns.active or g.rts or not s.armory.unlocked(s):return
+	if g.panel not in ["","武将","宝库","己方武将"] or g.turns.active or g.rts or not s.armory.unlocked(s):return
 	origin=g.panel
-	var places=g.hud.officer_places(false)
-	var own=s.armory.roster(s,s.player)
-	names=g.hud.sorted_names(places.keys(),"book",places).filter(func(n):return n in own)
+	if origin=="己方武将":
+		names=g.hud.ranks.own_rows(g.hud).map(func(row):return row.name)
+	else:
+		var places=g.hud.officer_places(false)
+		var own=s.armory.roster(s,s.player)
+		names=g.hud.sorted_names(places.keys(),"book",places).filter(func(n):return n in own)
+		if origin=="武将" and g.hero in places and g.hero not in own:names=[g.hero]
 	var hero=g.hero
 	if origin=="宝库":hero=g.hud.vault.hero
 	if origin=="":
@@ -33,7 +37,6 @@ func open(g):
 			if a and a.side==s.player and a.names:
 				hero=a.names[0]
 				break
-	if origin=="武将" and hero in places and hero not in own:names=[hero]
 	if not names:
 		s.msg("暂无可以查看的武将")
 		return
@@ -69,6 +72,9 @@ func handle(g,key):
 	if key in ["关闭","人物返回","武将录"]:
 		g.panel="武将" if key=="武将录" else origin
 		if g.panel=="武将":g.seek_hero=true
+		if g.panel=="己方武将":
+			var index=g.hud.ranks.own_rows(g.hud).find_custom(func(row):return row.name==g.hero)
+			g.page=maxi(0,index)/g.hud.ranks.PAGE
 		if g.panel=="宝库":
 			var v=g.hud.vault
 			v.hero=g.hero
@@ -156,7 +162,8 @@ func draw(h):
 	h.center(441,141,"%d / %d"%[names.find(n)+1,names.size()],16,h.gold)
 	h.button(501,133,91,"下一人","下个人物",h.pale,names.size()>1)
 	h.button(879,133,121,"成长详情","成长详情",h.pale)
-	h.button(1010,133,135,"返回宝库" if origin=="宝库" else "武将录","人物返回" if origin=="宝库" else "武将录",h.jade)
+	var back={"宝库":"返回宝库","己方武将":"返回列表"}
+	h.button(1010,133,135,back.get(origin,"武将录"),"人物返回" if origin in back else "武将录",h.jade)
 	h.skin("quiet",177,203,243,458)
 	h.portrait(n,194,219,209)
 	h.center(298,441,n,26,h.gold)
