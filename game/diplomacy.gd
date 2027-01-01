@@ -76,7 +76,7 @@ func draw(h):
 	if q.get("peace32",false):
 		h.window("议和请求",112)
 		h.center(720,236,s.side_name(q.side)+"遣使求和",28,h.gold)
-		h.center(720,310,"停战十回合    ·    对方奉上 %d 金"%q.gift,22)
+		h.center(720,310,"停战十二个月    ·    对方奉上 %d 金"%q.gift,22)
 		h.center(720,383,"签约后双方撤销冲突的行军与围城命令，和约优先于盟约。",18)
 		h.center(720,430,"双方均可保留现有领地。关闭视为拒绝。",17,h.muted)
 		h.button(474,535,220,"同意议和","接受盟约",h.jade)
@@ -158,7 +158,7 @@ func treaty(h):
 			if names:h.text(578,402 if x==me else 454,s.side_name(x)+"的盟友　"+"、".join(names),19,h.white,657)
 		return
 	h.text(578,322,risk_text(s,side),17,h.gold,665)
-	h.text(578,365,"共享视野、战争、借道和援战。十回合后可续盟。" if s.sight.enabled else "共享战争、借道和援战。独立议和，十回合后可续盟。",17)
+	h.text(578,365,"共享视野、战争、借道和援战。十二个月后可续盟。" if s.sight.enabled else "共享战争、借道和援战。独立议和，十二个月后可续盟。",17)
 	h.button(578,420,128,"-500","赠金/-500",h.pale,amount>0)
 	h.center(899,426,"赠送 %d 金"%amount if amount else "无偿结盟",21,h.gold)
 	h.button(1088,420,128,"+500","赠金/500",h.pale,amount<2500)

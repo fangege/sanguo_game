@@ -99,7 +99,9 @@ func field_food(men,mix,location,discount=0.):
 
 func ration(a,s=null):
 	var discount=court.rate(s,a.side).rations if s else 0.
-	return field_food(a.men,a.get("mix",[]),rate(s,a) if s else 60,discount)
+	var due=field_food(a.men,a.get("mix",[]),rate(s,a) if s else 60,discount)
+	if s and modern and not s.stationed(a) and s.season()==0:due=roundi(due*1.15)
+	return due
 
 const MARCH_TURNS=6
 func provisions(men,mix=[],discount=0.):
@@ -154,7 +156,11 @@ func raw_ledger(s,c,staff=null):
 		income=roundi(c.pop*(20+12*commerce*(1.+staff.commerce))/10000.)
 	var gross=roundi(income*factor*Works.factor(c,"集市")*s.armory.multiplier(book,"商书"))
 	var harvest=roundi(z.crop*factor*Works.factor(c,"水利")*s.armory.multiplier(book,"农书"))
-	if modern and c.type=="city":harvest=250+roundi(harvest*.5)
+	var spring=1.
+	if modern and c.type=="city":
+		var season=s.season()
+		harvest=roundi((250+roundi(harvest*.5))*[.75,1.05,.90,1.30][season])
+		if season==1:spring=1.2
 	gross=roundi(gross*(1.+staff.civil))
 	harvest=roundi(harvest*(1.+staff.crop))
 	var coin=roundi(gross*[1.,.7,.2][stage])
@@ -185,7 +191,7 @@ func raw_ledger(s,c,staff=null):
 			for n in a.names:salary+=court.pay(s,n,"",staff.posts)
 	field=roundi(field*(1.-staff.military))
 	pay=roundi(pay*(1.-staff.military))
-	return {headcount=headcount,training=1.+staff.training,resources=staff.resources,repair=staff.repair,z=z,book=book,birth_factor=(1.+staff.birth)*Works.factor(c,"民居")*s.armory.multiplier(book,"民书"),stage=stage,harvest=harvest,coin=coin,crop=crop,mouths=mouths,army=army+posted_food,posted_food=posted_food,posted_costs=posted_costs,pay=pay,salary=salary,custody=custody,field=field,gold=coin-pay-salary-field-custody,food=0 if modern and stage else crop-mouths-army-posted_food,pol=pol,bonus=bonus}
+	return {headcount=headcount,training=1.+staff.training,resources=staff.resources,repair=staff.repair,z=z,book=book,birth_factor=spring*(1.+staff.birth)*Works.factor(c,"民居")*s.armory.multiplier(book,"民书"),stage=stage,harvest=harvest,coin=coin,crop=crop,mouths=mouths,army=army+posted_food,posted_food=posted_food,posted_costs=posted_costs,pay=pay,salary=salary,custody=custody,field=field,gold=coin-pay-salary-field-custody,food=0 if modern and stage else crop-mouths-army-posted_food,pol=pol,bonus=bonus}
 # Per-turn gross city output. Each row sets the rate on the excess only.
 # Rates are in tenths of a percent, including fractional food rates.
 const GOLD_BANDS=[[0,0],[2000,100],[5000,200],[10000,350],[20000,500],[30000,650]]
@@ -357,7 +363,7 @@ func population_gain(pop,cap,rate,bonus,birth_factor,mode):
 	if pop>Works.POP.back():
 		pressure*=float(cap-pop)/(cap-Works.POP.back())
 	var base=(220.+50000.*rate)*recovery*expansion*pressure
-	return mini(cap-pop,roundi(maxf(10.,base)*(1.+bonus)*birth_factor*(1.5 if mode==0 else 1.)))
+	return mini(cap-pop,roundi(maxf(10.,base)*(1.+bonus)*birth_factor*(1.5 if mode==0 else 1.)/3.))
 
 # Project one grade only. Governor, book and active housing stay fixed.
 func development_hint(c,l):
@@ -380,8 +386,8 @@ func city_outlook(c,l,focus,reason,stock,caps):
 	if l.stage or l.get("shortage",false):growth=0
 	var room=maxi(0,l.z.guard-c.guard)
 	var drill=Works.factor(c,"校场")*l.get("training",1.)
-	var target=roundi(c.pop*.0015*[0.,1.,2.][mode]*drill)
-	var gain=roundi(l.z.guard*.025*[.5,1.,1.5][mode]*drill)
+	var target=roundi(c.pop*.0012*[0.,1.,2.][mode]*drill)
+	var gain=roundi(l.z.guard*.020*[.5,1.,1.5][mode]*drill)
 	var trained=mini(room,corps.total(c.get("trained",corps.ZERO))+(0 if reason else gain))
 	var result=enlist(c,l,stock,[trained],0 if reason else target,growth,reason)
 	result.rate=target
@@ -392,7 +398,7 @@ func outlook(s,c,l):
 	if c.type=="gate":
 		return {growth=0,net=0,men=0,rate=0,additions=corps.ZERO.duplicate(),reason="围城中" if l.stage else "关隘缺粮" if l.get("shortage",false) else "兵粮须从外地运入"}
 	var rate=1.+l.bonus
-	var growth=mini(maxi(0,l.z.pop-c.pop),ceili(l.z.pop*.001*rate*l.birth_factor))
+	var growth=mini(maxi(0,l.z.pop-c.pop),ceili(l.z.pop*.001*rate*l.birth_factor/3.))
 	if modern and c.type!="city":
 		var fraction=float(c.pop)/l.z.pop
 		var boost=3. if fraction<.3 else 2. if fraction<.5 else 1.5 if fraction<.7 else 1. if fraction<.9 else .5

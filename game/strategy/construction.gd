@@ -12,7 +12,7 @@ const BOLTS=[0,35,55,75]
 static func tower_factor(c):
 	return 1.+.05*level(c,"弩塔") if c.get("wall",0)>0 else 1.
 const PRICE=[0,1000,3000,6000]
-const DAYS=[0,2,4,6]
+const DAYS=[0,2,4,6] # Existing project ceilings also validate pre-monthly saves.
 
 # One progression for campaigns, including existing saves and siege damage.
 const POP=[0,30000,50000,70000,100000]
@@ -131,7 +131,7 @@ static func refund(n):
 static func duration(s,c,n):
 	var wood=int(s.corps.db.cities[c.id].wood)
 	var speed=100+int(s.economy.politics(s,c)*.5)+(wood-1)*6
-	return maxi(1,roundi(DAYS[n]*100./speed))
+	return maxi(1,roundi([0,1,3,6][n]*100./speed))
 
 static func eligible(c,k,n):
 	if n>ceiling(c):return false

@@ -122,8 +122,8 @@ func top(h):
 	h.control(Rect2(831,5,92,50),"郡府")
 	var day=s.state.day
 	h.text(936,8,"第 %d 回合"%[day+1],16,h.gold)
-	h.text(936,32,s.eras.date_label(s.state)+("  ·  雾" if s.sight.enabled else ""),15)
-	if s.sight.enabled:h.explain(Rect2(930,4,138,53),"战争迷雾 · 据点 4 格，队伍 3 格"+("，与"+"、".join(s.sight.allies.map(func(x):return s.side_name(x)))+"共享视野" if s.sight.allies else ""))
+	h.text(936,32,s.eras.date_label(s.state)+(" 雾" if s.sight.enabled else ""),14,h.white,133)
+	h.explain(Rect2(930,4,138,53),s.eras.season_hint(s.state)+(" · 战争迷雾 · 据点 4 格，队伍 3 格"+("，与"+"、".join(s.sight.allies.map(func(x):return s.side_name(x)))+"共享视野" if s.sight.allies else "") if s.sight.enabled else ""))
 	if h.g.turns.active:return
 	h.button(1073,11,54,"连行","连行")
 	h.button(1132,8,163,"结束回合","结束回合",h.red,true,46)

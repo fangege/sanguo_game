@@ -172,7 +172,8 @@ func reset(side="wei",year="legacy",observe=false,fog=false):
 	cities={}
 	armies={}
 	heroes={}
-	state={era=year,fog=fog,day=0,clock=0.0,next=0,cities=cities,armies=armies,heroes=heroes,log=[],ends="",serial=30,player=player,conquests=0,defeated=[],buildings={},ready=cfg.initial.unrecruited.duplicate(),weather="晴",fallen=[]}
+	state={month_offset=0,era=year,fog=fog,day=0,clock=0.0,next=0,cities=cities,armies=armies,heroes=heroes,log=[],ends="",serial=30,player=player,conquests=0,defeated=[],buildings={},ready=cfg.initial.unrecruited.duplicate(),weather="雪",fallen=[]}
+	freight.calendar=state
 	for site in map.sites:
 		var i=idx(site.at)
 		var lv=int(cfg.levels.get(site.id,1))
@@ -203,7 +204,7 @@ func reset(side="wei",year="legacy",observe=false,fog=false):
 	# Optional records (payroll, reports, etc.) appear as the campaign progresses.
 	save_types.clear()
 	for k in state:
-		if k not in ["grain","fords","era","fog","supply_version","next_cart"]:save_types[k]=typeof(state[k])
+		if k not in ["grain","fords","era","fog","supply_version","next_cart","month_offset"]:save_types[k]=typeof(state[k])
 	recruits.init(self)
 	armory.init(self)
 	for a in armies.values():
@@ -270,6 +271,16 @@ var alliance=preload("res://game/strategy/alliance.gd").new()
 var peace=preload("res://game/strategy/peace.gd").new()
 func at_peace(x,y):return alliance.linked(self,x,y) or peace.remaining(self,x,y)>0
 func borrowed(side,p):return alliance.linked(self,side,river.owner(self,p))
+func sealed(side,p):
+	return p in cities and (cities[p].side==side or alliance.linked(self,side,cities[p].side)) and war.current(self,cities[p])!=null
+
+func blocked_entry(a,p):
+	if not sealed(a.side,p) or a.p==p:return false
+	a.pos=point(a.p)
+	stop(a)
+	if a.side==player:msg(cities[p].title+"已被围，须先击退围城部队")
+	return true
+
 func barred(a,p):
 	if not protected_at(a.side,p):return false
 	return not borrowed(a.side,p) or (a.path and a.path.back()==p and p not in state.fords)
@@ -295,6 +306,11 @@ func march_mix(a):
 	var k=corps.K.find(a.get("kind",""))
 	v[k if k>=0 else 4 if a.get("kind","")=="骑兵" else 0]=1
 	return v
+var closing_month=false
+func season():
+	return eras.season(eras.month(state,-int(closing_month)))
+func march_weather():
+	return [.85,1.,.90,1.][season()]
 func cost(a,b,army={}):
 	var mix=march_mix(army) if army else []
 	var base=Terrain.score(mix,0)
@@ -312,7 +328,7 @@ func travel_days(origin,route,mix):
 			days+=maxi(1,ceili(sec/cfg.initial.daySeconds))
 			sec=0.
 		else:
-			var v=Terrain.score(mix,terrain_at(p))*8.8/60.
+			var v=Terrain.score(mix,terrain_at(p))*8.8/60.*march_weather()
 			if roads.has(edge(origin,p)):v/=Terrain.ROAD
 			sec+=point(origin).distance_to(point(p))/(v*.65)
 		origin=p
@@ -329,7 +345,7 @@ func path(src,dest,side="",mix=[],full_intel=false):
 	for p in state.fords:
 		if (not masked or sight.seen(p)) and peace.remaining(self,side,state.fords[p].side)>0:blocked[p]=true
 	for c in cities.values():
-		if c.side!=side and (not masked or sight.seen(c.p)) and not alliance.linked(self,c.side,side):blocked[c.p]=true
+		if (not masked or sight.seen(c.p)) and ((c.side!=side and not alliance.linked(self,c.side,side)) or sealed(side,c.p)):blocked[c.p]=true
 	for a in armies.values():
 		if a.side!=side and a.port<0 and (not masked or sight.army(self,a)) and not borrowed(side,a.p):blocked[a.p]=true
 	blocked.erase(src)
@@ -504,6 +520,9 @@ func command(a,p,append=false,mode="行军",target=-1,remaining=[]):
 	if (sight.seen(p) and protected_at(a.side,p) and not (p in state.fords and borrowed(a.side,p))) or (target in armies and at_peace(a.side,armies[target].side)):
 		msg("盟城仅可借道，不能驻扎" if borrowed(a.side,p) else "和约有效，不能进攻或借道")
 		return false
+	if p!=a.p and sealed(a.side,p):
+		msg("须先解除围城")
+		return false
 	if mode=="入城" and not remaining and p in cities and cities[p].side==a.side and not room_for(cities[p],a):
 		msg(cities[p].title+"驻队已满，可先调出或解散一队")
 		return false
@@ -545,6 +564,9 @@ func command(a,p,append=false,mode="行军",target=-1,remaining=[]):
 	return true
 func arrive(a):
 	if a.has("block"):return
+	if not stationed(a) and sealed(a.side,a.p):
+		stop(a)
+		return
 	if not a.queue and a.mode in ["入城","行军"] and settle_officer(a):return
 	if a.mode=="入城" and not a.queue and cities.has(a.p) and cities[a.p].side==a.side and not hostile(a.p):
 		if not room_for(cities[a.p],a):
@@ -577,7 +599,7 @@ func march_score(a):
 
 func speed(a):
 	var h1=heroes[a.names[0]]
-	var march=8.8*march_score(a)/60.
+	var march=8.8*march_score(a)/60.*march_weather()
 	return march*(0.65+h1.energy*.0035)*(0.75+a.morale*.0025)
 # Movement is charged to each commander so regrouping cannot refresh points.
 func allowance():
@@ -682,6 +704,23 @@ func run(dt,phase="all"):
 			if phase=="player":spend(a)
 			var pier=a.voyage.front()
 			if protected_at(a.side,pier) and not borrowed(a.side,pier):peace.cancel(self,a);continue
+			if sealed(a.side,pier):
+				a.voyage=[]
+				a.erase("local_ferry")
+				a.mode="水上待命"
+				a.path=[]
+				a.queue=[]
+				var water=nearest(a.pos)
+				if river.water.has_point(water):
+					a.p=water
+					a.pos=point(water)
+				else:
+					a.p=a.port
+					a.pos=point(a.p)
+					river.land(self,a)
+					stop(a)
+				msg("港口被围，已停止进港")
+				continue
 			if a.mode!="返航" and war.beach(self,a,pier,dt,state.day!=initial_day):continue
 			var v=point(pier)
 			a.dir=(v-a.pos).normalized()
@@ -738,6 +777,7 @@ func run(dt,phase="all"):
 			continue
 		if phase=="player":spend(a)
 		var n=a.path.front()
+		if blocked_entry(a,n):continue
 		if barred(a,n):peace.cancel(self,a);continue
 		if edge(a.p,n) in crossings:
 			if hostile(a.p):
@@ -765,6 +805,7 @@ func run(dt,phase="all"):
 			if a.pos.distance_to(point(n))<.01:
 				a.path.pop_front()
 				n=a.path.front()
+				if blocked_entry(a,n):continue
 				if barred(a,n):peace.cancel(self,a);continue
 		var diff=point(n)-a.pos
 		a.dir=diff.normalized()
@@ -804,13 +845,13 @@ func recover_in_city(c,u):
 		if u.injury==0:u.status="在役"
 
 func daily():
+	closing_month=true
 	state.day+=1
 	var shipping=freight.advance(self)
 	peace.expire(self)
 	strategy.daily(self)
 	if economy.modern:raid.plan(self)
-	var season=int(state.day/90)%4
-	state.weather=["晴","晴","雪" if season==3 else "雨","晴","雾","阴"][state.day%6]
+	state.weather=["雪","晴","雨","晴"][eras.season(eras.month(state))]
 	for c in cities.values():
 		economy.appoint(self,c)
 		for n in c.pool:
@@ -842,13 +883,16 @@ func daily():
 		trim_armies()
 		feed_armies(books)
 		war.tick(self)
+		closing_month=false
 		freight.supply.plan(self)
 		raid.respond(self)
+		regent.convoy_orders(self)
 		regent.plan(self)
 	else:
 		regent.plan(self)
 		feed_armies(books)
 
+	closing_month=false
 	if not state.ends:Works.automate(self,books)
 
 func gate_warning(c,book):
@@ -1554,6 +1598,7 @@ func read_campaign(path):
 	if not s is Dictionary or s.get("serial")!=30:return {}
 	for key in save_types:
 		if not s.has(key) or typeof(s[key])!=save_types[key]:return {}
+	if not eras.migrate(s):return {}
 	if s.has("grain") and not s.grain is Dictionary:return {}
 	if typeof(s.get("fog",false))!=TYPE_BOOL:return {}
 	if s.has("fords") and not s.fords is Dictionary:return {}
@@ -1582,6 +1627,7 @@ func read_campaign(path):
 		if not a is Dictionary or not a.has_all(["p","id","names","pos","path","queue","mode","men"]):return {}
 		if a.get("side") not in starts:return {}
 		if a.has("raid") and (typeof(a.raid)!=TYPE_INT or a.raid not in cities or a.get("raid_enemy") not in starts or a.get("raid_hex")!=a.p):return {}
+		if a.has("cart_order") and (typeof(a.cart_order)!=TYPE_INT or typeof(a.get("cart_until"))!=TYPE_INT or typeof(a.get("cart_guard"))!=TYPE_BOOL or typeof(a.get("objective"))!=TYPE_INT):return {}
 		if a.has("chase_raid") and (typeof(a.chase_raid)!=TYPE_INT or typeof(a.get("chase_until"))!=TYPE_INT or typeof(a.get("objective"))!=TYPE_INT):return {}
 		if a.has("raid_goal") and (a.raid_goal not in cities or a.get("raid_owner") not in starts or typeof(a.get("raid_until"))!=TYPE_INT):return {}
 		if a.has("mix") and not corps.valid_mix(a.mix):return {}
@@ -1689,6 +1735,8 @@ func load_game(path=save_path):
 	departure_alerts.clear()
 	strategy=preload("res://game/strategy/grand_strategy.gd").new()
 	state=s
+	closing_month=false
+	freight.calendar=state
 	cfg=eras.campaigns[eras.year_of(s)]
 	economy.funds=state.funds
 	player=s.player

@@ -261,7 +261,7 @@ func resettle(s,side,names,men,grain,p,mix=[]):
 	var best=null
 	var dist=INF
 	for c in s.cities.values():
-		if c.side!=side:continue
+		if c.side!=side or s.war.current(s,c):continue
 		var d=s.point(c.p).distance_to(s.point(p))
 		if d<dist:dist=d;best=c
 	if best!=null:
@@ -274,7 +274,7 @@ func resettle(s,side,names,men,grain,p,mix=[]):
 		var excess=men-take
 		for c in s.cities.values():
 			if not excess:break
-			if c.side!=side or c==best:continue
+			if c.side!=side or c==best or s.war.current(s,c):continue
 			var number=mini(excess,s.economy.free_beds(c))
 			
 			part=s.corps.portion(remaining,number)
@@ -345,6 +345,7 @@ func homecoming(s,a,c):
 	s.revision+=1
 
 func safe_step(s,a,p):
+	if s.sealed(a.side,p):return false
 	if s.protected_at(a.side,p) and not s.borrowed(a.side,p):return false
 	if p in s.cities or p in s.state.fords:
 		var owner=s.river.owner(s,p)
@@ -355,7 +356,7 @@ func safe_step(s,a,p):
 
 func withdraw(s,a):
 	if a.id not in s.armies:return
-	for key in ["raid_goal","raid_owner","raid_until","chase_raid","chase_until"]:a.erase(key)
+	for key in ["raid_goal","raid_owner","raid_until","chase_raid","chase_until","cart_order","cart_until","cart_guard"]:a.erase(key)
 	s.stop(a)
 	for k in ["op32","move32","role32","post32","ford_watch","last_threat","relief","reinforce","objective","station","rest","rush","departure"]:
 		a.erase(k)
@@ -388,6 +389,11 @@ func withdraw(s,a):
 
 func move(s,a,dt,after_tick=false):
 	if a.get("landed",-1)==s.state.day or a.has("block") or s.stationed(a):return
+	if a.has("cart_order"):
+		if not convoy_active(s,a):
+			withdraw(s,a)
+			return
+		if not a.path:return
 	if a.has("chase_raid") and not s.raid.pursuing(s,a):
 		withdraw(s,a)
 		return
@@ -423,6 +429,7 @@ func move(s,a,dt,after_tick=false):
 	if a.has("ford_watch") and (s.occupied(a,a.ford_watch) or s.edge(a.p,p) in s.crossings):
 		withdraw(s,a)
 		return
+	if s.sealed(a.side,p):withdraw(s,a);return
 	if s.barred(a,p):s.peace.cancel(s,a);return
 	var landed=false
 	if s.occupied(a,p):
@@ -435,6 +442,7 @@ func move(s,a,dt,after_tick=false):
 		if a.pos.distance_to(s.point(p))<.01:
 			a.path.pop_front()
 			p=a.path.front()
+			if s.sealed(a.side,p):withdraw(s,a);return
 			if s.barred(a,p):s.peace.cancel(s,a);return
 	if s.edge(a.p,p) in s.crossings:
 		if a.port<0:
@@ -499,6 +507,9 @@ func move(s,a,dt,after_tick=false):
 	a.scout_steps=a.get("scout_steps",0)+1
 	a.path.pop_front()
 	if a.path.is_empty():
+		if a.has("cart_order"):
+			a.mode="护送" if a.cart_guard else "截运"
+			return
 		s.scouting[a.id]={action="收兵",p=p,men=a.men,place=s.cities[p].title if p in s.cities else "抵达目的地"}
 		if a.get("reinforce",false) and p in s.cities and s.cities[p].side==a.side and s.cities[p].type=="city" and s.room_for(s.cities[p],a):
 			stand(s,a,s.cities[p])
@@ -519,3 +530,83 @@ func move(s,a,dt,after_tick=false):
 			resettle(s,a.side,a.names,a.men,a.grain,p,s.corps.sync(a))
 			s.armies.erase(a.id)
 		else:withdraw(s,a)
+
+# A short-range detachment must pay for its men and supplies and physically
+# reach a visible wagon. Give up if it disappears, crosses water or changes hands.
+func convoy_active(s,a):
+	if a.men<s.freight.MIN_CAPTURE or not a.grain or s.state.day>a.cart_until:return false
+	for t in s.state.convoys:
+		if t.id!=a.cart_order:continue
+		if t.node>=s.freight.SEA or t.p in s.cities or t.p in s.state.fords:return false
+		if a.cart_guard:
+			if t.side!=a.side:return false
+		elif not s.peace.fighting(s,a.side,t.side) or not s.strategy.visible(s,a.side,t.p):return false
+		if t.node!=a.objective:
+			if s.point(a.p).distance_to(s.point(t.p))>4*s.STEP:return false
+			var route=s.path(a.p,t.p,a.side,a.mix)
+			if not route and a.p!=t.p:return false
+			var prev=a.p
+			for q in route:
+				if not s.war.land_edge(s,prev,q) or not safe_step(s,a,q):return false
+				prev=q
+			a.path=route
+			a.objective=t.p
+		return true
+	return false
+
+func convoy_orders(s):
+	if not s.economy.rules.ai.active or s.state.ends or s.event:return
+	var busy={}
+	for a in s.armies.values():
+		if not a.has("cart_order"):continue
+		if convoy_active(s,a):busy[a.side]=true
+		else:withdraw(s,a)
+	for t in s.state.convoys:
+		if t.node>=s.freight.SEA or t.p in s.cities or t.p in s.state.fords:continue
+		if t.cargo[4]<500 and t.cargo[3]<500 and t.cargo.slice(0,3).max()<100:continue
+		var guarded=false
+		var threat=false
+		for a in s.armies.values():
+			if a.port>=0 or a.retreat or not a.men:continue
+			if a.side==t.side and a.p==t.p:guarded=true
+			if a.men>=500 and s.peace.fighting(s,t.side,a.side) and s.strategy.visible(s,t.side,a.p) and s.point(a.p).distance_to(s.point(t.p))<4*s.STEP:threat=true
+		if guarded:continue
+		var best={}
+		for c in s.cities.values():
+			var side=c.side
+			if side==s.player or side in busy or c.type!="city" or c.pool.size()<2 or c.guard<1700:continue
+			if s.point(c.p).distance_to(s.point(t.p))>4*s.STEP:continue
+			var escort=side==t.side
+			if escort:
+				if not threat:continue
+			elif not s.peace.fighting(s,side,t.side) or not s.strategy.visible(s,side,t.p):continue
+			if s.war.current(s,c) or c.has("famine") or s.economy.payroll(s,side).days:continue
+			var r=s.raid.response(s,c,{p=t.p,men=500,raid=-1})
+			if not r or r.days>2:continue
+			r.guard=escort
+			r.score+=r.path.size()-(100 if escort else 0)
+			if not best or r.score<best.score:best=r
+		if not best:continue
+		var base=s.cities[best.p]
+		base.grain-=best.food
+		s.corps.equip(base,best.mix)
+		base.guard-=best.n
+		for name in best.names:
+			base.pool.erase(name)
+			base.leaders.erase(name)
+		s.economy.appoint(s,base)
+		s.corps.refresh(base)
+		var a=s.armies[s.spawn(base.p,best.names,best.n,base.side,"普通步兵",best.food)]
+		a.mix=best.mix
+		a.path=best.path
+		a.objective=t.p
+		a.cart_order=t.id
+		a.cart_guard=best.guard
+		a.cart_until=s.state.day+best.days+1
+		a.mode="护送" if a.cart_guard else "截运"
+		a.departure=s.state.day
+		a.origin=base.p
+		busy[base.side]=true
+		s.strategy.count(s,"cart_guards" if best.guard else "cart_hunts")
+		s.state.ai_orders+=1
+		s.revision+=1

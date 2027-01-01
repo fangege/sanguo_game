@@ -118,6 +118,8 @@ func go():
 	check(g.panel=="物资运输","cart shortcut")
 	g.action("关闭")
 	place(s,other,h)
+	# The two alert turns crossed from winter into spring.
+	a.grain=2*e.ration(a,s)
 	other.station=h
 	check(s.stationed(other) and t.food_checks(s).size()==1,"city supply")
 	c.grain=0

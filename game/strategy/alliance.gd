@@ -1,5 +1,5 @@
 extends RefCounted
-const TERM=10
+const TERM=12
 const LIMIT=3
 
 # Direct bilateral treaties, indexed in both directions by expiry day.
@@ -194,7 +194,7 @@ func ratify(s,x,y,renew=false):
 	if s.state.has("truces"):s.state.truces.erase(s.peace.key(x,y))
 	for a in s.armies.values():
 		if a.side in [x,y] and s.peace.conflicts(s,a):s.peace.cancel(s,a)
-	announce(s,s.side_name(x)+"与"+s.side_name(y)+("续盟" if renew else "结盟")+"十回合")
+	announce(s,s.side_name(x)+"与"+s.side_name(y)+("续盟" if renew else "结盟")+"十二个月")
 	return true
 
 func propose(s,y,gold):
@@ -230,7 +230,7 @@ func answer(s,accept):
 	s.state.erase("invitation")
 	if q.get("peace32",false):
 		var ok=accept and s.strategy.ratify_peace(s,y,x,q.gift)
-		announce(s,("与%s议和十回合，获赠 %d 金"%[s.side_name(y),q.gift]) if ok else "未与"+s.side_name(y)+"达成和议")
+		announce(s,("与%s议和十二个月，获赠 %d 金"%[s.side_name(y),q.gift]) if ok else "未与"+s.side_name(y)+"达成和议")
 		next_renewal(s)
 		return
 	var willing=false

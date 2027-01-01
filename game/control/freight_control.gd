@@ -121,7 +121,7 @@ func footer(h,t):
 		var x=300+i*154
 		h.skin("quiet",x,704,146,43)
 		h.center(x+73,714,f.NAMES[i]+"  "+str(t.cargo[i]),16,h.gold if t.cargo[i] else h.mist)
-	h.text(300,757,"右键送粮或待命 · 车粮每轮损耗 5% · 停靠自动补给同格己城和部队",15,h.mist)
+	h.text(300,757,"右键送粮或待命 · 车粮每月损耗5%，夏季7% · 停靠补给周围一格",15,h.mist)
 	h.text(300,782,"已付 %d 金   ·   本轮%s %d 金"%[t.paid,"已扣" if t.get("charged",false) else "预计",t.last_fee if t.get("charged",false) else f.price(t,s.economy.court.rebate(s,t.side))],14,h.gold)
 	h.button(1105,665,150,"待命  退格","运输停",h.jade,t.dest>=0)
 	h.button(1269,665,152,"返回原城" if not home else "原城停靠","运输返")

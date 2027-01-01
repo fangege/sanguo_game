@@ -30,7 +30,8 @@ func verify_save(s,path):
 	for p in books:
 		var c=s.cities[p]
 		var l=books[p]
-		check(c.grain==raw.cities[p].grain,"inventory unchanged "+c.title)
+		if p in raw.cities:check(c.grain==raw.cities[p].grain,"inventory unchanged "+c.title)
+		else:check(c.id in s.eras.WEST_PORTS and c.grain==int(e.rules.treasury.baseFood+e.rules.treasury.foodPerLevel*c.level),"new port "+c.title)
 		var total=reconcile(e,l)
 		if l.stage:continue
 		all_net+=total

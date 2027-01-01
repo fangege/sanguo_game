@@ -51,6 +51,7 @@ func open(s,c,side):
 
 func route(s,side,start,goal,actual=false,manual=false):
 	build(s)
+	if start in s.cities and not open(s,s.cities[start],side):return []
 	if not graph.has_point(start) or not graph.has_point(goal) or start==goal:return []
 	var disabled={}
 	for p in s.cities:
@@ -105,13 +106,20 @@ func label(cargo):
 	return "  ".join(names)
 
 # Only freight that remains aboard across the turn boundary pays the grain loss.
-func loss(grain):
-	return int((grain+19)/20)
+const Eras=preload("res://game/strategy/eras.gd")
+var calendar={}
+var settling=false
+func loss_rate(delta=0):
+	if not calendar:return 5
+	return 7 if Eras.season(Eras.month(calendar,delta-int(settling)))==2 else 5
+
+func loss(grain,delta=0):
+	return int((grain*loss_rate(delta)+99)/100)
 
 func remaining(grain,days):
 	for i in days:
 		if grain==0:break
-		grain-=loss(grain)
+		grain-=loss(grain,i)
 	return grain
 
 func fee(cargo,boat,rebate=0.):
@@ -139,7 +147,7 @@ func estimate(node,path,cargo,left=AP,rebate=0.):
 	var water=0
 	var first=0
 	while path:
-		loadout[4]-=loss(loadout[4])
+		loadout[4]-=loss(loadout[4],days)
 		var step=leg(node,path,left)
 		left=AP
 		if not step[1]:
@@ -282,7 +290,7 @@ func at_origin(s,t):
 # Scuttle only the selected convoy. Cargo left the origin at dispatch.
 func destroy(s,id):
 	var t=find(s,id)
-	if not t or s.event or s.state.ends or at_origin(s,t) or parked(s,t):return false
+	if not t or s.event or s.state.ends or (not t.get("captured",false) and (at_origin(s,t) or parked(s,t))):return false
 	s.state.convoys.erase(t)
 	s.revision+=1
 	s.bulletin(t.p,"运输","运输队 %03d 已销毁，损失 "%id+label(t.cargo)+"，已付 %d 金"%t.paid)
@@ -357,8 +365,8 @@ func rest_after_supply(s,t):
 		t.field_return=true
 		supply.recover(s,t)
 
-func supply_army(s,t,a):
-	var amount=mini(t.cargo[4],s.grain_room(a))
+func supply_army(s,t,a,limit=10000000):
+	var amount=mini(limit,mini(t.cargo[4],s.grain_room(a)))
 	if not amount:return 0
 	a.grain+=amount
 	t.cargo[4]-=amount
@@ -370,7 +378,7 @@ func supply_army(s,t,a):
 
 func deliver(s,t,settled=false):
 	var a=recipient(s,t.side,t.get("recipient",-1))
-	if not a or t.node!=supply_node(s,a) or not t.charged or not t.cargo[4]:return false
+	if not a or not in_reach(s,t,supply_node(s,a)) or not t.charged or not t.cargo[4]:return false
 	var amount=supply_army(s,t,a)
 	var detail="卸空撤队"
 	if t.cargo[4]:
@@ -390,29 +398,46 @@ func deliver(s,t,settled=false):
 		s.msg(body)
 	return true
 
-# Unassigned wagons at rest serve the local depot first. Never offload an
-# active order at the source, a waypoint, a blocked port or a foreign town.
+# Only true map neighbours are in range. A ferry connection is not a land edge.
+func in_reach(s,t,node):
+	if node<0 or (t.node in s.cities and not open(s,s.cities[t.node],t.side)):return false
+	if node==t.node:return true
+	if t.node>=SEA or node>=SEA:
+		return t.node>=SEA and t.node<2*SEA and node>=SEA and node<2*SEA and s.river.water.are_points_connected(t.p,node-SEA)
+	return s.war.land_edge(s,t.p,node)
+
 func local_supply(s,t):
 	if t.has("recipient") or not t.cargo[4] or t.path or t.dest not in [-1,t.node]:return
-	var c=s.cities.get(t.node)
+	if t.node in s.cities and not open(s,s.cities[t.node],t.side):return
 	var before=t.cargo[4]
-	if c:
-		if not open(s,c,t.side):return
-		var amount=mini(before,maxi(0,Works.storage(c)-c.grain))
-		c.grain+=amount
+	var units=[]
+	for a in s.armies.values():
+		if a.side!=t.side or a.men<=0 or not a.names or a.retreat:continue
+		if not in_reach(s,t,supply_node(s,a)) or s.grain_room(a)<=0:continue
+		var burn=maxi(1,s.economy.ration(a,s))
+		units.append({unit=a,time=float(a.grain)/burn,burn=burn})
+	units.sort_custom(func(a,b):return a.time<b.time if a.time!=b.time else a.unit.id<b.unit.id)
+	# Prevent imminent starvation before filling a single depot or pack to capacity.
+	for row in units:
+		if not t.cargo[4] or row.time>1.:break
+		supply_army(s,t,row.unit,2*row.burn-row.unit.grain)
+	var towns=[]
+	for c in s.cities.values():
+		if not open(s,c,t.side) or not in_reach(s,t,c.p):continue
+		var gap=Works.storage(c)-c.grain
+		if gap>0:towns.append([0 if c.p==t.node else 1,c.grain,c.p,gap])
+	towns.sort()
+	for row in towns:
+		var amount=mini(row[3],t.cargo[4])
+		s.cities[row[2]].grain+=amount
 		t.cargo[4]-=amount
-	if t.cargo[4]:
-		var units=[]
-		for a in s.armies.values():
-			if a.side==t.side and a.men>0 and a.names and not a.retreat and supply_node(s,a)==t.node and s.grain_room(a)>0:
-				units.append(a)
-		units.sort_custom(func(a,b):return a.grain<b.grain if a.grain!=b.grain else a.id<b.id)
-		for a in units:
-			supply_army(s,t,a)
-			if not t.cargo[4]:break
+		if not t.cargo[4]:break
+	for row in units:
+		if not t.cargo[4]:break
+		supply_army(s,t,row.unit)
 	if before==t.cargo[4]:return
 	t.partial=true
-	if t.side==s.player:s.bulletin(t.p,"运输","运输队 %03d 同格补粮 %d · 车余 %d"%[t.id,before-t.cargo[4],t.cargo[4]])
+	if t.side==s.player:s.bulletin(t.p,"运输","运输队 %03d 就近补粮 %d · 车余 %d"%[t.id,before-t.cargo[4],t.cargo[4]])
 	if not t.cargo.max():s.state.convoys.erase(t)
 	s.revision+=1
 
@@ -616,6 +641,11 @@ func charge(s,t):
 	return true
 
 func prepare_leg(s,t):
+	if t.node in s.cities and s.war.current(s,s.cities[t.node]):
+		t.status="被围"
+		t.path=[]
+		t.progress=0
+		return
 	if t.has("recipient") and not track(s,t):return
 	if t.dest<0:return
 	var d=s.cities.get(t.dest)
@@ -698,7 +728,7 @@ func intercept(s):
 		if not here or here.any(func(a):return a.side==t.side):continue
 		if t.node in s.cities and s.cities[t.node].side==t.side:continue
 		for a in here:
-			if a.side==t.side or not s.peace.fighting(s,a.side,t.side):continue
+			if a.men<MIN_CAPTURE or a.side==t.side or not s.peace.fighting(s,a.side,t.side):continue
 			seize(s,t,a.side)
 			break
 
@@ -706,35 +736,53 @@ func capture_city(s,c,old):
 	for t in s.state.convoys.duplicate():
 		if t.side==old and t.node==c.p and t.p==c.p:seize(s,t,c.side,c)
 
+const MIN_CAPTURE=500
 func seize(s,t,winner,local=null):
-	s.state.convoys.erase(t)
-	var depot=null
+	# A capture changes ownership, never the position, cargo, troop manifest or remaining AP.
+	var old=t.side
+	var depot=local
 	var best=INF
-	for c in s.cities.values():
-		if not open(s,c,winner):continue
-		var dist=s.point(c.p).distance_squared_to(s.point(t.p))
-		if dist<best:
-			best=dist
-			depot=c
-	if local:depot=local
-	var haul=EMPTY.duplicate()
-	if depot:
-		var space=free_space(s,depot) if local else room(s,depot)
-		for i in 5:haul[i]=mini(space[i],t.cargo[i])
-		for i in 3:depot.material[i]+=haul[i]
-		s.corps.receive(depot,s.corps.portion(t.troops,haul[3]))
-		depot.grain+=haul[4]
-		s.corps.refresh(depot)
+	if not depot:
+		for c in s.cities.values():
+			if c.side!=winner:continue
+			var d=s.point(c.p).distance_squared_to(s.point(t.p))
+			if not open(s,c,winner):d+=1e10
+			if d<best:
+				best=d
+				depot=c
+	for k in ["recipient","escort_from","returning_reserves","field_return"]:t.erase(k)
+	t.origin=depot.p if depot else t.origin
+	t.side=winner
+	t.captured=true
+	t.path=[]
+	t.dest=-1
+	t.status="缴获待命"
+	t.direct=false
+	t.progress=0
+	t.retry=false
+	t.auto_store=false
+	t.partial=true
+	t.last_fee=0
+	t.paid=0
+	t.charged=false
 	s.revision+=1
-	if t.side==s.player:
+	if winner!=s.player:
+		s.strategy.count(s,"captured_convoys")
+		t.auto_store=true
+		t.field_return=true
+		supply.recover(s,t)
+	if old==s.player:
 		s.state.last_convoy_loss=s.state.day
 		var note="运输队 %03d 被%s截获 · 损失 "%[t.id,s.side_name(winner)]+label(t.cargo)
 		s.bulletin(t.p,"运输",note)
 		s.msg(note)
 	elif winner==s.player:
-		s.bulletin(t.p,"运输","截获敌方运输队 · "+(depot.title+"入库 "+label(haul) if depot and haul.max()>0 else "无空位，未能入库"))
+		var note="缴获运输队 %03d · "%t.id+label(t.cargo)+" · 在运输总览改道或随军"
+		s.arrival(t.p,note,-1,t.id,false,"运输")
+		s.msg(note)
 
 func advance(s):
+	settling=s.closing_month
 	intercept(s)
 	for t in s.state.convoys.duplicate():
 		var prev=t.status
@@ -763,7 +811,9 @@ func advance(s):
 		if not t.has("recipient") and t.side!=s.player and t.dest>=0 and not t.path and (t.node!=t.dest or not open(s,s.cities.get(t.dest),t.side)):
 			supply.recover(s,t)
 		if charge(s,t):
-			if t.dest<0:
+			if t.has("recipient") and in_reach(s,t,t.dest) and t.node!=t.dest and not t.path:
+				deliver(s,t,true)
+			elif t.dest<0:
 				if not parked(s,t):t.status="待命"
 				elif not open(s,s.cities[t.p],t.side):t.status="被围"
 				elif t.get("retry",false) and t.get("auto_store",true):
@@ -778,7 +828,9 @@ func advance(s):
 				while can_step(t):
 					step(s,t,true)
 					if not t.path:break
-			if t in s.state.convoys:local_supply(s,t)
+			if t in s.state.convoys:
+				if t.has("recipient") and t.node!=t.dest and in_reach(s,t,t.dest):deliver(s,t,true)
+				else:local_supply(s,t)
 		if t not in s.state.convoys:continue
 		t.left=AP
 		t.charged=false
@@ -788,6 +840,7 @@ func advance(s):
 	var paid=s.state.get("freight_paid",0)
 	s.state.erase("freight_paid")
 	if paid or s.state.convoys:s.revision+=1
+	settling=false
 	return paid
 
 
@@ -809,7 +862,7 @@ func valid(s,data):
 		if not t.status is String or typeof(t.heading) not in [TYPE_INT,TYPE_FLOAT]:return false
 		for value in [t.p,t.paid,t.age,t.last_fee]:
 			if typeof(value)!=TYPE_INT or value<0:return false
-		for flag in ["partial","auto_store","retry","field_return"]:
+		for flag in ["captured","partial","auto_store","retry","field_return"]:
 			if typeof(t.get(flag,false))!=TYPE_BOOL:return false
 		if t.side not in data.funds or t.origin not in data.cities or typeof(t.dest)!=TYPE_INT or not valid_cargo(t.cargo,not t.get("partial",false)):return false
 		if t.has("troops") and (not s.corps.valid_mix(t.troops) or s.corps.total(t.troops)!=t.cargo[3]):return false

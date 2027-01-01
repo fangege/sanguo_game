@@ -71,15 +71,19 @@ func cargo():
 	f.advance(s)
 	check(a.grain==900 and t.cargo[4]==1024 and t.node==a.p,"follow")
 	f.hold(s,t.id)
+	c.grain=cap # Isolate field sharing from the newly adjacent depot.
 	a.grain=300
 	f.advance(s)
-	check(a.grain==900 and t.cargo[4]==372 and not t.has("recipient"),"unassigned field")
+	check(a.grain==900 and b.grain==900 and t.cargo[4]==342 and not t.has("recipient"),"unassigned field")
 	a.grain=0
 	f.advance(s)
-	check(a.grain==353 and not f.find(s,t.id),"last delivery retires")
+	check(a.grain==324 and not f.find(s,t.id),"last delivery retires")
 	t=cart(c,1000)
-	t.node=road[1]
-	t.p=t.node
+	# Choose an actual remote tile outside the new one-hex radius.
+	for q in s.graph.get_point_ids():
+		t.node=q
+		t.p=q
+		if not f.in_reach(s,t,a.p) and not f.in_reach(s,t,b.p) and q not in s.cities and s.cities.values().all(func(city):return city.side!=side or not f.in_reach(s,t,city.p)):break
 	var old=a.grain
 	for i in 2:f.advance(s)
 	check(t.cargo[4]==902 and a.grain==old,"no remote grain")

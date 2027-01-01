@@ -58,10 +58,12 @@ func voyage(year,src,dst):
 	check(id>=0,"freight dispatch")
 	if id>=0:
 		var wagon=f.find(s,id)
+		var actual=1000
 		for i in 30:
 			if not f.find(s,id):break
+			actual-=f.loss(actual)
 			f.advance(s)
-		check(goal.grain==stock+f.remaining(1000,wagon.age),"cargo "+src+" to "+dst)
+		check(goal.grain==stock+actual,"cargo "+src+" to "+dst)
 	print("SAIL ",year," ",src," -> ",dst," water=",seen.size()," freight_sea=",path.any(func(q):return q>=f.SEA))
 
 func migration(path):

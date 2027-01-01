@@ -63,8 +63,24 @@ func year_of(state):
 func year_number(state):
 	return 228 if year_of(state)=="legacy" else int(year_of(state))
 
-func calendar_year(state):
-	return year_number(state)+int(state.day/4)
+# Calendar offset is separate from the monotonically increasing command clock.
+# Old spring/summer/autumn/winter saves resume in March/June/September/December.
+static func migrate(st):
+	if not st.has("month_offset"):st.month_offset=2*st.day+2
+	return typeof(st.month_offset)==TYPE_INT and st.month_offset>=0 and st.month_offset<=2*st.day+2
 
-func date_label(state):
-	return "%d年 · %s"%[calendar_year(state),["春","夏","秋","冬"][state.day%4]]
+static func month(st,delta=0):
+	return posmod(st.day+st.get("month_offset",0)+delta,12)+1
+
+static func season(m):
+	return int(m/3)%4 # winter, spring, summer, autumn
+
+func calendar_year(st):
+	return year_number(st)+int((st.day+st.get("month_offset",0))/12)
+
+func date_label(st):
+	var m=month(st)
+	return "%d年%d月·%s"%[calendar_year(st),m,["冬","春","夏","秋"][season(m)]]
+
+func season_hint(st):
+	return ["冬 · 行军慢15%，野外耗粮多15%，产粮少25%","春 · 人口增长快20%，产粮多5%","夏 · 雨季行军慢10%，车粮损耗7%，产粮少10%","秋 · 产粮多30%，适宜出征"][season(month(st))]

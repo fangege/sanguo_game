@@ -68,7 +68,7 @@ func init(s):
 func due(state,n):
 	var row=schedule[n]
 	var year=maxi(row.year,row.get("birth",0)+17)
-	return (year-int(state.era))*4+int(row.season)
+	return (year-int(state.era))*12+2+3*int(row.season)-state.get("month_offset",0)
 
 func valid(data,starts):
 	if not data.has("offers"):return true

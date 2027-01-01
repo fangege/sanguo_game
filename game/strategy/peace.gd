@@ -1,6 +1,6 @@
 extends RefCounted
 
-const LENGTH=10
+const LENGTH=12
 const RECENT=5
 var march=preload("res://game/march.gd").new()
 
@@ -154,7 +154,7 @@ func propose(s,side,gold):
 		if a.side not in [me,side]:continue
 		if conflicts(s,a):cancel(s,a)
 	s.revision+=1
-	var line="与%s议和十回合 · "%s.side_name(side)+("无偿" if not gold else "我方支付 %d 金"%gold if gold>0 else "我方获得 %d 金"%(-gold))
+	var line="与%s议和十二个月 · "%s.side_name(side)+("无偿" if not gold else "我方支付 %d 金"%gold if gold>0 else "我方获得 %d 金"%(-gold))
 	s.msg(line)
 	s.bulletin(s.home(),"外交",line)
 	return line

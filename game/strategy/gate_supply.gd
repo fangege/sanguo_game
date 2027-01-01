@@ -129,7 +129,7 @@ func field_supply(s,cash):
 			if best and days>=best.days:continue
 			var gap=row.gap+mini(a.grain,maxi(0,days-1)*row.burn)
 			var needed=gap
-			for i in days:needed=ceili(needed/.95)
+			for i in days:needed=ceili(needed*100./(100-f.loss_rate(days-i-1)))
 			var n=mini(int(spare/lot),maxi(1,ceili(float(needed)/lot)))*lot
 			var cargo=[0,0,0,0,n]
 			var rebate=s.economy.court.rebate(s,x)

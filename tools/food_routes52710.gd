@@ -2,6 +2,10 @@ extends SceneTree
 var checks=0
 var failures=0
 const GRAIN=[0,0,0,0,3000]
+# These unit tests call advance without changing the campaign month.
+func at_fixed_rate(f,amount,age):
+	for i in age:amount-=f.loss(amount)
+	return amount
 func check(ok,label):
 	checks+=1
 	if not ok:
@@ -44,7 +48,7 @@ func _initialize():
 		if not f.find(s,id):break
 		f.advance(s)
 	print("SIEGE ",c.title," to ",rival.title," ",a.grain)
-	check(a.grain==10+f.remaining(3000,siege_cart.age) and rival.siege_food==before and not f.find(s,id),"siege stores unchanged")
+	check(a.grain==10+at_fixed_rate(f,3000,siege_cart.age) and rival.siege_food==before and not f.find(s,id),"siege stores unchanged")
 	check(s.war.current(s,rival)==a,"still besieging")
 	s.war.clear(s,a)
 	var b=s.cities[dest.p]
@@ -66,7 +70,7 @@ func _initialize():
 	for i in 100:
 		if not f.find(s,id):break
 		f.advance(s)
-	check(defender.grain==800+f.remaining(3000,t.age),"resume after relief")
+	check(defender.grain==800+at_fixed_rate(f,3000,t.age),"resume after relief")
 	var node=-1
 	for port in s.river.ports:
 		if s.cities[port].side!="wei":continue
@@ -86,6 +90,6 @@ func _initialize():
 		for i in 100:
 			if not f.find(s,id):break
 			f.advance(s)
-		check(a.grain==previous+f.remaining(3000,boat.age) and not f.find(s,id),"water delivery")
+		check(a.grain==previous+at_fixed_rate(f,3000,boat.age) and not f.find(s,id),"water delivery")
 	print("ROUTES checks=",checks," failures=",failures)
 	quit(1 if failures else 0)
