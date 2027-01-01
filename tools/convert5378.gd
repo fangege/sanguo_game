@@ -1,5 +1,5 @@
 extends SceneTree
-# Run with "write" on M5.37.7 then "read" on the new pack using the same isolated user directory.
+# Run with "write" on M5.37.7 or M5.37.8 then "read" on the new pack using the same isolated user directory.
 var checks=0
 var failures=0
 var g
@@ -97,6 +97,7 @@ func rules():
 	s.war.start(s,foe,c)
 	check(s.war.current(s,c)==foe,"siege fixture")
 	refused(c,[0,1,0,0,0,0,0],"siege")
+	check(d.convert(s,c,one,true).reason=="围城中无法转兵","siege return")
 	fresh()
 	var rng=RandomNumberGenerator.new()
 	rng.seed=5378
@@ -117,6 +118,46 @@ func rules():
 		s.daily()
 		check(c.mix.slice(1)==[0,1,0,0,0,0],"no automatic conversions")
 	check(s.cities.values().any(func(t):return t.side!=s.player and t.guard>t.mix[0]),"AI trains")
+func returns():
+	var batch=[0,100,100,100,100,100,100]
+	var per=[[0,50,0],[0,15,35],[0,0,50],[50,0,0],[50,60,0],[0,0,150]]
+	fresh()
+	check(not d.convert(s,c,batch).reason,"prepare all")
+	var saved=snapshot(c)
+	for k in range(1,7):
+		var one=s.corps.ZERO.duplicate()
+		one[k]=100
+		var row=d.quote(s,c,one,true)
+		check(not row.reason and not row.gold and row.materials==per[k-1],"per 100")
+	var q=d.quote(s,c,batch,true)
+	check(not q.reason and not q.overflow and q.materials==[100,125,235] and snapshot(c)==saved,"batch preview")
+	for bad in [s.corps.ZERO,[0,101,0,0,0,100,0],[0,-1,0,0,0,0,0],[1,0,0,0,0,0,0],[0,1]]:
+		check(d.convert(s,c,bad,true).reason!="" and snapshot(c)==saved,"invalid return")
+	check(not d.convert(s,c,batch,true).reason and c.mix==[3500,0,0,0,0,0,0],"six returns")
+	check(s.economy.funds[s.player]==49440 and c.material==[1900,2875,3765],"no gold back")
+	check(c.guard==saved[1] and c.pop==saved[2] and c.grain==saved[3] and s.state.day==saved[6],"only mix and stock")
+	var post=snapshot(c)
+	check(s.save_game("user://returned.sav") and s.load_game("user://returned.sav"),"reload")
+	c=s.cities[s.home()]
+	check(snapshot(c).slice(0,7)==post.slice(0,7),"refund persists")
+	fresh()
+	c.structures={}
+	c.grain=0
+	c.mix=[3400,0,0,0,0,100,0]
+	var heavy=[0,0,0,0,0,100,0]
+	var cap=s.corps.depot(c)
+	c.material=[cap[0]-7,cap[1],0]
+	q=d.quote(s,c,heavy,true)
+	check(not q.reason and q.overflow and q.materials==[7,0,0],"partial room")
+	check(not d.convert(s,c,heavy,true).reason and c.material==[cap[0],cap[1],0],"cap and no school")
+	check(s.corps.refund([0,1,1,0,1,0,1])==[0,0,1],"floor")
+	check(s.corps.refund([0,1,4,0,0,0,0])==[0,1,1],"sum then floor")
+	fresh()
+	for n in range(1,121):
+		var v=[0,n,n,n,n,n,n]
+		var cost=s.corps.cost(v)
+		var back=s.corps.refund(v)
+		for j in 3:check(2*back[j]<=cost[j],"no profit")
 func draw():
 	g.hud.queue_redraw()
 	await process_frame
@@ -174,8 +215,27 @@ func screens():
 			var paid=snapshot(c)
 			g.layout.action(g,"确认转兵")
 			check(paid==snapshot(c),"double confirm")
-			await click("还/1")
-			check(c.mix[1]==0 and c.mix[0]==2400 and c.material[1]==860,"retire")
+			await click("切换转兵")
+			await click("最多/1")
+			await click("训/5/100")
+			check(snapshot(c)==paid and g.layout.pending==[0,100,0,0,0,100,0],"no early refund")
+			await click("切换转兵")
+			check(snapshot(c)==paid and g.layout.pending==s.corps.ZERO,"reset on switch")
+			await click("切换转兵")
+			await click("最多/1")
+			await click("返回")
+			await click("预备兵")
+			check(not g.layout.returning and snapshot(c)==paid,"cancel return")
+			await click("切换转兵")
+			await click("最多/1")
+			await click("最多/5")
+			g.layout.action(g,"确认转兵")
+			check(snapshot(c)==paid,"stale button")
+			await click("确认转回")
+			check(c.mix==[2500,0,0,0,0,0,0] and c.material==[187,890,2000] and s.economy.funds[s.player]==2810,"returned")
+			var done=snapshot(c)
+			g.layout.action(g,"确认转回")
+			check(snapshot(c)==done,"no duplicate refund")
 			await click("返回")
 			g.action("关闭")
 	g.queue_free()
@@ -187,6 +247,7 @@ func run():
 	fixtures(write)
 	if not write:
 		rules()
+		returns()
 		await screens()
 	print("CONVERSION checks=",checks," failures=",failures)
 	quit(int(failures>0))

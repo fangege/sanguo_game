@@ -94,7 +94,6 @@ func receive(c,v):
 
 const MATERIAL=["战马","铁","木材"]
 const NEED=[[0,0,0],[0,10,0],[0,3,7],[0,0,10],[10,0,0],[10,12,0],[0,0,30]]
-const REFUND=[90,80,70]
 func base_depot(c):
 	if c.type=="gate":return [3000,10000,15000]
 	if c.type=="port":return [3000,7000,12000]
@@ -121,20 +120,28 @@ func yield_at_site(c,bonus=0.):
 	var f=clampf(float(c.pop)/60000.,.25,1.3)*(1.+bonus)
 	return [roundi(d.horses*44*f*Works.factor(c,"马厩")),roundi(d.iron*70*f*Works.factor(c,"铁匠铺")),roundi(d.wood*110*f)]
 
-func cost(v):
+func material_tenths(v):
 	var price=[0,0,0]
 	for k in 7:
 		if v[k]:
 			for j in 3:price[j]+=NEED[k][j]*v[k]
+	return price
+
+func cost(v):
+	var price=material_tenths(v)
 	for j in 3:price[j]=ceili(price[j]/10.)
 	return price
 
+# Keep the fractional equipment cost through aggregation, then halve and floor once.
+func refund(v):
+	var amounts=material_tenths(v)
+	for j in 3:amounts[j]=floori(amounts[j]/20.)
+	return amounts
+
 func recover_material(c,v):
 	var cover=depot(c)
-	for j in 3:
-		var amount=0
-		for k in 7:amount+=floori(v[k]*NEED[k][j]*REFUND[j]/1000.)
-		c.material[j]+=mini(amount,maxi(0,cover[j]-c.material[j]))
+	var amounts=refund(v)
+	for j in 3:c.material[j]+=mini(amounts[j],maxi(0,cover[j]-c.material[j]))
 
 func prepare(c,migrate=false):
 	if not c.has("material"):

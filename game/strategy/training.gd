@@ -39,10 +39,10 @@ static func space(c,i):
 	return maxi(0,n)
 
 # Player plans exist only in the open barracks. A preview never reserves resources.
-static func blocked(s,c):
+static func blocked(s,c,returning=false):
 	if not editable(s,c,1) or c.side in s.state.defeated:return "仅可在己方城市转兵"
 	if s.economy.siege(s,c):return "围城中无法转兵"
-	if c.grain<=0:return "本城无粮，补粮后可转兵"
+	if not returning and c.grain<=0:return "本城无粮，补粮后可转兵"
 	return ""
 
 static func price(v):
@@ -50,18 +50,32 @@ static func price(v):
 	for k in range(1,7):gold+=ceili(v[k]*PRICE[k]/100.)
 	return gold
 
-static func quote(s,c,v):
-	var q={gold=0,materials=[0,0,0],count=0,reason=blocked(s,c)}
+static func quote(s,c,v,returning=false):
+	var q={gold=0,materials=[0,0,0],count=0,reason=blocked(s,c,returning),overflow=false}
 	var lib=s.corps
 	if not lib.valid_mix(v) or v[0]!=0:
 		q.reason="转兵数量无效"
 		return q
 	q.count=lib.total(v)
-	q.gold=price(v)
-	q.materials=lib.cost(v)
+	if not returning:
+		q.gold=price(v)
+		q.materials=lib.cost(v)
 	if q.reason:return q
 	if not q.count:q.reason="请选择转兵人数"
 	elif not lib.valid_mix(c.mix) or lib.total(c.mix)!=c.guard:q.reason="兵库已变动，请重新打开"
+	elif returning:
+		for k in range(1,7):
+			if v[k]>c.mix[k]:
+				q.reason=lib.K[k]+"库存不足"
+				return q
+		q.materials=lib.refund(v)
+		var cap=lib.depot(c)
+		for j in 3:
+			var room=maxi(0,cap[j]-c.material[j])
+			if q.materials[j]>room:
+				q.overflow=true
+				q.materials[j]=room
+		return q
 	elif q.count>c.mix[0]:q.reason="本城民兵不足"
 	elif q.gold>s.economy.funds[c.side]:q.reason="国库金钱不足"
 	if q.reason:return q
@@ -97,29 +111,20 @@ static func maximum(s,c,v,k):
 		count=mini(count,floori(float(budget)/need))
 	return maxi(0,count)
 
-static func convert(s,c,v):
-	var q=quote(s,c,v)
+static func convert(s,c,v,returning=false):
+	var q=quote(s,c,v,returning)
 	if q.reason:return q
-	# All checks precede the single debit. No queue, day advance or recruitment.
-	s.economy.funds[c.side]-=q.gold
-	for j in 3:c.material[j]-=q.materials[j]
-	c.mix[0]-=q.count
-	for k in range(1,7):c.mix[k]+=v[k]
+	# Commit the exact capped quote, without a second rounding step.
+	var direction=-1 if returning else 1
+	if not returning:s.economy.funds[c.side]-=q.gold
+	for j in 3:c.material[j]-=direction*q.materials[j]
+	c.mix[0]-=direction*q.count
+	for k in range(1,7):c.mix[k]+=direction*v[k]
 	s.revision+=1
 	return q
 
 static func editable(s,c,k):
 	return k>0 and k<7 and c.side==s.player and c.type=="city" and not s.state.ends and not s.event and is_same(s.cities.get(c.p),c)
-
-static func retire(s,c,k,n):
-	if not editable(s,c,k) or s.economy.siege(s,c) or n<=0 or n>c.mix[k]:return false
-	var part=s.corps.ZERO.duplicate()
-	part[k]=n
-	c.mix[k]-=n
-	c.mix[0]+=n
-	s.corps.recover_material(c,part)
-	s.revision+=1
-	return true
 
 static func preference(s,c):
 	if s.corps.db.cities[c.id].horses>=4:return 2

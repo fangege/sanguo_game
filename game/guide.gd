@@ -105,7 +105,7 @@ static func describe(g,k,enabled):
 	if k.begins_with("读档/"):return "加载该档位的战役" if enabled else "此档位没有可加载的战役"
 	if k.begins_with("写档/"):return "保存当前进度，覆盖已有存档前会再次确认"
 	if k=="分兵":return "按库存分配七个兵种，应用后再确认出征或调配"
-	if k=="预备兵":return "选定转兵人数，确认后立即扣费并入库。退役可转回民兵。"
+	if k=="预备兵":return "转兵确认后立即生效。转回民兵不退金钱，材料返还 50%，受仓容限制。"
 	if k=="集结":return "查看双方援军。战前可选我方支援队伍，入场后由电脑指挥"
 	if k=="将才":return "各兵种共用带兵上限，查看适性与同格攻防加成"
 	if k.begins_with("援/"):return "切换支援或调整城市出兵数，已参战的兵源当日不能再次支援"

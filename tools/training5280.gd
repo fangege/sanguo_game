@@ -87,7 +87,7 @@ func go():
 	check(s.freight.transfer(s,id,[0,0,0,177,0]) and lib.add(c.mix,t.troops)==start,"partial unload")
 	check(s.freight.transfer(s,id,[0,0,0,323,0]) and not s.freight.find(s,id) and c.mix==start,"full unload")
 	check(s.freight.dispatch(s,s.player,c.p,-1,[0,0,0,500,0],true,-1,1)<0,"oversell")
-	check(d.retire(s,c,1,100) and c.material[1]==old[1]+80 and c.mix[1]==0,"retire")
+	check(not d.convert(s,c,[0,100,0,0,0,0,0],true).reason and c.material[1]==old[1]+50 and c.mix[1]==0,"retire")
 	c.material[1]=0
 	var order=[0,1300,0,0,0,0,0]
 	check(d.convert(s,c,order).reason!="" and not c.mix[1],"no iron")
