@@ -1547,25 +1547,56 @@ func migrate_pass(saved):
 # Saves index cities by cell. Move the old garrison with its city, exchange
 # the vacated field and its facilities, and recalculate affected land orders.
 const OLD_SEATS={"n7":[42,17],"cd":[26,26],"jy":[56,25],"n10":[50,17]}
+const PRE_SPACING={
+	"cd":[25,26],"yf":[35,23],"nz":[27,31],"xy":[42,22],"wc":[43,19],"xn":[48,23],
+	"hf":[55,21],"gl":[59,21],"wl":[40,28],"cc":[51,26],"wj":[62,26],"kj":[59,27],
+	"dy":[55,27],"n8":[46,18],"n9":[49,20],"n11":[51,15],"n14":[47,13],"n30":[61,29]
+}
+
 func migrate_seats(saved):
 	var swaps={}
-	for id in OLD_SEATS:
-		var old=idx(OLD_SEATS[id])
-		var dst=by_id[id]
-		var seat=saved.cities.get(old)
-		if not seat is Dictionary or seat.get("id")!=id or dst in saved.cities:continue
-		saved.cities.erase(old)
-		seat.p=dst
-		saved.cities[dst]=seat
-		swaps[old]=dst
-		swaps[dst]=old
-		if dst in saved.buildings:
-			saved.buildings[old]=saved.buildings[dst]
-			saved.buildings.erase(dst)
+	# Chengdu has two historic positions. Only a matching city id may move.
+	for seats in [OLD_SEATS,PRE_SPACING]:
+		for id in seats:
+			var old=idx(seats[id])
+			var dst=by_id[id]
+			var seat=saved.cities.get(old)
+			if not seat is Dictionary or seat.get("id")!=id or dst in saved.cities:continue
+			saved.cities.erase(old)
+			seat.p=dst
+			saved.cities[dst]=seat
+			swaps[old]=dst
+			swaps[dst]=old
+			if dst in saved.buildings:
+				saved.buildings[old]=saved.buildings[dst]
+				saved.buildings.erase(dst)
 	if not swaps:return
-	if not saved.get("bulletins",[]) is Array:return
-	for row in saved.get("bulletins",[]):
-		if row is Dictionary and row.get("p") in swaps:row.p=swaps[row.p]
+	if saved.get("bulletins",[]) is Array:
+		for row in saved.get("bulletins",[]):
+			if row is Dictionary and row.get("p") in swaps:row.p=swaps[row.p]
+	if saved.get("plans32",{}) is Dictionary:
+		for plan in saved.get("plans32",{}).values():
+			if not plan is Dictionary or not plan.get("bases") is Array or not plan.get("jobs") is Dictionary:continue
+			for key in ["target","avoid"]:
+				if plan.get(key) in swaps:plan[key]=swaps[plan[key]]
+			for i in plan.bases.size():plan.bases[i]=swaps.get(plan.bases[i],plan.bases[i])
+			var jobs={}
+			for p in plan.jobs:jobs[swaps.get(p,p)]=plan.jobs[p]
+			plan.jobs=jobs
+	# Only endpoints move. Keep intermediate road cells and all water nodes
+	# in place. Rebuild changed legs once the saved ownership has been restored.
+	if saved.get("convoys",[]) is Array:
+		for t in saved.get("convoys",[]):
+			if not t is Dictionary or not t.get("path") is Array:continue
+			var replan=t.get("node") in swaps or t.get("dest") in swaps or t.path.any(func(p):return p in swaps)
+			for key in ["origin","dest","node","escort_from"]:
+				if t.get(key) in swaps:t[key]=swaps[t[key]]
+			if replan and t.has("node"):
+				t.p=t.node%freight.SEA
+				t.path=[]
+				t.progress=0
+				t.repath_seat=true
+	var taken={}
 	for a in saved.armies.values():
 		if not a is Dictionary or not a.has_all(["p","path","queue"]):continue
 		if not a.queue is Array or not a.path is Array:continue
@@ -1573,17 +1604,27 @@ func migrate_seats(saved):
 		if moved:
 			a.p=swaps[a.p]
 			a.pos=point(a.p)
-		for k in ["station","block","origin","objective"]:
+		taken[a.p]=true
+		for k in ["station","block","origin","objective","op32","post32","move32","raid","raid_goal","raid_hex"]:
 			if a.get(k) in swaps:a[k]=swaps[a[k]]
-		if a.has("block") and not a.get("landing_siege",false) and a.block in swaps and a.p not in links[a.block]:
-			# The vacated city square is always one step from its new gate.
-			a.p=swaps[a.block]
-			a.pos=point(a.p)
 		for order in a.queue:
 			if order is Array and order.size() and order[0] in swaps:order[0]=swaps[order[0]]
 		if a.path and (moved or a.path.any(func(p):return p in swaps)):
 			if a.path.back() in swaps:a.path[-1]=swaps[a.path.back()]
 			a.repath_pass=true
+	# A vacated seat can now be two steps away. Prefer the closest free
+	# approach instead of stacking besiegers on top of a city or another army.
+	for a in saved.armies.values():
+		if not a is Dictionary or a.get("block") not in swaps or not a.has("p") or a.get("port",-1)>=0:continue
+		if a.block not in saved.cities or war.land_edge(self,a.p,a.block):continue
+		var options=links[a.block].filter(func(p):return p not in taken and p not in saved.cities and p not in river.docks and war.land_edge(self,p,a.block))
+		if not options:continue
+		var src=point(a.p)
+		options.sort_custom(func(x,y):return point(x).distance_squared_to(src)<point(y).distance_squared_to(src))
+		a.p=options[0]
+		taken[a.p]=true
+		a.pos=point(a.p)
+		if a.has("raid_hex"):a.raid_hex=a.p
 
 func read_campaign(path):
 	if not FileAccess.file_exists(path):return {}
@@ -1715,7 +1756,7 @@ func migrate_barriers():
 	# Preserve an in-progress crossing. AI includes the arrival bank in its
 	# path, while a player's local ferry has already popped that step.
 	for a in armies.values():
-		if a.port<0 or not a.path.any(func(p):return p in barriers):continue
+		if a.port<0 or (not a.get("repath_pass",false) and not a.path.any(func(p):return p in barriers)):continue
 		var bank=a.voyage.back() if a.voyage else -1
 		var dest=a.path.back()
 		a.path=([bank] if bank in graph.weights and a.side!=player else [])
@@ -1796,6 +1837,8 @@ func load_game(path=save_path):
 		if war.current(self,c):war.reserve(self,c)
 		else:war.release_reserve(c)
 	raid.clean(self)
+	for t in state.get("convoys",[]):
+		if t.erase("repath_seat") and t.dest>=0:freight.prepare_leg(self,t)
 	economy.court.clean(self)
 	for n in heroes:growth.refresh(n,heroes[n])
 	for n in state.get("pending_debuts",{}):growth.refresh(n,state.pending_debuts[n])

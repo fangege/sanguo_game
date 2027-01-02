@@ -575,7 +575,9 @@ func build(s):
 	add_child(moving)
 	shape_map()
 	# Level the displaced city foundations without modifying navigable water.
-	for id in sim.OLD_SEATS:
+	var graded=sim.OLD_SEATS.duplicate()
+	graded.merge(sim.PRE_SPACING)
+	for id in graded:
 		var center=sim.point(sim.by_id[id])
 		var base=(center/2.25).round()
 		for j in range(-6,7):
@@ -583,6 +585,8 @@ func build(s):
 				var v=base+Vector2(i,j)
 				var k=int(v.y+6)*648+int(v.x+6)
 				var d=(v*2.25-center).abs()-Vector2(9.4,7.2)
+				# 吴郡与许昌的临水墙角需要补齐城基，岸线外侧仍保留原始水深。
+				if id in ["wj","n8"] and d.x<=.1 and d.y<=.1:height[k]=.72
 				if height[k]>.03:height[k]=lerpf(.72,height[k],smoothstep(0.,4.,maxf(d.x,d.y)))
 	clear_passes()
 	for i in sim.river.docks:

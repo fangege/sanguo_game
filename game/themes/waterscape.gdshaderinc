@@ -7,7 +7,7 @@ vec2 decor_uv(vec2 q){
 float shore_paths(float baked,vec2 uv){
  vec2 q=uv*vec2(1458.,792.)-vec2(13.5);
  float lane=texture(decor_water,decor_uv(q)).g;
- return mix(lane,baked,smoothstep(33.,43.,distance(q,vec2(931.14,439.40))));
+ return mix(lane,max(baked,lane),smoothstep(33.,43.,distance(q,vec2(931.14,439.40))));
 }
 vec3 wash_water(vec3 base,vec2 uv,vec2 p,float noise,float road,bool lit){
  vec2 map=decor_uv(uv*vec2(1458.,792.)-vec2(13.5));

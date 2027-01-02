@@ -39,11 +39,11 @@ const STREAMS={
 	"漳水":[5,[[45.77,11.78,.08],[46.4,12.33,.51],[47.12,12.09,.8],[47.89,12.36,1.],[48.7,12.05,1.17],[49.43,12.42,1.25],[50.35,12.27,1.33],[51.31,12.69,1.38],[52.51,13.,1.48]]],
 	"沂水":[3,[[57.12,13.64,.08],[57.66,14.21,.67],[57.43,14.89,.93],[57.81,15.56,1.04],[57.52,16.28,1.13],[57.68,16.94,1.21],[57.36,17.58,1.34],[57.25,18.02,1.4]]],
 	"颍水":[3,[[45.64,17.29,.11],[46.24,17.4,.52],[46.9,17.8,.89],[47.62,18.03,1.02],[48.17,18.34,1.11],[48.72,18.24,1.23],[49.54,19.,1.38]]],
-	"岷江":[3,[[24.36,21.94,.11],[24.65,22.76,.64],[24.43,23.43,.96],[24.88,24.02,1.17],[24.51,24.85,1.26],[24.26,25.65,1.39],[24.57,26.44,1.43],[25.16,26.94,1.54],[25.42,27.95,1.62]]],
+	"岷江":[3,[[24.36,21.94,.11],[24.65,22.76,.64],[24.43,23.43,.96],[24.88,24.02,1.17],[23.78,24.85,1.26],[23.25,25.65,1.39],[23.35,26.44,1.43],[24.05,26.98,1.4],[25.16,26.94,1.54],[25.42,27.95,1.62]]],
 	"嘉陵江":[5,[[30.57,21.47,.11],[31.08,22.17,.59],[30.87,22.78,.83],[31.41,23.49,1.08],[31.11,24.19,1.2],[31.52,24.98,1.38],[31.25,25.83,1.44],[30.82,26.46,1.5],[30.76,27.22,1.6],[31.14,28.06,1.73]]]
 }
 const ORIGIN=Vector2(396,96)
-const SIZE=Vector2i(1824,1184)
+const SIZE=Vector2i(2112,1184)
 const PIXEL=.375
 static var mask
 static var texture
@@ -90,10 +90,15 @@ func lake_surface(s):
 # Jade and Hero use an old road atlas. Repaint the affected section directly
 # from the same edges used by pathfinding, in the spare texture channel.
 func shore_roads(s):
+	var approaches={}
+	for id in s.PRE_SPACING:
+		var city=s.by_id[id]
+		approaches[city]=true
+		for n in s.links[city]:approaches[n]=true
 	for edge in s.roads:
 		var a=s.point(edge/10000)
 		var b=s.point(edge%10000)
-		if a.distance_to(point(MARKS["鄱阳湖"]))>69.:continue
+		if a.distance_to(point(MARKS["鄱阳湖"]))>69. and edge/10000 not in approaches and edge%10000 not in approaches:continue
 		for k in 55:
 			var center=Vector2i(((a.lerp(b,k/54.)-ORIGIN)/PIXEL).round())
 			for y in range(-4,5):

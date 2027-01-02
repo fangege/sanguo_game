@@ -1,5 +1,5 @@
 {
- "version": "3.0",
+ "version": "3.1",
  "id": "realm",
  "name": "三分归一",
  "seed": 31,
@@ -22,23 +22,23 @@
    "gththhggggggggtfhggghg.fhmmmmm~mmmgfthh~h.t.mmm.g.fg..~~.h~g~~~gtg~~~~~~~~~~~~~~",
    "gfgtggftghftfgggttghgh.......~hmmmtgthg~....mmm.....~~gg.....ggg~~~~~~~~~~~~~~~~",
    "hgfgggghffghgfhthggggmg..hg~~~hmmghttgh~g.mm.m..hf~~~ghgfhgh.fg~~~~~~~~~~~~~~~~~",
-   "hgftgggfgthggffffghfgm..h~~........hhgh~~~mm.~~~~~..ghtghgg.~~~~~~~~~~~~~~~~~~~~",
+   "hgftgggfgthggffffghfgm..h~~........hhgh~~~mm.~~~~~...htghgg.~~~~~~~~~~~~~~~~~~~~",
    "gfffhgfhtghfggffghgtmmm.~~t.thg.ffg.hfmm.m~~~~.......ghggfh.h~~~~~~~~~~~~~~~~~~~",
    "ghgggggghtggghghgghhmmh~h...gth................f...........g~~~~~~~~~~~~~~~~~~~~",
    "ghgggfftghffgfthghggmmm~..mm.mmm.mmm.mmmgh..mm...h.gg~~~~~~~~~~~~~~~~~~~~~~~~~~~",
    "fgghgfmgtgghfgfggtffm~~mm.mm.mm.mmm.mmmmmm..m.hf~~~~~.hf...gfg~~~~~~~~~~~~~~~~~~",
-   "ttfgffmmfmmhtgggtttfg~mmmm.mm...~~~~~gmmmmm.m.g~~.hghh.g.g..ffg~~~~~~~~~~~~~~~~~",
-   "gfghfmmmmmmmmmthggmmmmmmgm.mf......h~~~~mh.gm.hg..ggh.......gfg~~~~~~~~~~~~~~~~~",
+   "ttfgffmmfmmhtgggtttfg~mmmm.mm...~~~~~gmmmsm...g~~.hghh.g.g..ffg~~~~~~~~~~~~~~~~~",
+   "gfghfmmmmmmmmmthggmmmmmmgm.mf......h~~~~.g.gm.hg...gh........fg~~~~~~~~~~~~~~~~~",
    "fgfgghfhmmmmmmmmgmmmmmmmft.mmm.mmmmmghgf~h..mg.g.g.gf.fg~~~~tftf~~~~~~~~~~~~~~~~",
    "hgghggtggmmtmmmmmm~mhgmmg.g.f..g.......g~~~..........g~~h..~~~~~~~~~~~~~~~~~~~~~",
-   "ghfhtfggffggtgmmmmm~hhmmf.h...t...gf....g.f~~~~......~~hf.....hf~~~~~~~~~~~~~~~~",
-   "gghggffftgghfggmmgh~fmmmg...f.f......gm.....f~~~~~~~~....g.t..fg~~~~~~~~~~~~~~~~",
-   "ffhgffghttfggghghhfg~gmmht.......gt~~~~~~~~~~~........f...h....f~~~~~~~~~~~~~~~~",
+   "ghfhtfggffggtgmmmmm~hhmmf.h...t...gf....g.f~~~~......~~hf.....hs~~~~~~~~~~~~~~~~",
+   "gghggffftgghfggmmgh~fmmmt...f.f......gm.....f~~~~~~~~....g.t..g.~~~~~~~~~~~~~~~~",
+   "ffhgffghttfggghghhfg~gmm.t.......gt~~~~~~~~~~~........f...h....g~~~~~~~~~~~~~~~~",
    "gggtgggtfgfhgghfgtg~ftmmgg~~~fh.~~~fmmmm.th...gh...g.tg.......h~~~~~~~~~~~~~~~~~",
-   "hgffhfggghggggtgghhg~ggmm~~.g~~~~ggfmmmm....g.gf.g.h....g.gmm.f~~~~~~~~~~~~~~~~~",
-   "ghgggfggfgfhghhfgfgf~gm~~f.fgggggmmmmmhf.h.tf.h.gg..gtg..mmm..~~~~~~~~~~~~~~~~~~",
+   "hgffhfggghggggtgghhg~ggmm~~.g~~~~ggfmmm.....g.gf.g.h....g.gmm.f~~~~~~~~~~~~~~~~~",
+   "ghgggfggfgfhghhfgfgf~gm~~f.fgggggmmmmmhg.h.tf.h.gg..gt...mmm..~~~~~~~~~~~~~~~~~~",
    "hffgfgghfffhttghhttgf~~~mmm.tgggmmmmmmfgg..fth...........mmm.g~~~~~~~~~~~~~~~~~~",
-   "fgfgftthtggggggftthhfggmmm..tgmmmmmmmmfgh.gggg.f.fthghmm.m..g~~~~~~~~~~~~~~~~~~~",
+   "fgfgftthtggggggftthhfggmmm..t.mmmmmmmmfgh.gggg.f.fthghmm.m...~~~~~~~~~~~~~~~~~~~",
    "ggggfgfggffthgfhhhfghghtmm.mmmhmmmmmmmmmm........ghmmmmmm..ff~~~~~~~~~~~~~~~~~~~",
    "ffgghfggggtfhhgg..........mmmmmmmhghmmmm.mgm.mm.fmmmmmmmmgg~~~~~~~~~~~~~~~~~~~~~",
    "tgfgghggtftggtfg.fhfgmmftg.gmmmmhggf~~fm.mmm.mmmmmmmmmmgggt~~~~~~~~~~~~~~~~~~~~~",
@@ -167,7 +167,7 @@
    "id": "cd",
    "name": "成都",
    "at": [
-    25,
+    24,
     26
    ],
    "type": "city"
@@ -212,7 +212,7 @@
    "id": "yf",
    "name": "鱼复",
    "at": [
-    35,
+    36,
     23
    ],
    "type": "city"
@@ -262,7 +262,7 @@
    "id": "nz",
    "name": "南中",
    "at": [
-    27,
+    29,
     31
    ],
    "type": "city"
@@ -280,8 +280,8 @@
    "id": "xy",
    "name": "襄阳",
    "at": [
-    42,
-    22
+    40,
+    21
    ],
    "type": "city"
   },
@@ -289,8 +289,8 @@
    "id": "wc",
    "name": "宛城",
    "at": [
-    43,
-    19
+    44,
+    20
    ],
    "type": "city"
   },
@@ -298,7 +298,7 @@
    "id": "xn",
    "name": "夏口",
    "at": [
-    48,
+    47,
     23
    ],
    "type": "city"
@@ -323,7 +323,7 @@
    "id": "hf",
    "name": "合肥",
    "at": [
-    55,
+    56,
     21
    ],
    "type": "city"
@@ -366,7 +366,7 @@
    "id": "gl",
    "name": "广陵",
    "at": [
-    59,
+    60,
     21
    ],
    "type": "city"
@@ -384,7 +384,7 @@
    "id": "wl",
    "name": "武陵",
    "at": [
-    40,
+    39,
     28
    ],
    "type": "city"
@@ -411,7 +411,7 @@
    "id": "cc",
    "name": "柴桑",
    "at": [
-    51,
+    50,
     26
    ],
    "type": "city"
@@ -470,8 +470,8 @@
    "id": "wj",
    "name": "吴郡",
    "at": [
-    62,
-    26
+    63,
+    25
    ],
    "type": "city"
   },
@@ -495,7 +495,7 @@
    "id": "kj",
    "name": "会稽",
    "at": [
-    59,
+    60,
     27
    ],
    "type": "city"
@@ -504,8 +504,8 @@
    "id": "dy",
    "name": "丹阳",
    "at": [
-    55,
-    27
+    54,
+    29
    ],
    "type": "city"
   },
@@ -587,7 +587,7 @@
    "type": "city",
    "at": [
     46,
-    18
+    16
    ]
   },
   {
@@ -595,8 +595,8 @@
    "name": "汝南",
    "type": "city",
    "at": [
-    49,
-    20
+    50,
+    21
    ]
   },
   {
@@ -613,7 +613,7 @@
    "name": "濮阳",
    "type": "city",
    "at": [
-    51,
+    52,
     15
    ]
   },
@@ -640,7 +640,7 @@
    "name": "邺",
    "type": "city",
    "at": [
-    47,
+    48,
     13
    ]
   },
@@ -784,8 +784,8 @@
    "name": "临海",
    "type": "city",
    "at": [
-    61,
-    29
+    60,
+    31
    ]
   },
   {
@@ -6071,6 +6071,206 @@
    [
     57,
     25
+   ]
+  ],
+  [
+   [
+    25,
+    26
+   ],
+   [
+    24,
+    26
+   ]
+  ],
+  [
+   [
+    27,
+    31
+   ],
+   [
+    28,
+    31
+   ]
+  ],
+  [
+   [
+    28,
+    31
+   ],
+   [
+    29,
+    31
+   ]
+  ],
+  [
+   [
+    42,
+    22
+   ],
+   [
+    41,
+    21
+   ]
+  ],
+  [
+   [
+    41,
+    21
+   ],
+   [
+    40,
+    21
+   ]
+  ],
+  [
+   [
+    40,
+    21
+   ],
+   [
+    41,
+    22
+   ]
+  ],
+  [
+   [
+    43,
+    19
+   ],
+   [
+    44,
+    20
+   ]
+  ],
+  [
+   [
+    44,
+    20
+   ],
+   [
+    43,
+    20
+   ]
+  ],
+  [
+   [
+    40,
+    28
+   ],
+   [
+    39,
+    28
+   ]
+  ],
+  [
+   [
+    62,
+    26
+   ],
+   [
+    62,
+    25
+   ]
+  ],
+  [
+   [
+    62,
+    25
+   ],
+   [
+    63,
+    25
+   ]
+  ],
+  [
+   [
+    55,
+    28
+   ],
+   [
+    54,
+    29
+   ]
+  ],
+  [
+   [
+    49,
+    21
+   ],
+   [
+    50,
+    21
+   ]
+  ],
+  [
+   [
+    51,
+    15
+   ],
+   [
+    52,
+    15
+   ]
+  ],
+  [
+   [
+    52,
+    15
+   ],
+   [
+    52,
+    16
+   ]
+  ],
+  [
+   [
+    60,
+    30
+   ],
+   [
+    60,
+    31
+   ]
+  ],
+  [
+   [
+    60,
+    31
+   ],
+   [
+    61,
+    30
+   ]
+  ],
+  [
+   [
+    29,
+    31
+   ],
+   [
+    29,
+    30
+   ]
+  ],
+  [
+   [
+    29,
+    30
+   ],
+   [
+    28,
+    30
+   ]
+  ],
+  [
+   [
+    28,
+    30
+   ],
+   [
+    27,
+    30
    ]
   ]
  ],

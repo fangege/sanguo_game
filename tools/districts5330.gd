@@ -35,7 +35,7 @@ func run():
 			check(not s.river.water.has_point(p) and d.observed(s,p)!="","water or no side")
 			if p in d.distance and d.distance[p]:
 				check(s.graph.weights[p].keys().any(func(n):return d.owner[n]==d.owner[p] and d.distance.get(n,99999999)<d.distance[p]),"path "+str(p))
-		check(seen.size()==1207 and d.isolated.size()==4 and d.via_water.size()==3,"components")
+		check(seen.size()==1214 and d.isolated.size()==4 and d.via_water.is_empty(),"components")
 		var names={}
 		for x in s.cfg.starts:names[x]=s.side_name(x)
 		world.years[year]={sides=control,names=names}

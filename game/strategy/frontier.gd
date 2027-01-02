@@ -32,7 +32,12 @@ func flood(s,starts,limit):
 const YANGTZE_BANK=[[31,29],[32,29],[33,28]]
 
 func limits(s):
-	var reach=flood(s,s.cities.keys(),SITE_RADIUS)
+	# Preserve old western approaches, including tiles occupied by saved convoys.
+	var seats=s.cities.keys()
+	for xy in s.PRE_SPACING.values():
+		var p=s.idx(xy)
+		if p%s.w<WEST_COLUMNS:seats.append(p)
+	var reach=flood(s,seats,SITE_RADIUS)
 	var anchors=s.river.docks.duplicate()
 	for route in s.map.roads:
 		for xy in route:anchors[s.idx(xy)]=true

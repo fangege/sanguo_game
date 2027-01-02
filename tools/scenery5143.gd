@@ -43,18 +43,23 @@ func run():
 			if a.p>=b.p:continue
 			pairs+=1
 			closest=mini(closest,dist[b.p])
-			check(dist[b.p]>=3,a.title+" / "+b.title)
-	check(towns.size()==61 and pairs==1830 and s.cities.size()==77,"城市数量")
+			check(dist[b.p]>=4,a.title+" / "+b.title)
+	check(towns.size()==61 and pairs==1830 and s.cities.size()==81,"城市数量")
 	for pair in [["n7","wc"],["cd","ja"],["dy","jy"],["n10","n11"]]:
 		var a=s.by_id[pair[0]]
 		var b=s.by_id[pair[1]]
 		print(pair," ",distances(s,a)[b])
-		check(distances(s,a)[b]==3,"保留两格")
-	for id in s.OLD_SEATS:
+		check(distances(s,a)[b]>=4,"保留三格")
+	var sites=s.OLD_SEATS.duplicate()
+	sites.merge(s.PRE_SPACING,true)
+	for id in sites:
 		var p=s.by_id[id]
 		check(s.graph.has_point(p) and not p in s.state.buildings,"城址 "+id)
 		check(s.links[p].any(func(q):return s.edge(p,q) in s.roads),"接路 "+id)
-		check(s.links[p].has(s.idx(s.OLD_SEATS[id])),"只移动一格 "+id)
+		check(distances(s,p)[s.idx(sites[id])]<=2,"局部移城 "+id)
+		check(not geo.water(s.point(p)) and not s.river.water.has_point(p),"避水 "+id)
+		check(not p in s.river.docks,"码头独立 "+id)
+		check(s.links[p].filter(func(q):return s.war.land_edge(s,q,p)).size()>=3,"陆路入口 "+id)
 		for i in [-9,0,9]:
 			for j in [-5,0,5]:
 				check(absf(w.ground(s.point(p)+Vector2(i,j))-w.place(p).y)<.4,"城基 "+id)
@@ -100,7 +105,7 @@ func run():
 		w.update(0,g.cam.position)
 		check(w.ground_paint.get_shader_parameter("decor_water")!=null,"主题水纹 "+style)
 		check(w.geography.summits.size()==5 and first==w.geography.summits[0].global_transform,"山体固定")
-		check(s.cells==cells and s.roads==roads and links==s.graph.get_point_ids() and s.roads.size()==(542 if s.map.has("lakes") else 543),"路网不变")
+		check(s.cells==cells and s.roads==roads and links==s.graph.get_point_ids() and s.roads.size()==562,"路网不变")
 		check(s.river.docks==docks and water==s.river.water.get_point_ids() and s.map.walk.crossings.size()==s.piers.size() and s.map.rivers.size()==5,"航线不变")
 	var args=OS.get_cmdline_user_args()
 	if args:
