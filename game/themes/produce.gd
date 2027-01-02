@@ -28,14 +28,14 @@ func suitable(w,p,r):
 	if s.cells[i]=="~" or s.terrain_at(i)==3 or i in s.state.buildings:return false
 	if w.staging_area(p):return false
 	var y=w.ground(p)
-	if y<.06:return false
+	if y-w.level(p)<.06:return false
 	var dx=(w.ground(p+Vector2.RIGHT*r)-w.ground(p-Vector2.RIGHT*r))/(2.*r)
 	var dz=(w.ground(p+Vector2.DOWN*r)-w.ground(p-Vector2.DOWN*r))/(2.*r)
 	if absf(dx)+absf(dz)>.32:return false
 	for j in 8:
 		var q=p+Vector2.from_angle(PI*j/4.)*r
 		var h=w.ground(q)
-		if h<.045 or absf(h-y-dx*(q.x-p.x)-dz*(q.y-p.y))>.36 or w.staging_area(q):return false
+		if h-w.level(q)<.045 or absf(h-y-dx*(q.x-p.x)-dz*(q.y-p.y))>.36 or w.staging_area(q):return false
 	for a in [i]+s.links[i]:
 		for b in s.links[a]:
 			if s.roads.has(s.edge(a,b)) and Geometry2D.get_closest_point_to_segment(p,s.point(a),s.point(b)).distance_squared_to(p)<39.:return false

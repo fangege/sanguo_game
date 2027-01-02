@@ -14,6 +14,16 @@ func camera(g, dt):
 			lift-=.83*proximity*(1.-smoothstep(14.,32.,g.distance))
 	var p=g.world.at(g.smooth)+Vector3.UP*lift
 	g.cam.position=p+Vector3(sin(g.yaw)*cos(g.pitch),sin(g.pitch),cos(g.yaw)*cos(g.pitch))*g.distance
+	# Keep close views above the hillside behind the focus. Do not change
+	# the player's saved zoom, heading or pitch.
+	var eye=g.cam.position
+	var rise=0.
+	for j in range(1,9):
+		var t=j/8.
+		var q=p.lerp(eye,t)
+		var floor_y=g.world.surface(g.world.logical_map(Vector2(q.x,q.z)))
+		rise=maxf(rise,(floor_y+1.3*t-q.y)/t)
+	g.cam.position.y+=rise
 	g.cam.look_at(p)
 
 func screen(g, v):

@@ -10,7 +10,7 @@ varying vec2 world_xz;
 void vertex(){
  world_xz=(MODEL_MATRIX*vec4(VERTEX,1.)).xz;
  NORMAL=vec3(0.,1.,0.);
- VERTEX.y=-.05+.038*sin(world_xz.x*.87+world_xz.y*1.5-TIME*1.48)+.018*cos(world_xz.y*2.8-TIME);
+ VERTEX.y=UV2.x-.05+.038*sin(world_xz.x*.87+world_xz.y*1.5-TIME*1.48)+.018*cos(world_xz.y*2.8-TIME);
 }
 void fragment(){
  vec2 p=world_xz;

@@ -113,7 +113,7 @@ func forests(w,key,group,far_zone):
 		var a=sim.point(i)
 		if t=="t" and not far_zone and detailed:
 			var field=a+Vector2(-4.4,4.9)
-			var clear_plot=not w.staging_area(field) and w.ground(field)>.1
+			var clear_plot=not w.staging_area(field) and w.relief(field)>.1
 			for other in sim.links[i]:
 				if sim.roads.has(sim.edge(i,other)) and Geometry2D.get_closest_point_to_segment(field,a,sim.point(other)).distance_to(field)<3.8:clear_plot=false
 			if clear_plot:
@@ -132,7 +132,8 @@ func forests(w,key,group,far_zone):
 			if i in sim.cities and sim.cities[i].id in w.catalog:continue
 			var to_city=b.distance_to(sim.point(sim.by_id.cd))
 			if to_city<11:continue
-			if p.y<.08 or (sim.legal(i) and b.distance_to(a)<6.5) or (i in sim.cities and b.distance_to(a)<8):continue
+			var local=p.y-w.level(b)
+			if local<.08 or (sim.legal(i) and b.distance_to(a)<6.5) or (i in sim.cities and b.distance_to(a)<8):continue
 			var road=false
 			for other in sim.links[i]:
 				if sim.roads.has(sim.edge(i,other)) and Geometry2D.get_closest_point_to_segment(b,a,sim.point(other)).distance_to(b)<2.4:road=true
@@ -142,13 +143,13 @@ func forests(w,key,group,far_zone):
 				if not far_zone:w.part(p,Vector3.ONE*f,"rush","reed",j)
 				continue
 			var climate=w.climate_at(b) if detailed else ""
-			if climate=="gobi" and p.y>.56 and p.y<6.:
+			if climate=="gobi" and local>.56 and local<6.:
 				if not far_zone and j%3==0:w.part(p,Vector3(1.7,.82,1.28)*f,"947342","stone",j)
 				if j%11!=1:continue
-			if climate in ["steppe","plain"] and p.y<3. and t not in ["F","f"] and j%3!=1:
+			if climate in ["steppe","plain"] and local<3. and t not in ["F","f"] and j%3!=1:
 				if not far_zone and not w.light_mode:w.part(p,Vector3.ONE*f,"grass","tuft",j)
 				continue
-			if climate=="palm" and p.y<4.5 and j%3!=0:
+			if climate=="palm" and local<4.5 and j%3!=0:
 				w.part(p,Vector3.ONE*f,"coconut","palm",j*2.4)
 				continue
 			if far_zone and climate=="snow":
@@ -161,23 +162,23 @@ func forests(w,key,group,far_zone):
 				# Cosmetic undergrowth uses the existing road, city and deployment exclusions.
 				# No RNG calls here: the established tree placements must remain stable.
 				if not w.light_mode and climate not in ["snow","gobi"]:
-					if p.y<.56 or p.y>4.2:
+					if local<.56 or local>4.2:
 						if j%3==0:w.part(p,Vector3.ONE*f,"grit","scree",j*.76)
 					elif not (t=="t" and b.x<a.x and b.y>a.y):
 						if j%2==0:w.part(p,Vector3.ONE*f,"grass","tuft",j*1.71)
-				if p.y<.56:
+				if local<.56:
 					w.part(p,Vector3.ONE*f,"rush","reed",j)
 					continue
 				if t=="t" and b.x<a.x and b.y>a.y:continue
-				if p.y<4.2 and j%5==2 and climate not in ["snow","gobi"]:
+				if local<4.2 and j%5==2 and climate not in ["snow","gobi"]:
 					w.part(p,Vector3.ONE*f,"bloom","flowers",j)
 					if j%2==0:w.part(p+Vector3.UP*.35,Vector3(1.7,.98,1.52)*f,"60843b","leaf",j)
 					continue
-			var wooded=climate in ["green","palm","plain"] and p.y>4. and j%4!=0
-			if (p.y>8 and not wooded) or j%13==0:
-				w.part(p,(Vector3(1.63,.86,1.38) if detailed and p.y<8 else Vector3(3.8,3.74,3.35) if detailed else Vector3(2.7,1.33,2.1))*f,["888371","756b59","a39a80"][j%3],"stone",j)
+			var wooded=climate in ["green","palm","plain"] and local>4. and j%4!=0
+			if (local>8 and not wooded) or j%13==0:
+				w.part(p,(Vector3(1.63,.86,1.38) if detailed and local<8 else Vector3(3.8,3.74,3.35) if detailed else Vector3(2.7,1.33,2.1))*f,["888371","756b59","a39a80"][j%3],"stone",j)
 				continue
-			var pine=p.y>4.5 or (a.y<300 and j%4!=0) or j%5==1
+			var pine=local>4.5 or (a.y<300 and j%4!=0) or j%5==1
 			if climate=="snow":pine=true
 			elif wooded:pine=j%3==1
 			elif climate=="palm":pine=false

@@ -64,7 +64,7 @@ func run():
 	await process_frame
 	await process_frame
 	g.hud.territories.refresh(g.hud)
-	check(g.hud.territories.painted.size()==1207 and g.hud.territories.seams.size()>0,"political map")
+	check(g.hud.territories.painted.size()==s.graph.weights.size() and g.hud.territories.seams.size()>0,"political map")
 	for year in ["190","196","228"]:
 		for side in s.eras.campaigns[year].starts:
 			var preview=g.hud.lords.projection(g.hud,year,side)

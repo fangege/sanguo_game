@@ -95,7 +95,7 @@ func update(w,time):
 			heading=atan2(dir.x,dir.y)
 		n.rotation.y=heading
 		var at=w.at(pos)
-		if sea:at.y=.34+.065*sin(time*2.1+t.id)
+		if sea:at.y=w.level(pos)+.34+.065*sin(time*2.1+t.id)
 		n.position=at
 		n.scale=Vector3.ONE*clampf(w.get_parent().distance/60.,1.,1.5)
 	for id in fleet.keys():

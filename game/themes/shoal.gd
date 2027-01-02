@@ -42,7 +42,7 @@ static func clear_water(w,v):
 	for z in range(-12,13,3):
 		for x in range(-12,13,3):
 			var p=w.logical_map(v+Vector2(x,z))
-			if w.ground(p)>-.16 or w.sim.cells[w.sim.nearest(p)]!="~":return false
+			if w.relief(p)>-.16 or w.sim.cells[w.sim.nearest(p)]!="~":return false
 	return true
 
 func shape(kind):

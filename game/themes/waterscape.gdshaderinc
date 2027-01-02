@@ -31,3 +31,12 @@ vec3 seat_paths(vec3 base,vec2 uv,float grain){
  float gap=min(length(vec2(max(0.,side.x-9.),side.y)),length(vec2(max(0.,east.x-9.),east.y)));
  return mix(base,vec3(.52,.33,.14)*(.88+.21*grain),1.-smoothstep(.7,1.17,gap+.22*(grain-.5)));
 }
+
+// Inland floodplains keep their banks and roads at any elevation.
+vec3 highland(vec3 base, vec2 relief){
+ float plateau=smoothstep(6.,22.,relief.x);
+ float frost=smoothstep(26.,38.,relief.x+relief.y*.62);
+ vec3 stone=base*vec3(.86,.95,1.08)+vec3(.013,.012,.02);
+ vec3 snow=vec3(.56,.68,.74)+.33*base;
+ return mix(mix(base,stone,.68*plateau),snow,frost*.74*smoothstep(.35,2.6,relief.y));
+}

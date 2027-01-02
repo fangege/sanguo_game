@@ -144,7 +144,7 @@ func trace(h,t):
 	for q in t.path:
 		left-=s.freight.graph.weights[node][q]
 		var xy=g.world.place(q%s.freight.SEA)
-		if q>=s.freight.SEA:xy.y=.34
+		if q>=s.freight.SEA:xy.y=g.world.level(s.point(q%s.freight.SEA))+.34
 		var point=g.screen(xy+Vector3.UP*.45)
 		if point.x>=0 and point.y>72 and point.y<644:
 			var ink=h.gold if left>=0 else h.mist

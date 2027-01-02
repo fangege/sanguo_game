@@ -19,10 +19,23 @@ func hit(g, pos):
 	var ray=g.cam.project_ray_normal(pos)
 	if ray.y>=-.01:return -1
 	var origin=g.cam.project_ray_origin(pos)
-	var p=origin-ray*(origin.y/ray.y)
-	for j in 3:
-		var alt=g.world.ground(g.world.logical_map(Vector2(p.x,p.z)))
-		p=origin+ray*((alt-origin.y)/ray.y)
+	# Find the first visible surface. Iterating from the ocean plane skips
+	# mountains at a shallow pitch and can select a tile behind a ridge.
+	var start=maxf(0.,(origin.y-g.world.max_elevation-1.)/-ray.y)
+	var stop=(origin.y+2.)/-ray.y
+	var stride=maxf(2.,(stop-start)/160.)
+	var end=start
+	while end<stop:
+		var q=origin+ray*end
+		if q.y<=g.world.surface(g.world.logical_map(Vector2(q.x,q.z))):break
+		start=end
+		end=minf(end+stride,stop)
+	for j in 9:
+		var mid=(start+end)*.5
+		var q=origin+ray*mid
+		if q.y>g.world.surface(g.world.logical_map(Vector2(q.x,q.z))):start=mid
+		else:end=mid
+	var p=origin+ray*end
 	var summit=g.world.geography.summit_at(origin,p)
 	if summit>=0:return summit
 	var v=g.world.logical_map(Vector2(p.x,p.z))

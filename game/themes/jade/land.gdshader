@@ -9,7 +9,7 @@ uniform sampler2D tiles : source_color,filter_linear_mipmap_anisotropic,repeat_d
 varying vec3 world;
 varying vec3 axis;
 void vertex(){
- world=VERTEX;
+ world=VERTEX;world.y=UV2.y;
  axis=NORMAL;
 }
 vec3 stone(vec2 q){
@@ -120,6 +120,7 @@ void fragment(){
  ROUGHNESS=mix(ROUGHNESS,.29,puddle);
  ALBEDO*=1.-.12*zone.r;
  ALBEDO=seat_paths(ALBEDO,UV,fine.r);
+ ALBEDO=highland(ALBEDO,UV2);
  ALBEDO=wash_water(ALBEDO,UV,p,fine.r,lane,true);
  // Recolour decorative tributaries only inside their mapped footprint.
  float stream=texture(decor_water,decor_uv(UV*vec2(1458.,792.)-13.5)).r;

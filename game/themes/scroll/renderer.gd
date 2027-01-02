@@ -121,8 +121,8 @@ func footprint(id):
 func scatter(w,bins,used,p,id,f,angle):
 	if w.staging_area(p):return false
 	var pos=w.at(p)
-	if pos.y<.04 or (id!=6 and w.sim.terrain_at(w.sim.nearest(p))==3):return false
-	if id>=10 and (pos.y>2.2 or absf(w.ground(p+Vector2(2.,1.))-pos.y)>.42):return false
+	if w.relief(p)<.04 or (id!=6 and w.sim.terrain_at(w.sim.nearest(p))==3):return false
+	if id>=10 and (w.relief(p)>2.2 or absf(w.ground(p+Vector2(2.,1.))-pos.y)>.42):return false
 	var ground=Vector2(pos.x,pos.z)
 	var room=clearance(ground)-1.58
 	var size=minf(f,room/footprint(id))
@@ -145,15 +145,15 @@ func decorate(w,key,small,bins,used):
 				var p=center+Vector2.from_angle(a)*(15.8+float((j*7+i)%8))
 				if j%3==0:scatter(w,bins,used,p,10+i%3,.85,a)
 				else:scatter(w,bins,used,p,2 if j%4==1 else 0,.96,a)
-		if w.ground(center)<-5.:continue
+		if w.relief(center)<-5.:continue
 		for j in (2 if small else 5):
 			var a=phase+2.4*j
 			var p=center+Vector2.from_angle(a)*(5.+(i+j)%4)
-			var height=w.ground(p)
+			var height=w.relief(p)
 			if height<.05:continue
 			var shore=false
 			for dir in [Vector2.UP,Vector2.RIGHT,Vector2.DOWN,Vector2.LEFT]:
-				if w.ground(p+dir*3.3)<0.:
+				if w.relief(p+dir*3.3)<0.:
 					shore=true
 					break
 			if shore:
@@ -161,7 +161,7 @@ func decorate(w,key,small,bins,used):
 				if not small:
 					for n in 4:
 						var q=p+Vector2.from_angle(a+n*2.4)*2.8
-						if w.ground(q)<1.:scatter(w,bins,used,q,6 if n%2 else 7,.86,a)
+						if w.relief(q)<1.:scatter(w,bins,used,q,6 if n%2 else 7,.86,a)
 				continue
 			if j==0 or j==1 and not small:
 				var kind=3 if height>2. else 2 if i%13==0 else 4 if i%9==0 else i%2
@@ -184,18 +184,19 @@ func forests(w,key,group,far_zone):
 		if k>6 and k<10 or k>12:continue
 		if w.staging_area(p) or w.sim.terrain_at(w.sim.nearest(p))==3:continue
 		var pos=w.at(p)
-		if pos.y<.08:continue
+		var local=pos.y-w.level(p)
+		if local<.08:continue
 		var room=clearance(Vector2(pos.x,pos.z))-1.55
 		var f=clampf(entry[2],.67,1.45)
 		var id=3 if k==4 else k
 		var scale=Vector3.ONE
 		if k==6:
-			if pos.y<2. or room<1.75:continue
+			if local<2. or room<1.75:continue
 			id=20+absi(roundi(p.x*17.+p.y*31.))%4
-			var radius=minf(room,clampf((2.6+.27*pos.y)*f,2.,6.8))
+			var radius=minf(room,clampf((2.6+.27*local)*f,2.,6.8))
 			scale=Vector3(radius,radius*(.68+.16*(id-20)),radius*.83)
 		else:
-			if room<1.45 or k>=10 and pos.y<.4:continue
+			if room<1.45 or k>=10 and local<.4:continue
 			if small and k<6 and f<.86:continue
 			scale*=minf(room/footprint(id),f*(1. if k>=10 else 1.12))
 			if scale.x<.62:continue

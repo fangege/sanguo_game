@@ -2,7 +2,7 @@ extends "res://game/citadel.gd"
 
 # Positions are measured in projected world space, after terrain sculpting.
 static func bed(w,q):
-	return w.ground(w.logical_map(q))
+	return w.relief(w.logical_map(q))
 
 static func locate(w,i):
 	var s=w.sim
@@ -70,7 +70,9 @@ func build(w,i,site):
 	for j in steps:
 		var z=start+(j+.5)*stride
 		var h=.32
-		for x in [-.8,0.,.8]:h=maxf(h,bed(w,site.base+axis*z+across*x)+.16)
+		for x in [-.8,0.,.8]:
+			var p=w.logical_map(site.base+axis*z+across*x)
+			h=maxf(h,w.ground(p)-site.level+.16)
 		heights.append(h)
 	for j in range(steps-2,-1,-1):heights[j]=maxf(heights[j],heights[j+1]-.17)
 	for j in range(1,steps):heights[j]=maxf(heights[j],heights[j-1]-.17)

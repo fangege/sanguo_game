@@ -7,7 +7,7 @@ uniform sampler2D paths : filter_linear_mipmap,repeat_disable;
 uniform sampler2D detail_map : filter_linear_mipmap,repeat_enable;
 varying vec3 terrain;
 varying float steepness;
-void vertex(){terrain=VERTEX;steepness=1.-abs(NORMAL.y);}
+void vertex(){terrain=VERTEX;terrain.y=UV2.y;steepness=1.-abs(NORMAL.y);}
 vec3 swatch(vec2 q,vec2 page){
  vec2 fold=1.-abs(fract(q*.5)*2.-1.);
  return textureGrad(atlas,page+.009+fold*.482,dFdx(q)*.482,dFdy(q)*.482).rgb;
@@ -94,6 +94,7 @@ void fragment(){
  ROUGHNESS=mix(.95,.46,wet);
  ROUGHNESS=mix(ROUGHNESS,.29,puddle);
  ALBEDO=seat_paths(ALBEDO,UV,mid.g);
+ ALBEDO=highland(ALBEDO,UV2);
  ALBEDO=wash_water(ALBEDO,UV,p,mid.g,trail,true);
  float fringe=1.-smoothstep(.18,.85,texture(ground_types,UV).a);
  ALBEDO=mix(ALBEDO,vec3(.61,.68,.72)*dot(ALBEDO,vec3(.28,.59,.13)),fringe*.81);

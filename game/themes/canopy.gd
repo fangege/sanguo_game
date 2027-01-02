@@ -18,7 +18,7 @@ func prepare(w):
 		var climate=w.climate_at(a)
 		if climate=="gobi" or i in w.sim.cities or w.sim.terrain_at(i)==3:continue
 		if t not in ["f","F"] and not (t in ["m","h"] and climate in ["green","snow","palm"] and i%3!=0):continue
-		if w.ground(a)>12.:continue
+		if w.relief(a)>12.:continue
 		for x in range(floori((a.x-16)/w.CHUNK),floori((a.x+16)/w.CHUNK)+1):
 			for y in range(floori((a.y-16)/w.CHUNK),floori((a.y+16)/w.CHUNK)+1):
 				var key=Vector2i(x,y)
@@ -47,7 +47,7 @@ func clearance(w,p):
 	for j in s.links[i]:
 		if s.roads.has(s.edge(i,j)):
 			d=minf(d,p.distance_to(Geometry2D.get_closest_point_to_segment(p,a,s.point(j)))-3.7)
-	return smoothstep(0.,2.4,d)*smoothstep(.58,1.48,w.ground(p))*(1.-smoothstep(10.,13.,w.ground(p)))
+	return smoothstep(0.,2.4,d)*smoothstep(.58,1.48,w.relief(p))*(1.-smoothstep(10.,13.,w.relief(p)))
 
 var roots={}
 var points=PackedVector3Array()
@@ -123,7 +123,7 @@ func build(w,key):
 			if density<.09 or rng.randf()>.64+.36*density:continue
 			var climate=w.climate_at(p)
 			var snow=climate=="snow"
-			var pine=snow or (climate!="palm" and rng.randf()<(.42 if w.ground(p)>6 else .12))
+			var pine=snow or (climate!="palm" and rng.randf()<(.42 if w.relief(p)>6 else .12))
 			var scale=(.5+.57*density)*rng.randf_range(.72,1.25)
 			sites.append(p)
 			crown(w.at(p),scale,pine,snow,rng)

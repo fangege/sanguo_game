@@ -42,7 +42,7 @@ func peaks(w,key,buckets,reduced):
 		var p=w.sim.point(i)
 		if w.staging_area(p):continue
 		var pos=w.at(p)
-		if pos.y<4.1:continue
+		if w.relief(p)<4.1:continue
 		var province=w.climate_at(p)
 		var moist=smoothstep(238.,440.,p.y)
 		var f=.83+.105*sin(i*1.72)
@@ -69,7 +69,7 @@ func peaks(w,key,buckets,reduced):
 			if w.sim.nearest(q)!=i or w.sim.terrain_at(i)==3:continue
 			if w.staging_area(q) or waterside(w,q):continue
 			var base=w.at(q)
-			if base.y<.56:continue
+			if w.relief(q)<.56:continue
 			var size=(.73+.24*cos(j*2.1+i))*(.68 if fringe else 1.)
 			put(buckets,3+(j+i)%3,base-Vector3.UP*.29,Vector3(1.57,1.,1.57)*size,angle)
 
@@ -83,13 +83,14 @@ func replace_site(w,buckets,entry,pos,reduced):
 	var f=entry[2]
 	var climate=w.climate_at(p)
 	var cold=climate=="snow"
+	var local=pos.y-w.level(p)
 	var dry=climate=="gobi"
 	var grove=w.sim.cells[w.sim.nearest(p)] in ["f","F"]
 	if kind==6:
 		if dry:
-			if pos.y>4. and n<.53:return true
+			if local>4. and n<.53:return true
 			return false
-		if pos.y>8. and n>.66:return true
+		if local>8. and n>.66:return true
 		if n<.25 or cold:
 			put(buckets,7,pos-Vector3.UP*.26,Vector3(1.06,.82,1.2)*f,angle)
 			return true
@@ -105,14 +106,14 @@ func replace_site(w,buckets,entry,pos,reduced):
 	var wet=climate=="palm" or p.y>365.
 	var crown=1.63 if wet else 1.48
 	var tree_scale=Vector3(crown,1.11+.19*sin(angle),crown)
-	if pos.y>3. and close_to_town(w,p):tree_scale*=.62
+	if local>3. and close_to_town(w,p):tree_scale*=.62
 	if not reduced and n<.057 and not dry:id=6
-	if not grove and pos.y<2.1:f*=.91
+	if not grove and local<2.1:f*=.91
 	put(buckets,id,pos-Vector3.UP*(.14*f+minf(.33,absf(slope)*.4)),tree_scale*f,angle)
 	if not reduced and n>.68 and f>.8:
 		var q=p+Vector2.from_angle(angle)*1.56
 		var i=w.sim.nearest(q)
-		if w.ground(q)>.19 and w.sim.terrain_at(i)!=3 and not w.staging_area(q) and not waterside(w,q):
+		if w.relief(q)>.19 and w.sim.terrain_at(i)!=3 and not w.staging_area(q) and not waterside(w,q):
 			var clear=true
 			for other in w.sim.links[i]:
 				if w.sim.roads.has(w.sim.edge(i,other)) and Geometry2D.get_closest_point_to_segment(q,w.sim.point(i),w.sim.point(other)).distance_squared_to(q)<9.:clear=false

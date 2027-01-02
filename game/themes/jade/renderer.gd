@@ -105,7 +105,7 @@ func forests(w,key,group,far_zone):
 			var center=w.sim.point(i)
 			for j in 14:
 				var p=center+Vector2.from_angle(j*2.4)*(5.74+1.99*sin(i+j*1.26))
-				if w.staging_area(p) or w.ground(p)<.08:continue
+				if w.staging_area(p) or w.relief(p)<.08:continue
 				var safe=true
 				for n in w.sim.links[i]:
 					if w.sim.roads.has(w.sim.edge(i,n)) and Geometry2D.get_closest_point_to_segment(p,center,w.sim.point(n)).distance_to(p)<3.:safe=false
@@ -127,8 +127,9 @@ func forests(w,key,group,far_zone):
 			if reduced and kind<6 and entry[2]<.85:continue
 			var point=entry[0]
 			var pos=w.at(point)
-			if pos.y<.04 or w.staging_area(point) or w.sim.terrain_at(w.sim.nearest(point))==3:continue
-			if kind>=10 and pos.y<.4:continue
+			var local=pos.y-w.level(point)
+			if local<.04 or w.staging_area(point) or w.sim.terrain_at(w.sim.nearest(point))==3:continue
+			if kind>=10 and local<.4:continue
 			if valley and south.replace_site(w,buckets,entry,pos,reduced):continue
 			if not buckets.has(kind):buckets[kind]=[]
 			var f=entry[2]
@@ -137,7 +138,7 @@ func forests(w,key,group,far_zone):
 				size*=Vector3(1.42,1.27,1.42)
 				pos.y-=.13*f
 			if kind==6:
-				if pos.y<3.:size*=Vector3(.68,.32,.68)
+				if local<3.:size*=Vector3(.68,.32,.68)
 				else:
 					size*=Vector3(.97,.46+.15*sin(point.x),.98)
 					pos.y-=.53*f

@@ -7,7 +7,7 @@ uniform sampler2D roads : filter_linear_mipmap,repeat_disable;
 uniform sampler2D districts : filter_linear_mipmap_anisotropic,repeat_disable;
 varying vec3 world;
 varying float incline;
-void vertex(){world=VERTEX;incline=1.-abs(NORMAL.y);}
+void vertex(){world=VERTEX;world.y=UV2.y;incline=1.-abs(NORMAL.y);}
 void fragment(){
  vec2 p=world.xz;
  vec3 ink=texture(details,p*.008).rgb;
@@ -43,6 +43,7 @@ void fragment(){
  float coast=1.-smoothstep(.16,1.17,h+.31*(broad.g-.5));
  land=mix(land,vec3(.81,.666,.435),.46*coast*(1.-lane));
  ALBEDO=land*(.88+.23*tip.g+.12*(broad.b-.5))*(1.-.17*zone.r);
+ ALBEDO=highland(ALBEDO,UV2);
  ALBEDO=wash_water(ALBEDO,UV,p,tip.g,lane,false);
  float fringe=1.-smoothstep(.18,.85,texture(ground_types,UV).a);
  ALBEDO=mix(ALBEDO,vec3(.61,.68,.72)*dot(ALBEDO,vec3(.28,.59,.13)),fringe*.81);

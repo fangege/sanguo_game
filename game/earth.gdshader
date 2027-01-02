@@ -5,13 +5,13 @@ uniform int style_id=0;
 uniform sampler2D ground_map : source_color,filter_linear_mipmap_anisotropic;
 uniform sampler2D detail_map : filter_linear_mipmap,repeat_enable;
 varying vec3 terrain;
-void vertex(){terrain=VERTEX;}
+void vertex(){terrain=VERTEX;terrain.y=UV2.y;}
 void fragment(){
  vec2 p=terrain.xz;
  vec3 c=texture(ground_map,UV).rgb;
  vec3 m=texture(detail_map,p*.046).rgb;
  float grain=texture(detail_map,p*.43).r;
- float rock=smoothstep(3.,10.,terrain.y);
+ float rock=smoothstep(3.,10.,terrain.y+.16*UV2.x);
  float track=smoothstep(.04,.19,c.r-c.g);
  float furrow=smoothstep(.45,.55,sin((p.x+.41*p.y+m.g)*4.7));
  vec3 base=c*mix(vec3(.82,.98,.80),vec3(1.05,.97,.85),track);

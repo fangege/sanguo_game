@@ -31,7 +31,7 @@ var landings={}
 var approaches={}
 func dock_point(i):
 	var tip=landings[i].tip
-	return Vector3(tip.x,2.9,tip.y)
+	return Vector3(tip.x,landings[i].level+2.9,tip.y)
 var river_paint
 var renderer=preload("res://game/themes/standard_renderer.gd").new()
 var style_pack
@@ -72,7 +72,58 @@ var life=preload("res://game/life.gd").new()
 var weather
 var hulls=[]
 var wind
+# Local height controls coastlines and habitat. Apply regional elevation
+# after grading, so structures and water share the exact same triangles.
+var elevation=PackedFloat32Array()
+var local_height=PackedFloat32Array()
+var max_elevation=0.
+
+func raise_terrain():
+	var raw=FileAccess.get_file_as_bytes("res://data/relief.bin")
+	assert(raw.size()==height.size()*2)
+	local_height=height.duplicate()
+	elevation.resize(height.size())
+	for i in height.size():
+		elevation[i]=raw.decode_half(i*2)
+		height[i]+=elevation[i]
+		max_elevation=maxf(max_elevation,height[i])
+	# The river grazes the walls here. Retain the navigable channel but
+	# support both outer corners at the height of the courtyard.
+	for id in ["n6","ls"]:
+		var center=sim.point(sim.by_id[id])
+		var base=(center/2.25).round()
+		var floor_y=ground(center)
+		for j in range(-3,4):
+			for i in range(-4,5):
+				var v=base+Vector2(i,j)
+				var k=int(v.y+6)*648+int(v.x+6)
+				height[k]=floor_y
+				local_height[k]=height[k]-elevation[k]
+	# A broad range can introduce a new crest on a previously clear road.
+	# Cut the saddle only where it rises above both ends.
+	var seats={}
+	for p in sim.graph.weights:seats[p]=logical_at(sim.point(p))
+	for i in seats:
+		var a=seats[i]
+		var point_a=Vector2(a.x,a.z)
+		for j in sim.links[i]:
+			if j<=i or j not in seats:continue
+			var b=seats[j]
+			var limit=maxf(a.y,b.y)+.5
+			for n in range(1,18):
+				if ground(point_a.lerp(Vector2(b.x,b.z),n/18.))>limit:
+					clear_strip(a,b,3.2)
+					break
+
+func level(p):
+	return 0. if elevation.is_empty() else sample_grid(p,elevation)
+func relief(p):
+	return sample_grid(p,height if local_height.is_empty() else local_height)
 func ground(p):
+	return sample_grid(p,height)
+func surface(p):
+	return maxf(ground(p),level(p)-.05)
+func sample_grid(p,grid):
 	var v=(p*(48.0/18)+Vector2(36,36))/6
 	v=v.clamp(Vector2.ZERO,Vector2(647,351))
 	var x=clampi(int(v.x),0,646)
@@ -82,8 +133,8 @@ func ground(p):
 	var u=v.x-x
 	var z=v.y-y
 	if u+z<=1.:
-		return height[a]*(1.-u-z)+height[a+1]*u+height[a+648]*z
-	return height[a+649]*(u+z-1.)+height[a+1]*(1.-z)+height[a+648]*(1.-u)
+		return grid[a]*(1.-u-z)+grid[a+1]*u+grid[a+648]*z
+	return grid[a+649]*(u+z-1.)+grid[a+1]*(1.-z)+grid[a+648]*(1.-u)
 
 # Trim only peaks intruding into the staging areas and legal land corridors.
 # Read the unmodified endpoint heights first so the result is order-independent.
@@ -143,7 +194,14 @@ func clear_strip(a,b,radius):
 			var d=(delta-axis*f).length()
 			var ceiling=lerpf(a.y,b.y,f)+.24
 			if height[k]>ceiling and d<radius+4.:
-				height[k]=lerpf(ceiling,height[k],smoothstep(radius,radius+4.,d))
+				var cut=lerpf(ceiling,height[k],smoothstep(radius,radius+4.,d))
+				if not elevation.is_empty():
+					# Don't move the wetted bed. A dry cut changes the local
+					# datum only if its bottom would otherwise reveal water.
+					if local_height[k]<.08:continue
+					elevation[k]=minf(elevation[k],cut-.08)
+					local_height[k]=cut-elevation[k]
+				height[k]=cut
 
 # Keep the formation close together on a steep shoulder. A local Y offset
 # would be multiplied again by the camera-dependent scale of the parent.
@@ -215,6 +273,7 @@ func land():
 	arrays.resize(Mesh.ARRAY_MAX)
 	var vertices=PackedVector3Array()
 	var uvs=PackedVector2Array()
+	var contours=PackedVector2Array()
 	var indices=PackedInt32Array()
 	var normals=PackedVector3Array()
 	for j in 352:
@@ -224,6 +283,7 @@ func land():
 			var warped=Vector2(p.x,stretched(p.y))+bends[k]
 			vertices.push_back(Vector3(warped.x,height[k],warped.y))
 			uvs.push_back(Vector2(i/648.,j/352.))
+			contours.push_back(Vector2(elevation[k],local_height[k]))
 			if i<647 and j<351:indices.append_array([k,k+1,k+648,k+1,k+649,k+648])
 	for j in 352:
 		for i in 648:
@@ -234,6 +294,7 @@ func land():
 	arrays[Mesh.ARRAY_VERTEX]=vertices
 	arrays[Mesh.ARRAY_NORMAL]=normals
 	arrays[Mesh.ARRAY_TEX_UV]=uvs
+	arrays[Mesh.ARRAY_TEX_UV2]=contours
 	arrays[Mesh.ARRAY_INDEX]=indices
 	var mesh=ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
@@ -260,13 +321,13 @@ func land():
 	node.material_override=mat
 	add_child(node)
 	var water=MeshInstance3D.new()
-	# Share the shoreline triangulation and UVs. The water vertex shader flattens it.
+	# Share the shoreline triangulation and UVs. UV2 carries river stage and signed bank height.
 	water.mesh=mesh
 	water.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var m=ShaderMaterial.new()
 	m.shader=load("res://game/water.gdshader")
 	var depth=PackedByteArray()
-	for h in height:depth.append(clampi(roundi(h*63.75+127.5),0,255))
+	for h in local_height:depth.append(clampi(roundi(h*63.75+127.5),0,255))
 	m.set_shader_parameter("bottom",ImageTexture.create_from_image(Image.create_from_data(648,352,false,Image.FORMAT_R8,depth)))
 	m.set_shader_parameter("detail_map",noise_tex)
 	river_paint=m
@@ -404,7 +465,7 @@ func stream():
 				var pier=MeshInstance3D.new()
 				pier.mesh=landing.mesh
 				pier.name="Landing_"+str(i)
-				pier.position=Vector3(landing.base.x,0,landing.base.y)
+				pier.position=Vector3(landing.base.x,landing.level,landing.base.y)
 				pier.rotation.y=atan2(landing.axis.x,landing.axis.y)
 				group.add_child(pier)
 			if i in sim.state.buildings:facility(place(i),sim.state.buildings[i])
@@ -598,7 +659,9 @@ func build(s):
 				var tile=Vector2i(x,y)
 				if not approaches.has(tile):approaches[tile]=[]
 				approaches[tile].append(landings[i])
+	raise_terrain()
 	for i in landings:
+		landings[i].level=level(logical_map(landings[i].tip))
 		landings[i].mesh=Landing.new().build(self,i,landings[i])
 	shoals=Shoal.plan(self)
 	geography.build(self)
@@ -630,7 +693,7 @@ func build(s):
 	life.start(self)
 func sea_point(a):
 	var pos=a.pos
-	if ground(pos)<0:return pos
+	if relief(pos)<0:return pos
 	var nearest=pos
 	var best=INF
 	for p in a.get("outbound",[]):
@@ -686,8 +749,9 @@ func update(t,eye):
 				moving.add_child(ship)
 				vessels[a.id]=ship
 				ship.scale=Vector3.ONE*1.42
-			var boat=project_map(sea_point(a))
-			vessels[a.id].position=Vector3(boat.x,.32,boat.y)
+			var course=sea_point(a)
+			var boat=project_map(course)
+			vessels[a.id].position=Vector3(boat.x,level(course)+.32,boat.y)
 			vessels[a.id].rotation.y=atan2(a.dir.x,a.dir.y)
 		if not mounts.has(a.id):
 			var root=Node3D.new()
