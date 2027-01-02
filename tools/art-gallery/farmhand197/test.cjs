@@ -1,0 +1,53 @@
+const fs=require('node:fs'),assert=require('node:assert/strict')
+const t=fs.readFileSync(process.argv[2],'utf8')
+const W=Function(t.slice(t.indexOf('const wheels167='),t.indexOf('const meshCache192='))+';return Winter()')()
+let s=W.fresh(),calls=0
+function reset(){
+ s=W.fresh();Object.assign(s,{met:true,cash:280,pos:W.xy('home')});s=W.restore(s)
+ assert(W.valid197(s))
+}
+const act=(op,k,n)=>{
+ const [next,m]=W.act(s,op,k,n)
+ s=W.restore(JSON.parse(JSON.stringify(next)));calls++
+ assert(W.valid189(s)&&W.valid196(s)&&W.valid197(s),op+' '+k);return m
+}
+const hire=k=>act('hire197',k)
+const fail=(k,op='hire197')=>{let before=JSON.stringify(s);assert.throws(()=>act(op,k));assert.equal(JSON.stringify(s),before)}
+const morning=()=>act('sleep','long')
+const eight=()=>act('wait',null,480-s.t)
+const put=(k,n)=>s.store.push({k,n,exp:0})
+const pig=()=>Object.assign(s.estate196,{pen:true,pig:true})
+const field=()=>{Object.assign(s.estate196,{asked:true,pen:true,sales:1,west:true});s.farm.push(...Array.from({length:12},()=>({wild:'',soil:false,wet:0})))}
+const crop=()=>({wild:'',soil:true,wet:0,crop:'crop15',age:0,days:7})
+reset();s.met=false;fail('7');s.met=true;fail('5');s.cash=55;fail('7');s.cash=280;s.pos=W.xy('town');fail('28');s.pos=W.xy('manor');hire('7')
+assert.equal(s.cash,224);fail('28');fail('7');fail('plot3');fail('rice');fail('veg')
+assert(!W.valid197({...s,hire197:{...s.hire197,plot:3}}))
+assert(!W.valid197({...s,hire197:{...s.hire197,end:999}}))
+s.pos=W.xy('home');pig();put('veg',10);put('sow15',12);hire('veg');hire('sow15')
+morning();act('wait',null,119);assert.equal(s.hire197.last,1);eight()
+assert.equal(s.hire197.last,2);assert.equal(s.estate196.feeds,1)
+assert.equal(s.farm.filter(x=>x.crop).length,11)
+assert.equal(W.count(s.store,'sow15'),1);assert.equal(s.farm[1].wild,'weed')
+fail('feed_veg','estate196');act('wait',null,100);assert.equal(s.hire197.notes.length,1)
+morning();act('estate196','feed_veg');eight();assert.equal(s.estate196.feeds,2)
+morning();morning();assert.equal(s.hire197.last,4);assert.equal(s.estate196.feeds,3)
+while(s.day<9)morning()
+assert.equal(s.hire197.notes.length,7);assert.equal(s.hire197.last,8);assert.equal(s.estate196.feeds,5)
+assert.equal(s.cash,224);assert(!W.hired197(s));eight();assert.equal(s.hire197.last,8)
+hire('28');assert.equal(s.cash,28);assert.equal(s.hire197.food,'');assert.equal(s.hire197.end,37)
+for(let d=0;d<29;d++)morning()
+assert.equal(s.hire197.last,37);assert.equal(s.cash,28);assert(!W.hired197(s))
+reset();field();hire('7');assert.equal(s.hire197.plot,3);s.farm=s.farm.map(crop)
+morning();while(W.skyDay(s.day)===2)morning()
+act('wait',null,45);assert.deepEqual(s.help189,[0,12,24]);assert.equal(s.farm.filter(b=>W.wet189(s,b)).length,36)
+eight();assert.equal(s.farm.filter(b=>W.wet189(s,b)).length,48)
+s.farm.slice(36).forEach(b=>{b.age=7;b.fert='manure'})
+hire('leave');morning();eight();assert.equal(W.count(s.store,'crop15'),0)
+hire('pick');s.store=[{k:'log',n:10,exp:0}];s.size=2;morning();eight()
+assert.equal(s.farm.filter(W.ready189).length,12);assert(!s.estate196.westPick);assert(!s.bonus189?.crop15)
+s.size=24;morning();eight();assert.equal(W.count(s.store,'crop15'),31);assert.equal(s.bonus189.crop15,20)
+assert(s.estate196.picked&&s.estate196.westPick);assert(!W.count(s.bag,'crop15'))
+reset();hire('7');put('seed',20);hire('seed');morning();eight();assert.equal(W.count(s.store,'seed'),20);assert(!s.farm.some(b=>b.crop))
+reset();pig();hire('7');hire('crop0');s.bag.push({k:'crop0',n:1,exp:0});morning();eight()
+assert.equal(s.estate196.feeds,0);assert(W.count(s.bag,'crop0')===1)
+console.log('PASS',calls,'actions; 7/28 days, skipped shifts, expiry, harvest, sow, food, duplicate guards, water, saves')
