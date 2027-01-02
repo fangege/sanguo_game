@@ -576,13 +576,39 @@ func tags():
 		var rect=Rect2(g.drag,g.mouse-g.drag).abs()
 		draw_rect(rect,Color(.3,.76,.85,.14))
 		draw_rect(rect,gold,false,1.5)
+# Shared by the city register, army book and the garrison rows.
+const GRAIN=Color("78cbb0")
+func grain_meter(x,y,width,amount,limit,alarm,compact=false):
+	var tint=coral if alarm else amber if amount*4<=limit else GRAIN
+	var label="%d / %d"%[amount,limit]
+	var size=14 if compact else 16
+	while size>12 and font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x>width+4:size-=1
+	center(x,y,label,size,coral if alarm else white)
+	gauge(x-width*.5,y+(23 if compact else 27),width,5 if compact else 6,amount,limit,tint)
+
+func unit_grain_hint(a):
+	if not s.economy.modern and a.men:
+		return s.supply_hint(a).replace("上限","基准")+" · 经典剧本不限制携粮"
+	return s.supply_hint(a)
+
+func unit_grain_meter(a,x,y,compact=false):
+	var limit=s.grain_base(a)
+	var width=102 if compact else 112
+	if not limit:
+		center(x,y+(7 if compact else 14),"免耗粮" if not a.grain else "携粮 %d"%a.grain,14,mist)
+	else:
+		grain_meter(x,y+(3 if compact else 6),width,a.grain,limit,s.supply_alarm(a),compact)
+	var area=Rect2(x-width*.5-3,y,width+6,37 if compact else 53)
+	if area.has_point(g.mouse):
+		explain(area,unit_grain_hint(a))
+
 func squad_book():
 	var units=s.my_units()
 	var pages=maxi(1,ceili(units.size()/7.))
 	g.page=clampi(g.page,0,pages-1)
 	window("我军队伍"+"  ·  %d 队"%units.size(),112)
 	text(515,143,"点击队伍定位，右键目的地即可出发",16,mist)
-	for item in [[263,"编队武将"],[425,"队伍"],[564,"位置 / 状态"],[719,"兵种"],[857,"兵力 / 上限"],[1019,"剩余行动力"],[1193,"管理"]]:
+	for item in [[249,"编队武将"],[367,"队伍"],[480,"位置 / 状态"],[598,"兵种"],[718,"兵力 / 上限"],[863,"携粮 / 上限" if s.economy.modern else "携粮 / 基准"],[1009,"剩余行动力"],[1178,"管理"]]:
 		center(item[0],198,item[1],16,amber)
 	if not units:center(720,394,"暂无队伍，请在己方城池编队出征",20,mist)
 	for i in mini(7,units.size()-g.page*7):
@@ -592,23 +618,29 @@ func squad_book():
 		var points=s.points(a)
 		var cap=s.capacity(a.names)
 		buttons.append([row,"队/"+str(a.id)])
-		explain(row,"、".join(a.names)+" · "+s.supply_hint(a)+" · 士气 %d"%a.morale)
+		if row.has_point(g.mouse):explain(row,"、".join(a.names)+" · "+unit_grain_hint(a)+" · 士气 %d"%a.morale)
 		Art.row(self,row,a.id in g.selected,row.has_point(g.mouse),i)
-		for j in a.names.size():portrait(a.names[j],192+j*50,y+5,43)
-		center(425,y+14,a.names[0]+"队",17,gold)
-		center(564,y+14,"断粮 %d/3"%a.empty_days if a.get("empty_days",0) and s.stationed(a) else s.unit_place(a),16,coral if a.get("empty_days",0) else mist)
-		explain(Rect2(672,y,94,40),s.corps.summary(a))
-		center(719,y+14,s.corps.field_label(a),15,white)
-		center(857,y+4,"%d / %d"%[a.men,cap],16,white)
-		gauge(802,y+34,110,7,a.men,cap,HP)
-		center(1019,y+4,"%d / %d"%[points,s.allowance()],16,amber if points else dim)
-		gauge(964,y+34,110,7,points,s.allowance(),STAMINA)
+		for j in a.names.size():portrait(a.names[j],185+j*43,y+7,39)
+		center(367,y+14,a.names[0]+"队",17,gold)
+		var days=a.get("empty_days",0)
+		var place=s.unit_place(a)
+		var size=16
+		while size>12 and font.get_string_size(place,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x>126:size-=1
+		center(480,y+(4 if days else 14),place,size,mist)
+		if days:center(480,y+26,"断粮 %d/3"%days,15,coral)
+		explain(Rect2(551,y,94,53),s.corps.summary(a))
+		center(598,y+14,s.corps.field_label(a),15,white)
+		center(718,y+4,"%d / %d"%[a.men,cap],16,white)
+		gauge(663,y+33,110,6,a.men,cap,HP)
+		unit_grain_meter(a,863,y)
+		center(1009,y+4,"%d / %d"%[points,s.allowance()],16,amber if points else dim)
+		gauge(954,y+33,110,6,points,s.allowance(),STAMINA)
 		if s.stationed(a):
 			squad_actions(a,y+7,38)
 		elif g.exchange.rules.partners(s,a.id):button(1098,y+7,161,"队间互调","互调/"+str(a.id),jade,true,38)
-		else:center(1179,y+15,"断粮 %d/3"%a.empty_days if a.get("empty_days",0) else "携粮 %d"%a.grain,15,coral if s.supply_alarm(a) else dim)
+		else:center(1179,y+14,"—",15,dim)
 	officer_footer(pages)
-	text(185,647,"驻城保留编队与兵力",16,mist)
+	text(185,647,"驻城先用城粮，不足再用携粮",16,mist)
 	if s.timer>0:box(340,707,760,40);center(720,715,s.note,16,gold)
 
 func squad_actions(a,y,h):
@@ -662,7 +694,7 @@ func window(heading,extra=0):
 	if not s.event and not s.state.ends:button(1048+extra,133,96,"关闭")
 	if not extra and s.timer>0 and not s.event:center(720,654,s.note,16,gold)
 func city_squads(units,own):
-	for col in [[475,"队中武将"],[613,"队伍"],[725,"兵种"],[858,"兵力 / 上限"],[985,"携粮"],[1070,"行动力"],[1185,"管理" if own else ""]]:
+	for col in [[475,"队中武将"],[613,"队伍"],[725,"兵种"],[847,"兵力 / 上限"],[975,"携粮 / 上限" if s.economy.modern else "携粮 / 基准"],[1068,"行动力"],[1185,"管理" if own else ""]]:
 		center(col[0],198,col[1],15,amber)
 	if not units:
 		Art.landscape(self,Rect2(400,294,855,161))
@@ -697,10 +729,10 @@ func city_squads(units,own):
 		explain(Rect2(678,y,94,37),s.corps.summary(a))
 		center(725,y+7,s.corps.field_label(a),15,white)
 		var cap=s.capacity(a.names)
-		center(858,y+3,"%d / %d"%[a.men,cap],15,white)
-		gauge(799,y+26,118,5,a.men,cap,HP)
-		center(985,y+7,a.grain,15,mist)
-		center(1070,y+7,s.points(a),16,amber)
+		center(847,y+3,"%d / %d"%[a.men,cap],15,white)
+		gauge(788,y+26,118,5,a.men,cap,HP)
+		unit_grain_meter(a,975,y,true)
+		center(1068,y+7,s.points(a),16,amber)
 		if own:squad_actions(a,y+2,33)
 
 func troop_bar(x,y,w,value,cap,low,high):
